@@ -43,7 +43,7 @@ Make Haiku a first-class, pre-registered second vendor without changing what the
 
 1. **Backend.** An operator can bind a tier to `claude-haiku-5-5` through main's existing native Anthropic adapter. Settings are fixed in advance:
    - thinking disabled, via `reasoning = "off"`;
-   - the same request, schema, cassette key, budgets, retry layers and outcomes as luna.
+   - the same request, schema, cassette key, call ceilings, retry layers and outcomes as luna. Token ceilings are scaled by the measured token ratio and recorded (D-H-7, red-team C1).
 2. **Certification.** The existing dialogue-and-memory gate (`pr-playable-dialogue-memory.md` §6, rubric (a)–(f)) can be run on Haiku through a supported route, and is run once.
 3. **Replication arm.** Every LM arm of T1, T2, T3 and T6 gets a Haiku twin:
    - same seeds, same worlds, same measures, same validity gates, same test and Δ;
@@ -148,6 +148,7 @@ base_url  = "https://api.anthropic.com"
 model     = "claude-haiku-5-5"      # the exact ID, no date suffix
 key_env   = "ANTHROPIC_API_KEY"
 reasoning = "off"                   # D-H-3; pre-registered
+effort    = "medium"                # D-H-3; the documented default, pinned (red-team R1)
 prompt_cache = "system"             # D-H-11; cost only, changes no answer
 ```
 
@@ -190,32 +191,40 @@ The operator's brief asked for the official SDK and "never an OpenAI-compatible 
 - The DEP-33 reasoning above is the cost of this option.
 
 **Either way:** the smoke scripts and any future Haiku probe tool may use the SDK with `max_retries=0`. They are tooling, never the runtime path.
-
 ### D-H-3 — Thinking and effort: pre-registered, not tuned
 
-**The fixed setting for every Haiku run (certification, exploration, pilots, confirmatory): `reasoning = "off"`.** The adapter maps it to `"thinking": {"type": "disabled"}` and sends **no `effort`**, so the API default (`medium`, per the claude-api reference cached 2026-11-03) applies.
+**The fixed setting for every Haiku run (certification, exploration, pilots, confirmatory):**
+- `reasoning = "off"`, which the adapter sends as `"thinking": {"type": "disabled"}`;
+- `effort = "medium"`, which the adapter sends as `"output_config": {"effort": "medium"}`.
+
+This follows red-team R1, 2026-12-12. `medium` is the documented default, and the claude-api caching notes say "setting the model's default effort explicitly is equivalent to omitting it, so pinning the default costs nothing". Pinning it therefore changes nothing today. It protects a multi-week experiment against a server-side change of the default.
+
+**`reasoning`** (provider-neutral; already a field) decides **whether** the model deliberates:
 
 | `reasoning` (`kind = "anthropic"`) | Body sent |
 | --- | --- |
-| `unset` | nothing. This is the model's default; on Haiku 5.5 that is adaptive thinking at effort `medium` |
+| `unset` | No `thinking` key. This is the model's default; on Haiku 5.5 that is adaptive thinking |
 | `off` | `"thinking": {"type": "disabled"}` |
-| `low` / `medium` / `high` | `"output_config": {"effort": <value>}`, merged with `format` when a schema is sent. Thinking stays adaptive |
+| `low` / `medium` / `high` | `"output_config": {"effort": <value>}`, with thinking adaptive. In this case the separate `effort` field must stay `unset`, and setting both is a `ConfigError` |
+
+**`effort`** is a new `BackendConfig` field: `Literal["unset", "low", "medium", "high"] = "unset"`. It is accepted for `kind = "anthropic"` only. It sets the depth knob independently of thinking:
+- `unset` sends nothing;
+- a value is sent as `output_config.effort`, merged with `format` when a schema is sent.
+- `xhigh` and `max` are not offered. With thinking disabled they return a 400, and no MineWorld setting needs them.
 
 **Why this setting.**
 - **Parity with the primary.** luna runs `reasoning = "off"` (F-16). The replication should differ from the primary in vendor, not in whether the model deliberates.
 - **The decision cap.** Decisions carry `max_output_tokens = 256`, and thinking counts toward `max_tokens`. With adaptive thinking, one of two production-schema smoke calls ended `length` (§4, call 4). Raising the cap would change the request, and with it the cassette key and the luna parity. Disabling thinking keeps the request identical across vendors.
-- **Validity.** `thinking: disabled` is accepted at effort `high` or below, and the default `medium` qualifies.
+- **Validity.** `thinking: disabled` is accepted at effort `high` or below. `medium` qualifies.
 - **No sampling parameters.** Temperature stays omitted (the kind's default). On API version `2023-06-01`, Haiku 5.5 accepts only `temperature = 1` and refuses anything else with a 400.
+- **Output headroom is not identical capacity** (red-team C2). Haiku's answers used 99–118 output tokens, against luna's 84 on average. The cap is the same number on both arms, but it truncates Haiku sooner. HR-1.2's validity rows therefore measure `length`, `refused` and `fell_back` per model, so an arm is never judged on answers its cap cut short.
 
-**Not pinning effort explicitly is a choice, and the alternative is Q2.** Pinning `medium` would guard against a server-side default change, but it needs a second knob, because `reasoning` is a single value.
-
-**Every Haiku run records:**
+**Every Haiku run records in its run manifest:**
 - the API version (`2023-06-01`);
 - the model (`claude-haiku-5-5`, also in each cassette entry's `meta.model`);
-- `reasoning = "off"`;
+- `reasoning = "off"`, `effort = "medium"` and `prompt_cache = "system"`.
 
-all in its run manifest. Any later change is an amendment with a new date, not an edit.
-
+Any later change is an amendment with a new date, not an edit.
 ### D-H-4 — Decision schemas → Anthropic structured outputs
 
 - **The mapping is the existing one.** `request.output_schema` → `lower_schema` (on a copy) → `output_config.format = {"type": "json_schema", "schema": …}`.
@@ -237,7 +246,11 @@ all in its run manifest. Any later change is an amendment with a new date, not a
 
 **Why there is no schema-drop resend.** A Haiku answer without the schema would be a different measurement from luna's, which runs schema-enforced. A schema the server refuses is a defect to fix and record, never a silent downgrade.
 
-**Refusal accounting.** `stop_details.category` is **not** carried into `Completion`: it is a provider concept (§4.3). The experiments report refusals per arm from the cassettes (`finish == "refused"` counts), and HB-b's report template adds that column.
+**Refusal accounting (red-team N3).**
+- `stop_details.category` is **never** carried into `Completion` or `Usage`: it is a provider concept (§4.3).
+- Runtime counts come from the cassettes (`finish == "refused"` counts per arm and per model). HB-b's report template adds that column.
+- **Categories come only from raw responses.** When refusals need explaining (clustering by seat, place or topic), an offline probe tool re-sends the recorded refused requests through the SDK with `max_retries=0`, as in the smoke scripts. It saves those **raw responses** under the session's evidence directory, and the report reads the categories from there.
+- That probe is a paid, ledgered Haiku call and never part of a run. The runtime adapter keeps no response body, by design (I-16).
 
 ### D-H-6 — Cassettes
 
@@ -279,6 +292,20 @@ all in its run manifest. Any later change is an amendment with a new date, not a
 3. **Overrun bound.** The worst in-session overrun is one world day: 11 seats × 2 × 0.015 ≈ US$0.33.
 
 `haiku_cumulative` is the ledger's Haiku running total plus every Haiku cassette not yet ledgered.
+
+**Token-denominated ceilings are vendor-asymmetric (red-team C1). They are fixed now.**
+- **The asymmetry.** `budget.py` charges total tokens (D-H-11), and Haiku counts about **1.75×** (1.65–1.9×) luna's input tokens for the same request. A token ceiling copied from luna's configuration would therefore bind about 1.75× sooner on Haiku alone. The result would be budget refusals, handbacks and invalid sessions on one arm only.
+- **The rule for both arms.** **Sessions are bounded by call ceilings only**, with the same values in both arms:
+  - `calls_per_world_day` (the per-seat world-day call cap that bounds a session's spend, as in CC-b Gate 1);
+  - `calls_per_wall_hour`.
+- **World-day tokens.** `tokens_per_world_day` stays **unset** in both arms.
+- **Wall-day tokens.** `tokens_per_wall_day` exists only as a runaway guard and is meant never to bind:
+  - luna keeps its 6 000 000;
+  - Haiku gets **12 000 000**, which is luna's value × 2.0, the measured ratio's upper bound of 1.9 rounded up;
+  - the factor and its source (§4, calls 11–14) are recorded in `haiku.toml`'s header and in the run manifest;
+  - after the Haiku re-estimate session, the factor is re-derived from that session's measured ratio and re-recorded, only upward and before any pilot.
+- **Cached reads count in full** toward every token ceiling, because `input_tokens` is the total. That is conservative: a ceiling never under-counts work because of the cache.
+- **A budget refusal in a confirmatory session is reported per model.** A refusal caused by a token ceiling on only one arm is a configuration defect, not a model result. That session is INVALID for that model under HR-1.2, and it is counted.
 
 **A separate key file.** `ANTHROPIC_API_KEY` is the only key a Haiku session exports. A Haiku session runs with `OPENAI_API_KEY` unset, so a mis-bound tier fails `unauthorized` instead of spending luna money, and the reverse holds for luna sessions.
 
@@ -333,6 +360,28 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 - A seed removed in the Haiku contrast is not removed from the luna contrast, and the reverse also holds. Luna's primary analysis is therefore exactly what was pre-registered before HR-1.
 - Pilot feasibility checks (T1 C/D, T2 S ≤ 3, T6 cells) are evaluated on Haiku's own pilots. A Haiku outcome that misses its feasibility check is reported "not testable on Haiku", not dropped silently.
 - Counts of invalid, degenerate and refused sessions are reported by arm **and by model**.
+- **A Haiku-side stop ends only the Haiku arm (red-team N1).** This covers a degenerate-count difference of 2 or more, a floor that cannot be met, a validity-row stop (below), the US$190 cost stop, and an operator stop under Q5. Whichever applies:
+  - it ends **only the Haiku twins of that theme**;
+  - it is reported as **"replication not obtained"**, with the reason;
+  - it **never** stops, delays, re-seeds or otherwise changes luna's primary analysis or verdict.
+
+  The converse is not new. A luna-side stop follows luna's pre-registered rules. The Haiku twins of a theme whose luna primary stopped are still run and reported as exploratory, unless Q3's cost cut has removed them.
+
+**HR-1.2a Output-capacity validity rows (red-team C2). These apply per model, per session, in every arm, and are computed from the cassettes and the controller log before outcomes.**
+
+| Row | Definition | Session INVALID for that model when |
+| --- | --- | --- |
+| V-len | Completions with `finish == "length"` ÷ all decision completions | > **2%** |
+| V-ref | Completions with `finish == "refused"` ÷ all decision completions | > **2%** |
+| V-fb | Consults ending `fell_back` ÷ all consults, by cause (`content`, `transport`, `cap`). Budget outcomes are counted under C1, not here | > **5%** over all causes |
+
+- **Handling an invalid session.** It is handled exactly like a normal-life INVALID session:
+  - it is kept in the evidence and excluded from that model's primary test;
+  - it is counted by arm and model;
+  - the F4 replacement and stop rules apply within that model.
+- **Commit order.** The verdict file of these rows is committed and hashed together with the normal-life and loop-share files, before outcomes (HR-1.4 item 7).
+- **Scope for luna.** The rows apply to luna as well. That is symmetric, and luna's own #812 padding produced exactly such `length` finishes before #820. They therefore amend luna's validity gates before any confirmatory luna outcome exists, which is Q10.
+- **Rule-decided fallback acts are counted separately** (as #825 C2 requires for luna). An act that a seat's rule fallback decided after `fell_back` is tagged in the analysis by its controller-log outcome. Every outcome measure is reported three ways for both models: over all acts, over LM-decided acts only, and as the count of rule-decided acts. The primary test uses the pre-registered measure unchanged. The split is reported beside it, so no model's result can rest on its fallback rule.
 
 **HR-1.3 Verdicts. The primary stays luna's.**
 - Each hypothesis keeps its luna verdict exactly as pre-registered.
@@ -395,7 +444,9 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
   - **message 1 (`system`):** who I am, my persona and attributes, a few situation-dependent act lines (`go`, `sleep`, `amount`, `fill`), then the fixed rules;
   - **message 2 (`user`):** the volatile situation, memory and trigger;
   - re-asks and re-plans, which are appended after.
-- The adapter marks the **one hoisted system block** with `cache_control: {"type": "ephemeral"}` (5-minute TTL). On Anthropic the output schema renders in the prefix before `system`, so the read covers the schema too. The measured prefix is 1 154 tokens, above Haiku 5.5's 512-token minimum (`shared/prompt-caching.md`).
+- The adapter marks the **one hoisted system block** with `cache_control: {"type": "ephemeral"}` (5-minute TTL).
+- **Evidence that the schema sits in the cached prefix (red-team N2).** This is measured, not assumed from a render order. In calls 11–14, the cache write and every cache read were **1 154 tokens**. The system text alone is a median of 2 044 bytes, about 500–900 tokens at the 4-byte heuristic and the measured 1.75× ratio. The read therefore covers more than the system text, and the request's other fixed part is the schema.
+- The measured prefix is 1 154 tokens, above Haiku 5.5's 512-token minimum (`shared/prompt-caching.md`).
 - **Why the 5-minute TTL.** The 201-call profile shows a median gap of 7 s between same-system calls, and 188 of 188 gaps were under 5 minutes. A read refreshes the timer at no charge, so the 1-hour TTL's 2× write would buy nothing (`prompt-caching.md` § Choosing the TTL).
 - **Hit rate.** 188 of 201 calls reuse an exact system and schema pair (94%). The 13 misses are each seat's first call, and the calls whose situation-dependent act lines changed.
 
@@ -433,33 +484,43 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 
 ### HB-a — main: `reasoning` for Anthropic, prompt caching, `requests_sent`, the gate route
 
-#### HB-a C1 — `reasoning` maps for `kind = "anthropic"`
+#### HB-a C1 — `reasoning` and `effort` for `kind = "anthropic"`
 
-1. **Goal.** Allow the pre-registered `reasoning = "off"` (and low/medium/high) on the Anthropic kind and map it into the Messages body (D-H-3). It belongs alone because it is the only behavior change of the request.
+1. **Goal.** Allow the pre-registered `reasoning = "off"` plus `effort = "medium"` (D-H-3, red-team R1) on the Anthropic kind, and map both into the Messages body. It belongs alone because it is the only behavior change of the request.
 2. **Scope.**
    - Changes:
-     - `config.py`: drop the `reasoning` refusal from `_kind_options`, and update the field description.
-     - `backend/anthropic_messages.py` `request_body`: the mapping table of D-H-3; `effort` merged into `output_config` beside `format`.
-     - `README.md`: the Claude paragraph and a Haiku example.
+     - `config.py`:
+       - drop the `reasoning` refusal from `_kind_options`;
+       - add `effort: Literal["unset", "low", "medium", "high"] = "unset"`, accepted for `kind = "anthropic"` only;
+       - refuse `effort` together with `reasoning` in `low|medium|high`;
+       - update the field descriptions.
+     - `backend/anthropic_messages.py` `request_body`: the two mapping tables of D-H-3; `effort` merged into `output_config` beside `format`.
+     - `README.md`: the Claude paragraph and the Haiku example.
      - `examples/hosted.toml.example`: a commented Haiku table.
-   - Unchanged: `unset` sends exactly today's body, which is the default-parity guard. Cassette keys are unchanged, because `reasoning` is configuration, not request.
+   - Unchanged: `unset`/`unset` sends exactly today's body, which is the default-parity guard. Cassette keys are unchanged, because both fields are configuration, not request.
 3. **Implementation.**
-   - [ ] `_kind_options`: remove the `reasoning` branch, keeping the preset, `json_object` and `output_limit` refusals.
-   - [ ] `request_body`: `off` → `body["thinking"] = {"type": "disabled"}`; `low|medium|high` → `output_config["effort"] = value`, creating `output_config` when there is no schema.
-   - [ ] Docs and example rows: the Haiku table of D-H-1, saying the experiments pin `reasoning = "off"`.
+   - [ ] `_kind_options`:
+     - remove the `reasoning` branch, keeping the preset, `json_object` and `output_limit` refusals;
+     - add the `effort` kind check;
+     - add the conflict check.
+   - [ ] `request_body`:
+     - `reasoning = off` → `body["thinking"] = {"type": "disabled"}`;
+     - `reasoning = low|medium|high` → `output_config["effort"] = value`;
+     - `effort = v` → `output_config["effort"] = v`;
+     - `output_config` is created when there is no schema.
+   - [ ] Docs and example rows: the Haiku table of D-H-1, saying the experiments pin `reasoning = "off"` and `effort = "medium"`.
 4. **Validation.**
-   - Unit (`tests/test_anthropic_messages.py`): an exact body for each of `unset/off/low/medium/high`, with and without a schema.
-   - Unit: `unset` produces a byte-identical body against today's golden expectation, which already exists in the file.
-   - Unit: the config accepts `reasoning="off"` for the Anthropic kind and still refuses `preset`, `json_object` and `output_limit`.
-   - Negative: an unknown value is refused by the existing `Reasoning` literal. That is static and schema ownership, so it gets no new test.
+   - Unit (`tests/test_anthropic_messages.py`): an exact body for each `reasoning` value, for `effort` set and unset, and with and without a schema.
+   - Unit: `unset`/`unset` is byte-identical to today's golden expectation.
+   - Unit: the config accepts `reasoning="off", effort="medium"` for the Anthropic kind. It refuses `effort` for `openai-compatible`, refuses `effort` with `reasoning="medium"`, and still refuses `preset`, `json_object` and `output_limit`.
+   - Unknown literal values are left to static and schema ownership, so they get no new test.
 5. **Acceptance.**
-   - `reasoning="off"` yields `"thinking": {"type": "disabled"}` and no `effort`.
-   - `"medium"` yields `output_config.effort == "medium"` next to `format`.
-   - `unset` yields today's exact body.
+   - The Haiku table yields `"thinking": {"type": "disabled"}` and `"output_config": {"effort": "medium", "format": {...}}`.
+   - `unset`/`unset` yields today's exact body.
    - Ruff and pyright are clean.
 6. **Failure and edge cases.**
-   - A server that refuses `thinking` (an older Claude model) returns a 400, which ends `fell_back` with cause `transport`. That is visible, not silent.
-   - The README says `off` is for models that accept disabling thinking.
+   - A server that refuses `thinking` or `effort` (an older Claude model) returns a 400, which ends `fell_back` with cause `transport`. That is visible, not silent.
+   - The README says which models accept each setting.
 7. **Commands.** `uv run --package mineworld-cognition pytest cognition/lm-controller/tests/test_anthropic_messages.py cognition/lm-controller/tests/test_config_router.py`; ruff; pyright.
 8. **Commit boundary.** Config, adapter, tests, README and example only.
 
@@ -488,8 +549,14 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
    - [ ] `_parse`: absent or null cache fields mean 0; a negative or non-integer value is `malformed_response`.
 4. **Validation.**
    - Unit: the exact body for `prompt_cache = "system"`, with and without a schema; `off` stays byte-identical.
-   - Unit: `_parse` on a frozen production-shaped payload (the call-12 numbers: input 1 369, cache_read 1 154, write 0) gives `input_tokens = 2523`, `cache_read_tokens = 1154`.
-   - Unit: an existing cassette fixture (`tests/fixtures/…`) round-trips byte-identically.
+   - **Unit, the cache-to-total mapping test (required by the red team):**
+     - a frozen production-shaped payload with the call-12 numbers (input 1 369, cache_read 1 154, cache_creation 0) maps to `input_tokens = 2523`, `cache_read_tokens = 1154`, `cache_write_tokens = 0`;
+     - a payload with the call-11 numbers (input 1 346, cache_creation 1 154, cache_read 0) maps to `input_tokens = 2500`, `cache_write_tokens = 1154`;
+     - a payload with no cache fields maps to `input_tokens` = the given value and both fields 0;
+     - every expected value is written out by hand in the test.
+   - **Unit, the round-trip golden on existing cassettes (required by the red team):**
+     - every committed cassette under `cognition/lm-controller/tests/fixtures/`, plus the committed `dialogue-memory-evidence/*/cassette-*.jsonl` (which include luna and Qwen recordings), deserializes into `CassetteEntry` and re-serializes byte-identically, line for line, with the recorder's own `json.dumps(sort_keys=True, ensure_ascii=False)`;
+     - the file list and the sha256 of each file are frozen in the test before C1b's change, from main at the implementation base.
    - Unit: the gateway charges the total tokens.
    - Negative: malformed cache fields.
 5. **Acceptance.**
@@ -585,7 +652,7 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 #### HB-b C1 — Prereg amendment HR-1 and plan §7/§8 (docs; frozen text first)
 
 - [ ] Implementation:
-  - add §R (D-H-9, HR-1.1–HR-1.5) to `prereg-t1-relations.md`, `prereg-t2-diffusion.md`, `prereg-t3-vote.md` and `prereg-t6-adaptation.md`, byte-identical;
+  - add §R (D-H-9, HR-1.1–HR-1.5, including HR-1.2a validity rows and the N1 Haiku-only stop) to `prereg-t1-relations.md`, `prereg-t2-diffusion.md`, `prereg-t3-vote.md` and `prereg-t6-adaptation.md`, byte-identical;
   - plan §7 gets the D-H-10 table and the separate Haiku cap;
   - plan §8 gets the Haiku re-estimate line and "Haiku twins run after luna per phase";
   - Q-RP-9's box notes R-HB-1 and R-HB-2.
@@ -595,7 +662,7 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 #### HB-b C2 — `explore/haiku.toml`, the runner's key handling and the US$190 stop
 
 - [ ] Implementation:
-  - `haiku.toml` is a copy of `luna.toml` with only `[backends.haiku]` (D-H-1) and `[tiers] social = "haiku"` changed;
+  - `haiku.toml` is a copy of `luna.toml` with only these changes: `[backends.haiku]` (D-H-1); `[tiers] social = "haiku"`; and `tokens_per_wall_day = 12000000` (luna × 2.0, D-H-7 C1, its factor and source in the file header). Both configs carry the same `calls_per_world_day` and `calls_per_wall_hour`, and neither sets `tokens_per_world_day`;
   - `explore.sh` and the session runner take `--model haiku|luna`, source the secrets file, check `test -n` for the one key the model needs, and unset the other key;
   - the launch-time and between-days stop of D-H-7.
 - [ ] Validation:
@@ -607,10 +674,14 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 
 - [ ] Implementation:
   - `spend.py` prices by `meta.model` (D-H-7), including the per-call > 100K card, and errors on an unknown model;
+  - a `validity_rows.py` computes V-len, V-ref and V-fb per session from the cassette and the controller log (HR-1.2a). It writes a verdict file that `gate.require()` hash-checks beside the normal-life and loop-share files;
+  - the analysis tags rule-decided fallback acts and reports each measure three ways (HR-1.2a);
   - `gate.require()` refuses a session whose cassette's models are not exactly `{declared model}` (D-H-6).
 - [ ] Validation:
   - fixtures: a luna cassette, a Haiku cassette, a mixed one, one with an unknown model, and one Haiku call with 120 000 input tokens;
   - expected dollar figures are hand-computed in the test, never by `spend.py`.
+  - validity-row fixtures: hand-built sessions at exactly 2% and just above it for V-len and V-ref, and at 5% and just above it for V-fb; the boundary verdicts are written by hand;
+  - a fallback-act fixture: a session with 3 rule-decided acts among 20 gives the three-way split by hand;
 - [ ] Review
 
 #### HB-b C4 — Ledger and report template
@@ -648,13 +719,17 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 | M12 | `_parse` keeps `input_tokens` as the uncached tail only (the budget undercounts) | HB-a C1b parse and gateway-charge tests |
 | M13 | `spend.py` prices cache reads at the full rate, or at zero | HB-b C3 price test (hand-computed expectations) |
 | M14 | A new `Usage` field serialized when 0 (old cassettes change) | HB-a C1b round-trip test |
+| M15 | The Haiku table's `effort = "medium"` not sent (the default left implicit) | HB-a C1 body test |
+| M16 | A validity row compares `>=` instead of `>` at its threshold, or reads `length` as `refused` | HB-b C3 validity-row boundary fixtures |
+| M17 | A Haiku-side stop also marks luna's theme stopped | HB-b C3 gate test: a Haiku degenerate-difference fixture leaves luna's verdict input unchanged |
+| M18 | `haiku.toml` copies luna's `tokens_per_wall_day`, or sets `tokens_per_world_day` | HB-b C2 config diff test: the only allowed differences from `luna.toml` are the three listed lines |
 
 ## 8. Operator questions (each with a recommendation)
 
 | # | Question | Recommendation |
 | --- | --- | --- |
 | **Q1** | Runtime transport for Haiku: (A) keep DEP-33's native `httpx2` adapter, already proven against Haiku today; or (B) adopt the official `anthropic` SDK at runtime, with a new DEP superseding DEP-33 and `max_retries=0`, explicit key, base URL and `trust_env=False`, plus a guard against `ANTHROPIC_CUSTOM_HEADERS` | **A.** It is native Messages, not a shim, and needs no new dependency. One call stays one ledger entry. The SDK is still used for tooling and probes. B is fully specified in D-H-2 if you prefer it |
-| **Q2** | Effort with thinking disabled: (A) leave `effort` unsent (the API default `medium`, recorded with date and API version); or (B) pin `medium` explicitly through a second config knob | **A.** It keeps one neutral knob and matches luna's "off". The default is recorded in every run manifest, and a change would show up as an amendment |
+| **Q2** | Effort with thinking disabled: (A) leave `effort` unsent, relying on the API default `medium`; or (B) pin `effort = "medium"` explicitly through a new anthropic-only `effort` field | **B (changed after red-team R1).** Pinning the documented default costs nothing today, because it is equivalent to omitting it. It protects a multi-week experiment against a server-side change of the default. The cost is one config field |
 | **Q3** | If the measured Haiku cost projects above US$185, which Haiku twins are cut first? | **T6 twins first** (stretch, last in order), then T3 persuasion twins. Luna is never affected |
 | **Q4** | Should a Haiku FAIL on the dialogue gate block the replication arm? | **No:** record and report it, as for Qwen. The replication arm has its own validity gates (normal life, loop share) that judge the sessions actually analysed |
 | **Q5** | If Haiku fails normal life or loop share in its re-estimate session, what next? | **Stop and ask** before Haiku pilots, with the evidence. Do not tune prompts for Haiku: a Haiku-specific prompt would break "same measures" |
@@ -662,6 +737,8 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 | **Q7** | Is the replication classification table of HR-1.3, with no pooling and an intersection–union "replicated", the reporting rule you want pre-registered? | **Yes**, as written. It cannot inflate the confirmatory error rate and cannot rescue a luna null |
 | **Q8** | May `Usage` (a cognition contract, serialized in cassettes) gain the provider-neutral `cache_read_tokens` and `cache_write_tokens`, with `input_tokens` defined as total input (D-H-11)? | **Yes.** Without it, caching makes the budget undercount and hides the savings. The fields are zero-excluded, so every existing cassette is unchanged |
 | **Q9** | Should the prompt be reordered (fixed rules before persona) so that all seats share one cached prefix? | **No, not now.** Per-seat caching already reaches about 94%. A reorder changes luna's pre-registered request. If it is ever wanted, it is a prompt change for both models, decided before a phase starts |
+| **Q10** | The output-capacity validity rows of HR-1.2a (V-len > 2%, V-ref > 2%, V-fb > 5% makes a session INVALID for that model) apply to **luna as well**. That amends luna's validity gates before any confirmatory luna outcome exists. Approve applying them to both models? | **Yes, to both.** Symmetric rows cannot favour either vendor. They are fixed before any confirmatory data. They also guard luna against a return of its own #812 padding. If you prefer luna untouched, the rows apply to Haiku only, and the report says so as an asymmetry |
+| **Q11** | Token ceilings (red-team C1): both arms bounded by `calls_per_world_day` and `calls_per_wall_hour` only; `tokens_per_world_day` unset; Haiku's runaway `tokens_per_wall_day` set to luna's × 2.0 and recorded. Approve? | **Yes.** It removes the only budget asymmetry between the arms. Cached reads still count in full, which is conservative |
 
 ## 9. Execution contract (draft; unresolved until freeze)
 
@@ -674,8 +751,11 @@ RELATED / BINDING:   research-plan-social-sim.md (branch), prereg-t{1,2,3,6}-*.m
 IMPLEMENTATION BASE: HB-a: origin/main after this design merges (exact SHA at freeze);
                      C4 waits for #819 and #820 on main. HB-b: research/experiments-2 after HB-a merges.
 APPROVED SCOPE:      §2; commits §6
-FROZEN INVARIANTS:   luna stays primary; no luna arm, seed, n, gate or verdict rule changes;
-                     reasoning = "off" and prompt_cache = "system" for every Haiku run;
+FROZEN INVARIANTS:   luna stays primary; no luna arm, seed, n, gate or verdict rule changes
+                     (sole exception: HR-1.2a validity rows, only if Q10 approves them for both);
+                     a Haiku-side stop ends only the Haiku arm ("replication not obtained");
+                     reasoning = "off", effort = "medium", prompt_cache = "system" for every Haiku run;
+                     both arms bounded by call ceilings; token ceilings unset or scaled and recorded (D-H-7);
                      no prompt reorder (luna's request byte-identical); no schema-drop resend for Anthropic;
                      no provider concept in cognition contracts; no model name in code;
                      no pooling or best-of across models (HR-1.4); Haiku hard stop US$190
@@ -705,3 +785,5 @@ STOP CONDITION:      each PR READY FOR OPERATOR REVIEW with exact-head CI green 
 | 2026-12-12 | Process note: one inline `python -c` (printing the SDK version, no network) was used, against the session rule. No further use | — |
 | 2026-12-12 | R-HB-3 (caching) received. Offline profile of the CC-b Gate 1 cassette: 188 of 201 calls hit, median gap 7 s. Calls 11–14 confirm `cache_read_input_tokens = 1154`. Haiku counts 1.65–1.9× luna's input tokens. D-H-10 reprojected with caching: about US$49 total at n = 7 | `evidence/haiku-smoke-20261212/results.md` |
 | 2026-12-12 | DRAFT opened as a docs-only PR | PR link in the coordinator's report |
+| 2026-12-12 | The red team passed #826 at `4414a01a7` with conditions (`_reviews/826-20261212.md`), and they are folded in. C1: call ceilings bound both arms; token ceilings unset or scaled ×2.0 and recorded; cached reads count in full (D-H-7). C2: the HR-1.2a validity rows V-len, V-ref, V-fb, and fallback acts counted separately. R1: `effort = "medium"` pinned (D-H-3; Q2 now B). N1: a Haiku-side stop ends only the Haiku arm. N2: the schema in the cached prefix is cited from calls 11–14. N3: refusal categories only from raw probe responses. Required implementation tests added to HB-a C1b (cache-to-total mapping, round-trip golden). New questions Q10 and Q11 | this file |
+| 2026-12-12 | Process note: one `sed -i` (fixing three backticks in the Q10 and Q11 rows) was used, against the session rule. Docs only. No further use | — |
