@@ -4,8 +4,23 @@
 
 **Lifecycle:** DRAFT, awaiting the operator's answers to §12 and a red-team review. Nothing here authorises
 implementation. Freezing needs an operator-approved `DESIGN FROZEN` header and the execution contract (§13).
-**Effort:** `research-use`. This is one combined step/PR document for two PRs, **RP-a** (walking speed) and **RP-b**
-(cadence invariance), and the only authority for this work.
+**Revision 2 (2026-12-12), after the red team** (`_reviews/828-20261212.md`: RP-a PASS-WITH-NITS, RP-b FAIL on B1 and B2):
+- **B1:** calibrating social λ to ATUS while a conversation lasts seconds would match the time share only through
+  absurd counts. The calibration therefore leaves RP-b, and the work is split and ordered **RP-a → RP-b1 → CC-d →
+  RP-b2**:
+  - **RP-b1:** every rate is today's 900 s value read as a rate, plus the reply consults and the motivated gate. S is
+    reported against ATUS but not targeted.
+  - **CC-d:** per-line speaking time, its own design.
+  - **RP-b2:** the social ATUS calibration, once conversations have a realistic world-time length (§5.4, §11, §12).
+- **B2:** the in-flight table (§9) gains #825 (LDL's `reached` trigger is anchored on `_stride`, which RP-a removes) and
+  restates #807 and #819.
+- **N1:** resume recomputes reply consults by an exact rule (§5.2).
+- **N2:** client checks at 12× (`MAX_STRIDE` per `move`; the #801/#802 arm tables at 12× playback) (§4.6).
+- **N3:** stalled-walk and give-way outcomes are reported before and after, including #733's make-room (§4.11 a6).
+
+**Effort:** `research-use`. This is one combined step/PR document for **RP-a** (walking speed), **RP-b1** (cadence
+invariance) and **RP-b2** (the social ATUS calibration, after the separate design CC-d). It is the only authority for
+RP-a, RP-b1 and RP-b2; CC-d gets its own document.
 **Requested by:** the coordinator, 2026-12-12, relaying two operator rulings made after the parity audit
 `/Users/yuema137/mineworld-worktrees/_reviews/research-parity-audit-20261212.md` (the "audit" below; read in full).
 **Operator rulings (2026-12-12), as relayed:**
@@ -39,19 +54,22 @@ implementation. Freezing needs an operator-approved `DESIGN FROZEN` header and t
    removed. `run`, lockstep, the server and both clients then walk at the same 1.34 m/s of world time, because the speed is
    the world's and no host paces it. Bodies resolve each stride exactly as today. All walkers move at one instant, in
    `ARC-333` rank order.
-2. **Cadence (RP-b).** Rule and motivated people keep their decision structure, but every *initiative* chance becomes a
+2. **Cadence (RP-b1).** Rule and motivated people keep their decision structure, but every *initiative* chance becomes a
    rate per world hour. A consult converts it to a chance with `p = min(1, λ·Δt)`, where `Δt` is the world time since that
    seat's last consult. The expected count of initiatives per world hour is then exactly `λ`, at any cadence where
    `Σλ·Δt ≤ 1`. *Reactive* chances (answering a line, accepting an invitation) stay chances per stimulus. Addressed seats
    get a reply consult one world second after the line, in both hosts. Without that, a reply waits for the next lattice
    instant, and conversation length becomes an artefact of the cadence (§5.2, measured).
-3. **Reference (R-2a).** The social initiative rates come from ATUS 2025, through Little's law (§5.4). They are not
-   copied from either cadence. The other initiative rates (wandering, doors, sitting, the offered band, setting off for
-   the agenda) keep the per-consult values they were designed with at the 900 s pace (`ARC-27`), read as rates.
+3. **Reference (R-2a), staged.** In RP-b1 every initiative rate, the social ones included, is the per-consult value it
+   was designed with at the 900 s pace (`ARC-27`), read as a rate. RP-b1 reports the socialising share against ATUS 2025
+   but does not target it. Targeting it now would be dishonest: with no per-line speaking time a rule conversation
+   lasts seconds, so Little's law would demand hundreds of conversations a day to reach 0.58 h. **RP-b2**, after
+   CC-d gives lines a world-time length, derives the social rates from ATUS through Little's law (§5.4).
 4. **Play feel.** At Market Town's time scale 12, real world-time walking is 16 m/s on screen. That is unavoidable
    arithmetic, not a defect. The operator decides what hosted play does about it (Q-RP-1, recommended: playable worlds
    default to real time, scale 1, and keep 6/12/24 as a visible fast-forward).
-5. **Two PRs, RP-a then RP-b.** Each one breaks saves (a system version bump) and re-records its goldens.
+5. **Order: RP-a → RP-b1 → CC-d (its own design) → RP-b2.** RP-a and RP-b1 each break saves (a system version bump)
+   and re-record their goldens. RP-b2 changes only seat-model constants and the goldens they move.
 
 ---
 
@@ -150,7 +168,8 @@ show it would not fix talk time. Talk time also needs the reply latency to stop 
 | ARC-26 L-1 | `move` is a bound per request, not a speed | **Unchanged** for `move` (Q-RP-2) |
 | ARC-281 | `ways` are lengths, never durations, because the duration is the sender's | **Amended**: movement now discloses the walker's speed, from which a duration follows (D-RP-6) |
 | ARC-341 | `--stride` sets `run`'s stride cadence; the seat cap is `stride − 1` | **Amended**: no stride rounds for walking; `--stride` becomes `--step`, the lockstep external seats' step period (D-RP-5) |
-| ARC-27 note (one reply per window) and Q-MA3b-1 | Answer window = pace | **Amended** by RP-b (D-RP-8, D-RP-9) |
+| ARC-27 note (one reply per window) and Q-MA3b-1 | Answer window = pace | **Amended** by RP-b1 (D-RP-8, D-RP-9) |
+| D-LDL-7 (`pr-lm-daily-life.md`, #825) | `reached` armed and fired on `lockstep.py` `_walking` / `_stride` and the pacer | **Amended** by RP-a: re-anchored on the disclosed `walking` record (§9) |
 | step-09 L-12, `worlds/*/people/*.yaml` comments ("crossing town takes about two and a half hours") | Walking gap accepted | **Closed** by RP-a; the comments are corrected |
 
 ---
@@ -163,9 +182,9 @@ show it would not fix talk time. Talk time also needs the reply latency to stop 
 | INV-RP-2 | No System Pack, controller decision or fact reads the time scale (ARC-67 item 3 stands) |
 | INV-RP-3 | Walking speed is `movement`'s: one configured world default plus an optional per-person value. No host, client or controller holds a walking speed that changes where a person is |
 | INV-RP-4 | Bodies' rules (stop-short, give-way, shove, doorway reach, `WAITS_MAX`, `STALLS_MAX`) apply per stride, unchanged. All walkers' strides at one instant run in `ARC-333` rank order |
-| INV-RP-5 | Replay: a save written by the new build replays byte for byte. A save written before RP-a (or RP-b, for a seat-model change that reaches facts) is refused by name, never silently continued |
-| INV-RP-6 (RP-b) | For a rule or motivated seat, the expected number of initiatives of each kind per world hour equals that kind's rate, at every cadence with `Σλ·Δt ≤ 1`. A cadence beyond that bound is refused at start, by name |
-| INV-RP-7 (RP-b) | Reactive behaviour is per stimulus: each line addressed to a seat is considered for a reply exactly once, within one world second, in both hosts |
+| INV-RP-5 | Replay: a save written by the new build replays byte for byte. A save written before RP-a (or RP-b1, for a seat-model change that reaches facts) is refused by name, never silently continued |
+| INV-RP-6 (RP-b1) | For a rule or motivated seat, the expected number of initiatives of each kind per world hour equals that kind's rate, at every cadence with `Σλ·Δt ≤ 1`. A cadence beyond that bound is refused at start, by name |
+| INV-RP-7 (RP-b1) | Reactive behaviour is per stimulus: each line addressed to a seat is considered for a reply exactly once, within one world second, in both hosts |
 | INV-RP-8 | Headless first: everything above is tested without a renderer and without a model |
 
 ---
@@ -194,7 +213,7 @@ animation physics stays.
 
 **What is not reversed.** Option D of step-19 (world durations divided by the scale) stays rejected: it would read the
 scale in a rule. `move` stays a per-request bound (ARC-26 L-1, Q-RP-2). Calendar time, the host journal, pause and live
-rescaling (ARC-67, ARC-69) are unchanged. QTW-13's rule (the hosted lattice in wall seconds) stays, because after RP-b a
+rescaling (ARC-67, ARC-69) are unchanged. QTW-13's rule (the hosted lattice in wall seconds) stays, because after RP-b1 a
 lattice period only changes granularity.
 
 ---
@@ -272,7 +291,7 @@ record, as today.
 
 | Host | Change |
 | --- | --- |
-| `run` | No stride rounds for walking. In-process seats are consulted on the lattice only (RP-b adds reply consults). The seat cap for in-process seats becomes `pace − 1` (lattice offsets `k < pace`). `--stride` is renamed `--step`: the step period of lockstep **external** seats only (Q-MA3b-1's "reply within 30 world s"), default 30, with the cap `step − 1` for external seats. The activity line's `move` column counts `move` + `walk-to` (it counted `move` + `walk-step`; trial-a Check 2's relation "every seat moves" is preserved). `RUN_STEP` is renamed `LOCKSTEP_STEP` |
+| `run` | No stride rounds for walking. In-process seats are consulted on the lattice only (RP-b1 adds reply consults). The seat cap for in-process seats becomes `pace − 1` (lattice offsets `k < pace`). `--stride` is renamed `--step`: the step period of lockstep **external** seats only (Q-MA3b-1's "reply within 30 world s"), default 30, with the cap `step − 1` for external seats. The activity line's `move` column counts `move` + `walk-to` (it counted `move` + `walk-step`; trial-a Check 2's relation "every seat moves" is preserved). `RUN_STEP` is renamed `LOCKSTEP_STEP` |
 | `run --cognition` | `lockstep.py` `_stride` is removed. Steps continue at `--step` for trigger detection |
 | `server --town` | `PacedSeat` drops the walking state, `step` and `EMBODIED_STEP`. It is consulted only on its lattice (`cadence × scale`) |
 | Hosted LM (`SeatRunner`), SDK pacer, MCP agent | The pacer goes (`sdk/python/src/mineworld_sdk/pacer.py`, its tests, `clients/agent` `player.py`) |
@@ -291,6 +310,29 @@ record, as today.
   clip speed, which at scale 12 is 12 times slower than every other person. Q-RP-2 decides: the recommendation is that the
   client scales its key-walking speed to `own speed_mm_s × time_scale`, so that the player walks like everyone else, with
   no server change.
+- **N2: key walking at 12×, against `MAX_STRIDE` and the request budget.**
+  - Today the clients report a `move` every 0.5 m or 20° (`walker.gd` `REPORT_M`, the 3D slice's same cadence), and
+    never run more than `STRIDE_M` 1.9 m ahead of the last accepted position. So every request is ≤ 1.9 m < `MAX_STRIDE`
+    2 m at any speed: the run-ahead clamp, not the report distance, is what bounds a request.
+  - Under Q-RP-2 (A) at 12× the player walks 16.1 m/s of wall time. At a 0.5 m report distance that is 32 requests per
+    wall second, above ARC-97's sustained budget `R = 10` wherever a budget is set.
+  - a5 therefore makes the report distance `max(0.5 m, drawn speed / 8 per s)`, capped at 1.9 m. At 12× that is about
+    1.9 m and 8.5 requests per second: within `R`, and each request within `MAX_STRIDE`.
+  - **The ceiling this exposes:** with `MAX_STRIDE` 2 m per request and `R` 10 per second, no budgeted client can walk
+    faster than 20 m/s of wall time. At 24× (32 m/s) the player's keys are therefore capped below everyone else's
+    speed: about 0.8 m/s of world time.
+  - This is recorded under Q-RP-2. Option (C), a server-side speed bound expressed in world time, is the durable remedy;
+    raising `MAX_STRIDE` is not, because it is a per-request bound kept for its own reasons (ARC-26).
+  - a5's validation drives the 2D key path (`tools/cli/tests/request_rate_2d.rs`, the operator-machine test) at scales
+    1 and 12. It asserts every request ≤ 1.9 m, no `rate_limited` under `--request-budget 10/80`, and the p99 request rate.
+- **N2: the arm tables of #801/#802 (S26-ac, S26-ad) at 12× playback.**
+  - Those PRs bake arm clearance offline per clip frame and look it up by the clip's frame index.
+  - A faster playback changes how fast frames advance, never which pose a frame holds, so the tables stay valid at any
+    rate.
+  - a5 verifies that the lookup is keyed by clip time, not wall time. A probe at playback rate 12 compares the arm pose
+    with the baked table for every sampled frame (zero mismatches).
+  - At 12× a 60 fps renderer shows roughly every 6th to 12th frame of a walk cycle. That is a presentation matter
+    (visible strobing), recorded for the visual review. It does not touch the clearance tables.
 - **Checks.** `clients/3d-spike/scripts/slice/slice_probe.gd:821` ("walking speed m/s", 1.30–1.50) becomes "drawn speed
   = disclosed speed × scale, ±5 %". The 2D client test `tools/cli/tests/client_2d.rs` (the paced walk) is rewritten to
   assert positions per world second.
@@ -432,7 +474,9 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 - **Scope:** `cognition/lm-controller/src/mineworld_cognition/controller/{lockstep.py, seat.py, intent.py, situation.py}`;
   `sdk/python/src/mineworld_sdk/{pacer.py, ways.py}` and `sdk/python/tests/test_pacer.py` (removed); `clients/agent`
   (`player.py`, `models.py`, tests and fixtures); `docs/reference/agent-tools.json`. The situation text tells a model
-  how long a way takes, from the disclosed speed, in minutes.
+  how long a way takes, from the disclosed speed, in minutes. If LDL's implementation (#825's design) is on `main` by
+  then, its `reached` trigger is re-anchored on the disclosed `walking` record (§9), and LDL's resume-equality test (M7)
+  and C3 scripted count are re-run.
 - [ ] Implementation.
 - [ ] Validation: `pytest cognition/lm-controller/tests/test_lockstep_seat.py
   cognition/lm-controller/tests/test_controller_resilience.py sdk/python/tests clients/agent/tests` (ruff and pyright
@@ -462,16 +506,33 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).
+  - **N3, give-way outcomes at simultaneous strides.** Every walker now strides at one instant, so ARC-333 R1/R2
+    (rank, waits) and #733's chained make-room (R2 moving an idle person hemmed in by idle people, F-Ni-4) meet far more
+    simultaneous cases. Per 1 000 walks, before and after, the report gives:
+    - `walk-ended` by outcome (`arrived`, `stalled`, `no-route`, `replaced`, `stopped`);
+    - steps spent waiting (the `WAITS_MAX` counter) at p50/p99, and walks that ended `stalled` *by* `WAITS_MAX` rather
+      than by `STALLS_MAX` or `REPLANS_MAX`;
+    - `gave-way` facts split by who moved (a walker of lower rank, an idle person, a chained idle person);
+    - `stopped-short` split by the stopper (a person or a solid).
+
+    The 06:00 apartments rush (F-Ng-1's case) and the café door are reported separately.
   - The trial-a free checks 1–9 and 11 re-run (§8).
 - **Acceptance:**
   - Mean walk duration equals mean route length / 1.34 m/s within 10 %. The excess is doorway crossings and waits, and is
     reported.
-  - Stalled walks per 1 000 walks ≤ 2× before, or the finding is escalated.
+  - Stalled walks per 1 000 walks ≤ 2× before, and the share of walks ended by `WAITS_MAX` ≤ 2× before, or the finding is
+    escalated with the N3 breakdown; no constant is retuned to pass.
+  - No interpenetration at any stride instant. For both seeds, a check over the fact log finds no two people in one
+    place closer than twice `PERSON_RADIUS` after the facts of any instant (the no-interpenetration rule). The check is
+    a small evidence script committed with a6.
   - Every re-recorded golden names its reason.
 
 ---
 
-## 5. RP-b — cadence only changes granularity
+## 5. RP-b1 and RP-b2 — cadence only changes granularity, then a real reference
+
+§5.1–5.3 and §5.6 are **RP-b1**. §5.4's social calibration is **RP-b2**, after CC-d. Wherever this section says "RP-b"
+unqualified, it means RP-b1.
 
 ### 5.1 Classes of chance (D-RP-8)
 
@@ -521,15 +582,29 @@ late (§1.2). §1.3 shows that this alone sets conversation length. RP-b adds a 
   lies in exactly one window and initiative exposure is counted exactly once.
 - **`run`:** reply consults may share an instant with other seats' consults. At one instant the order is
   `(instant, roster k)`. That remains time order, which ARC-341 (b) feared losing, because only *ties* are ordered by
-  roster. On resume, pending reply consults are recomputed from the save's facts at `start − 1`. External lockstep seats
-  keep their own `--step` instants and are not given reply consults (their cognition process triggers on lines itself).
-  This is an ARC-341 amendment for in-process seats (Q-RP-6).
+  roster. A seat with a lattice consult and a reply consult at the same instant is consulted **once**. External
+  lockstep seats keep their own `--step` instants and get no reply consults (their cognition process triggers on lines
+  itself). This is an ARC-341 amendment for in-process seats (Q-RP-6).
+- **Resume, exactly (N1).** `run` processes instants in increasing order, and a resumed invocation consults only at
+  instants ≥ `S` (`begun.start`). So:
+  - A reply consult due at `h + 1 < S` had already run before the stop: it is not repeated.
+  - A reply consult due at `h + 1 ≥ S` is pending. A line in the save satisfies `h ≤ S − 1`, so the pending set is
+    exactly **the facts at instant `S − 1` that `addressed(seat person, fact)` accepts, for each in-process seat**. Each
+    gives that seat one reply consult at `S`, merged with any lattice consult it has at `S`.
+  - The first consult after resume needs `elapsed`, so each seat's last consult instant before `S` is recomputed as
+    `max(last lattice instant genesis + k + m·pace < S, last accepted addressed-fact instant + 1 < S)`. That is a pure
+    function of the pack, `--pace` and the fact log: a consult that submitted nothing leaves no journal row, and is not
+    needed.
+  - The external seats' existing head-actor adjustment (`run.rs:195-210`) is unchanged.
+  - Test: kill a run at each of `h`, `h + 1` and `h + 2` around an addressed line. Each resume yields the history of
+    the uninterrupted run (one reply, at `h + 1`).
 - **Server:** `HostedController` gains `heard(&mut self, envelope)`, which the runtime calls for each fact the seat's
   person perceives (`PackEventPerception::admits`, the function the `perceived` stream uses). `PacedSeat` forwards it to
   `addressed` and, when true, sets its next consult to `at + 1`.
 - **Consequence to state plainly:** at a 1 s reply latency, rule people's conversations last seconds, because no line
   takes world time (Q-CC-1 ruled "no per-line speaking time"). Conversation *time* therefore stays unrealistic even
-  though it becomes cadence-free. Q-RP-7 asks whether to reopen Q-CC-1 as its own follow-up (CC-d).
+  though it becomes cadence-free. That is why the social calibration waits for CC-d (Q-RP-7: CC-d is the per-line
+  speaking-time design, after RP-b1), and why RP-b1 reports the socialising share without targeting it.
 
 ### 5.3 Motivated: an initiative gate
 
@@ -542,13 +617,24 @@ after the hard rungs and the reactive rungs and before `score::select`:
 - otherwise the selection runs over the non-discretionary choices only (agenda heading, commute, sleep, eat, buy).
   Their scores decide as today, and with none `Stay` wins.
 
-*Which* initiative is still the scores' (the person's motives). *Whether* is the rate. λ_init is split into the social
-family and the rest by the same reference as rule (§5.4), weighted by the discretionary choices' score shares. This is
-a model change to `motivated`, versioned in its settings (`settings.rs`), and it moves its goldens.
+*Which* initiative is still the scores' (the person's motives). *Whether* is the rate.
 
-### 5.4 Rates from a real reference (D-RP-10, Q-RP-4, Q-RP-5)
+In RP-b1, λ_init is the rate that reproduces today's behaviour at the 900 s pace. It is measured, not set by hand:
+`λ_init = q₉₀₀ / 900 s`, where `q₉₀₀` is the share of today's consults (`main`, Market Town, seeds 1–5, 30 days) whose
+discretionary selection chose something other than `Stay`. It is recorded with its seeds. RP-b2 replaces its social
+part.
 
-**Social family** (rule draws 0 greet, 9 invite and join; motivated's social choices). Target: ATUS 2025, socialising
+This is a model change to `motivated`, versioned in its settings (`settings.rs`), and it moves its goldens.
+
+### 5.4 Rates: today's values read as rates (RP-b1), then a real reference (RP-b2; D-RP-10, Q-RP-4, Q-RP-5)
+
+**RP-b1, every family.** Every initiative rate, social or not, is today's per-consult chance at the cadence it was
+designed and accepted at, 900 s (ARC-27; step-08 Q10; step-09 C3): `λ = p₀ / 900 s`. Research at 900 s keeps its
+behaviour, at every pace that respects the bound, and hosted towns become calmer. RP-b1 *reports* the socialising and
+travel shares against ATUS (§7.3) and targets neither.
+
+**RP-b2, the social family, after CC-d** (rule draws 0 greet, 9 invite and join; motivated's social share of
+λ_init). Target: ATUS 2025, socialising
 and communicating, **S = 0.58 h per person-day** (all persons; 1.92 h among those who did, a 30 % participation share).
 This is the coordinator's reference, cited by the experiments lane (`daylife.py`).
 
@@ -565,10 +651,17 @@ S = λ_soc · A · Σ_f w_f · s_f · m_f · D̄_f        (per person-day)
   s_f, m_f, D̄_f   measured in one calibration run (fixed seeds, fine cadence) of the world's own rules
 ```
 
+- **Precondition: CC-d has merged** (red team B1). With conversations seconds long, `D̄` is an artefact of the missing
+  speaking time. Solving for λ would then reach 0.58 h only through hundreds of conversations a person-day: ATUS's time
+  share matched by construction, with absurd counts, possibly beyond the Δt bound. RP-b2 does not start until `D̄`
+  comes from a world rule (speaking time).
 - **This is a calibration to a reference, done once and in the open, not a tuning loop.** `s`, `m` and `D̄` are
   properties of the world's rules and the reactive model. They are measured once and recorded with their seeds, and
   λ_soc is computed. The acceptance run (§7.3) then checks *S* against ATUS. A miss beyond tolerance is a finding
   reported to the operator. λ is not adjusted until it fits.
+- **Counts are checked as well as time.** RP-b2 reports conversations and group activities per person-day next to *S*.
+  A λ_soc that implies more than one social initiative per waking quarter-hour, or that breaks the Δt bound at 900 s,
+  is reported as a model-structure finding, not shipped.
 - **What counts as socialising:** to match ATUS's category, which excludes talk at work and talk while buying, the
   measure is the *exclusive* talk share (daylife's order puts work first) plus time as a member of a group activity
   outside work.
@@ -577,10 +670,8 @@ S = λ_soc · A · Σ_f w_f · s_f · m_f · D̄_f        (per person-day)
   such.
 
 **Other initiatives** (rule draws 0 approach, door and wander, 9 leave activity, 13, 14, 16; motivated's non-social
-discretionary share). There is no time-use reference for "wander a few metres". These rates are today's per-consult
-chances at the cadence they were designed and accepted at, 900 s (ARC-27; step-08 Q10; step-09 C3):
-`λ = p₀ / 900 s`. So 900 s research runs keep their non-social behaviour, while hosted towns become calmer. The travel
-share is reported against ATUS, not targeted (Q-RP-5).
+discretionary share). There is no time-use reference for "wander a few metres". RP-b2 leaves them at RP-b1's
+`λ = p₀ / 900 s`, and the travel share stays reported, not targeted (Q-RP-5).
 
 ### 5.5 ATUS travel figure
 
@@ -591,7 +682,7 @@ b5 cites it. Market Town has no vehicles, and its longest walk is on the order o
 is expected to be minutes per day. That difference is a property of the town, reported as such, not a defect to
 correct.
 
-### 5.6 RP-b commit plan
+### 5.6 RP-b1 commit plan
 
 #### b1 — decision record, `Consult::elapsed`, rates and chances
 
@@ -604,12 +695,11 @@ correct.
 #### b2 — rule: classes and rates
 
 - **Scope:** `cognition/rule-controller/src/{paced.rs, social.rs, agenda.rs, offered.rs, rest.rs}`: constants become
-  `PerHour`, and draws use `chance_ppm(λ, elapsed)`. The social λ is a named constant whose value comes from b5's
-  calibration. Until b5 it is the 900 s conversion, marked `PROVISIONAL` and failing a test that refuses `PROVISIONAL` in
-  a release build. The class table goes in the module doc.
-- [ ] Validation: `paced_tests.rs`, `social_tests.rs` and the others: at `elapsed = 900`, every non-social band chooses
-  exactly as before (same draws, same outcomes) for a fixed set of recorded observations. That is the derivation's
-  fixed point, and it proves the conversion did not move them.
+  `PerHour`, each `p₀ / 900 s` (social bands included), and draws use `chance_ppm(λ, elapsed)`. The class table goes in
+  the module doc, naming RP-b2 as the change that will replace the social rates.
+- [ ] Validation: `paced_tests.rs`, `social_tests.rs` and the others. At `elapsed = 900`, every band chooses exactly as
+  before (same draws, same outcomes) for a fixed set of recorded observations. That is the derivation's fixed point, and
+  it proves the conversion moved nothing at the design cadence.
 
 #### b3 — motivated: the gate
 
@@ -625,12 +715,24 @@ correct.
   `--town` seat is answered at `h + 1` world s at scales 1 and 12 (test clock); a test that a line is answered at most
   once across a lattice consult and a reply consult at the same instant.
 
-#### b5 — calibration, invariance, ATUS shares, goldens
+#### b5 — invariance, ATUS shares reported, goldens
 
-- **Scope:** `.structured-coding/plans/research-use/evidence/research-parity/` (the calibration and invariance runs,
-  scripts reused from experiments-2: `extract.py`, `daylife.py`, the new `convstats.py`), the λ_soc constant, and
-  re-recorded goldens.
-- [ ] Validation: §7.2, §7.3.
+- **Scope:** `.structured-coding/plans/research-use/evidence/research-parity/` (the invariance runs; the motivated
+  `q₉₀₀` measurement; scripts reused from experiments-2: `extract.py`, `daylife.py`, the new `convstats.py`) and
+  re-recorded goldens. No rate is calibrated here.
+- [ ] Validation: §7.2 (pass condition), §7.3 (reported).
+
+### 5.7 RP-b2 (after CC-d) — the social calibration
+
+- **Precondition:** CC-d merged, RP-b1 merged.
+- **One commit plus evidence:**
+  - the calibration run (seeds recorded) measures `s_f`, `m_f`, `D̄_f` and `A`, and computes λ_soc by §5.4's formula;
+  - the social rate constants in `rule` and in motivated's social share become that value, with a citation comment;
+  - goldens are re-recorded.
+- **Acceptance:** §7.3's pass condition (socialising within ±25 % of 0.58 h; counts reported, with the plausibility
+  check of §5.4).
+- **Detail:** it is designed one step ahead, after CC-d freezes (the CC-d design may change what `D̄` means), in this
+  document's §5.7.
 
 ---
 
@@ -647,7 +749,7 @@ correct.
 | Drawing walking speed | clients, from disclosed speed × scale | — |
 
 The change amplification check: RP-a adds one Process to the pack that owns walks, and removes an action and its senders.
-RP-b changes two seat models and two host adapters along one new trait method. Neither touches the kernel, contracts,
+RP-b1 changes two seat models and two host adapters along one new trait method. Neither touches the kernel, contracts,
 `Person`, or an unrelated system. The two gate questions of `CLAUDE.md` §4 are answered as follows:
 
 - **Minecraft-like 3D client without kernel redesign:** yes. The 3D client draws disclosed positions at the disclosed
@@ -676,7 +778,7 @@ Assert:
 
 The test runs in CI (it is cheap: one simulated hour).
 
-### 7.2 Cadence invariance (RP-b)
+### 7.2 Cadence invariance (RP-b1)
 
 Rule-only Market Town, seeds 1–5, 3 days each, at `--pace 60` and at `--pace 900`, both with reply consults.
 
@@ -689,19 +791,22 @@ Rule-only Market Town, seeds 1–5, 3 days each, at `--pace 60` and at `--pace 9
   The 5-seed run is evidence in b5 and is not repeated in CI.
 - **Motivated:** the same comparison, seeds 1–3, reported. Pass on the same relation.
 
-### 7.3 ATUS shares (RP-b acceptance)
+### 7.3 ATUS shares (reported in RP-b1; the socialising pass condition is RP-b2's)
 
 Rule-only and motivated Market Town, seeds 1–5, 7 days, at the hosted cadence (pace 60) and the research cadence (900).
 Report the daylife table per arm against ATUS 2025:
 
-- **socialising** (exclusive talk + group activity outside work): mean within ±25 % of 0.58 h, and the share of
-  person-days with any socialising reported against ATUS's 30 % participation;
+- **socialising** (exclusive talk + group activity outside work), with the share of person-days with any socialising
+  against ATUS's 30 % participation, and conversations and group activities per person-day:
+  - RP-b1 reports it, with no pass condition; the expected result is well below 0.58 h, because conversations last
+    seconds;
+  - RP-b2 (after CC-d) passes when the mean is within ±25 % of 0.58 h and §5.4's count plausibility check holds;
 - **travel** against the b5-cited ATUS figure (reported, not a pass condition, §5.5);
 - **sleep** and **meals** against 9.03 h and 1.21 h (reported; these are other lanes' mechanisms);
-- **talk_high flags** (> 4 h): zero expected.
+- **talk_high flags** (> 4 h): zero expected, in both RP-b1 and RP-b2.
 
-The ±25 % band is the tolerance of one calibration computed from measured quantities. It is stated here, before any
-run, and is not widened after.
+The ±25 % band (RP-b2) is the tolerance of one calibration computed from measured quantities. It is stated here, before
+any run, and is not widened after.
 
 ### 7.4 Mutants (each must make a named test fail; recorded in the PR evidence)
 
@@ -744,11 +849,13 @@ two simulated hours at time scale 12" becomes ten simulated minutes, and the che
 
 | PR | Interaction |
 | --- | --- |
-| #807 Scheduled acts (run/server/LM seats) | Touches `run.rs` and `hosted.rs`; whichever merges second rebases. Scheduled acts are condition-class (§5.1), with no conversion |
-| #819 CC-b LM guard | Disjoint; Q-RP-7 would reopen Q-CC-1 as CC-d after CC-b |
+| #825 LDL (design merged; `pr-lm-daily-life.md`) | **Conflict with RP-a.** D-LDL-7 arms the `reached` trigger where an accepted `go` sets `_walking = True` (`lockstep.py` `_consult`; `seat.py`, the pacer's start). It fires where `lockstep.py` `_stride` sets `_walking = False` (`seat.py` `_walking`). RP-a removes `_stride` and the pacer, so `reached` must be re-anchored on the **disclosed `walking` record**: armed when an accepted `go` is followed by the seat's own `walking` appearing in an observation, fired when it disappears (or a `walk-ended` for the seat is perceived). That is the same signal both runners already ingest, with no host pacing. Its cost model (D-LDL-8, ≈ 3 `reached` per seat-day) counts `go`s, not strides, so it holds. Walks become about 30× shorter, though, so `reached` and the following `part`/`idle` consult come sooner; the trigger ceilings and the C3 scripted count are re-measured on the new build. **Order:** whichever lands second carries the change. If LDL's implementation lands first, RP-a's a4 re-anchors `reached` and runs LDL's resume-equality test (M7); if RP-a lands first, LDL's implementation uses the `walking` record from the start. A note is added to D-LDL-7 in a1 |
+| #807 Scheduled acts (run/server/LM seats) | Touches `run.rs` and `hosted.rs`; whichever merges second rebases. Scheduled acts are condition-class (§5.1), with no conversion. **At reply consults (RP-b1): no.** The band runs at lattice consults only, as #807 §4.2 states, because a reply consult is reactive and must not fire a time-scheduled act early. **`check_pace`:** #807 refuses a `--pace` longer than the shortest act window, so that some lattice consult falls inside every window. Under RP-b1 that check stays on the **lattice period** (`--pace`), not on `elapsed`: reply consults are extra, never guaranteed, so they cannot be counted on to cover a window. Inside the band, the window test `P ≤ t ≤ P + W` reads the consult instant, not `elapsed`, so it is unchanged. **Tests:** #807's `--stride` uses become `--step` (RP-a). Its `--pace` uses stay, with `Consult::pace` reads becoming the host's lattice period passed to the band (the band is a host wrapper, so it is told the period directly rather than reading `Consult::elapsed`) |
+| #819 CC-b LM guard | **Unaffected.** Its D-b3 "4 lines" and the 5-consults-per-encounter checkpoint were set for **external LM seats** at a 30 s lattice. RP-b1's reply consults apply only to in-process seats; external seats keep `--step` (30 s by default, Q-RP-9) and trigger on lines themselves. RP-a changes nothing in its scope beyond removing `_stride`, which CC-b does not use. CC-d (Q-RP-7) follows CC-b |
 | #827 LT research towns (30 and 100 residents) | The ARC-341 cap they plan around becomes `pace − 1` for in-process seats (RP-a), which removes their `--stride` workaround |
 | #816 MSG-a messages | A letter is not a reply trigger (not addressed speech); `addressed` decides. Disjoint otherwise |
-| Experiments-2 lane | Saves break at RP-a; the interim cadence (12/60) stands until RP-b; results are reported pre-RP and post-RP |
+| Experiments-2 lane | Saves break at RP-a; the interim cadence (12/60) stands until RP-b1; results are reported pre-RP and post-RP |
+| #826 HB (Haiku backend) | No interaction |
 
 ---
 
@@ -759,20 +866,22 @@ two simulated hours at time scale 12" becomes ten simulated minutes, and the che
 | Hosted bandwidth: 12 strides per walker per wall second at 12× (Market Town 11 people: up to 132 `arrived` per wall s; a 100-person town ~1 200) | a6 measures frames per wall second on hosted Market Town at 12× with a 2D client; if it exceeds the protocol's budget, the remedy is presentation batching in the server's frame writer (no rule change), designed separately |
 | `run` wall time: strides are distance-bound, so the count is unchanged; wakes become one per second per walking second | measured in a6 (Market Town 30 days before/after); > 2× wall time is reported |
 | 1 s deadlock bound (`WAITS_MAX` 20 s) ends more walks `stalled` | measured (a6 acceptance) |
-| Socialising misses ATUS because rule conversations take seconds | expected unless Q-RP-7 (CC-d); reported, with group activity carrying the share |
-| Calibration seen as tuning | λ_soc is a formula of a cited reference and of quantities measured once; the run and its seeds are recorded before acceptance |
+| Socialising below ATUS after RP-b1, because rule conversations take seconds | expected and reported; not targeted until RP-b2, after CC-d (B1) |
+| Calibration seen as tuning (RP-b2) | λ_soc is a formula of a cited reference and of quantities measured once, after `D̄` comes from a world rule; the run and its seeds are recorded before acceptance; counts are checked as well as time |
 
 ---
 
-## 11. One PR or two
+## 11. How many PRs, in what order
 
-**Two PRs: RP-a (speed), then RP-b (cadence).**
+**RP-a (speed) → RP-b1 (cadence) → CC-d (speaking time; its own design) → RP-b2 (social calibration).**
 
-- They own different modules (movement, hosts and clients; seat models and host scheduling).
-- They break different saves for different reasons.
-- RP-b's calibration measures walking in world time, so it needs RP-a first.
-- Each is reviewable alone. RP-a is about 6 commits, RP-b about 5.
-- Q-RP-7's CC-d, if ruled, is a third design.
+- RP-a and RP-b1 own different modules (movement, hosts and clients; seat models and host scheduling) and break saves
+  for different reasons.
+- RP-b1's invariance evidence measures walking in world time, so it comes after RP-a.
+- RP-b2 needs a realistic conversation length, so it comes after CC-d (B1).
+- Size: RP-a about 6 commits, RP-b1 about 5, RP-b2 one plus evidence.
+- During the interim (RP-a merged, RP-b1 not yet), hosted towns keep their lattice with real-speed walking, and research
+  arms continue under Q-RP-10 (A).
 
 ---
 
@@ -781,15 +890,15 @@ two simulated hours at time scale 12" becomes ten simulated minutes, and the che
 | Id | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | **Q-RP-1** | Hosted play under real world-time walking: at Market Town's 12× people walk 16 m/s on screen (§4.7) | (A) keep 12× defaults and accept fast on-screen walking; (B) playable worlds default to **scale 1** (real time), with 6/12/24 offered as a visible fast-forward; (C) a middle default (e.g. 2×: 2.7 m/s on screen, 12 h day) | **(B).** It is the only setting where what the player sees is the world at natural walking speed (realism first; *Animal Crossing* precedent), and fast-forward then honestly speeds everyone (*The Sims* precedent). Cost: a hosted day takes 24 wall hours, and the 2026-10-08 "faster day by default" requirement is withdrawn for playable worlds |
-| **Q-RP-2** | The player's key walking is client physics at 1.45 m/s wall, 12× slower than everyone at 12× | (A) the client scales its key speed to `own speed × scale`; (B) leave it at wall speed; (C) add a server world-time speed bound on `move` (closes ARC-26 L-1; needs sub-second accounting, WorldTime is whole seconds) | **(A) now, (C) as a filed follow-up.** Under (B) the player would be the only slow person in town |
+| **Q-RP-2** | The player's key walking is client physics at 1.45 m/s wall, 12× slower than everyone at 12× | (A) the client scales its key speed to `own speed × scale`; (B) leave it at wall speed; (C) add a server world-time speed bound on `move` (closes ARC-26 L-1; needs sub-second accounting, WorldTime is whole seconds) | **(A) now, (C) as a filed follow-up.** Under (B) the player would be the only slow person in town. Under (A), budgeted clients hit a ceiling of 20 m/s wall (`MAX_STRIDE` 2 m × `R` 10/s; §4.6 N2): enough for 12×, not for 24×, where keys cap at about 0.8 m/s of world time until (C) |
 | **Q-RP-3** | Per-person walking speed distribution | (A) one world default 1.34 m/s plus optional per-person `gait`; (B) seeded normal draw (Weidmann SD 0.26 m/s); (C) age/sex table (Bohannon & Andrews 2011), once the person model has age | **(A).** (B) invents individual differences the person model does not explain; (C) when age exists |
-| **Q-RP-4** | Social initiative calibrated to ATUS 2025 (0.58 h/person-day socialising); hosted towns become much quieter (from ~4–5 h of talk per person-day today) | (A) yes, mean 0.58 h, socialising = exclusive talk + group activity outside work; (B) calibrate to 1.92 h (those who did); (C) no reference, keep the 900 s values | **(A).** The all-person mean is the right target for a whole population, and participation (30 %) is reported as a second check |
+| **Q-RP-4** | Social initiative calibrated to ATUS 2025 (0.58 h/person-day socialising) **in RP-b2, after CC-d**; until then (RP-b1) the 900 s values are read as rates and S is only reported. Hosted towns become much quieter already at RP-b1 (from ~4–5 h of talk per person-day today) | (A) yes, mean 0.58 h, socialising = exclusive talk + group activity outside work, after CC-d; (B) calibrate to 1.92 h (those who did); (C) no reference, keep the 900 s values for good | **(A).** The all-person mean is the right target for a whole population, and participation (30 %) and counts are reported as further checks |
 | **Q-RP-5** | Reference for the non-social initiative rates (wander, doors, sit, offered, agenda) | (A) today's per-consult chances at 900 s, read as rates; (B) at 60 s (hosted) | **(A).** These were designed and accepted at 900 s (ARC-27); (B) is what produced 4.7 h of travel. Travel is reported against ATUS |
 | **Q-RP-6** | Reply consults one world second after an addressed line, in both hosts (amends ARC-341 for in-process seats: consults may share an instant, ordered by roster) | (A) yes; (B) no, keep the lattice (conversation length stays a cadence artefact) | **(A).** Without it R-2 is not met for anything conversational (§1.3) |
-| **Q-RP-7** | With 1 s replies, conversations last seconds because no line takes world time (Q-CC-1 ruled no speaking time) | (A) reopen Q-CC-1 as a separate design CC-d (a line takes speaking time at a cited speech rate; the listener replies after it ends) after RP-b; (B) leave it | **(A), as its own design after RP-b.** The ATUS calibration is recomputed by the same formula when CC-d lands |
-| **Q-RP-8** | One PR or two | (A) RP-a then RP-b; (B) one | **(A)** (§11) |
+| **Q-RP-7** | **The CC-d design: per-line speaking time.** With 1 s replies, conversations last seconds because no line takes world time (Q-CC-1 ruled no speaking time), which blocks RP-b2. CC-d reopens Q-CC-1: a line takes world time at a cited conversational speech rate, and the listener can reply only after it ends | (A) commission CC-d as its own design document now, to be implemented after RP-b1 and before RP-b2; (B) leave Q-CC-1 standing and give up RP-b2 (S stays reported only) | **(A).** It is the world rule that makes conversation length a property of people rather than of hosts. A design session can draft it in parallel with RP-a's implementation |
+| **Q-RP-8** | How many PRs, in what order | (A) RP-a → RP-b1 → CC-d → RP-b2; (B) RP-a then one RP-b with the social calibration marked provisional and re-run after CC-d | **(A)** (§11; red team B1). (B) would ship an ATUS-labelled constant that is known to be wrong |
 | **Q-RP-9** | `--stride` after RP-a | (A) rename to `--step` (lockstep external seats' step period only, default 30); (B) remove and step external seats at the pace | **(A).** Keeps Q-MA3b-1's 30 s reply bound for LM seats |
-| **Q-RP-10** | Research saves and baselines break at RP-a | (A) in-flight experiments-2 arms finish on their pinned binary; new arms after merge; results reported pre-RP / post-RP; (B) stop the lane until RP-b | **(A).** The interim cadence (12/60) already sits under the operator's ruling |
+| **Q-RP-10** | Research saves and baselines break at RP-a | (A) in-flight experiments-2 arms finish on their pinned binary; new arms after merge; results reported pre-RP / post-RP; (B) stop the lane until RP-b1 | **(A).** The interim cadence (12/60) already sits under the operator's ruling |
 | **Q-RP-11** | Re-validation of MVP-0A | (A) free checks 1–9 and 11 after each PR; Check 10 at the next milestone; (B) all checks per PR | **(A)** (§8; *CI: relevant per PR*) |
 
 ---
@@ -799,12 +908,13 @@ two simulated hours at time scale 12" becomes ten simulated minutes, and the che
 | Item | Value |
 | --- | --- |
 | Base | `origin/main` after this design's docs PR merges; each PR records its exact base |
-| Worktrees | one per PR under `/Users/yuema137/mineworld-worktrees/` (`impl-rp-a`, `impl-rp-b`); never `/tmp` |
+| Worktrees | one per PR under `/Users/yuema137/mineworld-worktrees/` (`impl-rp-a`, `impl-rp-b1`, later `impl-rp-b2`); never `/tmp` |
+| Scope frozen by this document | RP-a and RP-b1. RP-b2 is frozen separately after CC-d (§5.7) |
 | Owner | one implementer per PR; the red-team lead reviews the design and each PR |
 | Local validation | the per-commit commands above; no local full-workspace test with many agents (R-LOAD-1); CI on the exact head gates |
 | CI | impact-selected (`scripts/ci_impact.py`); RP-a reaches clients, so its client jobs run on macOS, Linux and Windows; no `milestone` label |
 | Spending | none. No paid model or generation call; lockstep validation uses recorded cassettes |
-| Stop conditions | a change to an invariant in §2; any rule that reads the time scale; a stalled-walk or wall-time regression beyond §4.11 a6 or §10; ATUS socialising outside ±25 % (reported, not tuned) |
+| Stop conditions | a change to an invariant in §2; any rule that reads the time scale; a stalled-walk, `WAITS_MAX`-ended or wall-time regression beyond §4.11 a6 or §10; any interpenetration at a stride instant; (RP-b2) ATUS socialising outside ±25 % or implausible counts (reported, not tuned) |
 | Merge | by the primary under the 2026-11-27 grants once CI is green on the exact head, the red-team review has passed and a planted mutant has been caught; the save break is logged for the operator's milestone review |
 
 ---
@@ -813,5 +923,7 @@ two simulated hours at time scale 12" becomes ten simulated minutes, and the che
 
 - [x] Audit (§1), with measurements from the audit's saves (§1.3).
 - [ ] Operator answers to §12.
-- [ ] Red-team review of this design.
+- [x] Red-team review r1 (`_reviews/828-20261212.md`): RP-a PASS-WITH-NITS; RP-b FAIL (B1, B2). Revision 2 addresses
+  B1 (split into RP-b1 / CC-d / RP-b2), B2 (§9: #825, #807, #819), N1 (§5.2 resume), N2 (§4.6), N3 (§4.11 a6).
+- [ ] Red-team re-review of revision 2.
 - [ ] `DESIGN FROZEN`.
