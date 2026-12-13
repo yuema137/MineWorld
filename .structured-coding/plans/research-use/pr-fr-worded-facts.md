@@ -1,9 +1,45 @@
 # PR FR-1: every effect reaches the person in words, and every rule is stated (lateness fines, provisions, offers)
 
-## DRAFT — not frozen
+## DESIGN FROZEN
 
-**Lifecycle:** DRAFT, ready for red-team and operator review. Nothing here authorizes implementation. Freezing needs
-the operator's answers to §13 and a `DESIGN FROZEN` header written from them.
+**Design revision:** r2. r1 is head `e5d70d0d5` (PR #839). The red team passed it with nits
+(`/Users/yuema137/mineworld-worktrees/_reviews/839-20261213.md`: PASS-WITH-NITS, conditions C1–C3, nits N1–N4, three
+extra mutants). All of them are folded in here, together with the check against `ENGINEERING_RULES.md` §23 (PR #840,
+§5.1).
+
+**Approved by / evidence:** the operator, 2026-12-13, relayed by the coordinator: "全部照建议，审过即定稿" ("everything
+as recommended; freeze once reviewed"). Every question in §13 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-FR-1 | A: the owning pack words the fact, server-side, per observer, with typed references |
+| Q-FR-2 | A: phases FR-1 … FR-5 (§11) |
+| Q-FR-3 | A: the rule's text is composed from its owners; governance gets no authored `text:` |
+| Q-FR-4 | A: the employer posts a notice on the `notices` board, with a workplace fallback; letters come in FR-4 |
+| Q-FR-5 | A: the static `Provision … in force` line is removed |
+| Q-FR-6 | A: "my employer" in FR-1; Organization names come in FR-3 |
+| Q-FR-7 | A: the Gate passes on deterministic presence; mentions are reported only |
+| Q-FR-8 | A: a one-day session, hard stop US$0.90, ≤ US$1 in total |
+| Q-FR-9 | A: implementation starts after LDL's implementation PR merges |
+| Q-FR-10 | A: the kernel's `emitting_internal` declaration check is accepted |
+
+**Revision history, r1 → r2:**
+- **C1:** the lockstep path is covered (§4.3; I-FR-3; M6, M13).
+- **C2:** per-employee scoped terms get one notice per distinct resolved term set (§6.2; M14).
+- **C3:** standing notices are keyed by provision, and employment withdraws them (§6.2; M15).
+- **N1:** wording is treatment (I-FR-2; §9.4).
+- **N2:** the gate checks the actor's perspective and one other perceiver (C2).
+- **N3:** FR-1 relays the refusal code verbatim (§4.6; C3).
+- **N4:** G-2 requires the notice only for bound employees.
+- **World rule:** "employers post their rules" is listed as a configurable world rule (§6.5).
+
+**Implementation base:** `origin/main` after this PR and LDL's implementation PR have merged (Q-FR-9). The
+implementation session records the exact commit in its handoff.
+
+**Execution contract:** §14.
+
+**Lifecycle:** FROZEN. Scope, the invariants (§5), acceptance (§8), the Gate (§9.3) and the mutants (§9.2) are frozen.
+Progress, evidence and bounded discoveries stay writable in §15.
 
 **Effort:** research-use. **Role:** the design of the fact-rendering effort (FR) as a whole (§11, the phased plan
 FR-1 … FR-5) and the full PR-level design of its first PR, **FR-1**. Later PRs stay at medium scope until FR-1's
@@ -239,8 +275,17 @@ refusal an outcome carries; serde `skip_serializing_if = "Option::is_none"`, so 
 bytes as today. The kernel is unchanged: it never calls a wording function (wordings are presentation, and the kernel
 does not present).
 
-The implementer audits the exact construction sites (C1 step 1); the two files above are the audited entry points,
-and `server/src/hosted.rs` / `server/src/protocol/delta.rs` are the known consumers.
+**The headless lockstep path (`mineworld run --cognition`) uses the same function.** LM research seats, the Gate
+included, run through `tools/cli`. That path builds its facts with `mineworld_server::wire_fact`
+(`tools/cli/src/lockstep/hearing.rs:14, 101`) and its frames as the server's `WireObservation`
+(`tools/cli/src/lockstep/frames.rs:17, 42`). `mineworld perceived --json` builds them with the same function
+(`tools/cli/src/perceived.rs:24, 103`). All three call sites get the observer-taking `wire_fact` and the same wording
+registry; none of them builds its own. I-FR-3 therefore covers four paths: in-server, joined, lockstep and
+`perceived --json`.
+
+The implementer audits the exact construction sites (C1 step 1). The audited entry points are the two server files
+above and the three `tools/cli` call sites. `server/src/hosted.rs` and `server/src/protocol/delta.rs` are the known
+consumers.
 
 ### 4.4 The reader (cognition)
 
@@ -267,14 +312,32 @@ contract's schema.
 
 ---
 
+### 4.6 Interim refusal relay (N3)
+
+FR-1 stops `controller/consult.py:385` collapsing every refusal to `rejected`. The re-ask note relays the wire's own
+refusal verbatim: the pack's `code` for `Rejection::System`, or the kernel kind's snake-case name
+(`too_far_away`, `busy`, …). An example is `The world refused your choice: insufficient-funds. Choose again from
+what is listed.` (`controller/prompt.py:164–172`). Where FR-1's packs word the refusal, its wording replaces the code
+(`penalize`).
+
+This is interface under `ENGINEERING_RULES.md` §23.2: it states why the reply could not be used, and it lists the
+same offers. It does not show the developer `detail`. It adds no memory record; remembering refusals is FR-4's. It
+closes most of F-2's parity gap now, and FR-4's wordings replace the codes.
+
 ## 5. Invariants
 
 - **I-FR-1 (owner words).** A Wording is produced only by the pack that owns the fact, provides the offer, or issued
   the refusal. No cognition, client or kernel code composes domain text.
 - **I-FR-2 (presentation only).** A Wording is never a fact, never in a payload, digest, save or resume comparison.
-  Changing any wording changes no fact, no digest and no replay (pinned by a digest test, C1).
+  Changing a wording changes no fact, no digest and no world replay; a digest test pins this (C1). **Consequence (N1):**
+  a wording is part of an LM seat's *input*, so a wording edit is a **prompt change**. A recorded cassette misses on
+  it in lockstep replay, and in a pre-registered session it is a change of treatment. Research sessions therefore pin
+  the build, and each run manifest records the build commit and the wording fingerprint (§9.4).
 - **I-FR-3 (one Observation).** Every controller receives the same Observation for the same observer and revision,
-  wordings included. The in-server rule controller and a joined LM seat are tested on one frozen world revision.
+  wordings included, on every path: in-server (rule controllers, `server/src/hosted.rs`), joined (wire frames),
+  headless lockstep (`mineworld run --cognition`, `tools/cli/src/lockstep/`) and `mineworld perceived --json`. All of
+  them attach wordings through the one observer-taking `wire_fact`/perception function. They are tested on one frozen
+  world revision.
 - **I-FR-4 (rule controller unchanged).** The rule controller reads no wording; its decision sequence on the frozen
   golden scenarios is byte-identical to the base.
 - **I-FR-5 (references, not names).** A wording's text never contains a display name, an entity id or a number that
@@ -289,6 +352,20 @@ contract's schema.
   should hurry"), no emotion (`pr-le-leave-early` §0.4).
 - **I-FR-9 (absent packs, absent change).** A world without `employment`, `governance`, `economy` renders exactly as on
   the base, except for any fact the base rendered generically that FR-1's packs now word.
+
+### 5.1 Check against `ENGINEERING_RULES.md` §23 (PR #840, branch `docs/emergence-principle`)
+
+| Rule | How FR-1 meets it | Evidence in this design |
+| --- | --- | --- |
+| E-1 No patches | FR-1 adds no trigger, suppression, rewrite or instructing line. It **removes** one patch-like element: the static provision label, which is privileged disclosure under §23.2 (c)6 because it shows a rule to people who never perceived it | §6.3; A-3; M8 |
+| **E-2 Explicit rules** | The fine is employment's declared world rule, with parameters, defaults and bounds (`EmploymentParameters`, `interactions.rs:45–61`). FR-1 makes its terms *stated*, worded from the resolved parameters. Posting rules is itself declared as a configurable world rule (§6.5). Nothing about the rule lives in a Controller | §§6.1, 6.5; D-FR-5; M5, M14 |
+| **E-3 Plain perceivable feedback** | Each fine-path effect is worded by its owner and reaches the person at the time it happens: the deduction with its cause and rule, the lateness, the transfer, the enactment, the terms notice. A refusal shows its code (interim, §4.6) or its wording. The same Observation reaches every Controller kind (I-FR-3) | §§4.3, 4.5, 4.6, 6; A-1, A-2; G-1, G-2 |
+| E-4 One thinking rhythm | FR-1 adds no consult kind. A perceived notice is a perceived change under the existing rules | — |
+| **E-5 Describe, do not instruct** | Wordings state facts only (I-FR-8). Offer wordings say what the act is (`buy one newspaper for $2.00 here`), never that it should be preferred. The re-ask note keeps the same offers and states only the refusal (§4.6). The Gate does not require rule mentions (Q-FR-7) | I-FR-8; §§7, 4.6, 9.3 |
+| E-6 Outcomes emerge | FR-1 adds no fixed number. The amounts shown are the institution's own parameters | §6.1 |
+| E-7 Pluggable and tunable | The wording hooks default to `None`. `announce:` is optional; without it, or without `notices`, the fallback applies, and a world without employment or governance is unchanged (I-FR-9) | §§4.2, 6.2, 6.5 |
+| E-8 Same rules for every Controller | Wordings are attached for every observer whatever drives it, and the rule controller ignores them (I-FR-4) | I-FR-3, I-FR-4 |
+| E-9 Information, not privilege | The reader substitutes only names, kinds and units the observer has perceived. Unknown references stay "someone", "somewhere" or "an item" | §4.4; I-FR-5; M10 |
 
 ## 6. Provision text (principle 2): what a person perceives about a provision
 
@@ -315,23 +392,39 @@ scoped by actor/target/place), so the stated rule cannot drift from the applied 
 
 ### 6.2 How it reaches the person (the channel)
 
-Recommended (Q-FR-4 option A): **the employer's notice on the `notices` board.**
+Ruled (Q-FR-4 option A): **the employer posts a notice on the `notices` board.**
 
-- `notices` gains a request path any pack may use: a new notices-owned event type `notice-requested {topic, publisher:
-  Organization, body: text-with-refs, until: provision-lifted | instant}` that another pack emits
-  (`SystemDeclaration::emitting` of an event owned by another system, `emits_owned_by_others`, the pattern by which
-  employment's `wage-due` is answered by economy, ARC-28). Notices validates the topic, accepts an **Organization**
-  publisher for requested notices only, and publishes as today (`notice-published`). A requested notice stays on the
-  board until its `until` condition (a standing rule), not for `valid_for`.
-- `employment` emits `notice-requested` when it applies or lifts a provision (it already hears `provision-enacted`/
-  `provision-repealed`, `provisions.rs`), on the topic the world names in employment's section (`announce: { topic:
-  staff.rules }`), one notice per employer whose staff the conditional entries bind.
-- Subscribers — the world's choice, e.g. `defaults.by_tag: { employee: [staff.rules] }` — get it in their inbox and see
-  it on their board, which is how a working person learns a workplace rule. Memory keeps it (the existing
-  `notice-published` renderer, replaced in FR-1 by notices' own wording).
-- Governance's `provision-enacted` keeps its audience (public) and gains its wording: the town's announcement.
+- **The request path.** `notices` gains a path any pack may use: two new event types that notices owns and other packs
+  emit (`emits_owned_by_others`, the ARC-28 pattern by which economy answers employment's `wage-due`):
+  - `notice-requested {topic, publisher: Organization, standing_key, audience: [PersonId], body: text-with-refs}`
+  - `notice-withdrawal-requested {topic, publisher, standing_key}`
 
-Without `notices` in a world, employment states `terms-posted` directly to each bound employee at their next arrival
+  Notices validates the topic and accepts an **Organization** publisher, for requested notices only. It publishes as
+  today (`notice-published`), to the topic's subscribers **who are in `audience`**. A requested notice is **standing**:
+  it stays on the board until a withdrawal with the same key, not for `valid_for`. Notices stays ignorant of
+  provisions: `standing_key` is an opaque slug the requester chooses.
+- **Board supersession (C3).** Today the board keeps the newest notice per `(topic, publisher)`, the rule behind #799
+  R1. Standing notices are keyed instead by **`(topic, publisher, standing_key)`**. A second provision posted by the
+  same employer, or any other staff notice on that topic, therefore never replaces a rule that is still in force.
+  Ordinary notices keep today's rule unchanged.
+- **Who takes a notice down (C3).** The requester does. When employment hears `provision-repealed` (it already does,
+  `provisions.rs`), it emits `notice-withdrawal-requested` for each standing notice it posted for that provision, and
+  then posts one ordinary notice saying the rule was lifted. Notices removes the board entry and states the removal
+  in its own fact. Notices never reads governance's types.
+- **Per-employee terms (C2).** `EmploymentParameters` can be scoped by actor, target and place, so two employees of
+  one employer may resolve different terms. On apply, employment groups the employees the provision's conditional
+  entries bind **by their resolved term set** (grace, rate, cap, enabled). It posts **one notice per distinct set**,
+  with `standing_key = <provision>.<n>` (n numbering the sets in employee-id order) and `audience` = exactly that
+  group. Each employee therefore reads their own numbers, and nobody reads terms that do not bind them. A test pins
+  this: a scoped entry, two employees with different terms, each perceiving only their own (M14).
+- **Topic.** The world names the topic in employment's section (`announce: { topic: staff.rules }`). Subscriptions
+  are the world's choice, e.g. `defaults.by_tag: { employee: [staff.rules] }`. Subscribers get the notice in their
+  inbox and see it on their board, which is how a working person learns a workplace rule. Memory keeps it: FR-1
+  replaces the `notice-published` renderer with notices' own wording.
+- **Governance.** `provision-enacted` keeps its audience (public) and gains its wording: the town's announcement.
+
+Without `notices` in a world, and with `announce_at_workplace: true` (§6.5), employment states `terms-posted` (worded
+per employee, so scoped terms are each employee's own) directly to each bound employee at their next arrival
 at the workplace (perceived at the workplace, which employment already observes for lateness) — still in-world, still
 at a time and place. A world author who wants letters chooses option C later (FR-4).
 
@@ -348,6 +441,18 @@ FR-1 does not add Organization names. In the employee's own perspective the owne
 when the observer is its employee (employment knows), so Bob reads "My employer deducted $1.65 from my pay…". Shops in
 offers render as the place ("at Station Hall"). Organization display names, disclosed by `naming` to members and to
 those at the organization's places, are FR-3 (Q-FR-6).
+
+### 6.5 "Employers post their rules" is a world rule (E-2, E-7)
+
+Posting is a modelled institutional behaviour, not advice to anyone. It is declared in employment's contract and
+configuration like any other world rule:
+
+| Rule | Owner | Parameter | Default | When absent |
+| --- | --- | --- | --- | --- |
+| An employer posts the terms of each provision that changes its staff's parameters, when the provision is applied and when it is lifted | employment | `announce: { topic }` in employment's section | absent (off) | With `notices` absent, and `announce_at_workplace: true` (default `false`): `terms-posted` at the employee's next workplace arrival. With both off: nobody is told, and the person learns the rule through its consequence (the worded deduction) |
+
+The reference worlds that enable `governance` (`market-town` and the `mt-jobs-resp` evidence world) set `announce`.
+The default stays off, so no existing world changes. The parameter's source is this design's ruling, Q-FR-4.
 
 ## 7. G-28 in FR-1: an offer says exactly what it is
 
@@ -370,9 +475,11 @@ offer the model fills) is worded from its target and type only. `Offer.detail` a
   `My employer deducted $1.65 from my pay for being 33 minutes late for my shift on Day 1 11:00 (Fines for lateness).`,
   `I was 33 minutes late for my shift at Station Hall.`, and the transfer worded by economy. Exact strings are fixed
   in the C4 golden, written by hand from the payloads before the implementation (§9.2 rule on self-reference).
-- **A-2 (the rule is stated).** Every employee subscribed to `staff.rules` perceives one notice whose rendered text
-  states grace, rate, cap and the provision, with numbers equal to the resolved parameters; an employee whose
-  parameters differ (a scoped entry) reads their own numbers.
+- **A-2 (the rule is stated).** Every employee who is subscribed to `staff.rules` **and bound by the provision**
+  perceives one standing notice. Its rendered text states grace, rate, cap and the provision, and its numbers equal
+  that employee's resolved parameters. An employee whose parameters differ (a scoped entry) reads their own numbers
+  and not the others' (C2). An unbound person perceives no staff notice. Two provisions in force for one employer give
+  two standing notices that are both on the board; repealing one withdraws only that one (C3).
 - **A-3 (no static label).** No prompt in FR-1's goldens contains `Provision … in force`.
 - **A-4 (offers).** At Station Hall's newsstand the `buy` offer reads `buy one newspaper for $2.00 here`; at a food
   shop the food is named. The scripted LDL normal-life scenario no longer buys a newspaper for a meal (`no_meal` = 0
@@ -390,8 +497,8 @@ offer the model fills) is worded from its target and type only. `Offer.detail` a
 | --- | --- | --- |
 | Static | clippy/rustfmt/ruff/pyright on changed crates and modules; serde/JSON-schema of `Wording` | — |
 | Unit (Rust) | each worded kind of employment, governance, economy (money), notices, consumption, inventory, item-transfer: perspective (actor, other, absent observer), refs typed, text ≤ 280 B, no name/id/number in text (I-FR-5); the terms sentence equals resolved parameters incl. a scoped entry; `wage-deduction-due` v2 carries `rule`, v1 still decodes | prompt layout |
-| Integration (Rust, `server`) | one world revision: in-server rule controller and a joined seat receive identical Observations with wordings (I-FR-3); wording change → same digest (I-FR-2); `notice-requested` → `notice-published` on the board until `provision-lifted` | — |
-| Gate test (Rust, `systems/installed/tests/wordings.rs`) | I-FR-6 over every installed pack | — |
+| Integration (Rust, `server` and `tools/cli`) | one world revision gives identical Observations, wordings included, on the in-server, joined, lockstep (`run --cognition` frames) and `perceived --json` paths (I-FR-3); changing a wording leaves the digest unchanged (I-FR-2); `notice-requested` → `notice-published` stays on the board until `notice-withdrawal-requested`; two provisions from one employer on one topic both stand (C3); a scoped entry with two employees → two notices, each to its own audience (C2) | — |
+| Gate test (Rust, `systems/installed/tests/wordings.rs`) | I-FR-6 over every installed pack. Each worded kind is worded for the **actor's perspective and one other perceiver** from its audience (N2), and both must return `Some` with different text where the perspectives differ. It also writes the wording fingerprint (§9.4) | — |
 | Unit (Python) | `worded.py` substitution (unknown person/place, unknown kind, unit formatting, instant/duration); goldens A-1, A-3, A-4; absent-pack goldens byte-identical (I-FR-9) | model behaviour |
 | Scripted cassette (Python) | LDL normal-life scenario `no_meal` for Erin/Ivan (A-4) | — |
 | Real-LLM Gate 1 | §9.3 | — |
@@ -407,13 +514,18 @@ offer the model fills) is worded from its target and type only. `Offer.detail` a
 | M3 | Employment words `wage-deduction-due` with the employer's name spelled into `text` | I-FR-5 unit |
 | M4 | Wording included in the payload / digest | C1 digest test |
 | M5 | Terms sentence reads defaults instead of resolved parameters | A-2 scoped-entry unit |
-| M6 | Server attaches wordings on the wire path only, not to in-server Observations | I-FR-3 integration |
+| M6 | Wordings attached on the wire path only, not to in-server Observations | I-FR-3 integration (in-server vs joined) |
 | M7 | Rule controller branches on wording presence | I-FR-4 golden decision sequence |
 | M8 | `situation.py` keeps the `Provision … in force` line | A-3 golden |
 | M9 | `buy` offer worded without the kind ref | A-4 golden |
 | M10 | `worded.py` shows an unknown person's id instead of "someone" | Python unit |
-| M11 | Requested notice expires at `valid_for` instead of `provision-lifted` | notices integration |
+| M11 | A standing notice expires at `valid_for` instead of at its withdrawal | notices integration |
 | M12 | `wage-deduction-due` v2 without `rule` | employment unit |
+| M13 | The lockstep frames (`tools/cli/src/lockstep/hearing.rs`) call the old observer-less `wire_fact` or skip the wording registry | I-FR-3 integration (lockstep vs joined) |
+| M14 | Employment posts one notice per employer with the first employee's resolved terms | C2 scoped-terms integration |
+| M15 | The board keeps standing notices by `(topic, publisher)` only, so a second provision supersedes the first | C3 two-provisions integration |
+| M16 | The re-ask note still says `rejected` instead of relaying the code (§4.6) | Python unit on `consult.py`/`prompt.py` |
+| M17 | The gate test words only one perspective (N2) | C2 gate test, with a pack whose wording returns `None` for a non-actor |
 
 Expected values are written by hand from payloads and parameters before implementation, never captured from the code
 under test (test rules §25). Golden renders are re-captured only for the lines FR-1 changes, and the diff is reviewed
@@ -431,8 +543,9 @@ line by line.
   case-insensitive. Bare "late" is excluded (E-6: everyday use).
 - **Pass conditions (deterministic, from the prompts):**
   - G-1: Bob's first consult after 11:32 contains A-1's deduction line, the amount and the rule title. **FAIL** otherwise.
-  - G-2: every LM seat's consults after the notice contain the notice text on the board or in memory; no prompt
-    contains `Provision … in force`. **FAIL** otherwise.
+  - G-2: every LM seat **bound by the provision** (an employee whose parameters it changes, subscribed to the topic)
+    has consults after the notice that contain the notice text, on the board or in memory. No unbound seat's prompt
+    contains the staff notice, and no prompt contains `Provision … in force`. **FAIL** otherwise.
   - G-3: zero `fallback` renders and zero entity ids in any prompt. **FAIL** otherwise.
   - G-4: every `buy` the LM seats attempt names an item in its offer line. **FAIL** otherwise.
 - **Measured, reported, not pass/fail:** M-a rule mentions in LM utterances, before (Day 1 slice of the baseline) vs
@@ -441,6 +554,26 @@ line by line.
   people to talk (I-FR-8). If M-a stays 0 with G-1…G-4 passing, the ledger records it and the coordinator decides.
 - **INCONCLUSIVE** if Bob is not late in the run (the lateness is endogenous). Then the scripted deterministic world
   of C4 owns A-1 and the live run reports M-a/M-c only.
+- **Path.** The Gate runs on the lockstep path (`mineworld run --cognition`), so it depends on C1's lockstep coverage
+  (M13).
+
+### 9.4 Wording is treatment (N1)
+
+A wording edit is a prompt change for an LM seat (I-FR-2).
+
+- **The fingerprint.** C2's gate test computes a **wording fingerprint**: SHA-256 over the sorted
+  `(pack, kind, perspective, text)` of every sample wording it renders. It writes the value to
+  `systems/installed/tests/wordings.fingerprint`, and the test fails when the file is stale, so a wording change
+  shows in the diff.
+- **The run manifest.** The experiments' run manifest (`manifest.tsv` in each session folder, as in
+  `x-t3-resp-on-s201`) gains two lines: `build` (the commit) and `wordings` (the fingerprint). FR-1 provides the
+  fingerprint file. The experiments lane's session script, which it owns, adds the two lines, handed over through the
+  coordinator; the FR-1 Gate's own session records them by hand. A session compared
+  against another with a different fingerprint states this beside the finding.
+- **Pre-registered research sessions pin the build.** A wording change between arms is a declared treatment
+  difference, never a silent one.
+- **This Gate's own comparison.** Baseline and Gate differ by exactly this treatment, which is the point. The Gate's
+  ledger row records both fingerprints, with the baseline's being "none" (no wordings).
 
 ## 10. Commit plan (FR-1)
 
@@ -454,18 +587,23 @@ implementer re-audits each seam before editing.
 2. **Scope.** `contracts/src/observation.rs` (`Wording`, optional field on `PerceivedEvent`, `Affordance`),
    `contracts/src/action.rs` (refusal wording), `sdk/rust/src/pack.rs` (`word_fact`, `word_offer`, `word_refusal`,
    default `None`), `server/src/perception.rs`, `server/src/protocol/fact.rs` (`wire_fact` takes the observer),
-   `server/src/hosted.rs` consumers, `server/PROTOCOL.md` §5.2, `docs/CORE_CONCEPTS.md` §15.1, `sdk/python/.../wire/
-   contract.py`, a new `docs/decisions/ARC-<next>.md`. Non-goals: no pack words anything; kernel untouched.
+   `server/src/hosted.rs` consumers, `tools/cli/src/lockstep/{hearing,frames}.rs` and `tools/cli/src/perceived.rs`
+   (the same observer-taking function, §4.3), `server/PROTOCOL.md` §5.2, `docs/CORE_CONCEPTS.md` §15.1,
+   `sdk/python/.../wire/contract.py`, and a new `docs/decisions/ARC-<next>.md`. Non-goals: no pack words anything, and
+   the kernel is untouched.
 3. **Implementation.**
-   - [ ] Audit every `PerceivedEvent`/`Affordance`/outcome construction site in `server/` and `tools/cli`.
+   - [ ] Audit every `PerceivedEvent`/`Affordance`/outcome construction site in `server/` and `tools/cli`. The audited
+     sites are `lockstep/hearing.rs:101`, `perceived.rs:103` and the lockstep frames; record any further site found.
    - [ ] `Wording`, its refs and limits in `contracts`; serde skip when absent.
    - [ ] `SystemPack` methods; a registry from the composition built where `provider_in` is.
    - [ ] Attach in the perception seam; `wire_fact(fact, observer, …)`.
    - [ ] Python `Wording` model.
    - [ ] CORE_CONCEPTS, PROTOCOL, ARC record (presentation-only, ARC-129 rules extended).
-4. **Validation.** Unit: serde round-trip, absent → base bytes; limits refused. Integration: a test pack that words one
-   fact — in-server and joined Observations identical; digest unchanged when the wording text changes (I-FR-2, M4, M6).
-5. **Acceptance.** Base goldens byte-identical (no pack words yet); the two integration tests green.
+4. **Validation.**
+   - Unit: serde round-trip; an absent wording gives the base bytes; over-limit text is refused.
+   - Integration: a test pack that words one fact gives identical Observations and facts on the in-server, joined,
+     lockstep and `perceived --json` paths. The digest is unchanged when the wording text changes (I-FR-2, M4, M6, M13).
+5. **Acceptance.** The base goldens are byte-identical (no pack words yet), and the integration tests are green.
 6. **Failure cases.** Wording function panics → the fact is sent unworded and counted, never dropped; text over limit
    → refused at registration in tests, truncated with `…` and counted at run time.
 7. **Commands.** `cargo test -p mineworld-contracts -p mineworld-server -p mineworld-sdk`; `uv run --locked pytest
@@ -483,9 +621,11 @@ implementer re-audits each seam before editing.
    `systems/installed/tests/wordings.rs`, `systems/installed/tests/wordings-pending.txt` (the frozen list, from the
    audit TSV, minus FR-1's kinds). Packs whose kinds are always `SystemInternal` switch to `emitting_internal`.
 3. **Implementation.** [ ] declaration · [ ] kernel check · [ ] packs re-declared · [ ] test: for each installed pack,
-   each emitted kind is internal, worded (a sample payload from the pack's own test fixture, worded for an observer in
-   its audience, returns `Some`), or pending; pending must equal the frozen list minus worded kinds.
-4. **Validation.** M1, M2; the kernel refuses an internal kind emitted publicly (unit).
+   each emitted kind is internal, worded, or pending. "Worded" means a sample payload from the pack's own test fixture
+   returns `Some` for the **actor's perspective and for one other perceiver** in its audience (N2). The pending list
+   must equal the frozen list minus worded kinds · [ ] the wording fingerprint file (§9.4).
+4. **Validation.** M1, M2, M17; the kernel refuses an internal kind emitted publicly (unit); the fingerprint file is
+   stale after a wording edit (unit).
 5. **Acceptance.** Green on base + C1 + C2 with the full pending list; red under M1/M2.
 6. **Failure cases.** A pack without sample fixtures for a kind → the test names the kind and pack.
 7. **Commands.** `cargo test -p mineworld-installed-systems -p mineworld-kernel`.
@@ -499,10 +639,12 @@ implementer re-audits each seam before editing.
 1. **Goal.** The LM seat renders worded facts and offers; unworded ones as today.
 2. **Scope.** `cognition/lm-controller/src/mineworld_cognition/memory/render/worded.py` (new), `memory/render/
    __init__.py::render` (worded first), `controller/situation.py` (offer wording; `units` record), `controller/
-   prompt.py` (offer line). A frozen observation of Bob at Day 1 13:40 captured from the session's save into
-   `cognition/lm-controller/tests/fixtures/` (production-shaped, wordings added by hand per §6.1).
-3. **Implementation.** [ ] `worded.py` · [ ] render order · [ ] offers · [ ] fixtures.
-4. **Validation.** Python unit (M10); absent-pack goldens byte-identical (I-FR-9).
+   prompt.py` (offer line; re-ask note), `controller/consult.py:385` (relay the refusal code, §4.6). A frozen
+   observation of Bob at Day 1 13:40 is captured from the session's save into `cognition/lm-controller/tests/fixtures/`
+   (production-shaped, with wordings added by hand per §6.1).
+3. **Implementation.** [ ] `worded.py` · [ ] render order · [ ] offers · [ ] refusal relay · [ ] fixtures.
+4. **Validation.** Python units (M10, M16: the re-ask note carries `insufficient-funds` for a `System` refusal and
+   `too_far_away` for a kernel one, and lists the same offers); absent-pack goldens byte-identical (I-FR-9).
 5. **Acceptance.** A worded fact never reaches `generic`; an unworded one renders exactly as on base.
 6. **Failure cases.** A ref the reader cannot resolve → its generic label, counted as `fallback`.
 7. **Commands.** `uv run --locked pytest cognition/lm-controller/tests -q -k "worded or render or offer"`.
@@ -513,7 +655,8 @@ implementer re-audits each seam before editing.
 
 ### C4 — Employment, governance and economy's money facts word themselves (the fine path)
 
-1. **Goal.** E-2/E-4 fixed: the fine, the deduction, the transfer, the wage and the ballot/enactment are stated.
+1. **Goal.** Evidence rows E-2 and E-4 (§1) fixed: the fine, the deduction, the transfer, the wage, the ballot and the
+   enactment are stated.
 2. **Scope.** `systems/employment/src/` (wording for `hired`, `shift-started`, `shift-ended`, `wage-due`,
    `late-for-shift`, `wage-deduction-due` v2 with `rule`, `penalize` offer and refusals), `systems/governance/src/`
    (`ballot-opened`, `voted`, `ballot-closed`, `ballot-passed-over`, `provision-enacted`, `provision-repealed`, `vote`/
@@ -533,13 +676,23 @@ implementer re-audits each seam before editing.
 
 1. **Goal.** §6: the terms reach bound employees through `notices` (or at the workplace without it); the provision
    label is removed.
-2. **Scope.** `systems/notices/src/` (`notice-requested`, Organization publisher for requested notices, `until`
-   condition, wording of its own facts — deleting `memory/render/notices.py`), `systems/employment/src/provisions.rs`
-   (emit on apply/lift; `announce` in the section; `terms-posted` fallback), `controller/situation.py::_governance`
-   (provision lines removed), `docs/reference/` regenerated, `worlds/market-town` and the `mt-jobs-resp` evidence
-   world (`staff.rules` topic, subscriptions by tag), ARC-115/ARC-380 notes.
-3. **Implementation.** [ ] notices request path · [ ] employment emission · [ ] fallback · [ ] remove label · [ ] world data.
-4. **Validation.** A-2 (incl. scoped entry, M5), A-3 (M8), M11.
+2. **Scope.**
+   - `systems/notices/src/`: `notice-requested` and `notice-withdrawal-requested`; an Organization publisher and an
+     `audience` for requested notices; standing notices keyed `(topic, publisher, standing_key)`; notices' wording of
+     its own facts, which deletes `memory/render/notices.py`.
+   - `systems/employment/src/provisions.rs`: on apply, group bound employees by resolved term set and post one notice
+     per set; on lift, withdraw and post the lifted notice; `announce` and `announce_at_workplace` in the section;
+     the `terms-posted` fallback.
+   - `controller/situation.py::_governance`: the provision lines are removed.
+   - `docs/reference/` regenerated.
+   - `worlds/market-town` and the `mt-jobs-resp` evidence world: the `staff.rules` topic, subscriptions by tag, and
+     `announce` set (§6.5).
+   - Notes on ARC-115 and ARC-380.
+3. **Implementation.** [ ] notices request and withdrawal path · [ ] board keying · [ ] employment grouping and
+   emission · [ ] fallback · [ ] remove label · [ ] world data.
+4. **Validation.**
+   - A-2: a scoped entry (M5, M14); two provisions standing at once, repealing one (M15); an unbound person sees nothing.
+   - A-3 (M8); M11.
 5. **Acceptance.** A-2, A-3.
 6. **Failure cases.** Unknown topic in `announce` → refused at load naming both packs; notices absent → fallback path;
    a repeal → the notice leaves the board and a repeal notice is posted.
@@ -580,7 +733,7 @@ rule. Each row is its own design session and PR.
 | FR-4 | Refusals: `SystemDeclaration::refusing(code)` for every pack, each refusal worded and rule-named where a rule caused it, the gate test extended to refusals; letters as a rule channel (Q-FR-4 C) | every refusal says why and by which rule |
 | FR-5 | messages, notices' remaining kinds, schedule, group-activity, relationships, naming, calendar, happenings, weather; pending list empty; plug-in registry deleted (D-P4-6 retired) | principle 1 complete |
 
-## 12. Decisions (proposed)
+## 12. Decisions (ruled with Q-FR-1 … Q-FR-10, 2026-12-13)
 
 | # | Decision | Rationale |
 | --- | --- | --- |
@@ -606,7 +759,7 @@ rule. Each row is its own design session and PR.
 | Q-FR-9 | Order with LDL | **A.** FR-1 implementation after LDL's implementation merges. **B.** In parallel, rebase later | **A.** Same goldens and `situation.py`; LDL is frozen and earlier |
 | Q-FR-10 | Kernel change in C2 (`emitting_internal` and its check) | **A.** Accept: one declaration and one refusal, no domain meaning. **B.** No kernel change; the gate test infers internal from fixtures | **A.** B can be fooled by a fixture; A is checked at every emission |
 
-## 14. Execution contract (draft; to be filled at freeze)
+## 14. Execution contract (final; operator freeze 2026-12-13)
 
 ```text
 PROJECT / PR:
@@ -618,16 +771,19 @@ PRIMARY DESIGN DOC:
 RELATED / BINDING DOCS:
   CLAUDE.md; docs/CORE_CONCEPTS.md §§11, 12.1, 15; docs/ENGINEERING_RULES.md; docs/ENGINEERING_STANDARDS.md;
   docs/decisions/ARC-129.md, ARC-380.md, ARC-115.md; pr-gov-a-provisions.md; pr-lm-daily-life.md;
-  mvp0/step-17-cognition.md §§3.8.2, 3.16.3; mvp0/pr-s10-p4-memory.md D-P4-6
+  mvp0/step-17-cognition.md §§3.8.2, 3.16.3; mvp0/pr-s10-p4-memory.md D-P4-6; ENGINEERING_RULES.md §23 (PR #840,
+  once merged); red-team review _reviews/839-20261213.md
 
 IMPLEMENTATION BASE:
   origin/main after this design PR and LDL's implementation PR have merged (Q-FR-9). Exact commit in the handoff.
   Branch impl/fr-1-worded-facts; worktree /Users/yuema137/mineworld-worktrees/impl-fr-1 (never /tmp).
 
 APPROVED SCOPE:
-  contracts (Wording), sdk/rust pack.rs, sdk/python wire, server perception/protocol/hosted, kernel declaration check
-  (C2 only), systems/{employment,governance,economy,notices,consumption,inventory,item-transfer}, systems/installed
-  tests, cognition/lm-controller render/situation/prompt and tests, worlds/market-town data, docs/reference
+  contracts (Wording), sdk/rust pack.rs, sdk/python wire, server perception/protocol/hosted, tools/cli lockstep and
+  perceived (the wire_fact call sites), kernel declaration check (C2 only),
+  systems/{employment,governance,economy,notices,consumption,inventory,item-transfer}, systems/installed tests and
+  wordings.fingerprint, cognition/lm-controller render/situation/prompt/consult and tests, worlds/market-town data and
+  the mt-jobs-resp evidence world, docs/reference
   (generated), CORE_CONCEPTS §15.1, server/PROTOCOL.md, one new ARC record, ARC-115/ARC-380 notes, this ledger.
 
 FROZEN INVARIANTS:   I-FR-1 … I-FR-9 (§5)
@@ -646,7 +802,8 @@ EVIDENCE:            .structured-coding/plans/research-use/evidence/fact-renderi
                      /Users/yuema137/mineworld-worktrees/_evidence/fact-rendering/
 
 ENDPOINT AUTHORITY:
-  - implementation + local validation:  authorized only after DESIGN FROZEN       source: operator freeze (pending)
+  - implementation + local validation:  authorized once the base above exists     source: operator freeze 2026-12-13
+                                                                                  ("全部照建议，审过即定稿")
   - semantic commits:                   authorized                                source: CLAUDE.md §3.1
   - branch push / PR create / update:   authorized, never force                   source: operator grant 2026-11-27
   - CI repair to review readiness:      authorized                                source: operator grant 2026-11-27
@@ -657,7 +814,7 @@ POST-MERGE SYNCHRONIZATION OWNER:
   the detail of FR-2.
 
 STOP CONDITION:
-  C1–C6 done + mutants M1–M12 recorded red + Gate 1 PASS (or INCONCLUSIVE handled per §9.3) + PR open + CI green on
+  C1–C6 done + mutants M1–M17 recorded red + Gate 1 PASS (or INCONCLUSIVE handled per §9.3) + PR open + CI green on
   the exact head (impact-selected; never `milestone`) → READY FOR OPERATOR REVIEW — DO NOT MERGE
 
 PAUSE (stop and report):
