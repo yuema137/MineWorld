@@ -1,9 +1,47 @@
 # PR LT-e: round-snapshot lockstep — 30–100 LM people consulted concurrently and reproducibly
 
-## DRAFT (not frozen)
+## DESIGN FROZEN
 
-**Design revision:** r1, 2026-12-13. **Status:** DRAFT for red-team review and operator ruling. Nothing here authorizes
-implementation. Implementation needs a `DESIGN FROZEN` header written after the operator's ruling on §11.
+**Design revision:** r2, 2026-12-13. That is r1 (head `68c309a83`), which the red team passed with nits
+(`_reviews/838-20261213.md`: "Verdict: PASS-WITH-NITS. One required amendment, R1"), with R1, N1–N4 and the case-E
+test folded in. The changes are listed below.
+
+**Approved by / evidence:** the operator, 2026-12-13, relayed by the coordinator: "全部照建议，审过即定稿"
+("everything as recommended; finalise once reviewed"). Every question of §11 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-LTe-1 | (A) Retries go to a separate wall-clock file, `transport.jsonl`. It is excluded from P-6/P-6b's identity set and read by the meter, and P-6b's text is read accordingly |
+| Q-LTe-2 | (A) F-LTe-3 is fixed in both modes: failed attempts are charged to the wall windows only (red team N4) |
+| Q-LTe-3 | (A) Case E is refused by name, and a graceful Ctrl-C makes it unreachable for an operator stop |
+| Q-LTe-4 | (A) Supersession is checked at dispatch, against the facts the `act` frame delivers |
+| Q-LTe-5 | (A) At a shared instant, in-process consults run first, then external acts in π_n order |
+| Q-LTe-6 | (A) Implementation starts after RP-a and RP-b1 merge (LDL and CC-b already prerequisites) |
+| Q-LTe-7 | (A) `max_parallel_consults` defaults to 8. H4's values come from the D-LTe-13 rule, with the tier read at H4-0 and written into the manifest |
+| Q-LTe-8 | (A) A non-retryable transport failure is `fatal` in round mode |
+| Q-LTe-9 | One Opus implementer in one worktree. The red team reviews e1 before e2 starts |
+
+**Implementation base:** `origin/main` with RP-a, RP-b1, CC-b (#819) and LDL merged. The exact commit is recorded in
+the handoff.
+**Execution contract:** §13.
+**Lifecycle:** FROZEN.
+- **Frozen:** scope (§1), D-LTe-1 … D-LTe-13, G-1 … G-9 (§5), the commit plan (§7), the tests and mutants (§8).
+- **Writable:** progress, evidence and bounded discoveries, in §14.
+
+**Revision r2 (2026-12-13), on the red-team review `_reviews/838-20261213.md`:**
+- **R1 (required):** D-LTe-10's shared-instant resume is now a **required amendment to RP-b1's N1 rule**, not a note.
+  - RP-b1's pending set becomes the addressed facts at S − 1, plus the addressed facts at S that are ordered before the
+    head position.
+  - A kill test runs between two acts at one shared instant, around an addressed line.
+  - The amendment is recorded in both directions: here (§12 and e5) and in `pr-research-parity.md` §14.
+  - The RP-b1 session has been told and may already cover it as its D-b-5. Whichever of RP-b1 and LT-e merges second
+    implements it, if the other has not.
+- **N1:** round mode refuses at start a process-wide world-day ceiling (D-LTe-11), with mutant M-LTe-7.
+- **N2:** phase A cannot write to the memory home: the home is guarded read-only between the serialized absorb and
+  `decided` (D-LTe-4), with mutant M-LTe-8.
+- **N3:** a 500, 502 or 504 is priced like a timeout. Only 429, 529 and 503 are charged 0 (D-LTe-7).
+- **N4:** F-LTe-3 is fixed in sequential mode too (Q-LTe-2 (A); e3).
+- **Case E:** a forced-window test uses a fault hook between the host's commit and the child's WAL write (e5).
 
 **Effort:** `research-use`, Step LT (`pr-large-towns.md`, DESIGN FROZEN r4, PR #827). This is the short PR design that
 §4.8 of that step requires ("LT-e … gets a short PR design that implements the frozen decision … reviewed and frozen
@@ -49,14 +87,13 @@ consulted concurrently and reproducibly.
    write-ahead file (the "round WAL") makes resume re-dispatch stored decisions instead of re-asking the model. Every
    resume case is covered by name, including one that cannot be continued exactly (a kill inside a single SQLite commit
    window), which is refused by name. A graceful stop on Ctrl-C makes that case unreachable for an operator stop.
-5. **Two defects found** that the frozen rules depend on, both raised (§2, §11):
+5. **Two defects found** that the frozen rules depend on, both raised (§2, §11) and both ruled:
    - **F-LTe-3:** today's lockstep charges every failed attempt to the per-seat **world-day** call ledger
      (`gateway.py` `_once`), so a transport failure can later cause a `budget` refusal and a handback. A wall-clock
-     event then reaches history, against `ARC-383`'s own rule. LT-e fixes it in round mode, and Q-LTe-2 asks whether
-     to fix sequential mode too.
+     event then reaches history, against `ARC-383`'s own rule. LT-e fixes it in **both** modes (Q-LTe-2 (A)).
    - **F-LTe-8:** P-6b requires byte-identical controller logs across two runs with different failure seeds *and*
-     "the retries counted in the controller log". Both cannot hold. Q-LTe-1 proposes a separate wall-clock record
-     file, `transport.jsonl`, that is excluded from P-6b's identity set and read by the meter (I-LT-9).
+     "the retries counted in the controller log". Both cannot hold. The retries go to a separate wall-clock record
+     file, `transport.jsonl`, that is excluded from P-6b's identity set and read by the meter (Q-LTe-1 (A), I-LT-9).
 6. **Commits:** e1 decision record and frames v2 → e2 host round loop and π_n → e3 gateway transport rule, meter
    record, ledger fix → e4 child round driver and canonical files → e5 round WAL and resume → e6 integration tests,
    mode comparison and evidence. No paid model call anywhere (I-LT-9). The P-3/P-6/P-6b/P-9 runs at 100 seats are
@@ -77,8 +114,8 @@ consulted concurrently and reproducibly.
 - Tests and mutants M-9 … M-18 at integration scale, plus the new ones in §8.
 
 ### 1.2 Non-goals (unchanged)
-- Sequential mode: no behaviour change, except Q-LTe-2 if the operator rules it (a bug fix visible only under transport
-  failures).
+- Sequential mode: no behaviour change, except the F-LTe-3 fix ruled under Q-LTe-2 (A). That fix is visible only under
+  transport failures.
 - Hosted seats (`SeatRunner`, the server, both clients): untouched. Round mode exists only in `run --cognition`.
 - The kernel (I-LT-1), every System Pack, world content, goldens of existing worlds.
 - Across-run parallelism (D-LT-8 option (a)) needs no code and is not part of this PR.
@@ -250,6 +287,18 @@ Absorbing in roster order before the first model call removes that path. It cost
 is local SQLite work. An assisted retention pass (a summarize-tier model call inside absorb) is also serialized; no
 Larkfield configuration uses one, and a run that does is still correct, only slower.
 
+**Phase A is read-only on the home (red team N2), enforced, not assumed.** Today retrieval only reads, and
+`access`/`access_text`/`access_anchor` and `set_meta` are written only in absorb (`memory/home/view.py`). The guard makes
+sure a future write at retrieval (a recency or access-count update) cannot quietly bring completion order back:
+- Between the last serialized absorb and `decided`, the round driver puts each held home in a **read-only guard**:
+  - `SeatHomes` gains `read_only(home)`, a context manager that sets SQLite's `PRAGMA query_only = ON` on the home's one
+    connection and clears it at exit;
+  - the home's write entry points (`hold`, `set_meta`, the retention host's transaction) assert that the guard is off.
+- Any write attempted in phase A then raises `PhaseAWrite` (`sqlite3.OperationalError` from `query_only`, or the
+  assertion), names the seat and the call site, and ends the run `fatal` with no `decided`.
+- Phase B lifts the guard for the `act` absorb of each seat in π_n order.
+- Mutant M-LTe-8 ("retrieval writes an access row") is caught by the phase-A guard test (e4).
+
 **Suspension at the first submit (the "deferred submit").** `decide()` runs `consult()` with `deps.submit` bound to a
 `DeferredSubmit`: the first call records the built request and awaits a future that phase B resolves. When every seat's
 task has either finished (no request: `chose`, `budget`, `stale`, `fell_back` before any submit) or is suspended at its
@@ -300,7 +349,8 @@ The `Lockstep` gateway rule gains a round-mode variant (`RoundTransport`), selec
 | `Failed`: `unauthorized`, 400, any other non-retryable status | `fatal` at once, by name. In round mode a configuration error must stop the run, not become a `fell_back` that differs between a run with and without the error (sequential keeps `fell_back`, cause `transport`) |
 
 - **Not counted.** A failed attempt is charged to the ledger's **wall** windows only (`day=None`), so it never touches
-  `calls_per_world_day` or `tokens_per_world_day` (fixes F-LTe-3 in round mode). It never increments the consult's
+  `calls_per_world_day` or `tokens_per_world_day`. This fixes F-LTe-3, and the same one-line change applies to the
+  sequential `Lockstep` rule too (Q-LTe-2 (A), red team N4). It never increments the consult's
   `calls`, any layer's count, or `max_calls`, because it never leaves the gateway.
 - **Backoff.** `delay = min(ceiling_s, first_s · factor^(k−1)) · (1 + jitter·u)`, with `first_s = 1`, `factor = 2`,
   `ceiling_s = 60`, `jitter = 0.5`, and `u` from `random.Random()` (wall only; nothing records it). A `retry_after_s`
@@ -320,12 +370,18 @@ The `Lockstep` gateway rule gains a round-mode variant (`RoundTransport`), selec
   appends one line to `<store>/transport.jsonl`:
   `{seat, binding, model, key, reason: "timeout", estimate_tokens_in, max_output_tokens, at_wall}`. The estimate is
   the existing `reservation(request)` input estimate plus `max_output_tokens`, as D-H-7 prices a call without usage.
-- A 429, 529 or 5xx returned without processing appends a line with `charge: 0` (counted, not priced), so the operator
-  sees the storm.
+- **A 500, 502 or 504 is priced like a timeout** (red team N3). The provider may have processed and billed it, and
+  over-charging is the safe direction for a hard stop. Its line carries the same bounded estimate, with `reason` set to
+  the status.
+- Only a **429, 529 or 503** (reliably "not processed") appends a line with `charge: 0`: counted, not priced, so the
+  operator still sees the storm.
+- A connection error before any request left (`requests_sent` unchanged) is also charged 0. Any other retryable failure
+  after the request left is priced like a timeout.
 - `transport.jsonl` is a **wall-clock record**, like `meta.latency_ms`: written in completion order, never read by the
   run, excluded from P-6/P-6b's identity set (Q-LTe-1), and read by HB-b's `spend.py`, which adds one bounded estimate
   per `timeout` line to the session total before the US$190 check.
-- The P-6b check becomes: meter total = Σ billed usage over cassette entries + Σ bounded estimates over `timeout` lines.
+- The P-6b check becomes: meter total = Σ billed usage over cassette entries + Σ bounded estimates over the priced
+  lines (timeouts, 500/502/504, and other failures after the request left).
 - This PR spends nothing: tests inject failures into the scripted backend.
 
 ### D-LTe-8 — Canonical files (rule 6)
@@ -389,7 +445,9 @@ only during one SQLite commit plus one small fsync, with no model call in betwee
 write). An operator stop is made graceful (next bullet), so case E needs a crash (power, OOM, SIGKILL) inside that
 window. Closing it fully would need the host to store the answer in the same transaction as the journal row, a
 persistence change outside this step's scope (I-LT-1 forbids a kernel change; a persistence API change is a public
-contract change). Q-LTe-3 asks the operator to accept the refusal.
+contract change). Under Q-LTe-3 (A) the operator accepted the refusal. A forced-window test proves it (e5): a
+test-only fault hook between the host's commit and the child's WAL write ends both processes, and the resume must stop
+with `RoundResumeUnavailable`.
 
 **Graceful stop.** On SIGINT/SIGTERM the host sets a flag and stops at the next seat boundary in phase B, or before
 the next `round`. It then sends `bye`; the child appends the canonical buffer for completed seats only if the round is
@@ -403,10 +461,23 @@ reconstructs exactly which work at h is done:
 3. The resumed host never re-dispatches a request it can count in the journal (C, D), and it never skips one it cannot
    (it sends `act` for every position ≥ the first seat with `m < decided.requests`).
 4. In-process consults at instants inside round n with no journal row (they submitted nothing) are pure functions of
-   the world at their instant and leave no state, so re-running them would be harmless; the host skips those at
-   instants < h and those at h ordered before the head actor's consult, and runs the rest. (RP-b1's N1 rule covers
-   in-process reply consults; this extends its "instants ≥ S" rule to "position after the head at S" for shared
-   instants. Raised to the parity owner as a note in §12, not changed here.)
+   the world at their instant and leave no state, so re-running them would be harmless. The host skips those at
+   instants < h, and those at h ordered before the head actor's consult. It runs the rest.
+5. **Required amendment to RP-b1's N1 rule (red team R1).**
+   - With shared instants, resume can stop at S = h partway through an instant.
+   - RP-b1's pending set, "the addressed facts at S − 1", then misses lines committed **at h itself** before the stop.
+     Their replies are due at h + 1 ≥ S.
+   - The pending set is therefore: the facts at instant S − 1 that `addressed` accepts, **plus the facts at instant S
+     that `addressed` accepts and that were recorded by work ordered before the head position at S** (in the fixed
+     order of rule 1).
+   - Each such fact gives its in-process seat one reply consult at its line's instant + 1, merged with any lattice
+     consult there, exactly as N1 states for S − 1.
+   - **Test:** a kill between two external acts at one shared instant h, where the first act's line is addressed to an
+     in-process seat. The resumed run must give that seat exactly one reply consult at h + 1, and the history must equal
+     the uninterrupted run's.
+   - **Ownership:** recorded in both designs (§12 here; `pr-research-parity.md` §14). The RP-b1 session has been told
+     and may already cover it as its D-b-5. Whichever of RP-b1 and LT-e merges second implements it and its test, if
+     the other has not; LT-e's e5 checks for it and adds it otherwise.
 
 Hence resume at shared instants is exact in cases A–D. The fallback named by rule 8 (stride 120, cap kept) is not
 needed. The e5 tests kill at every boundary of a 3-round, 6-seat run with forced shared instants (`--step 4`, so
@@ -423,6 +494,17 @@ later `hello` with another mode or step is refused by name (I-LT-8, rule 9 (a)).
   86 400, default 1 800). The existing top-level `lockstep_attempts` stays for sequential mode.
 - Startup check: in round mode, `budgets.max_in_flight < max_parallel_consults` is refused by name ("parallelism would
   silently collapse to max_in_flight"), so the configured concurrency is the real one.
+- **Startup check (red team N1): only per-seat world-day ceilings in round mode.**
+  - Today `calls_per_world_day` and `tokens_per_world_day` are per seat (F-LTe-10), so a `budget` outcome cannot depend
+    on completion order.
+  - The check makes that structural. `budget.py` gains `WORLD_DAY_SCOPES`, a table naming each world-day limit's scope:
+    `seat` for the two existing limits.
+  - Round mode refuses at start, by name, any configured world-day limit whose scope is not `seat`. That covers a
+    process-wide or shared ceiling added later. With such a ceiling, *which* seat is refused would depend on which call
+    completes first.
+  - Mutant M-LTe-7 adds a process-wide `calls_per_world_day` (a scope `process` entry and a ledger sum across seats).
+    The startup refusal test catches it, and so does e4's identity test with randomized latency, if the check is also
+    removed.
 - Decision record: `ARC-383` gains a dated amendment "round mode" (rules 1–9, the protocol, resume cases A–E); `ARC-341`
   gains "the external-seat cap does not apply in round mode". `Q-MA3b-4` is marked revisited with the §7.3
   measurements of #827.
@@ -503,7 +585,8 @@ round's calls.
 - **G-8 (resume).** Cases A–D of D-LTe-10 give the uninterrupted run's history and files in `replay`; case E is
   refused by name.
 - **G-9 (sequential unchanged).** With `--lockstep sequential`, the host loop, frames' content, gateway rule (except
-  Q-LTe-2), records and goldens are unchanged; only `LOCKSTEP_VERSION` moves.
+  the F-LTe-3 fix, Q-LTe-2 (A)), records and goldens are unchanged; only `LOCKSTEP_VERSION` moves. Without transport
+  failures, the fix changes nothing.
 
 What round mode deliberately changes, compared with sequential: the perception lag of rule 9 (≤ one step), the
 first-mover order (π_n instead of roster offsets), and the instant of a dispatch inside the round. These are
@@ -572,8 +655,11 @@ Each commit lists implementation, deterministic validation and LLM logic review 
     ledger world-day calls = 1 (M-14's ledger half);
   - patience exhausted → `ModelUnavailable`; a 401 → `fatal` at once;
   - two concurrent seats, one gets 429 with `Retry-After: 7`: the other's next call waits ≥ 7 s on the fake clock;
-  - sequential `Lockstep` behaviour byte-for-byte as before on the existing `test_lockstep_gateway.py` (unless Q-LTe-2
-    rules otherwise; then that test's world-day assertion changes, with the ruling cited).
+  - sequential `Lockstep`: the same failing call leaves the world-day call count at 1 (the F-LTe-3 fix, Q-LTe-2 (A)).
+    `test_lockstep_gateway.py`'s existing expectations hold otherwise; any assertion that relied on failures being
+    charged to the world day is changed, with the ruling cited;
+  - pricing: a 500, 502 and 504 each leave a priced line; a 429, 529 and 503 each leave a `charge: 0` line (N3);
+  - N1: a policy carrying a world-day limit whose scope is not `seat` is refused in round mode (M-LTe-7).
 - [ ] Review: no wall-time value reaches a returned outcome; the meter's file holds no URL, header or key (I-16).
 - **Acceptance.** The listed counts and waits, observed, not configured.
 
@@ -591,6 +677,8 @@ Each commit lists implementation, deterministic validation and LLM logic review 
     after T_n; a refusal re-ask's request contains a fact an earlier π_n seat caused in the same round (M-18);
   - `through ≤ T_n` for every first call of every seat (M-10);
   - the identical-key pack is refused by name;
+  - N2: a test-only hook that writes an access row during retrieval in phase A ends the run `fatal` with `PhaseAWrite`,
+    naming the seat, and sends no `decided` (M-LTe-8);
   - sequential: `test_lockstep_seat.py`, `test_lockstep_closings.py`, `test_lockstep_scheduled.py` unchanged.
 - [ ] Review: `consult.py` unchanged; no shared mutable state written in phase A besides the serialized absorb;
   `lockstep.py` shrinks or stays ≤ 650 lines; the new module stays ≤ 500.
@@ -605,8 +693,17 @@ Each commit lists implementation, deterministic validation and LLM logic review 
 - [ ] Validation: kill-and-resume tests (Rust integration driving the real child with a `replay` cassette, `--step 4`
   so 6 seats share instants): kill at (A) before `decided`, (B) after `decided`, (C) between two seats, (D) inside a
   seat after one answer; each resumed history, fact log, journal and files equal the uninterrupted run's; the `replay`
-  cassette proves no re-ask (an extra call would be `exhausted`, M-11). Case E simulated by truncating the WAL's last
-  answer: refused by name. A resume with `--lockstep sequential` on a round store: refused by name.
+  cassette proves no re-ask (an extra call would be `exhausted`, M-11).
+  - **Case E, forced window:** a test-only fault hook (a `cfg(test)` / environment-gated hook in `round.rs`, never
+    compiled into a release build) kills the host and child right after the host's SQLite commit of a request, before
+    the child's WAL write of its answer. The resume is refused with `RoundResumeUnavailable`, naming seat, round and
+    request. A second variant truncates the WAL's last answer and gets the same refusal.
+  - A resume with `--lockstep sequential` on a round store is refused by name.
+  - **R1 kill test:** a mixed world, with external seats sharing instant h (`--step 4`) and one in-process seat. The
+    first act at h says a line addressed to the in-process seat, and the run is killed after that act and before the
+    next act at h. The resumed run gives the in-process seat exactly one reply consult at h + 1, and history equals the
+    uninterrupted run's. If RP-b1 has already landed this rule (its D-b-5), the test is kept as LT-e's regression;
+    otherwise e5 implements the pending-set amendment of D-LTe-10 rule 5 in `run`'s resume and records it in §14.
 - [ ] Review: no path re-dispatches a journaled request; the WAL is written before each frame that depends on it.
 - **Acceptance.** Four kill points identical, two refusals named.
 
@@ -651,6 +748,12 @@ Each commit lists implementation, deterministic validation and LLM logic review 
 | M-LTe-4 | `transport.jsonl` omits timeouts | e3 line count and priced lines |
 | M-LTe-5 | the 429 pause is per call, not per binding | e3 concurrent `Retry-After` wait |
 | M-LTe-6 | resume in another mode accepted | e5 refusal |
+| M-LTe-7 | a process-wide world-day ceiling accepted in round mode (N1) | e3 startup refusal; e4 identity with randomized latency |
+| M-LTe-8 | retrieval writes an access row in phase A (N2) | e4 phase-A guard test (`PhaseAWrite`) |
+| M-LTe-9 | a 500/502/504 charged 0 (N3) | e3 pricing test |
+| M-LTe-10 | sequential lockstep charges failures to the world day (N4) | e3 sequential world-day count |
+| M-LTe-11 | resume pending set omits addressed lines at S ordered before the head (R1) | e5 R1 kill test |
+| M-LTe-12 | the WAL answer written after the next frame (case E window widened) | e5 forced-window test |
 
 ### 8.2 Ownership (test rules §26)
 
@@ -699,7 +802,7 @@ Local validation runs through `with-slot.sh` and stays within the shared heavy-j
 
 ---
 
-## 11. Operator questions
+## 11. Operator questions (all ruled 2026-12-13 as recommended; see the header)
 
 | ID | Question | Options | Recommendation |
 | --- | --- | --- | --- |
@@ -717,15 +820,18 @@ Local validation runs through `with-slot.sh` and stays within the shared heavy-j
 
 ## 12. Notes for other designs (not changed here)
 
-- **Parity (RP-b1, N1).** With reply consults sharing instants, "a resumed invocation consults only at instants ≥ S"
-  skips any in-process consult at the head instant ordered after the head's actor. LT-e's D-LTe-10 rule 4 (position
-  after the head at S) is the exact form; offered to the parity owner.
+- **Parity (RP-b1, N1): required amendment (red team R1), recorded in both directions.**
+  - The pending set gains the addressed facts at S ordered before the head position (D-LTe-10 rule 5), together with
+    its kill test.
+  - The rule for in-process consults at S is "position after the head at S" (D-LTe-10 rule 4).
+  - `pr-research-parity.md` §14 carries the same entry. The RP-b1 session has been told and may cover it as D-b-5.
+  - Whichever merges second implements it, if the other has not.
 - **HB-b (`spend.py`).** Reads `transport.jsonl` per D-LTe-7 for the US$190 stop; the format is fixed in e3.
 - **LT-f.** P-3/P-6/P-6b/P-9 at 100 seats reuse e6's harness with `--step 30` and N = 100.
 
 ---
 
-## 13. Execution contract (DRAFT — to be confirmed at freeze)
+## 13. Execution contract (filled at freeze, 2026-12-13)
 
 ```text
 PROJECT / PR:            LT-e — round-snapshot lockstep (Step LT, pr-large-towns.md §4.8)
@@ -737,7 +843,8 @@ RELATED / BINDING DOCS:  pr-research-parity.md (RP-a, RP-b1, Q-RP-9), pr-lm-dail
 IMPLEMENTATION BASE:     origin/main with RP-a, RP-b1, CC-b (#819) and LDL merged (Q-LTe-6); exact commit recorded in
                          the handoff
 APPROVED SCOPE:          §1.1 and §6; commits e1–e6 of §7; nothing in §1.2
-FROZEN INVARIANTS:       I-LT-1 … I-LT-9; G-1 … G-9 of §5; sequential mode unchanged except as Q-LTe-2 rules
+FROZEN INVARIANTS:       I-LT-1 … I-LT-9; G-1 … G-9 of §5; sequential mode unchanged except the F-LTe-3 fix
+                         (Q-LTe-2 (A)); the RP-b1 resume amendment of D-LTe-10 rule 5 (R1)
 APPROVED SEQUENCE:       e1 → e2 → e3 (may run beside e2) → e4 → e5 → e6
 VALIDATION BUDGET:       unit/integration/static unrestricted; real-binary runs through
                          /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh, each ≤ ~30 min wall;
@@ -759,7 +866,12 @@ MERGE AUTHORITY:         per CLAUDE.md §3.4
 ## 14. Ledger (live)
 
 ### 14.1 Evidence
-- 2026-12-13: audit of `ce6b9dec0` (§2). No code run; this is a design document.
+- 2026-12-13: audit of `ce6b9dec0` (§2). No code was run; this is a design document.
+- 2026-12-13: red-team review `_reviews/838-20261213.md` of r1 (`68c309a83`): PASS-WITH-NITS, with one required
+  amendment (R1) and nits N1–N4 plus the case-E test. All are folded into r2.
+- 2026-12-13: the operator ruled every question of §11 as recommended ("全部照建议，审过即定稿"). DESIGN FROZEN r2.
+- RP-b1 cross-reference: no "D-b-5" text was found in any worktree under `/Users/yuema137/mineworld-worktrees/` at
+  freeze. The coordinator reports that the RP-b1 session has been told. e5 checks which side landed it first.
 
 ### 14.2 Deviations
-None. F-LTe-3 and F-LTe-8 are raised as Q-LTe-2 and Q-LTe-1, not patched.
+None. F-LTe-3 and F-LTe-8 were raised as Q-LTe-2 and Q-LTe-1 and ruled; neither was patched outside the ruling.
