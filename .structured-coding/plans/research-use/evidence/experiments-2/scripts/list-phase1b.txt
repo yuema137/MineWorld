@@ -1,0 +1,24 @@
+t1-5d-rule 1 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 1 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 2 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 2 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 3 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 3 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 4 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 4 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 5 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 5 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 6 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 6 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 7 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 7 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 8 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 8 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 9 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 9 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 10 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 10 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 101 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 101 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-5d-rule 102 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-5d-motivated 102 5 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml

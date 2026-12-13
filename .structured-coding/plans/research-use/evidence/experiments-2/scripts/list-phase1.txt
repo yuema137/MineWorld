@@ -1,0 +1,720 @@
+t1-mt-two-quarters-decay30-rule 1 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 1 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 1 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 1 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 1 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 1 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 1 14 worlds/social-cafe
+t1-sc-motivated 1 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 1 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 1 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 1 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 1 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 1 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 1 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 1 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 1 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 2 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 2 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 2 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 2 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 2 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 2 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 2 14 worlds/social-cafe
+t1-sc-motivated 2 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 2 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 2 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 2 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 2 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 2 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 2 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 2 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 2 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 3 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 3 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 3 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 3 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 3 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 3 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 3 14 worlds/social-cafe
+t1-sc-motivated 3 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 3 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 3 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 3 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 3 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 3 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 3 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 3 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 3 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 4 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 4 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 4 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 4 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 4 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 4 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 4 14 worlds/social-cafe
+t1-sc-motivated 4 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 4 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 4 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 4 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 4 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 4 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 4 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 4 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 4 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 5 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 5 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 5 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 5 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 5 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 5 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 5 14 worlds/social-cafe
+t1-sc-motivated 5 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 5 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 5 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 5 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 5 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 5 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 5 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 5 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 5 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 6 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 6 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 6 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 6 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 6 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 6 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 6 14 worlds/social-cafe
+t1-sc-motivated 6 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 6 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 6 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 6 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 6 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 6 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 6 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 6 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 6 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 7 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 7 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 7 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 7 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 7 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 7 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 7 14 worlds/social-cafe
+t1-sc-motivated 7 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 7 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 7 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 7 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 7 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 7 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 7 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 7 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 7 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 8 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 8 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 8 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 8 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 8 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 8 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 8 14 worlds/social-cafe
+t1-sc-motivated 8 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 8 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 8 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 8 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 8 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 8 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 8 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 8 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 8 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 9 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 9 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 9 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 9 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 9 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 9 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 9 14 worlds/social-cafe
+t1-sc-motivated 9 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 9 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 9 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 9 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 9 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 9 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 9 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 9 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 9 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 10 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 10 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 10 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 10 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 10 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 10 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 10 14 worlds/social-cafe
+t1-sc-motivated 10 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 10 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 10 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 10 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 10 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 10 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 10 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 10 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 10 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 11 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 11 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 11 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 11 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 11 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 11 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 11 14 worlds/social-cafe
+t1-sc-motivated 11 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 11 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 11 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 11 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 11 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 11 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 11 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 11 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 11 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 12 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 12 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 12 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 12 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 12 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 12 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 12 14 worlds/social-cafe
+t1-sc-motivated 12 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 12 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 12 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 12 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 12 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 12 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 12 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 12 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 12 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 13 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 13 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 13 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 13 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 13 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 13 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 13 14 worlds/social-cafe
+t1-sc-motivated 13 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 13 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 13 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 13 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 13 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 13 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 13 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 13 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 13 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 14 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 14 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 14 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 14 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 14 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 14 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 14 14 worlds/social-cafe
+t1-sc-motivated 14 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 14 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 14 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 14 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 14 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 14 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 14 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 14 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 14 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 15 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 15 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 15 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 15 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 15 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 15 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 15 14 worlds/social-cafe
+t1-sc-motivated 15 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 15 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 15 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 15 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 15 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 15 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 15 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 15 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 15 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 16 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 16 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 16 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 16 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 16 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 16 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 16 14 worlds/social-cafe
+t1-sc-motivated 16 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 16 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 16 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 16 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 16 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 16 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 16 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 16 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 16 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 17 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 17 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 17 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 17 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 17 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 17 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 17 14 worlds/social-cafe
+t1-sc-motivated 17 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 17 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 17 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 17 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 17 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 17 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 17 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 17 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 17 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 18 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 18 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 18 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 18 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 18 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 18 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 18 14 worlds/social-cafe
+t1-sc-motivated 18 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 18 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 18 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 18 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 18 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 18 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 18 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 18 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 18 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 19 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 19 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 19 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 19 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 19 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 19 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 19 14 worlds/social-cafe
+t1-sc-motivated 19 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 19 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 19 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 19 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 19 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 19 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 19 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 19 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 19 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 20 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 20 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 20 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 20 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 20 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 20 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 20 14 worlds/social-cafe
+t1-sc-motivated 20 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 20 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 20 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 20 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 20 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 20 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 20 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 20 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 20 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 21 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 21 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 21 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 21 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 21 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 21 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 21 14 worlds/social-cafe
+t1-sc-motivated 21 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 21 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 21 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 21 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 21 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 21 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 21 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 21 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 21 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 22 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 22 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 22 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 22 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 22 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 22 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 22 14 worlds/social-cafe
+t1-sc-motivated 22 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 22 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 22 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 22 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 22 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 22 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 22 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 22 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 22 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 23 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 23 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 23 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 23 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 23 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 23 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 23 14 worlds/social-cafe
+t1-sc-motivated 23 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 23 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 23 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 23 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 23 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 23 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 23 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 23 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 23 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 24 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 24 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 24 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 24 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 24 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 24 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 24 14 worlds/social-cafe
+t1-sc-motivated 24 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 24 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 24 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 24 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 24 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 24 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 24 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 24 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 24 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 25 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 25 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 25 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 25 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 25 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 25 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 25 14 worlds/social-cafe
+t1-sc-motivated 25 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 25 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 25 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 25 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 25 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 25 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 25 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 25 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 25 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 26 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 26 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 26 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 26 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 26 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 26 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 26 14 worlds/social-cafe
+t1-sc-motivated 26 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 26 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 26 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 26 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 26 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 26 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 26 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 26 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 26 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 27 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 27 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 27 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 27 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 27 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 27 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 27 14 worlds/social-cafe
+t1-sc-motivated 27 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 27 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 27 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 27 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 27 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 27 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 27 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 27 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 27 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 28 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 28 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 28 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 28 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 28 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 28 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 28 14 worlds/social-cafe
+t1-sc-motivated 28 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 28 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 28 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 28 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 28 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 28 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 28 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 28 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 28 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 29 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 29 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 29 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 29 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 29 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 29 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 29 14 worlds/social-cafe
+t1-sc-motivated 29 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 29 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 29 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 29 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 29 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 29 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 29 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 29 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 29 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml
+t1-mt-two-quarters-decay30-rule 30 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30
+t1-mt-two-quarters-decay30-motivated 30 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl0-rule 30 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0
+t1-mt-two-quarters-decay30-decl0-motivated 30 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl0 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-mt-two-quarters-decay30-decl100-rule 30 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100
+t1-mt-two-quarters-decay30-decl100-motivated 30 14 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-two-quarters-decay30-decl100 --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t1-sc-rule 30 14 worlds/social-cafe
+t1-sc-motivated 30 14 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-hub-rule 30 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub
+t2-news-hub-motivated 30 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-hub --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t2-news-peripheral-rule 30 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral
+t2-news-peripheral-motivated 30 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/t2-news-peripheral --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+t3-ballot-rule-p300 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p300.yaml
+t3-ballot-rule-p500 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-ballot-rule-p700 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p700.yaml
+t3-advocate-rule-p500 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-rule-p500.yaml
+t3-resp-on-rule 30 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-rule.yaml
+t3-resp-off-rule 30 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-rule.yaml
+t3-ballot-motivated-p300 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p300.yaml
+t3-ballot-motivated-p500 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-ballot-motivated-p700 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p700.yaml
+t3-advocate-motivated-p500 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-ballot-advocate --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-motivated-p500.yaml
+t3-resp-on-motivated 30 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-on-motivated.yaml
+t3-resp-off-motivated 30 3 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-jobs-resp --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/decisions/t3-resp-off-motivated.yaml

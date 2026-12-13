@@ -43,13 +43,14 @@ design's ledger (linked per row).
 | 2026-12-08 | B2 fact recalls: red team 774-771 N3, one fresh 8-minute luna session (Market Town, trial-A check 10 setup; not the gate's conversation) | OpenAI · `gpt-5.6-luna` | 13 (23 466 in, 1 360 out tokens, measured) | 0.0063 | 2.2181 | `dialogue-memory-evidence/luna-session-20261208-n3/` |
 | 2026-12-08 | MVP-0A dry run, check 10 on luna, two sessions (10 + 5 min), on `be60c2bec` (docs/mvp0a-checklist-fixes) | OpenAI · `gpt-5.6-luna` | 42 (74 872 in, 3 408 out tokens) | 0.0191 | 2.2372 | `_evidence/mvp0a-dryrun-20261208/trial/luna/`; cost from the recorded cassettes at US$0.20 / US$1.20 per 1M |
 | 2026-12-08 | MVP-0A dry run, check 10 on luna re-run from the corrected checklist (G-1, one `[budgets]` table) | OpenAI · `gpt-5.6-luna` | 43 (76 900 in, 3 804 out tokens) | 0.0199 | 2.2571 | `_evidence/mvp0a-dryrun-20261208/trial/luna-rerun/`; cost as above |
+| 2026-12-09 | Research exp-social-1, **exploratory** phase 2c (plan §8), session x-t3-resp-on-s201 (T3 response, fine in force; 6 workers on luna, 2 days, lockstep, on `dbbe7f087`) | OpenAI · `gpt-5.6-luna` | 2 131 (3 848 009 in, 169 002 out tokens) | 0.9724 | 3.2295 | `_evidence/exp-social-2/explore/x-t3-resp-on-s201/`; metered by `explore/spend.py` (US$0.20 / US$1.20 per 1M), exploratory allowance US$3.00; findings `research-use/evidence/experiments-2/explore-round1.md` |
 
-**Running total: US$2.2571 of US$100.00** (last updated 2026-12-11 by the merge of main into the B2 fact-recalls
+**Running total: US$3.2295 of US$100.00** (last updated 2026-12-12 by the merge of main into research/experiments-2: the exploratory row, US$0.9724, after main's US$2.2571; before it, 2026-12-11 by the merge of main into the B2 fact-recalls
 lane: its six rows, US$0.0247, then main's two MVP-0A dry-run rows, US$0.0390; before them, the experiments-1 lane,
 #743, reconciling with #718). The running totals continue from the exact sum before them, US$2.0886 (1.54 + 0.5250 +
 0.0236), not from the rounded 2.09.
 
-**Luna running total (test LM `gpt-5.6-luna`): US$0.7171 of the pre-approved US$20.00** (2026-12-08: the MVP-0A dry
+**Luna running total (test LM `gpt-5.6-luna`): US$1.6895** (the US$20 pre-approval is superseded by the operator's US$100 budget with a US$95.0 hard stop, plan §9 Q-RP-9; 2026-12-09: the exploratory session US$0.9724, added to main's US$0.7171; 2026-12-08: the MVP-0A dry
 run's check 10 US$0.0191 and its re-run from the corrected text US$0.0199, measured; the N3 session
 US$0.0063; 2026-12-07: the B2 rows
 below the first B2 gate add US$0.0139: the 4811dc209 gate 12 832 + 944 tokens answered, the probe 17 284 + 1 202, the
@@ -71,3 +72,5 @@ Cost of the #565 gate row, from the cassettes' recorded usage at the prices the 
 output tokens): 5 answered calls 8 403 input + 453 output tokens; warm-up 550 + 25; the preempted call's usage is
 not reported, so it is bounded at 2 000 input + 256 output (the request size and the output cap). Total ≤ 10 953
 input + 734 output tokens = US$0.0022 + US$0.0009 = **US$0.0031**.
+
+**Exploratory running line (research phase 2c, plan §8): US$0.9724** — x-t3-resp-on-s201 US$0.9724 (2026-12-09). Allowance US$3.00 inside the US$95.0 stop.

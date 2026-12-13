@@ -1,0 +1,8 @@
+# Exploratory phase 2c (plan section 8): every seat on the LM controller, rule as fallback with Market Town's
+# rule parameters (no chance spend, wake spread 180 min).
+models:
+  rule:
+    parameters:
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180 }
+  lm: { fallback: rule }
+default: lm

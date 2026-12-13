@@ -1,0 +1,330 @@
+mt-base 1 7 worlds/market-town
+mt-motivated 1 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 1 7 worlds/social-cafe
+sc-motivated 1 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 1 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 1 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 1 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 1 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 2 7 worlds/market-town
+mt-motivated 2 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 2 7 worlds/social-cafe
+sc-motivated 2 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 2 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 2 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 2 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 2 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 3 7 worlds/market-town
+mt-motivated 3 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 3 7 worlds/social-cafe
+sc-motivated 3 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 3 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 3 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 3 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 3 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 4 7 worlds/market-town
+mt-motivated 4 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 4 7 worlds/social-cafe
+sc-motivated 4 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 4 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 4 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 4 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 4 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 5 7 worlds/market-town
+mt-motivated 5 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 5 7 worlds/social-cafe
+sc-motivated 5 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 5 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 5 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 5 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 5 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 6 7 worlds/market-town
+mt-motivated 6 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 6 7 worlds/social-cafe
+sc-motivated 6 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 6 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 6 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 6 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 6 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 7 7 worlds/market-town
+mt-motivated 7 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 7 7 worlds/social-cafe
+sc-motivated 7 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 7 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 7 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 7 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 7 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 8 7 worlds/market-town
+mt-motivated 8 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 8 7 worlds/social-cafe
+sc-motivated 8 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 8 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 8 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 8 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 8 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 9 7 worlds/market-town
+mt-motivated 9 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 9 7 worlds/social-cafe
+sc-motivated 9 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 9 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 9 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 9 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 9 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 10 7 worlds/market-town
+mt-motivated 10 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 10 7 worlds/social-cafe
+sc-motivated 10 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 10 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 10 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 10 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 10 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 11 7 worlds/market-town
+mt-motivated 11 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 11 7 worlds/social-cafe
+sc-motivated 11 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 11 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 11 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 11 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 11 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 12 7 worlds/market-town
+mt-motivated 12 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 12 7 worlds/social-cafe
+sc-motivated 12 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 12 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 12 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 12 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 12 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 13 7 worlds/market-town
+mt-motivated 13 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 13 7 worlds/social-cafe
+sc-motivated 13 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 13 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 13 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 13 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 13 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 14 7 worlds/market-town
+mt-motivated 14 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 14 7 worlds/social-cafe
+sc-motivated 14 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 14 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 14 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 14 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 14 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 15 7 worlds/market-town
+mt-motivated 15 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 15 7 worlds/social-cafe
+sc-motivated 15 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 15 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 15 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 15 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 15 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 16 7 worlds/market-town
+mt-motivated 16 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 16 7 worlds/social-cafe
+sc-motivated 16 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 16 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 16 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 16 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 16 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 17 7 worlds/market-town
+mt-motivated 17 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 17 7 worlds/social-cafe
+sc-motivated 17 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 17 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 17 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 17 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 17 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 18 7 worlds/market-town
+mt-motivated 18 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 18 7 worlds/social-cafe
+sc-motivated 18 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 18 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 18 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 18 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 18 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 19 7 worlds/market-town
+mt-motivated 19 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 19 7 worlds/social-cafe
+sc-motivated 19 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 19 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 19 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 19 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 19 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 20 7 worlds/market-town
+mt-motivated 20 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 20 7 worlds/social-cafe
+sc-motivated 20 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 20 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 20 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 20 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 20 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 21 7 worlds/market-town
+mt-motivated 21 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 21 7 worlds/social-cafe
+sc-motivated 21 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 21 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 21 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 21 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 21 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 22 7 worlds/market-town
+mt-motivated 22 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 22 7 worlds/social-cafe
+sc-motivated 22 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 22 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 22 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 22 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 22 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 23 7 worlds/market-town
+mt-motivated 23 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 23 7 worlds/social-cafe
+sc-motivated 23 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 23 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 23 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 23 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 23 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 24 7 worlds/market-town
+mt-motivated 24 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 24 7 worlds/social-cafe
+sc-motivated 24 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 24 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 24 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 24 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 24 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 25 7 worlds/market-town
+mt-motivated 25 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 25 7 worlds/social-cafe
+sc-motivated 25 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 25 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 25 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 25 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 25 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 26 7 worlds/market-town
+mt-motivated 26 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 26 7 worlds/social-cafe
+sc-motivated 26 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 26 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 26 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 26 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 26 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 27 7 worlds/market-town
+mt-motivated 27 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 27 7 worlds/social-cafe
+sc-motivated 27 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 27 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 27 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 27 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 27 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 28 7 worlds/market-town
+mt-motivated 28 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 28 7 worlds/social-cafe
+sc-motivated 28 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 28 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 28 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 28 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 28 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 29 7 worlds/market-town
+mt-motivated 29 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 29 7 worlds/social-cafe
+sc-motivated 29 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 29 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 29 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 29 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 29 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 30 7 worlds/market-town
+mt-motivated 30 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-norel-motivated 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/mt-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-rule 30 7 worlds/social-cafe
+sc-motivated 30 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+sc-half 30 7 worlds/social-cafe --seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated
+sc-norel-motivated 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/sc-norel --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-rule 30 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+lk-motivated 30 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+lk-half 30 7 worlds/lakeside --packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated
+lk-norel-motivated 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds/lk-norel/lakeside --packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml

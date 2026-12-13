@@ -1,0 +1,17 @@
+# Exploratory phase 2c, T3 response: the six workers on the LM controller; voters and the rest on rule with the
+# certain-ballot stance (off: base -1000).
+models:
+  rule:
+    parameters:
+      commute: { mode: at-boundary }
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180 }
+      governance: { stances: [ { provision: lateness-fines, base: -1000, per_own_lateness: 0 } ] }
+  lm: { fallback: rule }
+default: rule
+assign:
+  - { seat: alice, model: lm }
+  - { seat: bob, model: lm }
+  - { seat: carol, model: lm }
+  - { seat: erin, model: lm }
+  - { seat: felix, model: lm }
+  - { seat: ivan, model: lm }
