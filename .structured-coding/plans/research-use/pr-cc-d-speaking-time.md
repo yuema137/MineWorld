@@ -713,3 +713,47 @@ Opus 5.5 implementer subagents, each in its own worktree branched at `d3e5772a9`
 `impl-cc-d-agent`); RP-b1 touches none of their files. Their commits are merged into this branch with their evidence.
 c3 waits for RP-b1 (`impl/rp-b1-cadence`, which already exposes `reply_instant` and `reply_lookback` as the one place
 CC-d changes).
+
+**c4 — LM controller** (lane `impl/cc-d-lm`, `df518f64d`, merged here). Implementation [x]: new
+`controller/hold.py` (`hold_until`, `released`, `waits`, `MovedOn`, `stale`), `seat.py` (`_hold`: a decided `say` or
+worded `end` to a speaker, or while I speak, waits on `seat.changed()` until an observation's `at` reaches the line's
+end; held wall time added back to the consult deadline), `lockstep.py` (`_waiting_due`: a line in flight is consulted
+at the first step whose `at` reaches its `until`; stale held lines dropped without a consult; `SeatState` gains
+`moved_on`, `holding`, defaulting to `None`), `consult.py` (`ConsultDeps.hold`; `dropped`/`stale-hold`),
+`situation.py` (`SpeakingNow`, `talk_after`), `prompt.py` ("Bob is still speaking (until HH:MM:SS)."),
+`triggers.py` (`Trigger.until` from `spoke.until`), `validate.py`, `consult_inputs.py`, `log.py` (`held_replies`,
+`dropped_held`). Validation [x], all through `with-slot.sh`, logs `_evidence/cc-d/lm/`: existing controller units
+237 passed (`unit-existing.log`); `tests/test_speaking_hold.py` 6 passed; real-binary lockstep
+(`test_lockstep_run.py`, `_closings`, `_scheduled`) 12 passed against this branch's c2 build, including record → replay
+of a lockstep day giving the same history twice; ruff clean; pyright 0 new errors. M-5 (hold on wall time,
+`sleep((until − at) / scale)`) caught by the scale-12 fake-clock test and the conversation-ended test
+(`mutant-m5.log`). Review [x] (primary, on the diff): no scale read; no wall-time decision; spend $0, no cassette
+re-recorded. Bounded discoveries: (1) lockstep holds the *trigger* (consulted at the first step ≥ `until`), the hosted
+seat holds the decided reply — same world-visible behaviour; (2) while Bob speaks his `talk` offer is refused `busy`,
+so the hosted seat lists him in `talk_after`, which `say` validation accepts, and builds the request only after the
+hold against the re-offer; (3) schema-1 `spoke` holds nothing (fixtures and the milestone-D stub still emit it); (4)
+the moved-on (`go`/sleep) rule is implemented and contract-tested but unreachable end to end today (nothing can decide
+a move while a reply is held) — reachable with LDL (#825); (5) a hosted hold has no wall-time bound by design (it ends
+on release, staleness, pre-emption or the seat ending).
+
+**c5a — 2D client and 3D slice** (lane `impl/cc-d-clients`, `9259ea273`, `9d6ff5157`, merged here). Implementation
+[x]: shared `clients/shared/hud/line_time.gd` (`max(bubble_min_seconds, (until − at) ÷ time_scale)`, default 2.5) and
+`held_line.gd` (a typed line is held while the offer says `busy`, worded "still speaking until T" from the disclosure,
+sent once as typed at the first observation that no longer says `busy`); 2D `scene/speech.gd`, `held_talk.gd`,
+`menu.gd`, `intents.gd`, `app.gd`; 3D `slice_link.gd` (spoke signal carries `at`/`until` from the heard entry),
+`slice_main.gd`, `slice/caption_time.gd`, `slice/talk_line.gd`; catalog keys `ui.talk.waiting*`, `ui.talk.not-sent`;
+`presentation/mineworld-default/3D/renderer/godot.yaml` (`events.bubble_min_seconds`); docs `clients/2d/PRESENTATION.md`
+§4.1, `clients/3d-spike/PRESENTATION.md` §11, `clients/2d/CLIENT.md` §4, `clients/protocol/ADOPTION.md` §3.3.
+Validation [x] on macOS through `with-slot.sh` (logs `_evidence/cc-d/clients/`): 2D `speech_check.gd` 24/24, 3D
+`caption_check.gd` 17/17 (bubble within one 60 Hz frame at scales 1 and 12, fallback without `until`; held line sent
+only on re-offer; an observation past `until` still offering `busy` sends nothing); `client_2d_interact_stub` 6/6
+(new `a_line_waits_until_talk_is_offered_again`; AC-I5 still passes); `client_sit_checks … lasts_its_line` 2/2;
+`check_client_rules.py` (new R9: no clock comparison in the held line, no other client script names `speaking`) PASS
+plus self-test 32 and packs; `mineworld-acceptance` `client_text`, `client_rules` 13 + 6. Linux and Windows: CI only.
+M-6(c) (bubble not divided by the scale) caught by both checks on every scale-12 case; an extra mutant (release on the
+disclosure disappearing instead of the offer) caught. Review [x] (primary): no floor rule and no clock decision in a
+client (CLAUDE.md §4 rules 3, 15). Bounded discoveries: (1) the hold is on `busy` only, so AC-I5's "submitted
+regardless" for other unavailability stands; (2) one held line per person, the newer replaces it; (3) the 3D pack had
+no events table, hence the optional renderer yaml; (4) the player's own 3D caption keeps the old length (echoed from
+the result, which carries no `until`); (5) the new tests live in existing CI targets so `ci_godot.py` is unchanged; (6)
+`app.gd` grew 15 lines (814 → 829, existing debt; the logic went to `held_talk.gd`).
