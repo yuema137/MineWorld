@@ -7,6 +7,7 @@ use mineworld_server::{RefusalCode, WireObservation, WirePayload};
 
 use super::{Begun, Tally};
 use crate::lockstep::{Host, PerceivedSlice, frames::Answered};
+use crate::scheduled::SeatSchedule;
 
 /// The run's world as one external seat's instant sees it (`lockstep::Host`): the same advance, perception,
 /// allocation and dispatch a rule seat's consult goes through.
@@ -15,6 +16,9 @@ pub(super) struct RunHost<'a> {
     pub(super) tally: &'a mut Tally,
     pub(super) seat: &'a EntityKey,
     pub(super) bucket: i64,
+    /// The seat's scheduled acts, when it has any: a request the cognition process makes that realises one is
+    /// submitted, as the journal will say on resume (`pr-scheduled-acts.md` D-SA-1).
+    pub(super) schedule: Option<&'a mut SeatSchedule>,
 }
 
 impl Host for RunHost<'_> {
@@ -55,7 +59,11 @@ impl Host for RunHost<'_> {
         let action_id = ActionId::from_raw(self.begun.next_action);
         let intent = ActionIntent::allocate(request, action_id, at);
         self.begun.next_action += 1;
-        match self.begun.dispatch(&intent, at)? {
+        let dispatched = self.begun.dispatch(&intent, at)?;
+        if let Some(schedule) = self.schedule.as_deref_mut() {
+            schedule.record(intent.payload(), at);
+        }
+        match dispatched {
             Some(dispatched) => {
                 let result = dispatched.result().clone();
                 self.tally

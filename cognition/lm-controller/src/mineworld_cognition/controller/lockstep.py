@@ -9,7 +9,8 @@ inputs (`consult_inputs.prepare`), `consult()`, decision log and retention — f
 frames, so every memory pass is a function of the facts (§4.4 rule 4).
 
 ```text
-step     absorb the perceived facts → detect → offer the observation's triggers → the walk's next stride → one
+step     absorb the perceived facts → the scheduled act due now, if any (`controller.scheduled`) → detect →
+         offer the observation's triggers → the walk's next stride → one
          consult on the waiting trigger → done{handback: the consult fell back or was refused a world-day budget}
 submit   the frame round trip: `submit`, then the run's `answer` (dispatched at the step's instant)
 ```
@@ -66,6 +67,12 @@ from mineworld_cognition.controller.log import (
 )
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.scheduled import (
+    ScheduledRecord,
+    SeatBand,
+    logged_answer,
+    submitted_from_logs,
+)
 from mineworld_cognition.controller.seat import layer_policies
 from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation
 from mineworld_cognition.controller.triggers import (
@@ -181,6 +188,10 @@ class LockstepSeat:
         self._resume_at: int | None = None
         self._served_through: int | None = None
         self._stride_taken = False
+        self._acts = seat.scheduled
+        self._band: SeatBand | None = None
+        """The seat's scheduled acts (`pr-scheduled-acts.md` §4.3), with what its log says this world instance
+        already submitted (D-SA-1); `None` for a seat without acts."""
 
     @property
     def key(self) -> str:
@@ -195,9 +206,12 @@ class LockstepSeat:
             world_instance=self._instance, seat=self._key, self_entity=self._me
         )
         self._store_dir.mkdir(parents=True, exist_ok=True)
-        self._said_from = SaidFrom.from_logs(
-            self._store_dir / f"{self._key}.decisions.jsonl", self._instance
-        )
+        log = self._store_dir / f"{self._key}.decisions.jsonl"
+        self._said_from = SaidFrom.from_logs(log, self._instance)
+        if self._acts:
+            self._band = SeatBand(
+                acts=self._acts, submitted=submitted_from_logs(log, self._instance, self._acts)
+            )
         self._held = held = await self._homes.hold(identity)
         self._store = held.view
         async with held.lock:
@@ -226,6 +240,20 @@ class LockstepSeat:
             fact for fact in frame.perceived if held is None or event_key(fact.id) > event_key(held)
         )
         await self._take_in(store, frame.perceived, frame.through)
+
+        async def answered(request: ActionRequest) -> Answered | RefusedRequest:
+            """The frame round trip; what the dispatch let the seat perceive is absorbed before the answer is
+            read, as the hosted seat's perceived stream runs ahead of its consult."""
+            answer = await submit(request)
+            await self._take_in(store, answer.perceived, answer.through)
+            result = answer.result
+            if isinstance(result, ActionAnswer):
+                return Answered(action_id=result.action_id, result=result.result)
+            return RefusedRequest(code=result.code, detail=result.detail)
+
+        # The scheduled band before the triggers (§4.3): the act due now, with no model.
+        if self._band is not None:
+            await self._scheduled(self._band, observation, answered)
         here = None if observation.self_location is None else observation.self_location.place
         heard_at = {fact.id: fact.at for fact in fresh}
         due = fill.due_events(fill.listed(observation, NameBook.load(store), self._fill))
@@ -248,16 +276,6 @@ class LockstepSeat:
         self._offer_feeling(store, observation)
         self._greetings.offer(observation, self._pending, 0.0)
 
-        async def answered(request: ActionRequest) -> Answered | RefusedRequest:
-            """The frame round trip; what the dispatch let the seat perceive is absorbed before the answer is
-            read, as the hosted seat's perceived stream runs ahead of its consult."""
-            answer = await submit(request)
-            await self._take_in(store, answer.perceived, answer.through)
-            result = answer.result
-            if isinstance(result, ActionAnswer):
-                return Answered(action_id=result.action_id, result=result.result)
-            return RefusedRequest(code=result.code, detail=result.detail)
-
         if self._stride_taken:
             self._stride_taken = False
         else:
@@ -273,6 +291,29 @@ class LockstepSeat:
             self._handbacks += handback
         self._save_state(store.cursor(), at=frame.at)
         return handback
+
+    async def _scheduled(
+        self, band: SeatBand, observation: Observation, answered: Dispatch
+    ) -> None:
+        """One scheduled act at this step, if one is due: dispatched in the step, so its answer is read before the
+        step goes on and the act never waits past it."""
+        fired = band.next(observation, connection=1, now=0.0)
+        if fired is None:
+            return
+        index, request = fired
+        answer = await answered(request)
+        band.answered(index, considered=isinstance(answer, Answered))
+        act = band.acts[index]
+        self._log.scheduled(
+            ScheduledRecord(
+                seat=str(self._key),
+                world_instance=self._instance,
+                act=act.identity(),
+                instant=act.instant,
+                at=observation.at,
+                answer=logged_answer(answer),
+            )
+        )
 
     async def _take_in(
         self, store: SeatView, facts: list[PerceivedEvent], through: EventId | None

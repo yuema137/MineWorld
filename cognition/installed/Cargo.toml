@@ -14,6 +14,8 @@ mineworld-decision = { workspace = true }
 mineworld-rule-controller = { workspace = true }
 mineworld-motivated = { workspace = true }
 mineworld-price-reporter = { workspace = true }
+# The installed scheduled acts' adapters, one `act` line each in src/lib.rs (pr-scheduled-acts.md §4.3b).
+mineworld-scheduled = { workspace = true }
 
 [dev-dependencies]
 # The consistency guard's negative control installs two stub models, which return contract requests.

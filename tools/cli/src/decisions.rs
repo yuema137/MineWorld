@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 
 use mineworld_contracts::{EntityKey, EntityType};
 use mineworld_decision::{
-    ClassRef, DecisionList, Origin, ResolvedDecisions, Roster, SeatEntry, SeatOverride,
+    ClassRef, DecisionList, Origin, ResolvedDecisions, Roster, ScheduledActJson, SeatEntry,
+    SeatOverride,
 };
 use mineworld_installed_models::Model;
 use mineworld_worldpack::{ClassName, Classed, PackRoots, WorldPack};
@@ -184,6 +185,32 @@ pub fn decisions(request: &DecisionsRequest<'_>) -> Result<(), String> {
             },
         );
         println!("  {:<10} {model}; {memory}", seat.seat);
+        for act in &seat.scheduled {
+            println!("{}", scheduled_line(act, pack.begins().seconds()));
+        }
     }
     Ok(())
+}
+
+/// One scheduled act as `mineworld decisions` prints it: its instant as `day D HH:MM`, so an author can
+/// check it against the pack's `begins:`, and a warning — never an error — when it lies before the world
+/// begins, where no consult will ever reach it (`pr-scheduled-acts.md` §4.1).
+fn scheduled_line(act: &ScheduledActJson, begins: i64) -> String {
+    let what = act
+        .fields
+        .get("topic")
+        .and_then(serde_json::Value::as_str)
+        .map_or_else(
+            || act.act.clone(),
+            |topic| format!("{} on {topic}", act.act),
+        );
+    let warning = if act.instant < begins {
+        " (before the world begins)"
+    } else {
+        ""
+    };
+    format!(
+        "             scheduled day {} {} +{} min: {what} ({}:{}:{}){warning}",
+        act.day, act.at, act.window_minutes, act.source.file, act.source.line, act.source.column
+    )
 }

@@ -1,7 +1,8 @@
 """The decision log, the counters, and logged-input replay (pr-s10-p6 §§5.11, 5.12, C10).
 
 The log is JSON Lines: one `decision` line per consult (its inputs, its terminal record, and the answers the world
-gave to each submit), and one `counters` line when asked. It holds no secret and no provider concept (I-P6-8): its
+gave to each submit), one `scheduled` line per scheduled act submitted (`controller.scheduled`; no model is called
+for it), and one `counters` line when asked. It holds no secret and no provider concept (I-P6-8): its
 records are the controller's own types. Rotation keeps one older file, `<path>.1`, so 8 MiB per file bounds it.
 
 `replay_log` re-runs every logged consult offline: a `ModelGateway` over a `ReplayBackend` on the cassette, a submit
@@ -42,6 +43,7 @@ from mineworld_cognition.controller.failures import FailureRecord
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
+from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.gateway import Budget, GateOutcome, ModelGateway
 from mineworld_cognition.memory.retention.host import PassReport
@@ -205,7 +207,7 @@ class PassLine(CognitionModel):
 
 
 LogLine = Annotated[
-    DecisionRecord | Counters | ScopeDefectRecord | ScopeChangeRecord | PassLine,
+    DecisionRecord | Counters | ScopeDefectRecord | ScopeChangeRecord | PassLine | ScheduledRecord,
     Field(discriminator="kind"),
 ]
 
@@ -270,6 +272,10 @@ class DecisionLog:
         self._write(record.model_dump_json())
 
     def scope_change(self, record: ScopeChangeRecord) -> None:
+        self._write(record.model_dump_json())
+
+    def scheduled(self, record: ScheduledRecord) -> None:
+        """One scheduled act submitted, with the world's answer (`pr-scheduled-acts.md` §4.3)."""
         self._write(record.model_dump_json())
 
     def passes(self, seat: str, reports: Iterable[PassReport]) -> None:
