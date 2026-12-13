@@ -210,8 +210,8 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
     selection fails (a file's text unreadable among them, #713 R2), or that touches a global path becomes `full`
     (fail closed). `versions` builds the reader of a changed file's texts at the merge base and the head."""
     empty = {"core": "false", "select": "{}", "shards": "[]", "python": "", "python_shards": "[]",
-             "python_probe": "false", "godot": "false",
-             "farfield": "false", "removability": "false", "platforms": "false", "python_native": "",
+             "python_probe": "false", "godot": "false", "farfield": "false", "seat3d": "false",
+             "removability": "false", "platforms": "false", "python_native": "",
              "python_native_shards": "[]"}
     if mode != "impact":
         return mode, [], empty
@@ -239,6 +239,7 @@ def resolve(mode: str, paths: list[str], workspace: Callable[[], ci_impact.Works
         "python_probe": str(ci_layer.PROBE_AREA in selection.python).lower(),
         "godot": str(selection.godot).lower(),
         "farfield": str(selection.farfield).lower(),
+        "seat3d": str(selection.seat3d).lower(),
         "removability": str(selection.removability).lower(),
         "platforms": str(selection.platforms).lower(),
         # The native Python legs (#713 R1): only the areas that hold a platform-marked changed file, sharded so no
