@@ -20,8 +20,8 @@ PR #826, head `11d177dee`); this file never overrides it.
 ## Current checkpoint
 
 - C1 `d125bf36a` (reasoning + effort), C1b `d2336d7cc` (caching + Usage), C2 `e7f352a4e` (requests_sent): committed.
-- C3 (gate route) in progress: harness `config_text` extracted; fixtures `tools/cli/tests/fixtures/correction-gate/`
-  {qwen,luna,haiku}.toml; Python loader test `test_gate_routes.py`; warm-up `--kind`.
+- C3 `817e0bb31` (gate route; dry run PASS; M9 caught); DEP-33 note `1f2dbad82`.
+- PR #829 opened as DRAFT at `1f2dbad82` with C4 pending. Waiting on #819 and #820 (both OPEN at 2026-12-12).
 
 ## Ledger (pending transfer into the design's §10 once #826 is on this branch)
 
@@ -41,6 +41,12 @@ on a main containing #826 (before C4, which needs a rebase anyway).
 
 ## Exact next actions
 
-1. C1 reasoning + effort; C1b caching + Usage; C2 requests_sent; C3 gate route.
-2. Push, open PR (C4 pending).
-3. After #819 and #820 merge: rebase, run C4 once, ledger it, classify.
+1. Watch #829's impact-selected CI on the exact head; repair routine failures.
+2. After #826, #819 and #820 merge: rebase on main, fold the ledger above into the design's §10 and tick §6 HB-a
+   checkboxes, run C4 once (`source ~/.config/mineworld/secrets.env; test -n "$ANTHROPIC_API_KEY"`, then
+   `MINEWORLD_CORRECTION_GATE_KIND=anthropic MINEWORLD_CORRECTION_GATE_BASE_URL=https://api.anthropic.com
+   MINEWORLD_CORRECTION_GATE_MODEL=claude-haiku-5-5 MINEWORLD_CORRECTION_GATE_OUT=<evidence dir> cargo test -p
+   mineworld-cli --test correction_memory -- --ignored --exact the_bounded_live_gate --nocapture` via with-slot),
+   evidence to `.structured-coding/plans/mvp0/dialogue-memory-evidence/live-gate-<date>-haiku/`, ledger the calls in
+   `../mvp0/spend-ledger.md` Haiku section, classify PASS/FAIL/INCONCLUSIVE (not blocking, Q4), red-team reads (b)(d)(f).
+3. Then mark #829 ready.
