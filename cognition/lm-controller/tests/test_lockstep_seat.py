@@ -488,7 +488,9 @@ def walking_step(at: int, *facts: dict[str, Any]) -> dict[str, Any]:
     return frame
 
 
-def test_a_walking_instant_asks_no_stride_and_a_stop_before_its_consult_resumes_it(tmp_path: Path) -> None:
+def test_a_walking_instant_asks_no_stride_and_a_stop_before_its_consult_resumes_it(
+    tmp_path: Path,
+) -> None:
     """Red team 751 Q1, as `ARC-391` leaves it: the world walks a walk, so a step whose observation discloses my own
     walk submits no `walk-step`. A model that fails at that instant stops the run before anything is submitted, and
     stepping the instant again after the stop consults the waiting trigger once."""
