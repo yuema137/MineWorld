@@ -14,7 +14,9 @@ session kept here were folded into §10.1 on 2026-12-13 (red team #829 N1).
 ## Current checkpoint
 
 - C1, C1b, C2, C3 and the DEP-33 note committed; the review batch (C1 token ceiling, C2 golden, N-items) committed.
-- C4 (the live Haiku gate) waits for #820 on main. Then: merge origin/main again, run C4 once.
+- #820 merged in (`fd74d451d`). C4 ran once at `ba9765670`: machine checks (a), (c), (e) HOLD; evidence
+  `mvp0/dialogue-memory-evidence/live-gate-20261213-haiku/`; ledgered (US$0.0031 at most). Remaining: the red
+  team's (b), (d), (f) on that transcript. The steps below are done.
 
 ## Exact next actions
 
