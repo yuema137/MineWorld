@@ -597,3 +597,20 @@ findings).
   from `main`'s).
 - [x] Logic review (mutant): Grace's sidecar hash set back to `main`'s: the sidecar check reports it STALE and exits 1
   (caught). The sidecar hash is not checked in CI (the pose dumps are not committed); it is this PR's evidence check.
+
+### Status and debt (at PR opening)
+
+- C1–C5 complete. Every acceptance item is evidenced above (AC-1, 2, 5, 6, 8, 9, 11, 12 PASS; AC-3/AC-4 PASS on
+  Stand and by construction on walk and jog, a stated limitation). No §8.3 stop condition was hit.
+- **Debt:**
+  - `godot/pose_sheet.gd` shrank, 1,676 → 1,624 lines; its probe-mode split stays #803.
+  - `godot/probe_gait.gd` is new, 163 lines.
+  - `mwcast/arm_record.py` is now 234 lines; `mwcast/arm_drawn.py` 262; `mwcast/arm_tables.py` 310.
+  - `mwcast/ground.py` grows by 21 lines (`judge_transitions`), to 567, still past the 500-line review
+    trigger as before.
+  - `clients/3d-spike/scripts/arm_clearance.gd` is 296 lines.
+- **Limitation (kept from S26-ac):** #608's stand-up end is not sampled, so its transition is neither baked nor judged.
+- **Follow-up for the operator's attention:** AC-9's jog margin is the closest of the gates (+0.28 ms against +0.3 ms).
+  A later clip or crowd growth should re-measure it.
+- **CI expectation:** relevant tests only (character pipeline, `check_cast`, the Godot client jobs the edited scripts
+  reach); no `milestone` label.

@@ -21,11 +21,7 @@ Continuation aid only. The authority is the PR design and ledger,
   - merge: never by this session.
 - **Validation budget:** local targeted checks; heavy Godot/bake jobs through `cast-slots/with-slot.sh`, general
   slot only; no local full-workspace run (R-LOAD-1); no paid generation.
-- **Current checkpoint:** C3a (c07b0c51e) committed; branch pushed. **Stopped at the look gate**: C4 waits for the
-  operator's ruling on Wes's walk/jog stills (`mineworld-demos/progress/visual/evidence-20261212/s26ad/`), relayed by
-  the coordinator. Grace's C3 table (not committed) is in `_evidence/s26ad/bake-c3/tables/grace-liu.json`.
-- **Next actions (after an approving ruling):** C4: `gait.JUDGED_G9W` += walk, jog; transition rule on blend and
-  switch at the 5 mm region bound (Vera's strap arm excluded on the ramp only), switch settle-window check,
-  `arm_drawn.transition_identity` and per-clip AC-2/AC-5 wired into `arm_record`; `check_cast` `ARMS_JUDGED` +=
-  walk, jog; re-bake all 22 (`cast.py arm-bake --batch 3 --write`, slot); `cast.py ground --write` all 22; delete
-  Grace's `arms.blend.Right.limb_mm` finding once stale; mutants per §8.1. Then C5 (2D walk sheets).
+- **Current checkpoint:** C1–C5 committed (head after C5: 52ae0d55d) and the PR opened; awaiting CI on the exact head,
+  the red-team review and the coordinator's review. The look gate closed 2026-12-12 ("接受，做全部 22 人").
+- **Next actions:** watch CI on the PR head; repair routine failures; report READY FOR OPERATOR REVIEW. Never merge.
+  Evidence: `_evidence/s26ad/` (bake22, ground22 with poses, c4-report.txt, bench/cost.out, walk-sheets.log).
