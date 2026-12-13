@@ -13,8 +13,8 @@ use mineworld_contracts::{
 };
 use mineworld_kernel::WorldRead;
 use mineworld_movement::{
-    Destination, RouteAnswer, RouteAsk, WalkStep, WalkTo, Wayfinder, Waypoints,
-    register_wayfinders, registered_wayfinders, require_wayfinder,
+    Destination, RouteAnswer, RouteAsk, WalkTo, Wayfinder, Waypoints, register_wayfinders,
+    registered_wayfinders, require_wayfinder,
 };
 use support::{Town, at, encode};
 
@@ -91,11 +91,9 @@ fn the_first_answer_is_the_route_unreachable_is_refused_and_no_answer_is_straigh
         )
         .0
     };
+    // One world second: the stride clock's stride (`ARC-391`).
     let step = |town: &mut Town| {
-        town.submit(
-            visitor,
-            ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        );
+        town.tick();
         town.presence(visitor).expect("placed")
     };
 

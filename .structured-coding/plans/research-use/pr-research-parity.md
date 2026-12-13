@@ -460,8 +460,18 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   `systems/posture/tests/{seated_routing.rs, shipped.rs}`, `systems/sleep/tests/support/mod.rs` and
   `tests/acceptance/tests/client_rules.rs` move from sending `WalkStep` to advancing world time. Non-goals: bodies'
   resolution, `move`, wayfinders, the `walking` disclosure's other fields.
-- [ ] Implementation: as §4.1–4.4.
-- [ ] Validation:
+- [x] Implementation: as §4.1–4.4, with D-a-1 … D-a-3 (§4.12). New `src/clock.rs` (`StrideClock`, `wind`, `unwind`,
+  `wake`, `stride`) and `src/gait.rs` (`WalkingSpeed` 300 … 2 000, `WALKING_SPEED` 1 340, `Gait`, `MovementConfiguration`,
+  `MovementConfigured`, `GaitDeclared`, the `movement-settings` Process, `walking_speed`, the `PackConfiguration` and
+  `AuthoredSection` impls); `system.rs` (VERSION 4, declaration, `wake`, wind on a new walk, unwind on `move` and on
+  arrival, `walking.speed_mm_s`, self-disclosed `gait`, `walk-step` removed); `walk.rs` (`step` takes the stride
+  length); `component.rs` (`Walking.strode`, schema 3); `action.rs` (`WalkStep`, `WALK_STRIDE` removed; counters in
+  seconds). Tests migrated from `walk-step` requests to world seconds: movement `walk.rs`, `wayfinder.rs`, support;
+  bodies `walkers.rs` (D-a-4), `scenarios.rs`, support (`tick`, `walking`); posture `seated_routing.rs`,
+  `shipped.rs`, support (`advance`); sleep support; `worldpack/tests/social_cafe.rs`; `worldpack/tests/configuration.rs`
+  (presence as the unconfigurable example; a new movement configuration/gait test). `tests/acceptance/tests/client_rules.rs`
+  moves with the clients (a5).
+- [x] Validation:
   - Integration: `systems/movement/tests/clock.rs` (new):
     - (i) an open-place walk of length *L* ends `arrived` at `started + ceil(L/1340)`, with every stride 1 340 mm except
       the last;
@@ -477,9 +487,20 @@ Each commit tracks implementation, deterministic validation and LLM logic review
     `walk-step` request is refused as an action no system provides; a pre-RP save is refused `PersistedSystemOutdated`.
   - Commands: `cargo test -p mineworld-movement -p mineworld-bodies -p mineworld-posture -p mineworld-sleep`; `cargo
     clippy -p mineworld-movement -- -D warnings`.
-- [ ] Review: ownership (movement writes only `Walking`, `Gait`, and its own Process); no host or scale read
-  (grep `time_scale` in `systems/` stays empty); `system.rs` stays ≤ 800 lines (556 today; the clock goes into its own
-  file).
+  - **Evidence (2026-12-13, working tree on `1f4fad955`):** `cargo test -p mineworld-movement -p mineworld-bodies -p
+    mineworld-posture -p mineworld-sleep -p mineworld-worldpack` — every suite `ok`, none failed, 2 min 40 s (PASS);
+    `tests/clock.rs` 6/6 (i)–(vi) plus the range refusal; `cargo clippy` of the same five crates `--all-targets -D
+    warnings` clean (PASS). Negative cases: `walk-step` answered `Unavailable` (`walk.rs`
+    `every_refusal_is_the_one_its_rule_names`); speeds 0, −5, 2 001, 2 500, 1.5 and a string refused when read
+    (`clock.rs`), 2 600 and 0 refused through the real loader naming file, line 1 and the bound, a `gait` of 100
+    refused naming line 4 (`worldpack/tests/configuration.rs`) (PASS). The pre-RP save refusal
+    (`PersistedSystemOutdated`) is exercised by `tools/cli` resume tests in a3, where the CLI builds again. Mutants
+    M-a1 … M-a4 killed (§4.12).
+  - The CLI, cognition and clients do not build against this commit alone (`WalkStep`, `Consult::stride`); a3 … a5
+    follow on the same branch.
+- [x] Review: ownership — movement writes only `Walking`, `Gait`, `Passages` and its own Processes (`stride-clock`,
+  `movement-settings`); `git grep time_scale -- systems/` is empty; `system.rs` 573 lines (≤ 800), `clock.rs` 194,
+  `gait.rs` 300. No kernel, contract or `Person` change. Bodies' version is unchanged (no bodies source change).
 - **Acceptance:** the six clock cases and every migrated test pass; `git grep WalkStep -- systems` is empty.
 
 #### a3 — hosts and in-process models stop stepping walks

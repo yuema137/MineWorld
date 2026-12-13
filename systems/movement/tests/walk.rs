@@ -4,7 +4,7 @@
 //! This file never registers a wayfinder, so it is the world without a geometry pack: what NV-3 claims
 //! of a world without `bodies` (a straight route, one waypoint per leg, every stride accepted where it
 //! was asked) is shown here on movement's own small town, and every refusal, the superseding rules,
-//! "no calendar time" and a resume mid-walk with it.
+//! the walk's world time (`ARC-391`) and a resume mid-walk with it.
 //!
 //! ```text
 //! cafe     the doorway at (4600, 2000)  ─┐   Alice at (1200, 1000)
@@ -12,17 +12,15 @@
 //! attic    no passage
 //! ```
 //!
-//! Every expected position is hand-computed in the comments from the layout and `WALK_STRIDE`
-//! 1 340 mm, never read back from the code under test (`ARC-23` rule 2).
+//! Every expected position is hand-computed in the comments from the layout and the default walking
+//! speed, 1 340 mm per world second, never read back from the code under test (`ARC-23` rule 2).
 
 mod support;
 
 use mineworld_contracts::{
-    ActionRecord, ActionResult, Event, EventEnvelope, Location, PersonId, Rejection, SimDuration,
-    WorldTime,
+    ActionRecord, ActionResult, Event, EventEnvelope, Location, PersonId, Rejection, WorldTime,
 };
-use mineworld_kernel::World;
-use mineworld_movement::{Destination, Ended, WalkEnded, WalkStep, WalkTo, Walking, is_walking};
+use mineworld_movement::{Destination, Ended, WalkEnded, WalkTo, Walking, is_walking};
 use support::{Layout, Movement, NOW, Town, at, encode};
 
 fn as_person(entity: mineworld_contracts::EntityId) -> PersonId {
@@ -37,11 +35,9 @@ fn walk_to(
     town.submit(who, ActionRecord::new::<WalkTo>(encode(&WalkTo::new(to))))
 }
 
-fn step(town: &mut Town, who: mineworld_contracts::EntityId) -> (ActionResult, Vec<EventEnvelope>) {
-    town.submit(
-        who,
-        ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-    )
+/// One world second: the stride clock strides every walker once (`ARC-391`).
+fn step(town: &mut Town) -> Vec<EventEnvelope> {
+    town.tick()
 }
 
 /// The outcome of the `walk-ended` among `events`, if one is there.
@@ -67,21 +63,18 @@ fn kinds(events: &[EventEnvelope]) -> Vec<&str> {
         .collect()
 }
 
-/// Steps until the walk ends; returns where the walker was after each accepted step, and how it ended.
+/// Lets world seconds pass until the walk ends; returns where the walker was after each second, and how
+/// it ended.
 fn walk_out(town: &mut Town, who: mineworld_contracts::EntityId) -> (Vec<Location>, Ended) {
     let mut trail = Vec::new();
     for _ in 0..40 {
-        let (result, events) = step(town, who);
-        assert!(
-            matches!(result, ActionResult::Accepted { .. }),
-            "{result:?}"
-        );
+        let events = step(town);
         trail.push(town.presence(who).expect("placed"));
         if let Some(outcome) = ended(&events) {
             return (trail, outcome);
         }
     }
-    panic!("the walk did not end in 40 steps: {trail:?}");
+    panic!("the walk did not end in 40 seconds: {trail:?}");
 }
 
 #[test]
@@ -111,11 +104,14 @@ fn a_straight_walk_takes_strides_of_at_most_1340_mm_and_ends_arrived() {
     );
     assert_eq!(outcome, Ended::Arrived);
     assert!(!is_walking(&town.world.read(), as_person(visitor)));
-    let (result, _) = step(&mut town, visitor);
     assert_eq!(
-        result,
-        ActionResult::Rejected(Rejection::PreconditionFailed),
-        "no walk, no step"
+        town.world
+            .processes()
+            .iter()
+            .filter(|process| process.process_type().as_str() == "stride-clock")
+            .count(),
+        0,
+        "no walker, no stride clock"
     );
 }
 
@@ -133,7 +129,7 @@ fn a_walk_into_the_next_place_crosses_at_the_doorway() {
     let mut entered = 0;
     let mut trail = Vec::new();
     let outcome = loop {
-        let (_, events) = step(&mut town, visitor);
+        let events = step(&mut town);
         entered += kinds(&events)
             .iter()
             .filter(|kind| **kind == "person-entered-place")
@@ -209,7 +205,7 @@ fn a_walk_to_a_person_ends_at_personal_distance_and_follows_them() {
     let mut town = Town::joined(|town| at(town.cafe, 1_200, 6_000));
     let (cafe, visitor, alice) = (town.cafe, town.visitor, town.alice);
     walk_to(&mut town, visitor, Destination::Person(as_person(alice)));
-    step(&mut town, visitor);
+    step(&mut town);
     assert_eq!(town.presence(visitor), Some(at(cafe, 1_200, 4_660)));
     let (moved, _) = town.r#move(alice, at(cafe, 3_200, 1_000));
     assert!(matches!(moved, ActionResult::Accepted { .. }), "{moved:?}");
@@ -260,9 +256,19 @@ fn every_refusal_is_the_one_its_rule_names() {
         Rejection::System { code, .. } => assert_eq!(code.as_str(), "malformed-payload"),
         other => panic!("malformed-payload, not {other:?}"),
     }
-    // A step with no walk.
-    let (result, _) = step(&mut town, visitor);
-    assert_eq!(refused(result), Rejection::PreconditionFailed);
+    // `walk-step` is no action any more (`ARC-391`): nobody provides it.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct WalkStep {}
+    impl mineworld_contracts::Action for WalkStep {
+        const ACTION_TYPE: mineworld_contracts::ActionTypeId =
+            mineworld_contracts::ActionTypeId::from_static("walk-step");
+        const OWNER: mineworld_contracts::SystemId =
+            mineworld_contracts::SystemId::from_static("movement");
+    }
+    let gone = ActionRecord::new::<WalkStep>(b"{}".to_vec());
+    let (result, _) = town.submit(visitor, gone);
+    println!("walk-step: {result:?}");
+    assert_eq!(result, ActionResult::Unavailable, "no system provides it");
     // And a reachable place is accepted: the café through the doorway.
     let (result, _) = walk_to(
         &mut town,
@@ -291,7 +297,7 @@ fn a_new_walk_replaces_the_old_and_a_move_stops_it() {
     );
     assert_eq!(kinds(&events), ["walk-ended", "walk-started"]);
     assert_eq!(ended(&events), Some(Ended::Replaced));
-    step(&mut town, visitor);
+    step(&mut town);
     assert_eq!(
         town.presence(visitor),
         Some(at(cafe, 1_000, 6_340)),
@@ -303,10 +309,10 @@ fn a_new_walk_replaces_the_old_and_a_move_stops_it() {
     assert!(!is_walking(&town.world.read(), as_person(visitor)));
 }
 
-/// NV-2 (g) at movement's level, and NV-11's "the same request at two instants yields the same
-/// stride": a walk takes no calendar time.
+/// `ARC-391`: a walk takes world time — one stride a world second, from the second after `walk-to` —
+/// and the clock does nothing once it ends: a day later the walker is where the walk ended.
 #[test]
-fn a_walk_takes_no_calendar_time() {
+fn a_walk_takes_world_time() {
     let mut town = Town::joined(|town| at(town.cafe, 1_000, 5_000));
     let (cafe, visitor) = (town.cafe, town.visitor);
     walk_to(
@@ -314,34 +320,32 @@ fn a_walk_takes_no_calendar_time() {
         visitor,
         Destination::Place(at(cafe, 4_000, 5_000)),
     );
-    let before = town.world.components().get::<Walking>(visitor).cloned();
-    let day = WorldTime::from_seconds(NOW.seconds() + SimDuration::from_seconds(86_400).seconds());
+    let day = WorldTime::from_seconds(NOW.seconds() + 86_400);
     let fired = town.world.advance_to(day).expect("the clock advances");
-    println!("a day later: {fired:?}");
+    // 3 000 mm: ceil(3 000 / 1 340) = 3 strides, at NOW + 1, + 2, + 3.
+    let ended_at: Vec<i64> = fired
+        .events()
+        .iter()
+        .filter(|fact| *fact.event_type() == WalkEnded::EVENT_TYPE)
+        .map(|fact| fact.at().seconds())
+        .collect();
+    assert_eq!(ended_at, [NOW.seconds() + 3]);
+    let arrivals: Vec<i64> = fired
+        .events()
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "arrived")
+        .map(|fact| fact.at().seconds())
+        .collect();
     assert_eq!(
-        town.presence(visitor),
-        Some(at(cafe, 1_000, 5_000)),
-        "nobody stepped, nobody moved"
+        arrivals,
+        [NOW.seconds() + 1, NOW.seconds() + 2, NOW.seconds() + 3]
     );
-    assert_eq!(
-        town.world.components().get::<Walking>(visitor).cloned(),
-        before,
-        "the walk waits"
-    );
-    // The step a day later is the step a moment later would have been.
-    let id = town.next_id();
-    let intent = mineworld_contracts::ActionIntent::new(
-        id,
-        visitor,
-        ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        day,
-    );
-    let _ = town.world.dispatch(&intent, day).expect("dispatches");
-    assert_eq!(town.presence(visitor), Some(at(cafe, 2_340, 5_000)));
+    assert_eq!(town.presence(visitor), Some(at(cafe, 4_000, 5_000)));
+    assert_eq!(town.world.components().get::<Walking>(visitor), None);
 }
 
 #[test]
-fn a_walker_discloses_the_walk_and_is_offered_the_step() {
+fn a_walker_discloses_the_walk_and_its_speed_and_no_step_is_offered() {
     let mut town = Town::joined(|town| at(town.cafe, 1_000, 5_000));
     let (cafe, visitor, alice) = (town.cafe, town.visitor, town.alice);
     let offered = |town: &Town, who| {
@@ -358,7 +362,10 @@ fn a_walker_discloses_the_walk_and_is_offered_the_step() {
         visitor,
         Destination::Place(at(cafe, 4_000, 5_000)),
     );
-    assert!(offered(&town, visitor).contains(&"walk-step".to_owned()));
+    assert!(
+        !offered(&town, visitor).contains(&"walk-step".to_owned()),
+        "nobody asks for a stride (ARC-391)"
+    );
     let seen = town.observation(alice);
     let record = seen
         .entity(visitor)
@@ -377,50 +384,8 @@ fn a_walker_discloses_the_walk_and_is_offered_the_step() {
         "one waypoint: the straight leg"
     );
     assert!(record["destination"]["place"].is_object());
+    assert_eq!(record["speed_mm_s"], 1_340, "the world's default speed");
 }
 
-/// A world restored from a snapshot mid-walk continues the walk exactly as the original does.
-#[test]
-fn a_restored_world_continues_the_walk() {
-    let mut town = Town::joined(|town| at(town.cafe, 2_600, 2_000));
-    let (street, visitor) = (town.street, town.visitor);
-    walk_to(
-        &mut town,
-        visitor,
-        Destination::Place(at(street, 1_000, 2_000)),
-    );
-    step(&mut town, visitor);
-    let snapshot = town.world.snapshot().expect("a snapshot");
-    let (mut restored, _) = support::compose(Movement::Enabled);
-    restored.restore(snapshot).expect("restores");
-    let mut original_trail = Vec::new();
-    let mut restored_trail = Vec::new();
-    for raw in 0..3 {
-        let intent = |world: &World| {
-            let _ = world;
-            mineworld_contracts::ActionIntent::new(
-                mineworld_contracts::ActionId::from_raw(100 + raw),
-                visitor,
-                ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-                NOW,
-            )
-        };
-        let a = town
-            .world
-            .dispatch(&intent(&town.world), NOW)
-            .expect("dispatches");
-        let b = restored
-            .dispatch(&intent(&restored), NOW)
-            .expect("dispatches");
-        original_trail.push(encode(&a.events().to_vec()));
-        restored_trail.push(encode(&b.events().to_vec()));
-    }
-    assert_eq!(original_trail, restored_trail, "byte for byte");
-    assert_eq!(
-        restored
-            .components()
-            .get::<mineworld_presence::Presence>(visitor)
-            .map(|p| p.location()),
-        Some(at(street, 1_000, 2_000))
-    );
-}
+// A resume mid-walk — the clock's ticks restored with the save — is `tests/clock.rs`
+// (`a_save_resumed_mid_walk_continues_the_same_strides_and_replays_byte_for_byte`).
