@@ -630,6 +630,36 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 - **Scope:** person-file comments about walking time (`worlds/*/people/*.yaml`); `hosting.time_scale` 12 → 1 in `worlds/market-town/world.yaml` and `worlds/social-cafe/world.yaml` (Q-RP-1 B), with
 the launcher's fast-forward still offering 6/12/24, and the trial-a step that assumes 12×; the
   §4.10 re-recordings; measurements.
+- **Done (2026-12-13):** `hosting.time_scale` 12 → 1 in `worlds/market-town` and `worlds/social-cafe` (comments
+  name ARC-391 and Q-RP-1 B; 6/12/24 remain the host's fast-forward); the two `alice.yaml` walking-time comments;
+  trial-a's "let it run for ten minutes" step. Measurements below (`evidence/research-parity/rp-a/`, scripts
+  `run_arm.sh`, `walkstats.py`, with the experiments lane's `extract.py`/`daylife.py`; base build of `ce6b9dec0` in
+  `/Users/yuema137/mineworld-worktrees/impl-rp-a-base`, RP-a release build of `75429dee4`'s Rust).
+
+  | Market Town, rule only, 30 days | before s7 | after s7 | before s201 | after s201 |
+  | --- | --- | --- | --- | --- |
+  | walks | 7 777 | 7 897 | 7 641 | 7 768 |
+  | walk duration mean / p50 / p90 / max (s) | 238.6 / 60 / 870 / 2 070 | 7.6 / 2 / 28 / 70 | 241.2 / 60 / 870 / 2 340 | 7.7 / 2 / 27 / 71 |
+  | ended: arrived / stalled / no-route / replaced | 7 717 / 15 / 11 / 34 | 7 876 / 10 / 11 / 0 | 7 580 / 4 / 9 / 48 | 7 756 / 2 / 10 / 0 |
+  | stalled per 1 000 walks | 1.9 | 1.3 | 0.5 | 0.3 |
+  | gave-way per 1 000: by a walker / by an idle person | 109.3 / 307.8 | 29.1 / 431.8 | 101.2 / 321.7 | 26.6 / 402.5 |
+  | stopped-short per 1 000: by a person / by a solid | 124.5 / 25.2 | 48.1 / 18.6 | 103.8 / 22.2 | 41.1 / 16.7 |
+  | person-shoved per 1 000 | 40.4 | 40.1 | 38.9 | 41.1 |
+  | late-for-shift | 0 | 0 | 0 | 0 |
+  | travel h / person-day (daylife) | 1.48 | 0.31 | 1.47 | 0.30 |
+  | interpenetration pairs (< 500 mm after an instant) | 1 | 0 | 0 | 0 |
+  | `run` wall time (s) | 20 | 9 | 19 | 9 |
+
+  Acceptance read: stalled walks per 1 000 fell (≤ 2× holds) (PASS); no interpenetration at any stride instant
+  (PASS; the base had one pair); `run` wall time halved (PASS, < 2×). The "mean walk duration = route length /
+  1.34 m/s within 10 %" relation is **INCONCLUSIVE**: the facts do not carry the planned route's length;
+  `walk_parity.rs` pins `ceil(L / speed)` on an open leg instead. WAITS_MAX-ended walks are not observable from the
+  facts (the counter is `Walking` state): INCONCLUSIVE; stalled walks overall fell. The 06:00 rush and café door are
+  not split out yet. The gave-way shift from walkers to idle people follows from walks 30× shorter: most people are
+  idle at any instant.
+- **Not done (open):** the §4.10 golden re-recordings (decision summaries, Lakeside doorways-only, posture life,
+  pre-N2 summary, protocol evidence, trial-a "Example at" blocks) and the behavioural CLI tests that read them;
+  free trial-a checks 1–9, 11.
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).
