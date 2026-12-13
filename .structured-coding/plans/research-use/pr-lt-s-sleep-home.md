@@ -1,11 +1,45 @@
 # PR LT-s: sleep only at one's own home, or as a resident's invited guest
 
-## DRAFT — NOT FROZEN
+## DESIGN FROZEN
 
-**Lifecycle:** DRAFT, awaiting red-team review and the operator's answers to §9. Not frozen. No implementation may
-start from this revision, and implementation additionally waits for **LDL** to merge (parent §6, Q-LT-14).
+**Design revision:** r2. That is r1 (head `512325fb7`), which the red team passed with nits
+(`/Users/yuema137/mineworld-worktrees/_reviews/836-20261213.md`: "PASS-WITH-NITS. It is ready to freeze once C1 and
+C2 are folded in"), with C1, C2 and N1–N5 and mutants M-s9 … M-s12 folded in.
 
-**Design revision:** r1 (2026-12-13).
+**Approved by / evidence:** the operator, 2026-12-13, relayed by the coordinator: "全部照建议，审过即定稿"
+("everything as recommended; once reviewed, finalise"). Every question of §9 was answered as recommended:
+
+| Question | Ruling |
+| --- | --- |
+| Q-LTs-1 | A: opt-in. `own_home_only` defaults to false; Larkfield sets it true |
+| Q-LTs-2 | A: `sleep` owns the stay invitation |
+| Q-LTs-3 | A: an invitation lasts until the next morning (`morning_minute`) |
+| Q-LTs-4 | A: any resident may invite; no housemate consent (gap G-LTs-1) |
+| Q-LTs-5 | A: an unresidented `residential` place is refused unless a world rule permits it |
+| Q-LTs-6 | A: `sleep` v3 and section schema 3, journal rows identical (the N2 precedent) |
+| Q-LTs-7 | A: an invited night counts as `slept_as_guest` (reported); `slept_away` keeps its gate for uninvited nights |
+
+**Implementation base:** `origin/main` at the PR's start, **after LDL has merged** (parent §6, Q-LT-14), recorded
+in the handoff.
+
+**Execution contract:** §8.
+
+**Lifecycle:** FROZEN. Scope (§1), the design (§3, with the rulings above), the invariants (§4), the tests and mutants
+(§5) and the acceptance criteria (§6) are frozen. Progress, evidence and bounded discoveries stay writable in §11.
+
+**Revision r2 (2026-12-13), on review #836:**
+- C1: the check order in `sleep`'s validate (place permission before CC-d's speaking `Busy`) and the independence of
+  the two reads (`home` hard, read-only; `conversation` optional) are stated in §3.1 and §7.
+- C2: S3 asserts a count of `invite-to-stay` offers greater than 0 before asserting 0 invitations; mutant M-s6b for
+  `motivated`'s exclusion.
+- N1: a world with the rule on and no `home` is decided here (§3.1 rule 4), not left to S0.
+- N2: S0 also audits that LDL's renderer tells the guest of `invited-to-stay`; a filter is a recorded H4-0
+  limitation.
+- N3: stray LM invitations are expected and reported (§7).
+- N4: the parameter is resolved for both parties at the same place, and the host's terms govern the invitation (§3.2).
+- N5: a host who later moves out (not possible today, A-1) is named with the host who dies.
+- The 06:59 / 07:01 edge of `morning_minute` and the P-10 "0 by construction" property are stated.
+- Mutants M-s9 … M-s12.
 
 **Parent:** `.structured-coding/plans/research-use/pr-large-towns.md` (Step LT, DESIGN FROZEN r4, merged as #827).
 This document implements the parent's finding **F-LT-6 (ii)** and ruling **Q-LT-14** ("The own-home or
@@ -127,9 +161,9 @@ Plus: Market Town's journal is byte-identical to the base build's (the parameter
 - **F-s-2.** An explicit Interaction List rule must keep winning (`Ruling::Rule`), so an author can still open an inn,
   a hostel or a guest room to anyone (the `guest-room` cell of `tests/where.rs`).
 - **F-s-3.** In a world with `home` absent and `own_home_only: true`, nobody has a home, so nobody could sleep at a
-  residential place. That is a configuration error, not a world state. S0 audits whether the section's load can see
-  the composition; if it can, the configuration is refused by name (`own-home-needs-home`); if it cannot, the
-  behaviour is documented and tested (§3.1 rule 4).
+  residential place. That is a configuration error, not a world state. The observable rule is fixed in §3.1 rule 4
+  (refused by name `own-home-needs-home` if the load can see the composition; otherwise only rule-permitted places
+  admit sleep, documented and tested). S0 only records which of the two forms the code can take.
 - **F-s-4.** The rule and P-10. Under LT-s an invited guest sleeping away is legitimate. P-10 counts "sleeps outside
   one's own home (`slept_away`)" (parent §7.5). Q-LTs-7 asks that P-10 count invited nights separately; rule runs
   stay at 0 either way, because rule controllers never invite (§1.3).
@@ -166,10 +200,29 @@ no rule, otherwise             the place is tagged residential, and
    sleep's vocabulary; sleep does not infer sleepability from homes). An author who wants it adds the tag or a rule.
 3. An invitation is unexpired while `now < until` (§3.2). A sleep accepted under it runs to its own alarm; the
    invitation's expiry does not wake anybody.
-4. With `home` not installed, `home_of` is `None` for all, so under `own_home_only: true` only invited guests could
-   sleep, and nobody can invite (nobody is a resident). F-s-3's load-time refusal is preferred; S0 decides.
+4. **A world with the rule on and no `home` (review #836 N1, decided here).** With `home` not installed, `home_of` is
+   `None` for all, so under `own_home_only: true` nobody has a home and nobody can invite. The behaviour is fixed as
+   follows. If the section's load can see the world's composition, a world whose `configure/sleep.yaml` turns
+   `own_home_only` on anywhere while `home` is not in its `systems:` is **refused by name at load,
+   `own-home-needs-home`**. If S0 finds the load cannot see the composition, the world loads and **only places that an
+   Interaction List rule permits admit sleep**, and that behaviour is documented in `systems/sleep/README.md` and
+   tested by a `where.rs` cell. Either way the observable rule is settled by this design; S0 records which form the
+   code takes.
 5. The refusal is `PermissionDenied`, the existing code for "not allowed here". No new code: clients already show
    `reason.permission_denied`, and LDL already treats a refused `sleep` as absent from the act enum.
+6. **Check order in `validate`, with CC-d (review #836 C1).** `may_sleep` today checks, in order: 1 payload, 2 a
+   living Person and no target, 3 not already asleep (`Busy`), 4 located, 5 bounds (`OUT_OF_BOUND`), 6 the place
+   (`PermissionDenied`). LT-s changes only step 6 (the rule above lives inside `allowed`). CC-d
+   (`pr-cc-d-speaking-time.md` §4.3, Q-CCd-8 (A)) adds a refusal `Busy` while the person is speaking. **The order is:
+   the static place permission (step 6) first, then CC-d's transient speaking `Busy` (a new step 7).** So an offer
+   to sleep in a stranger's house reads "not allowed here", not "busy". The existing step 3 (already asleep) stays
+   where it is. The offers follow the same order (`offered` reports `PermissionDenied` before a speaking `Busy`).
+   **Whichever of LT-s and CC-d lands second inherits this order and adds a test of it** (a speaking person at a
+   stranger's home is refused `PermissionDenied`; a speaking person at their own home is refused `Busy`).
+7. **The two reads are independent (C1).** `home` is a **hard, read-only crate dependency** of `sleep`
+   (`home_of`, `residents_of`; no system dependency, the `messages` precedent). `conversation` stays **optional** for
+   `sleep`, as CC-d's C2 requires: types and `is_speaking` only, inert in a world without it. Neither read writes
+   anything, and neither pack learns that `sleep` reads it.
 
 ### 3.2 The invitation (`sleep` owns it) [Q-LTs-2, Q-LTs-3, Q-LTs-4]
 
@@ -192,7 +245,20 @@ discloses   StayInvitations         to the guest alone (the host has the fact)
 5. the guest is in the same place [`TooFarAway`; spatial requirement same Place, declared on the offer];
 6. the guest does not live there [`NoSupportedInteraction`: a resident needs no invitation].
 
-**`resolve`.** `until = morning_after(now, terms(host, here))`. States `invited-to-stay`. The reduction inserts or
+**Which party's terms govern (review #836 N4).** The parameters are regional and resolved per (person, place). Both
+parties' terms are resolved **at the same place, the host's home**. The invitation is governed by the **host's**
+terms there: check 3 reads the host's `own_home_only`, and `until` uses the host's `morning_minute`. Whether the guest
+may then sleep is `allowed` with the **sleeper's** terms at that place, as for every sleep. If a world sets the
+parameter per actor class so that the two differ, the outcomes are: the host's terms off → no invitation is offered;
+the guest's terms off → the guest may sleep there anyway (today's rule applies to them), so the invitation is moot.
+A `where.rs` cell covers one such regional split.
+
+**`resolve`.** `until = morning_after(now, terms(host, here))`. **The edge of the morning (review #836, Q-LTs-3):**
+`morning_after` gives the first `morning_minute` that lies strictly more than `shortest_minutes` after `now`. With the
+defaults (07:00, 15 minutes), an invitation made at 06:40 lasts 20 minutes, until 07:00 that morning. One made at
+06:45 or later rolls to 07:00 the next day, and one made at 07:01 lasts almost a full day. That is "tonight" in the
+ordinary sense, and an invitation made in the last minutes before the morning is a short one. S2 tests both sides of
+the cut-off. States `invited-to-stay`. The reduction inserts or
 replaces the guest's entry for that place and drops every entry whose `until ≤ now`, so the component cannot grow
 without bound. A second invitation to the same place refreshes `until`; invitations to two homes coexist.
 
@@ -249,6 +315,8 @@ pack never interprets, and lasts one hour.
 - **I-s-4.** An explicit Interaction List rule outranks the default rule, own-home included.
 - **I-s-5.** No controller takes `invite-to-stay` by chance.
 - **I-s-6.** No LM prompt, trigger or memory change (I-LDL-1; parent §1.3). No paid model call (I-LT-9).
+- **I-s-7.** In `sleep`'s validate and offers, the place permission (`PermissionDenied`) precedes CC-d's speaking
+  `Busy`; `home` is a hard read-only dependency and `conversation` stays optional (§3.1 rules 6–7, §7.1).
 
 ---
 
@@ -279,6 +347,11 @@ Mutants (each must turn a named test red; recorded in §11):
 | M-s6 | `invite-to-stay` removed from `DECIDED_BY_NAME` | the rule-run zero-invitations check |
 | M-s7 | an Interaction List rule no longer outranks own-home | `where.rs` `guest-room` (rule permit) cell |
 | M-s8 | the reduction keeps expired entries | `stay.rs` bounded-component case |
+| M-s6b | `invite-to-stay` removed from `motivated`'s chance-pick exclusion (`options.rs`) | S3's `motivated` run: offers > 0, then zero invitations (review #836 C2) |
+| M-s9 | expiry tested as `now <= until` instead of `now < until` | `stay.rs` and S3: restart at exactly `until`, refused after, admitted just before |
+| M-s10 | the fact or the `stay-invitations` record is disclosed beyond host and guest | `stay.rs` third-person case: a third person in the room perceives neither |
+| M-s11 | an invitation admits at a place other than its own (the place key ignored) | `stay.rs` two-homes case: a guest invited to A and B is refused at a third home C |
+| M-s12 | validate check 6 dropped, so a resident can be invited to their own home | `stay.rs` check 6 case; offer absent for a housemate |
 
 ---
 
@@ -287,17 +360,21 @@ Mutants (each must turn a named test red; recorded in §11):
 Each commit tracks implementation, validation and review separately. Commit with `git commit -F`.
 
 ### S0 — Base and re-audit (Markdown only)
-1. **Goal.** Confirm LDL merged and the base; settle F-s-3; re-read LDL's merged renderer for targeted offers.
+1. **Goal.** Confirm LDL merged and the base; record the form of §3.1 rule 4; re-read LDL's merged renderer for targeted offers.
 2. **Scope.** §11 only.
 3. **Plan.**
    - [ ] Implementation: record the base; confirm LDL's merge commit; record how LDL's merged `situation.py` lists a
      complete targeted offer (it must appear as an ordinary numbered offer; if it is filtered, record it, do not
-     change cognition); decide F-s-3 (load-time refusal possible or not); confirm no other caller of
-     `place::allowed`.
+     change cognition); **record whether LDL's renderer shows the guest the `invited-to-stay` fact or the
+     `stay-invitations` record as an in-world line (review #836 N2). If it filters unknown fact kinds, the guest is
+     never told, only sees `sleep` become available: record it under I-LDL-1 without changing cognition, and list it
+     as a known limitation for H4-0;** record which form §3.1 rule 4 takes (load-time refusal possible or not);
+     record whether CC-d has landed and which commit must therefore add the §3.1 rule 6 order test; confirm no other
+     caller of `place::allowed`.
    - [ ] Validation: N/A (no code).
    - [ ] Review: each finding against §3; contradictions become recorded deviations.
 4. **Validation.** None.
-5. **Acceptance.** §11 holds the base, LDL's merge, and the F-s-3 decision with citations.
+5. **Acceptance.** §11 holds the base, LDL's merge, and the form of §3.1 rule 4 with citations.
 6. **Edge cases.** LDL not merged → stop; this PR's implementation waits (parent Q-LT-14 and §6).
 7. **Commands.** `git log`, `grep`.
 8. **Boundary.** Markdown only.
@@ -317,8 +394,8 @@ Each commit tracks implementation, validation and review separately. Commit with
      (person, place) as the others do.
 4. **Validation.** As above; `cargo test -p mineworld-sleep`, the CLI `sleep_until`, `decisions` and `home` tests.
 5. **Acceptance.** All cells as §3.1; parity as §3.3.
-6. **Edge cases.** F-s-3 per S0; a person whose home is the place but is asleep elsewhere — irrelevant, `allowed` is
-   asked about where they are.
+6. **Edge cases.** §3.1 rule 4 in the form S0 recorded; a person whose home is the place but is asleep elsewhere —
+   irrelevant, `allowed` is asked about where they are; if CC-d has landed, the rule 6 order test is added here.
 7. **Commands.** `cargo test -p mineworld-sleep`, clippy `-D warnings`, fmt; parity through
    `/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`.
 8. **Boundary.** The rule only.
@@ -332,8 +409,10 @@ Each commit tracks implementation, validation and review separately. Commit with
    `cognition/motivated/src/options.rs`; `clients/shared/settings/locale/*`; docs.
 3. **Plan.**
    - [ ] Implementation: as stated.
-   - [ ] Validation: `stay.rs` (validate order 1–6; offer iff validate passes; refresh; two homes; expiry; bounded
-     component); restart/replay in the `integrity.rs` pattern; controller tests: no chance invite; M-s3 … M-s6, M-s8
+   - [ ] Validation: `stay.rs` (validate order 1–6; offer iff validate passes; refresh; two homes; expiry on both
+     sides of `until` and of the `morning_minute` cut-off; bounded component; a third person in the room learns
+     nothing; a guest invited to two homes may sleep at each and at no third); restart/replay in the `integrity.rs`
+     pattern; controller tests: no chance invite by `rule` or `motivated`; M-s3 … M-s6, M-s6b, M-s8 … M-s12
      caught.
    - [ ] Review: the fact's audience is participants only; nothing discloses a third person's home; `until` is
      `morning_after`, not a new instant rule.
@@ -341,7 +420,9 @@ Each commit tracks implementation, validation and review separately. Commit with
 5. **Acceptance.** Every case passes; the mutants are red.
 6. **Edge cases.** Host and guest in the same home but the guest also lives there → no offer (check 6). The guest
    leaves and returns before `until` → still invited. The host dies → the invitation stands until `until` (no
-   liveness claim, as `home`); recorded.
+   liveness claim, as `home`); recorded. The host later moves out (not possible today: a home cannot change at
+   runtime, `pr-home-pack.md` §6; A-1 would add it) → the same: the invitation stands until `until`, and A-1's design
+   must decide whether a move ends it (review #836 N5).
 7. **Commands.** `cargo test -p mineworld-sleep -p mineworld-rule-controller -p mineworld-motivated` (crate names
    per their `Cargo.toml`), clippy, fmt.
 8. **Boundary.** sleep, the two exclusion lists, locale.
@@ -353,11 +434,14 @@ Each commit tracks implementation, validation and review separately. Commit with
 3. **Plan.**
    - [ ] Implementation: the fixture and the test, following `home.rs` `kill_and_resume` (server, client join,
      intents, SIGKILL, restart) and two-process identity plus `mineworld replay`.
-   - [ ] Validation: the scenario; byte identity across processes and after kill/restart; replay; a rule-controller
-     headless run of the fixture for 3 days: zero `invited-to-stay`, every `fell-asleep` at the sleeper's own home
-     (the P-10 rule-run bound).
-   - [ ] Review: the test cannot pass vacuously (it counts a `PermissionDenied`, an `invited-to-stay` and a guest's
-     `fell-asleep` before comparing, `ARC-23`).
+   - [ ] Validation: the scenario; byte identity across processes and after kill/restart; replay; a headless run of
+     the fixture for 3 days with `rule` seats and again with `motivated` seats. Each run **first asserts that
+     `invite-to-stay` was offered more than 0 times** (a seat stood at home with a non-resident present; the fixture's
+     routines put a visitor in a home in the evening, and the count is read from the offers the seats were given),
+     **then** asserts zero `invited-to-stay` and every `fell-asleep` at the sleeper's own home (the P-10 rule-run
+     bound; review #836 C2). M-s6 and M-s6b are planted here and caught.
+   - [ ] Review: the test cannot pass vacuously (it counts a `PermissionDenied`, an `invited-to-stay`, a guest's
+     `fell-asleep` and the offer count before comparing, `ARC-23`).
 4. **Validation.** As above.
 5. **Acceptance.** §1.2 observed; evidence rows with counts and wall time in §11.
 6. **Edge cases.** Restart exactly at `until`: `now < until` is false after, true before; tested on both sides.
@@ -379,7 +463,30 @@ Each commit tracks implementation, validation and review separately. Commit with
 - **What an LM seat sees new, only where the rule is on.** A host standing at home with a non-resident sees a numbered
   `invite-to-stay` offer targeting that person; a guest sees the `invited-to-stay` fact and may then sleep there. Both
   are in-world channels (`realism-first`). Whether models use them is first measured in H4-0 (Q-LTs-7, P-10).
-- **Order.** LT-s's implementation starts after LDL merges (parent Q-LT-14); this design can be frozen before that.
+- **Stray LM invitations (review #836 N3).** At a gathering at home, an LM host is offered one numbered
+  `invite-to-stay` per non-resident present. H4-0's pre-registration (the experiments lane's) should expect stray
+  invitations and report them, together with Q-LTs-7's `slept_as_guest`.
+- **The guest must be told in-world (N2).** S0 checks that LDL's renderer shows the guest the `invited-to-stay` fact
+  or the `stay-invitations` record. If it does not, that is recorded as an H4-0 limitation under I-LDL-1, not fixed
+  here.
+- **Order.** LT-s's implementation starts after LDL merges (parent Q-LT-14); this design is frozen before that.
+
+### 7.1 Cross-design note for CC-d (`pr-cc-d-speaking-time.md`) — read by the CC-d implementation session
+Two designs add a read to `sleep`'s `validate` (review #836 C1):
+- **LT-s** reads `mineworld_home::home_of` / `residents_of`, inside `place::allowed` (step 6 of `may_sleep`).
+- **CC-d** (Q-CCd-8 (A)) reads `mineworld_conversation::is_speaking` and refuses `Busy` while the person is speaking.
+
+Binding on both implementation sessions:
+1. **Order.** The static place permission (`PermissionDenied`, step 6) comes **before** CC-d's transient speaking
+   `Busy` (step 7). The existing "already asleep" `Busy` (step 3) is unchanged. The offers report in the same order.
+2. **Independence.** `home` is a hard, read-only crate dependency; `conversation` stays optional (CC-d's C2:
+   `is_speaking` answers `false` in a world without it). Neither read writes anything; neither adds a system
+   dependency to `sleep`'s declaration.
+3. **Whoever lands second** keeps this order in `may_sleep` and `offered` and adds the order test: a speaking person
+   at a stranger's home under `own_home_only` is refused `PermissionDenied`; a speaking person at their own home is
+   refused `Busy`. Neither session reorders `may_sleep` silently.
+
+LT-a (`pr-lt-a-occupancy.md` §10) carries a pointer to this note.
 
 ---
 
@@ -395,7 +502,7 @@ RELATED / BINDING DOCS:  pr-large-towns.md (FROZEN r4: F-LT-6, Q-LT-14, §6, §7
                          ARC-63, ARC-283, ARC-370, ARC-373, ARC-28
 IMPLEMENTATION BASE:     origin/main at the PR's start, after LDL has merged; recorded in its handoff
 APPROVED SCOPE:          §1.3; nothing in §1.4
-FROZEN INVARIANTS:       §4 (I-s-1 … I-s-6) and the parent's I-LT-1, I-LT-6, I-LT-7, I-LT-9
+FROZEN INVARIANTS:       §4 (I-s-1 … I-s-7) and the parent's I-LT-1, I-LT-6, I-LT-7, I-LT-9
 APPROVED SEQUENCE:       S0 → S1 → S2 → S3 (§6)
 VALIDATION BUDGET:       unit/integration/static unrestricted; real-binary and parity runs through
                          /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh, each ≤ ~15 min, total
@@ -404,9 +511,9 @@ VALIDATION BUDGET:       unit/integration/static unrestricted; real-binary and p
 REQUIRED LIVE DOCS:      this file §11
 HANDOFF FILE:            .structured-coding/plans/research-use/handoff-lt-s.md (created by the implementation
                          session)
-ENDPOINT AUTHORITY:      implementation + local validation: authorized once frozen and LDL has merged
-                           source: the parent's execution contract (§14, operator freeze 2026-12-13); unresolved
-                           until this design is frozen by the operator
+ENDPOINT AUTHORITY:      implementation + local validation: authorized once LDL has merged
+                           source: operator ruling 2026-12-13, "全部照建议，审过即定稿", relayed by the coordinator,
+                           with review #836 PASS-WITH-NITS folded in (r2); the parent's §14 and Q-LT-14 (LDL first)
                          semantic commits: authorized
                            source: same; working rules §14
                          branch push / PR create-update: authorized for the implementer's own feature branch;
@@ -429,7 +536,11 @@ MERGE AUTHORITY:         never without explicit authorization
 
 ---
 
-## 9. Questions for the operator
+## 9. Questions for the operator (all ruled as recommended, 2026-12-13; see the header)
+
+A property of P-10 the experiments lane should know (review #836, Q-LTs-7): where `own_home_only` is on, an
+uninvited sleep away from home is refused by the world, so the uninvited `slept_away` count is **0 by construction**.
+P-10 then tests that the rule is on and enforced, not people's behaviour.
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
@@ -457,4 +568,9 @@ MERGE AUTHORITY:         never without explicit authorization
   `world.yaml` in the tree (Market Town; the `commute-town` CLI fixture).
 
 ### 11.2 Deviations from the parent
-- None. F-LT-6 (ii) is implemented as stated; Q-LTs-1 … Q-LTs-7 settle details the parent leaves to this design.
+- None. F-LT-6 (ii) is implemented as stated; Q-LTs-1 … Q-LTs-7, ruled as recommended on 2026-12-13, settle details
+  the parent leaves to this design.
+
+### 11.3 Review
+- 2026-12-13: red-team review `_reviews/836-20261213.md`, PASS-WITH-NITS on r1 (`512325fb7`); C1, C2, N1–N5 and
+  M-s9 … M-s12 folded into r2.
