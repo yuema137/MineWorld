@@ -20,8 +20,26 @@ designs it, together with ATUS-derived consult rates per world hour. This step d
 **Revision r2 (2026-12-12),** on the coordinator's alignment with that ruling:
 - LT-b (an opt-in `--walk-cadence`) and Q-LT-6 are withdrawn.
 - §4.7 now states what this step requires of the parity design.
-- LT-e's round length follows the parity design's consult cadence. This file is the only authority for this work. It resolves the
-experiments plan's gaps **G-28** (no 30–100-person world content) and **G-29** (lockstep wall time). Those are the gap
+- LT-e's round length follows the parity design's consult cadence.
+
+**Revision r3 (2026-12-12),** on the red-team review `_reviews/827-20261212.md` (FAIL: B1–B3, M1–M4). Every finding is
+folded in:
+- **B1:** §8 is re-derived from #826's measured Haiku token counts, both cached and uncached. It shows the combined
+  budget against US$190 (§8.4), and restates the H4-0 check and the Q-LT-12 ladder (§8.5).
+- **B2:** §4.8 rules 2 and 4–7 cover:
+  - uncounted transport retries that never fall back;
+  - re-ask situations (padding on T_n, refusal on the newest situation);
+  - canonical file order;
+  - gates P-6 (file identity) and P-6b (injected failures).
+- **B3:** a seeded per-round dispatch permutation π_n (rule 3) and gate P-9.
+- **M1:** pre-registration rules (rule 9).
+- **M2:** resident admission and the default for unmapped role tags (§4.4), gate P-11.
+- **M3:** F-LT-6, gate P-10 and Q-LT-14.
+- **M4:** §9.
+- **Wall time** is relied on only at Haiku's measured latency (§7.3).
+- New mutants M-14 … M-21.
+
+**Authority.** This file is the only authority for this work. It resolves the experiments plan's gaps **G-28** (no 30–100-person world content) and **G-29** (lockstep wall time). Those are the gap
 numbers of `research-plan-social-sim.md` §7.H on `origin/research/experiments-2`, not LDL's own G-numbers.
 
 **Requested by:** the coordinator, 2026-12-12. A follow-up input from the experiments lane on the same day asked for
@@ -74,8 +92,10 @@ first and third need rulings here:
    that is about 45 h of wall time at the measured 1.7 s per call. Even then, the per-round parallelism a stride allows
    is small (§7.3).
    **Fix (LT-e):** a deterministic *round-snapshot* mode. Every external seat due in a round decides on what it
-   perceived up to the round's start. The model calls fly concurrently, and the acts are dispatched at each seat's own
-   instant in roster order. History stays a function of pack, seed, code and answers, and the cassette replays it.
+   perceived up to the round's start. The model calls fly concurrently, and the acts are dispatched in a seeded per-round
+   permutation, π_n from (seed, round). Transport failures are retried uncounted and never fall back, and files are
+   written in a canonical order. History, and the cassette and log files, stay a function of pack, seed, code and
+   answers, and the cassette replays them.
    This is combined with running seeds and arms as concurrent processes, which is exact and needs no code.
 
 On top of those three fixes, the work needs:
@@ -92,9 +112,18 @@ On top of those three fixes, the work needs:
   shed (§4.3).
 
 **Haiku cost (§8):**
-- US$0.0068–0.0123 per LM person-day, depending on prompt size.
-- The H4 line (30 × 30 × 3 + 100 × 30 × 1 person-days) costs **US$59–68**, inside §7.H's US$67.69 allocation. The upper
-  bound of 41.3 calls per seat-day gives US$77–83.
+r3 re-derives the cost from #826's measured Haiku token counts: 1.75× luna's input and ≈ 109 output tokens.
+- **Per LM person-day:**
+  - US$0.0107 at 30 people and US$0.0179 at 100 people, cached;
+  - US$0.0137 and US$0.0209, uncached;
+  - all at 31.6 calls per seat-day.
+- **The full H4 line** (30 × 30 × 3 + 100 × 30 × 1) costs **US$82–88 cached, US$100–106 uncached**. That is **above**
+  §7.H's US$67.69 allocation.
+- **Fallback ladder** (Q-LT-12): cut the 100-person session to 20 days, which costs US$64.6 cached at 31.6 calls and
+  fits the allocation.
+- **Combined Haiku budget** against the US$190 stop: #826's replication arm (US$49.3 cached / 66.6 uncached) plus the
+  full H4 line comes to US$132–137 cached and US$166–172 uncached.
+- H4-0's ±25 % check is made against the corrected cached figure.
 
 **Experiments to scale first (§9):**
 - **T1 (ties) at 30 people, 3 seeds:** 435 dyads instead of 66, the largest statistical gain per dollar.
@@ -121,11 +150,11 @@ cassette, and a run finishes in bounded wall time and disk.
 2. A rule-controlled 30-day run of each town (no model) passes the **normal-life check** (§10.2) on ≥ 95 % of person-days.
    Its walking times match 1.34 m/s within ±10 % on measured legs (§10.3), and nobody interpenetrates (the existing
    `bodies` guard plus the scale-gate audit).
-3. The scale gates P-1 … P-8 (§7.5) pass on the operator's Mac.
-4. A scripted-model lockstep run in round mode reproduces its fact log byte for byte under shuffled completion order and
-   under cassette replay (§10.4).
-5. Haiku pilot H4-0, 30 people × 2 days × 1 seed (about US$0.50), lands within ±25 % of the §8 cost projection, and
-   then the H4 sessions are cleared to run.
+3. The scale gates P-1 … P-11 (with P-6b) (§7.5) pass on the operator's Mac.
+4. A scripted-model lockstep run in round mode reproduces its fact log, journal, cassette and logs byte for byte. This
+   must hold under shuffled completion order, under injected transport failures, and under cassette replay (§10.4).
+5. Haiku pilot H4-0, 30 people × 2 days × 1 seed (US$0.64 cached, US$0.82 uncached), lands within ±25 % of the
+   corrected cached cost, US$0.0107 per seat-day (§8.5). Then the H4 sessions are cleared to run on the §8.5 ladder.
 
 ### 1.3 Non-goals
 - Children, schools, childcare (a gap, §4.2 and Q-LT-3).
@@ -186,8 +215,17 @@ cassette, and a run finishes in bounded wall time and disk.
 - **F-LT-5.** No household entity, no per-flat places (HOME A-2, A-3). LT-d models a flat as its own Place, which HOME-b
   already allows. A household stays derived ("the people who name the same home"). No home-pack change is needed.
 - **F-LT-6.** Sleep is allowed in any `residential` place. With 50 homes a person could sleep in a neighbour's house.
-  The rule controller goes to its own `home` (routine); LDL makes LM seats go home. A trespass rule is out of scope; the
-  normal-life check counts sleep-not-at-home person-days (§10.2, new flag `slept_away`).
+  The rule controller goes to its own `home` (routine), and LDL makes LM seats go home. But nothing in the world forbids a
+  stranger's bed. That is a realism defect, and it opens at exactly the scale this design creates (red team M3).
+  Two measures:
+  - **(i) Gate before H4.** P-10 counts sleeps outside one's own home (`slept_away`):
+    - 0 tolerated in rule runs;
+    - ≤ 2 % of LM person-nights in H4-0, else no H4.
+    - Every H4 session reports it. A session above 2 % is INVALID under the normal-life rule.
+  - **(ii) A world rule.** Sleep in a `residential` place is accepted only in one's own home (`home_of`), or as a guest a
+    resident has invited. This is the home pack's deferred A-7, owned by `sleep` reading `home`'s read API, and it belongs
+    with the LDL and sleep owners as its own small design. Q-LT-14 asks whether to build it before H4. The recommendation
+    is yes: a refusal the world gives beats a flag the analysis counts.
 - **F-LT-7.** `COORDINATE_BOUND` ±100 m and `SOLIDS_MAX` 64 bound one place. A street longer than 200 m, or with more
   than ~60 solids, must be split into segments joined by passages. The generator does this.
 - **F-LT-8.** There is no name source. Uniqueness hacks (" 2", " K3") are unrealistic. LT-c adds cited name tables
@@ -357,16 +395,23 @@ implement.
      | Assembly, unconcentrated (tables and chairs) | 15 ft² net ≈ 1.4 m² |
      | Assembly, standing space | 5 ft² net ≈ 0.46 m² |
      | Outdoor | none (reach) |
+     | **A role tag that maps to no IBC use** | **none (reach): no limit, never an accidental refusal** (M2). `validate` lists such places so the author can map them |
 
    - A building code's occupant load is an egress-design maximum. Using it as the most people a room admits is the
      closest published real-world bound.
    - A residential load (a 75 m² flat → 4 occupants) is low for a dinner party. For residential places the default is
      therefore **max(IBC load, residents + 4)**, so a household can have guests. The 4 is the IBC's figure for a
      residential room of 75 m²; LT-a's design settles the rule's final form, and Q-LT-2 asks the operator.
-2. **Capacity check:** `needed = 4·(min(reach, occupancy) − 1) + 1`. Since `occupancy ≤ reach` for any real room, a big
-   town no longer forces big rooms.
+2. **Capacity check:** `needed = 4·(min(reach, occupancy + residents) − 1) + 1`, where `residents` is the place's
+   residents (`home::residents_of`; 0 for a non-home). Since `occupancy ≤ reach` for any real room, a big town no longer
+   forces big rooms, and the floor still holds everyone rule 3 can admit.
 3. **Admission:** an entry through a passage into a place that holds `occupancy` people is refused **`place-full`**, a
-   `bodies` rejection code like `bodies-capacity`. The check is in the one function the dispatch and the offer share, so
+   `bodies` rejection code like `bodies-capacity`.
+   - **A resident is always admitted to their own home, whatever the count (M2).** Guests can fill a home. Its own
+     residents are never refused at their own door.
+   - `bodies` reads the residency through `home`'s public read API (`home_of`), read-only. It writes nothing in `home`.
+     The dependency is `bodies` → `home`'s read API, one way; `home` depends on nothing. LT-a's design records the
+     dependency and checks that no cycle appears. The check is in the one function the dispatch and the offer share, so
    clients and controllers see it in the affordance. A walk whose next leg enters a full place stops at the door and
    reports it to its controller, which decides (wait, go elsewhere).
 4. **Who owns which part.**
@@ -461,49 +506,120 @@ PR design after the ruling.
 | (b) Speculative consults with exact verification (predict a seat's request, call early, use only if byte-identical) | yes | low: the request embeds the observation at the seat's instant, which earlier seats' acts change; misses waste money | decline |
 | (c) Optimistic execution with rollback (Time Warp) | yes | low, and complex: most consults produce acts, so rollbacks are frequent | decline |
 | (d) Conservative locality lookahead (a seat in another place cannot perceive an act within the lookahead) | yes | moderate | decline for now: every System would have to declare its influence latency (messages, notices, happenings), which is premature abstraction |
-| (e) **Round-snapshot**: all external seats due in round *n* decide on what they perceived through the round's start T_n; calls run concurrently; acts are dispatched at each seat's own instant in roster order | deterministic and replayable, with a declared perception lag ≤ one stride | see §7.3 | **adopt as an opt-in mode** |
+| (e) **Round-snapshot**: all external seats due in round *n* decide on what they perceived through the round's start T_n; calls run concurrently; acts are dispatched in a seeded per-round permutation | deterministic and replayable, with a declared perception lag ≤ one stride | see §7.3 | **adopt as an opt-in mode** |
 
-**Round-snapshot rules (the contract LT-e implements):**
-1. At T_n the host sends one `round` frame. It lists every external seat whose instant falls in `[T_n, T_n + stride)`,
-   each with its perceived facts through T_n and its observation at T_n.
-2. The child runs each seat's ingestion, triggers and **first** model call. Calls are issued concurrently, bounded by
-   `max_parallel_consults` (cognition config, default 8, ≤ the account's rate limit). The child answers `decided` only
-   after **all** of the round's calls have returned. Completion order cannot reach the world.
-3. For each due seat in roster order, at its own instant t_k, the host sends `act`, and the child submits that seat's
-   decided requests (≤ 4) through the unchanged one authority path. A follow-up model call that a seat's consult makes
-   after seeing an answer (a refusal re-ask, a padding re-ask) is made **at t_k, sequentially**. Measured, those are 13 of
-   201 calls (6.5 %) in CC-b Gate 1.
-4. **Determinism argument.**
-   - Every first call's request is a function of the world at T_n and of the seat's own memory, both deterministic.
-   - Answers come from the model (or from the cassette in replay), and the cassette is keyed by request (`ARC-58`).
-   - Dispatch order is roster order at fixed instants.
-   - Hence history = f(pack, seed, code, answers), independent of latency and of completion order, exactly the
-     `ARC-383` property.
-   - Replay with the cassette needs no model; `mineworld replay` of the save needs no cognition process.
-5. **Resume.** The resumable unit is the round. `<seat>.lockstep.json` gains the round's decided-but-undispatched acts.
-   A run killed between `decided` and the last `act` resumes by re-dispatching from the stored decisions, never by
-   re-asking the model. A mismatch is refused by name, as today.
-6. **Version.** The frames bump `LOCKSTEP_VERSION`, and `--lockstep round|sequential` defaults to `sequential`, so every
-   existing run is unchanged. Larkfield H4 sessions use `round`.
-7. **Seat cap.** Under the parity design, walking no longer rides the consult stride. The stride is then only the
-   consult lattice, and the parity design's ATUS-derived consult rates per world hour set it. LT-e's PR design takes the
-   round length from that design. The figures below assume today's 30-s lattice.
+**Round-snapshot rules (the contract LT-e implements; r3 adds rules 3–6 and 9 after the red team's B2, B3 and M1):**
+
+1. **Round frame.** At T_n the host sends one `round` frame. It lists every external seat whose instant falls in
+   `[T_n, T_n + stride)`, each with its perceived facts through T_n and its observation at T_n.
+
+2. **Phase A, in parallel, on the T_n snapshot.**
+   - The child runs each due seat's ingestion, triggers and model calls, concurrently, bounded by
+     `max_parallel_consults` (cognition config, default 8, ≤ the account's rate limit).
+   - This includes every re-ask that needs no new world fact: a padding or format re-ask (#812/#820) is the same
+     question corrected, so it is made in phase A on the **T_n situation**.
+   - The child answers `decided` only after every due seat's phase-A calls have returned. Completion order cannot reach
+     the world.
+
+3. **Dispatch order: a seeded permutation per round (B3).**
+   - The order in which the round's seats act is a permutation π_n of the due seats.
+   - π_n is drawn from a PRNG keyed only by (run seed, round index n): SplitMix64 over `seed ⊕ n` driving a
+     Fisher–Yates shuffle. It is deterministic and replayable.
+   - It draws from no controller's random stream, so no rule seat's decision changes.
+   - Instants:
+     - when there are fewer due seats than seconds in the stride, the seat at position p acts at `T_n + 1 + p`;
+     - otherwise they share instants and act in π_n order.
+   - Why: with a fixed roster order, the earlier roster seat would win every contest in every round (the last item, a
+     sit point, a conversation partner, a place under its occupancy limit). That is a systematic first-mover advantage,
+     and it confounds any measure correlated with roster position, because the generator writes the roster by household
+     and workplace.
+   - Gate P-9 reports first-mover wins by roster position (§7.5).
+   - Sequential mode keeps its existing fixed offsets (`ARC-341`). P-9 reports the same table for it, so the existing
+     bias is visible too.
+
+4. **Phase B, sequential, at each seat's instant.**
+   - For each seat in π_n order, at its instant t, the host sends `act`, and the child submits that seat's decided
+     requests (≤ 4) through the unchanged one authority path.
+   - **A refusal re-ask** is a consult's follow-up after the world refused an act. It is made at t, sequentially, and it
+     sees the **newest situation at t**: the world after every act dispatched before it in π_n. This is today's semantic
+     retry, which refreshes from `deps.newest()` (`consult.py` l.323, l.366).
+   - It is deterministic because the world at t is a function of the T_n snapshot, π_n and the earlier seats' decided
+     acts.
+   - Measured, follow-ups are 13 of 201 calls (6.5 %) in CC-b Gate 1. With padding re-asks moved to phase A, phase B
+     keeps only the refusal re-asks.
+   - A test fixes both choices: a padding re-ask's request equals the first request plus the correction, and a refusal
+     re-ask's request contains a fact dispatched earlier in the same round.
+
+5. **Transport failures never decide anything (B2, option a).**
+   - In round mode a transport failure is retried with the identical request below the consult. That covers HTTP 429,
+     5xx, a timeout, a connection error, or any `BackendFailure` that carries no completion.
+   - The retry uses exponential backoff with jitter, which is wall time only.
+   - A retry **does not count** toward `max_calls`, any call or token budget, or the world-day ceilings. It never ends a
+     consult `fell_back`.
+   - Retries stop only on success, or after `transport_patience_s` of wall time (default 1 800 s). After that the child
+     reports `fatal`, and the run stops with a resumable save, as `ARC-383` already does for a model that stays
+     unavailable. It never falls back.
+   - Outcomes that *are* answers are recorded in the cassette and replayed like any answer (D-H-5 of #826): a `refused`
+     or `length` completion, or a schema-invalid answer.
+   - Hence no wall-clock event (rate limiting, a provider outage) reaches the history. Gate P-6b proves it.
+
+6. **Files in a canonical order (B2).**
+   - Within a round, every record the child writes is buffered and appended after the round's last `act`, sorted by
+     (phase A before phase B, roster index, call ordinal within the seat). That covers cassette entries in `record`
+     mode, decision-log and controller-log rows, and `lockstep.json` updates.
+   - The records are therefore byte-reproducible, not only the facts.
+   - The only wall-clock fields are the cassette's `meta.recorded_at` and `meta.latency_ms`. P-6 compares the files
+     with exactly those two fields masked. Any other difference fails.
+   - A crash before the append loses only that round's buffered records. The round then re-runs on resume (rule 7), so
+     nothing is half-written.
+
+7. **Resume.**
+   - The resumable unit is the round. Before the first `act`, the round's decided acts and π_n are written to
+     `<store>/round.lockstep.json`.
+   - A run killed between `decided` and the last `act` resumes by re-dispatching from the stored decisions, never by
+     re-asking the model.
+   - A run killed before `decided` re-runs phase A. In `record` mode the cassette then contains each first call once,
+     because the buffered records of an unfinished round were never appended.
+   - A mismatch is refused by name, as today.
+
+8. **Version and seat cap.**
+   - The frames bump `LOCKSTEP_VERSION`. `--lockstep round|sequential` defaults to `sequential`, so every existing run is
+     unchanged. Larkfield H4 sessions use `round`.
+   - Under the parity design, walking no longer rides the consult stride. The stride is then only the consult lattice,
+     set by the parity design's ATUS-derived consult rates per world hour, and LT-e's PR design takes the round length
+     from it. The figures below assume today's 30-s lattice.
    - In round mode, decisions do not depend on the instant inside the round, so the `ARC-341` seat cap (seats < stride)
-     can be lifted **for round mode only**: seats share instants when N ≥ stride, ordered by roster.
+     can be lifted **for round mode only**: seats share instants in π_n order when N ≥ stride.
    - This lets 100 LM seats keep a 30-second stride instead of ≥ 101 s. A 101-s stride would slow conversation turns and
      invalidate the 30-s calibration of CC-a/CC-b and LDL.
    - LT-e's design must re-prove resume over shared instants. If it cannot, the fallback is stride 120 with the cap kept.
-8. **What the semantics cost (stated plainly).**
-   - A seat decides on perception up to one stride old: ≤ 30 s at stride 30.
-   - In sequential mode, B perceives A's line if A acted earlier in the same stride. In round mode, B perceives it next
-     round.
-   - Conversation turns therefore alternate at ≥ one stride per line, as they do today whenever the partner's instant
-     comes first.
-   - Human turn-taking is sub-second (Levinson 2016), so both modes are coarser than life. Round mode's added coarseness
-     is ≤ one stride.
-   - LT-e's acceptance compares round and sequential mode on the scripted baselines (identical by construction, since a
-     rule seat makes no model call) and on a 6-seat luna or Haiku replay pair (talk lines per conversation, reply
-     latency distribution) as a reported, not gated, difference.
+
+9. **What the semantics cost, and how the preregs handle it (M1).**
+   - A seat decides on perception up to one stride old: ≤ 30 s at stride 30. In sequential mode, B perceives A's line if
+     A acted earlier in the same stride. In round mode, B perceives it next round. This adds up to one stride per
+     conversational turn, and a delay of up to one stride per hop in diffusion.
+   - Human turn-taking is sub-second (Levinson 2016), so both modes are coarser than life.
+   - **Pre-registered rules** (each H4/H8 prereg states them):
+     - **(a)** No contrast ever mixes round-mode and sequential-mode sessions. Every arm of a contrast runs in one mode.
+     - **(b)** The 12-person sequential results (experiments-1/-2, H3) and the H4 round-mode results are compared
+       **descriptively only**, with the mode named beside every figure, never in a test.
+     - **(c)** The measures the lag can move:
+       - reply latency;
+       - lines per conversation and conversation duration;
+       - turn counts;
+       - the loop share (LS-1);
+       - time to first contact;
+       - diffusion hop time and reach by a deadline (T2);
+       - first-mover outcomes (who gets the last item, a sit point, a place under its limit).
+     - Measures the lag is not expected to move, because their scale is ≥ 100× one stride:
+       - tie strength and network structure over days (T1);
+       - vote outcomes (T3);
+       - daily time shares (the normal-life check).
+
+       The comparison below tests this expectation.
+   - LT-e's acceptance compares round and sequential mode:
+     - on the scripted baselines, where they are identical by construction, because a rule seat makes no model call;
+     - on a 6-seat Haiku replay pair, for every measure in (c), as a reported, not gated, difference.
 
 ---
 
@@ -606,7 +722,7 @@ tools/worldgen/tests/test_town.py   unit + real-binary cases
 | **LT-c** town generator | `tools/worldgen/town.py`, data tables with provenance, tests, decision record | LT-a (output must validate); PARITY-walk for C5 only | L | **designed here to commit level (§6.2)** |
 | **LT-d** Larkfield content | generated packs, far fields, READMEs | LT-a, LT-c | M (generated) | **designed here (§6.2)** |
 | **LT-e** round-snapshot lockstep | `tools/cli/src/lockstep/*`, `mineworld_sdk.wire.lockstep`, `controller/lockstep*.py`, config, ARC-383 amendment | Q-LT-7 ruling; CC-b, LDL merged; the parity design's consult rates (frozen, at least) | L | decision here (§4.8); own PR design |
-| **LT-f** scale gates | `tests/` scale scripts for P-1 … P-8, the weekly workflow entry, evidence | LT-a, LT-c, LT-d, LT-e, PARITY-walk | S–M | gates fixed here (§7.5) |
+| **LT-f** scale gates | `tests/` scale scripts for P-1 … P-11 (with P-6b), the weekly workflow entry, evidence | LT-a, LT-c, LT-d, LT-e, PARITY-walk | S–M | gates fixed here (§7.5) |
 
 **Order:**
 - LT-a and the parity design's walking rule in parallel (the latter is owned by that design); then LT-c → LT-d.
@@ -782,45 +898,53 @@ item. Record evidence in §15. Inspect the staged diff. Commit with `git commit 
 
 ### 7.3 LM consults: throughput, parallelism and wall time
 
-**Inputs** (today's 30-s lattice and calls per seat-day; LT-e re-derives this table from the parity design's consult
-rates per world hour once that design freezes):
+**Inputs.**
+- The figures use today's 30-s lattice and calls per seat-day. LT-e re-derives this table from the parity design's
+  consult rates per world hour once that design freezes.
 - Calls per LM seat-day: 31.6 (LDL projection) to 33.5 (CC-b Gate 1); upper bound 41.3.
-- Latency: 1.7 s per call (CC-b Gate 1: 349 s for 201 calls, luna, in series; Haiku is expected similar or faster, and
-  H1 measures it).
+- **Latency L per call.**
+  - Haiku's latency has not been measured: #826's smoke check reports usage and cost, not time.
+  - **The wall-time plan is relied on only with Haiku's latency** as the Haiku re-estimate session measures it (#826
+    HR-1.5: 6 workers × 2 days, seed 201). It is taken from the cassette's `meta.latency_ms`, median and p90.
+  - Until then the table is given at two values:
+    - L = 1.0 s, a working assumption for ~3 k input / ~110 output tokens with thinking off;
+    - L = 1.7 s, luna measured: CC-b Gate 1, 349 s for 201 calls in series.
+  - **Wall time is linear in L,** so every cell below rescales by L_Haiku ÷ L.
 
-| Run | Seat-days | Calls (31.6) | Sequential wall at 1.7 s |
-| --- | --- | --- | --- |
-| 30 people × 30 days | 900 | 28 440 | 13.4 h |
-| 100 people × 30 days | 3 000 | 94 800 | 44.8 h |
+**Wall time per run.**
+- Sequential: calls × L.
+- Round mode: (R + F) × L per world day, where R is the number of rounds with ≥ 1 phase-A call and F the phase-B
+  refusal re-asks.
+  - With calls spread at rate λ per round (Poisson), R = rounds/day × (1 − e^(−λ)). λ = calls per day ÷ rounds per
+    day, and rounds per day = 86 400 ÷ stride.
+  - F is bounded by Gate 1's 6.5 % follow-up share. All 13 of those were padding re-asks, which r3 moves to phase A, so
+    this bound is conservative.
+- Transport retries (rule 5) add wall time and are unmeasured. P-6b and H4-0 report them.
 
-**How much round-snapshot buys.** In round mode the wall time is ≈ (rounds containing ≥ 1 first call) × latency +
-sequential follow-ups × latency. With calls spread at rate λ per round (Poisson), the fraction of rounds with a call is
-1 − e^(−λ):
-- λ = (calls per day ÷ rounds per day);
-- rounds per day = 86 400 ÷ stride.
+| Run | Stride | λ | R + F per world day | Round mode, 30 days, L = 1.0 / 1.7 s | Sequential, 30 days, L = 1.0 / 1.7 s | Gain |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30 people | 30 | 0.33 | 806 + 62 = 868 | 7.2 h / 12.3 h | 7.9 h / 13.4 h | 1.09× |
+| 100 people | 30 (shared instants) | 1.10 | 1 919 + 205 = 2 124 | 17.7 h / 30.1 h | 26.3 h / 44.8 h | 1.49× |
+| 100 people | 120 (cap kept) | 4.39 | 711 + 205 = 916 | 7.6 h / 13.0 h | 26.3 h / 44.8 h | 3.4× |
 
-| Run | Stride | Rounds/day | λ | Rounds with a call/day | Round-mode wall per world day | 30 days | Gain vs sequential |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 30 people | 30 | 2 880 | 0.33 | 806 | 22.8 + 1.8 min (follow-ups) ≈ 25 min | 12.3 h | 1.09× |
-| 100 people | 30 (shared instants) | 2 880 | 1.10 | 1 919 | 54.4 + 5.8 ≈ 60 min | 30.1 h | 1.49× |
-| 100 people | 120 (cap kept) | 720 | 4.39 | 711 | 20 + 5.8 ≈ 26 min | 13 h | 3.4× |
-
+**Notes on the table.**
 - The Poisson figure is a floor on the gain. Real calls cluster at routine boundaries (07:00, 12:00, 18:00 meals and
-  arrivals), which raises λ in those rounds and lowers the number of rounds with calls. LT-e's acceptance measures the
-  real clustering by replaying a recorded cassette with injected latency (free).
+  arrivals), which raises λ in those rounds and lowers R. LT-e's acceptance measures the real clustering by replaying a
+  recorded cassette with injected latency (free).
 - **The honest conclusion: within-run parallelism alone does not make a 100-seat run fast at a 30-s stride.** The calls
   are spread thin over world time. What helps, in order:
-  1. **Across-run parallelism (D-LT-8 a):** H4's 3 × 30-person seeds and the 100-person session run as 4 concurrent
-     processes. Wall ≈ max(12.3 h, 30.1 h) ≈ **1.3 days**, instead of the sequential sum 3 × 13.4 + 44.8 = 85 h. The
-     rate limit needed: 4 processes × ≤ 8 in flight; ≤ ~150 requests per minute at peak. Within Anthropic's Tier 2+
-     limits for Haiku; Q-LT-11 asks the account's tier.
-  2. **Round mode at 100 people** (1.5–3.4×, depending on the stride choice in Q-LT-7).
-  3. **Latency:** Haiku's latency for ~2 k input / ~90 output tokens is measured in H1. Prompt caching, if the backend
-     uses it, cuts time to first token for the cached prefix. Unmeasured; not assumed.
-- **Wall-time figures for planning:**
-  - **30 people × 30 days: ≈ 12–13 h per session**, 3 seeds concurrently ≈ 13 h.
-  - **100 people × 30 days: ≈ 30 h** (round mode at stride 30), ≈ 13 h at stride 120, ≈ 45 h sequential.
-  - Run concurrently: **≈ 1.3 days of wall time for all of H4**.
+  1. **Across-run parallelism (D-LT-8 a).** H4's 3 × 30-person seeds and the 100-person session run as 4 concurrent
+     processes.
+     - Wall ≈ the longest session: 17.7–30.1 h. The sequential sum would be 3 × 13.4 + 44.8 = 85 h at 1.7 s.
+     - Rate limit needed: 4 processes × ≤ 8 in flight, ≤ ~150 requests per minute at peak. Q-LT-11 asks the account's
+       tier.
+  2. **Round mode at 100 people:** 1.5–3.4×, depending on the stride choice in Q-LT-7.
+  3. **Latency:** Haiku's own (above). #826's prompt caching may cut time to first token for the cached prefix.
+     Unmeasured; not assumed.
+- **Planning wall times** (to be rescaled by HR-1.5's L):
+  - 30 people × 30 days: 7–12 h per session; 3 seeds concurrently, the same.
+  - 100 people × 30 days: 18–30 h in round mode at stride 30; 8–13 h at stride 120; 26–45 h sequential.
+  - All of H4 run concurrently: **≈ 0.75–1.3 days**.
 
 ### 7.4 Memory and disk
 - **World process RSS:** 356 MB at 100 seats over 30 days (tiled, measured). Gate P-2 re-measures it on Larkfield
@@ -844,51 +968,124 @@ bound is fixed before measuring (`ARC-23`).
 | --- | --- | --- |
 | P-1 | Larkfield-100 rule run, 30 days, on a base with PARITY-walk | wall ≤ 60 min; world tick p99 ≤ 50 ms (CP-B4) |
 | P-2 | the same run's peak RSS | ≤ 1 GB |
-| P-3 | Larkfield-100, all 100 seats `lm` on the **scripted** backend with 1.7 s injected latency, round mode, 2 days | completes; cognition RSS ≤ 4 GB; wall within ±20 % of the §7.3 model for 2 days |
+| P-3 | Larkfield-100, all 100 seats `lm` on the **scripted** backend with injected latency at Haiku's measured median (1.7 s until HR-1.5 reports), round mode, 2 days | completes; cognition RSS ≤ 4 GB; wall within ±20 % of the §7.3 model for 2 days |
 | P-4 | consult preparation time per call (memory retrieval plus prompt build) at day 30 of a scripted 100-seat run | p95 ≤ 250 ms (≤ 15 % of a model call) |
 | P-5 | save plus homes plus cassette on disk after P-1/P-3, extrapolated to 30 days | ≤ 5 GB per 100-person session |
-| P-6 | determinism: the P-3 run twice with shuffled completion order (randomized injected latency) | fact log and journal byte-identical |
+| P-6 | determinism: the P-3 run twice with shuffled completion order (randomized injected latency) | fact log and journal byte-identical; **the cassette, decision log, controller log and every `lockstep.json` byte-identical with only `meta.recorded_at` and `meta.latency_ms` masked** (rule 6) |
+| P-6b | transport failures: the P-3 run twice with randomized injected HTTP 429 and 5xx responses and timeouts (≥ 10 % of attempts, a different failure seed each run), then replayed from its cassette | facts, journal, cassette and logs byte-identical across both runs and the replay (masking as P-6); zero consults `fell_back`; the retries counted in the controller log but in no budget |
 | P-7 | replay: P-3 re-run from its cassette in `replay` mode | identical fact log; no backend call |
 | P-8 | normal life: P-1's run through `daylife.py` plus §10.2 | ≥ 95 % of person-days normal |
+| P-9 | roster fairness: over P-3 (round mode) and the same run in sequential mode, every contested outcome (a `place-full` refusal, a taken sit point, an out-of-stock purchase, a busy talk target) tabulated by the winner's roster decile and, in round mode, by its position in π_n | **reported** for both modes; in round mode a χ² test of wins across roster deciles gives p ≥ 0.01 (a gate) |
+| P-10 | sleep location: in P-1 and P-3, sleeps outside one's own home (`slept_away`) | 0 in the rule run; reported for P-3; in H4-0 ≤ 2 % of LM person-nights (a gate on H4) |
+| P-11 | resident admission: a scripted test fills a home to its occupancy with guests, then walks a resident home | the resident is admitted, the next guest is refused `place-full`, and the floor holds everyone (no E3 failure) |
 
 Then the paid pilot:
-- **H4-0:** Larkfield-30, all LM on Haiku, 2 days, 1 seed, ≈ US$0.50.
-- Its cost per seat-day must lie within ±25 % of §8's figure, and it must pass the normal-life and loop-share checks.
-- Only then may H4 run.
+- **H4-0:** Larkfield-30, all LM on Haiku, 2 days, 1 seed: US$0.64 cached, US$0.82 uncached.
+- Its cost per seat-day must lie within ±25 % of the corrected cached figure (US$0.0107, band [0.0080, 0.0134]; §8.5).
+- It must pass the normal-life, loop-share and P-10 checks.
+- It reports Haiku's latency (median, p90), the cache-hit rate and the size factor.
+- Only then may H4 run, on §8.5's ladder.
 
 ---
 
-## 8. Cost on Haiku
+## 8. Cost on Haiku (r3: re-derived from #826's measured Haiku token counts; red team B1)
 
-Prices: US$0.10 per M input tokens, US$0.50 per M output tokens (operator, §7.H). Tokens per call: 1 735 in, 84 out
-(CC-b Gate 1). Input grows with the people present and remembered; output does not.
+### 8.1 Basis
+- **Prices** (operator, §7.H; #826 D-H-6):
+  - US$0.10 per M input tokens and US$0.50 per M output tokens;
+  - cache reads at 0.1× and cache writes at 1.25× the input rate.
+- **Haiku's token counts, measured on identical requests** (#826 §4, calls 8–14; `evidence/haiku-smoke-20261212/results.md`):
+  - Haiku counts **1.65–1.9× luna's input tokens**; #826 uses 1.75×.
+  - With thinking off, it writes **99–118 output tokens**; r3 uses 109, the midpoint.
+- **The 12-person request:**
+  - luna's 1 735 input tokens become **3 036** Haiku input tokens;
+  - the cached prefix (system block plus schema) is **1 154** tokens, read on 94 % of calls and written on 6% (#826 D-H-10);
+  - output is 109.
+- **Growth with town size.**
+  - Only the volatile part of the request (the situation, the people perceived and recalled) grows with the people
+    present and remembered. The cached prefix does not.
+  - The total input is scaled by §7.H's size factors, 1.25 at 30 people and 2.0 at 100, and the prefix is held at
+    1 154:
 
-| Size | Input tokens per call | Cost per call | Per LM seat-day at 31.6 calls | at 33.5 | at 41.3 (upper bound) |
-| --- | --- | --- | --- | --- | --- |
-| 12 people (measured) | 1 735 | US$0.000216 | US$0.0068 | US$0.0072 | US$0.0089 |
-| 30 people (input × 1.25) | 2 169 | US$0.000259 | US$0.0082 | US$0.0087 | US$0.0107 |
-| 100 people (input × 2.0) | 3 470 | US$0.000389 | US$0.0123 | US$0.0130 | US$0.0161 |
+    | Size | Total input | Volatile part |
+    | --- | --- | --- |
+    | 30 people | 3 795 | 2 641 |
+    | 100 people | 6 072 | 4 918 |
 
-**Per study:**
+  - H4-0 and HR-1.5 re-measure the factor.
+- **Per-call formulas:**
+  - Uncached = input × 0.10 + 109 × 0.50, per M tokens.
+  - Cached = volatile × 0.10 + 1 154 × (0.94 × 0.01 + 0.06 × 0.125) + 109 × 0.50, per M tokens.
+  - The prefix term is US$0.0000195 per call.
+- **Cache-hit caveat.** The 94 % hit rate comes from a 1-day, 6-seat profile with a median gap of 7 s. Over 30 days a
+  seat's calls are sparser overnight, and a gap over the 5-minute TTL misses. The two cases below therefore bracket the
+  truth.
+- **Calls per seat-day:** 31.6 (LDL), 33.5 (CC-b Gate 1), 41.3 (upper bound).
 
-| Study | Seat-days | Input-only factor, 31.6 calls | Input-only factor, 33.5 | §7.H whole-cost factor, 33.5 | Upper bound, 41.3, whole-cost factor |
-| --- | --- | --- | --- | --- | --- |
-| 30 p × 30 d × 1 seed | 900 | US$7.36 | US$7.81 | US$8.12 | US$10.01 |
-| 30 p × 30 d × 3 seeds | 2 700 | US$22.09 | US$23.42 | US$24.37 | US$30.04 |
-| 100 p × 30 d × 1 seed | 3 000 | US$36.88 | US$39.09 | US$43.32 | US$53.40 |
-| **H4 total** | 5 700 | **US$58.97** | **US$62.51** | **US$67.69** | **US$83.44** |
-| H4-0 pilot (30 p × 2 d) | 60 | US$0.49 | US$0.52 | US$0.54 | US$0.67 |
+### 8.2 Per call and per LM person-day
 
-Notes:
-- A 100-person day costs about US$1.23 (100 seats × US$0.0123).
-- §7.H allocates US$67.69 to H4, and the input-only projection leaves ≈ US$5–9 of it unspent. Per §7.H's re-ranking
-  rule, that goes to more H4 seeds: one more 30-person seed ≈ US$7.4.
-- The upper bound (41.3 calls, whole-cost factor) exceeds the allocation by ≈ US$16. The H4-0 pilot decides: if it
-  projects above US$67.69, the 100-person session drops to 20 days (US$24.6 at 31.6 calls) before anything else is cut
-  (Q-LT-12).
-- Caching would lower all of these. It is not assumed.
+| Size | Cost per call, cached / uncached | Per seat-day, 31.6 calls, cached / uncached | 33.5, cached / uncached | 41.3, cached / uncached |
+| --- | --- | --- | --- | --- |
+| 12 people | US$0.000262 / 0.000358 | US$0.0083 / 0.0113 | US$0.0088 / 0.0120 | US$0.0108 / 0.0148 |
+| 30 people | US$0.000338 / 0.000434 | **US$0.0107** / 0.0137 | US$0.0113 / 0.0145 | US$0.0140 / 0.0179 |
+| 100 people | US$0.000566 / 0.000662 | **US$0.0179** / 0.0209 | US$0.0190 / 0.0222 | US$0.0234 / 0.0273 |
 
----
+(#826 itself prices the 12-person call at US$0.000250 cached and US$0.000346 uncached with luna's 84 output tokens.
+r3's 109 output tokens add US$0.000012 per call.)
+
+### 8.3 Per study
+
+| Study | Seat-days | Cached, 31.6 | Cached, 33.5 | Uncached, 31.6 | Uncached, 33.5 | Uncached, 41.3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30 p × 30 d × 1 seed | 900 | US$9.61 | US$10.19 | US$12.34 | US$13.09 | US$16.13 |
+| 30 p × 30 d × 3 seeds | 2 700 | US$28.84 | US$30.58 | US$37.03 | US$39.26 | US$48.39 |
+| 100 p × 30 d × 1 seed | 3 000 | US$53.64 | US$56.86 | US$62.73 | US$66.50 | US$81.98 |
+| **H4 as specified** | 5 700 | **US$82.48** | **US$87.44** | **US$99.76** | **US$105.76** | **US$130.37** |
+| H4 with the 100-person session at 20 days | 4 700 | **US$64.60** | US$68.49 | US$78.85 | US$83.59 | US$103.05 |
+| H4-0 pilot (30 p × 2 d) | 60 | US$0.64 | US$0.68 | US$0.82 | US$0.87 | US$1.08 |
+
+**H4 as specified does not fit §7.H's US$67.69 allocation in any case.** It is US$15–20 over cached and US$32–38 over
+uncached. With the 100-person session at 20 days it fits, cached at 31.6 calls (US$64.60).
+
+### 8.4 The combined Haiku budget against the US$190 stop
+§7.H's other lines (H5, H6, H7) were priced at US$0.00722 per seat-day. They are rescaled here by the corrected 12-person
+rate at 33.5 calls: × 1.22 cached (0.0088 ÷ 0.00722), × 1.66 uncached (0.0120 ÷ 0.00722). H8 is a fixed allocation.
+
+| Line | Cached | Uncached |
+| --- | --- | --- |
+| #826 replication arm (HR-1: T1/T2/T3/T6 twins at n = 7, re-estimate, certification, exploration) | 49.3 | 66.6 |
+| H4, 100-person session at 20 days (31.6 calls) | 64.6 | 78.9 |
+| **Subtotal** | **113.9** | **145.5** |
+| H5 power (14.32 rescaled) | 17.5 | 23.8 |
+| H7 sensitivity (5.59 rescaled) | 6.8 | 9.3 |
+| H8 follow-up of an H4 phenomenon | 23.0 | 23.0 |
+| H6 T6 power (17.79 rescaled) | 21.7 | 29.5 |
+| **Total of all lines** | **182.9** | **231.1** |
+| Left for the reserve under US$190 | 7.1 | −41.1 |
+
+What the table says:
+- **Cached,** everything fits with a thin reserve. With H4 as specified (30 days at 100 people), the total is US$200.8,
+  over the stop: H6 must go, and the reserve is then ≈ US$11.
+- **Uncached,** the budget cannot hold everything. §7.H's re-ranking rule cuts from the bottom:
+  - H6, then H7;
+  - that leaves US$190 − (145.5 + 23.8 + 23.0) = −2.3. So H8 also shrinks to ≈ US$20, or H5 is trimmed.
+- The caching behaviour HR-1.5 measures therefore decides which lines survive. Nothing in H4 runs before that
+  measurement.
+
+### 8.5 The pilot check and the fallback ladder (restated against the corrected figures)
+- **H4-0's check.** The measured Haiku cost per LM seat-day of the 30-person pilot must lie within ±25 % of the
+  corrected cached figure, US$0.0107, i.e. within **[US$0.0080, US$0.0134]**.
+  - Above the band: the uncached case or worse; the ladder below applies.
+  - Below the band: money is freed, and it goes to H4 seeds per §7.H's re-ranking.
+  - The pilot also reports the measured cache-hit rate, the size factor (input tokens versus 12 people) and the
+    latency.
+- **The ladder (Q-LT-12),** applied in order until the projected H4 fits its allocation, based on H4-0's measured rate:
+  1. The 100-person session runs 20 days, not 30. This is the planned default: US$64.60 cached.
+  2. The 100-person session runs 14 days: US$25.0 for that session cached (H4 US$53.9), US$29.3 uncached (H4
+     US$66.3, which fits even uncached).
+  3. The 30-person seeds drop from 3 to 2.
+- **Going the other way.** The 100-person session returns to 30 days only if HR-1.5 and H4-0 measure at or below the
+  cached planning figure, **and** the operator moves ≈ US$18 from H6 (the lowest-ranked line).
 
 ## 9. Which experiments scale first
 
@@ -896,16 +1093,23 @@ Notes:
 1. **T1 (relation networks) at 30 people, 3 seeds × 30 days**, as H4a.
    - 30 people give 435 dyads against the 12-person world's 66 (6.6×), so the partner-percentile and network measures
      (degree distribution, clustering, triadic closure, which experiments-1 found absent at 12) finally have room.
-   - 30 days is two relationship half-lives (30 d) of the T1 world.
+   - 30 days is one relationship half-life (30 d) of the T1 world.
    - T1 is passive measurement, so it needs no extra mechanism.
+   - **Coworkers start as strangers, by design (red team M4).** Every relationship except between housemates starts at
+     zero, because the town is newly formed. T1's prereg must state this as a pre-registered modelling choice. Its
+     results are about tie formation in a new town, and must not be read as ties among long-standing coworkers or
+     neighbours.
+   - **Mode (M1).** H4 sessions run in round mode, and §4.8 rule 9's pre-registered rules apply. No contrast mixes modes,
+     and the 12-person comparison is descriptive only, with the mode named.
 2. **T3 (vote)** embedded in the same H4a sessions as a secondary, pre-registered measure.
    - A GOV-a Provision vote (lateness fines) is held on day 21 among the employed residents (18 voters at 30 people).
      The ballot is announced through the notices inbox on day 14, an in-world channel (`realism-first`).
-   - The vote is late enough that T1's network forms first, and T1's primary measure is read on days 1–20, before the
+   - The vote is late enough that T1's network forms first. T1's primary measure is read on days 1–13, before the day-14
      announcement can influence ties.
    - The experiments lane's prereg owns the exact days.
-3. **The 100-person session (H4b)** runs after H4a passes its checks. It runs T1 and T3 the same way at 100 people: 60
-   employed voters, 4 950 dyads. Its question for T1 is whether network structure differs at town scale (communities by
+3. **The 100-person session (H4b)** runs after H4a passes its checks. It runs for 20 days by default (§8.5, Q-LT-12),
+   with T1 and T3 run the same way at 100 people: 60 employed voters, 4 950 dyads. In 20 days the vote moves earlier,
+   and the prereg owns the days. Its question for T1 is whether network structure differs at town scale (communities by
    neighbourhood and workplace). Its question for T3 is whether advocacy reach changes with an electorate 3× larger.
 4. **T2 diffusion** is cheap and natural at 100 people (reach of second-hand news). It is a candidate for H8 after H4b.
    T4/T5/T6 wait for their missing packs or their own preregs.
@@ -946,9 +1150,20 @@ The experiments lane owns the preregs. This design only provides the worlds and 
   post-run audit samples 1 000 instants: no two people closer than 2 × 250 mm − tolerance.
 - **Occupancy:** a scripted test walks occupancy + 1 people into the smallest shop. The last is refused `place-full`,
   its walk stops at the door, and both clients' affordances show it (2D smoke S-1 pattern).
+- **Resident admission (M2):** P-11. A home full of guests still admits its residents. A place whose role tag maps to
+  no IBC use has no limit, and is listed by `validate`.
+- **Sleep location (M3):** P-10. `slept_away` is counted; it is gated in rule runs and in H4-0.
 
 ### 10.4 Lockstep determinism (LT-e)
-- Round mode with the scripted backend and randomized latency: the fact log is byte-identical across 3 runs (P-6).
+- Round mode with the scripted backend and randomized latency: the fact log, the journal, the cassette, the decision and
+  controller logs, and `lockstep.json` are byte-identical across 3 runs. Only `meta.recorded_at` and `meta.latency_ms`
+  are masked (P-6).
+- Randomized injected 429, 5xx and timeouts: the same identity holds across 2 runs and a replay, with no fallback (P-6b).
+- π_n is a function of (seed, n) alone: the same across runs, different across rounds, and unchanged when completion
+  order or failures change.
+- Re-ask situations: a padding re-ask's request equals the first request plus the correction (the T_n situation). A
+  refusal re-ask's request contains a fact dispatched earlier in the same round (the newest situation at t).
+- Roster fairness (P-9).
 - Replay from the cassette: identical (P-7).
 - Kill between `decided` and the last `act`, then resume: identical to the uninterrupted run.
 - Sequential mode unchanged: existing lockstep tests and goldens pass untouched.
@@ -970,6 +1185,14 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 | M-11 | LT-e: resume re-asks the model instead of re-dispatching | the kill-and-resume test with a `replay` cassette (an `exhausted` miss) |
 | M-12 | Generator drops the station's ticket office | `validate` (town rule) |
 | M-13 | A far field with `reach_m` below the town's extent | D2 far-field check |
+| M-14 | LT-e: a transport failure counts toward `max_calls` and ends the consult `fell_back` | P-6b (zero fallbacks; facts differ across the two failure seeds) |
+| M-15 | LT-e: cassette and log records appended in completion order | P-6 file identity |
+| M-16 | LT-e: dispatch in fixed roster order (π_n = identity) | P-9 χ² across roster deciles; the π_n test |
+| M-17 | LT-e: π_n drawn from the controllers' random stream | rule-seat decisions change against sequential mode; the π_n independence test |
+| M-18 | LT-e: a padding re-ask refreshes to the newest situation | the re-ask situation test |
+| M-19 | LT-a: residents counted against occupancy at their own door | P-11 |
+| M-20 | LT-a: an unmapped role tag defaults to occupancy 0 or 1 | the unmapped-tag test (no refusal; listed by `validate`) |
+| M-21 | Analysis: a contrast mixes round and sequential sessions | the prereg checker (each contrast's sessions carry one `lockstep` mode in their manifest) |
 
 ---
 
@@ -981,7 +1204,7 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 | Allocation, plan invariants, refusals | Unit tests in `tools/worldgen/tests` |
 | Pack loads, routes exist, normal life | Real-binary tests (`real_binary`, `slow`), through `with-slot.sh` locally; CI impact-selected |
 | Occupancy, walking cadence, round determinism | Integration tests in the owning crates (`systems/bodies/tests`, `tools/cli/tests`) and `cognition/lm-controller/tests` with the scripted backend |
-| Scale (P-1 … P-8) | LT-f scripts, run on the operator's Mac; recorded evidence; the weekly workflow thereafter |
+| Scale (P-1 … P-11 (with P-6b)) | LT-f scripts, run on the operator's Mac; recorded evidence; the weekly workflow thereafter |
 | Real-LLM Gate | H4-0 only (Haiku, ≈ US$0.50), owned by the experiments lane under §7.H's meter |
 | Terminal CI | the PRs' impact-selected CI on the exact head; a full matrix only at the milestone |
 
@@ -995,7 +1218,8 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 | The parity design slips, or its walking rule misses §4.7's requirements | LT-a, LT-c C0–C4 and LT-e proceed; C5, LT-f and H4 wait; §4.7's requirements (a)–(d) are sent to the parity design's review |
 | Round mode changes conversational dynamics | opt-in; the lag is stated (≤ one stride); a reported round-vs-sequential comparison; the preregs declare the mode |
 | 100-person prompts exceed the 2× input factor | H4-0 re-measures; the 100-person session waits for it; Q-LT-12 cuts days before seeds |
-| Rate limits throttle concurrent sessions | `max_parallel_consults` bounded; Q-LT-11 (the account's tier); the lockstep gateway already retries identically below the consult |
+| Rate limits throttle concurrent sessions | `max_parallel_consults` bounded; Q-LT-11 (the account's tier); in round mode transport retries are uncounted and never fall back (rule 5), so throttling costs wall time, never history; P-6b |
+| H4 exceeds its allocation (B1) | the 100-person session defaults to 20 days; the §8.5 ladder; HR-1.5 and H4-0 re-measure before any H4 money is spent |
 | Disk | ≈ 4.5 GB for H4; compressed archive after analysis; `disk-hygiene` |
 | The generator becomes a God tool | pure stages (plan / geometry / people / write), each tested; it emits ordinary packs; nothing in the framework knows it exists |
 | Realism claims outrun data | every number in a data file with `read` provenance; `status: verify` blocks use |
@@ -1017,7 +1241,9 @@ The experiments lane owns the preregs. This design only provides the worlds and 
 | **Q-LT-9** | F-LT-4: the tiler's output fails today's town rule. Should a small fix PR (tiler drops `settlement` or declares `kind: none`) be queued for the weekly 100-person memory gate? | **Yes, a separate small PR** (not LT), after checking the weekly run's last result |
 | **Q-LT-10** | Implementation model split: LT-c and LT-d on Haiku implementers; LT-a and LT-e on Opus? | **Yes.** The latter two touch determinism and frozen decisions |
 | **Q-LT-11** | The Anthropic account's rate-limit tier for Haiku, so 4 concurrent sessions × 8 in flight (≈ 150 requests per minute at peak) are allowed? | **Check before H4;** if Tier 1, run 2 sessions at a time (≈ 2 days of wall time instead of ≈ 1.3) |
-| **Q-LT-12** | If the H4-0 pilot projects H4 above US$67.69, cut the 100-person session to 20 days before cutting the 30-person seeds? | **Yes.** Three 30-person seeds give the replication; the 100-person run is exploratory |
+| **Q-LT-12** | r3, corrected by #826's Haiku token counts. H4 as specified costs US$82–88 cached and US$100–106 uncached, above its US$67.69 allocation. Plan H4 with the 100-person session at **20 days** (US$64.6 cached), with the §8.5 ladder below that (14 days, then 2 seeds of 30)? Return to 30 days only if HR-1.5 and H4-0 measure at or below the cached figure and ≈ US$18 moves from H6? | **Yes.** Three 30-person seeds give the replication, and the 100-person run is exploratory. At 20 days, T1's ties have run two-thirds of one 30-day relationship half-life. In a 20-day session the T3 vote moves earlier (for example, announced on day 7, voted on day 14), and the prereg owns the days |
+| **Q-LT-14** | M3: add a world rule that one sleeps only in one's own home or as an invited guest (`sleep` reading `home`, the home pack's A-7), before H4, as its own small design with the LDL and sleep owners? Gate P-10 holds in the meantime | **Yes.** In a 51-home town a stranger's bed is a realism defect the world should refuse, not one the analysis counts |
+| **Q-LT-15** | Combined Haiku budget (§8.4): cached, all lines fit US$190 with a ≈ US$7 reserve; uncached, H6 and H7 are cut and H8 shrinks. Accept that HR-1.5's measured cache-hit rate decides which lines survive, by §7.H's bottom-up rule? | **Yes.** It is §7.H's own rule, applied to the corrected figures |
 | **Q-LT-13** | Scale order: T1 at 30 people × 3 seeds first, T3 embedded as a secondary measure (vote on day 21), then 100 people? | **Yes** (§9); the experiments lane writes the preregs |
 
 ---
