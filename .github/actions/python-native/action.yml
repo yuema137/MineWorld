@@ -24,8 +24,15 @@ runs:
         python-version: "3.12"
         enable-cache: false
     - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+      if: runner.environment != 'self-hosted'
       shell: bash
       run: rustup toolchain install
+    # The operator's runner (LR1): the toolchain is root-owned and read-only to the runner's user, installed
+    # by scripts/ci_runner/install and checked by its preflight, so the job only confirms it is there.
+    - name: Confirm the pinned Rust toolchain (self-hosted)
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      run: rustc --version
     - name: Run layer python shard ${{ inputs.shard }}
       shell: bash
       env:

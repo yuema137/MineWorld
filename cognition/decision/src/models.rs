@@ -10,7 +10,9 @@ use std::sync::Arc;
 
 use mineworld_sdk::Package;
 use serde::Deserializer;
+use serde_json::{Map, Value};
 
+use crate::act::{Act, ActRefusal};
 use crate::model::{Configured, DecisionModel, ModelId, SeatModel};
 
 /// A model with its decoded parameters, ready to drive a seat: what a decision list resolves to.
@@ -101,6 +103,41 @@ pub trait Catalog: Copy + Eq + fmt::Debug + Send + Sync + 'static {
         generator: &mut schemars::SchemaGenerator,
     ) -> Option<schemars::Schema>;
 
+    /// Every installed scheduled act's name, in listed order (`pr-scheduled-acts.md` §4.3b).
+    fn acts() -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Decodes the fields of an act named `name` by its adapter; `None` when no installed act has that
+    /// name.
+    fn decode_act(_name: &str, _fields: &Map<String, Value>) -> Option<Result<Act, ActRefusal>> {
+        None
+    }
+
+    /// An installed act's fields as JSON Schema, for the generated reference; `None` when no installed
+    /// act has that name.
+    fn act_schema(
+        _name: &str,
+        _generator: &mut schemars::SchemaGenerator,
+    ) -> Option<schemars::Schema> {
+        None
+    }
+
+    /// Each installed act adapter's Rust type, in listed order, for the installed set's guard test.
+    fn act_type_names() -> Vec<&'static str> {
+        Vec::new()
+    }
+
+    /// Each installed act adapter's package identity (`ARC-53`), in listed order.
+    fn act_packages() -> Vec<Package> {
+        Vec::new()
+    }
+
+    /// Every installed act's name, for a refusal to list.
+    fn listed_acts() -> String {
+        Self::acts().join(", ")
+    }
+
     /// The installed model `id` names.
     fn find(id: &str) -> Option<Self> {
         Self::AVAILABLE
@@ -120,24 +157,29 @@ pub trait Catalog: Copy + Eq + fmt::Debug + Send + Sync + 'static {
 }
 
 /// Declares the build's installed models: one `Name => crate::Type,` line per in-process
-/// [`DecisionModel`], one `external "<id>",` line per out-of-process model. Expands to `pub enum
-/// Model`, `pub const AVAILABLE: &[Model]` and `impl Catalog for Model`.
+/// [`DecisionModel`], one `external "<id>",` line per out-of-process model, and one `act crate::Type,`
+/// line per scheduled act's [`ActAdapter`](crate::ActAdapter). Expands to `pub enum Model`, `pub const
+/// AVAILABLE: &[Model]` and `impl Catalog for Model`.
 ///
 /// ```text
 /// mineworld_decision::models! {
 ///     Rule => mineworld_rule_controller::Rule,
 ///     external "lm",
+///     act mineworld_scheduled::PublishNoticeAct,
 /// }
 /// ```
 #[macro_export]
 macro_rules! models {
-    (@munch [$($in:tt)*] [$($ex:tt)*] external $ext:literal, $($rest:tt)*) => {
-        $crate::models!(@munch [$($in)*] [$($ex)* $ext,] $($rest)*);
+    (@munch [$($in:tt)*] [$($ex:tt)*] [$($ac:tt)*] external $ext:literal, $($rest:tt)*) => {
+        $crate::models!(@munch [$($in)*] [$($ex)* $ext,] [$($ac)*] $($rest)*);
     };
-    (@munch [$($in:tt)*] [$($ex:tt)*] $Name:ident => $ty:path, $($rest:tt)*) => {
-        $crate::models!(@munch [$($in)* $Name => $ty;] [$($ex)*] $($rest)*);
+    (@munch [$($in:tt)*] [$($ex:tt)*] [$($ac:tt)*] act $act:path, $($rest:tt)*) => {
+        $crate::models!(@munch [$($in)*] [$($ex)*] [$($ac)* $act;] $($rest)*);
     };
-    (@munch [$($Name:ident => $ty:path;)*] [$($ext:literal,)*]) => {
+    (@munch [$($in:tt)*] [$($ex:tt)*] [$($ac:tt)*] $Name:ident => $ty:path, $($rest:tt)*) => {
+        $crate::models!(@munch [$($in)* $Name => $ty;] [$($ex)*] [$($ac)*] $($rest)*);
+    };
+    (@munch [$($Name:ident => $ty:path;)*] [$($ext:literal,)*] [$($act:path;)*]) => {
         /// Every model this build installs, one variant per in-process line; `External` holds an
         /// out-of-process model's id.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -224,9 +266,51 @@ macro_rules! models {
                     Self::External(_) => ::core::option::Option::None,
                 }
             }
+
+            fn acts() -> &'static [&'static str] {
+                &[$(<$act as $crate::ActAdapter>::ID,)*]
+            }
+
+            fn decode_act(
+                name: &str,
+                fields: &$crate::__private::JsonMap,
+            ) -> ::core::option::Option<::core::result::Result<$crate::Act, $crate::ActRefusal>> {
+                $(
+                    if name == <$act as $crate::ActAdapter>::ID {
+                        return ::core::option::Option::Some(
+                            <$act as $crate::ActAdapter>::decode(fields),
+                        );
+                    }
+                )*
+                let _ = (name, fields);
+                ::core::option::Option::None
+            }
+
+            fn act_schema(
+                name: &str,
+                generator: &mut $crate::__private::schemars::SchemaGenerator,
+            ) -> ::core::option::Option<$crate::__private::schemars::Schema> {
+                $(
+                    if name == <$act as $crate::ActAdapter>::ID {
+                        return ::core::option::Option::Some(
+                            <$act as $crate::ActAdapter>::schema(generator),
+                        );
+                    }
+                )*
+                let _ = (name, generator);
+                ::core::option::Option::None
+            }
+
+            fn act_type_names() -> ::std::vec::Vec<&'static str> {
+                ::std::vec![$(::core::any::type_name::<$act>(),)*]
+            }
+
+            fn act_packages() -> ::std::vec::Vec<$crate::Package> {
+                ::std::vec![$(<$act as $crate::ActAdapter>::PACKAGE,)*]
+            }
         }
     };
     ($($line:tt)*) => {
-        $crate::models!(@munch [] [] $($line)*);
+        $crate::models!(@munch [] [] [] $($line)*);
     };
 }

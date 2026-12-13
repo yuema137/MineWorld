@@ -261,6 +261,36 @@ def test_a_slow_model_is_cut_by_the_deadline_and_no_sleep_passes_it() -> None:
     assert all(seconds <= 20.0 for seconds in clock.sleeps)
 
 
+def test_a_deadline_reached_after_a_call_still_falls_back_with_cause_deadline() -> None:
+    # #822 review: the other half of the 2026-12-12 rule (#821). Only a deadline reached before the FIRST call is
+    # `stale`; once a call was made, a deadline found at the next attempt ends `fell_back` (cause `deadline`), so the
+    # runner hands the seat back. Here the first call fails transiently and the retry's sleep wakes past the expiry.
+    clock = FakeClock()
+
+    async def late(seconds: float) -> None:
+        clock.sleeps.append(seconds)
+        clock.now += seconds + 30.0  # woke well after the expiry
+
+    deps = replace(_deps(clock, _answer_ask(BackendFailure(reason="unreachable"))), sleep=late)
+    record = _go(deps)
+    assert (record.outcome, record.cause, len(record.attempts)) == ("fell_back", "deadline", 1)
+
+
+def test_a_stall_between_the_deadline_check_and_the_send_is_stale() -> None:
+    # #822 review R1: the consult checks the deadline, then builds and sends the request. When the expiry passes in
+    # between, the gateway sends nothing (`queue_timeout`, no slot in time): no request reached the model, so the
+    # consult is `stale`, as a deadline before the first call is, not `fell_back`. Decided by the attempts, not by
+    # the call count, which already counts the unsent call.
+    clock = FakeClock()
+
+    async def stalled(request: CompletionRequest, timeout: float) -> GateOutcome:
+        clock.now += 25.0  # the expiry passed before the request could be sent
+        return Failed(BackendFailure(reason="queue_timeout"))
+
+    record = _go(_deps(clock, stalled))
+    assert (record.outcome, record.cause, len(record.attempts)) == ("stale", "deadline", 1)
+
+
 def test_a_budget_refusal_is_budget_and_is_not_retried() -> None:
     refusal = BudgetRefusal(limit="calls_per_wall_hour", spent=20, asked=1, ceiling=20)
 
@@ -436,7 +466,8 @@ def test_the_consult_spends_the_expiry_it_is_given_and_starts_no_fresh_deadline(
     assert bounds == [5.0]
     clock.now = 20.0
     record = _go(_deps(clock, ask))
-    assert (record.outcome, record.cause, record.attempts) == ("fell_back", "deadline", ())
+    # #821 (operator, 2026-12-12): no call was made, so the trigger only aged out: `stale`, not a fallback.
+    assert (record.outcome, record.cause, record.attempts) == ("stale", "deadline", ())
     assert bounds == [5.0]
 
 

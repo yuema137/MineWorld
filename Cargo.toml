@@ -10,6 +10,7 @@ members = [
     "cognition/motivated",
     "cognition/price-reporter",
     "cognition/rule-controller",
+    "cognition/scheduled",
     "contracts",
     "kernel",
     "packages",
@@ -64,6 +65,7 @@ mineworld-weather = { path = "systems/weather" }
 mineworld-motivated = { path = "cognition/motivated" }
 mineworld-price-reporter = { path = "cognition/price-reporter" }
 mineworld-rule-controller = { path = "cognition/rule-controller" }
+mineworld-scheduled = { path = "cognition/scheduled" }
 mineworld-sdk = { path = "sdk/rust" }
 mineworld-conversation = { path = "systems/conversation" }
 mineworld-group-activity = { path = "systems/group-activity" }

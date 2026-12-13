@@ -8,6 +8,8 @@
 //! Draw, mix                              the seeded, counter-based draws (draw.rs)
 //! ModelParameters, bounded               typed, bounded parameters (parameters.rs)
 //! file_schema                            decisions.yaml as JSON Schema, for the reference (schema.rs)
+//! ActAdapter, ScheduledAct, Act          a scheduled act's adapter and its decoded runtime (act.rs)
+//! ScheduledEntry                         one checked `scheduled:` act: instant, window, act (scheduled.rs)
 //! ```
 //!
 //! A model is a Controller Pack's model, never a new pack type. It reads an `Observation` and returns at
@@ -18,6 +20,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod act;
 mod draw;
 mod format;
 mod json;
@@ -26,8 +29,11 @@ mod models;
 mod parameters;
 mod read;
 mod resolve;
+mod schedule_json;
+mod scheduled;
 mod schema;
 
+pub use act::{Act, ActAdapter, ActRefusal, ScheduledAct};
 pub use draw::{Draw, mix};
 pub use format::{ClassRef, JsonObject, PolicyId, Position, Roster, ScopeId, SeatEntry};
 pub use json::{
@@ -42,6 +48,8 @@ pub use read::{CHAIN_LINKS, DecisionList, DecisionsError, Fallback, MemoryChoice
 pub use resolve::{
     MemoryPolicyChoice, Origin, ResolvedDecisions, ResolvedSeat, SeatOverride, Source, SourceSpan,
 };
+pub use schedule_json::ScheduledActJson;
+pub use scheduled::{DAY_SECONDS, ScheduledEntry, WINDOW_DEFAULT, WINDOW_MAX, WINDOW_MIN};
 pub use schema::file_schema;
 
 /// What the [`models!`] macro expands to. Not part of the API.
@@ -49,6 +57,8 @@ pub use schema::file_schema;
 pub mod __private {
     pub use schemars;
     pub use serde::de::{Deserializer, Error as DeError};
+    /// An act's fields, as the catalog hands them to an adapter.
+    pub type JsonMap = serde_json::Map<String, serde_json::Value>;
 }
 
 #[cfg(test)]

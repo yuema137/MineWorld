@@ -1,0 +1,98 @@
+#!/bin/sh
+# ACTIONS_RUNNER_HOOK_JOB_STARTED of the MineWorld macOS runner (LR1 §§2-3; docs/decisions/ARC-387.md).
+#
+# Installed root-owned (755) at /usr/local/libexec/mineworld-ci/job-started; its path is set in the
+# root-owned LaunchDaemon plist, never in a file `mwci` can write. It runs as `mwci` in "Set up job",
+# before any step of the job, so before checkout. A non-zero exit fails the job with the reason. In order:
+#   1. I-LR-1: refuse fork code (event-gate).
+#   2. mwci's persistence routes: any hit fails the job, naming it.
+#   3. The slot directory's controls, fail-closed: unreadable controls fail the job; PAUSE or
+#      PRIORITY_ONLY holds it, logging every 60 s.
+#   4. Memory: wait while swap used exceeds 8 GiB, logging why.
+#   5. Disk: below 55 GB free prune targets older than 2 days; below 50 GB fail with `disk floor`.
+#      Reviews classify that failure INCONCLUSIVE, never FAIL (ARC-387).
+#   6. Empty the work tree except the checkouts' target/ (lib.sh clean_work).
+#   7. Hold a machine slot for the job's lifetime (slot-holder, tied to the Worker's PID).
+#   8. Keep the Mac awake while the Worker lives (caffeinate).
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
+set -u
+HERE="${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}"
+. "$HERE/lib.sh"
+
+fail() {
+  say "job refused: $1"
+  exit 1
+}
+
+"$HERE/event-gate" || exit 1
+
+# On no PATH, so never run by the hooks; emptied first so a killed job's install-action leftovers are no hit.
+rm -rf "$MWCI_HOME/.cargo/bin"
+persistence_hits || fail "a persistence route of $MWCI_USER exists (listed above); the operator must remove it"
+
+controls_readable() {
+  [ -d "$MINEWORLD_SLOTS" ] || fail "cannot use $MINEWORLD_SLOTS: no such directory"
+  why="$(ls "$MINEWORLD_SLOTS" 2>&1 >/dev/null)" ||
+    fail "cannot read $MINEWORLD_SLOTS, so PAUSE and PRIORITY_ONLY are unknown: ${why:-cannot list it}"
+}
+controls_readable
+waited=0
+while [ -e "$MINEWORLD_SLOTS/PAUSE" ] || [ -e "$MINEWORLD_SLOTS/PRIORITY_ONLY" ]; do
+  if [ $((waited % MWCI_LOG_EVERY)) -eq 0 ]; then
+    say "waiting: $MINEWORLD_SLOTS/PAUSE or PRIORITY_ONLY exists (${waited}s so far)"
+  fi
+  sleep 1
+  waited=$((waited + 1))
+  controls_readable
+done
+
+waited=0
+while :; do
+  used="$(swap_used_mb)"
+  [ -n "$used" ] || fail "cannot read swap usage (sysctl vm.swapusage)"
+  [ "$used" -gt "$MWCI_SWAP_LIMIT_MB" ] || break
+  if [ $((waited % MWCI_LOG_EVERY)) -eq 0 ]; then
+    say "waiting: swap used ${used} MB exceeds ${MWCI_SWAP_LIMIT_MB} MB, so the machine is swapping (${waited}s so far)"
+  fi
+  sleep 1
+  waited=$((waited + 1))
+done
+
+free="$(free_gb "$MWCI_RUNNER_DIR")"
+[ -n "$free" ] || fail "cannot read free disk space under $MWCI_RUNNER_DIR"
+if [ "$free" -lt "$MWCI_DISK_PRUNE_GB" ]; then
+  say "disk: $free GB free, below $MWCI_DISK_PRUNE_GB: removing work targets older than 2 days"
+  find "$MWCI_RUNNER_DIR/_work" -mindepth 3 -maxdepth 3 -type d -name target -mtime +2 \
+    -exec rm -rf {} + 2>/dev/null
+  free="$(free_gb "$MWCI_RUNNER_DIR")"
+fi
+if [ "$free" -lt "$MWCI_DISK_FLOOR_GB" ]; then
+  fail "disk floor: $free GB free, below $MWCI_DISK_FLOOR_GB GB (machine state: classify INCONCLUSIVE, ARC-387)"
+fi
+
+clean_work
+
+worker="$(worker_pid)" || fail "no Runner.Worker among this hook's ancestors"
+status="$MWCI_RUNNER_DIR/_diag/mineworld-slot.$worker"
+rm -f "$status"
+nohup "$HERE/slot-holder" "$worker" "$status" >>"$MWCI_RUNNER_DIR/_diag/mineworld-slot-holder.log" 2>&1 </dev/null &
+holder=$!
+waited=0
+while [ ! -s "$status" ]; do
+  if ! ps -p "$holder" >/dev/null 2>&1; then
+    fail "the slot holder exited before it held a slot (see $MWCI_RUNNER_DIR/_diag/mineworld-slot-holder.log)"
+  fi
+  if [ $((waited % MWCI_LOG_EVERY)) -eq 0 ]; then
+    say "waiting for a machine slot in $MINEWORLD_SLOTS (${waited}s so far)"
+  fi
+  sleep 1
+  waited=$((waited + 1))
+done
+say "holding $(cat "$status") for Runner.Worker $worker (holder $holder)"
+
+if command -v caffeinate >/dev/null 2>&1; then
+  nohup caffeinate -i -w "$worker" >/dev/null 2>&1 </dev/null &
+fi
+exit 0
