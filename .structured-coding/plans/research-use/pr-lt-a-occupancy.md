@@ -458,14 +458,14 @@ Commit with `git commit -F`. Re-read every file before editing.
    `ARC-39`) and `INDEX.md`, `docs/MODULE_SPEC.md` (walk endings), the shared locale `walk` ending string if one is
    shown. Non-goal: any `bodies` change.
 3. **Plan.**
-   - [ ] Implementation: add `admits` with the default; add `admission`; make the driver call it; route it in
+   - [x] Implementation (§11.1 C1): add `admits` with the default; add `admission`; make the driver call it; route it in
      `move` validate; end a refused walk `turned-away` before `arrived`; consumers found in C0 accept the outcome.
-   - [ ] Validation: presence unit tests with a test resolver (entering vs within-place; first refusal wins; default
+   - [x] Validation (§11.1 C1; the Market Town parity run is combined with C4's, DEV-a-5): presence unit tests with a test resolver (entering vs within-place; first refusal wins; default
      inert); movement integration tests (`move` refused with the resolver's code; `walk-step` ends `turned-away`,
      no `arrived`, `Walking` removed); the same-wake rank-order case with a test resolver that admits one more;
      M-a1, M-a2, M-a4, M-a6 planted and caught; the full movement and presence test
      suites green; a Market Town 2-day base-build parity run, journal rows identical.
-   - [ ] Review: every arrival path still goes through one driver; no pack can now refuse inside a place; the
+   - [x] Review (§11.1 C1): every arrival path still goes through one driver; no pack can now refuse inside a place; the
      amendment text states the one new power and nothing else.
 4. **Validation.** As above. Negative: a resolver refusing with a non-`System` rejection is still passed through
    (presence does not re-code it); no resolver registered → identical.
@@ -736,6 +736,38 @@ MERGE AUTHORITY:         never without explicit authorization
   C0-3 fixes the version list. C0-6 and C0-7 contradict §3.6 and §3.4 respectively and are recorded deviations,
   escalated; C0-8 is a bounded substitution of source.
 
+- 2026-12-13, **C1 (seam and routing)**. Implementation: `systems/presence/src/resolve.rs` —
+  `ArrivalResolver::admits` (default `Ok`), `Arriving::enters`, `pub fn admission`, private `admitted` (admit, then
+  each resolver's `admits` in catalog order for an entering arrival), and the driver `resolve` now starts from
+  `admitted`, so `arrivals` and `arrival` ask exactly what `admission` asks; `src/lib.rs` exports `admission`.
+  `systems/movement/src/system.rs` — `move`'s `validate` asks `admission`; `walk-step`'s resolution calls
+  `turned_away` after the `reachable` check and before `arrived`: a stride into another place that presence `admit`s
+  but `admission` refuses yields `walk-ended { turned-away }`, removes `Walking`, moves nobody (a stride `admit`
+  refuses keeps its old owner refusal); `turned_away` is `pub(crate)` so RP-a's `clock::stride` can call it.
+  `MovementSystem` 4; `src/event.rs` `Ended::TurnedAway`, `walk-ended` schema 2. Records: `docs/decisions/ARC-394.md`
+  (new; one record amending `ARC-39` and `ARC-340`, number checked free against every lane's worktree — ARC-392 is
+  RP-b's, ARC-393 CC-d's), `ARC-39` note, `INDEX.md` regenerated (`scripts/check_decision_ids.py --write-index`: "292
+  decision ids, all distinct; index current"); `systems/presence/README.md`, `systems/movement/README.md`.
+  `docs/MODULE_SPEC.md` names no walk ending, so it needs no change (N/A, audited by grep).
+  Validation (working tree on `8174bba8f`): `cargo test -p mineworld-presence` PASS (new `tests/admission.rs` 4
+  tests + 23 existing); `cargo test -p mineworld-movement` PASS (new `tests/admission.rs` 4 tests + 37 existing);
+  `cargo clippy -p mineworld-presence -p mineworld-movement --all-targets -D warnings` PASS; `cargo fmt` applied.
+  Mutants (each planted, run, restored from the index):
+  M-a1 (driver asks `admit` only, validate still asks `admission`) — caught by presence
+  `an_entry_is_asked_and_refused_with_the_resolvers_own_code`; movement's walk tests stay green because
+  `turned_away` asks `admission` itself, so the arrival build is pinned at presence's seam. M-a2 (refusal leaves
+  `Walking`) — caught by `a_walk_into_a_full_place_ends_turned_away_at_the_door`. M-a4 (`enters` always true) —
+  caught by `people_inside_a_full_place_still_move_within_it` and `of_two_entrants_…`. M-a6 on this base: there is no
+  batch to snapshot (C0-5), so the mutant has no expression here; `of_two_entrants_at_one_instant_only_the_first_takes
+  _the_last_place` pins the sequential rule (two strides at one instant, the second turned away). Its rank-order form
+  is testable once RP-a's clock lands (recorded for whichever branch merges second).
+  Review: every arrival path (`arrival`, `arrivals`) goes through `resolve::resolve` → `admitted`; `admits` is asked
+  only when `enters()`, so no pack can refuse inside a place; a non-`System` refusal is passed through unchanged
+  (test `the_first_refusal_in_system_id_order_is_the_answer`); with no override `admission == admit` (test
+  `where_no_resolver_has_state_admission_is_admit`). The ARC-394 text names the one power and its read limits.
+  Process note: one `sed -i` was used on `resolve.rs` to renumber ARC-392 → ARC-394 before the rule was recalled;
+  every later edit used scripted replacements or the editor.
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
@@ -767,6 +799,10 @@ Deviations from this design found in implementation:
 - **DEV-a-3 (bounded): the IBC factors are read from Washington's adopted text of the 2021 IBC (WAC 51-54A-1004),
   because the ICC viewer refuses automated reads.** Evidence: C0-8. Every factor matches §3.2; no row stays
   unverified, so the `bodies-occupancy-unverified` refusal has no row to apply to and is not implemented.
+- **DEV-a-5 (bounded): C1's Market Town base-build parity run is combined with C4's.** C1 changes no world's
+  journal by construction (no resolver overrides `admits` in any bundled world until C3, and C3 adds limits only
+  where `occupancy` is authored, which no bundled world does); one journal-row parity run of every bundled world at
+  the final head (C4) covers both commits and stays inside the validation budget.
 
 ### 11.3 Review
 - 2026-12-13: red-team review `_reviews/835-20261213.md`, PASS-WITH-NITS on r1 (`248ea985b`); N1, N2, the M-a7

@@ -25,6 +25,10 @@ This pack decides; presence records. Disabling it removes `move` and changes not
 A walk (`walk-to`, then `walk-step`) that is stopped short by a walker whose walk started earlier waits
 rather than stalls, for up to 20 steps (`WAITS_MAX`; `DECISIONS.md` `ARC-333`).
 
+A place may refuse an entry — a full shop, say. A `move` into it is refused with the refusing pack's own
+code (`place-full`), and a walk whose next stride enters it ends `turned-away` at the door, nobody moved;
+what to do next is the controller's decision (`DECISIONS.md` `ARC-394`).
+
 ```sh
 cargo test -p mineworld-movement
 cargo doc -p mineworld-movement --open      # the crate docs are the reference

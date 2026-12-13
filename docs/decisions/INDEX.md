@@ -213,6 +213,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
 | [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
 | [ARC-390](ARC-390.md) | Conversations close by farewell, by an optional length backstop, or by silence, and a parted pair waits |
+| [ARC-394](ARC-394.md) | A place may refuse an entry: occupancy, `place-full` at the door, residents always admitted |
 
 ## DEP — Dependencies, and building our own instead
 
