@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.3533,
     "cell": [
-      74,
+      75,
       118
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "ivan-petrov.gltf",
     "source_sha256": "7d9ed47b03332629e03477a6cee59186d3cfe5888bde84096ef01d79db91d0f1",
     "source_bin_sha256": "d51cc3858d8f6614df5575b80443742b05d8c9be9ed490f1deb44bbc12dd098e",
-    "pose_sha256": "65b3040d9e76f07db722172a173266abd6763cdb3321034ee7bbdec430e0a695",
+    "pose_sha256": "aebaa04a070f46271cc904e5021bfd02fc6aaa377dcbe53ef24124dde3627533",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

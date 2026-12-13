@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.272,
     "cell": [
-      69,
+      71,
       111
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "greta-novak.gltf",
     "source_sha256": "214ac28930a82562c729c1a5af9fe46cd0f98b31d583c2aa915d48a9606e9456",
     "source_bin_sha256": "35e5b3954b79fa7d01d5f4ccf43eec759324234c30807bdb9dd4495ef03b5fa1",
-    "pose_sha256": "63bb9489db359637c71795a527b665c38037c819aeafe4539976878f7abb61b6",
+    "pose_sha256": "1f517d6ee59aaf707eaf7ed39250ab9b452020c3ebb643a407d446fe2c309c3b",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

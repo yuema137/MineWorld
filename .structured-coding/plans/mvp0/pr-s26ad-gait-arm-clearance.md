@@ -579,3 +579,21 @@ findings).
     valid (CC-9, CC-10 with the transition rule, CC-13, CC-15 on all 22 format-2 tables); `--self-test` 86 cases.
 - [x] Logic review: no rule code changed in C4b. The re-recording moved no recorded asset reading (AC-6 at 0.0 mm);
   CC-10 caught Grace's stale finding before its removal.
+
+### C5 — the 2D walk sheets (AC-8)
+
+- [x] Implementation: `cast.py walk-sheets --poses _evidence/s26ad/ground22/poses --write` (Blender 5.2.2, general
+  slot; `_evidence/s26ad/walk-sheets.log`): the 22 atlases (`presentation/mineworld-default/2D/art/cast/
+  <id>_walk.webp`), their sidecars (`art/provenance/cast_<id>_walk.json`) and the bindings' sheet cells
+  (`assets/asset_bindings.yaml`: 11 cells widen by 1–2 px, the abducted arms; a bounded addition to §8's list, the
+  binding `--write` maintains beside the sheet).
+- Observed: every pose dump changed, Bruno's included (no walk correction): the sheets' `stand` column is the first
+  Stand frame, which S26-ac's table corrects but S26-ac did not re-render (its AC-8 found the walk unchanged). The
+  stand column now shows the operator-accepted standing stance of S26-ac ruling 7 (Grace's right arm at about 26°),
+  so 2D and 3D draw the same arms again. Before/after (Wes, Grace) for the page:
+  `mineworld-demos/progress/visual/evidence-20261212/s26ad/<id>_2d_walk_sheet_before_left_after_right.png`.
+- [x] Deterministic validation: `tests/test_walk_sheets.py` 1 passed; **AC-8 PASS:** each sidecar's `pose_sha256`
+  equals the SHA-256 of its new dump on all 22 (`_evidence/s26ad/tools/c5_sidecars.py`: 0 stale; every hash changed
+  from `main`'s).
+- [x] Logic review (mutant): Grace's sidecar hash set back to `main`'s: the sidecar check reports it STALE and exits 1
+  (caught). The sidecar hash is not checked in CI (the pose dumps are not committed); it is this PR's evidence check.

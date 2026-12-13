@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.3307,
     "cell": [
-      74,
+      76,
       118
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "hugo-marchetti.gltf",
     "source_sha256": "bd10bf628715208796c5d9ca34a8307f0af3363c91e72374e8962f8a58ab7b6c",
     "source_bin_sha256": "f5567fb540c2b46c5e0638b2e86d25f739d58251dfc17da1c41df0eae87092fb",
-    "pose_sha256": "0951e1b06fb19197b1a922b3032728a322811bc75c6af0d74637721849742ba0",
+    "pose_sha256": "daadc278d36a2544943bd11fb636f5e68c01fe5e2ef63be8db6691645cc68e64",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

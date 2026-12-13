@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.3147,
     "cell": [
-      69,
+      71,
       112
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "erin-walsh.gltf",
     "source_sha256": "c1df9a2f1eacbdf317f8660492515f828a9f998937dba581564871abac463235",
     "source_bin_sha256": "8766820563f8f97401326be288b0f5ad78100037d734c2a60944e7b9f3f121e4",
-    "pose_sha256": "0ed0fc191a2a724baa20beffe7abfc61735541014160c4b650d1a7ccb41e9e4f",
+    "pose_sha256": "faa2ed77d8ba23e6289094bc20cb4aee57679e4486ab4fe1b5ddb78222c3bf55",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

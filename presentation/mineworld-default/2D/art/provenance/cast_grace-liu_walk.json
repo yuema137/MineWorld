@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.2867,
     "cell": [
-      66,
+      67,
       111
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "grace-liu.gltf",
     "source_sha256": "a925a8e68acda1e22cc8e3fa768508744401fc9eca74c9afadf37a5770eb5532",
     "source_bin_sha256": "f3fca2d8e8107fbf029c06ea948b7786445286490095091a0cc105503d1218fb",
-    "pose_sha256": "3965b5b083cd3888f30e2baacca1bda25954adc2d9b2e9fef99a0a1974786df8",
+    "pose_sha256": "421e61675a0b764eb2ad53e2899e9441cff8d9bc49ac8fc9eba84d71b49ba5cd",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",

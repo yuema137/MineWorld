@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.3933,
     "cell": [
-      75,
+      76,
       120
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "otto-brandt.gltf",
     "source_sha256": "4564a0925b00e2a1177f6c791ddfc4440ebbd80d547fb4e8ba776ecfcb481c6a",
     "source_bin_sha256": "40d77fb161c8a77ae81ee6dd0c812c8d2e9958c46130fe71241f7fd078e14138",
-    "pose_sha256": "84cbdd5fad577fb3a074bb4e6cec5287820c4b0a2dd6211379cbb9f51070bb87",
+    "pose_sha256": "6377bac4494e70586c8c59ee068e1ad4b7edf79b23e45655a35ed03ee79b2ab1",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
