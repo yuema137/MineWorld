@@ -54,6 +54,12 @@ pub const GATE_MAX_CALLS: u64 = 2;
 /// re-ask fits on the local 9B pin. Written into the backend's table (`consult_deadline_s`).
 pub const HOSTED_REPLY_S: u64 = 20;
 pub const LOCAL_REPLY_S: u64 = 40;
+/// The ledger's runaway token guard per wall day, for the OpenAI-compatible routes (Qwen, luna). It is meant never to
+/// bind: the call caps above bound the gate.
+pub const GATE_TOKENS_PER_WALL_DAY: u64 = 30_000;
+/// The `anthropic` route's guard is the same ×2.0 (pr-haiku-backend.md D-H-7, Q11): Claude counts 1.65–1.9× luna's
+/// input tokens for the same request (§4, calls 11–14), so the shared 30 000 could bind on that route alone.
+pub const ANTHROPIC_TOKEN_FACTOR: u64 = 2;
 
 pub const QUESTION: &str = "Do you remember what I told you about my bag and my locker?";
 pub const UNRELATED: &str = "By the way, the weather is lovely this morning.";
@@ -151,6 +157,14 @@ impl LiveKind {
             Some(other) => Err(format!(
                 "MINEWORLD_CORRECTION_GATE_KIND = {other:?}: use \"openai-compatible\" or \"anthropic\""
             )),
+        }
+    }
+
+    /// The `[budgets]` runaway token guard this route writes.
+    pub const fn tokens_per_wall_day(self) -> u64 {
+        match self {
+            Self::OpenAiCompatible => GATE_TOKENS_PER_WALL_DAY,
+            Self::Anthropic => GATE_TOKENS_PER_WALL_DAY * ANTHROPIC_TOKEN_FACTOR,
         }
     }
 }
@@ -291,13 +305,14 @@ impl Mode {
 
     /// The text of `cognition-<phase>.toml` for the server at `address`.
     pub fn config_text(&self, address: SocketAddr, phase: &str, store: &str) -> String {
-        let (recording, backend) = match self {
+        let (recording, backend, tokens) = match self {
             Self::Scripted { sink, .. } => (
                 "mode = \"scripted\"".to_owned(),
                 format!(
                     "base_url = \"http://{}/v1\"\nmodel = \"correction-model\"",
                     sink.local_addr().expect("bound")
                 ),
+                GATE_TOKENS_PER_WALL_DAY,
             ),
             Self::Live {
                 kind,
@@ -306,19 +321,20 @@ impl Mode {
                 preset,
             } => (
                 format!("mode = \"record\"\ncassette = \"cassette-{phase}.jsonl\""),
-                match preset {
-                    _ if *kind == LiveKind::Anthropic => format!(
+                match (kind, preset) {
+                    (LiveKind::Anthropic, _) => format!(
                         "kind = \"anthropic\"\nbase_url = \"{base_url}\"\nmodel = \"{model}\"\n\
                          key_env = \"{ANTHROPIC_KEY_ENV}\"\neffort = \"medium\"\nprompt_cache = \"system\"\n\
                          consult_deadline_s = {HOSTED_REPLY_S}"
                     ),
-                    Some(preset) => format!(
+                    (LiveKind::OpenAiCompatible, Some(preset)) => format!(
                         "preset = \"{preset}\"\nmodel = \"{model}\"\nconsult_deadline_s = {HOSTED_REPLY_S}"
                     ),
-                    None => format!(
+                    (LiveKind::OpenAiCompatible, None) => format!(
                         "base_url = \"{base_url}\"\nmodel = \"{model}\"\nconsult_deadline_s = {LOCAL_REPLY_S}"
                     ),
                 },
+                kind.tokens_per_wall_day(),
             ),
         };
         let seats: Vec<String> = self
@@ -332,7 +348,7 @@ impl Mode {
                     "max_calls = {GATE_MAX_CALLS}\ngreet_cooldown_s = 86400\nfeeling = false\n"
                 ),
                 format!(
-                    "\n[budgets]\ncalls_per_wall_hour = {LEDGER_CALLS_PER_HOUR}\ntokens_per_wall_day = 30000\n\
+                    "\n[budgets]\ncalls_per_wall_hour = {LEDGER_CALLS_PER_HOUR}\ntokens_per_wall_day = {tokens}\n\
                      max_in_flight = 1\nledger = \"gate-ledger.sqlite\"\n\n\
                      [retry.transport]\npolicy = \"none\"\n\n[retry.semantic]\npolicy = \"none\"\n\n\
                      [retry.content]\npolicy = \"fixed\"\nparameters = {{ attempts = {GATE_MAX_CALLS} }}\n"

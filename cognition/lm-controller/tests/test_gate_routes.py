@@ -29,6 +29,10 @@ EXPECTED: dict[str, dict[str, object]] = {
               "consult_deadline_s": 20},
 }  # fmt: skip
 
+# The runaway token guard per route: the anthropic route is luna's times 2.0 (D-H-7, Q11), because Claude counts
+# 1.65 to 1.9 times luna's input tokens for the same request (§4, calls 11 to 14). The call caps bind every route.
+TOKENS_PER_WALL_DAY = {"qwen": 30_000, "luna": 30_000, "haiku": 60_000}
+
 
 def _fields(table: BackendConfig) -> dict[str, object]:
     return {name: getattr(table, name) for name in EXPECTED["qwen"]}
@@ -43,6 +47,7 @@ def test_each_routes_configuration_loads_with_its_backend(route: str, tmp_path: 
     assert _fields(table) == EXPECTED[route]
     assert table.structured_output == "json_schema"
     assert config.recording.mode == "record"
+    assert config.budgets.tokens_per_wall_day == TOKENS_PER_WALL_DAY[route]
 
 
 def test_the_warm_up_builds_the_harness_backend() -> None:

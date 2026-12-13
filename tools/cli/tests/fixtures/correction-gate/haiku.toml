@@ -35,7 +35,7 @@ feeling = false
 
 [budgets]
 calls_per_wall_hour = 9
-tokens_per_wall_day = 30000
+tokens_per_wall_day = 60000
 max_in_flight = 1
 ledger = "gate-ledger.sqlite"
 
