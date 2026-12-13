@@ -51,6 +51,9 @@ var sprites
 ## The node the people are added to: the y-sorted world.
 var world: Node2D
 var observer := ""
+## World seconds per wall second (`ARC-69`), set by the app: a walker is drawn at their disclosed speed × it
+## (`ARC-391`). Drawing only.
+var time_scale := 1
 
 ## id string → {node, body, label, plan, target, phase, view_away, flip}
 var _people: Dictionary = {}
@@ -84,6 +87,9 @@ func reconcile(observation: MineWorldObservation) -> void:
 			_people[id] = _make(id, plan, observation.look(id))
 		var person: Dictionary = _people[id]
 		person["target"] = plan
+		# Walking: drawn at the world's speed for them × the time scale (`ARC-391`); otherwise smoothed.
+		var walking: Variant = observation.component_value(id, "walking")
+		person["speed"] = float(walking.get("speed_mm_s", 0)) / 1000.0 if typeof(walking) == TYPE_DICTIONARY else 0.0
 		var name := observation.display_name(id)
 		person["label"].text = name if name != "" else id
 		# The participation marker: drawn from the disclosure about this person, never from what this
@@ -136,8 +142,12 @@ func _process(delta: float) -> void:
 		var from: Vector2 = person["plan"]
 		var to: Vector2 = person["target"]
 		var next := to
-		if not person.get("snap", false) and from.distance_to(to) < SNAP_M:
-			next = from.lerp(to, 1.0 - exp(-FOLLOW_RATE * dt))
+		var drawn := float(person.get("speed", 0.0)) * float(maxi(1, time_scale))
+		if not person.get("snap", false) and from.distance_to(to) < maxf(SNAP_M, drawn * 0.5):
+			if drawn > 0.0:
+				next = from.move_toward(to, drawn * dt)
+			else:
+				next = from.lerp(to, 1.0 - exp(-FOLLOW_RATE * dt))
 			if next.distance_to(to) < SETTLED_M:
 				next = to
 		person["snap"] = false

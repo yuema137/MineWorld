@@ -594,6 +594,7 @@ func _on_welcomed(observer: String, world_summary: Dictionary) -> void:
 	speech.reset(instance)
 	world_time.on_welcome(world_summary, Time.get_ticks_usec())
 	host_clock.on_welcome(world_summary)
+	_scaled(int(world_summary.get("time_scale", 1)))
 
 
 func _on_observed(observation: MineWorldObservation) -> void:
@@ -714,6 +715,16 @@ func _with_advance(built: Array) -> Array:
 func _on_clock(at: int, time_scale: int, paused: bool) -> void:
 	world_time.on_clock(at, time_scale, paused, Time.get_ticks_usec())
 	host_clock.on_clock(at, time_scale, paused)
+	_scaled(time_scale)
+
+
+## The time scale the bodies are drawn at: a walk is the world's 1.34 m per world second, so at scale s it
+## is drawn s times faster on screen (`ARC-391`). Drawing only.
+func _scaled(scale: int) -> void:
+	if walker != null:
+		walker.time_scale = maxi(1, scale)
+	if people != null:
+		people.time_scale = maxi(1, scale)
 
 
 ## Window close or the menu's Quit (HOST.md §5): a world this client's launcher hosts is stopped

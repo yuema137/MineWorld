@@ -601,8 +601,23 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 - **Scope:** `clients/2d/scripts/{walker.gd, intents.gd, scene/objects.gd}`; `clients/3d-spike/scripts/slice/{figures.gd,
   player_seat.gd, intents.gd, slice_probe.gd}`; `clients/3d-spike/scripts/player.gd` per Q-RP-2;
   `clients/protocol/{checks/rev2_check.gd, demo/demo.gd, run.sh}`; locale strings that name pacing.
-- [ ] Implementation: §4.6.
-- [ ] Validation: `tools/cli/tests/{client_2d.rs, client_2d_bodies.rs, client_2d_sit.rs, client_3d_market.rs,
+- [x] Implementation: §4.6. 2D: `walker.gd` (no `walk-step`: the walk is followed while the own `walking` record is
+  disclosed; drawn speed = disclosed `speed_mm_s` (or `gait`) × time scale; keys at that speed; report distance
+  `min(1.9 m, max(0.5 m, drawn / 8))`; jump threshold scales), `scene/people.gd` (walkers drawn at their
+  `speed_mm_s` × scale with `move_toward`; others smoothed as before), `app.gd` (time scale from welcome and
+  `clock`), `intents.gd` (`walk_step` removed), `scene/objects.gd`. 3D: `slice/figures.gd` (drawn speed from
+  `walking.speed_mm_s` × scale, place-gap and cap scale with it), `slice/slice_link.gd` (time scale, own `gait`,
+  report distance as 2D), `player.gd` (keys at `world_speed × time_scale`, ceiling `KEY_CEILING` 19 m/s =
+  1.9 m × 10 reports/s, §4.6 N2), `slice/player_seat.gd` (walk to a seat followed, not paced), `slice/intents.gd`.
+  Protocol module: `checks/rev2_check.gd`, `demo/demo.gd`, `ADOPTION.md` §4.2. `tests/acceptance/tests/client_rules.rs`:
+  the two `walk-step` literals removed (44 → 42).
+- [~] Validation: `python3 scripts/ci_gdparse.py` through `with-slot.sh`: clients/2d PASS (75 scripts),
+  clients/3d-spike PASS (170), clients/protocol PASS (19). **Not yet run / not yet migrated (open):** the
+  stub-driven 2D tests (`tools/cli/tests/client_2d.rs` and its stub `godot2d/mod.rs`, which still answers
+  `walk-step`s and asserts pacing), `client_2d_bodies.rs`, `client_2d_sit.rs`, `client_3d_market.rs`,
+  `ac13_semantic_parity.rs`, `request_rate_2d.rs` at scales 1 and 12, the protocol evidence (`clients/protocol/run.sh`),
+  the drawn-speed probe check (`slice_probe.gd` "walking speed") and the 12× captures; M-a6 not yet run.
+  Original text: `tools/cli/tests/{client_2d.rs, client_2d_bodies.rs, client_2d_sit.rs, client_3d_market.rs,
   ac13_semantic_parity.rs}` (Godot headless, on the CI matrix for macOS, Linux and Windows per *all platforms*). A probe
   check asserts drawn speed = disclosed speed × scale (±5 %) at scales 1 and 12, and gait playback rate = drawn speed /
   clip speed. Evidence for the progress page: two short captures of one walk at scale 1 and 12 (no paid generation).
