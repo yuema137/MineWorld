@@ -408,12 +408,29 @@ def _my_day(situation: Situation) -> list[str]:
     situation has none of them, so an older situation renders as it always did."""
     if not situation.plans and not situation.places:
         return []
-    lines = ["MY DAY", f"Now: {clock(situation.at)}", *situation.plans]
+    lines = ["MY DAY", f"Now: {clock(situation.at)}", *_home_and_part(situation), *situation.plans]
     if situation.walking:
         lines.append("I am walking now.")
     if situation.places:
         lines.append("Places I can walk to: " + ", ".join(p.label for p in situation.places))
     return [*lines, ""]
+
+
+def _home_and_part(situation: Situation) -> list[str]:
+    """`My home:` and `My day now:` (pr-lm-daily-life D-LDL-1, D-LDL-2): facts disclosed to me, each only when its
+    record is, so a world without `home` and `schedule` renders as it always did."""
+    lines: list[str] = []
+    if situation.home is not None:
+        lines.append(f"My home: {situation.home.label}.")
+    part = situation.now_part
+    if part is not None:
+        where = next(
+            (place.label for place in situation.places if place.entity == part.place),
+            situation.place if part.here else "somewhere",
+        )
+        line = f"My day now: {part.label} at {where} until {clock(part.until)}."
+        lines.append(f"{line} I am there." if part.here else line)
+    return lines
 
 
 def _heard(trigger: Trigger, situation: Situation) -> str:

@@ -924,8 +924,66 @@ MERGE AUTHORITY:
   NEVER merge without explicit operator approval.
 ```
 
-## 14. Ledger (live; empty until implementation)
+## 14. Ledger (live)
 
-- **Evidence:** none yet.
-- **Deviations:** none yet.
-- **Spend:** design session US$0.
+Implementation session: a Claude Opus 5.5 subagent of the primary coordinator, from 2026-12-13. Worktree
+`/Users/yuema137/mineworld-worktrees/impl-ldl`, branch `impl/ldl-daily-life`. Handoff: `handoff-ldl.md`.
+
+### 14.1 Base
+
+- **Deviation (base, coordinator instruction 2026-12-13).** §13 says not to start before #819, #820, #770 and #825
+  have merged. The coordinator asked to start on #819's and #820's branches and to re-base on main when they land;
+  later the same day "#819 is merged on main … base LDL on origin/main now and merge #820's branch only until it
+  lands". The base is `origin/main @ 3b85e933e` (#819 `02c2ab161` and #825 merged) plus a merge of #820's branch
+  `fix/812-whitespace-padding @ 2d4b05d39` (commit `21c358959`). That merge resolves the spend ledger (both rows, totals
+  summed) and re-records the price-reporter cassette (scripted clerk) and the Milestone D cassette and decisions
+  fixture (scripted stub, `evidence/lm-daily-life/record_md.sh`, US$0); `test_milestone_d_replay`,
+  `test_milestone_d_fallback`, `test_provenance` then pass (7). #770 is still open: C3 reads `daylife.py` and
+  `extract.py` from `research/experiments-2` with the §0 SHA-256 check until it merges.
+- **Merge gate, coordinator 2026-12-13:** GitHub CI no longer blocks; a merge rests on local relevant tests run under a
+  slot and reported classified, the red team and the coordinator's mutant. `target/` is kept for that mutant.
+
+### 14.2 C1 — home, day now, `sleep-until`'s time
+
+- [x] Implementation. `controller/situation.py`: `HOME_COMPONENT`, `CurrentPart`, `Situation.home`,
+  `Situation.now_part`, `_home` (schema-1 record only), `_now_part`, `_sleep_until_detail`; `_places` takes extra
+  places and the home, labels the home first (`my home` / `<name> (my home)`), so a perceived place literally named
+  "my home" takes ` (2)`. `controller/prompt.py`: `_home_and_part` renders `My home:` and `My day now: … [I am there.]`
+  after `Now:`.
+- **Bounded deviations (C1):**
+  - *The `Place:` line names my home by its home label when I am in it.* Design §3 says the home is labelled "everywhere
+    it appears"; D-LDL-1 lists places, plan lines and the home line. Without it a model at home reads
+    `Place: The Flats` beside `My home: The Flats (my home)`, or `Place: somewhere` beside `My home: my home`, and
+    cannot tell it is home. Only the home's own label is used; no name is added.
+  - *The part in force, when I am away from it, joins `places` if `ways` lacks it*, as the next part's place already
+    does. Otherwise `My day now` could name a place a `go` cannot name. In Market Town every place is in `ways`, so
+    nothing changes there.
+  - `situation.observer_asleep` (used by C2) is in this commit's file.
+- [x] Validation. `tests/test_daily_render.py` (new, 11 cases, frozen observations of round 1's 22:00 shape): unnamed
+  home appended as `my home` and a `go` to it builds `walk-to` the Flats (A-1, N3 for the appended case: the walk's
+  acceptance is C3's); named home among `ways` labelled once; a place named "my home" made unique; `Place:` at home;
+  four malformed `home` records (string place, wrong key, list, schema 2) render byte for byte as without one;
+  `My day now` there and away; an away part outside `ways` is walkable; the home line before the part line;
+  malformed agendas; `sleep-until (until 07:00)` and three malformed `at`s without a detail; `sleep` in the act enum
+  at the Flats only. 11 passed. Existing prompt/golden/cassette suites (`test_controller_parts`, `test_leave_early`,
+  `test_needs_prompt`, `test_needs_triggers`, `test_place_labels`, `test_people_order`, `test_governance`,
+  `test_controller_attributes`, `test_home_golden`, `test_home_cassettes`, `test_conversation_guard`,
+  `test_schema_key_order`, `test_controller_choice`, `test_record_replay`): 111 passed, unchanged — the golden renders
+  (`golden/s28a_renders.json`, `s28b_parity.json`) carry no `home` or `agenda` record (I-LDL-3).
+  The only recorded request that changes is `cassettes/milestone_d.jsonl` (Social Café's Alice has a home and an
+  agenda: `My home: my home.`, `My day now: work at The Daily Bean until 14:00. I am there.`); re-recorded with the
+  scripted stub (US$0), with `fixtures/milestone_d.decisions.jsonl`; `test_milestone_d_replay`,
+  `test_milestone_d_fallback`, `test_provenance`: 7 passed; `cargo test -p mineworld-cli --test milestone_d --test
+  speech_both_ways`: 2 passed, the rest ignored by design (python/speech layers). ruff, ruff format, pyright strict:
+  clean.
+- [x] Review. Every consumer of `Situation.places` labels: `validate._go` matches the label (tested), `_plans` and
+  `_home_and_part` read the same tuple, `DecisionInput` logs the situation (new fields excluded when `None`, so an
+  older log reads the same). The home label is computed once in `_places`; render and resolution cannot differ.
+
+- **Process slips, recorded honestly:** one empty `python3 - <<EOF` and one `python3 -c "print(1)"` were run by
+  mistake (no effect), and one `sed -i ''` edited `tests/test_daily_render.py` (one literal); the brief forbids all
+  three. Three `perl -pi` in-place edits (same class as `sed -i`) were also used for test and import edits during C2;
+  from then on edits use the Edit tool only.
+
+- **Evidence:** above and below. Bulky output under `/Users/yuema137/mineworld-worktrees/_evidence/lm-daily-life/`.
+- **Spend:** design session US$0; implementation so far US$0.
