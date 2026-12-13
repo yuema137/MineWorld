@@ -10,13 +10,24 @@ Continuation aid only. The authority is [`pr-cc-d-speaking-time.md`](pr-cc-d-spe
 | Validation | Local, crate-scoped, through `cast-slots/with-slot.sh`; GitHub CI does not gate merging (operator, 2026-12-13) |
 | Keep | `target/` in this worktree, for the primary's mutant |
 
-## State
+## State (2026-12-13, afternoon)
 
-- c1 records: ARC-393, DEP-168, ARC-67 note, Q-CC-1 and action-duration §3.3 notes — written.
-- c2 conversation pack + sleep: written; see the PR design §12 ledger for evidence.
-- c3: pending RP-b1.
-- c4, c5: pending.
-- c6: pending.
+- c1 records: committed `695c46200`.
+- c2 pack + sleep: committed `d3e5772a9`; mutants M-1…M-3, M-7…M-11, M-13…M-16 caught (ledger §12.1);
+  MODULE_SPEC `b3fdd550e`; reference regenerated `71cba82dc` (`cargo test -p mineworld-cli --test reference` 9/9 PASS).
+- c4 LM controller: lane merged (`df518f64d`), M-5 caught.
+- c5a Godot clients: lane merged (`9259ea273`, `9d6ff5157`), M-6(c) caught.
+- c5b `clients/agent`: lane `impl/cc-d-agent` (worktree `impl-cc-d-agent`) still running.
+- Server crate tests: PASS (`_evidence/cc-d/server.log`). `ac13_semantic_parity`: PASS.
+- Known c6 work: guide run outputs (`tools/cli/tests/guide.rs`: 07, 09, 10, compare/*), `sleep_until.rs`
+  `residents_decide_exactly_as_before_sleep_until` (a pre-N2 decision comparison CC-d changes by design; see how RP-b1
+  treats it after rebase), decision summaries and other run goldens — all after c3, on RP-b1.
+- c3: waits for RP-b1 (`impl/rp-b1-cadence`): change `DecisionModel::addressed` → `Option<WorldTime>` (until),
+  `reply_instant` returns it, `reply_lookback` → `max_line_duration` of the world.
+
+## Next action
+
+When the agent lane hands back: merge it, ledger. When RP-b1 merges: rebase/merge origin/main, c3, c6, then PR.
 
 ## Cross-design notes
 
@@ -26,6 +37,3 @@ Continuation aid only. The authority is [`pr-cc-d-speaking-time.md`](pr-cc-d-spe
   `may_sleep` after the place (6), and in `offer.rs` after the place; `systems/sleep/tests/without_conversation.rs`
   `the_place_is_refused_before_the_floor` is the order test.
 
-## Next action
-
-See the design §12 ledger.
