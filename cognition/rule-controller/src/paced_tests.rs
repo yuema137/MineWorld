@@ -637,7 +637,8 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
                     let paced = PacedRuleController::new(seed, SimDuration::from_seconds(pace));
                     let consult = Consult {
                         seed: Seed::new(seed),
-                        pace: SimDuration::from_seconds(pace),
+                        elapsed: SimDuration::from_seconds(pace),
+                        period: SimDuration::from_seconds(pace),
                         stride: SimDuration::from_seconds(30),
                         observation: &observation,
                     };

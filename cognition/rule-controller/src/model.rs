@@ -12,8 +12,8 @@
 
 use core::fmt;
 
-use mineworld_contracts::ActionRequest;
-use mineworld_decision::{Consult, DecisionModel, ModelParameters};
+use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope};
+use mineworld_decision::{Consult, DecisionModel, ModelParameters, PerHour};
 use schemars::JsonSchema;
 use serde::de::{Error as DeError, MapAccess, Visitor};
 use serde::{Deserializer, Serialize};
@@ -93,7 +93,7 @@ impl<'de> Visitor<'de> for Fields {
 
 impl Rule {
     fn controller(parameters: &RuleParameters, consult: &Consult<'_>) -> PacedRuleController {
-        PacedRuleController::new(consult.seed.raw(), consult.pace)
+        PacedRuleController::new(consult.seed.raw(), consult.period)
             .commuting(parameters.commute, consult.stride)
             .bossing(parameters.boss)
             .needing(parameters.needs.clone())
@@ -113,5 +113,18 @@ impl DecisionModel for Rule {
 
     fn step(&self, parameters: &RuleParameters, consult: &Consult<'_>) -> Option<ActionRequest> {
         Self::controller(parameters, consult).step(consult.observation)
+    }
+
+    fn busiest_draw(&self, _parameters: &RuleParameters) -> PerHour {
+        crate::paced::BUSIEST_DRAW
+    }
+
+    fn addressed(
+        &self,
+        _parameters: &RuleParameters,
+        observer: EntityId,
+        fact: &EventEnvelope,
+    ) -> bool {
+        crate::read::addresses(observer, fact)
     }
 }

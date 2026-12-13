@@ -5,8 +5,8 @@
 //! decides exactly as `rule` (AC-d-4). A refused publish is journaled by the world and not retried within
 //! its slot: the next slot tries again (SD-S31d-3).
 
-use mineworld_contracts::{Action, ActionRequest, Observation};
-use mineworld_decision::{Consult, DecisionModel};
+use mineworld_contracts::{Action, ActionRequest, EntityId, EventEnvelope, Observation};
+use mineworld_decision::{Consult, DecisionModel, PerHour};
 use mineworld_notices::{NoticeBody, PublishNotice};
 use mineworld_price_survey::{PriceBook, Survey};
 use mineworld_rule_controller::price::slots::publish_due;
@@ -25,7 +25,7 @@ fn publish(parameters: &ReporterParameters, consult: &Consult<'_>) -> Option<Act
     let observation = consult.observation;
     let due = publish_due(
         observation.at().seconds(),
-        consult.pace.seconds(),
+        consult.period.seconds(),
         parameters.first_minute,
         parameters.last_minute,
         parameters.every_minutes,
@@ -86,5 +86,20 @@ impl DecisionModel for PriceReporter {
         consult: &Consult<'_>,
     ) -> Option<ActionRequest> {
         Rule.step(&RuleParameters::default(), consult)
+    }
+
+    /// Band 3 is `rule` with its default parameters, so its bound is `rule`'s; bands 1 and 2 take no draw.
+    fn busiest_draw(&self, _parameters: &ReporterParameters) -> PerHour {
+        Rule.busiest_draw(&RuleParameters::default())
+    }
+
+    /// Band 3 is `rule`, which answers lines and invitations.
+    fn addressed(
+        &self,
+        _parameters: &ReporterParameters,
+        observer: EntityId,
+        fact: &EventEnvelope,
+    ) -> bool {
+        Rule.addressed(&RuleParameters::default(), observer, fact)
     }
 }

@@ -21,9 +21,11 @@
 //! `decide` is a function of `(settings, seed, pace, stride, observation)`: no state is kept between consults (ARC-27),
 //! and every draw is `Draw::salted` with this model's own salt, so it is independent of `rule`'s.
 
-use mineworld_contracts::{ActionRequest, Observation, PersonId, SimDuration};
+use mineworld_contracts::{
+    ActionRequest, EntityId, EventEnvelope, Observation, PersonId, SimDuration,
+};
 use mineworld_conversation::Talk;
-use mineworld_decision::{Consult, DecisionModel, Draw, mix};
+use mineworld_decision::{Consult, DecisionModel, Draw, PerHour, mix};
 use mineworld_group_activity::{AcceptInvitation, DeclineInvitation, Invitations};
 use mineworld_rule_controller::{act, commute, price, read};
 use serde_json::Value;
@@ -225,7 +227,7 @@ impl DecisionModel for Motivated {
         decide(
             parameters.settings(),
             consult.seed.raw(),
-            consult.pace,
+            consult.period,
             consult.stride,
             consult.observation,
         )
@@ -237,5 +239,20 @@ impl DecisionModel for Motivated {
         consult: &Consult<'_>,
     ) -> Option<ActionRequest> {
         step(consult.observation)
+    }
+
+    /// No per-band chance before the initiative gate (b3): the scores decide, so no consult period is too slow.
+    fn busiest_draw(&self, _parameters: &MotivatedParameters) -> PerHour {
+        PerHour::ZERO
+    }
+
+    /// The stimuli of its reactive rungs, the invitation and the reply: `rule`'s.
+    fn addressed(
+        &self,
+        _parameters: &MotivatedParameters,
+        observer: EntityId,
+        fact: &EventEnvelope,
+    ) -> bool {
+        read::addresses(observer, fact)
     }
 }

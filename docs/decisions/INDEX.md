@@ -304,3 +304,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-165](DEP-165.md) | psutil for test-side process inspection |
 | [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |
 | [DEP-167](DEP-167.md) | unicode-normalization for a letter's NFC body |
+| [ARC-392](ARC-392.md) | Initiative is a world-time rate; an addressed seat is consulted one world second after the line |

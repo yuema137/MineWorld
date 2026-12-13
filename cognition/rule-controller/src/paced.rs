@@ -74,7 +74,7 @@ use mineworld_group_activity::{
     AcceptInvitation, DeclineInvitation, Invite, JoinGroupActivity, LeaveGroupActivity,
 };
 // The seeded draws, moved verbatim to the trait crate every model shares (DL-a SD-DLa-2).
-use mineworld_decision::{Draw, mix};
+use mineworld_decision::{Draw, PerHour, mix};
 use mineworld_movement::{Destination, Passage, WalkStep, WalkTo};
 use mineworld_sleep::SleepUntil;
 use serde_json::Value;
@@ -120,6 +120,10 @@ const PASSES_THROUGH_BELOW: u64 = 80;
 /// draw over `(seed, observer, instant ÷ this)`, so it is still a pure function of the observation —
 /// and it keeps a person from changing their mind about where they are going at every consult.
 const DOOR_WINDOW: i64 = 21_600;
+
+/// The busiest of this rule's draws, as a rate (`ARC-392`): the agenda's 90 in 100 per 900 s consult, which is
+/// above the walking roll's 85. A host refuses a consult period longer than its inverse, 1 000 s.
+pub(crate) const BUSIEST_DRAW: PerHour = PerHour::per_consult(agenda::FOLLOWS_AGENDA as u32, 900);
 
 /// Every action type this rule builds a request for by name: its own bands decide them, so the generic
 /// offered band leaves them out of its draw (`offered.rs`, `DECISIONS.md` `ARC-151`). A band that comes to

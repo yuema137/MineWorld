@@ -292,7 +292,8 @@ impl HostedController for PacedSeat {
             self.straddling = false;
             let asked = Consult {
                 seed: self.seed,
-                pace: SimDuration::from_seconds(window),
+                elapsed: SimDuration::from_seconds(window),
+                period: SimDuration::from_seconds(window),
                 stride: SimDuration::from_seconds(self.step),
                 observation,
             };
@@ -315,7 +316,8 @@ impl HostedController for PacedSeat {
             self.fired = None;
             let asked = Consult {
                 seed: self.seed,
-                pace: self.answer,
+                elapsed: self.answer,
+                period: self.answer,
                 stride: SimDuration::from_seconds(self.step),
                 observation,
             };

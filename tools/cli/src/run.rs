@@ -354,7 +354,8 @@ impl Consult<'_> {
         // The pace is the answer window: a line heard since the last lattice consult is this one's.
         let asked = mineworld_decision::Consult {
             seed,
-            pace,
+            elapsed: pace,
+            period: pace,
             stride: self.stride,
             observation: &seen,
         };
