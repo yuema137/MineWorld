@@ -38,6 +38,11 @@ use serde::{Deserialize, Serialize};
 /// clock (`AC-12`).
 const NOW: WorldTime = WorldTime::from_seconds(3_600);
 
+/// `seconds` after [`NOW`].
+const fn after(seconds: i64) -> WorldTime {
+    WorldTime::from_seconds(NOW.seconds() + seconds)
+}
+
 /// Conversational distance: inside `talk`'s declared interaction range of three metres.
 const ACROSS_A_TABLE: i32 = 900;
 
@@ -151,6 +156,11 @@ impl Cafe {
         let id = ActionId::from_raw(self.next_action);
         self.next_action += 1;
         self.running = true;
+        // A line takes speaking time (CC-d): the clock is advanced to the request first, as a run loop
+        // does, so a speaker's floor clears when its line ends.
+        if self.world.read().at() < at {
+            let _ = self.world.advance_to(at).expect("advances");
+        }
         let mut intent = ActionIntent::new(id, actor, ActionRecord::new::<A>(encode(payload)), at);
         if let Some(target) = target {
             intent = intent.with_target(target);
@@ -703,19 +713,20 @@ fn a_reply_continues_the_conversation_and_a_later_greeting_starts_another() {
     let (_, opening) = cafe.talk(cafe.alice, cafe.bob, "good morning", NOW);
     assert_eq!(event_types(&opening), vec!["conversation-started", "spoke"]);
 
-    let (_, reply) = cafe.talk(cafe.bob, cafe.alice, "good morning to you", NOW);
+    // Each line waits for the one before to end (CC-d): "good morning" lasts 1 s, the reply 2 s.
+    let (_, reply) = cafe.talk(cafe.bob, cafe.alice, "good morning to you", after(1));
     assert_eq!(
         event_types(&reply),
         vec!["spoke"],
         "a reply is part of the conversation they are already having"
     );
 
-    let (_, again) = cafe.talk(cafe.alice, cafe.bob, "about the weather", NOW);
+    let (_, again) = cafe.talk(cafe.alice, cafe.bob, "about the weather", after(3));
     assert_eq!(event_types(&again), vec!["spoke"]);
 
-    let later = WorldTime::from_seconds(NOW.seconds() + CONVERSATION_GAP.seconds() + 1);
-    // The silence passes the gap: the conversation's Process ends it before the next line is heard,
-    // as a run loop advances the clock before a request (`tests/conversation_process.rs` pins the end).
+    let later = after(4 + CONVERSATION_GAP.seconds() + 1);
+    // The silence, from the last line's end (4), passes the gap: the conversation's Process ends it
+    // before the next line is heard, as a run loop advances the clock before a request (`tests/conversation_process.rs` pins the end).
     let silence = cafe.world.advance_to(later).expect("advances");
     assert_eq!(event_types(silence.events()), vec!["conversation-ended"]);
     let (_, after_a_silence) = cafe.talk(cafe.alice, cafe.bob, "still here?", later);
@@ -750,7 +761,8 @@ fn a_history_remembers_the_most_recent_exchanges_and_forgets_the_oldest() {
 
     let said = REMEMBERED_AT_MOST + 8;
     for line in 1..=said {
-        let (result, _) = cafe.talk(cafe.alice, cafe.bob, &format!("line {line}"), NOW);
+        let at = after(i64::try_from(line).expect("a few lines"));
+        let (result, _) = cafe.talk(cafe.alice, cafe.bob, &format!("line {line}"), at);
         assert!(matches!(result, ActionResult::Accepted { .. }));
     }
 
@@ -774,8 +786,12 @@ fn a_history_remembers_the_most_recent_exchanges_and_forgets_the_oldest() {
     assert_eq!(
         history
             .last_heard_from(PersonId::new(cafe.alice, EntityType::Person).expect("a person"))
-            .map(|heard| heard.at()),
-        Some(NOW)
+            .map(|heard| (heard.at(), heard.until())),
+        // The last line, said a second after the one before it, lasting 1 s (CC-d).
+        Some((
+            after(i64::try_from(said).expect("a few lines")),
+            after(i64::try_from(said).expect("a few lines") + 1)
+        ))
     );
 }
 
@@ -985,12 +1001,14 @@ fn each_pack_writes_its_own_state_and_reads_the_others() {
         // Conversation owns two since S17's PR IL-b: its history, and its section of the World's
         // Interaction List (ARC-63), which an unconfigured world leaves empty. Movement owns two since
         // S15's PR 12n-1: its passages, and a walker's `walking` (ARC-75), listed by component type;
-        // three since LE: a place's disclosed `ways` to each reachable place.
+        // three since LE: a place's disclosed `ways` to each reachable place. Conversation owns three
+        // since CC-d: a speaker's `speaking` (ARC-393).
         vec![
             "conversation",
             "conversation",
             "movement",
             "presence",
+            "conversation",
             "movement",
             "movement",
         ],

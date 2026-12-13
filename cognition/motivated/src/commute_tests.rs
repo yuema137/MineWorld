@@ -57,6 +57,7 @@ fn view(at: i64, next: Option<bool>) -> Observation<Value> {
     history.remember(Heard::new(
         PersonId::new(id(BOB), EntityType::Person).expect("a person"),
         WorldTime::from_seconds(at - 10),
+        WorldTime::from_seconds(at - 10 + 1),
         Utterance::new("a coffee before work?").expect("an utterance"),
     ));
     let ways = Ways(vec![Way {

@@ -611,3 +611,76 @@ from it and are small.
 - [x] Operator answers to §10 (2026-12-13; header).
 - [x] `DESIGN FROZEN` (2026-12-13).
 - [ ] CC-d implementation (fresh session, after RP-b1 merges, §11).
+
+### 12.1 Implementation ledger (live)
+
+**Session:** fresh implementation session, 2026-12-13, worktree `/Users/yuema137/mineworld-worktrees/impl-cc-d`, branch
+`impl/cc-d-speaking-time`, base `origin/main @ aae810f1e`. Operator speed instruction (relayed): start the commits
+independent of RP-b1 at once; c3 (`addressed` and the resume window) last, on RP-b1's branch.
+
+| Commit | Implementation | Validation | Review |
+| --- | --- | --- | --- |
+| c1 records | [x] `docs/decisions/ARC-393.md`, `DEP-168.md`, `INDEX.md`; dated notes on `ARC-67` item 2, `pr-conversation-closings.md` Q-CC-1, `action-duration/overall.md` §3.3 | [ ] link check (with the PR) | [x] terminology fixed; rates and pages as §4.1.2 |
+| c2 pack + sleep | [x] see below | [x] `cargo test -p mineworld-conversation -p mineworld-sleep`: 93 passed, 0 failed (`_evidence/cc-d/test-c2-5.log`); `cargo clippy … --all-targets -D warnings` (conversation, sleep, rule-controller, motivated) clean | [x] see below |
+
+**c2, what was built.**
+- `utterance.rs`: `units` (the §4.1.1 rule over `split_word_bounds` and `script_extension`), `Units`, `SpeakingRates`
+  (`duration`, `duration_of`, `max_line_duration`). `interactions.rs`: `words_per_minute`, `han_per_minute`,
+  `morae_per_minute` (bounds §4.1.3), each in `FIELD_ROLES` with no role, so an entry scoped by a role or a region is
+  refused at load; `speaking_rates(world)`, `max_line_duration(world)`.
+- `component.rs`: `Heard` gains `until` (history schema 2); `Speaking { until, listener }` (component `speaking`,
+  schema 1). `event.rs`: `Spoke` gains `until` (schema 2).
+- `floor.rs` (new): `is_speaking`, `speaking`, `may_say` (Busy), `leaves_at`.
+- `process.rs`: state gains `floor` (who is saying the latest line, until `last_line_at`) and `leaving` (a pending
+  farewell); `with_line(by, until, gap)`, `leaving`, `floor_cleared`.
+- `closing.rs`: `wake_at` (earliest of the floor clearing, a pending farewell, silence after the line's end,
+  `closes_at` deferred to a line of this conversation in flight); `keep_or_begin(…, until)`; `take_leave(…,
+  line_until)` (pending farewell as Process state); `wake` handles every reason due at the instant in a fixed order;
+  `clear_floor`; continuation `now − last.until ≤ gap`, saturating.
+- `system.rs`: VERSION 8; declares and installs `Speaking`; validate's floor check after the list/parting and before
+  space; resolve computes `until`, writes `Speaking` and states `spoke { until }` (`line`); react writes `until` into
+  history; offers refuse `talk` `Busy` while either party speaks; discloses `speaking { until }` about a perceived
+  speaker (no listener).
+- `systems/sleep`: `may_sleep` step 7, `Busy` while `is_speaking`, after the place (6); the offer likewise. No system
+  dependency added. `tests/without_conversation.rs` (support gains `compose_with`/`assemble_with`).
+- Tests: `tests/units_golden.rs` (all §5 c2 vectors, both crates' `UNICODE_VERSION`, worst cases, the maximum),
+  `tests/speaking.rs` ((i)–(viii), (x)). CC-a and older tests migrated (below).
+
+**Bounded discoveries and deviations (c2).**
+1. *`Rejection::Busy` has no detail.* Audit §1 said `Busy { detail: Option<String> }`; the contract
+   (`contracts/src/action.rs:217`) has a unit `Busy`. The contracts are not changed (§4.6), so the refusal is plain
+   `Busy`. Nothing parsed the detail anyway (R7); clients read `until` from the disclosed `speaking`. No behaviour
+   changes.
+2. *The talk offer is `refused(Busy)`, not `with_target_available(false)`.* §4.2 names the availability flag; with it,
+   perception would report `TargetUnavailable` while dispatch answers `Busy`, breaking offer/dispatch agreement
+   (the CC-a `refused_alike` invariant). `refused(Busy)` is reported before space, exactly where `validate` asks the
+   floor. The offer is unavailable either way, which is all a client greys on (C1).
+3. *`max_line_duration` covers the alternating shape.* §4.1.3's "max over unit classes" under-counts when Han is slow
+   relative to words: `"a中"×120` (120 words + 120 Han, 480 bytes) needs no separators, and at `wpm 90, han 60` takes
+   200 s against 160 s for either class alone. The function takes the maximum over three shapes (one-letter words;
+   three-byte units of the slowest class; the two alternating). Defaults and the §5 (x) values are unchanged (75 s,
+   240 s). Pinned by `units_golden.rs` `the_exported_maximum_bounds_every_line`.
+4. *`Common`/`Inherited` characters carry every script in `unicode-script`.* `contains_script` is then true for kana
+   and Han, so a digit would count as a mora. `units` classifies a `Common`/`Inherited` first letter as a word before
+   asking (DEP-168 states it). Pinned by the digit vectors.
+5. *Order at one instant:* a pending farewell due at the same instant as the deferred length closing ends the
+   conversation as a farewell (the person's act); "the length closing then applies regardless" holds when no
+   farewell is due.
+6. *A parted Process whose floor is still held* (the listener left wordlessly mid-line) ends only after the floor
+   clears, so a line's `Speaking` always has a Process to clear it, even with `gap: 1` and a 75 s line.
+7. *LT-s cross-design note* (coordinator, 2026-12-13; `pr-lt-s-sleep-home.md` §7.1): sleep's place permission
+   (`PermissionDenied`) is checked before CC-d's `Busy`, in validate and in the offer; `home` hard, `conversation`
+   optional. Built that way; `without_conversation.rs` `the_place_is_refused_before_the_floor` is the order test.
+   Whichever of LT-s and CC-d lands second keeps the order and the test.
+
+**Test migrations (meaning kept, reference instant moved to `until`).**
+- `conversation_closings.rs` V1/V8: a farewell with words lands at its line's end (31), caused by the Process; the
+  parting counts from 31.
+- `conversation_process.rs`: silence, last-line and restart instants move by each line's 1 s.
+- `conversation_and_presence.rs`: same-instant alternating lines (no longer possible) are a second apart; the
+  history's last entry carries `until`; `speaking` is conversation's third component declaration; the harness
+  advances the clock before a request.
+- `forgetting.rs`, `provisions.rs`: a second line by the same speaker waits for the first to end; an offer read right
+  after a line waits for it to end.
+- `cognition/{rule-controller,motivated}` tests: `Heard::new` takes `until` (`at + 1`, the old reply instant; c3
+  revisits).
