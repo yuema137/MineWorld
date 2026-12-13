@@ -57,6 +57,7 @@ from mineworld_cognition.controller import fill, resume_file
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
+    STALE_STREAK,
     ConsultDeps,
     ConsultLimits,
     ConsultRecord,
@@ -64,6 +65,7 @@ from mineworld_cognition.controller.consult import (
     NewestState,
     breaker_outcome,
     consult,
+    stale_streak_record,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
@@ -210,6 +212,8 @@ class SeatRunner:
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
         self._pending = Pending()
+        self._stale_streak = 0
+        """Consecutive `stale` consults (#821); any other consult resets it."""
         self._newest: Seen | None = None
         self._observed = asyncio.Event()
         self._written: int | None = None
@@ -703,8 +707,21 @@ class SeatRunner:
             sleep=self._sleep,
             policies=self._policies,
             limits=ConsultLimits(expiry=expiry, max_calls=self._controller.max_calls),
+            affordable=lambda request: self._gateway.affords(
+                self._key, request, world_at=world_at, world_instance=seat.instance
+            ),
         )
         record = await consult(prepared.consult, deps)
+        if record.outcome == "stale":
+            # The deadline passed before any request reached the model (#821, operator 2026-12-12): like a trigger
+            # found stale before its consult, it is counted, not logged, and does not hand the seat back, unless it is
+            # the `STALE_STREAK`-th in a row, which is logged as a handback (cause `stale-streak`).
+            self._runner_counts["stale_triggers"] += 1
+            self._stale_streak += 1
+            if self._stale_streak < STALE_STREAK:
+                return record
+            record = stale_streak_record(record)
+        self._stale_streak = 0
         self._account(seat, prepared.decision, record, tuple(answers), tuple(said))
         return record
 

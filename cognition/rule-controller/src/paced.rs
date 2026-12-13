@@ -69,7 +69,7 @@ use mineworld_contracts::{
     Action, ActionRequest, ActionTypeId, Affordance, EntityId, LocalPosition, Millimetres,
     Observation, PerceivedEntity, PersonId, PlaceId, SimDuration,
 };
-use mineworld_conversation::{Talk, Utterance};
+use mineworld_conversation::{EndConversation, Talk, Utterance};
 use mineworld_group_activity::{
     AcceptInvitation, DeclineInvitation, Invite, JoinGroupActivity, LeaveGroupActivity,
 };
@@ -124,8 +124,11 @@ const DOOR_WINDOW: i64 = 21_600;
 /// Every action type this rule builds a request for by name: its own bands decide them, so the generic
 /// offered band leaves them out of its draw (`offered.rs`, `DECISIONS.md` `ARC-151`). A band that comes to
 /// decide another action by name adds its type here.
-pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 13] = [
+pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 14] = [
     Talk::ACTION_TYPE,
+    // conversation's farewell, offered complete in every running conversation: this rule has no
+    // farewell policy, so nobody takes leave by chance (`pr-conversation-closings.md` D-CC-7).
+    EndConversation::ACTION_TYPE,
     WalkTo::ACTION_TYPE,
     WalkStep::ACTION_TYPE,
     Invite::ACTION_TYPE,

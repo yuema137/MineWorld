@@ -548,7 +548,11 @@ fn disabling_conversation_makes_talk_unavailable_with_nothing_else_changing() {
     };
     // Movement offers `walk-to` beside `move` since S15's PR 12n-1 (ARC-75): the other pack's stay.
     // `talk` is Social and comes first since S27-g (offers ordered by declared action category).
-    assert_eq!(offered(&talkative), vec!["talk", "move", "walk-to"]);
+    // Alice and Bob are talking, so the farewell is offered too, also Social (CC-a, D-CC-2).
+    assert_eq!(
+        offered(&talkative),
+        vec!["talk", "end-conversation", "move", "walk-to"]
+    );
     assert_eq!(offered(&silent), vec!["move", "walk-to"]);
 
     // ── What it did not change. ─────────────────────────────────────────────────────────────

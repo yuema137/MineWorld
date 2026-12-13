@@ -126,6 +126,19 @@
             "minimum": 1,
             "type": "integer"
           },
+          "longest_minutes": {
+            "default": 0,
+            "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`).",
+            "format": "uint16",
+            "maximum": 1440,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "part_after_length": {
+            "default": false,
+            "description": "Whether a length closing parts the pair until the gap has passed; a farewell always does.",
+            "type": "boolean"
+          },
           "place": {
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
@@ -257,6 +270,19 @@
                   "maximum": 86400,
                   "minimum": 1,
                   "type": "integer"
+                },
+                "longest_minutes": {
+                  "default": 0,
+                  "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`).",
+                  "format": "uint16",
+                  "maximum": 1440,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "part_after_length": {
+                  "default": false,
+                  "description": "Whether a length closing parts the pair until the gap has passed; a farewell always does.",
+                  "type": "boolean"
                 },
                 "place": {
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",

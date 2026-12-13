@@ -1,0 +1,9 @@
+23:18  up 10 days, 23:31, 5 users, load averages: 3.01 9.68 13.57
+23:18  up 10 days, 23:31, 5 users, load averages: 3.01 9.68 13.57
+23:18  up 10 days, 23:31, 5 users, load averages: 3.03 9.35 13.38
+23:18  up 10 days, 23:31, 5 users, load averages: 3.43 9.14 13.24
+23:19  up 10 days, 23:32, 5 users, load averages: 3.32 8.83 13.06
+23:19  up 10 days, 23:32, 5 users, load averages: 4.20 8.75 12.95
+23:19  up 10 days, 23:32, 5 users, load averages: 3.73 8.42 12.76
+23:19  up 10 days, 23:32, 5 users, load averages: 3.58 8.15 12.59
+23:19  up 10 days, 23:32, 5 users, load averages: 3.58 8.15 12.59
