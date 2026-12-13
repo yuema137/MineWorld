@@ -135,6 +135,12 @@ class Counters(CognitionModel):
     suppressed_budget: int = Field(ge=0, default=0)
     """Lines not consulted past the conversation's consult budget (`consult_minutes`, D-CC-10)."""
     dropped: int = Field(ge=0, default=0)
+    held_replies: int = Field(ge=0, default=0)
+    """Lines spoken to the seat whose reply waited for the line in flight to end (CC-d §4.4): a decided line held
+    by the hosted seat, a consult held to the line's end by the lockstep seat. Counted by the runner."""
+    dropped_held: int = Field(ge=0, default=0)
+    """Of those, the ones dropped as stale before they were said (#821): the conversation ended, or the seat set
+    out or fell asleep. A hosted one is also a `dropped` consult (cause `stale-hold`)."""
     handbacks: int = Field(ge=0, default=0)
     unconfirmed_leaves: int = Field(ge=0, default=0)
     """Gives-back (`leave`) the server did not confirm (pr-p6-unconfirmed-leave.md, #709): at a handback or at a
