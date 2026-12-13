@@ -1188,6 +1188,21 @@ msgstr "Say to {target}:"
 msgid "ui.input.hint"
 msgstr "Enter sends  ·  Esc cancels"
 
+# A line typed while the world offers talking unavailable `busy` is held and sent when it offers talking
+# again (PR CC-d, Q-CCd-6 (A); clients/shared/hud/held_line.gd). {time} is the disclosed end of the line in
+# flight, for wording only.
+msgid "ui.talk.waiting"
+msgstr "Waiting to say to {target}"
+
+msgid "ui.talk.waiting-speaking"
+msgstr "Waiting to say to {target}: {who} is still speaking until {time}"
+
+msgid "ui.talk.waiting-speaking-self"
+msgstr "Waiting to say to {target}: you are still speaking until {time}"
+
+msgid "ui.talk.not-sent"
+msgstr "Not said to {target}: the connection dropped"
+
 msgid "loading.quit"
 msgstr "Quit (Esc)"
 

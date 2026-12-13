@@ -246,9 +246,10 @@ pack's choice, written here. The client names no event type: it reads this table
 ```json
 "events": {
   "bubble_seconds": 6.0,
+  "bubble_min_seconds": 2.5,
   "notice_seconds": 5.0,
   "types": {
-    "spoke":                  { "show": "bubble", "text": "utterance", "who": "speaker" },
+    "spoke":                  { "show": "bubble", "text": "utterance", "who": "speaker", "until": "until" },
     "group-activity-started": { "show": "notice" },
     "group-activity-ended":   { "show": "notice" },
     "joined-group-activity":  { "show": "notice" },
@@ -264,9 +265,19 @@ pack's choice, written here. The client names no event type: it reads this table
 - **A bubble** is drawn over the person the payload field `who` names (an identity: a string, a whole
   number or a typed reference `{entity, …}`), or, when the table names no `who`, over the event's first
   subject (`subjects[0]` of the envelope). `spoke` needs `who`: conversation states the fact *about*
-  its listener, so its first subject is the listener, not the speaker. Its text is the payload field `text` names (`payload.payload.<text>`). It stays
-  `bubble_seconds` wall seconds; a newer bubble over the same person replaces it. When that person is
+  its listener, so its first subject is the listener, not the speaker. Its text is the payload field `text` names (`payload.payload.<text>`). A newer bubble over the same person replaces it. When that person is
   not drawn, no bubble is drawn, and the fact is counted as skipped.
+- **How long a bubble stays** (PR CC-d, `ARC-393`). A line takes speaking time in world time: `spoke` is
+  stated at the line's start (the envelope's `at`) and carries `until`, the world second the line ends. An
+  entry that names `until` (a payload field) is shown for
+  `max(bubble_min_seconds, (until − at) ÷ time_scale)` wall seconds, `time_scale` being the hosted clock's
+  scale from the latest `clock` frame (`PROTOCOL.md` §5.9; 1 before the first). So a 3 s line stays 3 s at
+  scale 1, and at scale 12 a 60 s line stays 5 s and a 3 s line `bubble_min_seconds`. `bubble_min_seconds`
+  (default 2.5, a positive number) is a presentation setting the 3D slice reads under the same key
+  (`clients/3d-spike/PRESENTATION.md` §11); the shared rule is `clients/shared/hud/line_time.gd`
+  (`MineWorldLineTime`). A fact whose payload carries no such field — a schema-1 `spoke` from before CC-d,
+  which only replays of old evidence produce — and an entry that names no `until` stay `bubble_seconds`.
+  Dividing by the scale is a unit conversion for drawing, never a rule.
 - **A notice** is a short message in the toast column (`hud/toasts.gd`, kind `notice`), for
   `notice_seconds`. Its text is the wording key `ui.event.<event_type>` (§7) with the arguments `{who}`
   (the display names of every subject, joined with ", ") and every top-level string or whole-number

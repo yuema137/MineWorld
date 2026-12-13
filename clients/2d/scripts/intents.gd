@@ -36,6 +36,10 @@ const TRADE_INPUTS := {
 const SIT := "sit"
 const STAND := "stand"
 
+## The composed action a typed line is said with: `held_talk.gd` holds a line while the world offers it
+## `busy` (PR CC-d, Q-CCd-6 (A)) and, when it lets the line go, sends it through `compose` like any other.
+const TALK := "talk"
+
 ## The one event type the client reads to draw (`scene/objects.gd`): the owner's statement that an
 ## object moved, with the path to play (`bodies`' `object-moved`, ARC-342). Named here, beside the
 ## action types, so no other script holds a world vocabulary literal.
