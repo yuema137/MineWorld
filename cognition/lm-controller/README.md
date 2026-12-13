@@ -48,6 +48,8 @@ On current Claude models (Claude Haiku 5.5 among them; older models refuse these
 model's adaptive thinking, and `effort` pins the effort on its own. The social-simulation experiments run
 `model = "claude-haiku-5-5"` with `reasoning = "off"` and `effort = "medium"` (the model's default, pinned), so
 an answer fits the same 256-token decision cap as on the primary model (`pr-haiku-backend.md` D-H-3).
+`prompt_cache = "system"` lets Claude cache each request's system prompt for 5 minutes, which makes repeated
+prompts cheaper and never changes an answer; token ceilings still count cached tokens in full.
 
 A hosted API costs you money; MineWorld never calls one in a test.
 

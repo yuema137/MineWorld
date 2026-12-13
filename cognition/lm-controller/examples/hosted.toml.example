@@ -44,6 +44,7 @@ key_env  = "ANTHROPIC_API_KEY" # temperature is omitted unless you set temperatu
 # key_env   = "ANTHROPIC_API_KEY"
 # reasoning = "off"      # thinking disabled, so a decision fits its 256-token cap
 # effort    = "medium"   # the model's default, pinned against a server-side change
+# prompt_cache = "system"  # cache the system prompt for 5 minutes: cheaper, never a different answer
 
 [backends.local]
 base_url  = "http://127.0.0.1:11434/v1"

@@ -95,6 +95,16 @@
           "description": "A named hosted provider. It fills `base_url`, `key_env`, `structured_output` and `temperature` when this table leaves them out. Not allowed with `kind = \"anthropic\"`.",
           "title": "Preset"
         },
+        "prompt_cache": {
+          "default": "off",
+          "description": "`system` asks the server to cache each request's system prompt for 5 minutes, which lowers the cost of later requests that repeat it; it never changes an answer. Token ceilings still count the cached tokens in full. `off` sends no cache setting. `system` is allowed only with `kind = \"anthropic\"`.",
+          "enum": [
+            "off",
+            "system"
+          ],
+          "title": "Prompt Cache",
+          "type": "string"
+        },
         "reasoning": {
           "default": "unset",
           "description": "The reasoning effort the server should use: `off`, `low`, `medium` or `high`. `unset` sends no reasoning setting. With `kind = \"anthropic\"`, `off` disables thinking, and `low`, `medium` or `high` send that effort with the model's adaptive thinking (then `effort` must stay `unset`); older Claude models refuse these settings.",

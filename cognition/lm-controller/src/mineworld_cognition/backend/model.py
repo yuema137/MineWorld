@@ -58,11 +58,28 @@ class CompletionRequest(CognitionModel):
     sampling: Sampling
 
 
+def _zero(value: int) -> bool:
+    return value == 0
+
+
 class Usage(CognitionModel):
     input_tokens: Annotated[int, Field(ge=0)]
+    """**All** the input the call sent: the part the server read from its prompt cache and the part it wrote to it
+    included (pr-haiku-backend.md D-H-11, Q8), so a token ceiling counts the same work whatever the server cached."""
     output_tokens: Annotated[int, Field(ge=0)]
     estimated: bool
     """True when the backend reported no usage and the numbers are the gateway's estimate."""
+    cache_read_tokens: Annotated[int, Field(ge=0)] = Field(default=0, exclude_if=_zero)
+    """Of `input_tokens`, those the server read from its prompt cache (priced lower). Left out when 0, so an entry
+    from a backend that reports no cache serializes as it always did."""
+    cache_write_tokens: Annotated[int, Field(ge=0)] = Field(default=0, exclude_if=_zero)
+    """Of `input_tokens`, those the server wrote to its prompt cache (priced higher). Left out when 0."""
+
+    @model_validator(mode="after")
+    def _cached_within_input(self) -> Usage:
+        if self.cache_read_tokens + self.cache_write_tokens > self.input_tokens:
+            raise ValueError("cached tokens are part of input_tokens, so they cannot exceed it")
+        return self
 
 
 def _one_request(value: int) -> bool:

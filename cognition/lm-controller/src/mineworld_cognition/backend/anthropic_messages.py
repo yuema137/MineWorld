@@ -19,6 +19,12 @@ Thinking and effort (pr-haiku-backend.md D-H-3): `reasoning = "off"` sends `thin
 `effort` sends `output_config.effort` on its own, beside `format` when a schema is sent. `unset` sends nothing,
 so a table that sets neither gets exactly the body it got before. Both are configuration, never request, so
 the cassette key is unchanged.
+
+Prompt caching (D-H-11): `prompt_cache = "system"` sends the hoisted system text as one block marked
+`cache_control: {"type": "ephemeral"}` (5 minutes), so a later request that repeats it reads it from the cache.
+Anthropic's `usage.input_tokens` counts only the tokens after that mark; `Usage.input_tokens` is the total, the
+cache read (`cache_read_input_tokens`) and write (`cache_creation_input_tokens`) added, and those two are kept
+beside it. `off` sends the system prompt as a plain string, as before.
 """
 
 from __future__ import annotations
@@ -63,7 +69,12 @@ def request_body(config: BackendConfig, request: CompletionRequest) -> dict[str,
             if message.role != "system"
         ],
     }
-    if system:
+    if system and config.prompt_cache == "system":
+        # One block, marked. The design smoke check measured the read covering the output schema too (D-H-11, N2).
+        body["system"] = [
+            {"type": "text", "text": "\n".join(system), "cache_control": {"type": "ephemeral"}}
+        ]
+    elif system:
         body["system"] = "\n".join(system)
     if config.temperature == "send":
         body["temperature"] = request.sampling.temperature_milli / 1000
@@ -88,6 +99,38 @@ def _count(value: JsonValue) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
 
+def _cached(usage: dict[str, JsonValue], field: str) -> int | None:
+    """A cache count of the usage report: absent or null is 0 (no cache was used); anything but a non-negative
+    integer is None, which makes the answer malformed."""
+    value = usage.get(field)
+    return 0 if value is None else _count(value)
+
+
+def _usage(usage: JsonValue, request: CompletionRequest, answer: str) -> Usage | None:
+    """The call's usage, with `input_tokens` the total: Anthropic reports only the uncached tail as `input_tokens`,
+    and the cache read and write beside it (D-H-11). None when a reported cache count is malformed."""
+    given = _count(usage.get("input_tokens")) if isinstance(usage, dict) else None
+    produced = _count(usage.get("output_tokens")) if isinstance(usage, dict) else None
+    if not isinstance(usage, dict) or given is None or produced is None:
+        asked = "".join(sent.text for sent in request.messages)
+        return Usage(
+            input_tokens=estimate_tokens(asked),
+            output_tokens=estimate_tokens(answer),
+            estimated=True,
+        )
+    read = _cached(usage, "cache_read_input_tokens")
+    written = _cached(usage, "cache_creation_input_tokens")
+    if read is None or written is None:
+        return None
+    return Usage(
+        input_tokens=given + read + written,
+        output_tokens=produced,
+        estimated=False,
+        cache_read_tokens=read,
+        cache_write_tokens=written,
+    )
+
+
 def _parse(payload: JsonValue, request: CompletionRequest) -> Completion | BackendFailure:
     malformed = BackendFailure(reason="malformed_response")
     if not isinstance(payload, dict):
@@ -106,18 +149,9 @@ def _parse(payload: JsonValue, request: CompletionRequest) -> Completion | Backe
                 return malformed
             texts.append(text)
     answer = "".join(texts)
-    usage = payload.get("usage")
-    given = _count(usage.get("input_tokens")) if isinstance(usage, dict) else None
-    produced = _count(usage.get("output_tokens")) if isinstance(usage, dict) else None
-    if given is not None and produced is not None:
-        counted = Usage(input_tokens=given, output_tokens=produced, estimated=False)
-    else:
-        asked = "".join(sent.text for sent in request.messages)
-        counted = Usage(
-            input_tokens=estimate_tokens(asked),
-            output_tokens=estimate_tokens(answer),
-            estimated=True,
-        )
+    counted = _usage(payload.get("usage"), request, answer)
+    if counted is None:
+        return malformed
     return Completion(text=answer, finish=_FINISH[reason], usage=counted)
 
 

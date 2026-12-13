@@ -35,6 +35,7 @@ from mineworld_cognition.backend.providers import (
     Effort,
     OutputLimit,
     PresetName,
+    PromptCache,
     Reasoning,
     StructuredOutput,
     TemperatureMode,
@@ -183,6 +184,15 @@ class BackendConfig(ConfigModel):
             "drift if the server's default changes."
         ),
     )
+    prompt_cache: PromptCache = Field(
+        default="off",
+        description=(
+            "`system` asks the server to cache each request's system prompt for 5 minutes, which "
+            "lowers the cost of later requests that repeat it; it never changes an answer. Token "
+            "ceilings still count the cached tokens in full. `off` sends no cache setting. `system` "
+            'is allowed only with `kind = "anthropic"`.'
+        ),
+    )
     temperature: TemperatureMode = Field(
         default="send",
         description=(
@@ -290,6 +300,11 @@ class BackendConfig(ConfigModel):
                 )
         elif self.effort != "unset":
             raise ValueError('effort: only kind = "anthropic" maps an effort setting')
+        elif self.prompt_cache != "off":
+            raise ValueError(
+                'prompt_cache: only kind = "anthropic" maps a cache setting; an OpenAI-compatible '
+                "server caches on its own"
+            )
         return self
 
 
