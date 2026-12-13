@@ -666,14 +666,19 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
     );
 }
 
-/// ARC-392: every band that shares a draw fits in it at the busiest draw's bound, which is the agenda's.
+/// ARC-392 (A-3): every group of the joint roll fits in one 900 s consult, so its ranges never pass the whole draw
+/// at a gap up to the bound, 900 s.
 #[test]
 fn the_busiest_draw_covers_every_band() {
-    use crate::paced::{BUSIEST_DRAW, GREETS, PASSES_THROUGH, WALKING_ROLL};
+    use crate::paced::{BUSIEST_DRAW, GREETS, PASSES_THROUGH, PASSING_WANDERS, WALKING_ROLL};
     use crate::social::{INVITES, JOINS, LEAVES_ACTIVITY};
     for (draw, sum) in [
         ("walking roll", WALKING_ROLL),
-        ("passing through", GREETS.plus(PASSES_THROUGH)),
+        (
+            "passing through",
+            GREETS.plus(PASSES_THROUGH).plus(PASSING_WANDERS),
+        ),
+        ("agenda", crate::agenda::FOLLOWS_AGENDA),
         ("social", INVITES.plus(JOINS)),
         ("leave activity", LEAVES_ACTIVITY),
         ("offered", crate::offered::ATTEMPTS_OFFERED),
@@ -681,7 +686,10 @@ fn the_busiest_draw_covers_every_band() {
     ] {
         assert!(sum <= BUSIEST_DRAW, "{draw}: {sum} above {BUSIEST_DRAW}");
     }
-    assert_eq!(BUSIEST_DRAW, crate::agenda::FOLLOWS_AGENDA);
+    assert_eq!(
+        mineworld_decision::longest_gap(BUSIEST_DRAW),
+        Some(SimDuration::from_seconds(900))
+    );
 }
 
 /// How many of `SEEDS × instants` consults greet Bob, at a consult `elapsed` after the last.

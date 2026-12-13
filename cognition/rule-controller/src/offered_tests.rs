@@ -208,7 +208,6 @@ fn no_complete_affordance_no_new_draw_decides_anything() {
                         &[],
                         &|_| false,
                         &crate::price::Pricing::default(),
-                        SimDuration::from_seconds(900),
                     ),
                     None
                 );

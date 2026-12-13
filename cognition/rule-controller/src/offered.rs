@@ -8,7 +8,7 @@
 //! ```text
 //! the available complete affordances, in observation order,
 //!   less the action types the caller decides by name             none → this band takes no part
-//! draw OFFER_DRAW below ATTEMPTS_OFFERED · elapsed (ARC-392)      otherwise → this band takes no part
+//! the joint initiative roll hits this band (ATTEMPTS_OFFERED; ARC-392, initiative.rs)
 //! the one chosen by draw OFFERED_CHOICE_DRAW                    submitted through Affordance::request
 //! ```
 //!
@@ -28,8 +28,8 @@
 //! pack offering a complete affordance to every person everywhere (step-10 C-C6, §9.3) and are never
 //! retuned for a world that behaves badly: the remedy for that is in what its packs offer.
 
-use mineworld_contracts::{ActionRequest, ActionTypeId, Affordance, Observation, SimDuration};
-use mineworld_decision::{Draw, PerHour, chance_ppm};
+use mineworld_contracts::{ActionRequest, ActionTypeId, Affordance, Observation};
+use mineworld_decision::{Draw, PerHour};
 use serde_json::Value;
 
 use crate::price::{self, Pricing};
@@ -38,25 +38,22 @@ use crate::price::{self, Pricing};
 /// frozen 20 in 100 per 900 s consult, read as a rate.
 pub(crate) const ATTEMPTS_OFFERED: PerHour = PerHour::per_consult(20, 900);
 
-/// The draw index deciding whether to attempt: new, independent of every other band's (0–6, 8–13).
-pub(crate) const OFFER_DRAW: u64 = 14;
+// 14 was the draw deciding whether to attempt; since ARC-392 ruling (A) that is the joint initiative roll's.
 
 /// The draw index choosing which of the available complete affordances is attempted.
 pub(crate) const OFFERED_CHOICE_DRAW: u64 = 15;
 
 /// One of the available complete affordances in `observation` whose type is not in `decided_by_name`, as
-/// the request it names — sometimes.
+/// the request it names: what this band would do if the joint initiative roll hits it (`initiative.rs`).
 ///
 /// `None` when no such affordance is available, which is every observation of a world whose packs offer
-/// nothing complete beyond what the caller decides by name: then no draw decides anything and the paced
-/// rule decides exactly as before.
+/// nothing complete beyond what the caller decides by name: then the band has no range in the roll.
 pub(crate) fn attempt(
     observation: &Observation<Value>,
     draw: &Draw,
     decided_by_name: &[ActionTypeId],
     excluded: &dyn Fn(&Affordance<Value>) -> bool,
     pricing: &Pricing,
-    elapsed: SimDuration,
 ) -> Option<ActionRequest> {
     let offered: Vec<&Affordance<Value>> = observation
         .affordances()
@@ -73,7 +70,7 @@ pub(crate) fn attempt(
         // A purchase a policy says is beyond what I spend by chance (`fetch.rs`, S35 N-h round 3).
         .filter(|affordance| !excluded(affordance))
         .collect();
-    if offered.is_empty() || draw.ppm(OFFER_DRAW) >= chance_ppm(ATTEMPTS_OFFERED, elapsed) {
+    if offered.is_empty() {
         return None;
     }
     let chosen = draw.below(offered.len() as u64, OFFERED_CHOICE_DRAW);

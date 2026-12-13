@@ -15,8 +15,8 @@
 //! An observation with no Agenda decides exactly what it decided before agendas existed: no draw is
 //! taken and nothing is suppressed.
 
-use mineworld_contracts::{Component, Observation, SimDuration};
-use mineworld_decision::{Draw, PerHour, chance_ppm};
+use mineworld_contracts::{Component, Observation};
+use mineworld_decision::PerHour;
 use mineworld_schedule::Agenda;
 use serde_json::Value;
 
@@ -24,10 +24,6 @@ use serde_json::Value;
 /// 100 per 900 s consult, read as a rate; below certainty so that someone on their way still sometimes greets,
 /// invites or wanders — a literal, never derived from what it produces (`ARC-23` rule 2).
 pub(crate) const FOLLOWS_AGENDA: PerHour = PerHour::per_consult(90, 900);
-
-/// The draw index this module uses: new, independent of the walking scheme's 0–6 and the social
-/// initiative's 8–12.
-const AGENDA_DRAW: u64 = 13;
 
 /// The observer's own Agenda, decoded with schedule's type, if the observation discloses one.
 pub(crate) fn own(observation: &Observation<Value>) -> Option<Agenda> {
@@ -44,9 +40,4 @@ pub(crate) fn is_there(observation: &Observation<Value>, agenda: &Agenda) -> boo
     observation
         .self_location()
         .is_some_and(|here| here.place() == agenda.place())
-}
-
-/// Whether, at this consult `elapsed` after the last, the person heads for the agenda's place.
-pub(crate) fn follows(draw: &Draw, elapsed: SimDuration) -> bool {
-    draw.ppm(AGENDA_DRAW) < chance_ppm(FOLLOWS_AGENDA, elapsed)
 }

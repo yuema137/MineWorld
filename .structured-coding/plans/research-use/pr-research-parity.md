@@ -982,6 +982,54 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
 | b4 | [ ] | [ ] | [ ] |
 | b5 | [ ] | [ ] | [ ] |
 
+**STOP (§13, "the invariance relation failing with reply consults on"), 2026-12-13, reported to the coordinator.**
+
+- *Measured:* Market Town, rule only, seed 1, one day, the b1–b4 tree. Pace 60 against pace 900:
+  - `conversation-started` 86 vs 57;
+  - `walk-started` 463 vs 298;
+  - `spoke` 369 vs 246;
+  - `invited` 37 vs 37.
+
+  `cadence_invariance.rs` (15 % tolerance) FAILS.
+- *Diagnosis:* rule's initiatives are independent sequential draws that mask one another: the agenda (13, 90 %),
+  the social roll (9), the rest band (16, 50 %), the walking roll (0, 85 %) and the offered band (14). Each converts
+  correctly by itself. At 900 s, though, the 900 s chances of the bands applicable in one state sum past one per
+  consult: the 900 s regime is saturated. For someone away from their agenda, the agenda takes 90 % of consults at
+  900 s but 6 % at 60 s. So the walking roll behind it gets about 10 % of its exposure at 900 s and about 94 % at
+  60 s. This is not §5.1's residual bias, which is about higher rungs, and per-band linear conversion cannot remove
+  it.
+- *Options put to the operator:*
+  - (A) One shared ppm draw over every initiative band, with disjoint ranges in today's order. Each band's rate is
+    its effective (masked) 900 s chance, `λ_j = p_j·∏_{i<j, applicable}(1 − p_i)/900`. Invariance is then exact
+    for Δt ≤ 900, and the outcome distribution at 900 s is today's. The goldens move, because the draw-for-draw
+    fixed point is lost. Recommended.
+  - (B) Report the bias and relax §7.2.
+  - (C) Lower the rates so that Σλ·900 ≤ 1 (a change to Q-RP-5).
+- *Held until ruled:* b5's invariance evidence and the goldens.
+- **Ruled (A) by the operator, 2026-12-13, relayed by the coordinator.** The red team confirmed (A)
+  (`_reviews/rpb1-stop-20261213.md`) with these conditions:
+  - A-1: a band is applicable only if it would act when hit, with its request built from its own sub-draws, and the
+    joint roll takes a new draw index;
+  - A-2: record that b2's claim becomes "the 900 s distribution is today's", that D-RP-8 is one joint draw, and
+    that Q-RP-5 reads the effective masked chances; re-record the goldens with an explained diff, and check per-kind
+    counts at 900 s over seeds 1–5 against base within 3 SE;
+  - A-3: the rule bound is 900 s, and the in-interval state-change bias is reported;
+  - D-b-12-1: show that motivated's routine choices are condition-class, with a cadence test for purchases and
+    meals.
+- *Implemented (A):* `cognition/rule-controller/src/initiative.rs` (`Band`, `roll`, draw 7). `paced.rs` builds every
+  band's request first: the agenda, leave / invite and join, sit, offered, then the walking roll as one group. The
+  seated hold stays a fixed thinning before the roll (D-b-4). A walking band whose walk my own walk already makes
+  is a range that asks for nothing, so carrying on still ends the consult. `BUSIEST_DRAW` is 1 per 900 s.
+  Rule-controller tests: 113 PASS, including the joint roll's unit tests (masked share at 900 s, linear at 60 s, no
+  range for a band that would not act).
+- *Re-measured (seed 1, one day, Market Town, rule only), pace 60 / 300 / 900:*
+  - `conversation-started` 57 / 53 / 58;
+  - `walk-started` 345 / 298 / 316;
+  - `invited` 37 / 35 / 32.
+
+  All motivated, the same runs: `sold` 29 / 30 / 31, `items-consumed` 33 / ? / 27, `conversation-started` 7 / 11 /
+  14. Small counts; the five-seed evidence is in b5.
+
 **Bounded discoveries (each resolved within the frozen principles).**
 
 - **D-b-1 `Consult::period` is kept, renamed from `pace`.** §5.2 removes `Consult::pace`. The answer window becomes
@@ -1043,6 +1091,15 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
     - The busiest-draw bound for `motivated` becomes 900 s.
   - *Validation:* all 69 `motivated` tests pass, including the new gate-rate test (`seat_tests.rs`: the share
     acting at 60 s and 300 s is `w·λΔt` within 3 SE, where `w` is the share at 900 s).
+- **D-b-13 #807's `a_pace_longer_than_a_window_is_refused` used `--pace 1800` as the pace that runs.** That pace is
+  now refused for a `rule` seat, whose bound is 1 000 s. The test keeps its relation, "a pace equal to the window
+  runs, a longer one is refused by the window rule", with a 15-minute window: `--pace 900` runs and `--pace 1800`
+  is refused for the window. `run` checks the scheduled-act window before the model bound, so #807's message comes
+  first. #807's frozen design is unchanged.
+- **D-b-14 `hosted_town.rs` (CP-B4) asserted three accepted requests from *every* driven seat in 24 world minutes.**
+  With initiative a rate, one seat may by chance start nothing in that time. The test now runs at 24× (48 world
+  minutes) and asserts that more than half of the driven seats act. The tick-budget assertion, the test's purpose,
+  is unchanged.
 - **D-b-11 rule's tests that assert a per-consult share at `PACE = 600`** (the street-crossing share) now consult
   with `since(900)`, the cadence the band was set at. No assertion is loosened.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).

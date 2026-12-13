@@ -20,8 +20,8 @@
 //! its own. Perception applies the same bound to the answers it offers (S27-b, D-b-1), so the offer
 //! and this check agree; the controller keeps its own check so it does not depend on what is listed.
 
-use mineworld_contracts::{ActionRequest, EntityId, Observation, SimDuration};
-use mineworld_decision::{Draw, PerHour, chance_ppm};
+use mineworld_contracts::{ActionRequest, EntityId, Observation};
+use mineworld_decision::{Draw, PerHour};
 use mineworld_group_activity::{
     AcceptInvitation, ActivityKind, DeclineInvitation, Invitations, Invite, JoinGroupActivity,
     LeaveGroupActivity,
@@ -49,7 +49,8 @@ const KINDS: [&str; 3] = ["coffee", "chat", "walk"];
 /// The draw indices this module uses: new ones, independent of the walking scheme's 0–6, so an
 /// observation with no group-activity in it decides exactly what it decided before.
 const ANSWER_DRAW: u64 = 8;
-const INITIATIVE_DRAW: u64 = 9;
+// 9 was the social roll's own draw; since ARC-392 ruling (A) whether to invite, join or leave is the joint
+// initiative roll's (`initiative.rs`), and 9 is unused.
 const INVITEE_DRAW: u64 = 10;
 const KIND_DRAW: u64 = 11;
 const JOINED_DRAW: u64 = 12;
@@ -78,42 +79,30 @@ pub(crate) fn answer_invitation(
     }
 }
 
-/// Leaving one's activity, sometimes — or nothing, and the walking scheme carries on.
-pub(crate) fn maybe_leave(
-    observation: &Observation<Value>,
-    draw: &Draw,
-    elapsed: SimDuration,
-) -> Option<ActionRequest> {
-    (draw.ppm(INITIATIVE_DRAW) < chance_ppm(LEAVES_ACTIVITY, elapsed)
-        && available::<LeaveGroupActivity>(observation, None))
-    .then(|| request(observation.observer(), &LeaveGroupActivity {}))
+/// Leaving one's activity, when the server offers it: what the band would do if the joint roll hits it.
+pub(crate) fn leave(observation: &Observation<Value>) -> Option<ActionRequest> {
+    available::<LeaveGroupActivity>(observation, None)
+        .then(|| request(observation.observer(), &LeaveGroupActivity {}))
 }
 
-/// Inviting somebody, or joining what somebody here is doing — or nothing.
-pub(crate) fn initiative(
-    observation: &Observation<Value>,
-    draw: &Draw,
-    elapsed: SimDuration,
-) -> Option<ActionRequest> {
-    let me = observation.observer();
-    let roll = draw.ppm(INITIATIVE_DRAW);
-    if roll < chance_ppm(INVITES, elapsed) {
-        // Nobody invites a sleeper; with nobody asleep the list is unchanged (SD-Nc-6).
-        let invitable: Vec<EntityId> = people_offering::<Invite>(observation)
-            .into_iter()
-            .filter(|person| !sleeping(observation, *person))
-            .collect();
-        let invitee = *pick(&invitable, draw, INVITEE_DRAW)?;
-        let kind = KINDS[usize::try_from(draw.below(KINDS.len() as u64, KIND_DRAW)).ok()?];
-        let kind = ActivityKind::new(kind).ok()?;
-        return Some(request(me, &Invite::new(kind)).with_target(invitee));
-    }
-    if roll < chance_ppm(INVITES.plus(JOINS), elapsed) {
-        let joinable = people_offering::<JoinGroupActivity>(observation);
-        let member = *pick(&joinable, draw, JOINED_DRAW)?;
-        return Some(request(me, &JoinGroupActivity {}).with_target(member));
-    }
-    None
+/// Inviting somebody the server says I may invite, chosen by its own draws: what the band would do if hit.
+pub(crate) fn invite(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
+    // Nobody invites a sleeper; with nobody asleep the list is unchanged (SD-Nc-6).
+    let invitable: Vec<EntityId> = people_offering::<Invite>(observation)
+        .into_iter()
+        .filter(|person| !sleeping(observation, *person))
+        .collect();
+    let invitee = *pick(&invitable, draw, INVITEE_DRAW)?;
+    let kind = KINDS[usize::try_from(draw.below(KINDS.len() as u64, KIND_DRAW)).ok()?];
+    let kind = ActivityKind::new(kind).ok()?;
+    Some(request(observation.observer(), &Invite::new(kind)).with_target(invitee))
+}
+
+/// Joining what somebody here is doing, through the server's offer: what the band would do if hit.
+pub(crate) fn join(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
+    let joinable = people_offering::<JoinGroupActivity>(observation);
+    let member = *pick(&joinable, draw, JOINED_DRAW)?;
+    Some(request(observation.observer(), &JoinGroupActivity {}).with_target(member))
 }
 
 fn pick<'a>(choices: &'a [EntityId], draw: &Draw, n: u64) -> Option<&'a EntityId> {

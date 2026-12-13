@@ -16,7 +16,15 @@ Continuation aid only. The authority is the PR design; this file never overrides
 | CC-d seams | `addressed` → bool today; hosts turn it into a reply instant in **one** function; the resume look-back is **one** named function (coordinator, 2026-12-13, CC-d red team R4) |
 | Stop conditions | §13 RP-b1 column: any invariant change; a rule reading the time scale; the server learning conversation vocabulary; invariance failing with reply consults on; a conflict needing RP-a's or #807's frozen designs to change |
 
-## Current checkpoint
+## Current checkpoint (latest first)
+
+- 2026-12-13 late: b1 `3e4f2fa40`, b2 `b4fb3c920`, b3 `b03643418` committed. b4 is written, compiles clean, and is
+  partly validated: server lib 97, cli bin 20, `reply_consults` (4 cuts including a shared instant) and `scheduled`
+  all PASS. **STOPPED** on §13's invariance stop condition (`cadence_invariance` FAILS: 86 vs 57 conversations). This
+  is sequential initiative masking, not a bug. Options A, B and C went to the coordinator (design §14.2 STOP block).
+  Waiting for a ruling; b5 is held.
+
+## Earlier checkpoint
 
 - b1 written (decision crate, ARC-392, amendment notes), test run queued behind busy `cast-slots` (both slots held
   by other lanes for most of the session).
