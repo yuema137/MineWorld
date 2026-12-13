@@ -1,8 +1,10 @@
-"""The drawn arms against the asset's, frame by frame (PR S26-ac AC-2 and AC-5; PIPELINE.md §15.5).
+"""The drawn arms against the asset's, frame by frame (PR S26-ac AC-2 and AC-5; PR S26-ad per clip and at the
+transitions; PIPELINE.md §15.5).
 
-Two ground probe runs of one body, the same protocol (two continuous Stand loops, the second dumped), one with
-its arm table applied (`--arm-clearance on`) and one without (`off`). The dumps carry every bone's origin on
-every Stand frame, so per frame and arm:
+Two ground probe runs of one body, the same protocol (two continuous Stand loops, the second dumped; one walk
+and one jog cycle; the cross-fade and the switch), one with its arm table applied (`--arm-clearance on`) and
+one without (`off`). The dumps carry every bone's origin on every frame, so per clip (`compare`), frame and
+arm:
 
 - **the turn the table added**: the angle between the upper arm (shoulder to elbow) as drawn and as the asset
   has it;
@@ -66,13 +68,15 @@ def compare(
     positions_s: Sequence[float],
     max_deg_per_s: float,
     fps: float = 30.0,
+    tag: str = "stand",
 ) -> list[ArmReport]:
-    """AC-2 and AC-5 for every baked arm of one body (module docstring). `positions_s` are the Stand clip
-    positions of the dumped Stand frames (the drawn run's `stand_clip.positions_s`)."""
-    on = drawn.clip("stand")
-    off = asset.clip("stand")
+    """AC-2 and AC-5 for every baked arm of one body on one clip (module docstring): `tag` names the dumped
+    clip ("stand", "walk", "jog"), `table` is that clip's block and `positions_s` the clip positions of its
+    dumped frames (the drawn run's `stand_clip`, `walk_clip` or `jog_clip`)."""
+    on = drawn.clip(tag)
+    off = asset.clip(tag)
     if len(on) != len(off) or len(on) != len(positions_s):
-        raise ValueError(f"{len(on)} drawn, {len(off)} asset Stand frames, {len(positions_s)} positions")
+        raise ValueError(f"{len(on)} drawn, {len(off)} asset {tag} frames, {len(positions_s)} positions")
     n = int(cast(int, table["frames"]))
     arms = cast(Mapping[str, Mapping[str, list[float]]], table["arms"])
     out: list[ArmReport] = []

@@ -346,9 +346,11 @@ def run(
     if not judge:
         return report
     tol = tolerances or Tolerances.load(repo_root / TOLERANCES)
+    grips = {b.id: b.grip for b in chosen if b.grip}
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"
         measure(row, dump, tol)
+        judge_transitions(row, tol, grips.get(str(row["id"]), ""))
         measure_neck(repo_root, row, dump)
         if not keep_dumps:
             dump.unlink(missing_ok=True)
@@ -545,3 +547,21 @@ def gates_block(row: Mapping[str, object], godot: str) -> dict[str, object]:
         f"tools/character_pipeline/cast.py ground (stand_gates.gd on every Stand frame, Godot {godot})"
     )
     return block
+
+
+def judge_transitions(row: dict[str, object], tolerances: Tolerances, grip: str = "") -> None:
+    """The transition rule (PR S26-ad §2.5, `arm_record.transition_failures`) on one judged row, in place: the
+    Stand <-> Walk cross-fade (without the strap grip's arm) and the Walk <-> Jog switch, every frame at its
+    region's G-9w bound. A failure fails the body. Raw, like every gate `cast.py ground` runs: findings are
+    CC-10's."""
+    from mwcast import arm_record
+
+    arms = row.get("arms")
+    if not isinstance(arms, dict):
+        return
+    failed = arm_record.transition_failures(
+        cast(dict[str, object], arms), tolerances.bound, [grip] if grip else []
+    )
+    if failed:
+        row["reasons"] = [*cast(list[str], row.get("reasons", [])), *failed]
+        row["pass"] = False

@@ -378,10 +378,12 @@ def ground_failures(
     return failures
 
 
-# CC-10 (PR S36-CC10): the clips whose G-9w arm readings are judged, and those recorded only (operator question
-# Q-S36P2-2: the walking arm pose is being replaced). Which clips are judged is policy, not a second rule.
-ARMS_JUDGED = ("rest", "stand")
-ARMS_RECORDED = ("walk", "jog")
+# CC-10 (PR S36-CC10): the clips whose G-9w arm readings are judged, and those recorded only. Walk and jog are
+# judged since PR S26-ad (#794), which lifted Q-S36P2-2's "recorded" for arms; nothing is recorded only. Which clips
+# are judged is policy, not a second rule. The transitions (the cross-fade and the switch) are judged per arm by
+# the transition rule (`mwcast.arm_record.transition_failures`).
+ARMS_JUDGED = ("rest", "stand", "walk", "jog")
+ARMS_RECORDED: tuple[str, ...] = ()
 
 
 def arm_failures(
@@ -393,12 +395,12 @@ def arm_failures(
     """CC-10: G-9w's arm readings (`ground.arms`, PIPELINE.md §15.1), measured under the current tolerance file,
     are within the bound of their recorded key in every judged clip (rest, stand): per clip, the worst limb and
     the worst hand reading (each arm vertex inside the body core by winding number and pseudonormal sign, its
-    depth against its closest face's region key). The walk and jog readings must be present and are not judged.
+    depth against its closest face's region key).
     `findings` (`arms.<clip>.<kind>_mm` -> recorded mm) excuses a reading up to its recorded value + 0.1 mm; a
     finding whose reading now passes is stale and fails. Recomputed from the numbers, never the block's verdict.
-    AC-11 (PR S26-ac, `mwcast.arm_record.blend_failures`) is re-judged on the recorded cross-fade (`arms.blend`
-    against the drawn ends and `arms_asset`), per arm, without the arms in `skip` (a reference body's strap
-    grip); its findings are `arms.blend.<Side>.<kind>_mm`."""
+    The transition rule (PR S26-ad §2.5, `mwcast.arm_record.transition_failures`) is re-judged on the recorded
+    cross-fade and switch (`arms.blend`, `arms.switch`), per arm at its region key's bound, without the arms in
+    `skip` on the cross-fade (a reference body's strap grip); its findings are `arms.<transition>.<Side>.<kind>_mm`."""
     if not isinstance(ground, dict):
         return ["no ground measurement (run `tools/character_pipeline/cast.py ground --write`)"]
     b = bounds or Bounds.load()
@@ -443,16 +445,14 @@ def arm_failures(
             if recorded is not None and value <= recorded + FINDING_SLACK_MM:
                 continue
             failures.append(f"ground.{path}: {value} mm inside the body (the {key} bound of {bound:g} mm)")
-    blend_known = {k: known.pop(k) for k in [k for k in known if k.startswith("arms.blend.")]}
-    asset = g.get("arms_asset")
+    moving = {k: known.pop(k) for k in [k for k in known if k.split(".")[1] in TRANSITIONS]}
+
+    def bound_of(key: str) -> float:
+        return b[key]
+
     failures += [
         f"ground.{f}" if f.startswith("arms.") else f
-        for f in blend_failures(
-            cast(dict[str, object], arms),
-            cast(dict[str, object], asset) if isinstance(asset, dict) else None,
-            skip,
-            blend_known,
-        )
+        for f in transition_failures(cast(dict[str, object], arms), bound_of, skip, moving)
     ]
     for path in sorted(known):
         failures.append(f"ground.{path}: a finding names a reading the block does not have")
@@ -543,7 +543,7 @@ from mwcast.sit_gates import GIRDLE as SIT_GIRDLE  # noqa: E402
 from mwcast.sit_gates import PLACED as SIT_PLACED  # noqa: E402
 from mwcast.sit_gates import CLAV_ZERO as SIT_CLAV_ZERO  # noqa: E402
 from mwcast.sit_gates import is_cut, set_for  # noqa: E402
-from mwcast.arm_record import blend_failures  # noqa: E402
+from mwcast.arm_record import TRANSITIONS, transition_failures  # noqa: E402
 
 # G-13's bound: `seat_contact` of the client's ranges file (SIT_RANGES), the one source (PR S34-f §15 session 14,
 # R2 option (b)); `sit_ranges_failures` refuses the file without it.
@@ -926,6 +926,14 @@ def self_test() -> int:
                 "keys": {"limb": "self.limb_in_trunk", "hand": "self.arm_in_thigh"},
             }
             for clip in ("rest", "stand", "walk", "jog")
+        }
+        | {
+            clip: {
+                "limb_mm": 0.0,
+                "hand_mm": 0.0,
+                "sides": {s: {"limb_mm": 0.0, "hand_mm": 0.0} for s in ("Left", "Right")},
+            }
+            for clip in ("blend", "switch")
         },
         "tolerances_sha256": bounds.sha256,
         "pass": True,
@@ -968,8 +976,8 @@ def self_test() -> int:
             "self-test: a finding should excuse 12 mm, not 11, and go stale once the reading passes"
         )
         return 1
-    # CC-10: the passing block passes; a standing hand 7 mm over its bound fails naming its key, the same depth in
-    # the walk passes (recorded only), a missing walk reading and a block under other bounds fail; a finding
+    # CC-10: the passing block passes; a standing hand 7 mm over its bound fails naming its key, and so does the same
+    # depth in the walk (judged since PR S26-ad); a missing jog reading and a block under other bounds fail; a finding
     # excuses its reading up to + 0.1 mm, not 0.2 mm over it, and goes stale once the reading passes.
     if arm_failures(ground, bounds):
         print(f"self-test: a passing arms block should pass: {arm_failures(ground, bounds)}")
@@ -985,7 +993,7 @@ def self_test() -> int:
     deep = bounds["self.arm_in_thigh"] + 7.0
     if (
         not any(f.startswith(over) for f in arm_failures(standing, bounds))
-        or arm_failures(walking, bounds)
+        or not any(f.startswith("ground.arms.walk.hand_mm:") for f in arm_failures(walking, bounds))
         or not any("arms.jog.limb_mm: no measurement" in f for f in arm_failures(unrecorded, bounds))
         or not any("measured under other bounds" in f for f in arm_failures(stale, bounds))
         or arm_failures(standing, bounds, {finding: deep})
@@ -993,31 +1001,37 @@ def self_test() -> int:
         or not any("stale finding" in f for f in arm_failures(ground, bounds, {finding: deep}))
         or ground_failures(standing, bounds, {finding: deep})
     ):
-        print("self-test: CC-10 should judge rest and stand, record walk and jog, and honour findings exactly")
+        print("self-test: CC-10 should judge rest, stand, walk and jog, and honour findings exactly")
         return 1
-    # CC-10 / AC-11 (PR S26-ac): a cross-fade 0.2 mm deeper than the worse end and the asset-only fade fails; its
-    # finding at the exact value excuses it, a 0.2 mm growth past the finding fails, the strap arm is skipped, and
-    # a finding on a fade that passes is stale.
+    # CC-10 / the transition rule (PR S26-ad §2.5): a 40 mm cross-fade between clear ends fails at the 5 mm bound
+    # (S26-ac's asset-only term would have passed it); its finding at the exact value excuses it, a 0.2 mm growth
+    # past the finding fails, the strap arm is skipped on the cross-fade but not on the switch, a lagging 6 mm switch
+    # frame fails, a missing switch block fails, and a finding on a transition that passes is stale.
     def sides(right: float) -> dict[str, object]:
-        return {"sides": {"Right": {"limb_mm": right, "hand_mm": 0.0}}}
+        return {"sides": {"Left": {"limb_mm": 0.0, "hand_mm": 0.0}, "Right": {"limb_mm": right, "hand_mm": 0.0}}}
 
     fading = json.loads(json.dumps(ground))
-    fading["arms"].update({"stand": {**fading["arms"]["stand"], **sides(0.0)}, "blend": sides(42.0)})
-    fading["arms"]["walk"] = {**fading["arms"]["walk"], **sides(41.8)}
+    fading["arms"]["blend"] = sides(40.0)
     fading["arms_asset"] = {"blend": sides(41.8)}
     grown = json.loads(json.dumps(fading))
-    grown["arms"]["blend"] = sides(42.2)
+    grown["arms"]["blend"] = sides(40.2)
     clear = json.loads(json.dumps(fading))
-    clear["arms"]["blend"] = sides(41.8)
-    blend_finding = {"arms.blend.Right.limb_mm": 42.0}
+    clear["arms"]["blend"] = sides(4.9)
+    lagging = json.loads(json.dumps(ground))
+    lagging["arms"]["switch"] = sides(6.0)
+    unswitched = json.loads(json.dumps(ground))
+    del unswitched["arms"]["switch"]
+    blend_finding = {"arms.blend.Right.limb_mm": 40.0}
     if (
-        not any(f.startswith("AC-11 blend Right limb_mm") for f in arm_failures(fading, bounds))
+        not any(f.startswith("transition blend Right limb_mm: 40.0 mm") for f in arm_failures(fading, bounds))
         or arm_failures(fading, bounds, blend_finding)
         or not arm_failures(grown, bounds, blend_finding)
         or arm_failures(fading, bounds, None, ("Right",))
         or not any("stale finding" in f for f in arm_failures(clear, bounds, blend_finding))
+        or not any(f.startswith("transition switch Right limb_mm") for f in arm_failures(lagging, bounds, None, ("Right",)))
+        or not any("arms.switch: no measurement" in f for f in arm_failures(unswitched, bounds))
     ):
-        print("self-test: CC-10 should judge AC-11 per arm and honour its findings exactly")
+        print("self-test: CC-10 should judge the transitions per arm at 5 mm and honour their findings exactly")
         return 1
     # CC-11: a passing stand block passes; a supinated forearm, one pronated past the relaxed band and one twisted
     # past AAOS's range each fail by name; palm and reach are recorded only (a 150 deg palm passes), but a missing
@@ -1220,7 +1234,7 @@ def self_test() -> int:
     if neck_problems:
         print("self-test: CC-13: " + "; ".join(neck_problems))
         return 1
-    print(f"self-test: {len(cases) + 68} cases, all as expected")
+    print(f"self-test: {len(cases) + 70} cases, all as expected")
     return 0
 
 

@@ -480,3 +480,60 @@ each built by `Human.build_character` exactly as the client builds them, with `A
     a garment-mesh artefact of the asset.
 - [x] Logic review: none planned (evidence only, §8.1).
 - **C4 waits for the operator's look ruling** (§4, §8.3 stop 4), relayed by the coordinator.
+
+### The look ruling and the bounded deviations (operator, 2026-12-12)
+
+- **Look gate closed.** The operator accepted the look of Wes's walking and jogging arms (C3a stills) and ruled to
+  do all 22 bodies: "接受，做全部 22 人" (2026-12-12, relayed by the coordinator). §8.3 stop 4 does not apply; C4
+  proceeds.
+- **Bounded deviations, accepted by the coordinator on the same relay:**
+  1. AC-5(a) is checked on every transition frame (the drawn arm is the asset's turned by the summed row, within
+     0.5°), a strengthening of the literal zero-row check, which would be vacuous on the Stand ↔ Walk ramp (no Stand
+     or Walk row is 0). The bound is unchanged (C3).
+  2. One-line renames outside §8's file list: `clients/3d-spike/tools/fps_invariance.gd`,
+     `clients/3d-spike/scripts/checks/stand_animates_check.gd` (C3); the handoff file (C1).
+  3. `Human.clip_position` / `clip_weights` landed in C1 instead of C3 (the probe needed them first).
+- Grace's `arms.blend.Right.limb_mm` finding (42.0 mm) is removed in C4 once stale.
+
+### C4 — G-9w judges walk and jog; the transition rule; re-bake and re-record all 22
+
+Split for review into C4a (the gate code) and C4b (the 21 re-baked tables, the re-recorded ground blocks and the
+findings).
+
+**C4a — the gate code.**
+- [x] Implementation:
+  - `mwcast/gait.py`: `JUDGED_G9W` = rest, stand, walk, jog; `CLIPS_G9W` gains `switch`; each clip block's `sides`
+    now carries each arm's deepest limb and hand readings **with their bound keys** (`limb_key`, `hand_key`), which
+    the transition rule judges against.
+  - `mwcast/arm_record.py`: `transition_failures` replaces `blend_failures` (§2.5, R1): every cross-fade and switch
+    frame, per arm, at its region key's G-9w bound (5 mm), the strap grip's arm skipped on the cross-fade only; the
+    0.1 mm precision guard, the finding slack (+ 0.1 mm) and the stale step (0.1 mm) are kept from S26-ac C2-1; a
+    missing transition block fails. S26-ac's asset-only form is removed: it applied only to a transition with an
+    uncorrected end, and none is sampled (#608's stand-up end is S26-ac's recorded limitation). `switch_window_failures`
+    (R2): the switch dump's window must cover the limiter's settle time from 0 to the table's largest θ.
+    `drawn_failures`: AC-2 and AC-5 per clip (Stand, walk, jog: `arm_drawn.compare(..., tag=)`), AC-5(a) over the
+    transitions, the switch window; recorded as `arms_drawn` per clip.
+  - `mwcast/ground.py`: `judge_transitions` runs the rule on every judged row inside `ground.run` (so it also runs
+    with `--no-asset-reading`).
+  - `mwcast/arm_drawn.py`: `compare` takes the clip's dump tag.
+  - `scripts/check_cast.py` CC-10: `ARMS_JUDGED` = rest, stand, walk, jog; nothing recorded-only; the transition rule
+    on the committed blocks with its findings (`arms.<blend|switch>.<Side>.<kind>_mm`). Self-test 86 cases (a 40 mm
+    fade between clear ends fails; its finding excuses it; a 0.2 mm growth fails; the strap arm skipped on the
+    fade; a stale finding; a lagging 6 mm switch frame fails even with the strap arm skipped; a missing switch
+    fails; a walking hand 7 mm deep fails).
+  - PIPELINE.md §15.1 (G-9w judges walk and jog; the block's `sides`; CC-10) and §15.5 (the gate).
+- [x] Deterministic validation:
+  - Pipeline suite 310 passed (`tests/test_ground.py`: the transition rule at the G-9w bound, its findings and
+    stale step, the raw-reading refusal, the switch window; `tests/test_gait.py`: a walking hand 8 mm and a walking
+    forearm 6 mm now fail G-9w); ruff, format, pyright clean; `check_cast.py --self-test` 86 cases.
+  - Dry run of the new record path on the kept C3 dumps (`_evidence/s26ad/tools/c4_dry.py`): Wes and Grace,
+    `drawn_failures` none (stand, walk, jog, transitions); the transition rule PASS on G-9w blocks recomputed with
+    the new keys (Wes's fade 3.1 mm under `self.limb_in_trunk`).
+- [x] Logic review (planted mutants, all caught):
+  - the transition bound restored to the asset-only term (`allowed = max(bound, 41.8 + 0.1)`): `test_ground.py` 2
+    failed (the 40 mm mid-ramp fixture passes under it) and the CC-10 self-test fails;
+  - the switch dump cut at the switch frame accepted (window check disabled): `test_ground.py` fails (the
+    1-frame window fixture);
+  - the switch not judged (`TRANSITIONS = ("blend",)`): `test_ground.py` and the CC-10 self-test (the lagging 6 mm
+    switch frame) fail;
+  - `ARMS_JUDGED` without `walk`: the CC-10 self-test fails.

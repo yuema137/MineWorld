@@ -11,6 +11,7 @@ import pytest
 from conftest import REPO_ROOT
 
 from mwcast import arm_record, ground
+from mwcast.tolerances import Tolerances
 
 
 def _row(body: str, walk_min: float) -> dict[str, object]:
@@ -378,56 +379,82 @@ def test_the_gate_refuses_a_body_drawn_without_its_arm_table(
     assert off["arm_clearance"] == "off"
 
 
-def _arms(stand: float, walk: float, blend: float, grip_blend: float = 0.0) -> dict[str, object]:
-    """An arms block with per-arm readings: the right arm's limb as given, the left (a strap grip) at
-    `grip_blend` in the fade."""
+def _arms(blend: float, switch: float = 0.0, grip_blend: float = 0.0, key: str = "") -> dict[str, object]:
+    """An arms block with per-arm transition readings: the right arm's limb as given (its bound key `key`, or
+    none), the left (a strap grip) at `grip_blend` in the cross-fade."""
 
     def clip(right: float, left: float = 0.0) -> dict[str, object]:
         return {
-            "sides": {"Left": {"limb_mm": left, "hand_mm": 0.0}, "Right": {"limb_mm": right, "hand_mm": 0.0}}
+            "sides": {
+                "Left": {"limb_mm": left, "hand_mm": 0.0},
+                "Right": {"limb_mm": right, "hand_mm": 0.0, "limb_key": key},
+            }
         }
 
-    return {"stand": clip(stand), "walk": clip(walk), "blend": clip(blend, grip_blend)}
+    return {"stand": clip(0.0), "walk": clip(0.0), "blend": clip(blend, grip_blend), "switch": clip(switch)}
 
 
-def test_the_cross_fade_may_not_be_deeper_than_its_ends_or_the_uncorrected_fade() -> None:
-    # AC-11 as revised by the operator 2026-12-09: drawn Stand 0, walk 0, the asset-only fade 12 mm: a drawn
-    # fade of 10.7 mm passes (the correction made it shallower); 12.2 mm fails (worse than the uncorrected
-    # fade)
-    asset = _arms(80.0, 0.0, 12.0)
-    assert arm_record.blend_failures(_arms(0.0, 0.0, 10.7), asset) == []
-    found = arm_record.blend_failures(_arms(0.0, 0.0, 12.2), asset)
-    assert len(found) == 1 and "AC-11 blend Right limb_mm: 12.2 mm" in found[0] and "(12.0 mm)" in found[0]
-    # the worse drawn end also bounds it: a 24.7 mm walk allows a 24.8 mm fade
-    assert arm_record.blend_failures(_arms(3.9, 24.7, 24.8), _arms(80.0, 24.7, 0.0)) == []
-    # the strap-grip arm is excluded, as from AC-1; without the asset-only reading, nothing is judged
-    assert arm_record.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset, ["Left"]) == []
-    assert arm_record.blend_failures(_arms(0.0, 0.0, 0.0, grip_blend=41.9), asset)
-    assert arm_record.blend_failures(_arms(0.0, 0.0, 30.0), None) == []
-    # compared at the readings' 0.1 mm: 0.8 over a 0.7 end is exactly the slack
-    # (0.7 + 0.1 is 0.7999... as a float)
-    assert arm_record.blend_failures(_arms(0.0, 0.7, 0.8), _arms(0.0, 0.0, 0.0)) == []
-    assert arm_record.blend_failures(_arms(0.0, 0.7, 0.9), _arms(0.0, 0.0, 0.0))
+def _bound(key: str) -> float:
+    return Tolerances.load().bound(key)
 
 
-def test_a_cross_fade_finding_at_a_rounding_edge_is_neither_stale_nor_widened() -> None:
-    # Grace's right arm (PR S26-ac C2-1): raw 41.950 mm records as 41.9 or 42.0 from run to run; the finding
-    # at 42.0 excuses both, is not stale one step below, is stale two steps below, and 42.2 still fails
-    finding = {"arms.blend.Right.limb_mm": 42.0}
-    asset = _arms(0.0, 0.0, 41.8)
-    assert arm_record.blend_failures(_arms(0.0, 41.8, 42.0), asset, (), finding) == []
-    assert arm_record.blend_failures(_arms(0.0, 41.8, 41.9), asset, (), finding) == []
-    assert any("stale" in f for f in arm_record.blend_failures(_arms(0.0, 41.8, 41.8), asset, (), finding))
-    assert arm_record.blend_failures(_arms(0.0, 41.8, 42.2), asset, (), finding)
+def test_a_transition_between_clear_ends_is_judged_at_the_g9w_bound() -> None:
+    # PR S26-ad §2.5 (R1): both ends baked, so every cross-fade and switch frame is held to its region key's
+    # 5 mm; a 40 mm fade between clear ends fails, though S26-ac's asset-only term (41.8 mm) would have passed
+    # it
+    assert arm_record.transition_failures(_arms(5.0), _bound) == []
+    found = arm_record.transition_failures(_arms(40.0), _bound)
+    assert found == [
+        "transition blend Right limb_mm: 40.0 mm inside the body (the self.limb_in_trunk bound of 5 mm)"
+    ]
+    # the bound is the reading's own region key
+    assert arm_record.transition_failures(_arms(5.1, key="self.arm_in_thigh"), _bound) == [
+        "transition blend Right limb_mm: 5.1 mm inside the body (the self.arm_in_thigh bound of 5 mm)"
+    ]
+    # a lagging switch frame fails too
+    assert arm_record.transition_failures(_arms(0.0, switch=6.0), _bound)
+    # the strap-grip arm is excluded on the cross-fade (its grip fades there), not on the switch
+    assert arm_record.transition_failures(_arms(0.0, grip_blend=41.9), _bound, ["Left"]) == []
+    assert arm_record.transition_failures(_arms(0.0, grip_blend=41.9), _bound)
+    # a block without the switch is not judged as passing
+    no_switch = {k: v for k, v in _arms(0.0).items() if k != "switch"}
+    assert arm_record.transition_failures(no_switch, _bound) == [
+        "arms.switch: no measurement (re-run cast.py ground)"
+    ]
 
 
-def test_a_raw_reading_is_refused_by_ac11() -> None:
-    # AC-11 rounds each difference to the recorded 0.1 mm, which is only sound on recorded inputs: a raw depth
-    # (41.950 mm) or a raw finding is refused loudly, not compared
-    asset = _arms(0.0, 0.0, 41.8)
-    with pytest.raises(arm_record.PrecisionError, match="the cross-fade"):
-        arm_record.blend_failures(_arms(0.0, 41.8, 41.95), asset)
-    with pytest.raises(arm_record.PrecisionError, match="the walk end"):
-        arm_record.blend_failures(_arms(0.0, 41.787, 41.9), asset)
+def test_a_transition_finding_excuses_only_its_value_and_goes_stale_once_clear() -> None:
+    # Grace's S26-ac finding (42.0 mm) once her fade reads 0.0 mm: stale; a finding excuses its value + 0.1 mm
+    # only
+    assert any(
+        "stale finding" in f
+        for f in arm_record.transition_failures(_arms(0.0), _bound, (), {"arms.blend.Right.limb_mm": 42.0})
+    )
+    finding = {"arms.blend.Right.limb_mm": 40.0}
+    assert arm_record.transition_failures(_arms(40.1), _bound, (), finding) == []
+    assert arm_record.transition_failures(_arms(40.2), _bound, (), finding)
+    # passing one recorded step under its finding is not stale (the rounding edge); two steps under is
+    edge = {"arms.blend.Right.limb_mm": 5.1}
+    assert arm_record.transition_failures(_arms(5.0), _bound, (), edge) == []
+    assert any("stale" in f for f in arm_record.transition_failures(_arms(4.9), _bound, (), edge))
+    # compared at the recorded 0.1 mm: 5.0 is the bound exactly
+    assert arm_record.transition_failures(_arms(5.0, key="self.hand_in_trunk"), _bound) == []
+
+
+def test_a_raw_reading_is_refused_by_the_transition_rule() -> None:
+    with pytest.raises(arm_record.PrecisionError, match="the reading"):
+        arm_record.transition_failures(_arms(4.95), _bound)
     with pytest.raises(arm_record.PrecisionError, match="the finding"):
-        arm_record.blend_failures(_arms(0.0, 41.8, 42.0), asset, (), {"arms.blend.Right.limb_mm": 42.04})
+        arm_record.transition_failures(_arms(40.0), _bound, (), {"arms.blend.Right.limb_mm": 40.04})
+
+
+def test_the_switch_dump_must_cover_the_rate_limiters_settle_time() -> None:
+    # the largest theta any clip asks for, 26 deg, at 720 deg/s: 2 frames of lag, so at least 3 frames per
+    # step
+    table = {"clips": {"Stand": {"arms": {"Right": {"theta_deg": [26.0, 25.0], "shift_m": [0.0, 0.0]}}}}}
+    assert arm_record.switch_window_failures({"window": 15}, table, 720.0) == []
+    assert arm_record.switch_window_failures({"window": 3}, table, 720.0) == []
+    # a dump cut at the switch frame leaves the lagging frames unjudged
+    found = arm_record.switch_window_failures({"window": 1}, table, 720.0)
+    assert len(found) == 1 and "under the 3 the rate limiter needs" in found[0]
+    assert arm_record.switch_window_failures(None, table, 720.0)
