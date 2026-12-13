@@ -62,7 +62,7 @@
     "source_file": "dev-raman.gltf",
     "source_sha256": "dcd2b4c39508cc446bda0692782124a8c8c407e3fa6a88fe0b19e23b95e5d5de",
     "source_bin_sha256": "b4fb0f259accef66bac2cb85c0e7a496bcbd34d257d83dffb4c8acdf3ae9f1ae",
-    "pose_sha256": "60196801ead6fb76840a831e91c3487d0f86ff109c4392b9c65b3133ea51d056",
+    "pose_sha256": "18b63e1ef23024b54c1141114aaa86e33f52a56a0ee5a8890f29e6bdfc9577ce",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "4126872815a66921177560bbef166f808e5affd4b397c76dc9f0dea87951b00e"
   },
   "license": {
     "redistribution_allowed": true,

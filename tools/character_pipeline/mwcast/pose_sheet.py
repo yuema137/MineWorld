@@ -179,6 +179,7 @@ def stage_project(repo_root: Path, subject: Path, project: Path) -> Subject:
         imp.write_text(clean_import(imp.read_text()))
     shutil.copy2(repo_root / "tools/character_pipeline/godot/pose_sheet.gd", project / "pose_sheet.gd")
     shutil.copy2(repo_root / "tools/character_pipeline/godot/stand_gates.gd", project / "stand_gates.gd")
+    shutil.copy2(repo_root / "tools/character_pipeline/godot/probe_gait.gd", project / "probe_gait.gd")
     (project / "project.godot").write_text(PROJECT_GODOT)
 
     document = _gltf_document(subject)

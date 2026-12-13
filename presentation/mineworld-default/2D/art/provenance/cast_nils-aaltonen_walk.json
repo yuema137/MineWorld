@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.504,
     "cell": [
-      82,
+      83,
       129
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "nils-aaltonen.gltf",
     "source_sha256": "3868269ad11b8463d81f47ef110a1b7c40955d9c9dd91647808da0e16f99b266",
     "source_bin_sha256": "5bf9eff877cc73d3889877c5d473db4d7a6f799ef13936f7b5e6e76488c7f6a7",
-    "pose_sha256": "725139337b4c58944687f149ce1825bab73655e2f3e6c731f3824e2fdbb4dcfd",
+    "pose_sha256": "79701799885f3e8cc0e12c258624d390dfb974d1f5ee34c643044dbb2ef5086e",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "1c62526e26a23a8845833d5495832b37055c1ded538624544d5f709486a808a1"
   },
   "license": {
     "redistribution_allowed": true,

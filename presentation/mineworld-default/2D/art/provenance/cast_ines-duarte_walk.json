@@ -62,7 +62,7 @@
     "source_file": "ines-duarte.gltf",
     "source_sha256": "2d7f92a3254a8d200a99de6845d20d4c3b7e278a7fe6e9028a3d9c8a4c6528b0",
     "source_bin_sha256": "8400b3974f1012c873927cc0b67bb8064f2f20f2fb104d624780c04a5bbbd8a1",
-    "pose_sha256": "08f85ea5b9c72c9a21e139d1bc24ea5e65e4082d58ef4c8b308b8b04584b0203",
+    "pose_sha256": "73242bc5a13d09519ca49cacef88af912264a622b5c6ce3a8f2687a6c4facbce",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "96a267379e6b35b3066123eb4170f6b03fd22b8c8d57837f76a68314ec2bbed3"
   },
   "license": {
     "redistribution_allowed": true,

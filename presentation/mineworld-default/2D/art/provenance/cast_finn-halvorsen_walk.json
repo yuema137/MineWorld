@@ -62,7 +62,7 @@
     "source_file": "finn-halvorsen.gltf",
     "source_sha256": "dc8bf647394a935c62597cfcc47adb05555fb0e100e1609844ed451af8e055b4",
     "source_bin_sha256": "e2d53bce560846d95e540a2f9f7f2b448797762d5557f5813756ed7254540acf",
-    "pose_sha256": "a6cfd828006f94cad51c7e1218e54bfb8bf0e07197cbf049f372cde60864e37b",
+    "pose_sha256": "1ac711ab408d5b4b9cc0ef5564e261660a30737d8eb2b25ec60140cf5da6bcc6",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "8f7fb552f7906c6d84af33ee2dc9b42f2617bf60d20efc2bdd15b922b6e5864d"
   },
   "license": {
     "redistribution_allowed": true,

@@ -121,11 +121,15 @@
         "sides": {
           "Left": {
             "limb_mm": 0.0,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           },
           "Right": {
             "limb_mm": 0.0,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           }
         },
         "frames": 1,
@@ -145,86 +149,130 @@
         "sides": {
           "Left": {
             "limb_mm": 0.0,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           },
           "Right": {
             "limb_mm": 0.0,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           }
         },
         "frames": 132,
         "judged": true
       },
       "walk": {
-        "limb_mm": 21.9,
+        "limb_mm": 0.0,
         "hand_mm": 0.0,
         "keys": {
-          "limb": "self.arm_in_thigh",
+          "limb": "self.limb_in_trunk",
           "hand": "self.hand_in_trunk"
         },
         "at": {
-          "limb": "walk:12 Right sleeve",
-          "hand": ""
-        },
-        "sides": {
-          "Left": {
-            "limb_mm": 16.6,
-            "hand_mm": 0.0
-          },
-          "Right": {
-            "limb_mm": 21.9,
-            "hand_mm": 0.0
-          }
-        },
-        "frames": 40,
-        "judged": false
-      },
-      "jog": {
-        "limb_mm": 18.8,
-        "hand_mm": 0.0,
-        "keys": {
-          "limb": "self.arm_in_thigh",
-          "hand": "self.hand_in_trunk"
-        },
-        "at": {
-          "limb": "jog:11 Right upper_arm",
+          "limb": "",
           "hand": ""
         },
         "sides": {
           "Left": {
             "limb_mm": 0.0,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           },
           "Right": {
-            "limb_mm": 18.8,
-            "hand_mm": 0.0
+            "limb_mm": 0.0,
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           }
         },
-        "frames": 28,
-        "judged": false
+        "frames": 40,
+        "judged": true
       },
-      "blend": {
-        "limb_mm": 19.0,
-        "hand_mm": 5.5,
+      "jog": {
+        "limb_mm": 0.0,
+        "hand_mm": 0.0,
         "keys": {
-          "limb": "self.arm_in_thigh",
-          "hand": "self.arm_in_thigh"
+          "limb": "self.limb_in_trunk",
+          "hand": "self.hand_in_trunk"
         },
         "at": {
-          "limb": "blend:53 Right sleeve",
-          "hand": "blend:72 Right hand"
+          "limb": "",
+          "hand": ""
         },
         "sides": {
           "Left": {
-            "limb_mm": 15.8,
-            "hand_mm": 0.0
+            "limb_mm": 0.0,
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           },
           "Right": {
-            "limb_mm": 19.0,
-            "hand_mm": 5.5
+            "limb_mm": 0.0,
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
+          }
+        },
+        "frames": 28,
+        "judged": true
+      },
+      "blend": {
+        "limb_mm": 1.9,
+        "hand_mm": 0.0,
+        "keys": {
+          "limb": "self.arm_in_thigh",
+          "hand": "self.hand_in_trunk"
+        },
+        "at": {
+          "limb": "blend:70 Right sleeve",
+          "hand": ""
+        },
+        "sides": {
+          "Left": {
+            "limb_mm": 0.0,
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
+          },
+          "Right": {
+            "limb_mm": 1.9,
+            "hand_mm": 0.0,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": ""
           }
         },
         "frames": 90,
+        "judged": false
+      },
+      "switch": {
+        "limb_mm": 0.0,
+        "hand_mm": 0.0,
+        "keys": {
+          "limb": "self.limb_in_trunk",
+          "hand": "self.hand_in_trunk"
+        },
+        "at": {
+          "limb": "",
+          "hand": ""
+        },
+        "sides": {
+          "Left": {
+            "limb_mm": 0.0,
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
+          },
+          "Right": {
+            "limb_mm": 0.0,
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
+          }
+        },
+        "frames": 120,
         "judged": false
       }
     },
@@ -243,11 +291,15 @@
         "sides": {
           "Left": {
             "limb_mm": 0.0,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           },
           "Right": {
             "limb_mm": 0.0,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           }
         },
         "frames": 1,
@@ -267,11 +319,15 @@
         "sides": {
           "Left": {
             "limb_mm": 29.1,
-            "hand_mm": 26.0
+            "hand_mm": 26.0,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": "self.arm_in_thigh"
           },
           "Right": {
             "limb_mm": 24.9,
-            "hand_mm": 32.3
+            "hand_mm": 32.3,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": "self.arm_in_thigh"
           }
         },
         "frames": 132,
@@ -291,15 +347,19 @@
         "sides": {
           "Left": {
             "limb_mm": 16.6,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": ""
           },
           "Right": {
             "limb_mm": 21.9,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": ""
           }
         },
         "frames": 40,
-        "judged": false
+        "judged": true
       },
       "jog": {
         "limb_mm": 18.8,
@@ -315,15 +375,19 @@
         "sides": {
           "Left": {
             "limb_mm": 0.0,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "",
+            "hand_key": ""
           },
           "Right": {
             "limb_mm": 18.8,
-            "hand_mm": 0.0
+            "hand_mm": 0.0,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": ""
           }
         },
         "frames": 28,
-        "judged": false
+        "judged": true
       },
       "blend": {
         "limb_mm": 27.5,
@@ -339,14 +403,46 @@
         "sides": {
           "Left": {
             "limb_mm": 27.5,
-            "hand_mm": 24.5
+            "hand_mm": 24.5,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": "self.arm_in_thigh"
           },
           "Right": {
             "limb_mm": 24.7,
-            "hand_mm": 32.6
+            "hand_mm": 32.6,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": "self.arm_in_thigh"
           }
         },
         "frames": 90,
+        "judged": false
+      },
+      "switch": {
+        "limb_mm": 21.5,
+        "hand_mm": 0.0,
+        "keys": {
+          "limb": "self.arm_in_thigh",
+          "hand": "self.hand_in_trunk"
+        },
+        "at": {
+          "limb": "switch:18 Right sleeve",
+          "hand": ""
+        },
+        "sides": {
+          "Left": {
+            "limb_mm": 16.7,
+            "hand_mm": 0.0,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": ""
+          },
+          "Right": {
+            "limb_mm": 21.5,
+            "hand_mm": 0.0,
+            "limb_key": "self.arm_in_thigh",
+            "hand_key": ""
+          }
+        },
+        "frames": 120,
         "judged": false
       }
     },
