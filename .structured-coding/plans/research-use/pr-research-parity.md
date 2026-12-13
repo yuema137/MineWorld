@@ -1,9 +1,34 @@
 # PR RP: research parity — walking speed is a world rule, consult cadence only changes granularity
 
-## DRAFT — not frozen
+## DESIGN FROZEN (RP-a and RP-b1)
 
-**Lifecycle:** DRAFT, awaiting the operator's answers to §12 and a red-team review. Nothing here authorises
-implementation. Freezing needs an operator-approved `DESIGN FROZEN` header and the execution contract (§13).
+**Design revision:** r2 (head `cce55d1fe`), which addresses the red team's review `_reviews/828-20261212.md` (B1, B2,
+N1–N3).
+**Approved by / evidence:** the operator, 2026-12-13, relayed by the coordinator: "全部照建议并定稿" ("everything as
+recommended, and finalise"). Q-RP-2 … Q-RP-11 were answered as recommended. Q-RP-1 had already been ruled: real time
+by default, fast-forward optional.
+
+| Question | Ruling |
+| --- | --- |
+| Q-RP-1 | (B): playable worlds default to time scale 1 (real time); 6/12/24 stay available as a visible fast-forward. `worlds/market-town` and `worlds/social-cafe` `hosting.time_scale` 12 → 1, in RP-a a6 |
+| Q-RP-2 | (A): the client scales the player's key speed to `own speed × scale`, with the N2 report spacing; (C), a server world-time speed bound on `move`, is filed as a follow-up issue |
+| Q-RP-3 | (A): one world default of 1 340 mm/s plus an optional per-person `gait`; no seeded draw |
+| Q-RP-4 | (A): social initiative calibrated to ATUS 0.58 h, in RP-b2 after CC-d; RP-b1 reports it only |
+| Q-RP-5 | (A): non-social rates are today's 900 s values read as rates |
+| Q-RP-6 | (A): reply consults at an addressed line's instant + 1 s, in both hosts (ARC-341 amended for in-process seats) |
+| Q-RP-7 | (A): CC-d (per-line speaking time) is commissioned as its own design document |
+| Q-RP-8 | (A): RP-a → RP-b1 → CC-d → RP-b2 |
+| Q-RP-9 | (A): `--stride` becomes `--step`, used only by lockstep external seats, default 30 |
+| Q-RP-10 | (A): in-flight experiments-2 arms finish on their pinned binary; results are reported pre-RP and post-RP |
+| Q-RP-11 | (A): free MVP-0A checks 1–9 and 11 after each PR; Check 10 at the next milestone |
+
+**Frozen scope:** RP-a and RP-b1: §§1–4, §5.1–5.3, §5.4's RP-b1 paragraph, §§5.5–5.6, §§6–11 and §13. RP-b2 (§5.4's
+social calibration, §5.7) is not frozen. It is designed one step ahead and frozen separately once CC-d is frozen.
+**Implementation base:** `origin/main` once this docs PR (#828) has merged. Each PR records its exact base commit in
+its handoff.
+**Execution contract:** §13.
+**Lifecycle:** FROZEN for RP-a and RP-b1. Scope, invariants and acceptance are frozen. Progress, evidence and bounded
+discoveries stay writable.
 **Revision 2 (2026-12-12), after the red team** (`_reviews/828-20261212.md`: RP-a PASS-WITH-NITS, RP-b FAIL on B1 and B2):
 - **B1:** calibrating social λ to ATUS while a conversation lasts seconds would match the time share only through
   absurd counts. The calibration therefore leaves RP-b, and the work is split and ordered **RP-a → RP-b1 → CC-d →
@@ -501,7 +526,8 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 
 #### a6 — content, goldens, measurements
 
-- **Scope:** person-file comments about walking time (`worlds/*/people/*.yaml`); `hosting.time_scale` per Q-RP-1; the
+- **Scope:** person-file comments about walking time (`worlds/*/people/*.yaml`); `hosting.time_scale` 12 → 1 in `worlds/market-town/world.yaml` and `worlds/social-cafe/world.yaml` (Q-RP-1 B), with
+the launcher's fast-forward still offering 6/12/24, and the trial-a step that assumes 12×; the
   §4.10 re-recordings; measurements.
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
@@ -840,8 +866,9 @@ any run, and is not widened after.
 After each PR merges, free checks 1–9 and 11 are re-run on the merge commit. The "Example at" blocks are refreshed with
 the new values, and the audit line names the commit. The milestone handoff lists this.
 
-MVP-0B (town game) is affected by Q-RP-1. If Q-RP-1 (B) is chosen, the trial step "let it run for ten minutes: about
-two simulated hours at time scale 12" becomes ten simulated minutes, and the checklist says so.
+MVP-0B (town game) is affected by Q-RP-1 (B, ruled). The trial step "let it run for ten minutes: about two simulated
+hours at time scale 12" becomes "ten simulated minutes at the default time scale 1, or pass `--time-scale 12` to
+fast-forward", and a6 updates the checklist to say so.
 
 ---
 
@@ -885,7 +912,7 @@ two simulated hours at time scale 12" becomes ten simulated minutes, and the che
 
 ---
 
-## 12. Operator questions (each with a recommendation)
+## 12. Operator questions (each with a recommendation; all ruled 2026-12-13 as recommended, see the header)
 
 | Id | Question | Options | Recommendation |
 | --- | --- | --- | --- |
@@ -903,27 +930,38 @@ two simulated hours at time scale 12" becomes ten simulated minutes, and the che
 
 ---
 
-## 13. Execution contract (to fill at freeze)
+## 13. Execution contract (RP-a and RP-b1; filled at freeze, 2026-12-13)
 
-| Item | Value |
-| --- | --- |
-| Base | `origin/main` after this design's docs PR merges; each PR records its exact base |
-| Worktrees | one per PR under `/Users/yuema137/mineworld-worktrees/` (`impl-rp-a`, `impl-rp-b1`, later `impl-rp-b2`); never `/tmp` |
-| Scope frozen by this document | RP-a and RP-b1. RP-b2 is frozen separately after CC-d (§5.7) |
-| Owner | one implementer per PR; the red-team lead reviews the design and each PR |
-| Local validation | the per-commit commands above; no local full-workspace test with many agents (R-LOAD-1); CI on the exact head gates |
-| CI | impact-selected (`scripts/ci_impact.py`); RP-a reaches clients, so its client jobs run on macOS, Linux and Windows; no `milestone` label |
-| Spending | none. No paid model or generation call; lockstep validation uses recorded cassettes |
-| Stop conditions | a change to an invariant in §2; any rule that reads the time scale; a stalled-walk, `WAITS_MAX`-ended or wall-time regression beyond §4.11 a6 or §10; any interpenetration at a stride instant; (RP-b2) ATUS socialising outside ±25 % or implausible counts (reported, not tuned) |
-| Merge | by the primary under the 2026-11-27 grants once CI is green on the exact head, the red-team review has passed and a planted mutant has been caught; the save break is logged for the operator's milestone review |
+| Item | RP-a | RP-b1 |
+| --- | --- | --- |
+| Authorised scope | §4 (a1–a6), with Q-RP-1 (B)'s `time_scale` 12 → 1 in a6 | §5.1–5.3, §5.4's RP-b1 paragraph, §5.6 (b1–b5) |
+| Base | `origin/main` after #828 merges; exact base in the handoff | `origin/main` after RP-a merges |
+| Worktree / branch | `/Users/yuema137/mineworld-worktrees/impl-rp-a`, `impl/rp-a-walking-speed` | `/Users/yuema137/mineworld-worktrees/impl-rp-b1`, `impl/rp-b1-cadence` |
+| Session | a fresh implementation session per PR; one worktree per branch, held by one session | as RP-a |
+| Owner | one implementer subagent (Claude, Opus 5.5 preferred); the red-team lead reviews the PR | as RP-a |
+| Handoff | `.structured-coding/plans/research-use/handoff-rp-a.md` | `handoff-rp-b1.md` |
+| Commits | semantic, one per planned commit (a1 … a6), each with implementation, deterministic validation and LLM review tracked separately with evidence in §4.11 | b1 … b5 in §5.6 |
+| Local validation | the per-commit commands in §4.11 / §5.6, crate-scoped; no local full-workspace test while other lanes run (R-LOAD-1); heavy local runs (Godot, 30-day measurements) through `/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh` | as RP-a; the 5-seed invariance and ATUS runs through `with-slot.sh` |
+| CI | impact-selected (`scripts/ci_impact.py`); client jobs on macOS, Linux and Windows; no `milestone` label; batch pushes, so that full CI is not repeated per push | impact-selected; cognition and CLI shards |
+| Acceptance | §4.11 a2–a6 criteria, §7.1, mutants M-a1 … M-a6 caught and recorded | §7.2 pass condition, §7.3 reported, mutants M-b1 … M-b5 caught and recorded |
+| Goldens | re-recorded only in the commit that changes them, each with its reason (§4.10) | as RP-a |
+| Spending | none: no paid model or generation call; lockstep checks use recorded cassettes | none |
+| Autonomous | bounded discoveries (test migrations, legacy-save refusal names, file splits under the size triggers) resolved and recorded in the PR's evidence | as RP-a |
+| Stop and escalate | a change to an invariant in §2; any rule or pack that reads the time scale; stalled walks or `WAITS_MAX`-ended walks > 2× before; any interpenetration at a stride instant; `run` wall time > 2× before; hosted frames per wall second over the protocol budget at 12×; a conflict with #825 or #807 that needs a change to their frozen designs | any of RP-a's; a host change that would make the server learn conversation vocabulary; the invariance relation failing with reply consults on |
+| Ready for review | CI green on the exact head; evidence and deviations in this document; handoff updated | as RP-a |
+| Merge | by the primary under the 2026-11-27 grants: CI green on the exact head, red-team review passed, the primary's review with a planted mutant caught. The save break (movement v4) is logged for the operator's milestone review | as RP-a; the seat-model save break is logged |
+| After merge | update this document's progress, `research-use/overall.md`, the trial-a "Example at" blocks (free checks 1–9, 11), and the progress page | as RP-a; then detail RP-b2 (§5.7) once CC-d freezes |
 
 ---
 
 ## 14. Progress
 
 - [x] Audit (§1), with measurements from the audit's saves (§1.3).
-- [ ] Operator answers to §12.
 - [x] Red-team review r1 (`_reviews/828-20261212.md`): RP-a PASS-WITH-NITS; RP-b FAIL (B1, B2). Revision 2 addresses
   B1 (split into RP-b1 / CC-d / RP-b2), B2 (§9: #825, #807, #819), N1 (§5.2 resume), N2 (§4.6), N3 (§4.11 a6).
-- [ ] Red-team re-review of revision 2.
-- [ ] `DESIGN FROZEN`.
+- [x] Operator answers to §12 (2026-12-13; header).
+- [x] `DESIGN FROZEN` for RP-a and RP-b1 (2026-12-13).
+- [ ] RP-a implementation (fresh session, §13).
+- [ ] RP-b1 implementation.
+- [ ] CC-d design (commissioned 2026-12-13; its own document).
+- [ ] RP-b2 design detail and freeze (after CC-d).
