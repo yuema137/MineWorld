@@ -36,10 +36,19 @@
 //! lists it (M2). The tag names are content vocabulary read here and nowhere else in this pack; the
 //! mapping is part of the pack's version, so changing it bumps [`BodiesSystem`](crate::BodiesSystem).
 
-use mineworld_contracts::Tags;
+use mineworld_contracts::{
+    EntityType, LifecycleState, PersonId, PlaceId, Rejection, RejectionCode, Tags,
+};
+use mineworld_home::{home_of, residents_of};
+use mineworld_kernel::WorldRead;
+use mineworld_presence::{Arriving, Presence};
 use serde::{Deserialize, Serialize};
 
-use crate::component::Floor;
+use crate::component::{Floor, PlaceShape};
+use crate::system::name;
+
+/// Why an entry was refused: the place holds its limit (`ARC-394`).
+pub const PLACE_FULL: RejectionCode = RejectionCode::from_static("place-full");
 
 /// The largest stated occupancy.
 pub const OCCUPANCY_MAX: u32 = 10_000;
@@ -236,6 +245,89 @@ pub(crate) fn unmapped_note(authored: AuthoredOccupancy, tags: &Tags) -> Option<
                 .join(", ")
         )
     })
+}
+
+/// The living Persons whose presence is in `place`, with or without a position: everyone present,
+/// residents included.
+fn present(world: &WorldRead<'_>, place: PlaceId) -> usize {
+    world
+        .components::<Presence>()
+        .filter(|(_, presence)| presence.location().place() == place)
+        .filter(|(person, _)| {
+            world.entity(*person).is_some_and(|entity| {
+                entity.entity_type() == EntityType::Person
+                    && entity.lifecycle() != LifecycleState::Destroyed
+            })
+        })
+        .count()
+}
+
+/// A place's **effective** limit (design §3.2, Q-LTa-3 B): `load + residents` for a place someone
+/// lives in, `load` otherwise. The residents are read at the moment of the question, from `home`'s
+/// published read API, so nothing is stored and the count follows `home` exactly.
+fn limit(
+    world: &WorldRead<'_>,
+    place: PlaceId,
+    occupancy: Occupancy,
+    also: Option<PersonId>,
+) -> usize {
+    usize::try_from(occupancy.load()).unwrap_or(usize::MAX) + residents(world, place, also)
+}
+
+/// How many people live in `place`: `home`'s residents, and `also` if it is not yet among them — the
+/// person of a `housed` being reduced, which this pack hears before `home` has written it.
+fn residents(world: &WorldRead<'_>, place: PlaceId, also: Option<PersonId>) -> usize {
+    let known = residents_of(world, place);
+    known.len() + usize::from(also.is_some_and(|person| !known.contains(&person)))
+}
+
+/// Whether `place` admits `arriving` (design §3.3): admitted where the place has no limit; a resident
+/// always admitted to their own home (M2); otherwise refused `place-full` once the people present —
+/// residents included — reach the effective limit. Reads only this pack's [`PlaceShape`], presence's
+/// published [`Presence`] and `home`'s `home_of` / `residents_of`; writes nothing.
+pub(crate) fn admits(world: &WorldRead<'_>, arriving: &Arriving) -> Result<(), Rejection> {
+    let place = arriving.to().place();
+    let Some(occupancy) = world
+        .component::<PlaceShape>(place.entity_id())
+        .and_then(PlaceShape::occupancy)
+    else {
+        return Ok(());
+    };
+    if home_of(world, arriving.person()) == Some(place) {
+        return Ok(());
+    }
+    let limit = limit(world, place, occupancy, None);
+    if present(world, place) >= limit {
+        return Err(Rejection::System {
+            code: PLACE_FULL,
+            detail: Some(format!(
+                "{} holds its occupancy of {limit}",
+                name(world, place.entity_id())
+            )),
+        });
+    }
+    Ok(())
+}
+
+/// The most people `place` can ever hold, which its floor must have room for (design §3.4,
+/// amending `ARC-340`): `min(reach, limit + residents)` for a place with a limit — non-residents are
+/// admitted only while fewer than the effective limit are present, and every resident may still
+/// arrive — and `reach` for a place without one. `also` is a resident being housed right now, counted
+/// though `home` has not written them yet.
+pub(crate) fn held(
+    world: &WorldRead<'_>,
+    place: PlaceId,
+    shape: &PlaceShape,
+    reach: usize,
+    also: Option<PersonId>,
+) -> usize {
+    match shape.occupancy() {
+        None => reach,
+        Some(occupancy) => {
+            let residents = residents(world, place, also);
+            reach.min(limit(world, place, occupancy, also).saturating_add(residents))
+        }
+    }
 }
 
 #[cfg(test)]

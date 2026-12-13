@@ -1265,7 +1265,9 @@ body      bodies     places,  Two forms, one per kind of file; mixing them, or n
                               refuses two people closer than 2r − 5 = 495 mm, a centre outside the
                               floor shrunk by r or within r of a solid, a floor that cannot hold the
                               people who can reach the place — those standing in a place its chain
-                              of passages joins, and anyone with no presence yet (`ARC-340`) — and a doorway point of the place (the `here` of a
+                              of passages joins, and anyone with no presence yet (`ARC-340`), or,
+                              for a place with an occupancy, min(that, limit + residents), checked
+                              again when each resident's `housed` is reduced (`ARC-394`) — and a doorway point of the place (the `here` of a
                               passage out of it, the `there` of a passage into it) outside the floor
                               shrunk by r + 10 = 260 mm or within 260 mm of a solid
                               (`bodies-doorway`, naming both places, the point and the distance;

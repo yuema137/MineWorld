@@ -503,13 +503,13 @@ Commit with `git commit -F`. Re-read every file before editing.
    `Cargo.toml` (`mineworld-home`, commented as the precedent), `tests/isolation.rs`, `docs/decisions/ARC-<n>.md`
    amending `ARC-340`, `docs/MODULE_SPEC.md`.
 3. **Plan.**
-   - [ ] Implementation: as stated, with Q-LTa-3's chosen residential form.
-   - [ ] Validation: bodies integration tests: limit + 1; a home of residents r filled with guests, each resident
+   - [x] Implementation (§11.1 C3; the over-occupancy refusal held on DEV-a-1): as stated, with Q-LTa-3's chosen residential form.
+   - [x] Validation (§11.1 C3; over-occupancy refused: NOT RUN, DEV-a-1): bodies integration tests: limit + 1; a home of residents r filled with guests, each resident
      admitted, the next guest refused, the floor holds everyone (P-11 shape, no E3 panic); a 100-reach town whose
      rooms have limits loads, the same without `occupancy` is refused `bodies-capacity`; over-occupancy refused;
      isolation test; a resident of another home refused at a full home; M-5, M-6, M-19, M-a3, M-a7 planted and
      caught.
-   - [ ] Review: E3's guarantee re-derived in the record; no write to `home`; `admits` pure.
+   - [x] Review (§11.1 C3): E3's guarantee re-derived in the record; no write to `home`; `admits` pure.
 4. **Validation.** As above; the full bodies suite green.
 5. **Acceptance.** The tests above pass; the mutants are red; bundled worlds' journals still identical (no limits).
 6. **Edge cases.** A person whose home is the place but who is dead → `home_of` makes no liveness claim; a dead
@@ -801,6 +801,42 @@ MERGE AUTHORITY:         never without explicit authorization
   Review: every factor is in `ROWS` with its row's name in `Use`'s docs and the citation in the module header; no
   float; the tag vocabulary is read in this one module; the resolved number is stored, never recomputed (M-a5's
   claim, tested at C4).
+
+- 2026-12-13, **C3 (admission, resident exemption, the genesis count)**. Implementation:
+  `systems/bodies/src/occupancy.rs` — `PLACE_FULL`, `present` (living Persons with a presence in the place,
+  residents included), `limit` (effective: `load + residents`), `residents` (home's `residents_of`, plus the person
+  of a `housed` being reduced), `admits` (§3.3 steps 1–4), `held` (`min(reach, limit + residents)`);
+  `resolve.rs` — `ArrivalResolver::admits` for `BodiesSystem` delegates to it; `genesis.rs` — `holds` (one
+  capacity check for `place-shaped` and `housed`) and `rehoused`, `placed` (object-placed) counts `held`;
+  `system.rs` — subscribes to home's `Housed` and re-checks the home; `BodiesSystem` 13; `Cargo.toml` —
+  `mineworld-home` as a crate dependency with the precedent comment; `tests/isolation.rs` — the pack-crate list
+  gains `mineworld-home`, and a new test holds that only `home_of`, `residents_of` and `Housed` are used and that
+  home names no `bodies`; `tests/rapier_pin.rs` literal 12 → 13 (the pin moves with the pack's version);
+  `tests/support/mod.rs` — `Plan.homes` (installs `home`, states `housed` after every `place-shaped`, the loader's
+  order). Docs: `ARC-394` items 10–15, `ARC-340` note, `docs/MODULE_SPEC.md` capacity sentence.
+  **Discovery (bounded):** `bodies` is installed before `home` in every world, and the kernel calls subscribers in
+  registration order, so `bodies` hears each `housed` *before* `home` writes it; the first implementation read
+  `residents_of` there and missed the resident being housed (the order test loaded a floor it should refuse).
+  Corrected by counting that person explicitly (`residents(…, also)`); the test now pins it.
+  Validation (working tree on `7542db834`): `cargo test -p mineworld-bodies --no-fail-fast` — every binary PASS
+  (lib 33, actions 30, doorways_genesis 9, furnishings 8, genesis 7, isolation 8, layout_section 7, long_run 1,
+  long_run_objects 1, objects 7, objects_genesis 10, occupancy_section 3, rapier_pin 1, route 2, scenarios 22,
+  walkers 8; and the new `tests/occupancy.rs` 5 on the final test text: limit + 1 refused with
+  "shop holds its occupancy of 2"; P-11 — three guests, the fourth refused, both residents admitted at a full
+  home, five inside, nobody closer than 495 mm; a resident of another home refused; a 100-reach town whose shop
+  has limit 10 loads and the same without a limit is refused `bodies-capacity`; a 2.6 m home of two residents
+  refused at `housed` with "16 points … needs 17", a 3.2 m one loads); `cargo clippy -p mineworld-bodies
+  --all-targets -D warnings` PASS.
+  Mutants (each planted in `occupancy.rs`, run against `tests/occupancy.rs`, restored from the index):
+  M-5 (`present >= limit && false`) — 3 tests red; M-6 (`held` = reach) — the 100-person and the housed tests red;
+  M-19 (no resident exemption) — P-11 red ("ann … place-full, home holds its occupancy of 3"); M-a3 (`held`
+  without `+ residents`) — the housed test red (the 2.6 m home loads); M-a7 (`home_of(p).is_some()`) — the
+  other-home test red.
+  Review: E3's guarantee is re-derived in `ARC-394` item 12; `bodies` writes nothing of `home`'s; `admits` reads
+  only `PlaceShape`, `Presence`, `home_of`, `residents_of`. Not done: the over-occupancy refusal and its test
+  (DEV-a-1, awaiting the operator). The edge cases of §6 C3 item 6 hold by construction: `home_of` makes no
+  liveness claim but a dead person cannot act; a place with residents and no `occupancy` has no limit
+  (`admits` step 1).
 
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.

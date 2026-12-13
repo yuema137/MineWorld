@@ -17,6 +17,12 @@ mineworld-contracts = { workspace = true }
 # bodies without item, and there the answer is "not declared".
 mineworld-item = { path = "../item" }
 mineworld-kernel = { workspace = true }
+# A crate dependency, not a system dependency (DECISIONS.md ARC-394; the mineworld-item precedent above):
+# home's published read API, `home_of` and `residents_of`, and its `housed` fact type, for the resident
+# exemption at the door, a home's effective occupancy and the genesis re-check once a home's residents are
+# known. Read-only; home depends on nothing that depends on bodies, so there is no cycle, and a world may
+# install bodies without home (then nobody is a resident). `tests/isolation.rs` holds that.
+mineworld-home = { path = "../home" }
 # A crate dependency, not a system dependency (DECISIONS.md ARC-39 notes 5 and 7): this pack implements
 # movement's Wayfinder catalog (ARC-75), so it names the trait and its types; and it reads
 # `mineworld_movement::Passages` so that a doorway point inside a wall is refused at load (step-11 §19,

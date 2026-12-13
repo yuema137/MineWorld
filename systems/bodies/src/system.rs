@@ -5,6 +5,7 @@ use mineworld_contracts::{
     Action, ActionIntent, ComponentRecord, EntityId, EntityType, Event, EventEnvelope, EventTypeId,
     LocalPosition, Millimetres, PlaceId, Rejection, RejectionCode, SystemId,
 };
+use mineworld_home::Housed;
 use mineworld_kernel::{
     Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
     WorldRead, WorldView,
@@ -79,10 +80,13 @@ impl System for BodiesSystem {
     /// they stood (`ARC-330`'s F-Ni-3 note), which changes results, so a version-10 save is refused too.
     /// Version 12: a person in the way with nowhere to step may take a point up to two idle neighbours
     /// step aside from (`ARC-330`'s F-Ni-4 note), which changes results, so a version-11 save is
-    /// refused too. A Rapier upgrade also
+    /// refused too. Version 13: a place may carry an occupancy limit, an entry into one that holds it is
+    /// refused `place-full` (a resident always admitted home), and its capacity holds `min(reach, limit +
+    /// residents)` (`ARC-394`), which changes vocabulary and results, so a version-12 save is refused
+    /// too. A Rapier upgrade also
     /// changes results, so it bumps this version with it (`DEP-13`; `tests/rapier_pin.rs` holds the
     /// two together).
-    const VERSION: SystemVersion = SystemVersion::new(12);
+    const VERSION: SystemVersion = SystemVersion::new(13);
 
     /// Depends on presence (where people are, and the seam this pack resolves through); owns the
     /// shapes of places and objects and where the objects lie; provides `kick`, `throw` and `shove`;
@@ -111,6 +115,7 @@ impl System for BodiesSystem {
             .subscribing_to::<ObjectPlaced>()
             .subscribing_to::<ObjectMoved>()
             .subscribing_to::<Arrived>()
+            .subscribing_to::<Housed>()
     }
 
     /// Refuses to join a world whose host never registered this pack's resolver — before anything
@@ -131,6 +136,8 @@ impl System for BodiesSystem {
     /// body-formed    → BodyShape        a living Item with no shape yet; states object-placed
     /// object-placed  → LooseObjects     SD-O5's checks, in order
     /// object-moved   → LooseObjects     the object lies at `from`; `to` keeps SD-O2's invariant
+    /// housed         (home's)           a home with an occupancy limit still fits its floor, now that
+    ///                                   one more resident is known (ARC-394); nothing is written
     /// arrived        (presence's)       → object-moved { pushed } for every object the person's
     ///                                   disc now overlaps (SD-O8); nothing is written
     /// ```
@@ -171,6 +178,10 @@ impl System for BodiesSystem {
             let row = objects::moved(&world.read(), &moved)
                 .map_err(|reason| refused(ObjectMoved::EVENT_TYPE, reason))?;
             world.insert(moved.place().entity_id(), row)?;
+        } else if *kind == Housed::EVENT_TYPE {
+            let housed: Housed = codec::event_payload(event.payload())?;
+            genesis::rehoused(&world.read(), &housed)
+                .map_err(|reason| refused(Housed::EVENT_TYPE, reason))?;
         } else if *kind == Arrived::EVENT_TYPE {
             let arrived: Arrived = codec::event_payload(event.payload())?;
             let read = world.read();
