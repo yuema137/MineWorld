@@ -112,8 +112,9 @@ A finding marked **E-n** cites the rule of `ENGINEERING_RULES.md` §23.4 that it
 State: commits C1 (prompt lines) and C2 (five triggers) are on the branch. Main holds LDL frozen at **r2** (#825).
 The operator's LDL rulings of 2026-12-13 are written only in the **uncommitted** design doc in the LDL worktree, as
 its "r3" (`pr-lm-daily-life.md` L34-61, L385-400 there): `night`, `meal`, `part` and `idle` removed with their
-parameters; one rhythm `cadence` (`cadence_minutes`, default **15**, the rule and `motivated` 900 s world-time
-lattice, RP-b1, Q-RP-5; line "Time has passed; it is now HH:MM."); `reached`, `arrived`, `spoken_to` and `feeling`
+parameters; one rhythm `cadence` (`cadence_minutes`; that draft chose a default of 15, the rule and `motivated`
+900 s lattice of RP-b1, on its own, not by an operator ruling: r4 takes Q-EM-1's ruled 60; line "Time has passed;
+it is now HH:MM."); `reached`, `arrived`, `spoken_to` and `feeling`
 kept as perceived change; D-LDL-6 kept; a sleeper still consulted when spoken to and on LE's `upcoming`.
 **The committed code still has all five r2 triggers.** This audit's rulings add to that revision: `upcoming`
 removed (Q-EM-3), the attention-policy fixes of L-2, the clock-disclosure dependency of L-30. Together they form
@@ -189,10 +190,10 @@ Utility AI with Infinite Axis compensation, then a seeded weighted draw within `
 An LM seat is consulted when either holds:
 
 1. **Rhythm:** `cadence_minutes` of world time have passed since the seat's last consult of any kind (LDL's
-   `cadence`, data), the same for every Person, every place and every hour. **Default 15**, the 900 s world-time
-   lattice on which `rule` and `motivated` seats are consulted (RP-b1, Q-RP-5), fixed by the operator's LDL ruling
-   of 2026-12-13. That ruling is the more specific one and supersedes the 60-minute default this audit's r1 proposed
-   under Q-EM-1; the sensitivity sweep becomes 15, 30, 60. The first observation starts the count. No tick fires
+   `cadence`, data, bounds 15–240), the same for every Person, every place and every hour. **Default 60 world
+   minutes**, with a sensitivity sweep of 30, 60 and 120 (operator, Q-EM-1, 2026-12-13). The LDL worktree's
+   uncommitted draft chose 15 (RP-b1's 900 s lattice) without a ruling; LDL r4 takes 60. The first observation
+   starts the count. No tick fires
    while the Person's own `asleep` is disclosed (they perceive nothing; G-29 owns this as a world rule). The line
    states a fact ("Time has passed; it is now HH:MM."), whose clock half depends on L-30's time disclosure.
 2. **Perceived change:** a new fact in the Observation that the Person could notice: a line to me (L-1); a person
@@ -204,14 +205,14 @@ Removed: `upcoming`, `part`, `idle`, `night`, `meal`, the greeting gate, filler-
 `spoken_to`, `arrived`, `feeling`, `complaint`, `reached`. The rhythm's period is a tunable Controller parameter
 and is reported with every run.
 
-**Cost.** Awake ~16 h at 15 min is at most 64 rhythm consults (LDL's bound: ≤ 96 per world day), fewer when
+**Cost.** Awake ~16 h at 60 min is at most 16 rhythm consults (32 in the sweep's 30-minute arm), fewer when
 perceived changes reset the count; LDL's design estimates 31.6 calls per seat-day with the r2 triggers and 27.6 with
 its r3 (§6 there). The re-measure
 states calls and US$ per seat-day against LDL D-4 (≤ 0.015); a breach returns to the operator with the D-5
 breakdown, as LDL's design already says.
 
 **Measurement (one PR's acceptance):** Market Town, seeds 1–5, LM seats under the luna budget, arms
-`current` vs `rhythm` (cadence 15, 30, 60 as a sensitivity sweep):
+`current` vs `rhythm` (cadence 30, 60, 120 as a sensitivity sweep):
 - LDL Gate D-1, D-2 (valid days; sleep mean; `no_meal`; `still`);
 - late arrivals per shift and mean lateness (bound: LE's acceptance);
 - share of agenda parts attended;
@@ -260,7 +261,7 @@ Each replacement PR amends these in the same change, with the named owner's re-f
 | Dialogue-and-memory gate rubric, `../mvp0/pr-playable-dialogue-memory.md` §6 (rubric (a)–(f), FROZEN); also used as HB-a's C4 (#829, `pr-haiku-backend.md`) and as the luna gate | L-17 (Q-EM-5) | The memory criteria the "must take it up" line served are re-stated as measured outcomes (reported recall-citation rate), not pass conditions a prompt order guarantees; a fall is recorded as a model finding | The prompt-rewrite PR carries the rubric amendment; operator re-freeze of §6. HB-a's C4 and the luna gate read the amended rubric; neither is judged against the old one after the change |
 | LE, `../mvp0/pr-le-leave-early.md` §0.4 items 1–2 (merged design) | L-6, L-15 (Q-EM-3) | `upcoming` removed; the plan line keeps time, place and walk, drops "I mean to be there"; LE's lateness numbers become the bound of §7.1 | LDL r4 carries the amendment (it owns the LM triggers); operator re-freeze with LDL r4 |
 | CC-b, `pr-conversation-closings.md` D-CC-9 G2/G4/G5 and the Gate world `evidence/cc-b/gate-world-conversation.yaml` (FROZEN r3) | L-9, L-10, L-12, W-4 (Q-EM-4) | Guards and the advice line removed after §7.2; backstop off in the Gate world | The removal PR; operator re-freeze of D-CC-9. **Pre-registrations:** §7.2's rule (no confirmatory session spans the change, or a dated amendment; the same rule as Q-CCd-9) |
-| LDL, `pr-lm-daily-life.md` (main: r2 FROZEN, #825; worktree: uncommitted r3 with the operator's LDL rulings of 2026-12-13) | D-1 … D-4, L-6, L-2, L-30 (Q-EM-2, Q-EM-3) | r4 = r3's rulings (four triggers removed, `cadence` 15) + `upcoming` removed + attention-policy fixes + the clock-disclosure dependency | LDL owner; operator re-freeze of r4 before code |
+| LDL, `pr-lm-daily-life.md` (main: r2 FROZEN, #825; worktree: uncommitted r3 with the operator's LDL rulings of 2026-12-13) | D-1 … D-4, L-6, L-2, L-30 (Q-EM-2, Q-EM-3) | r4 = r3's rulings (four triggers removed, one `cadence`, default 60 per Q-EM-1, not the draft's unruled 15) + `upcoming` removed + attention-policy fixes + the clock-disclosure dependency | LDL owner; operator re-freeze of r4 before code |
 | `../mvp0/pr-s35-nh-hands-and-errands.md` Q-Nh-4 and `ARC-364` N1-I6 (global `shop-stock`) | Q-EM-10 (ruled) | Reversed: stock is known only as seen or heard; `rule` gains a memory of visited shops | A new PR design and an ARC amending `ARC-364`; operator freeze |
 | CC-d (`pr-cc-d-speaking-time.md`, FROZEN r3) and LT-s (`pr-lt-s-sleep-home.md`, FROZEN r2) | — | **No conflict.** CC-d's floor, `speaking`, the sleep `Busy` and the LM hold are world rule, perceivable information and interface (W-1); LT-s is world rule and perceivable information, and its never-by-chance exclusion is an allowed policy absence (W-7, E-8) | — |
 | FR-1 (#839, `pr-design-fact-rendering`, DRAFT) | L-21, L-29 | **Complementary.** FR's I-FR-7 ("a rule's text reaches a person only through an in-world channel") is E-3 and E-9 applied; its notices path is L-29's replacement and its refusal wording is L-21's. FR rewrites the same `situation.py` and `prompt.py` renders that L-15, L-17 and L-19 change: sequence FR-1 and the prompt-rewrite PR in one ready queue so the goldens are re-recorded once | FR-1 owner; cross-referenced both ways |
@@ -307,7 +308,7 @@ Ruled on #840 by the operator, 2026-12-13 ("全部照建议，审过即定稿"),
 
 | ID | Question | Recommendation | Ruling |
 | --- | --- | --- | --- |
-| Q-EM-1 | Adopt §7.1 (one rhythm plus perceived change, perceived-change set as listed) as the single LM consult policy? r1 proposed a 60-minute default with a 30/60/120 sweep | **Yes.** The sweep makes the period's effect a reported finding | **Approved.** The default is 15 minutes, as fixed by the operator's LDL ruling of the same day (RP-b1 parity), and the sweep is 15/30/60 (§7.1) |
+| Q-EM-1 | Adopt §7.1 (one rhythm plus perceived change, perceived-change set as listed) as the single LM consult policy, default 60 world minutes, sweep 30/60/120? | **Yes.** The sweep makes the period's effect a reported finding | **Approved:** default 60 world minutes, sweep 30/60/120 (§7.1). The LDL draft's 15 was not ruled |
 | Q-EM-2 | LDL: fold r3's rulings and this audit's (Q-EM-3, L-2, L-30) into LDL r4, and land §7.1 inside LDL rather than a separate PR? | **Yes, inside LDL r4.** LDL already owns the daily triggers and their tests; its committed r2 trigger code is removed in the same PR. r4 is a scope change to a frozen design (main: r2, #825) and needs the operator's re-freeze before code | **Approved;** r4 re-freeze required (§7.5) |
 | Q-EM-3 | `upcoming` (LE-c, L-6) and the "I mean to be there" clause (L-15) are patches by the same test. Remove them with §7.1, amending LE §0.4 items 1–2? | **Yes,** accepted only if lateness per shift stays within LE's acceptance numbers. If no cadence meets the bound, the answer is perceivable anticipation (§7.1), **not** re-adding `upcoming`; the evidence returns to the operator first | **Approved** |
 | Q-EM-4 | CC-b: remove G5, G4 and the G2 advice line together after §7.2's re-measure, and turn the 53-minute backstop off in the Gate world in the same run? | **Yes, together,** with the guard in shadow mode for that one run, then deleted; no confirmatory session spans the change (§7.2) | **Approved** |
