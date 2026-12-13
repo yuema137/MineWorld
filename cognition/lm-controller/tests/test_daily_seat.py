@@ -1,4 +1,4 @@
-"""The daily-life triggers in the lockstep seat (`pr-lm-daily-life.md` C2: D-LDL-6, D-LDL-7; mutants M8, M9).
+"""The thinking rhythm in the lockstep seat (`pr-lm-daily-life.md` r3, C2: D-LDL-6, D-LDL-7; mutants M8, M9).
 
 A scripted run (`test_lockstep_seat.FakeRun`) plays `mineworld run --cognition`'s side of the pipe, so each step's
 observation is a literal and the world's answer to a `walk-to` is chosen by the case:
@@ -98,9 +98,9 @@ def _day_step(
     return frame
 
 
-def _goes_on_a_new_part(request: CompletionRequest) -> Completion:
+def _goes_when_spoken_to(request: CompletionRequest) -> Completion:
     user = request.messages[1].text if len(request.messages) > 1 else ""
-    if "My day moves on:" in user:
+    if "said to me:" in user.rsplit("WHAT JUST HAPPENED\n", 1)[-1]:
         choice: dict[str, object] = {
             "act": "go",
             "to": None,
@@ -118,25 +118,27 @@ def _goes_on_a_new_part(request: CompletionRequest) -> Completion:
 def test_a_go_the_world_accepted_ends_in_one_reached_consult_and_a_refused_one_in_none(
     tmp_path: Path, accepted: bool
 ) -> None:
+    """Then the rhythm: 60 world minutes after the last consult, one `rhythm` consult, whatever came before."""
     frames = [
         hello(),
-        _day_step(14 * H),
+        _day_step(14 * H, spoke("2", speaker="5", at=14 * H)),
         _day_step(14 * H + 30, walking=accepted),
         _day_step(14 * H + 60),
         _day_step(14 * H + 90),
+        _day_step(14 * H + 59 * 60),
+        _day_step(14 * H + 61 * 60),
         {"t": "bye"},
     ]
-    status, _ = serve(tmp_path, frames, ScriptedBackend(_goes_on_a_new_part), accept=accepted)
+    status, _ = serve(tmp_path, frames, ScriptedBackend(_goes_when_spoken_to), accept=accepted)
     assert status == 0
     decisions = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     kinds = [decision.input.trigger.kind for decision in decisions]
-    assert kinds == (["part", "reached"] if accepted else ["part"])
+    assert kinds == (["spoken_to", "reached", "rhythm"] if accepted else ["spoken_to", "rhythm"])
     if accepted:
         assert decisions[1].input.trigger.words == "I stopped walking at somewhere."
+    assert decisions[-1].input.trigger.words == "Time has passed; it is now 15:01."
     state = json.loads((tmp_path / "store" / "alice.lockstep.json").read_text(encoding="utf-8"))
-    assert state["daily"]["part_since"] == 14 * H
-    assert state["daily"]["walk_to"] is None
-    assert state["daily"]["last_consult_at"] == (14 * H + 60 if accepted else 14 * H)
+    assert state["daily"] == {"last_consult_at": 14 * H + 61 * 60, "walk_to": None}
 
 
 def _arrival(*_arguments: object, **_named: object) -> list[Trigger]:

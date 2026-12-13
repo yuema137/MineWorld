@@ -12,7 +12,8 @@ verdict     daylife.py --days 2 --lm-speakers <the six>: valid
 flags       no LM person-day carries sleep_low, no_meal or still (the flags G-24 and G-25 own)
 LM sleep    every LM fell-asleep follows an LM-choice sleep or sleep-until of that seat (outcome acted, I-LDL-5)
 fallbacks   0 for every outcome (fell_back, budget, disconnected), and 0 handbacks
-ceilings    daily-life consults per seat-day within D-LDL-4's ceilings; none while asleep or walking
+rhythm      rhythm consults per seat-day within 24, reached within the accepted go's; none while asleep, and no
+            withdrawn kind (part, night, meal, idle) anywhere (r4)
 ```
 """
 
@@ -34,7 +35,9 @@ TESTS = Path(__file__).resolve().parent
 MARKET = "worlds/market-town"
 SEATS = ("alice", "bob", "carol", "erin", "felix", "ivan")
 DAYS = 2
-DAILY = ("part", "night", "meal", "idle", "reached")
+DAILY = ("rhythm", "reached")
+WITHDRAWN = ("part", "night", "meal", "idle")
+"""r2's trigger kinds, withdrawn by the operator's rulings of 2026-12-13: none may appear in a log."""
 SCRIPTS = REPOSITORY / ".structured-coding/plans/research-use/evidence/experiments-2/scripts"
 FROZEN = {
     "daylife.py": "365b0c2d6e52a18e5bfea75f4d10b7118307201886af1d82e64bd0ecd50b840c",
@@ -43,9 +46,9 @@ FROZEN = {
 """The pre-registered check's SHA-256 at `3d7157652` (design, Binding parents)."""
 OWNED = {"sleep_low", "no_meal", "still"}
 """The flags G-24 and G-25 own; the others are reported, not asserted (§8 C3, item 7)."""
-CEILING = {"part": 4, "night": 9, "meal": 3, "idle": 16}
-"""D-LDL-4's per-seat-day ceilings: Market Town's routines hold at most four parts (Bob, Ivan), plus none; `reached`
-is bounded by the seat's accepted `go`s instead."""
+CEILING = {"rhythm": 24}
+"""The rhythm's per-seat-day ceiling: 1 440 / 60 consults if never consulted otherwise and never asleep; `reached` is
+bounded by the seat's accepted `go`s instead."""
 DECISIONS = "models:\n  lm: { fallback: rule }\nassign:\n" + "".join(
     f"  - {{ seat: {seat}, model: lm }}\n" for seat in SEATS
 )
@@ -274,9 +277,7 @@ def check_day(root: Path, scripts: dict[str, Path]) -> dict[str, Any]:
             kind = line["input"]["trigger"]["kind"]
             kinds[seat][kind] += 1
             situation = line["input"]["situation"]
-            if kind in DAILY and (
-                situation.get("asleep_since") is not None or situation.get("walking")
-            ):
+            if (kind in DAILY and situation.get("asleep_since") is not None) or kind in WITHDRAWN:
                 asleep_or_walking.append((seat, kind, line["input"]["observation"]["at"]))
             if kind == "arrived" and situation.get("asleep_since") is not None:
                 asleep_or_walking.append((seat, kind, line["input"]["observation"]["at"]))

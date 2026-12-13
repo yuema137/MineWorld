@@ -291,6 +291,7 @@ class LockstepSeat:
             observation,
             self._controller,
             self._pending,
+            seat=self._key,
             event=store.cursor() or EventId("0"),
             received_at=0.0,
         )

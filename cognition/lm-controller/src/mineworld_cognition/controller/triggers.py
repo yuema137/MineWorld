@@ -217,8 +217,8 @@ class Pending:
     me) is never displaced by another kind of trigger: the newer one is dropped instead (PR-B red-team #565: an
     `arrived` once overwrote a player's unanswered line), nor by another speaker's words (red-team P-1): only a newer
     line of the same speaker supersedes it (a burst is answered at its newest line, §4.5). Nor is a waiting `upcoming`
-    (the commute to a Commitment) displaced by a daily-life trigger (pr-lm-daily-life D-LDL-4, red team #825 C3). Every
-    trigger lost either way is counted in `superseded`."""
+    (the commute to a Commitment, red team #825 C3) or `feeling` (a body signal, pr-lm-daily-life r3) displaced by a
+    rhythm trigger (`rhythm`, `reached`). Every trigger lost either way is counted in `superseded`."""
 
     def __init__(self) -> None:
         self._waiting: Waiting | None = None
@@ -239,7 +239,7 @@ class Pending:
                 trigger.kind != "spoken_to" or trigger.speaker != kept.speaker
             ):
                 return
-            if kept.kind == "upcoming" and trigger.kind in DAILY_KINDS:
+            if kept.kind in ("upcoming", "feeling") and trigger.kind in DAILY_KINDS:
                 return
         self._waiting = Waiting(trigger, heard_at, received_at)
         self._ready.set()

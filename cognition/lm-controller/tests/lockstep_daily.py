@@ -6,12 +6,13 @@ prompt's own lines and nothing of the world, so what it can do is exactly what t
 LM. Its rules, in order (test-oracle constants, never defaults; I-LDL-6):
 
 1. asleep (`I am asleep since`): on the `upcoming` line, attempt the `wake` offer; otherwise nothing;
-2. `sleep` is an act, it is night (22:00 to 06:00) or tiredness reads `exhausted` (rule's bed band), I am at the
-   place of my part in force (or have none), and at least `LIE_DOWN` minutes remain before I must leave for my next
-   punctual part: `sleep-until` when its `until` is not later than that, else `sleep` for the minutes until then
-   (at most `LONGEST`);
-3. hunger reads `hungry`/`famished`, or the line is `I notice the time:` at a meal hour, or I have just arrived
-   somewhere and am not `ok`: attempt the first `eat` offer, else the first `drink`, else, at a place whose name
+2. `sleep` is an act, tiredness reads `tired` or `exhausted` and the `Now:` clock is in the night (22:00 to 06:00),
+   or it reads `exhausted` (rule's bed band, read from the body and the clock the prompt shows; no consult names
+   either), I am at the place of my part in force (or have none), and at least `LIE_DOWN` minutes remain before I
+   must leave for my next punctual part: `sleep-until` when its `until` is not later than that, else `sleep` for
+   the minutes until then (at most `LONGEST`);
+3. hunger reads `hungry`/`famished`, or I have just arrived somewhere and am not `ok`: attempt the first `eat`
+   offer, else the first `drink`, else, at a place whose name
    says it sells food (`FOOD_PLACES`), the first `buy`. Offers carry no item names (gap G-28), so the place's name
    is all a reader of the prompt has to go on, as an LM would;
 4. awake on the `upcoming` line: `go` to the next punctual part's place (`rule`'s commute);
@@ -32,7 +33,6 @@ from mineworld_cognition.backend.model import Completion, CompletionRequest, Mod
 from mineworld_cognition.backend.scripted import ScriptedBackend
 
 NIGHT = (22 * 60, 6 * 60)
-MEAL_HOURS = ("08", "12", "18")
 LONGEST = 840
 """Market Town's `longest_minutes` (configure/sleep.yaml): the most one `sleep` may ask for."""
 LIE_DOWN = 60
@@ -51,7 +51,7 @@ PUNCTUAL = re.compile(
 OFFER = re.compile(r"^(\d+)\. (\S+)(.*)$", re.MULTILINE)
 UNTIL = re.compile(r"\(until (\d\d):(\d\d)\)")
 HUNGER = re.compile(r"hunger: (\w+)")
-MEAL_LINE = re.compile(r"I notice the time: (\d\d):\d\d\.")
+TIRED = re.compile(r"tiredness: (tired|exhausted)")
 UPCOMING = "I think about what comes next in my day."
 ARRIVED = "I have arrived at "
 
@@ -124,18 +124,15 @@ def daily(request: CompletionRequest) -> Completion:
     if "I am asleep since" in user:
         wake = _first(_offers(user), "wake")
         return _choice("attempt", offer=wake) if UPCOMING in heard and wake else _choice("nothing")
-    if 'You may also use "sleep"' in system and (night or "tiredness: exhausted" in user):
+    tired = TIRED.search(user)
+    sleepy = tired is not None and (night or tired.group(1) == "exhausted")
+    if 'You may also use "sleep"' in system and sleepy:
         slept = _sleep(user, now)
         if slept is not None:
             return slept
     hunger = HUNGER.search(user)
     word = None if hunger is None else hunger.group(1)
-    meal = MEAL_LINE.search(heard)
-    if (
-        word in ("hungry", "famished")
-        or (meal is not None and meal.group(1) in MEAL_HOURS)
-        or (ARRIVED in heard and word not in (None, "ok"))
-    ):
+    if word in ("hungry", "famished") or (ARRIVED in heard and word not in (None, "ok")):
         eaten = _eat(user)
         if eaten is not None:
             return eaten

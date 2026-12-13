@@ -31,6 +31,65 @@ exact commit in its handoff. It does not start before all four have merged.
 **Lifecycle:** FROZEN. Scope, invariants (§5), acceptance (§7), the Gate (§9) and the mutants (§10) are frozen.
 Progress, evidence and bounded discoveries stay writable in §14.
 
+### OPERATOR RULINGS 2026-12-13 — scope change r4 (supersedes D-LDL-4's five triggers of r2)
+
+**Rulings** (operator, relayed by the coordinator, 2026-12-13), in order:
+1. "我觉得不应该是我们提醒他们吃饭睡觉 这样是不对的" ("I don't think we should be the ones reminding them to eat and sleep;
+   that is not right"); then "按身体反馈改" ("change it to bodily feedback"), and "应该是他们可以看到自己的疲劳度 压力 心情
+   饥饿度之类的吧" ("they should be able to see their own fatigue, stress, mood, hunger and the like").
+2. "我们不应该试图加入外在机制来打补丁，而应该让这些行为和思考都涌现出来" ("we should not try to patch in outside mechanisms;
+   these behaviours and this thinking should emerge"), approved as "同意，全面排查并改" ("agreed; audit everything and change
+   it"). For LDL the coordinator relayed: remove `night`, `meal`, `part` and `idle`; replace them with one uniform thinking
+   rhythm plus perceived change.
+3. The emergence audit (#840, `audit-emergence.md` on `docs/emergence-principle`), ruled "all as recommended". For LDL:
+   **Q-EM-1** (§7.1: one rhythm, default 60 world minutes, swept 30/60/120 in the re-measure, plus perceived change) and
+   **Q-EM-2** (`part` and `idle` gone, inside LDL; its committed `night`/`meal` code removed in the same PR). Q-EM-3
+   (`upcoming` and "I mean to be there") and Q-EM-5 (descriptive prompt lines) are a separate small PR after LDL. Audit
+   D-7 asks that the arrival drop while asleep (D-LDL-6) follow from perception (below).
+
+An intermediate r3 (rulings 1 and 2, a 15-minute `cadence_minutes`) was implemented and never published; ruling 3
+replaced it before any push.
+
+**What changes (r4):**
+- **Removed:** the `night`, `meal`, `part` and `idle` triggers, their parameters (`night_from`, `night_until`,
+  `meal_times`, `reconsider_minutes`) and their tests. No consult is scheduled by clock time or by the routine.
+  Q-LDL-2, Q-LDL-3 and Q-LDL-4 are void.
+- **Added: one thinking rhythm, `rhythm`** (audit §7.1). An awake LM person is consulted once `[controller]
+  think_every_minutes` (default **60**, bounds 15–240) of world time have passed without a consult; a consult for any
+  reason restarts it. Each seat's first tick has a phase in `[0, period)`, `sha256("rhythm:<seat>")` modulo the period,
+  so seats do not think at one instant; it carries no behaviour. The same period for every Person, place and hour. The
+  line is a fact: "Time has passed; it is now HH:MM." CC-b's `consult_minutes` is a different thing (a conversation's
+  consult budget) and is not reused.
+- **Kept, as perceived change:** `reached` (a walk I chose has ended; the audit's "a Process I am in ended", for the
+  walk only here), `arrived` (someone came in), `spoken_to`, `complaint` and the body's `feeling` (below). Kept as facts
+  in the prompt: `my home`, `My day now`, `sleep-until`'s time and the clock (D-LDL-1 to D-LDL-3). Neither `rhythm` nor
+  `reached` is due asleep: a sleeper perceives nothing. LE's `upcoming` is left as it is (Q-EM-3's PR).
+- **D-LDL-6 (arrivals while asleep), audit D-7.** The ruling's principle puts this in perception: a sleeping Person does
+  not perceive who comes in. Making it so needs the world to stop disclosing arrivals to a sleeper, a change to
+  presence's audience or a `sleep` perception rule, which is G-29 (§11) and outside this PR's ownership (I-LDL-1: no
+  System Pack change). LDL therefore keeps the controller-side drop as the *interim* measure the red team already labelled
+  it, named and counted (`asleep_dropped`), with the audit's measure for its removal: when G-29 lands, delete the drop and
+  check consults while asleep = 0 and `asleep_dropped` = 0. Recommended: G-29 next, before the re-measure.
+- **Body feedback.** A person always sees their own hunger and tiredness (`How I feel`, `My food energy`). Every change
+  of a need's word (tiredness `ok → sleepy → tired → exhausted`, hunger `ok → peckish → hungry → famished`, either way)
+  is a `feeling` consult. Audited at implementation (§14.4): `triggers.feeling_due` already does exactly this, for every
+  need in the `needs` record's `words` map, and on waking; never while asleep. One gap is closed: a waiting `feeling` is
+  no longer displaced by `rhythm` or `reached` (it ranks like `upcoming`), so the body's own words reach the model.
+  CC-b's suppression rules (`Guard`, `spoken_to` only) are untouched.
+- **Lines LDL adds describe, never instruct** (Q-EM-5's test, applied to LDL's own lines): `My home: …`, `My day now: …
+  [I am there.]`, `(until HH:MM)`, "Time has passed; it is now HH:MM.", "I have arrived at …" / "I stopped walking at …".
+- **Not added here:** stress and mood (another design), and any consequence of not sleeping, such as involuntary sleep
+  (G-26, a separate PR the coordinator commissions).
+- **Cost** is measured, not traded: if the Gate's US$ per LM seat-day exceeds 0.015, the result goes to the operator with
+  the per-kind breakdown (Q-LDL-6). At 60 minutes the rhythm adds at most ~16 consults per waking day (audit §7.1).
+  The Gate's per-seat world-day call cap stays at 65.
+- **The Gate still judges day-life validity against ATUS** (§9). If LM people do not sleep without a reminder, that is a
+  finding, reported as such; no nudge is added to make it pass.
+
+D-LDL-4, D-LDL-5, §5, §6, §7, §9 and §10 below are amended in place; each amendment is marked **[r3]** (written for r3,
+and read with r4's values: `rhythm` for `cadence`, `think_every_minutes` = 60 for `cadence_minutes` = 15). Where r2 text
+is kept for the record it is struck through.
+
 **Revision history, r1 → r2:** the red team passed r1 (head `6225fb69d`) with three conditions and three nits
 (`_reviews/825-20261212.md`). All six are folded in:
 - **C1:** D-LDL-6 is labelled an interim measure; new follow-up G-29 names perception as the owner; memory still
@@ -339,47 +398,61 @@ New module `controller/daily.py`. It holds pure due-functions plus one serializa
 no randomness, no I/O. The runner passes the observation's world time (I-3). Each trigger's line is what the person
 perceives, in the first person, and is a fact.
 
-| Kind | Due when (all require: awake, i.e. `asleep_since is None`, and not walking) | Line (`WHAT JUST HAPPENED`) | At most per world day |
+**[r3] The rhythm (operator rulings 2026-12-13).** The five r2 kinds below are replaced by two:
+
+| Kind | Due when (both require: awake, i.e. `asleep_since is None`) | Line (`WHAT JUST HAPPENED`) | At most per world day |
 | --- | --- | --- | --- |
-| `part` | `now_part.since` differs from the last part seen (`DailyState.part_since`), and `now_part.here` is false. On the first observation, only "not there" is required. A part seen while asleep or walking is marked seen and is not asked later: waking (`feeling`) and arriving (`reached`) already consult with the situation in view | `My day moves on: <label> at <place label> until HH:MM.` | one per routine part (3 in Market Town) |
-| `night` | the time of day is in `[night_from, night_until)` (wrapping midnight), and either no `night` ask yet this night, or `now − night_asked_at ≥ reconsider_minutes` | `I notice the time: HH:MM.` | 1 + ⌊night length ÷ `reconsider_minutes`⌋ = 9 at the defaults, and that only for a person who never sleeps |
-| `meal` | the time of day is in `[anchor, anchor + reconsider_minutes)` for an anchor in `meal_times` not yet asked today | `I notice the time: HH:MM.` | `len(meal_times)` = 3 |
-| `idle` | a current part exists and `here` is false, and `now − last_consult_at ≥ reconsider_minutes`. A consult of any kind and outcome resets `last_consult_at` | `I notice the time: HH:MM.` | ⌊waking hours off-routine ÷ `reconsider_minutes`⌋ ≤ 16, in practice 0–2 |
-| `reached` | my own walk that a `go` of this seat started has ended (the runner's `walking` flag went from true to false). `DailyState.walk_to` holds the destination | at the destination: `I have arrived at <place label>.`; elsewhere: `I stopped walking at <place label>.` | one per accepted `go` |
+| `rhythm` | `now − last_consult_at ≥ think_every_minutes` (60). A consult of any kind and outcome, and the offer of a rhythm trigger, reset `last_consult_at`. The first observation sets it to `now − phase` (a seeded hash of the seat in `[0, period)`) | `Time has passed; it is now HH:MM.` | ⌊waking minutes ÷ 60⌋ ≤ 24 |
+| `reached` | my own walk that an accepted `go` of this seat started has ended: the first observation after the `go` that shows no `walking` record of mine (re-anchored for RP-a, §14.3). `DailyState.walk_to` holds the destination | at the destination: `I have arrived at <place label>.`; elsewhere: `I stopped walking at <place label>.` | one per accepted `go` |
 
-**Inert when absent** (the I-Nc-1 pattern of `rule`):
-- `part` and `idle` need my `agenda` record;
-- `night` needs a `sleep` or `sleep-until` affordance in the observation, available or refused, which shows that the
-  world has the sleep pack;
-- `meal` needs my `needs` record with a hunger word or a food-energy block.
+Precedence at one instant: `reached > cadence`; both are marked. Neither is inert by pack: every LM person has a rhythm.
+In the pending slot a waiting `spoken_to`, `upcoming` or **`feeling`** is never displaced by either (counted in
+`superseded_triggers`); otherwise a newer trigger replaces an older one, as today.
 
-So a world without schedule, sleep or needs (Social Café without them, or any playable world with LM NPCs) gets no new
-consult. Its prompts are unchanged except for D-LDL-1/2, which themselves need the `home`/`agenda` records.
+r2's table, withdrawn, kept for the record:
 
-**One consult per instant.** When several are due at the same observation (18:00: `part` and `meal`), the runner
-offers one, in the precedence `reached > part > night > meal > idle`, and marks every due one as asked. The consult
-shows the whole situation (time, part, home, feelings, offers), so one consult covers them all.
-
-**The `Pending` slot ranks `upcoming` above every daily kind** (red team #825 C3).
-- A waiting `spoken_to` is still never displaced.
-- A waiting `upcoming` (the commute to a punctual part, a Commitment) is never displaced by `part`, `night`, `meal`,
-  `idle` or `reached`. The newer daily trigger is dropped instead and counted in `superseded_triggers`.
-- Otherwise a newer trigger replaces an older one, as today.
-
-`Pending.offer` gains this one rank, beside the `spoken_to` rule. It is pinned by test M13 (§10). The existing kinds
-keep their present behaviour among themselves.
-
-**Why these are triggers and not advice.** Each line is a perceived fact: the clock, my own agenda, my own arrival. The
-model decides. This is the same contract as `upcoming` and `feeling`.
+> | Kind | Due when (all require: awake, i.e. `asleep_since is None`, and not walking) | Line (`WHAT JUST HAPPENED`) | At most per world day |
+> | --- | --- | --- | --- |
+> | `part` | `now_part.since` differs from the last part seen (`DailyState.part_since`), and `now_part.here` is false. On the first observation, only "not there" is required. A part seen while asleep or walking is marked seen and is not asked later: waking (`feeling`) and arriving (`reached`) already consult with the situation in view | `My day moves on: <label> at <place label> until HH:MM.` | one per routine part (3 in Market Town) |
+> | ~~`night`~~ **[r3] removed** | ~~the time of day is in `[night_from, night_until)` …~~ No consult is scheduled by clock time (operator 2026-12-13). Tiredness reaching `exhausted` (22:00 in Market Town) is a `feeling` consult instead | — | — |
+> | ~~`meal`~~ **[r3] removed** | ~~an anchor in `meal_times` …~~ Hunger reaching `hungry`/`famished` is a `feeling` consult instead | — | — |
+> | `idle` | a current part exists and `here` is false, and `now − last_consult_at ≥ reconsider_minutes`. A consult of any kind and outcome resets `last_consult_at` | `I notice the time: HH:MM.` | ⌊waking hours off-routine ÷ `reconsider_minutes`⌋ ≤ 16, in practice 0–2 |
+> | `reached` | my own walk that a `go` of this seat started has ended (the runner's `walking` flag went from true to false). `DailyState.walk_to` holds the destination | at the destination: `I have arrived at <place label>.`; elsewhere: `I stopped walking at <place label>.` | one per accepted `go` |
+> 
+> **Inert when absent** (the I-Nc-1 pattern of `rule`):
+> - `part` and `idle` need my `agenda` record;
+> - **[r3]** (`night` and `meal` removed; `reached` needs nothing but my own accepted `go`).
+> 
+> So a world without schedule, sleep or needs (Social Café without them, or any playable world with LM NPCs) gets no new
+> consult. Its prompts are unchanged except for D-LDL-1/2, which themselves need the `home`/`agenda` records.
+> 
+> **One consult per instant.** When several are due at the same observation, the runner offers one, in the precedence
+> **[r3]** `reached > part > idle`, and marks every due one as asked. The consult shows the whole situation (time, part,
+> home, feelings, offers), so one consult covers them all.
+> 
+> **The `Pending` slot ranks `upcoming` above every daily kind** (red team #825 C3).
+> - A waiting `spoken_to` is still never displaced.
+> - A waiting `upcoming` (the commute to a punctual part, a Commitment) is never displaced by `part`, `idle` or
+>   `reached`. The newer daily trigger is dropped instead and counted in `superseded_triggers`.
+> - **[r3]** A waiting `feeling` (a body signal: a need word changed, or I woke) is never displaced by a daily trigger
+>   either, by the same rule, so the body's own words reach the model.
+> - Otherwise a newer trigger replaces an older one, as today.
+> 
+> `Pending.offer` gains this one rank, beside the `spoken_to` rule. It is pinned by test M13 (§10). The existing kinds
+> keep their present behaviour among themselves.
+> 
+> **Why these are triggers and not advice.** Each line is a perceived fact: the clock, my own agenda, my own arrival. The
+> model decides. This is the same contract as `upcoming` and `feeling`.
 
 ### D-LDL-5 · Defaults and their sources (no hand-tuned numbers)
 
 | Field (`[controller]`, overridable per seat) | Default | Source and derivation |
 | --- | --- | --- |
-| `daily_life: bool` | `true` | A switch, like `feeling`, so a bounded live check or a counterfactual can pin the five triggers off. It does not switch off D-LDL-1/2/3, which only render disclosed facts |
-| `night_from`, `night_until: "HH:MM"` | `"22:00"`, `"06:00"` | **`rule`'s `Night` default** (`cognition/rule-controller/src/needs.rs` `Night::default`, step-35 §6.2, ARC-286): "ATUS *Sleeping* ≥ 471 ‰ of people from 22:00 to 06:00" (BLS ATUS Table A-3, 2025, `cognition/motivated/data/atus-a3-2025.tsv`). The same window for LM and `rule` keeps the experiments' LM-vs-`rule` arms comparable (Q-LDL-2) |
-| `meal_times: ["HH:MM", …]` | `["08:00", "12:00", "18:00"]` | **The strict local maxima of ATUS Table A-3 2025's *Eating and drinking* row** (share of people eating, by hour, ‰): 76 at 08:00 (07:00: 50, 09:00: 67), 144 at 12:00 (11:00: 69, 13:00: 99) and 153 at 18:00 (17:00: 93, 19:00: 139). There are no other strict maxima, and all three are above the row's mean of 55.4 ‰. A unit test recomputes them from the committed TSV, so the default cannot drift from its source |
-| `reconsider_minutes: int` (15 … 480) | `60` | **A modelling choice, anchored to the reference's resolution; not a measured behaviour** (red team #825 N1). ATUS Table A-3 states what people do hour by hour, and the experiments' normal-life reference is ATUS. The choice is that a person away from their routine, or awake in the night, gets one chance to reconsider per hour of the reference. No study measures how often people reconsider. It is the interval for the `night` re-ask, the `meal` window and `idle`: one number, one stated anchor (Q-LDL-4) |
+| `daily_life: bool` | `true` | A switch, like `feeling`, so a bounded live check or a counterfactual can pin the five triggers off. It does not switch off D-LDL-1/2/3, which only render disclosed facts. **[r3]** It switches the rhythm (`cadence`, `reached`) off |
+| **[r3] removed:** ~~`night_from`, `night_until: "HH:MM"`~~ | ~~`"22:00"`, `"06:00"`~~ | (withdrawn with the `night` trigger; kept here for the record) **`rule`'s `Night` default** (`cognition/rule-controller/src/needs.rs` `Night::default`, step-35 §6.2, ARC-286): "ATUS *Sleeping* ≥ 471 ‰ of people from 22:00 to 06:00" (BLS ATUS Table A-3, 2025, `cognition/motivated/data/atus-a3-2025.tsv`). The same window for LM and `rule` keeps the experiments' LM-vs-`rule` arms comparable (Q-LDL-2) |
+| **[r3] removed:** ~~`meal_times: ["HH:MM", …]`~~ | ~~`["08:00", "12:00", "18:00"]`~~ | (withdrawn with the `meal` trigger) **The strict local maxima of ATUS Table A-3 2025's *Eating and drinking* row** (share of people eating, by hour, ‰): 76 at 08:00 (07:00: 50, 09:00: 67), 144 at 12:00 (11:00: 69, 13:00: 99) and 153 at 18:00 (17:00: 93, 19:00: 139). There are no other strict maxima, and all three are above the row's mean of 55.4 ‰. A unit test recomputes them from the committed TSV, so the default cannot drift from its source |
+| **[r4] added:** `think_every_minutes: int` (15 … 240) | `60` | **The operator's ruling on the emergence audit** (2026-12-13, `audit-emergence.md` §7.1, Q-EM-1): one rhythm, the same for every Person, place and hour; the re-measure sweeps 30/60/120 and reports the period's effect as a finding. (r3 had `cadence_minutes` = 15 from `run`'s 900 s lattice, ARC-27; superseded before publication) |
+| **[r3] removed:** ~~`reconsider_minutes: int` (15 … 480)~~ | ~~`60`~~ | (withdrawn with `idle`) **A modelling choice, anchored to the reference's resolution; not a measured behaviour** (red team #825 N1). ATUS Table A-3 states what people do hour by hour, and the experiments' normal-life reference is ATUS. The choice is that a person away from their routine, or awake in the night, gets one chance to reconsider per hour of the reference. No study measures how often people reconsider. It is the interval for the `night` re-ask, the `meal` window and `idle`: one number, one stated anchor (Q-LDL-4). **[r3]** Now the interval for `idle` only |
 
 The configuration schema (`docs/reference/schema/cognition-toml.schema.json`) and reference
 (`docs/reference/cognition-toml.md`) gain these fields, as CC-b added `consult_minutes`.
@@ -447,7 +520,9 @@ The configuration schema (`docs/reference/schema/cognition-toml.schema.json`) an
   advises an act. No persona text is added.
 - **I-LDL-3 (absent packs, absent change).** A world without `home`, `schedule`, `sleep` and `needs` renders and
   triggers byte for byte as on the base. Pinned by the existing golden renders, which must not change for such
-  worlds.
+  worlds. **[r3] amended:** renders byte for byte as on the base (unchanged); for triggers, every LM seat in every
+  world now has the rhythm (`cadence`, `reached`), by the operator's ruling, so a world without those packs gets
+  `cadence` consults too. `daily_life = false` restores the base's triggers exactly.
 - **I-LDL-4 (determinism and replay).** Every due-function is pure in world time. Record then replay of a run with
   the new triggers is identical. A stopped and resumed lockstep run equals an uninterrupted one.
 - **I-LDL-5 (no fallback masking).** An act counts toward any acceptance check only if its decision record is an
@@ -475,12 +550,10 @@ The basis is CC-b Gate 1 (§2.5): 33.5 calls per seat-day at US$0.000448 per cal
 | − padding re-asks removed by #820 | −2.2 | 13 calls over 6 seat-days |
 | Reactive triggers (`spoken_to`, `arrived`, `feeling`) scaled to a waking day | 30.6 × 16.4 ÷ 24 = **20.9** | they occur only while awake. 16.4 h awake = 24 − 7.64 h, the same workers' sleep under `rule` (§1). A sleeper gets no `feeling` (§2.3) and, after D-LDL-6, no `arrived` |
 | + `upcoming` | 0.7 | unchanged |
-| + `part` | ≈ 2 | Market Town workers: "walk" 14:00 and "home" 18:00. The 05:30 punctual part falls while asleep and is covered by `upcoming` |
-| + `meal` | ≈ 2.5 | 3 anchors; 18:00 coincides with `part` and is folded into it (one consult per instant) |
-| + `night` | ≈ 1.5 | one at 22:00, and a re-ask for a person still awake at 23:00 |
+| ~~+ `part`, `meal`, `night`, `idle`~~ **[r3]** | 0 | removed |
 | + `reached` | ≈ 3 | one per `go`: to the park, home, and to work |
-| + `idle` | ≈ 1 | off-routine spells only |
-| **Projected** | **≈ 31.6 calls → US$0.0142 per seat-day** | within the accepted US$0.015 |
+| **[r4]** + `rhythm` | ≤ 16.4 h × 1 = 16.4, less every hour a reactive consult already broke | awake minutes ÷ 60; a reactive consult restarts it |
+| **Projected** | r2: ≈ 31.6 calls → US$0.0142. **[r4]: ≈ 20.9 + 0.7 + 3 + up to 16.4 ≈ 25–41 calls → US$0.011–0.018 per seat-day** | around the accepted US$0.015: measured by the Gate; above it, taken to the operator with the breakdown (Q-LDL-6) |
 | Upper bound, no waking-day scaling | 41.3 calls → US$0.0185 | if reactive triggers do not fall with sleep, for example because other LM seats keep talking at night |
 
 The projection is uncertain in the scaling step. Two measurements settle it:
@@ -501,8 +574,13 @@ The projection is uncertain in the scaling step. Two measurements settle it:
 - **A-2 (G-25, render).** `MY DAY` states the part in force and whether I am at its place. A world without
   `home`/`schedule` renders exactly as on the base.
 - **A-3 (G-25, triggers).** Each due-function fires exactly in its D-LDL-4 condition and never while asleep or
-  walking. The precedence and once-per-instant rules hold. The `meal_times` default equals the ATUS strict local
-  maxima recomputed from the committed TSV.
+  walking. The precedence and once-per-instant rules hold. ~~The `meal_times` default equals the ATUS strict local
+  maxima recomputed from the committed TSV.~~ **[r4]** The rhythm: `rhythm` exactly every `think_every_minutes` (60) of
+  world time without a consult while awake, restarted by any consult, never asleep, its line naming only the time;
+  `reached` once per accepted `go`, never for a refused one, never asleep; `reached > rhythm`; the first tick at the seat's seeded phase. No trigger names a
+  meal, the night or the routine. Every change of a hunger or tiredness word, either way, is a `feeling` consult (and
+  waking is one), never while asleep; a waiting `feeling`, `upcoming` or `spoken_to` is not displaced by a rhythm
+  trigger.
 - **A-4 (integration).** Under `mineworld run --cognition` with a scripted daily-life model (§8, C3): Market Town,
   six LM seats (Alice, Bob, Carol, Erin, Felix, Ivan), seed 7, 2 days, no world-day budget:
   - `daylife.py --days 2 --lm-speakers <their ids>` reports **valid**;
@@ -510,7 +588,12 @@ The projection is uncertain in the scaling step. Two measurements settle it:
   - every LM `fell-asleep` follows an LM-choice `sleep`/`sleep-until` of that seat (I-LDL-5);
   - **fallbacks are 0 for every outcome (`fell_back`, `budget`, `disconnected`)**, and handbacks are 0. A scripted
     model has no reason to fall back, so any fallback is a defect (red team #825 C2);
-  - per-kind consult counts are within D-LDL-4's ceilings.
+  - per-kind consult counts are within D-LDL-4's ceilings (**[r4]** `rhythm` ≤ 24 per seat-day, `reached` ≤ the
+    seat's accepted `go`s);
+  - **[r3]** the scripted model sleeps and eats only on what the prompt shows of the body (tiredness, hunger) and the
+    clock it reads in `Now:`; no `part`, `night`, `meal` or `idle` trigger appears in any log. The scripted model is a
+    test oracle, not a claim about luna: it shows that the prompt and the rhythm carry enough, not that a model will
+    use them.
 - **A-5 (resume).** The existing lockstep resume test (2 days then 1 equals 3 days) holds with the new triggers on.
 - **A-6 (real model, Gate).** §9's criteria D-1 to D-4 hold for luna.
 
@@ -699,7 +782,8 @@ this is a draft.
   - `worlds-v7/mt-jobs-resp` with the closings content;
   - seed 201, 2 days;
   - the six workers on luna;
-  - round 1's `luna.toml`, plus `calls_per_world_day = 65` as in CC-b's Gate.
+  - round 1's `luna.toml`, plus `calls_per_world_day = 65` as in CC-b's Gate (**[r4]**: unchanged; r3's 90 is
+    withdrawn with r3).
 
   If the operator prefers a separate run, the same world and settings under
   `.structured-coding/plans/research-use/evidence/lm-daily-life/session.sh`, a copy of CC-b's `session.sh` pattern.
@@ -707,11 +791,13 @@ this is a draft.
   - `session.sh` refuses to start unless the worst case is ≤ US$0.70: 3 world days touched × 6 seats × 65 calls ×
     US$0.0006.
   - The LDL total must stay ≤ US$1.00.
-  - Expected: 12 seat-days × US$0.0142 ≈ **US$0.17**.
+  - Expected: 12 seat-days × US$0.0142 ≈ **US$0.17**. **[r4]:** `session.sh` refuses unless spend so far + 3 × 6 × 65 ×
+    US$0.0006 (US$0.70) ≤ US$1.00; expected 12 × US$0.011–0.018 ≈ US$0.13–0.22.
   - At most two sessions. A second only after a diagnosed, fixed defect.
   - A ledger row in the spend log, as for CC-b.
 - **Live check first:** Alice alone, `calls_per_world_day = 6`, 1 day, ≈ US$0.003. Every request parses, and one
-  `part` and one `night` trigger appear.
+  `part` and one `night` trigger appear. **[r3]:** every request parses, a `cadence` consult appears, and no
+  withdrawn kind appears.
 
 | # | Criterion | Bound | Source |
 | --- | --- | --- | --- |
@@ -720,6 +806,10 @@ this is a draft.
 | D-3 | Every LM `fell-asleep` counted began with an LM-choice `sleep`/`sleep-until` of that seat (decision outcome `acted`). Budget refusals = 0 and handbacks = 0. `fell_back` consults are reported, and any act they let `rule` decide is excluded from D-1/D-2 and listed | exact | I-LDL-5 (red team #825 C2) |
 | D-4 | US$ per LM seat-day | **≤ 0.015** | operator-accepted figure (coordinator, 2026-12-12) |
 | D-5 | calls per LM seat-day by trigger kind; fallbacks by outcome; consults while asleep by kind; `asleep_dropped`; CC-b's loop share and closings | reported | §6, D-LDL-6, CC-b |
+
+**[r3] Gate judgement.** D-1 to D-5 stand. The verdicts are measurements of an emergent day, not targets: a D-1 INVALID
+because LM people do not sleep or eat without a reminder is a **valid finding**, reported with its causes; no nudge is
+added to make it pass (operator 2026-12-13). Any FAIL of D-1 or D-4 returns to the operator with the D-5 breakdown.
 
 - **PASS:** D-1, D-3 and D-4 hold.
 - **FAIL:**
@@ -733,17 +823,18 @@ this is a draft.
 | --- | --- | --- |
 | M1 | The home is labelled from `NameBook` only ("somewhere") | C1 render test; C3: no LM person reaches home → `sleep_low` |
 | M2 | `sleep_offered` forced false | C1 act-enum test; C3 `sleep_low` |
-| M3 | `part_due` never fires | C2 table; C3 `still` and `sleep_low` (nobody goes home at 18:00) |
-| M4 | `night_due` ignores `reconsider_minutes` (fires every step) | C2 table; C3 per-kind ceiling |
-| M5 | `meal_due` fires while asleep | C2 table; C3 consults-while-asleep check |
-| M6 | `idle_due` fires at the agenda's place | C2 table; C3 per-kind ceiling |
+| ~~M3~~ | ~~`part_due` never fires~~ **[r3] void** (no `part`) | — |
+| ~~M4~~ | ~~`night_due` ignores `reconsider_minutes`~~ **[r4] replaced:** `rhythm_due` ignores the period (fires every step) | C2 table (`test_an_awake_person_thinks_every_period…`); C3 per-kind ceiling |
+| ~~M5~~ | ~~`meal_due` fires while asleep~~ **[r3] replaced:** `cadence` due while asleep | C2 table (`…no_rhythm_consult_while_asleep…`); C3 consults-while-asleep check |
+| ~~M6~~ | ~~`idle_due` fires at the agenda's place~~ **[r4] replaced:** a consult does not restart the rhythm (`consulted` a no-op) | C2 table (`test_any_consult_restarts_the_rhythm`); `test_daily_seat` state |
 | M7 | `DailyState` not saved in `SeatState` | `test_lockstep_run.py` (iii) resume equality |
 | M8 | The sleep gate removed (`arrived` consulted while asleep) | C2 unit; C3 consults-while-asleep check |
 | M9 | `reached` armed on a refused `go` | C2 table |
-| M10 | `meal_times` default changed to `["08:00","13:00","19:00"]` | C2 provenance test |
-| M11 | The first-observation baseline skipped (part never asked at start when away) | C2 table |
+| ~~M10~~ | ~~`meal_times` default changed~~ **[r4] replaced:** `think_every_minutes` default changed from 60 | C2 table (asserts 60, Q-EM-1); `test_reference` (generated docs) |
+| ~~M11~~ | ~~The first-observation baseline skipped~~ **[r4] replaced:** the first observation ignores the seat's phase (every seat ticks at once) | C2 table (first case; seats have different phases) |
+| **[r3] M15** | A waiting `feeling` is displaced by a rhythm trigger | C2 `Pending` case (`feeling` × `cadence`, `reached`) |
 | M12 | A daily trigger displaces a waiting `spoken_to` in `Pending` | existing `Pending` tests (#565) plus a C2 case |
-| M13 | A daily trigger (`night`, `meal`, `idle`, `part`, `reached`) displaces a waiting `upcoming` in `Pending` | a new C2 `Pending` case: an `upcoming` waits, each daily kind is offered, and the consult's trigger is still `upcoming` (red team #825 C3) |
+| M13 | A daily trigger (**[r3]** `cadence`, `reached`) displaces a waiting `upcoming` in `Pending` | a new C2 `Pending` case: an `upcoming` waits, each daily kind is offered, and the consult's trigger is still `upcoming` (red team #825 C3) |
 | M14 | A `fell_back` consult's `rule`-decided sleep counted as an LM sleep | C3's decision-log check, with a fixture in which one consult is forced to fall back (red team #825 C2) |
 
 Each mutant is applied by hand to the implementation, the named test is run, and the red output is recorded in the

@@ -541,6 +541,7 @@ class SeatRunner:
                     seen.frame.observation,
                     self._controller,
                     self._pending,
+                    seat=self._key,
                     event=self._store.cursor() or EventId("0"),
                     received_at=self._clock(),
                 )
