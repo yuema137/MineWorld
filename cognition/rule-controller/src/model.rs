@@ -94,7 +94,7 @@ impl<'de> Visitor<'de> for Fields {
 impl Rule {
     fn controller(parameters: &RuleParameters, consult: &Consult<'_>) -> PacedRuleController {
         PacedRuleController::new(consult.seed.raw(), consult.pace)
-            .commuting(parameters.commute, consult.stride)
+            .commuting(parameters.commute)
             .bossing(parameters.boss)
             .needing(parameters.needs.clone())
             .pricing(parameters.pricing.clone())
@@ -109,9 +109,5 @@ impl DecisionModel for Rule {
 
     fn decide(&self, parameters: &RuleParameters, consult: &Consult<'_>) -> Option<ActionRequest> {
         Self::controller(parameters, consult).decide(consult.observation)
-    }
-
-    fn step(&self, parameters: &RuleParameters, consult: &Consult<'_>) -> Option<ActionRequest> {
-        Self::controller(parameters, consult).step(consult.observation)
     }
 }

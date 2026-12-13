@@ -159,10 +159,6 @@ mod twins {
                 fn decide(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
                     None
                 }
-
-                fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-                    None
-                }
             }
         };
     }

@@ -1,7 +1,7 @@
 //! The trait every in-process decision model implements, and the object-safe form a host holds.
 //!
 //! ```text
-//! DecisionModel        a model type: an id, a package, typed parameters, decide and step — pure, &self
+//! DecisionModel        a model type: an id, a package, typed parameters, decide — pure, &self
 //! Configured<M>        that model with the parameters a decision list gave it
 //! SeatModel            what a host holds per seat: Arc<dyn SeatModel>, built by the installed set
 //! ```
@@ -42,10 +42,6 @@ pub struct Consult<'a> {
     /// The answer window: the host's consult period, in world seconds. A line heard in
     /// `(t − pace, t]` is the consult at `t`'s to answer.
     pub pace: SimDuration,
-    /// How often the host asks for the next stride of a walk, in world seconds: the cadence that
-    /// turns a way's length into a duration (`ARC-282`). Host context like `pace`; a model that
-    /// ignores it decides as before.
-    pub stride: SimDuration,
     /// What the seat perceives now, and nothing else (`INV-13`).
     pub observation: &'a Observation<Value>,
 }
@@ -107,8 +103,7 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     fn decide(&self, parameters: &Self::Parameters, consult: &Consult<'_>)
     -> Option<ActionRequest>;
 
-    /// The next stride of a disclosed walk, between consults; nothing when there is no walk to step.
-    fn step(&self, parameters: &Self::Parameters, consult: &Consult<'_>) -> Option<ActionRequest>;
+    // No `step`: a walk is strided by `movement` once a world second (`ARC-391`), never by a model.
 }
 
 /// The object-safe form a host holds per seat: a model with its decoded parameters.
@@ -118,9 +113,6 @@ pub trait SeatModel: Send + Sync {
 
     /// [`DecisionModel::decide`] with this seat's parameters.
     fn decide(&self, consult: &Consult<'_>) -> Option<ActionRequest>;
-
-    /// [`DecisionModel::step`] with this seat's parameters.
-    fn step(&self, consult: &Consult<'_>) -> Option<ActionRequest>;
 }
 
 /// `SeatModel` stays object-safe: a host holds `Arc<dyn SeatModel>`, and this line stops compiling first.
@@ -168,9 +160,5 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
 
     fn decide(&self, consult: &Consult<'_>) -> Option<ActionRequest> {
         self.model.decide(&self.parameters, consult)
-    }
-
-    fn step(&self, consult: &Consult<'_>) -> Option<ActionRequest> {
-        self.model.step(&self.parameters, consult)
     }
 }

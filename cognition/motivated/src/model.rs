@@ -18,7 +18,7 @@
 //! and wandering carry `wakeful` (`1 000 − pressure`, #686). Without it no consideration is added and every
 //! score is as before.
 //!
-//! `decide` is a function of `(settings, seed, pace, stride, observation)`: no state is kept between consults (ARC-27),
+//! `decide` is a function of `(settings, seed, pace, observation)`: no state is kept between consults (ARC-27),
 //! and every draw is `Draw::salted` with this model's own salt, so it is independent of `rule`'s.
 
 use mineworld_contracts::{ActionRequest, Observation, PersonId, SimDuration};
@@ -62,21 +62,19 @@ pub fn decide(
     settings: &Settings,
     seed: u64,
     pace: SimDuration,
-    stride: SimDuration,
     observation: &Observation<Value>,
 ) -> Option<ActionRequest> {
     // Asleep is a state, not a choice: `wake` when a punctual part's commute is due, else nothing — a
     // sleeper scores no option (SD-Nc-7). Not asleep, nothing here changes and no draw is taken.
-    if let Some(decided) =
-        NeedsPolicy::default().asleep(observation, Some((settings.commute, stride)), pace)
+    if let Some(decided) = NeedsPolicy::default().asleep(observation, Some(settings.commute), pace)
     {
         return decided;
     }
     let mut context = Context::new(observation, settings)?;
-    context.hosted(&settings.commute, pace, stride);
+    context.hosted(&settings.commute, pace);
     // Arrived early at a punctual next part's place, I wait there: the part in force no longer calls me
     // away, as if I were where my day says.
-    if commute::holds(observation, &settings.commute, pace, stride) {
+    if commute::holds(observation, &settings.commute, pace) {
         context.at_agenda = true;
     }
     // The vote my stance casts, if a ballot is open: `rule`'s pure function, no draw (`ARC-380`).
@@ -108,11 +106,6 @@ pub fn decide(
         draw.offset(WANDER_AXIS, WANDER_DRAWS.1),
     );
     options::request(&choice, &context, greeting, kind, wander)
-}
-
-/// The next stride of the observer's own walk, between consults (`rule`'s `step`; takes no draw).
-pub fn step(observation: &Observation<Value>) -> Option<ActionRequest> {
-    act::step(observation)
 }
 
 /// The wording a greeting is chosen with: one of the rule's fixed greetings, by its draw.
@@ -226,16 +219,7 @@ impl DecisionModel for Motivated {
             parameters.settings(),
             consult.seed.raw(),
             consult.pace,
-            consult.stride,
             consult.observation,
         )
-    }
-
-    fn step(
-        &self,
-        _parameters: &MotivatedParameters,
-        consult: &Consult<'_>,
-    ) -> Option<ActionRequest> {
-        step(consult.observation)
     }
 }

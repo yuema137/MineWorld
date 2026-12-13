@@ -11,7 +11,7 @@ use mineworld_contracts::{
 };
 use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
 use mineworld_movement::{
-    Destination, Move, Passage, Passages, WalkStep, WalkTo, Walking, move_offer_requirement,
+    Destination, Move, Passage, Passages, WalkTo, Walking, move_offer_requirement,
 };
 use serde_json::{Value, json};
 
@@ -71,8 +71,6 @@ struct View {
     /// step-11 SD-N8).
     my_walk: Option<Destination>,
     bobs_walk: bool,
-    /// Whether the world offers me `walk-step` (only to a walker, in the real world).
-    walk_step_offered: bool,
 }
 
 impl View {
@@ -93,7 +91,6 @@ impl View {
             )],
             my_walk: None,
             bobs_walk: false,
-            walk_step_offered: false,
         }
     }
 
@@ -135,13 +132,6 @@ impl View {
                     move_offer_requirement(),
                 ));
             }
-        }
-        if self.walk_step_offered {
-            affordances.push(Affordance::available(
-                WalkStep::ACTION_TYPE,
-                None,
-                move_offer_requirement(),
-            ));
         }
         for (person, location, may_talk) in &self.people {
             let mut other = PerceivedEntity::new(id(*person), EntityType::Person).at(*location);
@@ -531,78 +521,7 @@ fn on_a_street_of_five_doors_every_door_is_chosen_and_each_is_kept_for_a_window(
     );
 }
 
-/// SD-N16: `step` asks for the next stride of *my* walk — `walk-step`, by me, with no payload but an
-/// empty one — exactly when my walk is disclosed and the world offers `walk-step`; otherwise nothing.
-#[test]
-fn step_asks_for_my_stride_only_while_my_walk_is_disclosed_and_offered() {
-    let cases = [
-        (
-            true,
-            true,
-            false,
-            true,
-            "my walk disclosed, walk-step offered",
-        ),
-        (true, false, false, false, "walk-step not offered"),
-        (false, true, false, false, "no walk of mine disclosed"),
-        (false, true, true, false, "only Bob's walk disclosed"),
-    ];
-    for (my_walk, offered, bobs_walk, steps, what) in cases {
-        let view = View {
-            my_walk: my_walk.then_some(Destination::Place(in_cafe(6_000, 6_000))),
-            walk_step_offered: offered,
-            bobs_walk,
-            ..View::new()
-        };
-        let asked = controller(7).step(&view.build());
-        assert_eq!(asked.is_some(), steps, "{what}");
-        if let Some(request) = asked {
-            assert_eq!(*request.action_type(), WalkStep::ACTION_TYPE, "{what}");
-            assert_eq!(request.actor(), id(ME), "{what}: asked by me");
-            assert_eq!(request.target(), None, "{what}: against nobody");
-            assert_eq!(request.payload().payload(), b"{}", "{what}: no payload");
-        }
-    }
-}
-
-/// SD-N16 / F-N14: `step` never answers, greets or draws. With a line waiting in my window it still
-/// asks only for the stride; its answer is the same for every seed and at every instant; and asking
-/// it twice on one observation gives the same answer.
-#[test]
-fn step_never_answers_takes_no_draw_and_is_a_function_of_the_observation() {
-    let mut view = View {
-        my_walk: Some(Destination::Place(in_cafe(6_000, 6_000))),
-        walk_step_offered: true,
-        heard: vec![said(BOB, "hello", NOW - 30)],
-        ..View::new()
-    };
-    let mut answers = Vec::new();
-    for at in (NOW..NOW + 20 * PACE).step_by(97) {
-        view.at = at;
-        let observation = view.build();
-        for seed in 0..SEEDS {
-            let first = controller(seed).step(&observation);
-            assert_eq!(
-                first,
-                controller(seed).step(&observation),
-                "seed {seed} at {at}"
-            );
-            answers.push(first);
-        }
-    }
-    assert!(
-        answers.windows(2).all(|pair| pair[0] == pair[1]),
-        "one answer for every seed and instant"
-    );
-    assert!(
-        answers[0]
-            .as_ref()
-            .is_some_and(|request| *request.action_type() == WalkStep::ACTION_TYPE),
-        "and it is the stride, never a reply"
-    );
-}
-
-/// DL-a SD-DLa-2: `rule`, held as a host holds it (`dyn SeatModel`), decides and steps exactly as
+/// DL-a SD-DLa-2: `rule`, held as a host holds it (`dyn SeatModel`), decides exactly as
 /// `PacedRuleController::new(seed, pace)` on every view these tests build — a line waiting, my walk
 /// disclosed or not, walking offered or not, across seeds, instants and two paces.
 #[test]
@@ -619,7 +538,6 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
         },
         View {
             my_walk: Some(Destination::Place(in_cafe(6_000, 6_000))),
-            walk_step_offered: true,
             ..View::new()
         },
         View {
@@ -638,7 +556,6 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
                     let consult = Consult {
                         seed: Seed::new(seed),
                         pace: SimDuration::from_seconds(pace),
-                        stride: SimDuration::from_seconds(30),
                         observation: &observation,
                     };
                     let decision = rule.decide(&consult);
@@ -646,11 +563,6 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
                         decision,
                         paced.decide(&observation),
                         "decide: seed {seed}, at {at}"
-                    );
-                    assert_eq!(
-                        rule.step(&consult),
-                        paced.step(&observation),
-                        "step: seed {seed}"
                     );
                     decided += usize::from(decision.is_some());
                 }

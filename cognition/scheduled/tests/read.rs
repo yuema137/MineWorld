@@ -24,10 +24,6 @@ impl DecisionModel for RuleLike {
     fn decide(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
-
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
 }
 
 mod catalog {

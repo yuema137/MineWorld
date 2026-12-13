@@ -258,14 +258,14 @@ enum Subcommand {
         #[arg(long, value_name = "DIR")]
         save: Option<PathBuf>,
         /// World seconds between a seat's consults (default 900). A measurement knob for FX-24
-        /// (`ARC-69` item 11): a multiple of the run's stride step (`--stride`).
+        /// (`ARC-69` item 11): a multiple of `--step`. A run takes at most one seat fewer than the pace.
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
         pace: Option<u64>,
-        /// World seconds between a walking seat's stride consults (default 30). A divisor of the pace;
-        /// a run takes at most one seat fewer than the stride, so a larger world passes a larger one
-        /// (`ARC-341`).
+        /// World seconds between the steps of a seat hosted in lockstep (`--cognition`, default 30). A
+        /// divisor of the pace; with such seats a run takes at most one seat fewer than the step (`ARC-341`).
+        /// Walks take world time on their own (`ARC-391`): nothing paces them.
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
-        stride: Option<u64>,
+        step: Option<u64>,
         /// Host the seats assigned an out-of-process model through the cognition process given after
         /// `--`, in lockstep: world time waits for each consult (ARC-383). Requires --save.
         #[arg(long, requires = "command")]
@@ -686,7 +686,7 @@ async fn main() -> ExitCode {
             days,
             save,
             pace,
-            stride,
+            step,
             cognition,
             command,
             decisions,
@@ -704,7 +704,7 @@ async fn main() -> ExitCode {
                 save,
                 roots,
                 pace: pace.map_or(run::PACE, seconds),
-                stride: stride.map_or(run::RUN_STEP, seconds),
+                step: step.map_or(run::LOCKSTEP_STEP, seconds),
                 decisions: decisions.args(),
                 cognition: cognition.then_some(command),
             })

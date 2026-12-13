@@ -28,10 +28,6 @@ impl DecisionModel for Idle {
     fn decide(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
-
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
 }
 
 #[derive(Deserialize)]
@@ -188,10 +184,9 @@ fn the_shared_vectors_hold_for_the_rust_band() {
             let consult = Consult {
                 seed: Seed::new(7),
                 pace: SimDuration::from_seconds(900),
-                stride: SimDuration::from_seconds(30),
                 observation: &seen,
             };
-            // `run`'s own entry: the band on the lattice, the model's stride between lattice instants.
+            // `run`'s own entry: the band on the lattice, nothing between lattice instants (`ARC-391`).
             let (request, fired) = band.consult(
                 &model as &dyn SeatModel,
                 &consult,

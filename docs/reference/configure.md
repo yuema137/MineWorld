@@ -97,6 +97,37 @@ One SPDX licence identifier, such as MIT, checked against the SPDX licence list.
 
 **Type:** text.
 
+<a id="configure-movement"></a>
+
+## `configure/movement.yaml`
+
+Read when `world.yaml` lists `movement` under `configure:`.
+Read by the `movement` system (package `mineworld-movement`), which a world enables in `systems:`.
+
+`configure/movement.yaml` (`ARC-61`): the world's default walking speed.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `walking_speed_mm_s` | [WalkingSpeed](#configure-movement-walkingspeed) | yes | — | — | How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+walking_speed_mm_s: 1340
+```
+
+### Types used above
+
+<a id="configure-movement-walkingspeed"></a>
+
+#### `WalkingSpeed`
+
+Millimetres per world second.
+
+**Type:** whole number. **Bounds:** 300 to 2000.
+
 <a id="configure-economy"></a>
 
 ## `configure/economy.yaml`

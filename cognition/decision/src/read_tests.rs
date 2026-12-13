@@ -40,10 +40,6 @@ impl DecisionModel for Steady {
     fn decide(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
-
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
 }
 
 /// A model with parameters.
@@ -58,10 +54,6 @@ impl DecisionModel for Probe {
     fn decide(&self, _: &Patience, _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
-
-    fn step(&self, _: &Patience, _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
 }
 
 /// Stands in for `rule`, which this crate cannot depend on: the implicit default's id.
@@ -74,10 +66,6 @@ impl DecisionModel for RuleLike {
     type Parameters = ();
 
     fn decide(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
-
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
 }

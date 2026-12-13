@@ -31,9 +31,8 @@
 //!
 //! **It names destinations; the world walks there.** Every walking band asks movement's `walk-to` —
 //! a doorway's place, a person, a point nearby — and movement plans the route, round whatever the
-//! world's geometry holds (`DECISIONS.md` `ARC-75`). The strides are asked one at a time through
-//! [`PacedRuleController::step`], at the cadence of whoever drives the controller. No route, stride or
-//! wall is computed here.
+//! world's geometry holds (`DECISIONS.md` `ARC-75`), and walks it at the walker's speed as world time
+//! passes (`ARC-391`). No route, stride or wall is computed here, and nothing asks for a stride.
 //!
 //! # The draws
 //!
@@ -75,7 +74,7 @@ use mineworld_group_activity::{
 };
 // The seeded draws, moved verbatim to the trait crate every model shares (DL-a SD-DLa-2).
 use mineworld_decision::{Draw, mix};
-use mineworld_movement::{Destination, Passage, WalkStep, WalkTo};
+use mineworld_movement::{Destination, Passage, WalkTo};
 use mineworld_sleep::SleepUntil;
 use serde_json::Value;
 
@@ -124,13 +123,12 @@ const DOOR_WINDOW: i64 = 21_600;
 /// Every action type this rule builds a request for by name: its own bands decide them, so the generic
 /// offered band leaves them out of its draw (`offered.rs`, `DECISIONS.md` `ARC-151`). A band that comes to
 /// decide another action by name adds its type here.
-pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 14] = [
+pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 13] = [
     Talk::ACTION_TYPE,
     // conversation's farewell, offered complete in every running conversation: this rule has no
     // farewell policy, so nobody takes leave by chance (`pr-conversation-closings.md` D-CC-7).
     EndConversation::ACTION_TYPE,
     WalkTo::ACTION_TYPE,
-    WalkStep::ACTION_TYPE,
     Invite::ACTION_TYPE,
     AcceptInvitation::ACTION_TYPE,
     DeclineInvitation::ACTION_TYPE,
@@ -152,8 +150,8 @@ pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 14] = [
 pub struct PacedRuleController {
     seed: u64,
     pace: SimDuration,
-    /// The commute policy and the host's stride cadence; [`None`] plans no commute (`commute.rs`).
-    commute: Option<(Commute, SimDuration)>,
+    /// The commute policy; [`None`] plans no commute (`commute.rs`).
+    commute: Option<Commute>,
     /// The boss policy, for a manager offered `penalize`; [`None`] penalizes nobody (`boss.rs`).
     boss: Option<Boss>,
     /// The needs policy; [`None`] eats, sleeps and wakes by no band (`needs.rs`).
@@ -198,11 +196,11 @@ impl PacedRuleController {
         self
     }
 
-    /// The same controller, setting out for a punctual part of its day by `commute`, with the host
-    /// asking for a stride every `stride` world seconds (`ARC-282`).
+    /// The same controller, setting out for a punctual part of its day by `commute` (`ARC-282`), its
+    /// walk taking a world second a stride at its disclosed speed (`ARC-391`).
     #[must_use]
-    pub const fn commuting(mut self, commute: Commute, stride: SimDuration) -> Self {
-        self.commute = Some((commute, stride));
+    pub const fn commuting(mut self, commute: Commute) -> Self {
+        self.commute = Some(commute);
         self
     }
 
@@ -223,18 +221,17 @@ impl PacedRuleController {
 
     /// The place a due commute heads for at this consult, if any (`commute.rs`).
     fn due(&self, observation: &Observation<Value>) -> Option<PlaceId> {
-        let (commute, stride) = self.commute?;
-        commute.due(observation, self.pace, stride)
+        self.commute?.due(observation, self.pace)
     }
 
     /// The precedence of a due commute among the hard rungs.
     fn precedence(&self) -> Precedence {
         self.commute
-            .map_or(Precedence::First, |(commute, _)| commute.precedence)
+            .map_or(Precedence::First, |commute| commute.precedence)
     }
 
     /// A due commute's request: a `walk-to` its place, asked with no draw; when my walk already goes
-    /// there, only an in-window line may be answered between strides, and nothing redirects the walk.
+    /// there, only an in-window line may be answered on the way, and nothing redirects the walk.
     fn commute(
         &self,
         observation: &Observation<Value>,
@@ -256,7 +253,7 @@ impl PacedRuleController {
     ///
     /// A due commute (`commute.rs`) comes first, or after the two answers when the policy says
     /// `after-replies`: it asks `walk-to` the next part's place, or, when my walk already goes there,
-    /// at most answers a line between strides. Otherwise,
+    /// at most answers a line on the way. Otherwise,
     /// in order: answer the newest line somebody said to me since my last consult, if the server
     /// says I may speak to them; then the agenda and the social initiative; then, sometimes, a
     /// complete affordance the world offers; otherwise, by the seeded draw, greet somebody I may
@@ -335,17 +332,17 @@ impl PacedRuleController {
         let mine = agenda::own(observation);
         // Arrived early at a punctual next part's place, I wait there: it counts as being where my day
         // says (`commute.rs`).
-        let waiting = self.commute.is_some_and(|(commute, stride)| {
-            crate::commute::holds(observation, &commute, self.pace, stride)
-        });
+        let waiting = self
+            .commute
+            .is_some_and(|commute| crate::commute::holds(observation, &commute, self.pace));
         // Hungry with nothing nourishing held: buy food here, or walk toward a disclosed shop, no draw
         // (`needs.rs`, Q-S35-OP1 (b)) — while waiting at a punctual part's place for it to begin, only a
         // purchase here, never a walk away (D-Nc2-5, F-Nd-8), so that an errand does not make me late.
         // No `needs` disclosed, nothing here changes.
         if let Some(decided) = self.needs.as_ref().and_then(|needs| {
             needs.fetch_within(observation, waiting, |to| {
-                self.commute.is_none_or(|(commute, stride)| {
-                    crate::commute::errand_fits(observation, &commute, self.pace, stride, to)
+                self.commute.is_none_or(|commute| {
+                    crate::commute::errand_fits(observation, &commute, self.pace, to)
                 })
             })
         }) {
@@ -426,16 +423,6 @@ impl PacedRuleController {
         } else {
             None
         }
-    }
-
-    /// The next stride of my own walk, or nothing: what a host asks between two consults of `decide`
-    /// while my walk is disclosed (`step-11-bodies.md` SD-N16).
-    ///
-    /// A separate function, not a band of [`Self::decide`], because `decide` must be asked exactly one
-    /// pace apart for "answer each line once" to hold. `step` answers nothing, greets nobody and takes
-    /// no draw, so asking it at any instant changes nothing `decide` relies on.
-    pub fn step(&self, observation: &Observation<Value>) -> Option<ActionRequest> {
-        crate::act::step(observation)
     }
 
     /// The reply to the lowest-id speaker whose newest line was heard in this consult's window and

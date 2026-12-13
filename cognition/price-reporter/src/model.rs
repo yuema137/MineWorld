@@ -79,12 +79,4 @@ impl DecisionModel for PriceReporter {
             .or_else(|| survey(consult.observation))
             .or_else(|| Rule.decide(&RuleParameters::default(), consult))
     }
-
-    fn step(
-        &self,
-        _parameters: &ReporterParameters,
-        consult: &Consult<'_>,
-    ) -> Option<ActionRequest> {
-        Rule.step(&RuleParameters::default(), consult)
-    }
 }

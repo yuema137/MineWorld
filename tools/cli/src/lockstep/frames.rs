@@ -2,7 +2,7 @@
 //! line over the child's stdin and stdout (`pr-ma-3-world-day-budgets.md` §4.2, `ARC-383`).
 //!
 //! ```text
-//! run → cog   hello    {version, world_instance, stride, seats:[{seat, entity}], since:{seat: cursor|null}}
+//! run → cog   hello    {version, world_instance, step, seats:[{seat, entity}], since:{seat: cursor|null}}
 //! cog → run   ready    {version, cursors:{seat: cursor|null}}             the memory home's cursors
 //! cog → run   fatal    {seat|null, reason}                                unrecoverable; the child then exits
 //! run → cog   step     {seat, at, observation, perceived, through}
@@ -53,12 +53,13 @@ pub struct HelloSeat {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case", deny_unknown_fields)]
 pub enum HostFrame {
-    /// The run's world, its stride and its external seats; `since` is the save's newest fact per seat.
+    /// The run's world, its step and its external seats; `since` is the save's newest fact per seat.
     Hello {
         version: u32,
         world_instance: WorldInstanceId,
-        /// World seconds between two of a seat's instants (`--stride`): the cadence a walk is stepped at.
-        stride: u32,
+        /// World seconds between two of a seat's instants (`--step`). Not a walking cadence: movement walks
+        /// a walk (`ARC-391`).
+        step: u32,
         seats: Vec<HelloSeat>,
         since: BTreeMap<EntityKey, Option<EventId>>,
     },

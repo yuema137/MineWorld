@@ -515,14 +515,44 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   - `cognition/rule-controller/src/{act.rs, commute.rs, paced.rs}` and `cognition/motivated/src/model.rs`: the commute
     estimate reads the disclosed speed.
   - Test fixtures that use `--stride`.
-- [ ] Implementation.
-- [ ] Validation:
+- [x] Implementation. `cognition/decision` (`Consult::stride`, `DecisionModel::step`, `SeatModel::step` removed);
+  `rule-controller` (`commute.rs`: `strides`/`estimate`/`lead` take the walker's `WalkingSpeed`, read from the
+  self-disclosed `gait` by `commute::speed`; `due`/`holds`/`errand_fits`/`leave_by` lose their stride argument;
+  `paced.rs` `commuting(commute)`, `step` and `WalkStep` removed; `act::step` removed; `needs.rs`);
+  `motivated` (`decide` loses `stride`; `step` removed; `options.rs`); `scheduled` band (no step between lattice
+  instants); `price-reporter`; `tools/cli/src/run.rs` (a time-ordered `(instant, seat)` schedule: in-process seats
+  on their lattice only, external seats every `--step`; caps `pace − 1` and, with external seats, `step − 1`;
+  `first_due` for resume; `LOCKSTEP_STEP`; activity `move` = `move` + `walk-to`); `main.rs` (`--step`);
+  `hosted.rs` (`PacedSeat` lattice only; `EMBODIED_STEP` gone); lockstep `hello.step`. The estimate table
+  (`cognition/rule-controller/tests/estimate-table.json`) is re-cut by hand for speeds. CLI tests migrated:
+  `run.rs` (the cap test), `run_restart.rs` (the late walk 1.4 km), `walking.rs`, `walking_pace.rs` (NW-9 reversed:
+  world-time speed at every scale), `item_names.rs`, `ac7_many_players.rs`, `support` (`walk_there` waits for the
+  world's walk; `walk_ended`), `walk_parity.rs` (new).
+- [x] Validation (2026-12-13, working tree on `91930dd2d`):
+  - `cargo test --no-fail-fast` of `mineworld-decision`, `-rule-controller`, `-motivated`, `-scheduled`,
+    `-price-reporter`, `-installed-models`: all `ok` after two literals re-derived by hand (commute window 12 + 318 s;
+    the sleep cut 354 min) (PASS).
+  - Through `with-slot.sh`: `cargo test -p mineworld-cli --bin mineworld --test run --test run_restart --test
+    walk_parity --test walking --test walking_pace --test ac7_many_players --test item_names`. First pass: bin 18 ok,
+    run 4 ok (the 300-day determinism included), run_restart 2/3 (the late walk was over by 23:45:37: the walker
+    had wandered next to the door — fixed by idling it in a field 1.4 km away), walk_parity 1 ok (65 s), walking 7/9,
+    walking_pace 1/2, ac7 ok, item_names ok. Fixed: walking's world-time case used a route the hall's slot wall bends
+    (now a clear north leg) and counted the genesis placement; NV-4's uninterrupted run now advances at the same
+    instants as the killed one (each advance is a journal row); walking_pace's duration tolerance is the 10 Hz
+    frames' sampling (2 + s/5 s). Re-run: walking 9/9, walking_pace 2/2, run_restart 3/3 (PASS).
+  - Measured by walking_pace: median 1 340 mm per world second at 1×, 6×, 12× and 24×; 1 346, 8 075, 15 821 and
+    32 433 mm per wall second (PASS: INV-RP-1 across scales).
+  - `walk_parity.rs`: run, server 1× and server 12× give the identical first walk (PASS). (d) `run --cognition` is
+    not part of this test: the lockstep path is exercised by `cognition/lm-controller/tests/test_lockstep_run.py`.
   - `tools/cli/tests/walk_parity.rs` (new, the parity test, §7.1).
   - `cargo test -p mineworld-cli --test run --test run_restart --test demo_a`.
   - The commute tests (`commute_tests.rs`, motivated `commute_tests.rs`) assert lead times from the disclosed speed.
   - Negative: `run --stride 30` fails with clap's unknown-argument message, and the release note names `--step`.
-- [ ] Review: no rule moved into a host; the lockstep resume arithmetic (`run.rs:195-210`) is still correct with
-  external-only rounds; `run.rs` stays ≤ 808 lines or shrinks.
+- [x] Review: no rule moved into a host (hosts lost their walking logic); the lockstep head-actor adjustment
+  (`begun.start -= 1`) is unchanged and `first_due` resumes each seat at its first instant ≥ start (unit-tested);
+  `run.rs` 810 lines (808 before; the two tests that replace the stride-round test add the growth). M-a5 as written ("PacedSeat multiplies a walking parameter by the scale") has no
+  site: `PacedSeat` holds no walking parameter any more; `walk_parity.rs` (c) and `walking_pace.rs` hold any
+  host-side speed to 1 340 mm per world second. RP-b1 shares `run.rs`/`hosted.rs`: whichever merges second rebases.
 - **Acceptance:** `git grep -E "walk-step|WalkStep|EMBODIED_STEP|RUN_STEP" -- tools cognition/decision
   cognition/rule-controller cognition/motivated` is empty; the parity test passes.
 
