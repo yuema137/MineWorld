@@ -538,7 +538,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The cast's bodies (Git LFS; #720): the Lakeside --sit-points probe and the 3D sit tests measure them, and a
+      # The cast's bodies (Git LFS; #720): the 3D sit tests (client_3d_sit_player, client_sit_checks) measure them, and a
       # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
       # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
       # about 205 MB of LFS on a miss, which it then saves.
@@ -649,7 +649,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The cast's bodies (Git LFS; #720): the Lakeside --sit-points probe and the 3D sit tests measure them, and a
+      # The cast's bodies (Git LFS; #720): the 3D sit tests (client_3d_sit_player, client_sit_checks) measure them, and a
       # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
       # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
       # about 205 MB of LFS on a miss, which it then saves.
