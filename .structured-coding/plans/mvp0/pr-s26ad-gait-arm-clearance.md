@@ -11,6 +11,15 @@ this PR follows with a per-clip offline bake of `Walk` and `Jog_Fwd`, indexed by
 judged under G-9w / AC-1, with an AC-11-style blend rule. **Ruling 6 of S26-ac (operator, 2026-12-09):** Grace's
 right-arm Stand ↔ Walk cross-fade finding (42.0 mm, `ground_findings.json` `arms.blend.Right.limb_mm`) is owed by
 this PR.
+**Operator rulings during implementation (relayed by the coordinator):**
+1. **Look gate (2026-12-12):** the walking and jogging arms' look is accepted, all 22 bodies: "接受，做全部 22 人".
+2. **AC-3 for walk and jog (2026-12-13, "同意两条，合并"):** restated as "the correction changes no CC-11 forearm or
+   wrist reading (on = off within 0.5°), and abduction stays inside AAOS". The UAL `Walk` and `Jog_Fwd` clips miss
+   CC-11 on their own (forearm supination, wrist deviation), with or without this PR; that is owed by the animation
+   lane, issue #833. AC-3 on `Stand` is unchanged.
+3. **AC-9 (2026-12-13, same ruling):** passes on the median frame-time delta over 6 rounds (walk 0.157–0.215 ms, jog
+   0.140–0.195 ms, bound +0.3 ms). The p95 statistic is deferred to #832 (AC-9 restated as a share of the frame
+   budget per body on the slowest supported platform).
 **Parent:** [`pr-s26ac-arm-clearance.md`](pr-s26ac-arm-clearance.md) (revision 5, §9a; this PR reuses its mechanism
 unchanged and extends it from one clip to three) · [`step-26-cast.md`](step-26-cast.md) · issue #794.
 **Base:** `origin/main` after S26-ac merges · **Lane:** cast / NPC · **Credits:** none (no paid generation).
@@ -656,3 +665,18 @@ headless, off vs on per round):
   `drawn_failures`): a re-bake without re-rendered sheets fails CI. Self-test 89 cases.
 - Mutants caught: a table re-baked (a θ changed) without a re-render fails `check_cast` naming the sheet; the sheet
   check removed from `drawn_failures` fails the CC-15 self-test.
+
+### Operator rulings on C1 and C2 (2026-12-13, "同意两条，合并", relayed by the coordinator)
+
+- **AC-3 for walk and jog, restated:** "the correction changes no CC-11 forearm or wrist reading (on = off within
+  0.5°), and abduction stays inside AAOS".
+  - Measured (`_evidence/s26ad/gaitgates/ac3.txt`, `tools/ac3_onoff.py`): over the five bodies, both clips and both
+    arms, the largest on − off difference of the forearm rotation and wrist flexion and deviation ranges is **0.0°**;
+    drawn abduction 18.0–45.8°, inside AAOS's −50..180°. **PASS.**
+  - Phase matching: the first body of a probe run builds its off and on runs one frame apart, so its sampled frames
+    differ (Grace first: 0.5–0.6°; re-run with Greta first, `gates2.json`, Greta then reads 0.5–0.8° and Grace
+    0.0°). Each body is therefore read from the run in which it was not first (`tools/merge_gates.py`,
+    `gates-matched.json`).
+  - The UAL clips' own CC-11 misses: issue #833 (animation lane), with this evidence.
+- **AC-9:** PASS on the median frame-time delta over 6 rounds (upper ends 0.215 ms walking, 0.195 ms jogging). p95
+  deferred to #832.
