@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.1787,
     "cell": [
-      64,
+      65,
       107
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "elin-berg.gltf",
     "source_sha256": "92da532f7eb8c8ffa9cf3a67f9582dae5d2a70c82edbd6a58ceb4d758f140302",
     "source_bin_sha256": "4b73f16d5fe0722ab774e80b9ff4d25c65a57e75f08ba08d43e34fe767716492",
-    "pose_sha256": "de946ed8c229e8ce128b7d385a92fd4fe7ef74e11a62d35276878af409de4beb",
+    "pose_sha256": "302c0a30e1b59761a0fe47bd1016abf17dde7f4a0c37bd0edd96b684c0aa8b67",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "78236a29fcc0a9c21e9f3f7e3e00ad54429926db561e300599efcb2d92291e72"
   },
   "license": {
     "redistribution_allowed": true,

@@ -116,7 +116,7 @@ def import_errors(log: str) -> list[str]:
 def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str]:
     """The positive check, whatever Godot printed: every body asked for has a row with numeric rest and Stand
     readings, and its Stand loop played. "Played" is the probe's own `stand_motion` (`pose_sheet.gd`): the
-    Stand clip's position could be read (`Human.stand_clip_position`, which follows the client's tree layout),
+    Stand clip's position could be read (`Human.clip_position`, which follows the client's tree layout),
     some bone's pose changed at least `STAND_CHANGE_DEG` over the loop, the clip advanced at least
     `STAND_ADVANCE_SHARE` of its length in forward steps, and it never stalled longer than `STAND_STALL_S`.
     The lowest point alone cannot say: a body standing still on the floor reads the same at rest and through
@@ -142,7 +142,7 @@ def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str
         if readable is False:
             problems.append(
                 f"{body.id}: no Stand position: the probe could not read the Stand clip's playback position "
-                "(Human.stand_clip_position returned no number; does it follow the client's tree layout?)"
+                "(Human.clip_position returned no number; does it follow the client's tree layout?)"
             )
         elif readable is not True or None in (change, advanced, length, stall):
             problems.append(f"{body.id}: no Stand motion reading in the probe's result")
@@ -219,6 +219,7 @@ def stage(repo_root: Path, project: Path, chosen: Sequence[Body]) -> None:
         imp.write_text(pose_sheet.clean_import(imp.read_text()))
     shutil.copy2(repo_root / "tools/character_pipeline/godot/pose_sheet.gd", project / "pose_sheet.gd")
     shutil.copy2(repo_root / "tools/character_pipeline/godot/stand_gates.gd", project / "stand_gates.gd")
+    shutil.copy2(repo_root / "tools/character_pipeline/godot/probe_gait.gd", project / "probe_gait.gd")
     (project / "project.godot").write_text(pose_sheet.PROJECT_GODOT)
 
 
@@ -345,9 +346,11 @@ def run(
     if not judge:
         return report
     tol = tolerances or Tolerances.load(repo_root / TOLERANCES)
+    grips = {b.id: b.grip for b in chosen if b.grip}
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"
         measure(row, dump, tol)
+        judge_transitions(row, tol, grips.get(str(row["id"]), ""))
         measure_neck(repo_root, row, dump)
         if not keep_dumps:
             dump.unlink(missing_ok=True)
@@ -544,3 +547,21 @@ def gates_block(row: Mapping[str, object], godot: str) -> dict[str, object]:
         f"tools/character_pipeline/cast.py ground (stand_gates.gd on every Stand frame, Godot {godot})"
     )
     return block
+
+
+def judge_transitions(row: dict[str, object], tolerances: Tolerances, grip: str = "") -> None:
+    """The transition rule (PR S26-ad §2.5, `arm_record.transition_failures`) on one judged row, in place: the
+    Stand <-> Walk cross-fade (without the strap grip's arm) and the Walk <-> Jog switch, every frame at its
+    region's G-9w bound. A failure fails the body. Raw, like every gate `cast.py ground` runs: findings are
+    CC-10's."""
+    from mwcast import arm_record
+
+    arms = row.get("arms")
+    if not isinstance(arms, dict):
+        return
+    failed = arm_record.transition_failures(
+        cast(dict[str, object], arms), tolerances.bound, [grip] if grip else []
+    )
+    if failed:
+        row["reasons"] = [*cast(list[str], row.get("reasons", [])), *failed]
+        row["pass"] = False

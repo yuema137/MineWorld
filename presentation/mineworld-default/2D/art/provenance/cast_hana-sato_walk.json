@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.424,
     "cell": [
-      77,
+      78,
       121
     ],
     "anchor": [
@@ -62,7 +62,7 @@
     "source_file": "hana-sato.gltf",
     "source_sha256": "973d731a63bec86337eef7c8ee5c225468776ce005f9d8769b67bc3e4a9bdc26",
     "source_bin_sha256": "99c0fdd54e087277e9828eb4ebbef26999da7c689392532faf982b41d6c27e9b",
-    "pose_sha256": "c78aa15f89cc3e62fd3d74dc0ee5deac8daa11d8aa39d5ca31d9f814e22e2274",
+    "pose_sha256": "7d1dc2c762bbbcbe4fb55909ecf4d4776d86ae486755522a8631f0a548dad4a2",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "d230e0df511cc11b10f13705cc58dc8d490efa08355afa86f9c5d8425c551a65"
   },
   "license": {
     "redistribution_allowed": true,

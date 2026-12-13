@@ -137,7 +137,7 @@ fn print(
 }
 
 /// Checks the save is one this code reads, of `pack`. The backend is dropped before this returns.
-fn check_save(save: &Path, pack: &str) -> Result<(), String> {
+pub(crate) fn check_save(save: &Path, pack: &str) -> Result<(), String> {
     if !SqliteBackend::exists(save) {
         return Err(format!(
             "[mineworld] {} holds no save (no {})",

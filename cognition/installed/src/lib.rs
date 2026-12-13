@@ -5,7 +5,9 @@
 //! else learns the model: `decisions.yaml` model ids resolve through the [`Model`] catalog this expands to,
 //! the hosts drive each seat through it, and `mineworld packs list` lists its packages. An in-process line
 //! names a `DecisionModel` type; an `external "<id>"` line names a model that runs out of process and joins
-//! a seat over the protocol (`lm`, the LM controller of S10 P6b, is the one in this build).
+//! a seat over the protocol (`lm`, the LM controller of S10 P6b, is the one in this build). An `act` line
+//! names a scheduled act's adapter, which a decision list's `scheduled:` section may use
+//! (`pr-scheduled-acts.md` §4.3b); installing one is one line here and one in the manifest, as for a model.
 //!
 //! A test (`tests/installed.rs`) holds this list and the manifest's dependencies equal, and refuses two
 //! models with one id, an id outside the identifier rule, and the reserved `none`. The template test in
@@ -22,4 +24,5 @@ mineworld_decision::models! {
     Motivated => mineworld_motivated::Motivated,
     PriceReporter => mineworld_price_reporter::PriceReporter,
     external "lm",
+    act mineworld_scheduled::PublishNoticeAct,
 }

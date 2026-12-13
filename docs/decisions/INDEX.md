@@ -211,6 +211,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
 | [ARC-387](ARC-387.md) | The macOS CI jobs may run on the operator's Mac, through a self-hosted runner that refuses fork code |
 | [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
+| [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
 | [ARC-390](ARC-390.md) | Conversations close by farewell, by an optional length backstop, or by silence, and a parted pair waits |
 
 ## DEP — Dependencies, and building our own instead
@@ -302,3 +303,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-164](DEP-164.md) | The macOS bundle renders through Vulkan (MoltenVK), not Godot's Metal driver |
 | [DEP-165](DEP-165.md) | psutil for test-side process inspection |
 | [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |
+| [DEP-167](DEP-167.md) | unicode-normalization for a letter's NFC body |

@@ -1,0 +1,6 @@
+# CC-b Gate 1 (pr-conversation-closings §7.1, D-CC-4, Q-CC-2 option A): the headless research world's
+# anti-degeneracy backstop. 53 minutes is the 99th percentile of real conversation length, from a gamma fit to
+# Mastroianni et al. (2021) Study 1 (mean 13.97 min, SD 11.51; design §2.1); a model of the tail, not an
+# observation. A length closing parts the pair (`part_after_length`), because the seats are controllers.
+parameters:
+  - { longest_minutes: 53, part_after_length: true }
