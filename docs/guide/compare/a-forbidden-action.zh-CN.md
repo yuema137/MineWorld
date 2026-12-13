@@ -132,10 +132,13 @@ section  conversation:
     "parameters": {
       "forget_after_days": 0,
       "gap": 300,
+      "han_per_minute": 228,
       "longest_minutes": 0,
+      "morae_per_minute": 345,
       "part_after_length": false,
       "range": 3000,
-      "remembered": 32
+      "remembered": 32,
+      "words_per_minute": 193
     },
     "rules": [
       {
