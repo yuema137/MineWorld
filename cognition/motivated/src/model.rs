@@ -8,8 +8,7 @@
 //! Classes of chance (`ARC-392`): the hard rungs and `score::select`'s choice of *which* are conditions; the
 //! invitation and reply yes/no are reactive, per stimulus; the gate is the one initiative, a rate.
 //! 3  score every offered choice; the initiative gate (draw 6, p = min(1, λ·Δt), λ one per 900 s, ARC-392): open,
-//!    choose among every choice, as before the gate; closed, among the routine ones and staying; by a seeded draw
-//!    in the top band;
+//!    choose among every choice, as before the gate; closed, stay; by a seeded draw in the top band;
 //!    a door by its window
 //! 4  the chosen choice's request, built by `options::request` from the draws it needs
 //! ```
