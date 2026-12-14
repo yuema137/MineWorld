@@ -647,3 +647,25 @@ Each catch is a test failure (panicking assertion) or a lint error, not a compil
   the genesis waking). Neither depends back on `needs`: `systems/schedule/Cargo.toml` and `systems/home/Cargo.toml`
   name no needs crate in `[dependencies]` or `[dev-dependencies]`; cargo would refuse a cycle anyway.
 - **N2:** PS-1 keeps ARC-395; #847 (initial relationships) takes ARC-396 (coordinator, 2026-12-13).
+- **Fixtures (F-PS1-14) as re-recorded:** the recorder brought `felt` into `commute-late.json` (same must-contain
+  items; new hash). It reached a different state for `market-town-food-energy.json` (kept as before), and its
+  `market-town-night` and `commute-sleeper` recorders fail on today's worlds for reasons unrelated to PS-1 (named
+  follow-up: repair those recorders). The row oracles are the originals for `commute-late` (natural words again)
+  and slugs for the three older recordings; `needs_check.gd`'s commute-late claim now carries the texts.
+- **Test adaptations:** `test_needs_prompt.py` reads the expected line from the file's `felt` English when present;
+  `test_needs_triggers.py` strips `felt` to keep owning the `words` path; the LDL scripted policy
+  (`tests/lockstep_daily.py`) reads the need words case-insensitively and takes "fine" as "ok", since the prompt now
+  carries the owner's words. `docs/reference/cli.md` regenerated (it was stale against main's ARC-392 change).
+
+### 6.11 Validation after the red-team fixes (merged `origin/main`)
+
+| Claim | Command | Result |
+| --- | --- | --- |
+| needs, consumption `needs_sleepiness`/`needs_overcome`/`needs_linear_unchanged` | cargo test | **PASS** |
+| CLI `overcome`, `attributes_labels`, `needs_sections`, `sleep_until`; `reference` (after regenerating `cli.md`) | cargo test | **PASS** |
+| 3D needs rows parity (Godot) | `--test needs_rows_parity -- --ignored` | **PASS** |
+| protocol `needs_check.gd` (incl. `_felt_any_pack`, commute-late re-recorded) | godot headless | **PASS** |
+| GD parse 2D, 3D, protocol | `scripts/ci_gdparse.py` | **PASS** |
+| M-16 `own_felt` reads only the `needs` record | `needs_check.gd` | **CAUGHT** |
+| agent `test_needs_view`, `test_cli`, `test_world_text` | pytest | **PASS** (44) |
+| cognition: `test_felt`, `test_needs_prompt`, `test_needs_triggers`, LDL `test_lockstep_daily_life`, `test_daily_render`/`_triggers`/`_seat`, `test_controller_seat`, `test_milestone_d_replay`, `test_cassette_roundtrip` | pytest | **PASS** (first run: 3 FAIL from the owner's words reaching recorded prompts and the LDL scripted policy; fixed as above; 63 + the LDL set pass); no scripted cassette needed re-recording (`test_cassette_roundtrip`, `test_milestone_d_replay` pass unchanged) |

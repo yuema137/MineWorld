@@ -129,9 +129,12 @@ func _recorded() -> void:
 		{"label": "coffee", "place": "2", "from": 25200, "punctual": false})
 	_claim("market town at night: no lateness", Needs.lateness(night), [])
 	var late := _fixture(directory, "commute-late")
+	# Re-recorded with `felt` (PS-1, SOURCE.md): each row carries the server's words per locale.
 	_claim("commute late: my needs, famished and exhausted", Needs.own_needs(late), [
-		{"need": "hunger", "word": "famished", "level": 1000},
-		{"need": "tiredness", "word": "exhausted", "level": 1000}])
+		{"need": "hunger", "word": "famished", "level": 1000, "texts": {
+			"en": {"state": "Hunger", "word": "famished"}, "zh_Hans": {"state": "饥饿", "word": "饿极了"}}},
+		{"need": "tiredness", "word": "exhausted", "level": 1000, "texts": {
+			"en": {"state": "Tiredness", "word": "exhausted"}, "zh_Hans": {"state": "疲倦", "word": "筋疲力尽"}}}])
 	_claim("commute late: awake, no sleep", Needs.asleep_of(late, "8"), {})
 	_claim("commute late: my next part is punctual", Needs.next_part(late),
 		{"label": "work", "place": "1", "from": 113400, "punctual": true})

@@ -112,7 +112,11 @@ def test_the_feeling_trigger_fires_on_a_felt_change_from_any_pack() -> None:
 
 
 def test_a_recording_without_felt_reads_its_words_map_as_before() -> None:
-    feelings = situation(recorded()).feelings
+    raw = recorded()
+    for record in entity(raw, raw["observer"])["components"]:
+        if isinstance(record["payload"], dict):
+            record["payload"].pop("felt", None)
+    feelings = situation(raw).feelings
     assert feelings == (
         Feeling(need="hunger", word="famished"),
         Feeling(need="tiredness", word="exhausted"),
