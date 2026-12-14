@@ -198,7 +198,8 @@ check of C2's Rust side. The design's checklists are kept per concern below.
     after a resumed run to day 2; the two determinism tests pass unchanged (I-MC0-1).
   - `pytest sdk/python/tests/test_lockstep_frames.py cognition/lm-controller/tests/test_lockstep_seat.py`:
     33 passed (budget refusal → `{"cause":"budget","consult":2}`; invalid answers → `{"cause":"content",
-    "consult":1}`; a version-1 `hello` is refused). `ruff check`/`format`, `pyright` on the touched files: clean.
+    "consult":1}`; a version-1 `hello` is refused). With the real binary (`MINEWORLD_BIN`, debug build of this tree):
+    `test_lockstep_run.py` + `test_lockstep_seat.py` + `test_lockstep_frames.py`: 39 passed, 269 s. `ruff check`/`format`, `pyright` on the touched files: clean.
 - [x] Review: every reader of `handback` updated (Rust `step`, `Hosting`, `run.rs`, Python `Done`, `lockstep_host`,
   stub, tests); no `bool` left. The row is written before the dispatch and the reopen drops rows at or past the
   save's `next_action`; a run without `--cognition` opens no journal (`hosting` is `None`). `run.rs` grows by 48
