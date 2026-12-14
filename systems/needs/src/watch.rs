@@ -93,9 +93,10 @@ impl Watched {
     }
 }
 
-/// The raw KSS of an awake person with `needs` at `at` (`at` not before the stored levels).
+/// The KSS the overcome limit reads — `S + C + U`, no inertia — of an awake person with `needs` at
+/// `at` (`at` not before the stored levels).
 fn raw_at(needs: &Needs, at: WorldTime, parameters: &NeedsParameters) -> Option<i32> {
-    needs.raw_kss_tenths(at, parameters)
+    needs.overcome_kss_tenths(at, parameters)
 }
 
 /// The first instant at or after `from` (and after `now`) at which an awake person with `needs` reaches

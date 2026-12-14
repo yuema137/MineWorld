@@ -20,6 +20,10 @@ mineworld-presence = { workspace = true }
 mineworld-sleep = { path = "../sleep" }
 # This pack's own `overcome-by-sleep`, published apart so sleep can react without a cycle (PS-1).
 mineworld-needs-facts = { workspace = true }
+# Types and readers only (ARC-28): schedule's `Routine` and home's `home_of`, for the waking instant a
+# genesis tiredness implies (`src/waking.rs`, operator ruling on PS-1 F-PS1-4).
+mineworld-schedule = { workspace = true }
+mineworld-home = { workspace = true }
 # What the build needs to know about this pack, said by the pack (DECISIONS.md ARC-33), and the
 # Interaction List section (ARC-63).
 mineworld-sdk = { workspace = true }

@@ -84,6 +84,8 @@ pub enum Kind {
     ThreeProcess,
     /// [`Kind::ThreeProcess`] with `overcome_from_kss_tenths: 95` (PS-1 C3).
     Overcome,
+    /// [`Kind::Overcome`] with ana authored at tiredness 700 and ben at 990 (the ruling on F-PS1-4).
+    GenesisTired,
 }
 
 /// three-process's `configure/needs.yaml`, rendered as JSON.
@@ -219,6 +221,12 @@ fn layout(kind: Kind) -> Layout {
                 ("ivy", &[], 1, 1_000, "{ loaf: 1 }", None),
             ],
         },
+        Kind::GenesisTired => {
+            let mut shape = layout(Kind::Overcome);
+            shape.people[0].5 = Some("{ tiredness: 700 }");
+            shape.people[1].5 = Some("{ hunger: 900, tiredness: 990 }");
+            shape
+        }
         Kind::ThreeProcess | Kind::Overcome => {
             let mut shape = layout(Kind::FlatAndCafe);
             shape.people[0].5 = Some("{ tiredness: 40 }");
@@ -336,7 +344,7 @@ pub fn assemble(kind: Kind, needs: bool) -> Assembled {
     if needs && kind == Kind::ThreeProcess {
         facts.push(configured(THREE_PROCESS_SECTION, "[]"));
     }
-    if needs && kind == Kind::Overcome {
+    if needs && matches!(kind, Kind::Overcome | Kind::GenesisTired) {
         facts.push(configured(OVERCOME_SECTION, "[]"));
     }
     let entity_keys: BTreeMap<EntityKey, EntityId> = keys

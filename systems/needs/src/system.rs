@@ -24,6 +24,7 @@ use crate::food_energy::Reserve;
 use crate::interactions::{HungerModel, NeedsParameters, base_parameters, parameters, rates};
 use crate::level::{Level, Mode};
 use crate::portion::portion_fed;
+use crate::waking::awake_since;
 use crate::watch::{OvercomeWatch, WatchState, Watched, predict, rested_at, watching};
 
 /// An authored form of the other hunger model than the world's (`ARC-370`).
@@ -121,7 +122,12 @@ impl System for NeedsSystem {
             let assigned: NeedsAssigned = codec::event_payload(event.payload())?;
             let person = assigned.person().entity_id();
             let hunger = starting(&world.read(), event, person, assigned.hunger())?;
-            world.insert(person, Needs::assigned(hunger, assigned.tiredness(), at))?;
+            let three = parameters(&world.read(), person).tiredness_model
+                == crate::interactions::TirednessModel::ThreeProcess;
+            world.insert(
+                person,
+                Needs::assigned(hunger, assigned.tiredness(), at, three),
+            )?;
             watch_from(world, person, at)?;
         } else if *kind == NourishmentAssigned::EVENT_TYPE {
             let assigned: NourishmentAssigned = codec::event_payload(event.payload())?;
@@ -186,14 +192,14 @@ impl System for NeedsSystem {
             return Ok(Vec::new());
         }
         let Some(kss) = needs
-            .raw_kss_tenths(now, &found)
+            .overcome_kss_tenths(now, &found)
             .filter(|kss| *kss >= limit)
         else {
             let next = predict(&needs, now, now, limit, &found);
             world.reschedule_process::<OvercomeWatch>(id, Some(next))?;
             return Ok(Vec::new());
         };
-        let awake_since = needs.awake_since().unwrap_or(now);
+        let awake_since = awake_since(&world.read(), person, &needs).unwrap_or(now);
         let rested = rested_at(&needs, now, found.overcome_wake_tiredness, &found);
         let overcome = OvercomeBySleep::new(state.person(), kss, awake_since, rested);
         let refractory = refractory_end(now, &found);

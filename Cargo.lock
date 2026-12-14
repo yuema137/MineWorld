@@ -1455,10 +1455,12 @@ version = "0.1.0"
 dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-home",
  "mineworld-inventory",
  "mineworld-kernel",
  "mineworld-needs-facts",
  "mineworld-presence",
+ "mineworld-schedule",
  "mineworld-sdk",
  "mineworld-sleep",
  "schemars",

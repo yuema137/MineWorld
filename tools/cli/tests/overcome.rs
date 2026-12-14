@@ -71,8 +71,8 @@ fn of<'a>(facts: &'a [EventEnvelope], kind: &str) -> Vec<&'a EventEnvelope> {
         .collect()
 }
 
-/// Ann's entity, as the loader numbers her.
-fn ann() -> mineworld_contracts::EntityId {
+/// A person's entity, as the loader numbers them.
+fn person_id(name: &str) -> mineworld_contracts::EntityId {
     let loaded = mineworld_worldpack::WorldPack::read(WORLD)
         .expect("the world reads")
         .load(WorldTime::EPOCH)
@@ -80,9 +80,9 @@ fn ann() -> mineworld_contracts::EntityId {
     loaded
         .ids()
         .iter()
-        .find(|(key, _)| key.as_str() == "ann")
+        .find(|(key, _)| key.as_str() == name)
         .map(|(_, id)| *id)
-        .expect("ann")
+        .expect("a person of the world")
 }
 
 fn fips_minute() -> i64 {
@@ -102,7 +102,7 @@ fn ann_is_overcome_on_the_second_night_and_the_world_resumes_byte_for_byte() {
     run_to(3, &control);
     let a = Tables::read(&control);
     let all = facts(&a);
-    let ann = ann();
+    let ann = person_id("ann");
     let named = |fact: &&EventEnvelope| fact.subjects().contains(&ann);
 
     let overcome: Vec<_> = of(&all, "overcome-by-sleep")
@@ -136,6 +136,21 @@ fn ann_is_overcome_on_the_second_night_and_the_world_resumes_byte_for_byte() {
     assert_eq!(woke.len(), 1, "the alarm wakes her, nothing else");
     assert_eq!(payload(woke[0])["reason"], "alarm");
     assert_eq!(woke[0].at().seconds(), alarm);
+
+    // Carol's routine leaves home at 06:00: the waking her genesis tiredness implies is 06:00 on day 0,
+    // not genesis (`systems/needs/src/waking.rs`); Ann has no routine, so hers is genesis.
+    assert_eq!(payload(overcome[0])["awake_since"], GENESIS, "Ann");
+    let carol = person_id("carol");
+    let carols: Vec<_> = of(&all, "overcome-by-sleep")
+        .into_iter()
+        .filter(|fact| fact.subjects().contains(&carol))
+        .collect();
+    assert_eq!(carols.len(), 1, "Carol, no seat, is overcome too");
+    assert_eq!(
+        payload(carols[0])["awake_since"],
+        6 * 3_600,
+        "Carol's routine waking"
+    );
 
     // Two runs of the same command: the same world.
     let again = saves.join("b");

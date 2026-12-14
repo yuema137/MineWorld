@@ -51,6 +51,7 @@ pub mod portion;
 pub mod section;
 pub mod system;
 pub mod three_process;
+pub mod waking;
 pub mod watch;
 
 pub use component::{Hunger, Needs, Nourishment};

@@ -241,6 +241,57 @@ fn going_to_bed_before_the_limit_is_never_overcome() {
     assert_eq!(anas::<OvercomeBySleep>(&town).len(), 1);
 }
 
+/// The ruling on F-PS1-4: the limit reads `S + C + U`, not sleep inertia. ben stays up into the second
+/// night, naps an hour from 01:00 and is woken by the alarm at 02:00: groggy (his felt word is at the
+/// top of the scale), yet not overcome in the next ten minutes, because without inertia he is under
+/// the limit (S + C + U ≈ KSS 8.8). Before the ruling he was overcome a minute after waking.
+#[test]
+fn a_person_woken_at_night_is_not_overcome_for_grogginess() {
+    let mut town = town();
+    let ben = town.id("ben");
+    town.pass_to(at_minute(42 * 60));
+    assert!(accepted(&town.sleep("ben", 60)));
+    let woke_at = at_minute(43 * 60);
+    town.pass_to(woke_at);
+    let felt = town.disclosed("ben", "ben").expect("his own record");
+    assert_eq!(felt["asleep"], false, "{felt}");
+    assert_eq!(
+        felt["sleepiness"]["word"], "fighting-sleep",
+        "groggy: {felt}"
+    );
+    town.pass_to(WorldTime::from_seconds(woke_at.seconds() + 10 * 60));
+    let overcome_after: Vec<_> = facts_of::<OvercomeBySleep>(&town.log)
+        .into_iter()
+        .filter(|(at, fact)| fact.person().entity_id() == ben && *at >= woke_at)
+        .collect();
+    assert!(overcome_after.is_empty(), "{overcome_after:?}");
+}
+
+/// The ruling on F-PS1-4: a person authored with high tiredness is not overcome at genesis for the
+/// inertia of a waking that genesis is not — only when S and C say so. ana starts at 700 at 07:00
+/// (S + C + U ≈ KSS 8.3: under the limit, though her felt word is `fighting-sleep`); ben at 990
+/// (≈ KSS 10.4) is overcome at the first minute.
+#[test]
+fn high_tiredness_at_genesis_overcomes_only_when_s_and_c_say_so() {
+    let mut town = Town::begun_at(Kind::GenesisTired, WorldTime::from_seconds(WAKING));
+    town.pass_to(at_minute(60));
+    let ana = town.id("ana");
+    let ben = town.id("ben");
+    let overcome = facts_of::<OvercomeBySleep>(&town.log);
+    assert!(
+        overcome
+            .iter()
+            .all(|(_, fact)| fact.person().entity_id() != ana),
+        "{overcome:?}"
+    );
+    let bens: Vec<_> = overcome
+        .iter()
+        .filter(|(_, fact)| fact.person().entity_id() == ben)
+        .collect();
+    assert_eq!(bens.len(), 1, "{overcome:?}");
+    assert_eq!(bens[0].0, at_minute(1), "at the first minute after genesis");
+}
+
 /// I-PS1-1: a world without `overcome_from_kss_tenths` starts no watch and keeps no watch state.
 #[test]
 fn a_linear_world_starts_no_watch() {

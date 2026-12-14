@@ -21,6 +21,8 @@ systems:
   - presence
   - movement
   - schedule
+  # Where Carol lives: her routine waking at genesis is when her routine leaves home.
+  - home
   - sleep
   - needs
 
@@ -34,6 +36,7 @@ places:
 population:
   - ann
   - bob
+  - carol
 
 seats:
   - bob

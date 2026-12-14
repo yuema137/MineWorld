@@ -25,6 +25,7 @@ use crate::interactions::{HungerModel, NeedsParameters, Restore, parameters, rat
 use crate::level::{HungerWord, Mode, TirednessWord};
 use crate::portion::portions;
 use crate::three_process::{self, SleepinessWord};
+use crate::waking::awake_since;
 
 /// The need a food-energy reserve stands for, by the identifier readers already know.
 const RESERVE_REPLACES: &str = "hunger";
@@ -197,8 +198,8 @@ fn view(
         })
         .unwrap_or_default();
     let linear = found.tiredness_model == TirednessModel::Linear;
-    let sleepiness = needs
-        .raw_kss_tenths(world.at(), found)
+    let sleepiness = awake_since(world, subject, needs)
+        .and_then(|since| needs.raw_kss_tenths(world.at(), found, since))
         .map(three_process::disclosed_kss)
         .map(|kss_tenths| Sleepiness {
             kss_tenths,

@@ -42,7 +42,7 @@ impl Draws {
 /// Each world's people and the foods its people might hold.
 fn cast(kind: Kind) -> ([&'static str; 3], [&'static str; 2]) {
     match kind {
-        Kind::FlatAndCafe | Kind::ThreeProcess | Kind::Overcome => {
+        Kind::FlatAndCafe | Kind::ThreeProcess | Kind::Overcome | Kind::GenesisTired => {
             (["ana", "ben", "cy"], ["soup", "apple"])
         }
         Kind::NightShift => (["dee", "eli", "fay"], ["stew", "bread"]),

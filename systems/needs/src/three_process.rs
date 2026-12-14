@@ -419,8 +419,23 @@ pub struct Moment {
     pub peak_minute: u16,
 }
 
-/// Alertness `S + C + U + W`, in millionths of a unit, for an awake person.
+/// Alertness `S + C + U + W`, in millionths of a unit, for an awake person: what they feel, grogginess
+/// after waking included.
 pub fn alertness_micro(model: &ThreeProcess, moment: &Moment) -> i128 {
+    homeostatic_and_circadian_micro(model, moment) + inertia_micro(model, moment)
+}
+
+/// Sleep inertia `W = Wc·e^{Wd·t_awake}`, in millionths of a unit.
+fn inertia_micro(model: &ThreeProcess, moment: &Moment) -> i128 {
+    i128::from(model.inertia_milli)
+        * 1_000
+        * decay_nano(model.inertia_decay_micro_per_hour, moment.awake_seconds)
+        / HALVING[0]
+}
+
+/// `S + C + U`, in millionths of a unit: alertness without sleep inertia — FIPS's own default
+/// `alertness ~ s + c + u` — which the overcome limit reads (operator ruling on F-PS1-4, 2026-12-13).
+pub fn homeostatic_and_circadian_micro(model: &ThreeProcess, moment: &Moment) -> i128 {
     let span = model.span_milli();
     // S = ha − T·(ha − la) / 1 000, with T = pressure / 1 000: in millionths.
     let s =
@@ -433,21 +448,29 @@ pub fn alertness_micro(model: &ThreeProcess, moment: &Moment) -> i128 {
     let since_dip = (since_peak - 3 * HOUR).rem_euclid(DAY) * 2;
     let u = i128::from(model.ultradian_mesor_milli) * 1_000
         + i128::from(model.ultradian_amplitude_milli) * cosine_nano(since_dip) / 1_000_000;
-    let w = i128::from(model.inertia_milli)
-        * 1_000
-        * decay_nano(model.inertia_decay_micro_per_hour, moment.awake_seconds)
-        / HALVING[0];
-    s + c + u + w
+    s + c + u
 }
 
-/// The Karolinska Sleepiness Scale value in tenths, rounded half up and **not** clamped: above 90 is
-/// beyond the standard scale's top and is what the overcome limit reads (D-PS1-2).
-pub fn kss_tenths(model: &ThreeProcess, moment: &Moment) -> i32 {
+/// The Karolinska Sleepiness Scale value in tenths of `alertness` (millionths), rounded half up and
+/// **not** clamped: above 90 is beyond the standard scale's top.
+fn kss_of(model: &ThreeProcess, alertness: i128) -> i32 {
     // KSS × 10⁶ = intercept·1 000 + slope·alertness ÷ 1 000 (alertness in millionths, slope in milli).
     let micro = i128::from(model.kss_intercept_milli) * 1_000
-        + i128::from(model.kss_slope_milli) * alertness_micro(model, moment) / 1_000;
+        + i128::from(model.kss_slope_milli) * alertness / 1_000;
     let tenths = (micro + 50_000).div_euclid(100_000);
     i32::try_from(tenths).unwrap_or(if tenths > 0 { i32::MAX } else { i32::MIN })
+}
+
+/// The felt KSS in tenths, sleep inertia included (D-PS1-2): what the person's sleepiness word says.
+pub fn kss_tenths(model: &ThreeProcess, moment: &Moment) -> i32 {
+    kss_of(model, alertness_micro(model, moment))
+}
+
+/// The KSS in tenths from `S + C + U` alone, inertia left out: what the overcome limit reads, so a
+/// person groggy just after waking is not overcome for the grogginess (operator ruling on F-PS1-4).
+/// `moment.awake_seconds` is not read.
+pub fn overcome_kss_tenths(model: &ThreeProcess, moment: &Moment) -> i32 {
+    kss_of(model, homeostatic_and_circadian_micro(model, moment))
 }
 
 /// The disclosed value: the standard scale, 1.0 … 9.0, in tenths.
