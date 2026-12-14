@@ -1156,3 +1156,55 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   after genesis), so `Hearing::catch_up` words them live against it (`lockstep::open` takes the run's world and
   perception). The server's backfill (no world on its thread) and `mineworld perceived` stay unworded.
 - Partial measures, session 1: 84 consults, people as the baseline.
+
+### 15.9 Gate 1 — session 2, mutants, spend, readiness
+
+- **Session 2** `fr1-gate-s201-b` (release built from `3eb0d285c`; manifest `build` = `6919382548`, the handoff
+  commit after it, no executable change; `wordings` = SHA-256 `50afd56e…ad4afe` of `wordings.fingerprint`; baseline's
+  fingerprint: none). One world day, status 0: 384 consults, 866 submits, 2 handbacks. Evidence:
+  `/Users/yuema137/mineworld-worktrees/_evidence/fact-rendering/gate/fr1-gate-s201-b/`. `checks.py` on the baseline
+  (control) gives: label lines 2 114, generic FR-1 lines 533, unnamed `buy` 12 of 12 — the checks discriminate.
+  - **G-1 INCONCLUSIVE as pre-registered** (Bob was not late in this run; the lateness is endogenous), so A-1's golden
+    owns it (PASS, §15.4). Supplementary: **Erin** was late 17 minutes at 13:16 and fined; her next consult (13:17)
+    holds `My employer deducted $0.85 from my pay for being 17 minutes late for my shift on Day 1 13:00 (Fines for
+    lateness).` — the claim, for the person fined.
+  - **G-2 PASS.** All six LM seats (every one an employee the provision binds, every one subscribed) have the staff
+    notice in later consults; no prompt holds a `Provision … in force` line. No LM seat is unbound here; the negative
+    is owned by the C5 integration test. **Finding F-6:** the memory section cuts a line at 160 bytes
+    (`memory/retrieve.py::LINE_BYTES`), so the remembered notice ends `… costs $0.05 for each started minu…` and loses
+    its cap. Follow-up (FR-2 or a memory decision): a shorter notice wording, or the line budget. Not changed here:
+    any wording change after the Gate would be a new treatment (§9.4).
+  - **G-3 PASS.** No generic line of an FR-1 kind (session 1 had `hired at somewhere`, fixed by D-13); no entity id
+    (`entity_type` / raw references) in any prompt. `someone` / `somewhere` remain for unnamed references and for
+    kinds FR-2…FR-5 word.
+  - **G-4 PASS.** 13 `buy` attempts, each offer line naming its item (`buy one Newspaper for $2.00 here`, `buy one
+    Sandwich for $8.00 here`, …); 19 buys accepted.
+  - **Measured:** M-a 200 LM utterances, 2 regex hits, both the adjective "fine" ("a fine way", "a fine start"): **0
+    rule mentions** (baseline 0 of 2 022). M-b: Bob not fined; Erin 0. M-c: buys accepted 19 across bread, coffee,
+    croissant, juice, milk, newspaper, sandwich and apple offers. Per Q-FR-7 this is reported, not a condition.
+  - **Classification:** Gate 1 = G-2, G-3, G-4 PASS; G-1 INCONCLUSIVE, handled per §9.3 (A-1's golden).
+- **Spend:** session 1 US$0.038 (152 251 in / 6 205 out), session 2 US$0.193 (744 686 in / 36 752 out), luna at
+  US$0.20 / 1.20 per M: **US$0.231 total** of the US$1.00 cap (two sessions, the most allowed); against the US$100
+  generation cap.
+- **Mutants (each turned its named test red):** M1 (naming `place-named` made visible), M2 (`weather-changed` off the
+  pending list) → gate; M3 (an id in the deduction text) → `a_deduction_names_its_rule…`; M5 (terms from the default
+  rate) → `an_employer_posts…`; M8 (provision label kept) → `test_governance` (2 red); M9 (`buy` without its kind) →
+  economy unit; M10 (an id for an unknown person) → `test_worded` (2 red); M11 (standing notice expires at
+  `valid_for`) → `an_employer_posts…`; M12 (deduction without `rule`) → `a_deduction_names_its_rule…`; M14 (one notice
+  per employer) → `an_employer_posts…`; M15 (standing notices keyed without their key) → `an_employer_posts…`; M16 (the
+  re-ask says `rejected`) → `test_controller_consult`; M17 (a pack that does not word the other perspective) → the
+  gate (both tests). **Not run:** M4 (its owner is `server/tests/wordings.rs`'s envelope-equality and payload
+  assertions); M6, M13 (no cross-path in-server / joined / lockstep / `perceived` parity test with a worded pack was
+  written — D-3 is open; the per-observer server test and the lockstep Gate exercise each path separately); M7 (the
+  rule controller has no wording read to mutate; its only change is the `Publisher` match).
+- **Local validation at the final code head** (`3eb0d285c`): crate tests green for contracts, sdk, kernel, server,
+  worldpack (via cli), installed-systems, employment, governance, economy, notices, consumption, item-transfer,
+  rule-controller, and the 14 re-declared packs (C2); clippy `-D warnings` clean on every changed crate; rustfmt clean;
+  Python ruff / ruff-format / pyright clean; `cognition/lm-controller/tests` 1 075 passed earlier with the real-binary
+  tests unrun, then the lockstep real-binary tests with the release build: 13 passed, 1 failed —
+  `test_lockstep_run.py::test_record_then_replay…` ("Alice acted on at least one consult"; record and replay agree,
+  only the scripted model's act count is 0). Not attributed: another lane was diagnosing the same assertion on its own
+  branch the same day; not proven pre-existing here. Not run locally: the full real-binary Python suite, the 2D/3D
+  client tests, `docs/reference` regeneration (the employment parameter schema gained `announce_topic`).
+- **Lifecycle:** implementation complete except the recorded gaps (workplace fallback, cross-path parity test,
+  `docs/reference` regeneration). **READY FOR OPERATOR REVIEW — DO NOT MERGE.**
