@@ -95,33 +95,33 @@ as a limit).
   done-handback.json}`, `tools/cli/tests/lockstep/stub_child.py`, `sdk/python/src/mineworld_sdk/wire/lockstep.py`,
   `sdk/python/tests/test_lockstep_frames.py`, `cognition/lm-controller/.../controller/{lockstep.py,
   lockstep_host.py}`, `cognition/lm-controller/tests/test_lockstep_seat.py`.
-- [ ] Implementation: `Handback {cause: FallbackCause, consult: u64}` (Rust, closed enum) / `Handback` model (Python);
+- [x] Implementation: `Handback {cause: FallbackCause, consult: u64}` (Rust, closed enum) / `Handback` model (Python);
   `Done.handback: Option<Handback>`; `Stepped::HandBack { submits, handback }`; `LockstepSeat.step` returns
   `Handback | None` via `fallback_class(record)`.
-- [ ] Validation: golden frames round-trip on both sides (new `done-handback.json`); the seat tests assert
+- [x] Validation: golden frames round-trip on both sides (new `done-handback.json`); the seat tests assert
   `{"cause":"budget","consult":2}` for the world-day refusal and `{"cause":"content",…}` for the invalid answer;
   a version-1 `ready` is refused; an unknown cause is refused by name.
-- [ ] Review: every reader of `handback` (Rust, Python, stub) updated; no `bool` left.
+- [x] Review: every reader of `handback` (Rust, Python, stub) updated; no `bool` left.
 
 ### C3 — the host journal `drivers.jsonl`
 - **Scope:** new `tools/cli/src/lockstep/journal.rs`; `tools/cli/src/run.rs` (open after `begun`, pass the row to
   `Consult::run`, written before `begun.dispatch`); `tools/cli/tests/lockstep_run.rs`.
-- [ ] Implementation as §2 item 2.
-- [ ] Validation: `a_handback_runs_the_fallback_at_the_same_instant` extended: the set of Alice's journaled
+- [x] Implementation as §2 item 2.
+- [x] Validation: `a_handback_runs_the_fallback_at_the_same_instant` extended: the set of Alice's journaled
   request ids in the save equals the set of `fallback` rows' `action`s, each with the stub's cause and consult and
   the same `at`; a resumed run (stop after day 1, run to day 2) leaves no duplicate and no orphan row; the
   determinism tests unchanged (I-MC0-1). Unit: open drops rows at or past `next_action`.
-- [ ] Review: write-before-dispatch ordering; resume; a run without `--cognition` writes no file.
+- [x] Review: write-before-dispatch ordering; resume; a run without `--cognition` writes no file.
 
 ### C4 — analysis: `drivers.py`, the `controller` column, rotated logs
 - **Scope:** `.structured-coding/plans/research-use/evidence/experiments-2/scripts/`: new `drivers.py`,
   `decisions.py`, `test_drivers.py`; `voting.py`, `loop_share.py`, `daylife.py`, `facts_lib.py` (from #770 at
   `beea4ccbd`, see §5), `model_lines.py` (from `_evidence/exp-today/scripts/`).
-- [ ] Implementation as §2 item 3.
-- [ ] Validation: `test_drivers.py` (synthetic session: journal path exact; inferred path; rotated `.1` read;
+- [x] Implementation as §2 item 3.
+- [x] Validation: `test_drivers.py` (synthetic session: journal path exact; inferred path; rotated `.1` read;
   a journal row overrides an `lm` inference); the re-analysis of `_evidence/exp-today/sessions/mix-adv-s10{1,3}`
   (§7).
-- [ ] Review: every script's default output unchanged without `--session` (old invocations keep working).
+- [x] Review: every script's default output unchanged without `--session` (old invocations keep working).
 
 ## 5. Where the scripts live, and the reconciliation with PR #770
 
@@ -165,4 +165,76 @@ never force-push, never merge. Stop and report on any contract change beyond §6
 
 ## 9. Progress and evidence
 
-(live; filled during execution)
+Base `origin/main @ 4496950d7`; all runs on the working tree of this branch, macOS (darwin 25.2), heavy jobs under
+`cast-slots/with-slot.sh`, `CARGO_TARGET_DIR=/Users/yuema137/mineworld-worktrees/_targets/impl-mc0`. US$0 spent.
+
+**Commit mapping (bounded deviation).** C2 and C3 landed as one commit: `lockstep/mod.rs` carries both the `Stepped`
+change (C2) and the journal in `Hosting` (C3) in interleaved hunks, and C3's integration test is the only end-to-end
+check of C2's Rust side. The design's checklists are kept per concern below.
+
+**Bounded discoveries.**
+- D1: a hosted seat with scheduled acts runs its band inside the fallback consult (`Consult::run`); a request the
+  band makes is journaled with `model: "scheduled"` (still `driver: fallback`), so it is never attributed to `rule`.
+- D2: `fallback_class` raises `ValueError` for a handed-back record with no cause and an outcome other than
+  `budget`/`disconnected` (unreachable by `consult.py`'s `_end`); the child then dies and the run stops naming it,
+  rather than §2's "`fatal`". Same effect (the run stops by name), no new error type.
+- D3: `FallbackCause::as_str` was dropped (dead code under clippy `-D warnings`); serde names the variants.
+- D4: `daylife.py --controllers` counts consults by controller per person-day from the decision logs (the
+  §23.2 (d) per seat-day record), not acts: a handback whose fallback decided nothing has no journal row.
+
+### C2 + C3 — frames v2 and the host journal
+- [x] Implementation: `frames.rs` `FallbackCause`, `Handback`, `Done.handback: Option<Handback>`,
+  `LOCKSTEP_VERSION = 2`; `mod.rs` `Stepped::HandBack { handback }`, `Hosting::{step → Option<Handback>,
+  journal_fallback}`, `open(hosted, next_action)`; new `journal.rs` (`DriverJournal`, `HostedSeat`); `run.rs`
+  `Consult.fallback`, row written before `begun.dispatch`; SDK mirror `Handback`/`FallbackCause`;
+  `lockstep.py` `FALLBACK_CLASS`, `fallback_class`, `step → Handback | None`; stub cycles the four causes.
+- [x] Validation:
+  - `cargo clippy -p mineworld-cli --all-targets -D warnings`: clean.
+  - `cargo test -p mineworld-cli --bin mineworld lockstep`: 7 passed (frames round-trip incl. `done-handback.json`,
+    unknown cause and bare `true` refused, journal rows and reopen truncation, bad line refused by name).
+  - `cargo test -p mineworld-cli --test lockstep_run -- --include-ignored`: 12 passed, 21.9 s; the extended
+    `a_handback_runs_the_fallback_at_the_same_instant` checks every Alice request in the save against
+    `drivers.jsonl` (same id and instant, one row each, cause and consult as the stub sent) after day 1 and again
+    after a resumed run to day 2; the two determinism tests pass unchanged (I-MC0-1).
+  - `pytest sdk/python/tests/test_lockstep_frames.py cognition/lm-controller/tests/test_lockstep_seat.py`:
+    33 passed (budget refusal → `{"cause":"budget","consult":2}`; invalid answers → `{"cause":"content",
+    "consult":1}`; a version-1 `hello` is refused). `ruff check`/`format`, `pyright` on the touched files: clean.
+- [x] Review: every reader of `handback` updated (Rust `step`, `Hosting`, `run.rs`, Python `Done`, `lockstep_host`,
+  stub, tests); no `bool` left. The row is written before the dispatch and the reopen drops rows at or past the
+  save's `next_action`; a run without `--cognition` opens no journal (`hosting` is `None`). `run.rs` grows by 48
+  lines (already past 800: existing debt, not split here; the journal itself lives in `lockstep/journal.rs`).
+
+### C4 — analysis scripts
+- [x] Implementation: `drivers.py`, `decisions.py`, `test_drivers.py` (new); `voting.py`, `loop_share.py`,
+  `daylife.py` gain `--controllers`; `model_lines.py` rewritten on `drivers.py` (old rule kept as `--cassette`);
+  `facts_lib.py` copied unchanged from #770 (`voting.py` imports it).
+- [x] Validation: `python3.12 -I test_drivers.py`: 11 checks passed. Re-analysis of today's evidence (inferred
+  source; no journal existed then), `_evidence/exp-today/sessions`:
+
+  | Check | mix-adv-s101 | mix-adv-s103 | Diagnosis |
+  | --- | --- | --- | --- |
+  | `decisions.py` consults / budget / share | 634 / 164 / **0.259** | 653 / 162 / **0.248** | §3.1, §5.1 ✓ |
+  | `voting.py --controllers`, LM-seat votes | felix (15) `fallback:content`, alice (10) `fallback:budget` | carol (12) `fallback:budget` | §4 ✓ (1 content, 2 budget) |
+  | `voting.py` other votes | 3 × `rule` | 3 × `rule` | — |
+  | `voting.py` open ballot yes/no | 2 / 3 | 2 / 2 | §4 (was 0 / 0) ✓ |
+  | `loop_share.py --controllers` gate / model row | 51/379 = 0.135 / 47/365 = 0.129 | 46/386 = 0.119 / 46/379 = 0.121 | §2.1 ✓ |
+  | `model_lines.py` on `units-seat.jsonl` | 365 of 379 kept (cassette rule 356) | 379 of 386 (369) | §5.2: 14 / 7 fallback lines ✓ |
+  | `daylife.py --controllers` | alice day 0 `fallback:budget=35;lm=57`, day 1 `39;39` | — | 74 of 172 refused ✓ |
+- [x] Review: without `--controllers` every script's output is #770's, except `voting.py`'s open-ballot yes/no
+  (a correction, diagnosis §4). Model rows never gate (`degenerate n/a`).
+
+### Mutants (each run, each killed)
+
+| Mutant | Killed by | Evidence |
+| --- | --- | --- |
+| M1 no journal row for a fallback request (`self.fallback.filter(|_| false)`) | `a_handback_runs_the_fallback_at_the_same_instant` | "the journal and the save disagree" |
+| M2 row cause hard-coded `Content` | same | panicked at the cause assertion (`lockstep_run.rs:399`) |
+| M3 `FALLBACK_CLASS["budget"] = "content"` | `test_a_world_day_refusal_hands_back_and_a_choice_does_not` | 1 failed |
+| M4 reopen keeps every row | `rows_name_the_request_and_a_reopen_drops_what_the_save_never_reached` | 1 failed |
+| M5 `drivers.py` reads only `*.decisions.jsonl` | `test_drivers.py` (alice's vote `lm`); `decisions.py` on evidence gives 96/470 = 0.204 and 90/490 = 0.184, the report's undercount | FAIL |
+| M6 journal ignored (inference only) | `test_drivers.py` "a journal: exact" | FAIL |
+
+### Limits
+- Walk strides the cognition process submits after a fallback `go` are the child's (`lm`); inferred labels at a
+  handed-back instant also cover a child stride made before the consult (drivers.py docstring).
+- The hosted (server) runner's handbacks are not journaled (§2 Out).
