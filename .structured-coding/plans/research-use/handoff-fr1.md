@@ -28,23 +28,22 @@ Continuation aid only; the authority is the PR design. Keep no more than one mil
 
 ## Current checkpoint
 
-C1–C4 committed (fd143ab12, 55ea1a7ce, 3883da71e, 001add723) and pushed. Mutants M1, M2 recorded red (C2).
-Next: C5 (notices request path, standing notices, employment posting terms, `announce_topic` parameter, the static
-provision label removed, world data), then C6 (offers), then build the cli (debug for the real-binary Python tests,
-release for the Gate), mutants M3–M17, Gate 1, PR.
+C1–C6 committed and pushed; PR #861 open. Gate session 1 FAILED (ConflictingFact in the shared memory home, D-12),
+fixed in 3eb0d285c with D-13 (lockstep catch-up worded); Gate session 2 `fr1-gate-s201-b` running (the last allowed
+session; spend so far US$0.038). Rust mutants M3, M5, M9, M11, M12, M14, M15, M17 and M1, M2 recorded red.
 
 ## Exact next actions
 
-1. C5 notices: `Publisher` (person | organization, untagged), standing notices keyed (topic, publisher, key) with an
-   audience, `notice-requested` / `notice-withdrawal-requested` (owned by notices, emitted internal by employment),
-   `notice-withdrawn`; notices words `notice-published` / `notice-withdrawn`; delete `memory/render/notices.py`.
-2. C5 employment: `announce_topic` (named-choice parameter, default off) + `announce_at_workplace`; on
-   provision-applied group bound employees by resolved terms, one standing notice per set; on lifted withdraw + post
-   a lifted notice (valid one day); `terms-posted` fallback at the workplace.
-3. C5 cognition: drop the provision lines of `_governance`; world data (`mt-jobs-resp`, `market-town`).
+1. When session 2 ends: `python3 -I evidence/fact-rendering/gate/checks.py <calls.jsonl>`, `mentions.sh`, spend; record
+   PASS/FAIL/INCONCLUSIVE in §15.9; log spend.
+2. Python mutants M8, M10, M16 (after the Gate, not during it); record.
+3. Lockstep real-binary Python tests (MINEWORLD_BIN=target/release/mineworld) — results in §15.9.
+4. Final ledger, push, report to the coordinator (deviations D-10, D-11, the missing workplace fallback, M6/M7/M13
+   without a cross-path test).
 
 ## Recorded decisions so far
 
 D-1 history reads unworded; D-2 worldpack + cli sdk dep; D-3 cross-path parity test with C4+; D-4 fingerprint = the
 sorted lines (no SHA crate); D-5 unresolved refs are not decode fallbacks, `up_to` kept; D-6 A-1 order is the
-section's newest-first; D-7 `late_by` in the deduction; D-8 tally in ballot-closed; D-9 org counterparts omitted.
+section's newest-first; D-7 `late_by` in the deduction; D-8 tally in ballot-closed; D-9 org counterparts omitted; D-10 employment owns the request kinds; D-11 announce_topic parameter;
+D-12 wording not in the home digest; D-13 lockstep catch-up worded.
