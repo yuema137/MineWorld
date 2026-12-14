@@ -486,3 +486,165 @@ How tiredness moves (`pr-ps1-sleep-pressure.md` D-PS1-1; the `hunger_model` prec
 - `three-process`: The Three-Process Model of Alertness: S, C, U and W, with felt sleepiness on the KSS.
 
 **Reference lists** a section may `extends`: `default`.
+
+<a id="configure-motivation"></a>
+
+## `configure/motivation.yaml`
+
+Read when `world.yaml` lists `motivation` under `configure:`.
+Read by the `motivation` system (package `mineworld-motivation`), which a world enables in `systems:`.
+
+configure/motivation.yaml: this pack's section of the World's Interaction List. Every key is optional; an empty file keeps the pack's own defaults.
+
+Any other key is refused with `is not a key of a section`, naming the key.
+
+Example:
+
+```yaml
+parameters:
+  - alone_half_life_minutes: 378
+```
+
+### Actions of `configure/motivation.yaml`
+
+| Action | Roles a rule may name | A region may scope it |
+| --- | --- | --- |
+
+### Parameters of `configure/motivation.yaml`
+
+A parameter entry may name `actor`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `alone_half_life_minutes` | whole number | no | `378` | 1 to 10080 | The half-life toward it, minutes, before the trait binding: 378 (6.3 h; from 0 the `lonely` band, +600, after ≈ 8.3 h alone). Authored, informed by Tomova et al. 2020 (craving after 10 h of isolation comparable to hunger after 10 h of fasting), which gives no half-life. |
+| `alone_target` | whole number | no | `1000` | -1000 to 1000 | The balance's target while alone: +1 000, wanting company (Altman 1975; Hall 2018). |
+| `company_thresholds` | [Thresholds](#configure-motivation-block-thresholds) | no | `[300,600]` | — | The `company` urge's thresholds between `content`, `wanting-company` and `lonely`: [300, 600]. Authored (momentary loneliness items, van Roekel et al. 2015, give no cut-points). |
+| `contact_from` | [ContactFrom](#configure-motivation-block-contactfrom) | no | `{"close":[{"episode":"pair","fact":"conversation-ended","persons":["speaker","listener"]},{"episode":"activity","fact":"group-activity-ended","persons":["members"]},{"episode":"activity","fact":"left-group-activity","persons":["person"]}],"open":[{"episode":"pair","fact":"conversation-started","persons":["speaker","listener"]},{"episode":"activity","fact":"group-activity-started","persons":["members"]},{"episode":"activity","fact":"joined-group-activity","persons":["person"]}]}` | — | The facts that open and close contact and the payload fields naming whom each concerns: today's conversation and group-activity facts. Base only. |
+| `contact_half_life_minutes` | whole number | no | `90` | 1 to 10080 | The half-life toward it, minutes, before the binding: 90 (1.5 h; +600 → −600 in ≈ 3.0 h). Authored, informed by Leikas & Ilmarinen 2017 (fatigue ≈ 3 h after extraverted behaviour), which gives no half-life. |
+| `contact_target` | whole number | no | `-1000` | -1000 to 1000 | The balance's target while in contact: −1 000, had enough (Hall 2018). |
+| `food_curve` | [Curve](#configure-motivation-block-curve) | no | `[[0,0],[400,200],[600,500],[900,900],[1000,1000]]` | — | Hunger (needs' published value: the unitless level, or 1 000 × (1 − N/C)) to the food urge: anchored on needs' word thresholds (400 peckish → 200, 600 hungry → 500, 900 famished → 900). |
+| `food_thresholds` | [Thresholds](#configure-motivation-block-thresholds) | no | `[200,500,900]` | — | The food urge's thresholds between `not-hungry`, `peckish`, `hungry` and `famished`. |
+| `motives` | [Motives](#configure-motivation-block-motives) | no | `["social","food","sleep"]` | — | Which motives the world has: `social` (owned), `food` and `sleep` (derived). Leaving one out removes its urge and its record entry. |
+| `sleep_curve` | [Curve](#configure-motivation-block-curve) | no | `[[50,0],[65,500],[75,700],[85,900],[95,1000]]` | — | KSS tenths (three-process) to the sleep urge: anchored on the KSS (Åkerstedt & Gillberg 1990; PS-1 §2.3): 50 neither → 0, 65 sleepy → 500, 85 fighting sleep → 900. |
+| `sleep_grid_seconds` | whole number | no | `60` | 1 to 3600 | Seconds between the instants, counted from the epoch, at which a non-monotone input (KSS) is read; the urge holds between them (D-MT1-6). 60. A property of the pack, not of any consult. |
+| `sleep_thresholds` | [Thresholds](#configure-motivation-block-thresholds) | no | `[500,700,900]` | — | The sleep urge's thresholds between `alert`, `sleepy`, `struggling-to-stay-awake` and `fighting-sleep`. |
+| `solitude_thresholds` | [Thresholds](#configure-motivation-block-thresholds) | no | `[300,600]` | — | The `solitude` urge's thresholds between `content`, `had-enough-company` and `craving-solitude`: [300, 600]. Authored. |
+| `start` | whole number | no | `0` | -1000 to 1000 | Every Person's balance when they first arrive (−1 000 had enough … +1 000 wanting company): 0, content. Authored. |
+| `tiredness_curve` | [Curve](#configure-motivation-block-curve) | no | `[[0,0],[600,500],[900,900],[1000,1000]]` | — | Linear tiredness to the sleep urge: anchored on needs' word thresholds. |
+| `traits` | [Binding](#configure-motivation-block-binding) | no | `[]` | — | The trait binding: which attribute modulates which half-life (D-MT1-4). None by default. |
+
+### Types used above
+
+<a id="configure-motivation-block-binding"></a>
+
+#### `Binding`
+
+A world's binding: no entry by default, so an unconfigured world modulates nothing.
+
+**Type:** list of [Entry](#configure-motivation-block-entry).
+
+<a id="configure-motivation-block-contactfact"></a>
+
+#### `ContactFact`
+
+One fact that opens or closes contact.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `episode` | [Episode](#configure-motivation-block-episode) | yes | — | — | How its episode is keyed. |
+| `fact` | text | yes | — | — | The fact type. |
+| `persons` | list of text | yes | — | — | The payload fields that name the persons it concerns. |
+
+<a id="configure-motivation-block-contactfrom"></a>
+
+#### `ContactFrom`
+
+The facts that open and close contact.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `close` | list of [ContactFact](#configure-motivation-block-contactfact) | yes | — | — | Facts that close one. |
+| `open` | list of [ContactFact](#configure-motivation-block-contactfact) | yes | — | — | Facts that open an episode. |
+
+<a id="configure-motivation-block-curve"></a>
+
+#### `Curve`
+
+A monotone non-decreasing piecewise-linear curve from an input to the 0 … 1 000 urge scale.
+
+**Type:** list of list of whole number.
+
+<a id="configure-motivation-block-entry"></a>
+
+#### `Entry`
+
+One binding entry.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `attribute` | text | yes | — | — | The attribute's qualified id (`<pack>.<attribute>`). |
+| `parameter` | [Modulated](#configure-motivation-block-modulated) | yes | — | — | The parameter it modulates. |
+| `quantity` | [PerUnit](#configure-motivation-block-perunit) | no | — | — | For a `quantity` attribute. |
+| `table` | mapping: each key is text, each value is whole number | no | — | — | For a `level`, `category` or `flag` attribute: per-mille exponent per value slug. |
+
+<a id="configure-motivation-block-episode"></a>
+
+#### `Episode`
+
+How a contact fact keys its episode.
+
+**Type:** `pair` or `activity`.
+
+- `pair`: By the other persons the same fact names: a conversation.
+- `activity`: By the fact's `activity` process id: a group activity.
+
+<a id="configure-motivation-block-modulated"></a>
+
+#### `Modulated`
+
+A parameter a trait may modulate.
+
+**Type:** `alone_half_life` or `contact_half_life`.
+
+- `alone_half_life`: The social balance's half-life while alone.
+- `contact_half_life`: The social balance's half-life while in contact.
+
+<a id="configure-motivation-block-motive"></a>
+
+#### `Motive`
+
+A motive the catalog may list.
+
+**Type:** `social` or `food` or `sleep`.
+
+- `social`: The social balance (owned): urges `company` and `solitude`.
+- `food`: The food urge (derived from needs' hunger).
+- `sleep`: The sleep urge (derived from needs' sleepiness or tiredness).
+
+<a id="configure-motivation-block-motives"></a>
+
+#### `Motives`
+
+The motives a world has, each at most once.
+
+**Type:** list of [Motive](#configure-motivation-block-motive).
+
+<a id="configure-motivation-block-perunit"></a>
+
+#### `PerUnit`
+
+A `quantity` attribute's map: per-mille exponent per unit of score.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `exponent_per_unit` | whole number | yes | — | — | Per-mille exponent per whole unit of the score. |
+
+<a id="configure-motivation-block-thresholds"></a>
+
+#### `Thresholds`
+
+Band thresholds on the 0 … 1 000 urge scale, strictly increasing; one fewer than the motive's words.
+
+**Type:** list of whole number.
+
+**Reference lists** a section may `extends`: `default`.

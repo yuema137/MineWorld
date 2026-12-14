@@ -102,18 +102,103 @@ pub fn build(
             format!("configure/attributes.yaml names the profile '{wanted}' and no seed"),
         ));
     }
-    let Some((path, file)) = files.iter().find(|(_, file)| file.profile == *wanted) else {
-        let known: Vec<&str> = seen.keys().copied().collect();
-        return Err(refused(
-            "UnknownProfile",
-            None,
-            format!(
-                "'{wanted}' is no profile of this world (known: {})",
-                known.join(", ")
-            ),
-        ));
+    let mut built = Vec::new();
+    for id in wanted.ids() {
+        let Some((path, file)) = files.iter().find(|(_, file)| file.profile == id) else {
+            let known: Vec<&str> = seen.keys().copied().collect();
+            return Err(refused(
+                "UnknownProfile",
+                None,
+                format!(
+                    "'{id}' is no profile of this world (known: {})",
+                    known.join(", ")
+                ),
+            ));
+        };
+        built.push(build_one(catalogue, path, file)?);
+    }
+    if built.len() == 1 {
+        return Ok(built.pop());
+    }
+    combine(catalogue, built).map(Some)
+}
+
+/// Profiles listed together (`pr-mt1-traits-social.md` D-MT1-2): each attribute covered by one of them
+/// (`ProfileOverlap`), a `given:` naming only an attribute of the same or an earlier one
+/// (`ProfileOrder`), one `covers` (`ProfileCovers`), and sources whose shared keys agree. The sampler's
+/// draw keys are per attribute (`sample::resolve::Words`), so a later profile changes no value an earlier
+/// one resolves.
+fn combine(catalogue: &Catalogue, profiles: Vec<Profile>) -> Result<Profile, ProfileError> {
+    let mut covered: BTreeMap<QualifiedId, String> = BTreeMap::new();
+    for profile in &profiles {
+        for id in profile.distributions.keys() {
+            if let Some(first) = covered.insert(id.clone(), profile.id.clone()) {
+                return Err(refused(
+                    "ProfileOverlap",
+                    None,
+                    format!("'{id}' is covered by both '{first}' and '{}'", profile.id),
+                ));
+            }
+        }
+    }
+    let mut merged = Profile {
+        id: profiles
+            .iter()
+            .map(|profile| profile.id.as_str())
+            .collect::<Vec<_>>()
+            .join("+"),
+        version: profiles[0].version,
+        covers: profiles[0].covers,
+        sources: BTreeMap::new(),
+        distributions: BTreeMap::new(),
+        roles: Vec::new(),
+        order: Vec::new(),
     };
-    build_one(catalogue, path, file).map(Some)
+    for (index, profile) in profiles.into_iter().enumerate() {
+        for (id, distribution) in &profile.distributions {
+            if let Some(later) = distribution.given.iter().find(|parent| {
+                covered.get(*parent).is_some_and(|owner| {
+                    !merged.distributions.contains_key(*parent) && *owner != profile.id
+                })
+            }) {
+                return Err(refused(
+                    "ProfileOrder",
+                    None,
+                    format!(
+                        "'{id}' of '{}' is given '{later}', which a later listed profile covers",
+                        profile.id
+                    ),
+                ));
+            }
+        }
+        if index > 0 && profile.covers != merged.covers {
+            return Err(refused(
+                "ProfileCovers",
+                None,
+                format!(
+                    "'{}' covers other people than the first listed profile",
+                    profile.id
+                ),
+            ));
+        }
+        for (key, source) in profile.sources {
+            if let Some(other) = merged.sources.get(&key)
+                && *other != source
+            {
+                return Err(refused(
+                    "ProfileOverlap",
+                    None,
+                    format!("the source '{key}' differs between listed profiles"),
+                ));
+            }
+            merged.sources.insert(key, source);
+        }
+        merged.distributions.extend(profile.distributions);
+        merged.roles.extend(profile.roles);
+    }
+    merged.order = order(&merged.distributions)?;
+    check_conditions(catalogue, &merged)?;
+    Ok(merged)
 }
 
 /// One profile against the catalogue.

@@ -1,0 +1,162 @@
+//! Urges: every motive's intensity on one 0 … 1 000 scale at an instant, and its band
+//! (`pr-mt1-traits-social.md` D-MT1-3, D-MT1-5, D-MT1-6; `motivation.md` §§3.4–3.5).
+//!
+//! ```text
+//! company    max(0, balance)                     owned (the social balance)
+//! solitude   max(0, −balance)                    owned
+//! food       food_curve(hunger)                  needs' own `Needs::current`, never recomputed (M-C)
+//! sleep      sleep_curve(KSS tenths)             three-process, awake; read on the grid from the epoch,
+//!                                                at the later of the grid instant and needs' last fold
+//!            tiredness_curve(tiredness)          linear
+//! ```
+//!
+//! A derived urge is absent where its input is: no `needs` on the Person, or asleep under three-process
+//! (KSS rates waking states). Nothing here writes.
+
+use mineworld_contracts::{EntityId, WorldTime};
+use mineworld_kernel::WorldRead;
+use mineworld_needs::interactions::{TirednessModel, parameters as needs_parameters, rates};
+use mineworld_needs::three_process::disclosed_kss;
+use mineworld_needs::waking::awake_since;
+use mineworld_needs::{Mode, Needs};
+
+use crate::component::Motivation;
+use crate::interactions::{MotivationParameters, Motive, Thresholds};
+
+/// An urge's identity: the slug the record and the felt list use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum UrgeId {
+    /// Wanting company (the balance above zero).
+    Company,
+    /// Wanting solitude (the balance below zero).
+    Solitude,
+    /// Wanting food.
+    Food,
+    /// Wanting sleep.
+    Sleep,
+}
+
+impl UrgeId {
+    /// Its slug.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Company => "company",
+            Self::Solitude => "solitude",
+            Self::Food => "food",
+            Self::Sleep => "sleep",
+        }
+    }
+
+    /// Whether it is an owned motive's: only those are felt (D-MT1-3).
+    pub const fn owned(self) -> bool {
+        matches!(self, Self::Company | Self::Solitude)
+    }
+}
+
+/// One urge at one instant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Urge {
+    /// Which.
+    pub id: UrgeId,
+    /// Its intensity, 0 … 1 000.
+    pub intensity: u16,
+    /// Its band.
+    pub band: u8,
+}
+
+fn urge(id: UrgeId, intensity: u16, thresholds: &Thresholds) -> Urge {
+    Urge {
+        id,
+        intensity,
+        band: thresholds.band(intensity),
+    }
+}
+
+/// The owned urges at `now` from the balance.
+pub fn social(motivation: &Motivation, now: WorldTime, found: &MotivationParameters) -> [Urge; 2] {
+    let level = motivation.level(now);
+    let company = u16::try_from(level.max(0)).expect("non-negative");
+    let solitude = u16::try_from((-level).max(0)).expect("non-negative");
+    [
+        urge(UrgeId::Company, company, &found.company_thresholds),
+        urge(UrgeId::Solitude, solitude, &found.solitude_thresholds),
+    ]
+}
+
+/// The food urge at `now`, from needs' own hunger.
+pub fn food(
+    read: &WorldRead<'_>,
+    person: EntityId,
+    now: WorldTime,
+    found: &MotivationParameters,
+) -> Option<Urge> {
+    let needs = read.component::<Needs>(person)?;
+    let body = needs_parameters(read, person);
+    let (hunger, _) = needs.current(now, &rates(&body), body.energy_kcal_per_day)?;
+    let intensity = found.food_curve.at(i32::from(hunger));
+    Some(urge(UrgeId::Food, intensity, &found.food_thresholds))
+}
+
+/// The grid instant at or before `now`: `⌊now / g⌋ · g` from the epoch.
+pub fn grid_floor(now: WorldTime, grid_seconds: u16) -> WorldTime {
+    let grid = i64::from(grid_seconds.max(1));
+    WorldTime::from_seconds(now.seconds().div_euclid(grid) * grid)
+}
+
+/// Whether the sleep urge is read on the grid for `person` (three-process tiredness).
+pub fn on_grid(read: &WorldRead<'_>, person: EntityId) -> bool {
+    needs_parameters(read, person).tiredness_model == TirednessModel::ThreeProcess
+}
+
+/// The sleep urge at `now`, from needs' own KSS (three-process, awake) or tiredness (linear).
+pub fn sleep(
+    read: &WorldRead<'_>,
+    person: EntityId,
+    now: WorldTime,
+    found: &MotivationParameters,
+) -> Option<Urge> {
+    let needs = read.component::<Needs>(person)?;
+    let body = needs_parameters(read, person);
+    let intensity = match body.tiredness_model {
+        TirednessModel::Linear => {
+            let (_, tiredness) = needs.current(now, &rates(&body), body.energy_kcal_per_day)?;
+            found.tiredness_curve.at(i32::from(tiredness))
+        }
+        TirednessModel::ThreeProcess => {
+            if needs.mode() == Mode::Asleep {
+                return None;
+            }
+            let grid = grid_floor(now, found.sleep_grid_seconds);
+            let instant = if grid < needs.tiredness().at() {
+                needs.tiredness().at()
+            } else {
+                grid
+            };
+            let since = awake_since(read, person, needs)?;
+            let raw = needs.raw_kss_tenths(instant, &body, since)?;
+            found.sleep_curve.at(i32::from(disclosed_kss(raw)))
+        }
+    };
+    Some(urge(UrgeId::Sleep, intensity, &found.sleep_thresholds))
+}
+
+/// Every urge the world's catalog lists for `person` at `now`, in the record's order.
+pub fn urges(
+    read: &WorldRead<'_>,
+    person: EntityId,
+    motivation: &Motivation,
+    now: WorldTime,
+    found: &MotivationParameters,
+) -> Vec<Urge> {
+    let mut all = Vec::new();
+    if found.motives.has(Motive::Social) {
+        all.extend(social(motivation, now, found));
+    }
+    if found.motives.has(Motive::Food) {
+        all.extend(food(read, person, now, found));
+    }
+    if found.motives.has(Motive::Sleep) {
+        all.extend(sleep(read, person, now, found));
+    }
+    all
+}
