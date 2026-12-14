@@ -90,6 +90,29 @@ D-LDL-4, D-LDL-5, §5, §6, §7, §9 and §10 below are amended in place; each a
 and read with r4's values: `rhythm` for `cadence`, `think_every_minutes` = 60 for `cadence_minutes` = 15). Where r2 text
 is kept for the record it is struck through.
 
+### OPERATOR RULINGS 2026-12-13 (later the same day) — r5, and how LDL merges
+
+4. **Merge on LDL's own acceptance** ("照建议：先合并，再分离重跑", "as recommended: merge first, then isolate and re-run"):
+   LDL merges on the scripted C3 PASS with 12 of 12 LM-chosen sleeps. Luna Gate 1 (gate-s1) is recorded as
+   **INVALID, blocked by conversation volume**: `spoken_to` from rule neighbours exhausts the world-day cap (N1: 74 %
+   of the LM people's `spoken_to` consults came from rule speakers). One isolation session follows (about US$0.5, hard
+   stop US$0.90): the same world, seed and 2 days with every seat on luna. **Gate 1 is re-run after CC-d merges.**
+5. **A fixed rhythm is too rigid.** People think when (1) they perceive a change (spoken to, arriving), (2) a state they
+   feel crosses a band (hunger, sleepiness; later social need, stress), or (3) their own activity ends or their own
+   commitment's time comes (their agenda part starting, `sleep-until` ending, a shift starting). For LDL:
+   - `think_every_minutes` stays only as a **declared interim parameter, "interim until the motivation pack, then off by
+     default"**; `0` turns it off (else 15–240). Default still 60.
+   - (3) is audited and completed: a walk ending is `reached`; waking from a sleep or a `sleep-until` is a `feeling`
+     consult ("I notice that I am awake again"); **added: `agenda`**, the first observation of a new part of my own
+     agenda while awake ("My day moves on: <label> at <place> until HH:MM."), the person's own commitment as schedule
+     discloses it to them alone. A shift is a part of the agenda in every shipped world, so it has no trigger of its
+     own. Not added (out of LDL's scope, recorded as follow-ups): my own meal, conversation or group activity ending.
+   - The isolation session has two arms: the interim rhythm at 60, and the rhythm off.
+
+**Self-sufficiency:** `daylife.py` and `extract.py` are committed by LDL at the path #770 uses
+(`evidence/experiments-2/scripts/`), byte-identical to #770's (`3d7157652`; SHA-256 as frozen, checked by C3). When
+#770 merges after LDL, git sees the same content at the same path: no conflict, no second copy.
+
 **Revision history, r1 → r2:** the red team passed r1 (head `6225fb69d`) with three conditions and three nits
 (`_reviews/825-20261212.md`). All six are folded in:
 - **C1:** D-LDL-6 is labelled an interim measure; new follow-up G-29 names perception as the owner; memory still
@@ -1224,6 +1247,56 @@ person-days is the hosted walking cadence (stride 12, pr-research-parity R-1), n
 operator asked for, reported as found; no nudge was added. Decisions for the operator: the conversation volume (CC-b's
 guards and Q-EM-4's re-measure), the cap for such a session, and whether to re-run the Gate after those, at 60 minutes
 or in the 30/60/120 sweep. The consult period is unchanged at 60 (coordinator, Q-EM-1).
+
+### 14.6 r5 and the isolation session (operator rulings 4 and 5, 2026-12-13)
+
+- **Merge basis (ruling 4).** LDL merges on its own acceptance: scripted C3 PASS with every LM sleep LM-chosen. Luna
+  Gate 1 (gate-s1) is recorded as **INVALID, blocked by conversation volume**: `spoken_to` from rule neighbours
+  exhausts the 65-call world-day cap. The split by speaker is the diagnosis lane's
+  (`_evidence/exp-today/diagnosis-mixed-loops.md`: 356 of 479 LM `spoken_to`, 74 %, from rule people), agreeing with
+  `evidence/lm-daily-life/gate-s1-n1-n2.txt` (N1: 356 rule, 123 LM). The RP-b1 pace-60 confound applies: at pace 60
+  rule people talk about 1.5× more than at the research pace (pr-research-parity §1.3), so gate-s1 overstates the rule
+  chatter an LM person meets. **Gate 1 is re-run after CC-d merges.**
+- **N2 (red team #850): is the short sleep chosen, or caused by being woken by talk?** gate-s1, LM `woke` facts by
+  sleep's own reason: `acted` 7 (mean slept 2.71 h), `alarm` 2 (8.00 h), **`talk` 0**. Every `acted` wake was the LM
+  answering LE's `upcoming` line with a `walk-to` (its commute to the 05:30/07:00 shift), so no LM sleep was cut by
+  talk. The 4.19 h mean comes from going to bed late and getting up for the commute that `upcoming` names (Q-EM-3
+  removes `upcoming` in its own PR). Isolation arm A: `alarm` 3, `asked` 2 (0.19 h: an LM woke itself), `acted` 1
+  (`upcoming → walk-to`); arm B: `alarm` 7, `acted` 2 (`upcoming → walk-to`).
+- [x] Implementation (r5, `4274c5ee6`): `agenda` (my own agenda part beginning, while awake; marked seen asleep; the
+  first observation only a baseline); `think_every_minutes` documented as interim until the motivation pack, then off
+  by default, `0` off (validator: 0 or 15–240); `PRECEDENCE` `reached > agenda > rhythm`. Audit of occasion (3):
+  `reached` = my walk ended; `feeling`'s "I notice that I am awake again" = my sleep or `sleep-until` ended; shift = an
+  agenda part in every shipped world. Not added (follow-ups): my own meal, conversation or group activity ending.
+- **Self-sufficient (red team / coordinator):** `daylife.py` and `extract.py` committed at #770's path, byte-identical
+  (SHA-256 as frozen). When #770 merges, git sees identical content at the same path: no conflict.
+- [x] Validation on the merged head (`ed8cdb171` code; `origin/main @ 3c9a5d535` merged cleanly):
+  - C3 + the daily, lockstep-run, controller-seat, lockstep-seat, reference and config suites: **132 passed**; C3
+    `daylife.py` **valid, 0 of 12 abnormal**, mean sleep 8.22 h, meal 1.56 h; 25 of 25 sleeps LM-chosen; 0 fallbacks,
+    0 handbacks; `agenda` 4–7 consults per seat over 2 days.
+  - Whole cognition package suite: **1118 passed, 5 skipped, 0 failed** (1 809 s).
+  - Mutants: **19 of 19 CAUGHT** (`evidence/lm-daily-life/mutants.tsv`), M3 void; new M16 (`agenda` never), M17
+    (`agenda` while asleep), M18 (period 0 not off), M19 (first observation not a baseline for `agenda`).
+- **Isolation session** (ruling 4: Gate 1's world, seed 201, 2 days, every seat on luna, `all-lm.yaml`; hard stop
+  US$0.90 over both arms, `iso.sh`; one aborted start, `iso-s1-aborted`, US$0.0061, stopped to apply ruling 5):
+
+  | Arm | Reached | daylife (LM person-days) | Mean sleep | LM-chosen sleeps | Budget refusals / handbacks | US$ / seat-day | Calls / seat-day |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | A, rhythm 60 | day 1 09:05 (**hard stop** at US$0.50; INCONCLUSIVE for day 1; day 0 measured) | **INVALID** 8 of 11 (day 0): `sleep_low` 7, `no_meal` 1, `still` 1 | 3.12 h | 7 of 7 | 7 / 11 | **0.0450** | 87.6 |
+  | B, rhythm off | 2 days complete | **INVALID** 17 of 22: `sleep_low` 15, `no_meal` 10, `still` 6, `work_low` 2 | 2.55 h | 9 of 9 | 0 / 9 | **0.0164** | 32.3 |
+
+  Consults by kind per person-day (D-5, reports `evidence/lm-daily-life/iso-*-report.txt`): arm A day 0 —
+  `spoken_to` 0–47, `rhythm` 5–17, `feeling` 3–11, `arrived` 1–10, `reached` 0–6, `agenda` 2–4, `upcoming` 0–3; arm B —
+  `spoken_to` 0–27, `feeling` 0–10, `arrived` 0–9, `agenda` 2–4, `reached` 0–3, `upcoming` 0–4. Consults while asleep:
+  `upcoming` only (3 and 5).
+- **What emerges without rule chatter.** With every seat on luna and nothing reminding them, LM people mostly do not go
+  to bed: day-life is INVALID in both arms (mean sleep 3.12 h and 2.55 h against ATUS 9.03 h), and every sleep that
+  did happen was the LM's own choice. The interim rhythm costs about 2.7× (US$0.045 against US$0.016 per seat-day) and
+  did not make them sleep on day 0. Without the rhythm the cost is near the accepted US$0.015, but people sit still
+  more (`still` 6) and skip meals (`no_meal` 10). This is the operator's predicted finding — no reminders, no nudges;
+  the consequence of exhaustion is G-26 (commissioned separately) and the motivation pack. No period was changed.
+- **Spend:** isolation US$0.8633 (aborted 0.0061 + arm A 0.4956 + arm B 0.3616), under the US$0.90 hard stop. LDL total
+  US$1.3366 (Gate 1 US$0.4733 + isolation US$0.8633), the isolation on the operator's separate allowance (ruling 4).
 
 - **Process slips, recorded honestly:** one empty `python3 - <<EOF` and one `python3 -c "print(1)"` were run by
   mistake (no effect), and one `sed -i ''` edited `tests/test_daily_render.py` (one literal); the brief forbids all

@@ -1,16 +1,20 @@
 mutant	file	result	tests	summary
-M1	cognition/lm-controller/src/mineworld_cognition/controller/situation.py	CAUGHT	tests/test_daily_render.py	============================== 1 failed in 0.08s ===============================
-M2	cognition/lm-controller/src/mineworld_cognition/controller/situation.py	CAUGHT	tests/test_daily_render.py	========================= 1 failed, 10 passed in 0.08s =========================
-M4	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	============================== 1 failed in 0.07s ===============================
-M5	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 3 passed in 0.07s ==========================
+M1	cognition/lm-controller/src/mineworld_cognition/controller/situation.py	CAUGHT	tests/test_daily_render.py	============================== 1 failed in 0.09s ===============================
+M2	cognition/lm-controller/src/mineworld_cognition/controller/situation.py	CAUGHT	tests/test_daily_render.py	========================= 1 failed, 10 passed in 0.09s =========================
+M4	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	============================== 1 failed in 0.10s ===============================
+M5	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 3 passed in 0.09s ==========================
 M6	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py tests/test_daily_seat.py tests/test_daily_render.py	========================= 1 failed, 2 passed in 0.09s ==========================
-M7	cognition/lm-controller/src/mineworld_cognition/controller/lockstep.py	CAUGHT	tests/test_lockstep_run.py::test_two_days_then_one_equals_three_with_the_home_resumed	============================== 1 failed in 46.57s ==============================
-M8	cognition/lm-controller/src/mineworld_cognition/controller/lockstep.py	CAUGHT	tests/test_daily_seat.py	========================= 1 failed, 2 passed in 0.14s ==========================
-M8b	cognition/lm-controller/src/mineworld_cognition/controller/lockstep.py	CAUGHT	tests/test_daily_seat.py	========================= 1 failed, 4 passed in 0.16s ==========================
+M7	cognition/lm-controller/src/mineworld_cognition/controller/lockstep.py	CAUGHT	tests/test_lockstep_run.py::test_two_days_then_one_equals_three_with_the_home_resumed	========================= 1 failed in 64.67s (0:01:04) =========================
+M8	cognition/lm-controller/src/mineworld_cognition/controller/lockstep.py	CAUGHT	tests/test_daily_seat.py	========================= 1 failed, 2 passed in 0.17s ==========================
+M8b	cognition/lm-controller/src/mineworld_cognition/controller/lockstep.py	CAUGHT	tests/test_daily_seat.py	========================= 1 failed, 4 passed in 0.19s ==========================
 M9	cognition/lm-controller/src/mineworld_cognition/controller/lockstep.py	CAUGHT	tests/test_daily_seat.py	========================= 1 failed, 1 passed in 0.14s ==========================
-M10	cognition/lm-controller/src/mineworld_cognition/config.py	CAUGHT	tests/test_daily_triggers.py tests/test_reference.py	============================== 1 failed in 0.09s ===============================
+M10	cognition/lm-controller/src/mineworld_cognition/config.py	CAUGHT	tests/test_daily_triggers.py tests/test_reference.py	============================== 1 failed in 0.10s ===============================
 M11	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	============================== 1 failed in 0.08s ===============================
-M12	cognition/lm-controller/src/mineworld_cognition/controller/triggers.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 14 passed in 0.07s =========================
-M13	cognition/lm-controller/src/mineworld_cognition/controller/triggers.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 12 passed in 0.09s =========================
-M15	cognition/lm-controller/src/mineworld_cognition/controller/triggers.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 16 passed in 0.07s =========================
-M14	cognition/lm-controller/tests/test_lockstep_daily_life.py	CAUGHT	tests/test_lockstep_daily_life.py::test_a_sleep_rule_decided_after_a_fallback_is_never_an_lm_sleep	============================== 1 failed in 0.04s ===============================
+M12	cognition/lm-controller/src/mineworld_cognition/controller/triggers.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 14 passed in 0.09s =========================
+M13	cognition/lm-controller/src/mineworld_cognition/controller/triggers.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 12 passed in 0.07s =========================
+M15	cognition/lm-controller/src/mineworld_cognition/controller/triggers.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 16 passed in 0.08s =========================
+M14	cognition/lm-controller/tests/test_lockstep_daily_life.py	CAUGHT	tests/test_lockstep_daily_life.py::test_a_sleep_rule_decided_after_a_fallback_is_never_an_lm_sleep	============================== 1 failed in 0.03s ===============================
+M16	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 20 passed in 0.12s =========================
+M17	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 21 passed in 0.10s =========================
+M18	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	========================= 1 failed, 23 passed in 0.08s =========================
+M19	cognition/lm-controller/src/mineworld_cognition/controller/daily.py	CAUGHT	tests/test_daily_triggers.py	============================== 1 failed in 0.08s ===============================

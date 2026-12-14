@@ -12,9 +12,9 @@ conflict it wins.
   mutants: `/Users/yuema137/mineworld-worktrees/impl-ldl-mut` (detached; delete when done). `target/` kept for the
   coordinator's mutant.
 - **Base:** `origin/main @ 3b634a18d` merged (`2ded5cd18`); PR diff is LDL only.
-- **State:** r4 implemented and validated locally; Gate 1 run once: **FAIL** (D-1 INVALID, D-3 378 budget refusals /
-  394 handbacks, D-4 US$0.039 per seat-day), returned to the operator per Q-LDL-6 (design §14.5). Spend US$0.4733.
-- **Untracked, never commit:** `.structured-coding/plans/research-use/evidence/experiments-2/scripts/` (copies of #770's
-  scripts for local C3 runs until #770 merges).
-- **Next actions:** operator decisions (conversation volume / cap / re-run); C3 in CI needs #770 merged first.
+- **State (r5):** merges on its own acceptance (operator ruling 4). Gate 1 recorded INVALID, blocked by conversation
+  volume; re-run after CC-d merges. r5 adds `agenda` and makes the rhythm interim (0 = off). Isolation session done
+  (both arms INVALID; arm B rhythm off US$0.0164/seat-day). Spend US$1.3366 (Gate 1 0.4733 + isolation 0.8633).
+  `daylife.py`/`extract.py` committed at #770's path, byte-identical (design §14.6).
+- **Next actions:** red team (#850 PASS on r4) re-read of r5; merge by the operator; Gate 1 re-run after CC-d.
 - **Stop conditions:** frozen-scope change without a ruling; spend about to pass US$1.00; hash mismatch.
