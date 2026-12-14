@@ -1074,6 +1074,23 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
 - `fixtures/posture_life/*.txt`, written by the test's own writer; `SOURCE.md` note.
 - `fixtures/pre-n2-market-town/run-seed-7-days-2.txt`: `SOURCE.md` gets a note and the new sha256.
 
+**Final local validation (b5 head, through `cast-slots/with-slot.sh`, CAST_PRIORITY=1), all PASS:**
+- `cargo test -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-price-reporter
+  -p mineworld-scheduled -p mineworld-installed-models -p mineworld-server`;
+- `cargo test -p mineworld-cli --bin mineworld` plus 20 integration binaries: `decisions`, `posture_life`,
+  `lakeside_bodies`, `sleep_until`, `cadence_invariance`, `reply_consults`, `run_restart`, `hosted_town`,
+  `hosted_replies`, `scheduled`, `motivated`, `motivated_town`, `decision_models`, `run`, `demo_a`,
+  `lockstep_run`, `food_energy`, `give_way_restart`, `fx24` and `needs_controllers`. In total 77 passed,
+  0 failed and 19 ignored (milestone-only).
+- clippy `-D warnings` (`--all-targets`) on the touched crates, and fmt, are clean.
+
+**Mutants (each caught by a named test; reverted):**
+- M-b1, a chance that ignores Δt: 4 `rate_tests` fail.
+- M-b5, the answer chance scaled by Δt: `a_line_is_answered_with_the_same_chance_one_second_or_a_pace_later` fails.
+- M-b3, run's reply consults disabled: `reply_consults` fails, with replies arriving at the next lattice consult.
+- M-D-b-5, resume at the head instant + 1, the old rule: `reply_consults` fails at the cut between two acts at one
+  instant, because the fact row counts differ.
+
 **§7.3 ATUS shares: not run (INCONCLUSIVE).** RP-b1 only reports them and sets no pass condition. Ruling 2 replaces the
 chance bands they would describe. The experiments lane's `daylife.py` was not available in this lane, and neither was
 the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
