@@ -156,8 +156,8 @@ impl HostedController for ReactiveSeat {
 const EMBODIED_STEP: i64 = 1;
 
 /// `--town`: the seat's resolved decision model (by default the paced rule controller), on `run`'s consult
-/// lattice with the server's pace, consulted again one world second after a fact that addresses its Person
-/// (a reply consult, `ARC-392`), and asked for its walk's strides once a wall second while it walks. The
+/// lattice with the server's pace, consulted again when a fact that addresses its Person is complete — at the
+/// end of a line said to it, and at least one world second after the fact (a reply consult, `ARC-392`, CC-d), and asked for its walk's strides once a wall second while it walks. The
 /// lattice, the reply consults and the walking logic are the adapter's and model-independent (SD-DLa-13).
 pub struct PacedSeat {
     model: Arc<dyn SeatModel>,
@@ -352,7 +352,7 @@ impl HostedController for PacedSeat {
     }
 
     /// A fact that addresses my Person asks for a reply consult, at the instant the model's reply rule names
-    /// (`mineworld_decision::reply_instant`: one world second after it).
+    /// (`mineworld_decision::reply_instant`: at the line's end, and at least one world second after it).
     fn heard(&mut self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
         reply_instant(&*self.model, observer, fact)
     }

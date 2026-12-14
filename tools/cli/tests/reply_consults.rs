@@ -2,12 +2,15 @@
 //! the real binary on the social café (`headless::PACK`), every seat the default `rule`.
 //!
 //! ```text
-//! one second       every reply that quotes a line — "I remember you. You said …" — comes exactly one world
-//!                  second after that line: the listener's reply consult, never its next lattice consult
+//! line's end       every reply that quotes a line — "I remember you. You said …" — comes exactly when that line
+//!                  ends, max(h + 1, until) (CC-d: a line takes speaking time): the listener's reply consult, never
+//!                  its next lattice consult and never one second after a line still being said (M-4); some of
+//!                  the lines answered last longer than a second, so the two rules differ here
 //! once             no line is quoted back twice, though a reply consult and a lattice consult may share an
 //!                  instant (M-b4: an `elapsed` that is the pace again would answer a line in two windows)
-//! resume           the save cut right after a line said to a seat, right before its reply, and right after the
-//!                  reply — what a crash at h, h + 1 and h + 2 leaves on disk — is run again by a new process,
+//! resume           the save cut at every revision from the longest answered line said to a seat to just after its
+//!                  reply — what a crash at any instant from h to the line's end leaves on disk — is run again by a
+//!                  new process,
 //!                  which finishes with the uninterrupted run's history byte for byte (N1: the pending reply
 //!                  consult and each seat's last deciding consult are recomputed from the log)
 //! ```
@@ -139,7 +142,7 @@ fn last_sealed(save: &Path) -> i64 {
 }
 
 #[test]
-fn a_line_is_answered_one_second_later_once_and_a_crash_around_it_changes_nothing() {
+fn a_line_is_answered_at_its_end_once_and_a_crash_around_it_changes_nothing() {
     let a = fresh("reply-consults-control");
     run(SEED, DAYS, Some(&a));
     let control = Tables::read(&a);
@@ -156,16 +159,23 @@ fn a_line_is_answered_one_second_later_once_and_a_crash_around_it_changes_nothin
         answered.len()
     );
 
-    // One second, every time: the reply consult, not the listener's next lattice consult.
+    // At the line's end, every time: the reply consult, not the listener's next lattice consult (CC-d).
     let at = |index: usize| facts[index].1.at().seconds();
-    let late: Vec<(i64, i64)> = answered
+    let ends = |index: usize| spoke(&facts[index].1).expect("a line").until().seconds();
+    let due = |line: usize| ends(line).max(at(line) + 1);
+    let late: Vec<(i64, i64, i64)> = answered
         .iter()
-        .filter(|(line, reply)| at(*reply) != at(*line) + 1)
-        .map(|(line, reply)| (at(*line), at(*reply)))
+        .filter(|(line, reply)| at(*reply) != due(*line))
+        .map(|(line, reply)| (at(*line), ends(*line), at(*reply)))
         .collect();
     assert!(
         late.is_empty(),
-        "replies not one second after their line: {late:?}"
+        "replies not at their line's end: {late:?}"
+    );
+    // Some answered line lasts more than a second, so "one second after" and "at the end" differ (M-4).
+    assert!(
+        answered.iter().any(|(line, _)| ends(*line) > at(*line) + 1),
+        "a longer line was answered"
     );
 
     // Once: no line is quoted back twice.
@@ -177,18 +187,23 @@ fn a_line_is_answered_one_second_later_once_and_a_crash_around_it_changes_nothin
 
     // A crash at h, h + 1 and h + 2: the latest answered line whose cuts all lie in the live tail.
     let sealed = last_sealed(&a);
+    // The longest answered line after the last sealed block: a crash at every revision from it to just after
+    // its reply (every instant from h to the line's end) is resumed (CC-d c3).
     let (line, reply) = *answered
         .iter()
-        .rev()
-        .find(|(line, _)| revision_of(&a, facts[*line].0) > sealed)
+        .filter(|(line, _)| revision_of(&a, facts[*line].0) > sealed)
+        .max_by_key(|(line, _)| (ends(*line) - at(*line), *line))
         .expect("an answered line after the last sealed block");
     let line_revision = revision_of(&a, facts[line].0);
     let reply_revision = revision_of(&a, facts[reply].0);
-    let cuts = [
-        ("after the line", line_revision),
-        ("before the reply", reply_revision - 1),
-        ("after the reply", reply_revision),
-    ];
+    eprintln!(
+        "longest answered line: {}..{}, revisions {line_revision}..={reply_revision}",
+        at(line),
+        ends(line)
+    );
+    let mut cuts: Vec<(String, i64)> = (line_revision..=reply_revision)
+        .map(|revision| (format!("at revision {revision}"), revision))
+        .collect();
     // Between two acts at one shared instant (LT-e red team R1): the head is the first of two requests at an instant
     // whose facts include a line to a seat, so the line was said before the head position and its reply falls due
     // at the next second, after the resume's start.
@@ -204,12 +219,7 @@ fn a_line_is_answered_one_second_later_once_and_a_crash_around_it_changes_nothin
     let shared_cut = shared.map(|pair| pair[0].0);
     eprintln!("shared-instant cut: {shared_cut:?}");
     let shared_cut = shared_cut.expect("two requests at one instant, after a line to a seat at it");
-    let cuts = [
-        cuts[0],
-        cuts[1],
-        cuts[2],
-        ("between two acts at one instant", shared_cut),
-    ];
+    cuts.push(("between two acts at one instant".to_owned(), shared_cut));
     for (what, revision) in cuts {
         let k = cut(
             &a,
