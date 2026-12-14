@@ -459,6 +459,7 @@ def from_run(args, rev_sha: str | None, out: Path, record: Recorder, manifest: d
     manifest.update(source_sha=sha, subject=subject)
     problems: list[str] = []
     entries: dict[str, object] = {}
+    manifest["targets"] = entries  # filled as each target passes, so a refusal still shows the ones done
     for target in targets:
         download = out / "download" / target
         trial_sources.download(args.from_run, target, download, run)

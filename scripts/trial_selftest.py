@@ -42,9 +42,11 @@ def plant_bundle(parent: Path, target: str, extra: dict[str, bytes] | None = Non
     for rel, data in (extra or {}).items():
         (bundle / rel).parent.mkdir(parents=True, exist_ok=True)
         (bundle / rel).write_bytes(data)
-    (bundle / "runtime" / "BUNDLE.toml").write_text(
-        f'version = "0.0.0"\ntarget = "{target}"\nfiles_sha256 = "{package.file_digest(bundle)}"\n',
-        encoding="utf-8")
+    # A Windows runner writes BUNDLE.toml with CRLF (found in the real run 49156265967), as text mode does there.
+    newline = "\r\n" if target.startswith("windows") else "\n"
+    (bundle / "runtime" / "BUNDLE.toml").write_bytes(
+        f'version = "0.0.0"\ntarget = "{target}"\nfiles_sha256 = "{package.file_digest(bundle)}"\n'
+        .replace("\n", newline).encode("utf-8"))
     return bundle
 
 

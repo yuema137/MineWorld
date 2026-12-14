@@ -323,7 +323,10 @@ def listing(archive: Path, windows: bool) -> dict:
     files.sort(key=key)
     if bundle_toml is None:
         raise Refused(f"{archive.name} holds no {top}/runtime/BUNDLE.toml")
-    info = dict(re.findall(r'^(\w+) = "(.*)"$', bundle_toml.decode("utf-8"), re.M))
+    # package.py writes BUNDLE.toml with the OS's line ends (CRLF on Windows) and reads it back through
+    # read_text's universal newlines; the same here.
+    text = bundle_toml.decode("utf-8").replace("\r\n", "\n")
+    info = dict(re.findall(r'^(\w+) = "(.*)"$', text, re.M))
     lines = "".join(f"{f['sha256']}  {f['path']}\n" for f in files
                     if PurePosixPath(f["path"]).name != "BUNDLE.toml")
     computed = hashlib.sha256(lines.encode()).hexdigest()

@@ -382,7 +382,9 @@ Results are recorded here when they arrive (§8).
 
 Commits:
 - `4e4a2d9df` C1+C2: `scripts/trial_bundle.py`, `scripts/trial_sources.py`, `scripts/trial_selftest.py`;
-- `839ccfed5` C3: the checklist §0 and the milestone handoff §1.2 (en + zh-CN), and D-7 recorded as ruled.
+- `839ccfed5` C3: the checklist §0 and the milestone handoff §1.2 (en + zh-CN), and D-7 recorded as ruled (hashes before the rebase onto `origin/main`; after it, `bd57874b2` and `7d83d7d5a`).
+- `5a12b08a4` #842 red-team fixes: C1 option (b), a CI verdict needs the leg's smoke log to agree with its step (case (m), mutant M-l); N1, folder links documented and link counts recorded; N3, case (k) reports a crash itself.
+- next commit: `BUNDLE.toml` read with universal newlines (CRLF on Windows, found by the real run; mutant M-n), and a refused run keeps the targets already done in its manifest.
 
 | Item | C1 | C2 | C3 |
 | --- | --- | --- | --- |
@@ -407,7 +409,9 @@ is in the session scratchpad (`mutants.sh`).
 | M-e | `release.yml` blob check skipped | (i) |
 | M-e2 | ancestor check skipped | (i) |
 | M-j | the both-step verdict forced to `ci` | (j) |
-| M-k | link escape guard removed | the self-test crashes with `IndexError`, exit 1 |
+| M-k | link escape guard removed | (k) escape not refused (after N3; before it, a crash) |
+| M-l | the smoke log not compared with the step | (m) |
+| M-n | `BUNDLE.toml` CRLF not normalised | (a): the planted Windows bundle, written with CRLF as a Windows runner writes it, no longer verifies |
 
 Lint: `ruff 0.8.4 --select E,F,W` reports only two E501 string lines (Chinese page text and a doc string).
 
@@ -429,7 +433,23 @@ Lint: `ruff 0.8.4 --select E,F,W` reports only two E501 string lines (Chinese pa
 | Local trial `--rev 25c92fe3d --smoke` under the slot (`/Users/yuema137/mineworld-worktrees/_trial-tb/local/20261213-25c92fe3`) | **PASS**, 843.8 s (sccache; 1283 s on 2026-11-28 without it). Smoke per mode: 2d `local`, 3d `local`, both `local-failed` (step 4+5 FAIL, the known F-RC-7: the 3D client seated `wanderer` fails its link probe, which is why `release.yml` runs it non-blocking on a dry run). START-HERE marks the 2D + 3D line 未经验证 with that result; the verdict stays PASS (I-TB-4). |
 | Bundle unchanged after the trial (I-TB-1) | **PASS**. `package.py file_digest` of the delivered bundle equals `BUNDLE.toml`'s `files_sha256` (`80a2eb9e…878e`); `runtime/launch.toml` is absent. Before this PR the delivered bundle's digest no longer matched. |
 | 3D start on the profile overlay (`--measure`, under the slot) | **PASS for the world choice**: the launcher logged `3D on market-town`, the server `Market Town (market-town)`, the client `[slice] world market-town`, `saves/market-town` was created, and it quit cleanly. `--measure` itself exits 1: the client logged no `client scene visible` line in 180 s. Its last startup lines are `seated as visitor` and `in the The Flats (not drawn by this slice)`. **Finding for the coordinator (outside this PR):** the packaged 3D Market Town seats the player in The Flats, which the 3D slice does not draw (HOME-b gave `visitor` a home), so trial check 2's "Market Town on foot" may open on an undrawn place. |
-| `--from-run 49156265967 --smoke` | pending |
+| Dry run 49156265967 (main `25c92fe3d`, `-f draft=false`) | completed `success`: every bundle, smoke and parity job green; `draft` skipped. `gh release view test-49156265967`: not found (`draft_release: none`). Its artifacts expire 2026-12-20T19:55Z. |
+| `--from-run 49156265967 --smoke`, first attempt (`_trial-tb/run/20261214-25c92fe3`) | **FAIL, a real defect in this PR, now fixed.** `windows-x86_64`: "BUNDLE.toml names None". The Windows runner writes `BUNDLE.toml` with CRLF (18 CRs in the member); `package.py` reads it back through `read_text`'s universal newlines, but `listing` matched the raw bytes. The fix normalises CRLF. The self-test now plants Windows bundles with CRLF, and mutant M-n is caught by (a). macOS and both Linux targets had passed before the refusal. |
+| A transient retry | `gh api` failed with "error connecting to api.github.com"; refused correctly, folder removed, rerun. |
+| `--from-run 49156265967 --smoke` (`/Users/yuema137/mineworld-worktrees/_trial-tb/run2/20261214-25c92fe3`) | **PASS** in 245 s. Provenance: the head is an ancestor of `origin/main`, and the `release.yml` blob equals main's (`f6250b54…`). Per target, below. |
+
+Per target of that run:
+
+| Target | `digest_ok` | Links | Files | Smoke 2d / 3d / both | Carry zip |
+| --- | --- | --- | --- | --- | --- |
+| macos-universal | true | 0 | 783 | `local` / `local` / `local-failed` (package.py smoke on this Mac, on the CI archive) | 361.5 MB |
+| linux-x86_64 | true | 0 | 774 | `ci` / `ci` / `ci-failed` | 315.2 MB |
+| linux-arm64 | true | 0 | 774 | `ci` / `ci` / `ci-failed` | 313.0 MB |
+| windows-x86_64 | true | 0 | 771 | `ci` / `ci` / `ci-failed` | 322.3 MB |
+
+- **Option (a), observed: the jobs API reports a failed `continue-on-error` step as `success`.** For every leg (macos-26, macos-15, ubuntu-24.04, ubuntu-24.04-arm, windows-2025), the API gives `Steps 4+5, 6: the launcher with both clients` = `success`, while that leg's `release-smoke-<leg>.log` shows the 2D + 3D step FAIL (F-RC-7). A verdict read from the step alone would have certified 2D + 3D on every platform. Option (b), the log agreement, is what records it `ci-failed`, and every START-HERE marks that line 未经验证 (not verified).
+- **N1:** the real archives hold no links (0 on all four), as `write_archive` implies.
+- I-TB-1: all four archives match their `.sha256`, and their recomputed `files_sha256` matches `BUNDLE.toml`.
 
 ### 8.3 Logic review (author)
 
