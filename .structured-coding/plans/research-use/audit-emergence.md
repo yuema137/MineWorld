@@ -187,6 +187,12 @@ Utility AI with Infinite Axis compensation, then a seeded weighted draw within `
 
 ### 7.1 One uniform thinking rhythm plus perceived change (replaces L-3, L-6, L-7 (partly), D-1, D-2, D-3, D-4)
 
+**Amendment (operator, 2026-12-13, PR #849).** The fixed rhythm is too rigid. `ENGINEERING_RULES.md` §23 E-4 now
+names three consult occasions: perceived change; an own felt state crossing a band; an own activity ending or own
+Commitment coming due. The 60-minute rhythm below is a **declared interim**, off by default once the motivation
+step's host consults merge ([`motivation.md`](motivation.md) §4.5, MT-2). The text below stands as the interim's
+specification.
+
 An LM seat is consulted when either holds:
 
 1. **Rhythm:** `cadence_minutes` of world time have passed since the seat's last consult of any kind (LDL's

@@ -710,7 +710,10 @@ social institutions, which interact and act on the world's physics and physiolog
 
 The rulings on PR #840 (operator, 2026-12-13, "全部照建议，审过即定稿", relayed by the coordinator) approved this
 section's rules and the audit's recommendations Q-EM-1 … Q-EM-11 and Q-EM-14, with two amendments written into
-E-6 and E-9 below; Q-EM-12 and Q-EM-13 are pending.
+E-6 and E-9 below; Q-EM-12 and Q-EM-13 are pending. E-4 was amended by the operator's ruling on PR #849
+(2026-12-13): thinking is prompted by perceived change, an own felt state crossing a band, or an own activity ending
+or Commitment coming due; the uniform rhythm is a declared interim, off by default once the motivation step's host
+consults merge.
 
 This section states those rulings as rules. It binds every Controller (rule, `motivated`, LM, scheduled, agent
 adapters), every System Pack whose rules shape what a Person does, and every experiment configuration. It
@@ -828,12 +831,27 @@ institution (I) may answer. Neither family reaches into the other's state.
    a deduction with its cause, a felt need word, a notice). A mechanism whose effect a Person cannot perceive is
    either a world rule they will perceive through its consequence, or a defect. The same disclosure reaches every
    Controller kind.
-4. **E-4 One thinking rhythm.** An LM Controller is consulted on one uniform world-time rhythm, the same for every
-   Person and every hour, plus **perceived change**: a new fact in the Person's Observation that the Person could
-   notice (someone arrives or speaks, a need word or health grade changes, a message or notice arrives, an act is
-   refused, a Process ends). No consult kind is fired by a clock time chosen for a behaviour, and no consult kind
-   exists for one expected behaviour. The rhythm's period is a Controller parameter in data; a consult's prompt
-   states the change that prompted it as perceived information, not as a cue for a behaviour.
+4. **E-4 Thinking is prompted by the Person's own world** (amended by the operator, 2026-12-13, on PR #849: "the
+   fixed 60-minute rhythm is too rigid"). Every Controller kind is consulted when one of three things happens to the
+   Person, and only then:
+   1. **a perceived change**: a new fact in the Person's Observation that the Person could notice (someone arrives or
+      speaks, a message or notice arrives, an act is refused, a fine or a wage reaches them);
+   2. **an own felt state crosses a band** its owner declares: a need or motive word (company, solitude, hunger),
+      sleepiness, stress or mood, a health grade, or waking;
+   3. **an own activity ends or an own Commitment comes due**: a Process the Person is in ends (a walk, a
+      conversation, a group activity, sleep, a shift), or the disclosed start of a Commitment of theirs is reached.
+      This is the Commitment's own instant, never a lead time or a repeated re-ask chosen so that a behaviour
+      happens. Anticipation of a Commitment is a felt state (the commitment motive's band, item 2), not a trigger.
+   No consult kind is fired by a clock time chosen for a behaviour, and no consult kind exists for one expected
+   behaviour. The instants of items 2 and 3 are computed by the owners of those states and Processes and reach the
+   host on a **host-only scheduling channel**; they never enter an Observation (E-9). A consult's prompt states what
+   prompted it as perceived information, not as a cue for a behaviour.
+   **Interim rhythm.** A uniform world-time rhythm (the same for every Person, place and hour; for LM seats
+   `cadence_minutes`, default 60 per Q-EM-1; for in-process seats the consult lattice) is allowed only as a
+   **declared interim**: a Controller parameter in data, stated in every run report. It is **off by default** once
+   the motivation step's host consults are merged (`.structured-coding/plans/research-use/motivation.md` MT-2); a
+   run that turns it on declares it. Under `drive` and `utility` it changes no fact (that step's §4.3), so it is
+   only an interim for Controllers whose decisions are not functions of banded state (LM seats, `legacy`).
 5. **E-5 Describe, do not instruct.** A prompt states the Person's perspective, persona, perceived situation,
    memory and the acts the world offers with their declared requirements. It never tells the model which act to
    prefer, when to stop, or what not to say. The output format and the decision schema are interface, not
@@ -882,8 +900,8 @@ Answer, in order, with evidence (file and line):
    the Person perceives, as plain description of what is (E-5), it is (b). If it decides for the Person, or changes when they are asked, it is a
    candidate patch: continue.
 2. **Counterfactual perception test.** Hold everything the Person perceives fixed and change only the mechanism.
-   If the Person's behaviour changes, the mechanism acts on behaviour directly and is a patch unless it is the
-   uniform rhythm of E-4.
+   If the Person's behaviour changes, the mechanism acts on behaviour directly and is a patch unless it is one of
+   E-4's three consult occasions or its declared interim rhythm.
 3. **Controller-swap test.** Replace the Controller with another kind. If the behaviour the mechanism produces
    disappears although the world and the Person's perception are unchanged, it lived in the Controller: it is
    family M policy (allowed only as pluggable, declared data, E-7) or a patch (if it names one behaviour, E-4 to
