@@ -1,0 +1,29 @@
+# How big a home is, by structure type (pr-large-towns.md D-LT-3). Hand-read from the source's cells, named beside
+# each value. The PDF is kept with the derivation sources (sources.yaml's directory) as HC10.1_2024.pdf,
+# SHA-256 4ae3e1d05f92e40b62721eaa5a7051382d53c359914d9fdb489646af88ce26aa.
+#
+# The design named the American Housing Survey's median unit size; its by-structure table is an interactive query
+# and was not readable by a script (§15.3 D-LTc-2). RECS 2024 publishes the same quantity as a table: heated
+# square footage per housing unit, a mean, by housing unit type. Heated, not total: total includes attached
+# garages and unheated basements, which are not a home's living floor.
+format: 1
+table: floor-areas
+sources:
+  eia-recs-2024-hc10-1:
+    cite: "U.S. Energy Information Administration, 2024 Residential Energy Consumption Survey (RECS), Table HC10.1, Total square footage of U.S. homes, 2024 (preliminary data release, March 2026)"
+    url: https://www.eia.gov/consumption/residential/data/2024/hc/pdf/HC10.1_2024.pdf
+    read: '2026-12-13'
+    status: read
+values:
+  detached:
+    source: eia-recs-2024-hc10-1
+    note: "Single-family detached: 165.56 billion heated sq ft / 82.51 million units = 2 006.5 sq ft = 186.4 m2"
+    square_feet: 2006.5
+  attached:
+    source: eia-recs-2024-hc10-1
+    note: "Single-family attached: 11.73 billion heated sq ft / 8.65 million units = 1 356.1 sq ft = 126.0 m2"
+    square_feet: 1356.1
+  flat:
+    source: eia-recs-2024-hc10-1
+    note: "Apartments in buildings with 2-4 and with 5 or more units together: (7.60 + 19.47) billion heated sq ft / (9.69 + 25.05) million units = 779.2 sq ft = 72.4 m2"
+    square_feet: 779.2

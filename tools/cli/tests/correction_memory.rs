@@ -43,6 +43,10 @@
 //! against the hosted model through the `openai` provider preset (its key from `OPENAI_API_KEY` in the
 //! environment; operator ruling 2026-12-06: the gate must pass on both models, §11.28). A preset brings its own
 //! endpoint, so setting `MINEWORLD_CORRECTION_GATE_BASE_URL` beside it is refused;
+//! `MINEWORLD_CORRECTION_GATE_KIND=anthropic` with `MINEWORLD_CORRECTION_GATE_BASE_URL=https://api.anthropic.com` and
+//! `MINEWORLD_CORRECTION_GATE_MODEL=claude-haiku-5-5` runs it on Claude through the Messages adapter, with the
+//! pre-registered settings (thinking off, effort `medium`, the system prefix cached; key from `ANTHROPIC_API_KEY`
+//! in the environment; `pr-haiku-backend.md` D-H-8): both variables are required, and a preset is refused;
 //! `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
 //! configuration and evidence with the scripted model instead (no warm-up, no model call).
 
@@ -63,9 +67,9 @@ use correction::people::{
 };
 use correction::{
     ADMIN_TOKEN, ALICE_AND_DEV, ALICE_ONLY, ALICE_SPOT, AT_THE_COUNTER, CALL_CAP, CLOSES,
-    COUNTER_MM, FAST, LAST, LEDGER_CALLS_PER_HOUR, Lines, Mode, NOT_STOLEN, OPENS, PLAYED,
-    QUESTION, Run, SERVER_STOP, UNRELATED, consult_on, fast_forward_to, keep_cassette, server_args,
-    warm_up,
+    COUNTER_MM, FAST, LAST, LEDGER_CALLS_PER_HOUR, Lines, LiveKind, Mode, NOT_STOLEN, OPENS,
+    PLAYED, QUESTION, Run, SERVER_STOP, UNRELATED, consult_on, fast_forward_to, keep_cassette,
+    server_args, warm_up,
 };
 use serde_json::{Value, json};
 use support::cognition::{
@@ -507,12 +511,13 @@ fn alice_requests(run: &Run) -> Vec<String> {
 async fn corrected(mode: &Mode) -> Run {
     let (mut run, hosting, people) = position(mode).await;
     if let Mode::Live {
+        kind,
         base_url,
         model,
         preset,
     } = mode
     {
-        run.warmed = warm_up(base_url, model, preset.as_deref()).await;
+        run.warmed = warm_up(*kind, base_url, model, preset.as_deref()).await;
     }
     before_the_restart(mode, &mut run, hosting, people).await;
     let before = store_rows(&run.store, "alice");
@@ -734,11 +739,19 @@ async fn the_bounded_live_gate() {
     let mode = if std::env::var("MINEWORLD_CORRECTION_GATE_DRY").is_ok_and(|dry| dry == "1") {
         Mode::scripted(true)
     } else {
-        Mode::live(
-            std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok(),
-            std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL").ok(),
-            std::env::var("MINEWORLD_CORRECTION_GATE_MODEL").ok(),
+        LiveKind::parse(
+            std::env::var("MINEWORLD_CORRECTION_GATE_KIND")
+                .ok()
+                .as_deref(),
         )
+        .and_then(|kind| {
+            Mode::live_of(
+                kind,
+                std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok(),
+                std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL").ok(),
+                std::env::var("MINEWORLD_CORRECTION_GATE_MODEL").ok(),
+            )
+        })
         .unwrap_or_else(|refusal| panic!("{refusal}"))
     };
     let started = Instant::now();
@@ -814,6 +827,7 @@ async fn the_bounded_live_gate() {
 fn the_live_gate_binding_refuses_a_preset_beside_a_base_url() {
     let owned = |text: &str| Some(text.to_owned());
     let Ok(Mode::Live {
+        kind: LiveKind::OpenAiCompatible,
         base_url,
         model,
         preset,
@@ -842,4 +856,79 @@ fn the_live_gate_binding_refuses_a_preset_beside_a_base_url() {
         .err()
         .expect("a preset beside a base URL is refused");
     assert!(refused.contains("MINEWORLD_CORRECTION_GATE_PRESET") && refused.contains("BASE_URL"));
+}
+
+/// The gate's configuration text per route, against the committed files a Python test loads through the real
+/// `config.load` (`cognition/lm-controller/tests/test_gate_routes.py`; pr-haiku-backend.md HB-a C3). The local and
+/// `openai` preset files were written by hand and checked against the harness before the `anthropic` route existed.
+#[test]
+fn the_live_gate_writes_each_routes_configuration() {
+    let owned = |text: &str| Some(text.to_owned());
+    let address: std::net::SocketAddr = "127.0.0.1:9".parse().expect("an address");
+    let expected = |name: &str| {
+        std::fs::read_to_string(support::cognition::repository().join(format!(
+            "tools/cli/tests/fixtures/correction-gate/{name}.toml"
+        )))
+        .expect("the route's committed configuration")
+    };
+    for (name, mode) in [
+        ("qwen", Mode::live(None, None, None)),
+        (
+            "luna",
+            Mode::live(owned("openai"), None, owned("gpt-5.6-luna")),
+        ),
+        (
+            "haiku",
+            Mode::live_of(
+                LiveKind::Anthropic,
+                None,
+                owned("https://api.anthropic.com"),
+                owned("claude-haiku-5-5"),
+            ),
+        ),
+    ] {
+        let mode = mode.unwrap_or_else(|refusal| panic!("{refusal}"));
+        assert_eq!(
+            mode.config_text(address, "1", "store"),
+            expected(name),
+            "{name}"
+        );
+    }
+}
+
+/// The `anthropic` route's refusals name the variable to fix: a preset beside it, a missing base URL or model, an
+/// unknown kind.
+#[test]
+fn the_anthropic_gate_route_refuses_what_it_cannot_honour() {
+    let owned = |text: &str| Some(text.to_owned());
+    let url = || owned("https://api.anthropic.com");
+    let model = || owned("claude-haiku-5-5");
+    let refusal = |result: Result<Mode, String>| result.err().expect("refused");
+    let preset = refusal(Mode::live_of(
+        LiveKind::Anthropic,
+        owned("openai"),
+        url(),
+        model(),
+    ));
+    assert!(
+        preset.contains("MINEWORLD_CORRECTION_GATE_PRESET"),
+        "{preset}"
+    );
+    let no_url = refusal(Mode::live_of(LiveKind::Anthropic, None, None, model()));
+    assert!(
+        no_url.contains("MINEWORLD_CORRECTION_GATE_BASE_URL"),
+        "{no_url}"
+    );
+    let no_model = refusal(Mode::live_of(LiveKind::Anthropic, None, url(), None));
+    assert!(
+        no_model.contains("MINEWORLD_CORRECTION_GATE_MODEL"),
+        "{no_model}"
+    );
+    let unknown = LiveKind::parse(Some("claude")).expect_err("an unknown kind is refused");
+    assert!(
+        unknown.contains("MINEWORLD_CORRECTION_GATE_KIND"),
+        "{unknown}"
+    );
+    assert_eq!(LiveKind::parse(None), Ok(LiveKind::OpenAiCompatible));
+    assert_eq!(LiveKind::parse(Some("anthropic")), Ok(LiveKind::Anthropic));
 }

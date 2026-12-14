@@ -1175,3 +1175,12 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
   with `since(900)`, the cadence the band was set at. No assertion is loosened.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
+- [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**
+  - The bounded correction to §5.2's N1 resume rule: with shared instants, resume may stop at S partway through an
+    instant. The pending reply set is therefore the facts at S − 1 that `addressed` accepts, **plus the facts at S that
+    `addressed` accepts and that were recorded by work ordered before the head position at S**.
+  - In-process consults at S run only if ordered after the head position.
+  - Test: a kill between two acts at one shared instant, around a line addressed to an in-process seat. The resumed run
+    gives exactly one reply consult at h + 1, and history equals the uninterrupted run's.
+  - The authority is `pr-lt-e-lockstep.md` D-LTe-10 rules 4–5. The RP-b1 session has been told and may cover it as
+    D-b-5. Whichever of RP-b1 and LT-e merges second implements it and its test, if the other has not.

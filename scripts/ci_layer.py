@@ -117,6 +117,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # otherwise be found only by a red night that never comes.
         ["python3", "scripts/ci_nightly.py", "--self-test"],
         ["python3", "scripts/ci_godot.py", "--self-test"],
+        # The seat gate's own verdicts (#765 review): its judge, the fps verdict, the variant rule, the limits.
+        ["python3", "scripts/ci_seat3d.py", "--self-test"],
         ["python3", "scripts/ci_gdparse.py", "--self-test"],
         ["python3", "scripts/ci_repeat.py", "--self-test"],
         ["python3", "scripts/ci_stability.py", "--self-test"],
@@ -196,6 +198,17 @@ LAYERS: dict[str, list[list[str]]] = {
 # Layer 4, nightly (docs/DECISIONS.md ARC-83; .github/workflows/nightly.yml). None of these runs on a
 # pull request or in `core`; each writes its result to artifacts/nightly/ for the night's verdict.
 NIGHTLY_OUT = "artifacts/nightly"
+# The stability layer's two halves (#746): the release binary's restarts and the 300-day saves replayed byte for
+# byte (with CA-13), and the cognition package's `slow` cases, which no PR runs (pr-s28a D-a-15; primary ruling
+# 2026-10-16): the busy-store retention tests, the transparency harness's frames of 1 and 4 096, and the full
+# 50-kill test. None of the `slow` cases needs the binary. `-m slow` replaces the member's `addopts` expression.
+STABILITY_REPLAY = [
+    ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
+    ["uv", "run", "--locked", "python", "scripts/ci_stability.py", "restarts", "--binary", "target/release/mineworld"],
+    ["python3", "scripts/ci_stability.py", "replay", "--binary", "target/release/mineworld"],
+]
+STABILITY_SLOW = [["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "slow"]]
+SCRATCH_LEFT = ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"]
 MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
 MEMORY_SCALE_PROBE = "cognition/lm-controller/tests/test_memory_scale_probe.py"
 PROBE_AREA = "memory-scale-probe"
@@ -209,16 +222,12 @@ LAYERS.update({
     ],
     # The server killed and restarted under a seated SDK client, every world's 300-day save replayed, and
     # CA-13 on market-town's save (ENGINEERING_STANDARDS.md §16 layer 4). The SDK runs through the lock.
-    "stability": [
-        ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
-        ["uv", "run", "--locked", "python", "scripts/ci_stability.py", "restarts", "--binary", "target/release/mineworld"],
-        ["python3", "scripts/ci_stability.py", "replay", "--binary", "target/release/mineworld"],
-        # The cognition package's `slow` cases, which no PR runs (pr-s28a D-a-15; primary ruling
-        # 2026-10-16): the busy-store retention tests, the transparency harness's frames of 1 and 4 096, and
-        # the full 50-kill test. None needs the binary. `-m slow` replaces the member's `addopts` expression.
-        ["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "slow"],
-        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
-    ],
+    "stability": [*STABILITY_REPLAY, *STABILITY_SLOW, SCRATCH_LEFT],
+    # #746: on Windows the two halves are separate nightly jobs (stability-windows, stability-windows-slow): together
+    # they outran 90 min (nightly 47687140210: build 10.8, restarts 0.9, replay 39.5 min, then `-m slow` cancelled
+    # after 38 min; Linux 24.3 and macOS 30.8 min for it).
+    "stability-replay": [*STABILITY_REPLAY, SCRATCH_LEFT],
+    "stability-slow": [*STABILITY_SLOW, SCRATCH_LEFT],
     # The memory scale gates (pr-s28g §5.5): 12 people and the tiled 100-person café, each for 300 days, through
     # the release binary (the gates set MINEWORLD_BIN to it) and the shipped memory code. `-m scale` replaces the
     # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json. One layer
@@ -288,6 +297,16 @@ LAYERS.update({
     # a client, a Presentation Pack or a launcher changed (the `farfield` job of ci.yml) -- the hosted Linux
     # run of the 3D check; the nightly `farfield-3d` layer runs the 3D check on Windows, and the `clients`
     # layer the 2D check and the validators on all three OSes (ci_godot.py SKIPS and DEDICATED, R-FF-1).
+    # S34-f X-34f-2: the binary the seat gate's slices and its variant servers run (ci.yml `seat3d`, which then runs
+    # scripts/ci_seat3d.py per world and frame rate)
+    # The seat shards' server (ci_seat3d.py SERVER): built here, then copied out of target/, because the native
+    # action prunes target/ after the layer (`--prune-cache`) and a variant shard hosts its copy with this binary
+    # after that (#765: run 49013976724's four variant shards found target/debug/mineworld gone). Linux only.
+    "seat3d-build": [
+        ["cargo", "build", "-p", "mineworld-cli"],
+        ["mkdir", "-p", "artifacts/seat3d-bin"],
+        ["cp", "target/debug/mineworld", "artifacts/seat3d-bin/mineworld"],
+    ],
     "farfield": [
         ["cargo", "build", "-p", "mineworld-cli"],
         # S33-d: Lakeside's 3D check runs nightly on Windows (farfield-3d), not in this 50-min job
@@ -297,13 +316,13 @@ LAYERS.update({
     ],
     # RL-e0 R-FF-1 on Windows (F-FF-CI-3, 2026-10-18): the 3D rendered far-field check alone, in the nightly
     # `farfield-windows` job (120 min), which `clients-windows` skips by name (ci_godot.py DEDICATED).
+    # #746: the whole `client_far_field` target on Windows, its two 3D sector checks (R-FF-1, S33-d AC-d-1) among
+    # them: since #657 its other tests finish instead of hanging and take an hour or more, which outran
+    # clients-windows (cancelled 70 min into the target, nightly 47687140210). The nightly clients jobs on Linux and
+    # Windows leave the target out (ci_godot.py OWN_JOB_SYSTEMS); Linux runs it in `farfield` (nightly farfield-linux).
     "farfield-3d": [
         ["cargo", "build", "-p", "mineworld-cli"],
-        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--exact",
-         "three_d_far_field_closes_every_open_sector", "--test-threads=1"],
-        # S33-d AC-d-1: Lakeside drawn from its depiction file
-        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--exact",
-         "three_d_lakeside_far_field_closes_every_open_sector", "--test-threads=1"],
+        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--test-threads=1"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # The bash launchers' probes, Linux and macOS (W-9): the 3D slice's verdicts parsed (they exit 0 on
@@ -318,15 +337,10 @@ LAYERS.update({
         # S33-f the bakery's and the boat shed's rooms (S33-d sec.15, C11; D-S33d-16)
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--link"],
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--geometry"],
-        # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body the cast names within
-        # 20 mm of the drawn seat; a body it cannot build (LFS pointers) FAILS by name, and ci_godot
-        # asserts `bodies N requested, 0 not built` (S34-f, red team R6)
-        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
-        # S34-f (SD-34f-7 items 1-3, 5): Social Café's and Market Town's disclosed points (the café's and the
-        # street benches') each have a depiction, a pelvis over the drawn seat with margin, and every body within
-        # 20 mm; 15 points x 23 bodies take ~870 s locally, so the limit is twice the default
-        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=social-cafe", "--sit-points"],
-        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=market-town", "--sit-points"],
+        # The three worlds' `--sit-points` probes (S33-f AC-f-2, S34-f SD-34f-7 items 1-5) are not here: ci.yml's
+        # seat3d gate runs them per pull request, with the cast's real bodies, on every full run and every change
+        # that can move a seat (scripts/ci_seat3d.py, ARC-154). Here, with real bodies, Lakeside's outran ci_godot's
+        # 900 s (nightly 49079289981; the gate measured 1565-3980 s). Operator ruling 2026-12-12, option (b).
         # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
         # self-hosted so CI needs no external server
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],
@@ -383,8 +397,11 @@ LAYERS.update({
 # The nightly's layers record how they ended (artifacts/nightly/layer-<layer>.txt): `started`, then
 # `passed` or `failed at: <command>`. The night's verdict reads it, so that a layer that never started is
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
+# `farfield` is also the per-PR `farfield` job's layer (ci.yml), so that job writes a nightly status file too. That
+# is harmless: only nightly.yml's jobs upload artifacts/nightly/, and the per-PR job is judged by its exit status
+# through `test` (#763 review N1).
 NIGHTLY_LAYERS = {
-    "parity-long", "stability", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
+    "parity-long", "stability", "stability-replay", "stability-slow", "farfield", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
     "memory-scale-12", "memory-scale-100", "speech", "optional",
 }
 
