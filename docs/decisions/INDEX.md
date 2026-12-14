@@ -214,6 +214,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
 | [ARC-390](ARC-390.md) | Conversations close by farewell, by an optional length backstop, or by silence, and a parted pair waits |
 | [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure (amends ARC-129) |
+| [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding; profile lists (amends ARC-123) |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -308,3 +309,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-392](ARC-392.md) | Initiative is a world-time rate; an addressed seat is consulted one world second after the line |
 | [DEP-169](DEP-169.md) | A small town generator of our own over cited federal tables; no city, name or synthetic-population tool |
 | [DEP-170](DEP-170.md) | FIPS as an offline oracle for the three-process tiredness model |
+| [DEP-171](DEP-171.md) | Motivation models adopted, runtimes not: MicroPsi2, Concordia, Humanoid Agents, AgentSociety compared |

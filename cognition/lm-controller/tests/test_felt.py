@@ -134,3 +134,35 @@ def test_cognition_composes_no_text_for_the_overcome_facts() -> None:
         "struggling to stay awake",
     ]:
         assert re.search(re.escape(phrase), sources, re.IGNORECASE) is None, phrase
+
+
+# MT-1 T-11 (pr-mt1-traits-social.md): motivation's `motives` record carries `company` and `solitude` in its
+# `felt` list, exactly as the server renders them (systems/motivation/src/felt.rs, labels/zh_Hans.yaml).
+LONELY = entry("company", "lonely", 2, 3, ("Company", "lonely"), ("陪伴", "孤单"))
+WANTING = entry("company", "wanting-company", 1, 3, ("Company", "wanting company"), ("陪伴", "想有人陪"))
+CONTENT = entry("solitude", "content", 0, 3, ("Solitude", "content"), ("独处", "满足"))
+
+
+def test_motivations_company_word_reaches_the_prompt_and_the_trigger() -> None:
+    """T-11: no cognition change; the `feeling` trigger fires at the `lonely` crossing; derived urges are
+    not in `felt`, so hunger is felt once (needs' own entry), never twice (M-11)."""
+    me = recorded()["observer"]
+    before = with_felt(with_felt(recorded(), me, "needs", [HUNGRY]), me, "motives", [WANTING, CONTENT])
+    after = with_felt(with_felt(recorded(), me, "needs", [HUNGRY]), me, "motives", [LONELY, CONTENT])
+    feelings = situation(after).feelings
+    assert feelings == (
+        Feeling(need="hunger", word="famished"),
+        Feeling(need="Company", word="lonely"),
+        Feeling(need="Solitude", word="content"),
+    )
+    assert [f.need for f in feelings].count("hunger") == 1
+    assert situation(after, "zh-Hans").feelings[1] == Feeling(need="陪伴", word="孤单")
+    line = feeling_due(felt_of(situation(after)), felt_of(situation(before)))
+    assert line == "I notice how I feel: Company: lonely."
+
+
+def test_cognition_composes_no_motive_words() -> None:
+    """T-11: the words are the server's; no cognition source writes them."""
+    sources = "\n".join(path.read_text(encoding="utf-8") for path in SOURCES.rglob("*.py"))
+    for phrase in ["lonely", "wanting company", "had enough company", "craving solitude"]:
+        assert re.search(re.escape(phrase), sources, re.IGNORECASE) is None, phrase
