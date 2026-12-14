@@ -21,16 +21,18 @@ A continuation aid only. The authority is the PR design,
 
 ## Checkpoint
 
-- [~] C1 three-process model + felt sleepiness words (needs): implemented; tests written; golden for T-4 written on base sources
-- [ ] C2 `felt` list on ARC-129's route — **STOPPED** (ledger F-PS1-5), awaiting operator ruling
-- [~] C3 overcome by sleep (needs-facts, watch, sleep reaction): implemented; consumption-level tests written; CLI `overcome.rs` + `overcome-town` written
-- [ ] C4 docs, ARC/DEP, goldens
+- [x] C1 three-process model + felt sleepiness words (`ceb2c24af`; validated alone)
+- [ ] C2 `felt` list on ARC-129's route — **STOPPED** (ledger F-PS1-5), awaiting the operator's ruling on the loader
+- [x] C3 overcome by sleep (`423972d4d`, test-world fix `04fc3358c`)
+- [~] C4 docs: MODULE_SPEC, reference, DEP-169 done; ARC record, READMEs, health-affect amendments, goldens wait for C2
+- Draft PR opened (see `gh pr list --head impl/ps1-sleep-pressure`); lifecycle stays FROZEN / not ready
 
 Scratch (not in the repository): `/Users/yuema137/mineworld-worktrees/_scratch/ps1/` (FIPS source clone, R library,
-generator script copies, test logs `t-*.log`).
+generator copies, test logs `t-*.log`, mutant runner `scripts/mutate.py` + `mutants.json`, logs `mutant-logs/`).
+`target/` kept for the primary's mutant.
 
 ## Exact next action
 
-Read `_scratch/ps1/t-needs.log`, `t-consumption.log`, `t-sleep.log`; fix; commit C1 and C3; run the CLI test
-`overcome` and the sleep/needs-touching CLI tests; clippy on needs/needs-facts/sleep; open the PR as draft with the C2
-stop stated.
+Wait for the operator's C2 ruling (F-PS1-5) and the F-PS1-4 note; then implement C2 (generic label pack, `felt`,
+readers, `.po` need-word keys removed), finish C4 (ARC record ≥ ARC-394 after recheck, READMEs, interaction-list
+prose, health-affect §3.1/§5.3 amendments), rerun T-9/T-10 and the client checks.
