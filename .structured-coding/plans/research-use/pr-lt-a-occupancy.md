@@ -937,6 +937,21 @@ MERGE AUTHORITY:         never without explicit authorization
   present). So the landings are the last blocker. Recorded as **DEV-a-8**; the Larkfield test stays
   `xfail(strict=True)` naming it.
 
+- 2026-12-13, **DEV-a-8 implementation (coordinator ruling A: a bounded content change inside existing contracts,
+  done in this PR)**. `tools/worldgen/town_occupancy.py` (new): `landing_limit(body) = min(max(1, ⌊area · 100 /
+  (200 · 9 290 304)⌋), ⌊max(capacity − 1, 0) / 4⌋ + 1)` — IBC 2021's Residential row (200 ft² gross; the gross-area
+  rule counts a building's circulation in its use's area), capped as bodies caps a derived load; `capacity` counts the
+  650 mm grid exactly as bodies' `Room::capacity` (a radius from the floor's edge and from every solid). `town.py`:
+  with `--occupancy ibc`, every place tagged `landing` gets that stated number, every other place `ibc`; bodies'
+  tag table is unchanged. Tests: `tools/worldgen/tests/test_town_occupancy.py` (3, by hand: a bare 6 × 8 m landing
+  → 2; one whose floor holds nobody → 1, capped; a 6 m² landing → 1); `test_town_real.py`'s flipped test, xfail
+  dropped, now asserts every landing's limit is stated, validates, and lives a day with bodies. Mutants: M-py1 (no
+  cap) — `test_a_landing_whose_floor_holds_fewer_is_capped` red; M-py2 (landings written `ibc`) — the real test red
+  at 30. **Larkfield with bodies: `uv run --locked pytest tools/worldgen/tests/test_town_real.py
+  tools/worldgen/tests/test_town_occupancy.py` — 10 passed** (both sizes validate with bodies and live a day:
+  `faults 0`, no `walk-to` refused, walks, buys, sleeps and shifts as `_check_day` requires); ruff, ruff format and
+  pyright clean. The pr-large-towns §15.3 row records it for LT-c's content.
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
@@ -986,7 +1001,8 @@ Deviations from this design found in implementation:
   unchanged. Moves the cap out of the pack that owns the floor.
   **C.** Larger cafés and stations in Larkfield (LT-c content) so the IBC load fits; every furnished assembly room
   anywhere stays exposed to the same refusal.
-- **DEV-a-8 (open, raised 2026-12-13): Larkfield's stair landings map to no IBC use.** Evidence: §11.1 "DEV-a-7
+- **DEV-a-8 (RULED 2026-12-13, option A, done in this PR as a bounded content change; §11.1 "DEV-a-8"):
+  Larkfield's stair landings map to no IBC use.** Evidence: §11.1 "DEV-a-7
   implementation". IBC 2021 Table 1004.5 has no row for a stair landing; under a gross factor a building's
   circulation is part of its use's area. Options:
   **A (recommended).** LT-c's generator, which knows each landing belongs to a block of flats, writes the

@@ -1534,3 +1534,14 @@ Bounded, LT-c (recorded as they were made; none touches §14.1 or a frozen decis
   tests read it. LT-d keeps the generated packs, far fields and READMEs.
 - **D-LTc-9 (record number):** the reuse record is `DEP-169` (a dependency decision; `DEP-168` is claimed on the CC-d
   branch). C5's `ARC-<next>` record is not needed for it.
+
+Bounded, LT-a (recorded by the LT-a implementation session, PR #851; the coordinator's rulings of 2026-12-13):
+- **D-LTa-1 (generated content, `tools/worldgen`):** Larkfield's stair landings (tag `landing`) have no IBC 2021
+  row, so `occupancy: ibc` would give them no limit and `bodies-capacity` refuses the town (LT-a DEV-a-8). With
+  `--occupancy ibc`, `town.py` now states each landing's limit: the Residential row (200 ft² gross; under the
+  gross-area rule a building's circulation is part of its use) over the landing's floor, capped at what the floor
+  holds under `ARC-340`'s grid rule (`town_occupancy.py`), as bodies caps a derived load (LT-a DEV-a-7, `ARC-394`).
+  Every other place keeps `ibc`. `test_with_bodies_the_full_size_town_waits_only_for_lt_a` is replaced by
+  `test_with_bodies_the_full_size_town_loads_with_ibc_occupancy_and_lives_a_day`: Larkfield-30 and -100 validate
+  with bodies and live a day (10 passed with `test_town_occupancy.py`). Mutants M-py1 (no cap) and M-py2
+  (landings `ibc`) caught. No spec, table or frozen decision changed.

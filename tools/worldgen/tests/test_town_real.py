@@ -121,14 +121,6 @@ def test_the_full_size_town_loads_and_lives_a_day_without_bodies(
 
 
 @pytest.mark.parametrize("residents", [30, 100])
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "LT-a DEV-a-8 (open): Larkfield's 8 stair landings are tagged `landing`, which maps to no IBC 2021 "
-        "use, so they get no limit and their floors must hold everyone who can reach them (ARC-340): "
-        "bodies-capacity at flats-a-0"
-    ),
-)
 def test_with_bodies_the_full_size_town_loads_with_ibc_occupancy_and_lives_a_day(
     binary: Path, tmp_path: Path, residents: int
 ) -> None:
@@ -136,6 +128,15 @@ def test_with_bodies_the_full_size_town_loads_with_ibc_occupancy_and_lives_a_day
     furnished floor holds (DEV-a-7) — each floor holds min(reach, limit + residents), so the connected town
     of 30 or 100 loads with `bodies` and lives a day; without it, ARC-340 still refuses it."""
     pack = _write(binary, tmp_path, residents, "ibc")
+    landings = [
+        yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in sorted((pack / "places").glob("*.yaml"))
+        if "landing" in (yaml.safe_load(path.read_text(encoding="utf-8")).get("tags") or [])
+    ]
+    assert landings, "a town of flats has stair landings"
+    assert all(isinstance(doc["body"]["occupancy"], int) for doc in landings), (
+        "a landing's limit is stated (LT-a DEV-a-8): IBC has no row for it"
+    )
     validate(binary, pack)
     _check_day(_run_a_day(binary, pack, tmp_path / "save", residents), residents)
     without = _write(binary, tmp_path / "absent", residents, "absent")
