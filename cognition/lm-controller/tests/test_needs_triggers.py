@@ -46,7 +46,13 @@ ANSWER = (
 
 
 def recorded() -> dict[str, Any]:
+    """The recording with its `felt` list removed, so the edits below go through the `words` map, the path
+    this test owns; `test_felt.py` owns the `felt` path (PS-1)."""
     value: dict[str, Any] = json.loads((NEEDS / "commute-late.json").read_text(encoding="utf-8"))
+    for entity in value["entities"]:
+        for record in entity["components"]:
+            if isinstance(record["payload"], dict):
+                record["payload"].pop("felt", None)
     return value
 
 

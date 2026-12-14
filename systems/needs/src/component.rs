@@ -5,8 +5,10 @@ use mineworld_kernel::owned_component;
 use serde::{Deserialize, Serialize};
 
 use crate::food_energy::{Reserve, Serving, motivation};
+use crate::interactions::{NeedsParameters, TirednessModel, rates};
 use crate::level::{Level, Mode, Need, Rates, current, fold};
 use crate::system::NeedsSystem;
+use crate::three_process;
 
 /// A person's hunger, in the model their world chose: a unitless deficit (`ARC-284`) or a kcal reserve
 /// (`ARC-370`). One state per person; never both.
@@ -28,6 +30,11 @@ pub enum Hunger {
 pub struct Needs {
     hunger: Hunger,
     tiredness: Level,
+    /// The genesis instant while the genesis tiredness is in force, in a `three-process` world only
+    /// (so a `linear` person's stored bytes are unchanged): it tells the routine-derived waking
+    /// instant apart from a real waking (operator ruling on F-PS1-4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    genesis: Option<WorldTime>,
 }
 
 // 3 with the `needs` record's schema 3 (`ARC-375`): a disclosed record is labelled with its component's
@@ -40,11 +47,18 @@ owned_component! {
 }
 
 impl Needs {
-    /// Both needs at `at`, awake: a person at genesis.
-    pub(crate) const fn assigned(hunger: Hunger, tiredness: u16, at: WorldTime) -> Self {
+    /// Both needs at `at`, awake: a person at genesis. `three_process` marks the genesis tiredness so its
+    /// waking instant is read from the person's routine.
+    pub(crate) const fn assigned(
+        hunger: Hunger,
+        tiredness: u16,
+        at: WorldTime,
+        three_process: bool,
+    ) -> Self {
         Self {
             hunger,
             tiredness: Level::new(tiredness, at, Mode::Awake),
+            genesis: if three_process { Some(at) } else { None },
         }
     }
 
@@ -73,6 +87,74 @@ impl Needs {
         Some((
             hunger,
             current(&self.tiredness, Need::Tiredness, now, rates),
+        ))
+    }
+
+    /// When the person last woke, as this record alone can say: the instant an awake tiredness was
+    /// stored at. Tiredness is folded only at genesis, `fell-asleep` and `woke` (a meal folds hunger
+    /// alone), so it is the waking instant; at genesis it is the genesis instant, which
+    /// [`crate::waking::awake_since`] replaces with the person's routine waking (operator ruling on
+    /// F-PS1-4). `None` asleep.
+    pub const fn awake_since(&self) -> Option<WorldTime> {
+        match self.tiredness.mode() {
+            Mode::Awake => Some(self.tiredness.at()),
+            Mode::Asleep => None,
+        }
+    }
+
+    /// The genesis instant, while the tiredness stored then is still the one in force, in a
+    /// `three-process` world; `None` once the person has slept or woken, and in a `linear` world.
+    pub const fn genesis(&self) -> Option<WorldTime> {
+        self.genesis
+    }
+
+    /// The pressure in force at `now` and the moment the model reads, for an awake person in a
+    /// `three-process` world.
+    fn moment(
+        &self,
+        now: WorldTime,
+        parameters: &NeedsParameters,
+        awake_since: WorldTime,
+    ) -> Option<three_process::Moment> {
+        if parameters.tiredness_model != TirednessModel::ThreeProcess
+            || self.tiredness.mode() != Mode::Awake
+        {
+            return None;
+        }
+        let rates = rates(parameters);
+        let pressure =
+            three_process::pressure_of(current(&self.tiredness, Need::Tiredness, now, &rates));
+        Some(three_process::Moment {
+            pressure,
+            instant: now.seconds(),
+            awake_seconds: (now.seconds() - awake_since.seconds()).max(0),
+            peak_minute: parameters.circadian_peak_minute,
+        })
+    }
+
+    /// The felt KSS in tenths at `now` (unclamped), sleep inertia since `awake_since` included, when the
+    /// world's tiredness is `three-process` and the person is awake; `None` otherwise (KSS rates waking
+    /// states).
+    pub fn raw_kss_tenths(
+        &self,
+        now: WorldTime,
+        parameters: &NeedsParameters,
+        awake_since: WorldTime,
+    ) -> Option<i32> {
+        let moment = self.moment(now, parameters, awake_since)?;
+        Some(three_process::kss_tenths(
+            &parameters.three_process,
+            &moment,
+        ))
+    }
+
+    /// The KSS in tenths at `now` from `S + C + U`, inertia left out: what the overcome limit reads
+    /// (operator ruling on F-PS1-4). `None` as [`raw_kss_tenths`](Self::raw_kss_tenths).
+    pub fn overcome_kss_tenths(&self, now: WorldTime, parameters: &NeedsParameters) -> Option<i32> {
+        let moment = self.moment(now, parameters, now)?;
+        Some(three_process::overcome_kss_tenths(
+            &parameters.three_process,
+            &moment,
         ))
     }
 
@@ -118,6 +200,7 @@ impl Needs {
         Self {
             hunger,
             tiredness: fold(&self.tiredness, Need::Tiredness, at, rates).in_mode(mode),
+            genesis: None,
         }
     }
 }

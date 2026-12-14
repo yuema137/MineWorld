@@ -141,6 +141,9 @@ class Counters(CognitionModel):
     dropped_held: int = Field(ge=0, default=0)
     """Of those, the ones dropped as stale before they were said (#821): the conversation ended, or the seat set
     out or fell asleep. A hosted one is also a `dropped` consult (cause `stale-hold`)."""
+    asleep_dropped: int = Field(ge=0, default=0)
+    """Arrivals not consulted because I was asleep (pr-lm-daily-life D-LDL-6, an interim measure until G-29); the
+    memory home still holds them. Counted by the runner."""
     handbacks: int = Field(ge=0, default=0)
     unconfirmed_leaves: int = Field(ge=0, default=0)
     """Gives-back (`leave`) the server did not confirm (pr-p6-unconfirmed-leave.md, #709): at a handback or at a

@@ -67,7 +67,7 @@ func _layout_check() -> void:
 		return
 	link.client.observed.connect(_record_disclosure)
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)
@@ -421,7 +421,7 @@ func _street_check() -> void:
 			secs = float(a.substr(8))
 	var frames := "--frames" in OS.get_cmdline_user_args()
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)

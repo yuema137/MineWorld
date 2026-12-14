@@ -1,0 +1,6 @@
+# The three-process tiredness model (PS-1 D-PS1-1) with involuntary sleep at the extended KSS's level 10
+# (D-PS1-4). Nothing here is eaten, so hunger is not restored (and `consumption` is not required).
+parameters:
+  - tiredness_model: three-process
+    overcome_from_kss_tenths: 95
+    restore: { hunger: [], tiredness: [sleeping] }

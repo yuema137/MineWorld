@@ -10,7 +10,7 @@ One JSON object per line, UTF-8, LF, over the child's stdin (host frames) and st
     run → cog   step     {seat, at, observation, perceived, through}
     cog → run   submit   {seat, request}
     run → cog   answer   {seat, result, perceived, through}
-    cog → run   done     {seat, handback}
+    cog → run   done     {seat, handback: null|{cause, consult}}
     run → cog   bye      {}
 
 The payloads are protocol revision 2's own models (`Observation`, `PerceivedEvent`, `ActionRequest`, `ActionResult`,
@@ -29,6 +29,7 @@ from mineworld_sdk.errors import MalformedFrame
 from mineworld_sdk.wire.contract import (
     I64,
     U32,
+    U64,
     ActionRequest,
     ActionResult,
     Observation,
@@ -52,7 +53,9 @@ __all__ = [
     "Bye",
     "ChildFrame",
     "Done",
+    "FallbackCause",
     "Fatal",
+    "Handback",
     "Hello",
     "HelloSeat",
     "HostFrame",
@@ -64,7 +67,7 @@ __all__ = [
     "encode",
 ]
 
-LOCKSTEP_VERSION = 1
+LOCKSTEP_VERSION = 2
 """The revision of these frames (`LOCKSTEP_VERSION` in `tools/cli/src/lockstep/frames.rs`)."""
 
 
@@ -153,12 +156,24 @@ class Submit(WireModel):
     request: ActionRequest
 
 
+FallbackCause = Literal["budget", "content", "disconnected", "stale"]
+"""Why a consult handed its seat back (`FallbackCause` in `frames.rs`; `mt-conversation.md` §8.2): the class of the
+consult's cause. The precise cause is in the seat's decision record, found by `Handback.consult`."""
+
+
+class Handback(WireModel):
+    """A seat handed back for this instant: why, and which of its consults did (the handback id)."""
+
+    cause: FallbackCause
+    consult: U64
+
+
 class Done(WireModel):
-    """The stepped seat is finished with this instant; `handback` asks `run` to consult its fallback now."""
+    """The stepped seat is finished with this instant; a `handback` asks `run` to consult its fallback now."""
 
     t: Literal["done"]
     seat: EntityKeyField
-    handback: bool
+    handback: Handback | None
 
 
 HostFrame = Annotated[Hello | Step | Answer | Bye, Field(discriminator="t")]

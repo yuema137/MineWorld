@@ -1404,42 +1404,6 @@ msgstr ""
 msgid "suggest.sleep.night"
 msgstr ""
 
-#. Hunger
-msgid "word.hunger"
-msgstr ""
-
-#. Tiredness
-msgid "word.tiredness"
-msgstr ""
-
-#. fine
-msgid "word.ok"
-msgstr ""
-
-#. peckish
-msgid "word.peckish"
-msgstr ""
-
-#. hungry
-msgid "word.hungry"
-msgstr ""
-
-#. famished
-msgid "word.famished"
-msgstr ""
-
-#. sleepy
-msgid "word.sleepy"
-msgstr ""
-
-#. tired
-msgid "word.tired"
-msgstr ""
-
-#. exhausted
-msgid "word.exhausted"
-msgstr ""
-
 #. a notice
 msgid "word.notice"
 msgstr ""

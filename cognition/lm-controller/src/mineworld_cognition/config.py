@@ -441,6 +441,33 @@ class ControllerConfig(ConfigModel):
             " the median real conversation (Mastroianni et al. 2021, Study 1)."
         ),
     )
+    daily_life: bool = Field(
+        default=True,
+        description=(
+            "Whether the seat is consulted on its own life's turns (pr-lm-daily-life r5): when a walk it chose ends"
+            " (`reached`), when a part of its own agenda begins (`agenda`), and on the interim rhythm"
+            " (`think_every_minutes`). `false` pins all three off, as a bounded live check or a counterfactual does;"
+            " the home and day lines of the prompt stay, since they only state disclosed facts."
+        ),
+    )
+    think_every_minutes: Annotated[int, Field(ge=0, le=240)] = Field(
+        default=60,
+        description=(
+            "INTERIM until the motivation pack, then off by default (operator, 2026-12-13: a fixed rhythm is too"
+            " rigid; people think when they perceive a change, when a felt state crosses a band, and when their own"
+            " activity ends or commitment comes). The period of the seat's thinking rhythm in world minutes: 0 is off,"
+            " else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult"
+            " restarts it, and each seat's first tick has a seeded phase. The default, 60, and the sweep 30/60/120"
+            " are the ruling on the emergence audit (2026-12-13, audit-emergence.md §7.1, Q-EM-1); the period is"
+            " reported with every run, and its effect is a measured finding."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _rhythm_off_or_bounded(self) -> Self:
+        if 0 < self.think_every_minutes < 15:
+            raise ValueError("think_every_minutes is 0 (off) or from 15 to 240")
+        return self
 
 
 TOPIC_ID = r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$"
@@ -510,6 +537,12 @@ class ControllerOverrides(ConfigModel):
     )
     shuffle_people: bool | None = Field(
         default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
+    daily_life: bool | None = Field(
+        default=None, description="Overrides `[controller]` daily_life for this seat."
+    )
+    think_every_minutes: Annotated[int, Field(ge=0, le=240)] | None = Field(
+        default=None, description="Overrides `[controller]` think_every_minutes for this seat."
     )
 
 

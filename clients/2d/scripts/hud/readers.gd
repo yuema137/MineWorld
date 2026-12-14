@@ -233,9 +233,18 @@ func _panel(kind: String, payload: Variant, observation: MineWorldObservation) -
 
 ## The rows a known component reads as, or null.
 func _rows(kind: String, payload: Variant, observation: MineWorldObservation) -> Variant:
+	# Any other own record that lists `felt` (a future `affect`, `health`): its states in the server's words,
+	# with no client edit (PS-1 D-PS1-3; red-team C1 on #848). `needs` adds its bars and reserve below.
+	if kind != "needs" and typeof(payload) == TYPE_DICTIONARY and typeof(payload.get("felt")) == TYPE_ARRAY:
+		var mine := MineWorldNeeds.own_felt(observation).filter(func(e: Dictionary) -> bool:
+			return payload["felt"].any(func(f: Variant) -> bool:
+				return typeof(f) == TYPE_DICTIONARY and f.get("state") == e["need"]))
+		return _list(mine, func(e: Dictionary) -> String:
+			return Words.text("ui.row.need", MineWorldNeeds.row_text(e, MineWorldText.language())))
 	if kind == "needs" and typeof(payload) == TYPE_DICTIONARY:
 		return _list(MineWorldNeeds.own_needs(observation), func(e: Dictionary) -> String:
-			var said := {"need": Words.word(e["need"]), "word": Words.word(e["word"])}
+			# The server's words for the reader's language (PS-1 D-PS1-3): never translated here.
+			var said := MineWorldNeeds.row_text(e, MineWorldText.language())
 			if e.has("reserve"):
 				said.merge({"available": e["reserve"]["available_kcal"], "capacity": e["reserve"]["capacity_kcal"],
 					"use": e["reserve"]["use_kcal_per_world_day"]})

@@ -214,6 +214,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
 | [ARC-390](ARC-390.md) | Conversations close by farewell, by an optional length backstop, or by silence, and a parted pair waits |
 | [ARC-393](ARC-393.md) | A line takes speaking time, which belongs to conversation; its speaker holds the floor until it ends |
+| [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure (amends ARC-129) |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -308,3 +309,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-168](DEP-168.md) | unicode-segmentation and unicode-script for a line's speaking time |
 | [ARC-392](ARC-392.md) | Initiative is a world-time rate; an addressed seat is consulted one world second after the line |
 | [DEP-169](DEP-169.md) | A small town generator of our own over cited federal tables; no city, name or synthetic-population tool |
+| [DEP-170](DEP-170.md) | FIPS as an offline oracle for the three-process tiredness model |
