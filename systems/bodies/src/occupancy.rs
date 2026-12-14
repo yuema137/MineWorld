@@ -265,20 +265,8 @@ fn present(world: &WorldRead<'_>, place: PlaceId) -> usize {
 /// A place's **effective** limit (design §3.2, Q-LTa-3 B): `load + residents` for a place someone
 /// lives in, `load` otherwise. The residents are read at the moment of the question, from `home`'s
 /// published read API, so nothing is stored and the count follows `home` exactly.
-fn limit(
-    world: &WorldRead<'_>,
-    place: PlaceId,
-    occupancy: Occupancy,
-    also: Option<PersonId>,
-) -> usize {
-    usize::try_from(occupancy.load()).unwrap_or(usize::MAX) + residents(world, place, also)
-}
-
-/// How many people live in `place`: `home`'s residents, and `also` if it is not yet among them — the
-/// person of a `housed` being reduced, which this pack hears before `home` has written it.
-fn residents(world: &WorldRead<'_>, place: PlaceId, also: Option<PersonId>) -> usize {
-    let known = residents_of(world, place);
-    known.len() + usize::from(also.is_some_and(|person| !known.contains(&person)))
+fn limit(world: &WorldRead<'_>, place: PlaceId, occupancy: Occupancy) -> usize {
+    usize::try_from(occupancy.load()).unwrap_or(usize::MAX) + residents_of(world, place).len()
 }
 
 /// Whether `place` admits `arriving` (design §3.3): admitted where the place has no limit; a resident
@@ -296,7 +284,7 @@ pub(crate) fn admits(world: &WorldRead<'_>, arriving: &Arriving) -> Result<(), R
     if home_of(world, arriving.person()) == Some(place) {
         return Ok(());
     }
-    let limit = limit(world, place, occupancy, None);
+    let limit = limit(world, place, occupancy);
     if present(world, place) >= limit {
         return Err(Rejection::System {
             code: PLACE_FULL,
@@ -312,22 +300,45 @@ pub(crate) fn admits(world: &WorldRead<'_>, arriving: &Arriving) -> Result<(), R
 /// The most people `place` can ever hold, which its floor must have room for (design §3.4,
 /// amending `ARC-340`): `min(reach, limit + residents)` for a place with a limit — non-residents are
 /// admitted only while fewer than the effective limit are present, and every resident may still
-/// arrive — and `reach` for a place without one. `also` is a resident being housed right now, counted
-/// though `home` has not written them yet.
+/// arrive — and `reach` for a place without one.
 pub(crate) fn held(
     world: &WorldRead<'_>,
     place: PlaceId,
     shape: &PlaceShape,
     reach: usize,
-    also: Option<PersonId>,
 ) -> usize {
     match shape.occupancy() {
         None => reach,
         Some(occupancy) => {
-            let residents = residents(world, place, also);
-            reach.min(limit(world, place, occupancy, also).saturating_add(residents))
+            let residents = residents_of(world, place).len();
+            reach.min(limit(world, place, occupancy).saturating_add(residents))
         }
     }
+}
+
+/// The non-residents authored into `place` beyond its effective limit, as `(non-residents, limit)`
+/// (design §3.4, F-a-3; DEV-a-1 ruling A): [`None`] when they fit, or the place has no limit. Asked
+/// once, at genesis, when every home is known; otherwise the first resident to walk in could find
+/// no free point (E3).
+pub(crate) fn over_occupied(
+    world: &WorldRead<'_>,
+    place: PlaceId,
+    shape: &PlaceShape,
+) -> Option<(usize, usize)> {
+    let occupancy = shape.occupancy()?;
+    let non_residents = world
+        .components::<Presence>()
+        .filter(|(_, presence)| presence.location().place() == place)
+        .filter_map(|(person, _)| PersonId::new(person, EntityType::Person).ok())
+        .filter(|person| {
+            world
+                .entity(person.entity_id())
+                .is_some_and(|entity| entity.lifecycle() != LifecycleState::Destroyed)
+        })
+        .filter(|person| home_of(world, *person) != Some(place))
+        .count();
+    let limit = limit(world, place, occupancy);
+    (non_residents > limit).then_some((non_residents, limit))
 }
 
 #[cfg(test)]

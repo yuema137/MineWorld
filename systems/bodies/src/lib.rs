@@ -79,8 +79,8 @@ pub use component::{
 };
 pub use doorway::{GIVE_WAY_MAX, THRESHOLD_CLEAR};
 pub use event::{
-    BodyFormed, GaveWay, How, ObjectMoved, ObjectPlaced, PersonShoved, PlaceShaped, body_formed,
-    place_shaped,
+    BodyFormed, GaveWay, How, ObjectMoved, ObjectPlaced, OccupancyChecked, PersonShoved,
+    PlaceShaped, body_formed, place_shaped,
 };
 pub use furnishing::{
     FURNISHING_SLUG_MAX, FURNISHINGS_MAX, Furnishing, FurnishingKey, FurnishingKind,

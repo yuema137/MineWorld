@@ -10,7 +10,7 @@
 //! dependencies     the pack's system dependency is presence alone; the [dependencies] of its crate
 //!                  name no System Pack crate but presence, item, movement and home (step-11 QO-4,
 //!                  QO-16, QD-5; ARC-394)
-//! home             the home crate is read for `home_of`, `residents_of` and its `housed` type only
+//! home             the home crate is read for `home_of` and `residents_of` only
 //!                  (ARC-394: the resident exemption, the effective limit and the genesis re-check)
 //! item             the item crate is used for one read only: every `mineworld_item` in this pack's
 //!                  sources is `mineworld_item::is_declared(` (step-11 §18.0's bound on the crate
@@ -189,12 +189,11 @@ fn this_packs_system_dependency_is_presence_and_its_pack_crates_are_presence_and
     );
 }
 
-/// ARC-394: what this pack uses of the home crate is its published read API — `home_of`, `residents_of`
-/// — and its `Housed` fact type, decoded to re-check a home's floor once its residents are known. It
-/// writes nothing of home's, and home names no `bodies` (the dependency is one way).
+/// ARC-394: what this pack uses of the home crate is its published read API — `home_of` and
+/// `residents_of` — and nothing else. It writes nothing of home's, and home names no `bodies` (the dependency is one way).
 #[test]
 fn this_pack_reads_home_only_through_its_read_api() {
-    const ALLOWED: [&str; 3] = ["home_of", "residents_of", "Housed"];
+    const ALLOWED: [&str; 2] = ["home_of", "residents_of"];
     let mut used = Vec::new();
     for file in sources() {
         let text = std::fs::read_to_string(&file).expect("a source reads");
@@ -237,7 +236,7 @@ fn this_pack_reads_home_only_through_its_read_api() {
         .collect();
     assert!(
         other.is_empty(),
-        "bodies uses only home_of, residents_of and Housed of mineworld_home: {other:?}"
+        "bodies uses only home_of and residents_of of mineworld_home: {other:?}"
     );
     let mut home = Vec::new();
     files_under(&root().join("systems/home"), &mut home);

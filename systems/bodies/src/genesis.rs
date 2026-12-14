@@ -31,10 +31,9 @@ use crate::event::{BodyFormed, ObjectPlaced, object_placed};
 use crate::footprint::{Flaw, Placed, blocks, flaw};
 use crate::geometry::{CLEARANCE, GAP, OBJECTS_MAX, PERSON_RADIUS, Point, Room, closest_pair};
 use crate::objects::lying_in;
-use crate::occupancy::held;
+use crate::occupancy::{held, over_occupied};
 use crate::route::Starts;
 use crate::system::{name, standing_in};
-use mineworld_home::Housed;
 use mineworld_movement::Passages;
 use mineworld_presence::Presence;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -44,6 +43,8 @@ const OVERLAP: RejectionCode = RejectionCode::from_static("bodies-overlap");
 const OUTSIDE: RejectionCode = RejectionCode::from_static("bodies-outside");
 const IN_SOLID: RejectionCode = RejectionCode::from_static("bodies-in-solid");
 const CAPACITY: RejectionCode = RejectionCode::from_static("bodies-capacity");
+/// More non-residents authored into a place than its occupancy admits (`ARC-394`).
+const OVER_OCCUPANCY: RejectionCode = RejectionCode::from_static("bodies-over-occupancy");
 /// A doorway point of the place where a person does not fit (step-11 SD-D5).
 const DOORWAY: RejectionCode = RejectionCode::from_static("bodies-doorway");
 /// A doorway point where no route can start, or a person from whom no route leads to any doorway (F-Ni-3).
@@ -111,16 +112,11 @@ fn reach(world: &WorldRead<'_>, place: PlaceId) -> usize {
 /// people the place can ever hold — [`held`]: everyone who can reach it, or, for a place with an
 /// occupancy limit, `min(reach, limit + residents)` — at `4 · (held − 1) + 1` points of the grid.
 ///
-/// Asked when the shape is reduced and again whenever a `housed` names the place ([`rehoused`]): the
-/// residents are not yet known when `place-shaped` is reduced (places' sections are seeded before
-/// people's), and the count only grows as they become known, so the last check is the binding one.
-fn holds(
-    world: &WorldRead<'_>,
-    place: PlaceId,
-    shape: &PlaceShape,
-    also: Option<mineworld_contracts::PersonId>,
-) -> Result<(), Rejection> {
-    let population = held(world, place, shape, reach(world, place), also);
+/// Asked when the shape is reduced and again, for a place with an occupancy limit, in generation 2
+/// ([`settled`]): the residents are not yet known when `place-shaped` is reduced (places' sections are
+/// seeded before people's), and the count only grows once they are, so the second check is binding.
+fn holds(world: &WorldRead<'_>, place: PlaceId, shape: &PlaceShape) -> Result<(), Rejection> {
+    let population = held(world, place, shape, reach(world, place));
     let needed = 4 * population.saturating_sub(1) + 1;
     let capacity = shape.room().capacity();
     if capacity < needed {
@@ -137,18 +133,28 @@ fn holds(
     Ok(())
 }
 
-/// `housed` (home's fact, read by its published type): a home with an occupancy limit is checked
-/// again now that one more resident is known (design §3.4 "Order"). Nothing else changes.
-pub(crate) fn rehoused(world: &WorldRead<'_>, housed: &Housed) -> Result<(), Rejection> {
-    let place = housed.place();
-    match world.component::<PlaceShape>(place.entity_id()) {
-        // This pack hears `housed` before `home` writes it (it is installed first), so the person being
-        // housed is counted explicitly.
-        Some(shape) if shape.occupancy().is_some() => {
-            holds(world, place, shape, Some(housed.person()))
-        }
-        _ => Ok(()),
+/// `occupancy-checked` (generation 2, `ARC-394`; DEV-a-1 ruling A): a place with an occupancy limit,
+/// checked once every home is known — its floor holds `min(reach, limit + residents)`, and no more
+/// non-residents were authored into it than its effective limit (`bodies-over-occupancy`). Residents are
+/// seeded after places (people's sections follow places'), so neither can be decided when the shape is
+/// reduced; the `object-placed` precedent defers the check to the generation where its inputs exist.
+pub(crate) fn settled(world: &WorldRead<'_>, place: PlaceId) -> Result<(), Rejection> {
+    let Some(shape) = world.component::<PlaceShape>(place.entity_id()) else {
+        return Err(Rejection::PreconditionFailed);
+    };
+    holds(world, place, shape)?;
+    if let Some((non_residents, limit)) = over_occupied(world, place, shape) {
+        return Err(refuse(
+            OVER_OCCUPANCY,
+            format!(
+                "{} non-residents are authored into {}, whose occupancy admits {limit} besides its \
+                 residents: a resident walking in would find no room (ARC-394)",
+                non_residents,
+                name(world, place.entity_id())
+            ),
+        ));
     }
+    Ok(())
 }
 
 /// Whether the world as it stands fits `shape` in `place`: SD-B4's four checks, in order —
@@ -168,7 +174,7 @@ pub(crate) fn fits(
     let r = PERSON_RADIUS.value();
     let named = |entity: EntityId| name(world, entity);
 
-    holds(world, place, shape, None)?;
+    holds(world, place, shape)?;
 
     let people = standing_in(world, place);
     for (person, at) in &people {
@@ -454,7 +460,7 @@ pub(crate) fn placed(
             ));
         }
     }
-    let population = held(world, place, place_shape, reach(world, place), None);
+    let population = held(world, place, place_shape, reach(world, place));
     let covered: usize = others
         .iter()
         .map(|(_, other)| blocks(other.shape))

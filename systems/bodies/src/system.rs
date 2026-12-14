@@ -5,7 +5,6 @@ use mineworld_contracts::{
     Action, ActionIntent, ComponentRecord, EntityId, EntityType, Event, EventEnvelope, EventTypeId,
     LocalPosition, Millimetres, PlaceId, Rejection, RejectionCode, SystemId,
 };
-use mineworld_home::Housed;
 use mineworld_kernel::{
     Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
     WorldRead, WorldView,
@@ -20,8 +19,8 @@ use crate::action::{Kick, Shove, Throw};
 use crate::codec;
 use crate::component::{BodyShape, LooseObjects, PlaceShape};
 use crate::event::{
-    BodyFormed, GaveWay, How, Movement, ObjectMoved, ObjectPlaced, PersonShoved, PlaceShaped,
-    gave_way, object_moved,
+    BodyFormed, GaveWay, How, Movement, ObjectMoved, ObjectPlaced, OccupancyChecked, PersonShoved,
+    PlaceShaped, gave_way, object_moved, occupancy_checked,
 };
 use crate::geometry::Point;
 use crate::push::Lay;
@@ -115,7 +114,8 @@ impl System for BodiesSystem {
             .subscribing_to::<ObjectPlaced>()
             .subscribing_to::<ObjectMoved>()
             .subscribing_to::<Arrived>()
-            .subscribing_to::<Housed>()
+            .emitting::<OccupancyChecked>()
+            .subscribing_to::<OccupancyChecked>()
     }
 
     /// Refuses to join a world whose host never registered this pack's resolver — before anything
@@ -136,8 +136,10 @@ impl System for BodiesSystem {
     /// body-formed    → BodyShape        a living Item with no shape yet; states object-placed
     /// object-placed  → LooseObjects     SD-O5's checks, in order
     /// object-moved   → LooseObjects     the object lies at `from`; `to` keeps SD-O2's invariant
-    /// housed         (home's)           a home with an occupancy limit still fits its floor, now that
-    ///                                   one more resident is known (ARC-394); nothing is written
+    /// place-shaped of a place with an occupancy limit also states occupancy-checked (ARC-394)
+    /// occupancy-checked (gen 2)         the place's floor holds min(reach, limit + residents) and no more
+    ///                                   non-residents were authored into it than its limit, every home
+    ///                                   now known; nothing is written
     /// arrived        (presence's)       → object-moved { pushed } for every object the person's
     ///                                   disc now overlaps (SD-O8); nothing is written
     /// ```
@@ -162,6 +164,9 @@ impl System for BodiesSystem {
                 })
                 .map_err(|reason| refused(PlaceShaped::EVENT_TYPE, reason))?;
             world.insert(shaped.place().entity_id(), shaped.shape().clone())?;
+            if shaped.shape().occupancy().is_some() {
+                return Ok(vec![occupancy_checked(shaped.place())]);
+            }
         } else if *kind == BodyFormed::EVENT_TYPE {
             let formed: BodyFormed = codec::event_payload(event.payload())?;
             let placed = genesis::formed(&world.read(), &formed)
@@ -178,10 +183,10 @@ impl System for BodiesSystem {
             let row = objects::moved(&world.read(), &moved)
                 .map_err(|reason| refused(ObjectMoved::EVENT_TYPE, reason))?;
             world.insert(moved.place().entity_id(), row)?;
-        } else if *kind == Housed::EVENT_TYPE {
-            let housed: Housed = codec::event_payload(event.payload())?;
-            genesis::rehoused(&world.read(), &housed)
-                .map_err(|reason| refused(Housed::EVENT_TYPE, reason))?;
+        } else if *kind == OccupancyChecked::EVENT_TYPE {
+            let checked: OccupancyChecked = codec::event_payload(event.payload())?;
+            genesis::settled(&world.read(), checked.place())
+                .map_err(|reason| refused(OccupancyChecked::EVENT_TYPE, reason))?;
         } else if *kind == Arrived::EVENT_TYPE {
             let arrived: Arrived = codec::event_payload(event.payload())?;
             let read = world.read();

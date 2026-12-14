@@ -1267,7 +1267,9 @@ body      bodies     places,  Two forms, one per kind of file; mixing them, or n
                               people who can reach the place — those standing in a place its chain
                               of passages joins, and anyone with no presence yet (`ARC-340`), or,
                               for a place with an occupancy, min(that, limit + residents), checked
-                              again when each resident's `housed` is reduced (`ARC-394`) — and a doorway point of the place (the `here` of a
+                              again in generation 2 once every home is known (`occupancy-checked`,
+                              `ARC-394`), when more non-residents authored into the place than its
+                              limit are also refused (`bodies-over-occupancy`) — and a doorway point of the place (the `here` of a
                               passage out of it, the `there` of a passage into it) outside the floor
                               shrunk by r + 10 = 260 mm or within 260 mm of a solid
                               (`bodies-doorway`, naming both places, the point and the distance;

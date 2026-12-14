@@ -242,7 +242,7 @@ fn a_hundred_people_fit_a_town_whose_shop_has_a_limit() {
 }
 
 /// §3.4 "Order" and M-a3: a home's residents are known only once their `housed` facts are reduced, after
-/// its `place-shaped`; its floor is checked again then, against `min(reach, load + 2 · residents)` — the
+/// its `place-shaped`; its floor is checked again in generation 2 (`occupancy-checked`, DEV-a-1 ruling A), against `min(reach, load + 2 · residents)` — the
 /// guests up to the effective limit `load + residents`, and every resident on top.
 ///
 /// Two residents, load 1: 1 + 2 · 2 = 5 people, `4 · 4 + 1 = 17` points of the 650 mm grid. A 2.6 m square
@@ -277,8 +277,8 @@ fn a_home_is_checked_for_its_guests_and_every_resident_once_they_are_housed() {
             assert_eq!(system.as_str(), "bodies");
             assert_eq!(
                 event_type.as_str(),
-                "housed",
-                "refused once the residents are known"
+                "occupancy-checked",
+                "refused in generation 2, once the residents are known"
             );
             assert_eq!(code.as_str(), "bodies-capacity");
             let detail = detail.unwrap_or_default();
@@ -291,4 +291,82 @@ fn a_home_is_checked_for_its_guests_and_every_resident_once_they_are_housed() {
         Ok(_) => panic!("5 people need 17 points; a 2.6 m square floor has 16"),
     }
     Yard::try_new(&plan(3_200)).expect("a 3.2 m square floor has 25 points");
+}
+
+/// A 6 m square home (load 1 here) whose residents and these `guests` are authored inside it at genesis,
+/// people 1 000 mm apart; and a 6 × 5 m shop (limit 2) with `shoppers` inside.
+fn authored_inside(residents: usize, guests: usize, shoppers: usize) -> Result<Yard, KernelError> {
+    let key = |prefix: &str, i: usize| &*Box::leak(format!("{prefix}{i}").into_boxed_str());
+    let spot = |i: usize| {
+        let i = i32::try_from(i).expect("small");
+        (1_000 + 1_000 * (i % 5), 1_500 + 1_000 * (i / 5))
+    };
+    let mut people: Vec<support::Resident> = Vec::new();
+    let mut homes = Vec::new();
+    for i in 0..residents {
+        people.push((key("r", i), "home", Some(spot(i))));
+        homes.push((key("r", i), "home"));
+    }
+    for i in 0..guests {
+        people.push((key("g", i), "home", Some(spot(residents + i))));
+    }
+    for i in 0..shoppers {
+        people.push((key("s", i), "shop", Some(spot(i))));
+    }
+    Yard::try_new(&Plan {
+        places: vec![
+            ("street", Some(room(20_000, 6_000, None))),
+            ("home", Some(room(6_000, 6_000, residential(1)))),
+            ("shop", Some(room(6_000, 5_000, stated(2)))),
+        ],
+        people,
+        passages: vec![
+            (("street", STREET_DOOR[0]), ("home", PLACE_DOOR)),
+            (("street", STREET_DOOR[1]), ("shop", PLACE_DOOR)),
+        ],
+        homes,
+        ..Plan::default()
+    })
+}
+
+fn over_occupied(answer: Result<Yard, KernelError>) -> String {
+    match answer {
+        Err(KernelError::FactRefusedByOwner {
+            system,
+            event_type,
+            reason: Rejection::System { code, detail },
+        }) => {
+            assert_eq!(system.as_str(), "bodies");
+            assert_eq!(event_type.as_str(), "occupancy-checked");
+            assert_eq!(code.as_str(), "bodies-over-occupancy");
+            detail.unwrap_or_default()
+        }
+        Err(other) => panic!("refused for another reason: {other:?}"),
+        Ok(_) => panic!("must be refused bodies-over-occupancy"),
+    }
+}
+
+/// DEV-a-1 ruling A (design §3.4, F-a-3): more non-residents authored into a place than its effective
+/// limit is refused in generation 2, when every home is known — and a household bigger than its home's
+/// load, authored at home (Larkfield's people start at home), is not.
+#[test]
+fn authored_over_occupancy_is_refused_once_every_home_is_known() {
+    authored_inside(4, 0, 0)
+        .expect("four residents at home in a load-1 home: residents always fit");
+    authored_inside(2, 3, 2)
+        .expect("three guests (1 + 2 residents) and two shoppers (limit 2) fit");
+    let detail = over_occupied(authored_inside(2, 4, 0));
+    assert!(
+        detail.contains("4 non-residents")
+            && detail.contains("home")
+            && detail.contains("admits 3"),
+        "{detail}"
+    );
+    let detail = over_occupied(authored_inside(0, 0, 3));
+    assert!(
+        detail.contains("3 non-residents")
+            && detail.contains("shop")
+            && detail.contains("admits 2"),
+        "{detail}"
+    );
 }

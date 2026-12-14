@@ -892,6 +892,33 @@ MERGE AUTHORITY:         never without explicit authorization
   inside each place before any byte comparison; the kill is proven (signal status, no `history` line) and the
   resume proven (header says `resumed`).
 
+- 2026-12-13, **DEV-a-1 implementation (operator ruling A)**, on the merge of origin/main (`3c9a5d535`, #844 LT-c
+  merged). `systems/bodies/src/event.rs` — new fact `OccupancyChecked { place }` (`occupancy-checked`, schema 1,
+  system-internal), stated by `bodies` when it reduces the `place-shaped` of a place with an occupancy limit, so it
+  is reduced in generation 2, after every `housed` (the `object-placed` precedent); `genesis.rs` — `settled`: the
+  binding capacity check `min(reach, limit + residents)` and the over-occupancy refusal `bodies-over-occupancy`
+  ("N non-residents are authored into P, whose occupancy admits L besides its residents …"); `occupancy.rs` —
+  `over_occupied` (living people present whose home is not the place, against the effective limit). The C3
+  re-check on `housed` (and the counting of the person being housed) is removed: one check at one moment, where its
+  inputs exist; `bodies` no longer names home's `Housed` (isolation test narrowed to `home_of`, `residents_of`).
+  `ARC-394` items 13–15, `ARC-340` note and `MODULE_SPEC` updated.
+  Validation: `cargo test -p mineworld-bodies --no-fail-fast` every binary PASS, with `tests/occupancy.rs` 6 (new
+  `authored_over_occupancy_is_refused_once_every_home_is_known`: four residents at home in a load-1 home load —
+  the Larkfield case the `place-shaped`-time check would wrongly refuse; three guests and two shoppers at their
+  limits load; four guests refused naming 4, home and 3; three shoppers refused naming 3, shop and 2; the housed
+  test now refused at `occupancy-checked`); clippy PASS; `mineworld-cli --test occupancy --test inspect` PASS.
+  Mutants: M-ov1 (`non_residents > limit + 1`) and M-ov2 (residents counted as non-residents) — the new test red;
+  M-6, M-a3 and M-19 re-run on the new code — red as before.
+  **New material finding, DEV-a-7 (open):** the flipped Larkfield test
+  (`tools/worldgen/tests/test_town_real.py::test_with_bodies_the_full_size_town_loads_with_ibc_occupancy`, 30
+  and 100) FAILS: genesis refuses `bodies-capacity` at the café — "room for a person at 110 points …; the 61
+  people it can hold …: that needs 241". The café is Market Town's (8.32 × 10.32 m = 85.9 m², 26 solids); IBC
+  2021's tables-and-chairs factor (15 ft² net ≈ 1.39 m²) derives 61, while `ARC-340`'s grid rule allots about
+  4 × 0.42 m² per person and the furnished floor holds 28. So for the assembly and waiting rows the frozen
+  derivation (§3.2) and the frozen capacity rule (§3.4) cannot both hold, and the parent's goal "a 100-person
+  connected town loads" is not met by this PR as frozen. The test is marked `xfail(strict=True)` naming DEV-a-7
+  until ruled; the other six tests of that file PASS.
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
@@ -901,7 +928,8 @@ MERGE AUTHORITY:         never without explicit authorization
 
 Deviations from this design found in implementation:
 
-- **DEV-a-1 (material, open, raised 2026-12-13): the over-occupancy refusal of §3.4.** Evidence: C0-1, C0-7.
+- **DEV-a-1 (material; RULED 2026-12-13, option A, "两条都照建议", relayed by the coordinator; implemented, see
+  §11.1 "DEV-a-1 implementation"): the over-occupancy refusal of §3.4.** Evidence: C0-1, C0-7.
   Options:
   **A.** `bodies`, reducing `place-shaped` of a place with `occupancy`, defers that place's occupancy checks (`held`
   and over-occupancy) to a new genesis-only fact of its own, stated then and reduced in generation 2, when every
@@ -915,8 +943,8 @@ Deviations from this design found in implementation:
   the home's load. Not viable.
   Recommendation: **A** (keeps §3.4's refusal as frozen; one check at one moment, where its inputs exist).
   Implementation of the refusal is held until ruled; the rest of C3 proceeds.
-- **DEV-a-2 (material per §3.6, open, raised 2026-12-13): the 3D client crosses a doorway locally before the
-  server answers.** Evidence: C0-6. §3.6 forbids patching it in this PR. Options: **A.** a 3D client PR (outside
+- **DEV-a-2 (material per §3.6; RULED 2026-12-13, option A: a separate small 3D client PR, recorded as a
+  follow-up, not done here): the 3D client crosses a doorway locally before the server answers.** Evidence: C0-6. §3.6 forbids patching it in this PR. Options: **A.** a 3D client PR (outside
   LT-a) that holds the body on the near side of a doorway until a crossing `move` is accepted, as 2D does; LT-a's
   C4 tests the 2D door hold and records the 3D gap. **B.** widen LT-a to change the 3D slice link. Recommendation:
   **A**. C4's 3D door-hold S-test is not written until ruled.
@@ -928,6 +956,17 @@ Deviations from this design found in implementation:
 - **DEV-a-6 (bounded, open for the coordinator): `scripts/baselines.txt` is not re-recorded in this PR.** Its
   keys move with the version bumps alone (journal rows after genesis are identical, C4). A long record takes ≈ 30
   min and must be taken once the order of RP-a and LT-a is known, because both move `MovementSystem`.
+- **DEV-a-7 (material, open, raised 2026-12-13): a derived assembly load exceeds what its furnished floor holds.**
+  Evidence: §11.1 "DEV-a-1 implementation". Options:
+  **A (recommended).** The derived (`ibc`) load is capped, once at seeding, by what the place's own floor holds
+  under `ARC-340`'s rule: `load = min(IBC load, ⌊(capacity − 1) / 4⌋ + 1)`, `capacity` being the free points of
+  the 650 mm grid with its solids, so the stored number is the most people the room both may (code) and can
+  (floor) take; the basis records the cap. Deterministic, stored, no table recomputed at runtime. For the café:
+  min(61, 28) = 28. A stated number is not capped (an author who states too many is refused, as now).
+  **B.** The generator (LT-c) states each place's number itself, `min(IBC, floor)`, instead of `ibc`; bodies
+  unchanged. Moves the cap out of the pack that owns the floor.
+  **C.** Larger cafés and stations in Larkfield (LT-c content) so the IBC load fits; every furnished assembly room
+  anywhere stays exposed to the same refusal.
 - **DEV-a-5 (bounded): C1's Market Town base-build parity run is combined with C4's.** C1 changes no world's
   journal by construction (no resolver overrides `admits` in any bundled world until C3, and C3 adds limits only
   where `occupancy` is authored, which no bundled world does); one journal-row parity run of every bundled world at
