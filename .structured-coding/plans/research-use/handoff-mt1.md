@@ -25,8 +25,13 @@ Continuation aid only; the authority is [`pr-mt1-traits-social.md`](pr-mt1-trait
   `entities/traits-mbti` written; T-3 5/5 PASS. `type`/signs derive deferred (option (b)). Integration
   tests in progress (`tests/support`, `tests/balance.rs`). Still uncommitted.
 
+- 2026-12-14: C1–C4 committed, rebased on `origin/main @ f1b9fb7a0`, pushed; PR #860 opened. All local tests
+  PASS; 14/14 mutants caught (design §7.2). Lifecycle: READY FOR RED TEAM / PRIMARY REVIEW. GitHub CI does not gate.
+
 ## Next actions
 
-1. Finish audit: attributes Traits reader + profile/sampler; conversation/group-activity event payloads; test harness
-   (`systems/consumption/tests/needs_world`), CLI `run/observe`.
-2. C3 motivation crate first (largest), then C2 attributes, C1 docs, C4 world/evidence.
+1. Red team review of #860 (ask them to examine D1 and D3 specifically), primary mutant, merge by the primary.
+2. Shared-file watch: FR-1 (`impl/fr1-worded-facts`) changes `sdk/rust/src/pack.rs`/`installed.rs`; if it adds a
+   required `SystemPack` item, `systems/motivation/src/system.rs` needs it after whichever merges second.
+3. After merge: parent sync (`motivation.md` MT-1 row) by the planning session; MT-2 builds the host-only channel on
+   `next_band_change`.
