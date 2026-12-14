@@ -44,6 +44,7 @@ mod disclose;
 
 pub mod component;
 pub mod event;
+pub mod felt;
 pub mod food_energy;
 pub mod interactions;
 pub mod level;

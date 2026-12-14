@@ -86,8 +86,8 @@ static func entries(obs: MineWorldObservation, place_of: Callable) -> Array:
 		match String(record.get("component_type", "")):
 			"needs":
 				for need in MineWorldNeeds.own_needs(obs):
-					var words := {"need": MineWorldText.code("word", need["need"]),
-						"word": MineWorldText.code("word", need["word"])}
+					# The server's words for the reader's language (PS-1 D-PS1-3): never translated here.
+					var words := MineWorldNeeds.row_text(need, MineWorldText.language())
 					if need.has("reserve"):
 						# The owner's reserve (`ARC-370`): its kcal and its bar, shown as disclosed.
 						var reserve: Dictionary = need["reserve"]

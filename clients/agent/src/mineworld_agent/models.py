@@ -509,11 +509,38 @@ class NeedLine(AgentModel):
     """The need's level, `0 … 1000`; the pack decides what a level means, not this adapter."""
 
 
+class FeltText(AgentModel):
+    """One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3)."""
+
+    state: str
+    """The state's name in that locale."""
+    word: str
+    """The word in that locale."""
+
+
+class FeltLine(AgentModel):
+    """One state I feel, from any of my own records' `felt` lists (PS-1 D-PS1-3): the owner's slugs, the
+    band among the state's bands, and the owner's words per locale. Passed on; never translated here."""
+
+    state: Identifier
+    """The state's slug (`hunger`, `sleepiness`, …)."""
+    word: Identifier
+    """The word's slug (`peckish`, `drowsy`, …)."""
+    band: Annotated[int, Field(ge=0)]
+    """Its band, `0 … bands - 1`: severity without knowing the words."""
+    bands: Annotated[int, Field(ge=1)]
+    """How many bands the state has."""
+    texts: dict[str, FeltText]
+    """The owner's words per locale (`en` always)."""
+
+
 class NeedsLine(AgentModel):
     """needs' `Needs`, disclosed to me only: how I feel, in the pack's own words."""
 
     needs: list[NeedLine]
     """Each need of my `words` map, in the record's order."""
+    felt: list[FeltLine] = Field(default_factory=list[FeltLine], exclude_if=lambda value: not value)
+    """What I feel, from every `felt` list of my own records, in record order."""
     food_energy: FoodEnergyLine | None = Field(default=None, exclude_if=lambda value: value is None)
     """My food-energy reserve in kcal, only in a world whose hunger is a reserve (ARC-370)."""
 

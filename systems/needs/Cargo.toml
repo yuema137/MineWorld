@@ -30,6 +30,9 @@ mineworld-sdk = { workspace = true }
 # The section's and the bounds' JSON Schema, for the generated reference (DECISIONS.md ARC-90).
 schemars = { workspace = true }
 serde = { workspace = true }
+# Its felt words' label packs, `labels/<locale>.yaml`, read by the generic label-pack rules (ARC-129 as
+# amended, PS-1 C2).
+serde-saphyr = { workspace = true }
 serde_json = { workspace = true }
 
 # No dev-dependencies: needs' integration tests eat through consumption, which depends on this crate

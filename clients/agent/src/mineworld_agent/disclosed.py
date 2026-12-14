@@ -77,6 +77,7 @@ from mineworld_agent.models import (
     AttributeValueLine,
     CurrencyLine,
     DoingLine,
+    FeltLine,
     InvitationLine,
     ItemCount,
     JobLine,
@@ -635,7 +636,24 @@ def needs(me: PerceivedEntity | None) -> NeedsLine | None:
             lines.append(NeedLine(need=need, word=word, level=level))
         except ValidationError:
             continue
-    return NeedsLine(needs=lines, food_energy=food_energy(found))
+    return NeedsLine(needs=lines, food_energy=food_energy(found), felt=felt(me))
+
+
+def felt(me: PerceivedEntity | None) -> list[FeltLine]:
+    """Every `felt` entry of every record about me, in record order (PS-1 D-PS1-3): any pack's felt states,
+    with no change here. An entry that does not read is skipped; nothing is translated or compared."""
+    out: list[FeltLine] = []
+    for record in me.components if me else []:
+        found = _obj(record.payload)
+        entries = None if found is None else found.get("felt")
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            try:
+                out.append(FeltLine.model_validate(entry))
+            except ValidationError:
+                continue
+    return out
 
 
 SIT = "sit"

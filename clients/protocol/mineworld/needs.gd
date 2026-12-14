@@ -18,6 +18,8 @@ const AGENDA := "agenda"
 const LATE := "late-for-shift"
 ## The deficit scale of `MODULE_SPEC.md` §4.1, for a bar's range only: a level is shown, never computed.
 const LEVEL_MAX := 1000
+## The one locale rule a row's server-rendered words are chosen by.
+const LocaleRule := preload("res://mineworld/locale.gd")
 
 
 ## The hunger models a schema-2 record names (`ARC-370`), and the one whose rows carry a reserve.
@@ -64,18 +66,54 @@ static func _rows(record: Dictionary, replaced: String, reserve: Dictionary) -> 
 	var words: Variant = record.get("words")
 	if typeof(words) != TYPE_DICTIONARY:
 		return []
+	var texts := _felt_texts(record)
 	var out: Array = []
 	for need in words:
 		var word: Variant = words[need]
 		if typeof(word) != TYPE_STRING:
 			continue
+		var row := {"need": String(need), "word": String(word)}
+		if texts.has(String(need)):
+			row["texts"] = texts[String(need)]
 		if replaced != "" and String(need) == replaced:
 			if not reserve.is_empty():
-				out.append({"need": String(need), "word": String(word), "level": -1, "reserve": reserve})
+				row.merge({"level": -1, "reserve": reserve})
+				out.append(row)
 			continue
 		var level: Variant = _int(record.get(need))
-		out.append({"need": String(need), "word": String(word), "level": -1 if level == null else level})
+		row["level"] = -1 if level == null else level
+		out.append(row)
 	return out
+
+
+## The server's words for each felt state of a record (PS-1 D-PS1-3): state → { locale → {state, word} }.
+## A record without `felt` (recorded before PS-1) gives none, and its rows read as slugs.
+static func _felt_texts(record: Dictionary) -> Dictionary:
+	var out := {}
+	var felt: Variant = record.get("felt")
+	if typeof(felt) != TYPE_ARRAY:
+		return out
+	for entry in felt:
+		if typeof(entry) != TYPE_DICTIONARY or typeof(entry.get("texts")) != TYPE_DICTIONARY:
+			continue
+		if typeof(entry.get("state")) != TYPE_STRING:
+			continue
+		out[String(entry["state"])] = entry["texts"]
+	return out
+
+
+## A row's need and word in `locale`, as the server rendered them: the matching offered locale (the one
+## locale rule, `locale.gd`), else English, else the slugs. Never translated here (one route, PS-1).
+static func row_text(row: Dictionary, locale: String) -> Dictionary:
+	var texts: Dictionary = row.get("texts", {})
+	var wanted := locale.replace("-", "_")
+	var matched := "" if wanted == "" or wanted == "en" else LocaleRule.matching(wanted, texts.keys())
+	for key in [matched, "en"]:
+		if key != "" and typeof(texts.get(key)) == TYPE_DICTIONARY:
+			var said: Dictionary = texts[key]
+			if typeof(said.get("state")) == TYPE_STRING and typeof(said.get("word")) == TYPE_STRING:
+				return {"need": String(said["state"]), "word": String(said["word"])}
+	return {"need": String(row["need"]), "word": String(row["word"])}
 
 
 ## A disclosed `food_energy` block, checked by type and equality only: `{}` unless every number is

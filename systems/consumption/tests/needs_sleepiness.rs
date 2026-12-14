@@ -179,3 +179,36 @@ fn each_model_refuses_the_others_parameters_naming_them() {
         assert!(refused.to_string().contains(needle), "{yaml}: {refused}");
     }
 }
+
+/// D-PS1-3 (T-4's second half, N3): `felt` mirrors `words` — the same states in the same order with the
+/// same words — under `linear` and under `three-process`, each entry with its band, its band count and
+/// the server's words in English and zh_Hans.
+#[test]
+fn felt_mirrors_the_words_in_both_models() {
+    for kind in [Kind::FlatAndCafe, Kind::ThreeProcess] {
+        let mut town = Town::begun_at(kind, WorldTime::from_seconds(WAKING));
+        town.pass_to(WorldTime::from_seconds(WAKING + 15 * HOUR));
+        let record = record(&town);
+        let words: Vec<(String, String)> = record["words"]
+            .as_object()
+            .expect("words")
+            .iter()
+            .map(|(state, word)| (state.clone(), word.as_str().expect("a word").to_owned()))
+            .collect();
+        let felt: Vec<(String, String)> = record["felt"]
+            .as_array()
+            .expect("felt")
+            .iter()
+            .map(|entry| {
+                assert!(entry["band"].as_u64() < entry["bands"].as_u64(), "{entry}");
+                assert!(entry["texts"]["en"]["word"].is_string(), "{entry}");
+                assert!(entry["texts"]["zh_Hans"]["state"].is_string(), "{entry}");
+                (
+                    entry["state"].as_str().expect("a state").to_owned(),
+                    entry["word"].as_str().expect("a word").to_owned(),
+                )
+            })
+            .collect();
+        assert_eq!(felt, words, "{kind:?}");
+    }
+}

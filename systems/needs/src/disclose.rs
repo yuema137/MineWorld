@@ -19,10 +19,11 @@ use serde_json::Value;
 
 use crate::codec;
 use crate::component::{Hunger, Needs, Nourishment};
+use crate::felt::{Felt, felt};
 use crate::food_energy::{BAR_MAXIMUM, Reading, Serving, UNIT};
 use crate::interactions::TirednessModel;
 use crate::interactions::{HungerModel, NeedsParameters, Restore, parameters, rates};
-use crate::level::{HungerWord, Mode, TirednessWord};
+use crate::level::{HungerWord, Mode, TirednessWord, band};
 use crate::portion::portions;
 use crate::three_process::{self, SleepinessWord};
 use crate::waking::awake_since;
@@ -53,6 +54,9 @@ struct Disclosed {
     /// How sleepy I feel: `three-process` and awake only (KSS rates waking states, D-PS1-2).
     #[serde(skip_serializing_if = "Option::is_none")]
     sleepiness: Option<Sleepiness>,
+    /// Every need I feel, with the server's words per locale (D-PS1-3, `src/felt.rs`): the one list
+    /// every reader shows, in both models.
+    felt: Vec<Felt>,
 }
 
 /// One word per need I feel. In `three-process`, sleepiness replaces tiredness: one row, never two
@@ -226,6 +230,22 @@ fn view(
             rest_per_hour: linear.then_some(found.rest_per_hour),
         },
         tiredness_model: (!linear).then_some(found.tiredness_model),
+        felt: [
+            felt("hunger", band(hunger, thresholds)),
+            if linear {
+                felt("tiredness", band(tiredness, thresholds))
+            } else {
+                sleepiness.as_ref().and_then(|now| {
+                    felt(
+                        "sleepiness",
+                        SleepinessWord::band(now.kss_tenths, found.sleepiness_thresholds.0),
+                    )
+                })
+            },
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
         sleepiness,
         restore: found.restore.clone(),
         nourishment,

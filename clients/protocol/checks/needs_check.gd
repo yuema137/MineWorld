@@ -29,6 +29,7 @@ func _init() -> void:
 	_recorded()
 	_food_energy()
 	_nothing_disclosed()
+	_felt()
 	print("[needs] %s — %d failure(s)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(0 if _failures == 0 else 1)
 
@@ -218,3 +219,32 @@ func _food_energy() -> void:
 			Needs.own_needs(_energy_frame(2, reserve)), tiredness_only)
 	_claim("a food-energy record with no reserve block: no reserve row",
 		Needs.own_needs(_energy_frame(2, null)), [])
+
+
+# PS-1 D-PS1-3 (T-10): a row carries the server's words per locale from the record's `felt` list, and a
+# reader takes the matching offered locale, else English, else the slugs; the client catalogs hold no
+# need words any more (one route). Under three-process the sleepiness row has no number (no bar).
+func _felt() -> void:
+	var felt := [
+		{"state": "hunger", "word": "peckish", "band": 1, "bands": 4, "texts": {
+			"en": {"state": "hunger", "word": "peckish"}, "zh_Hans": {"state": "饥饿", "word": "有点饿"}}},
+		{"state": "sleepiness", "word": "drowsy", "band": 1, "bands": 5, "texts": {
+			"en": {"state": "sleepiness", "word": "drowsy"}, "zh_Hans": {"state": "困意", "word": "有点困"}}}]
+	var ana := _observation([{"component_type": "needs", "schema_version": 3, "payload": {"hunger_model": "unitless",
+		"hunger": 450, "tiredness": 430, "words": {"hunger": "peckish", "sleepiness": "drowsy"},
+		"sleepiness": {"kss_tenths": 58, "word": "drowsy"}, "tiredness_model": "three-process", "felt": felt}}])
+	var rows := Needs.own_needs(ana)
+	_claim("felt rows: the words map's needs, the sleepiness row without a bar",
+		rows.map(func(r: Dictionary) -> Array: return [r["need"], r["word"], r["level"]]),
+		[["hunger", "peckish", 450], ["sleepiness", "drowsy", -1]])
+	_claim("felt rows in English", rows.map(func(r: Dictionary) -> Dictionary: return Needs.row_text(r, "en")),
+		[{"need": "hunger", "word": "peckish"}, {"need": "sleepiness", "word": "drowsy"}])
+	_claim("felt rows in zh-Hans, the server's words",
+		rows.map(func(r: Dictionary) -> Dictionary: return Needs.row_text(r, "zh-Hans")),
+		[{"need": "饥饿", "word": "有点饿"}, {"need": "困意", "word": "有点困"}])
+	_claim("felt rows in a locale not offered read English", Needs.row_text(rows[0], "fr"),
+		{"need": "hunger", "word": "peckish"})
+	var old := Needs.own_needs(_observation([{"component_type": "needs", "schema_version": 1, "payload": {
+		"hunger": 640, "tiredness": 120, "words": {"hunger": "hungry", "tiredness": "ok"}}}]))
+	_claim("a record without felt reads its slugs, never a catalog word", Needs.row_text(old[0], "zh_Hans"),
+		{"need": "hunger", "word": "hungry"})

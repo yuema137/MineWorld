@@ -235,7 +235,8 @@ func _panel(kind: String, payload: Variant, observation: MineWorldObservation) -
 func _rows(kind: String, payload: Variant, observation: MineWorldObservation) -> Variant:
 	if kind == "needs" and typeof(payload) == TYPE_DICTIONARY:
 		return _list(MineWorldNeeds.own_needs(observation), func(e: Dictionary) -> String:
-			var said := {"need": Words.word(e["need"]), "word": Words.word(e["word"])}
+			# The server's words for the reader's language (PS-1 D-PS1-3): never translated here.
+			var said := MineWorldNeeds.row_text(e, MineWorldText.language())
 			if e.has("reserve"):
 				said.merge({"available": e["reserve"]["available_kcal"], "capacity": e["reserve"]["capacity_kcal"],
 					"use": e["reserve"]["use_kcal_per_world_day"]})
