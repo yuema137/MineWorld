@@ -524,15 +524,15 @@ Commit with `git commit -F`. Re-read every file before editing.
    them); `clients/shared/settings/locale/{en.po,zh_Hans.po,messages.pot}` (`reason.place-full`, the `turned-away`
    string); §11 evidence. Non-goal: bundled content.
 3. **Plan.**
-   - [ ] Implementation: the fixture and the test, following `home.rs` `kill_and_resume` (server, client join,
+   - [x] Implementation (§11.1 C4): the fixture and the test, following `home.rs` `kill_and_resume` (server, client join,
      intents, SIGKILL, restart) and `bodies_yard_restart.rs` (two processes, identical bytes, `replay`).
-   - [ ] Validation: the scenario passes; the run is byte-identical across two processes and after kill/restart;
+   - [x] Validation (§11.1 C4; the 3D door-hold S-test NOT RUN, DEV-a-2; the 2D footprint claim INCONCLUSIVE): the scenario passes; the run is byte-identical across two processes and after kill/restart;
      `mineworld replay` re-executes it identically; the base-build parity of every bundled world (journal rows) is
      recorded; the door-hold S-test (§3.6, N1) in both clients: a 2D client key-walk into the doorway of the full
      shop (the `client_2d_interact.rs` / `client_2d_bodies.rs` pattern) and a 3D headless key-walk probe (the
      `client_3d_market.rs` pattern) each assert the `place-full` reason is shown and that at every sampled frame the
      avatar stays on the near side, outside the frame's solids and clear of other people.
-   - [ ] Review: the test cannot pass vacuously (it counts a `place-full` refusal and a `turned-away` before any
+   - [x] Review (§11.1 C4): the test cannot pass vacuously (it counts a `place-full` refusal and a `turned-away` before any
      comparison, `ARC-23`).
 4. **Validation.** As above.
 5. **Acceptance.** §1.2 observed; evidence rows in §11 with counts and wall time.
@@ -838,6 +838,60 @@ MERGE AUTHORITY:         never without explicit authorization
   liveness claim but a dead person cannot act; a place with residents and no `occupancy` has no limit
   (`admits` step 1).
 
+- 2026-12-13, **C4 (real-binary lifecycle, clients' reason, parity)**. Implementation:
+  `tools/cli/tests/occupancy.rs` (new, three tests on `tests/worlds/occupancy-town`, routines added and people placed
+  by the shop's door): `validate_lists_the_place_without_a_use` (exactly one `note`, the hall's);
+  `a_day_of_the_town` (from the save's own facts: the shop holds exactly 2 shoppers and the third was turned away at
+  least once; the home holds exactly 3 guests and both residents, the fourth guest turned away, no resident ever
+  turned away, and each resident entered after three guests were in — the P-11 shape on the real binary);
+  `two_processes_and_a_kill_give_one_history` (≥ 2 turned-away walks counted first, `ARC-23`; a second process
+  byte-identical; SIGKILL after day 1 then the same command resumes and ends byte-identical; `mineworld replay`
+  re-executes the save). `tools/cli/tests/client_2d_occupancy.rs` (new, `#[ignore]`, Godot) and the harness step
+  `hold_into_doorway` in `clients/2d/scripts/harness/bodies.gd`: two protocol clients walk sam and sid into the shop,
+  then the scripted 2D player on sue holds the keys toward its doorway for 20 s; every frame is sampled. Locale:
+  `reason.place-full` in `en.po` ("it is full in there") and `zh_Hans.po` ("里面已经满了"); `messages.pot`
+  regenerated (`MINEWORLD_WRITE_POT=1 cargo test -p mineworld-acceptance --test client_text`). The clients show only
+  a walk's end, not its outcome, so no walk-ending string is needed (C0-4). Goldens: `tools/cli/tests/inspect.rs`,
+  `social_composition.rs` composition lines `movement v4`, `bodies v13` (Q-LTa-4).
+  Validation (working tree on `683f684ff`; one slot, wall 5 576 s including compiling every touched test binary):
+  `cargo test -p mineworld-acceptance --test client_text --test arrival_resolvers --test arrival_resolvers_resume`
+  PASS (6 + 7 + 6); `cargo test -p mineworld-cli` for `occupancy` 3, `inspect` 4, `social_composition` 5,
+  `sleep_until` 2 (the pre-N2 save is still refused by drift on sleep, first), `reference` 9, `home` 5,
+  `give_way_restart` 1, `walking` 9, `bodies_yard_restart` 1 — all PASS; `cargo test -p mineworld-server` every
+  binary PASS (lib 95, admin 8, backfill 12, deltas 2, facts 6, frames 16, grants 6, handshake 7, headless 4,
+  request_budget 2, seats 4, two_clients 9, doc 1).
+  **Base-build parity (I-a-1, I-LT-1; the N2 journal-row method).** Base `ee648196e` (detached worktree
+  `/Users/yuema137/mineworld-worktrees/_parity-lt-a-base`) and head, both `--release`; each bundled world `run
+  --headless --seed 7 --days 2 --packs entities --packs presentation/mineworld-default --save`, then `sqlite3 …
+  "select revision, at, action_id, hex(entry) from journal where revision > 1"`: **market-town 5 401 rows,
+  social-cafe 5 695, lakeside 4 531, bodies-yard 4 565 — byte-identical in every world. PASS.** The printed
+  summaries are identical except the `history … fingerprint` line, whose fact count is equal (7 573, 8 593, 7 027,
+  8 441) and whose fingerprint moves with the version bumps and `walk-ended` schema 2 — exactly what Q-LTa-4 allows.
+  Evidence: `/Users/yuema137/mineworld-worktrees/_evidence/lt-a-parity/` (`*.journal`, `*.out`, `*.summary.diff`).
+  Not done here, recorded: `scripts/baselines.txt` (the nightly's long-profile keys; `sealed-300s` and the genesis
+  journal row carry the composition, `facts-300s` the fact schema) needs a long re-record (≈ 30 min per the AD-a
+  precedent) once the PR's versions are final relative to RP-a's, which also moves `MovementSystem` — left to the
+  coordinator, who orders RP-a and LT-a (DEV-a-6).
+  **The door-hold S-test (§3.6, N1).** 2D: `cargo test -p mineworld-cli --test client_2d_occupancy -- --ignored`
+  (Godot 4.7.2, through `with-slot.sh`, 26 s) **PASS** on the final text, for the claims it asserts: the walker
+  never crossed into the shop (`frames_elsewhere` 0 of 2 880 sampled frames over the 20 s hold), the world kept sue
+  in the street, the refusal was shown in the shared catalog's words ("The world stopped your walk — it is full in
+  there", about 200 toasts, one per refused crossing), and no other drawn person came within 495 mm (closest
+  3.81 m). **INCONCLUSIVE** for "at no rendered frame is the avatar inside the far place's drawn footprint": the
+  harness's footprint measure counted every frame from the first, before the body could have walked the 2.5 m to the
+  door, so it does not measure what it names; it is reported, not asserted, and needs a look at how the 2D client
+  lays out a street's doorway against a shaped room (follow-up). Observed and recorded, not changed (§3.6): while
+  the keys stay held the 2D client re-asks the crossing after every answer, and the server answered about one in
+  three of them `rate_limited`. Two fixture corrections made while getting there: the street got a floor and its
+  doorway points moved to its south edge (y = 400), as real towns place them; `tools/cli/tests/occupancy.rs` was
+  re-run on the corrected fixture: 3 PASS. 3D: **not written**, held by DEV-a-2 (the 3D client walks through the
+  door before the answer, C0-6).
+  `cargo clippy -p mineworld-cli -p mineworld-acceptance --all-targets -D warnings` PASS (after one
+  `manual_range_contains` fix in the new 2D test).
+  Review: the real-binary test cannot pass vacuously — it counts turned-away walks and asserts the exact number
+  inside each place before any byte comparison; the kill is proven (signal status, no `history` line) and the
+  resume proven (header says `resumed`).
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
@@ -871,6 +925,9 @@ Deviations from this design found in implementation:
   unverified, so the `bodies-occupancy-unverified` refusal has no row to apply to and is not implemented.
 - **DEV-a-4 (bounded): a defaulted authoring seam for `validate`'s listing.** See §11.1 C2. No existing pack
   overrides it, so no output changes; the CLI names no pack.
+- **DEV-a-6 (bounded, open for the coordinator): `scripts/baselines.txt` is not re-recorded in this PR.** Its
+  keys move with the version bumps alone (journal rows after genesis are identical, C4). A long record takes ≈ 30
+  min and must be taken once the order of RP-a and LT-a is known, because both move `MovementSystem`.
 - **DEV-a-5 (bounded): C1's Market Town base-build parity run is combined with C4's.** C1 changes no world's
   journal by construction (no resolver overrides `admits` in any bundled world until C3, and C3 adds limits only
   where `occupancy` is authored, which no bundled world does); one journal-row parity run of every bundled world at

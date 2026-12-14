@@ -921,6 +921,10 @@ msgstr "the world did not understand that"
 msgid "reason.conversation-closed"
 msgstr "conversation closed"
 
+# bodies (ARC-394): the place holds its occupancy limit; a resident is never refused at their own home.
+msgid "reason.place-full"
+msgstr "it is full in there"
+
 # Refusal codes (server/PROTOCOL.md §5.5): the frame was not accepted at all. In English each reads as
 # the 3D client showed it before S20 (the code made readable), so its English is unchanged (INV-SET-7).
 msgid "reason.malformed_frame"

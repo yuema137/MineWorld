@@ -7,5 +7,5 @@ home: { place: home }
 location:
   place: street
   position:
-    x: 1000
+    x: 7000
     y: 3500

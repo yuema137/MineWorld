@@ -34,9 +34,11 @@ Continuation aid only. The authority is `pr-lt-a-occupancy.md` (§3–§6, §8, 
 
 ## Checkpoint
 
-- [x] C0 audit (design §11.1 C0-1 … C0-8; DEV-a-1 … DEV-a-3 in §11.2)
-- [ ] C1 seam + routing · [ ] C2 occupancy data · [ ] C3 admission + count (over-occupancy refusal held on DEV-a-1)
-- [ ] C4 lifecycle + locale + parity (3D door-hold held on DEV-a-2)
+- [x] C0 `8174bba8f` · [x] C1 `2c8e1aecc` · [x] C2 `7542db834` · [x] C3 `683f684ff` · [x] C4 (this commit)
+- Not ready for operator review: DEV-a-1 (over-occupancy refusal) and DEV-a-2 (3D door hold) await rulings;
+  DEV-a-6 (baselines re-record) awaits the RP-a/LT-a order.
+- Evidence: `/Users/yuema137/mineworld-worktrees/_evidence/lt-a-parity/`; base worktree for parity
+  `/Users/yuema137/mineworld-worktrees/_parity-lt-a-base` (detached at `ee648196e`, removable).
 
 ## Open decisions (raised to the coordinator)
 
@@ -45,4 +47,6 @@ Continuation aid only. The authority is `pr-lt-a-occupancy.md` (§3–§6, §8, 
 
 ## Next action
 
-C1: `ArrivalResolver::admits`, `presence::admission`, driver; movement `move` validate, `walk-step` turned-away.
+On the operator's rulings: DEV-a-1 (A: a generation-2 genesis check fact, or B: fold the authored population into
+`held`), DEV-a-2 (A: a separate 3D client PR); then the baselines re-record (DEV-a-6), then READY FOR OPERATOR
+REVIEW.
