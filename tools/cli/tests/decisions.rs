@@ -163,6 +163,10 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// base's: `evidence/research-parity/distribution-20261213.txt`), and an addressed seat answers one second after the
 /// line. Consults go from 85 343 to 102 943, the reply consults. Conversations are fewer and longer: 5 597 → 3 503
 /// started, 8 541 → 13 581 lines. Walks rise from 11 337 to 13 489. From this build's own `run`.
+/// Re-captured by RP-a (`pr-research-parity.md` §4.10, `ARC-391`) on its merge with main after RP-b1 (`74a1ff9ad`), so this
+/// capture carries both: walks are movement's world-time Process at 1.34 m/s and `walk-step` is gone. Consults go from
+/// 102 943 to 45 784 (the 58 179 `walk-step` consults leave; reply consults remain); walks 13 489 → 13 670, `arrived`
+/// 67 503 → 67 306, conversations 3 503 → 3 510. From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

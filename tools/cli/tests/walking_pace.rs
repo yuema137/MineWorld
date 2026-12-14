@@ -61,11 +61,13 @@ fn world(directory: &Path, start_x: i64) -> std::path::PathBuf {
          there: { x: 12000, y: 3000 }\n",
     )
     .expect("shop");
-    // The walker's whole day is the shop; it starts `start_x` mm along the street from x = 0.
+    // The walker's whole day is the shop; it starts `start_x` mm along the street from x = 0. The work part is
+    // punctual and begins a minute after genesis, so the commute rung (a condition, no draw) sets out at the first
+    // consult at every scale; since RP-b1 a non-punctual part's walk is a rate's draw (`ARC-392`).
     std::fs::write(
         pack.join("people/walker.yaml"),
         format!(
-            "routine:\n  - {{ from: \"00:00\", place: shop, label: work }}\n  \
+            "routine:\n  - {{ from: \"00:01\", place: shop, label: work, punctual: true }}\n  \
              - {{ from: \"12:00\", place: shop, label: stock }}\ntags:\n  - walker\n\
              location:\n  place: street\n  position:\n    x: {start_x}\n    y: 3000\n"
         ),

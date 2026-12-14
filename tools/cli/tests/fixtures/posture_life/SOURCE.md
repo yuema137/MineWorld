@@ -91,3 +91,10 @@ writer. Nothing posture-related changed, so the posture-withheld independence ch
 rates on one joint roll (operator ruling A), and replies come at reply consults one world second after the line. Every
 resident's day moves in all three worlds. The files were re-written by the test's writer. Nothing posture-related
 changed, so the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-13 (PR RP-a, `ARC-391`, its merge with main after RP-b1, `74a1ff9ad`), naming both reasons.** On top of
+RP-b1's rates and reply consults, a walk is movement's world-time Process (a stride a world second at 1.34 m/s) and
+`walk-step` is gone, so the stride consults leave: consults Lakeside 7 514 → 4 347, Market Town 9 614 → 3 935, Social
+Café 9 960 → 4 551; walks 1 174 → 1 151, 871 → 913, 1 395 → 1 425. Re-written by the test's writer
+(`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not
+repeated.

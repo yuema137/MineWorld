@@ -35,7 +35,11 @@ const SEED: &str = "3";
 /// Where the walker starts on the street: 28 m east of the shop's street door at (12 000, 3 000).
 const START: (i64, i64) = (40_000, 3_000);
 
-/// Writes the street-and-shop world: one walker whose whole day is the shop, starting at [`START`].
+/// Writes the street-and-shop world: one walker whose whole day is the shop, starting at [`START`]. The work part
+/// is punctual and begins a minute after genesis, so the rule's commute rung — a condition, no draw (`ARC-392`
+/// §5.1) — is due at every host's first consult whatever its lattice period: each host asks the same `walk-to` at
+/// genesis. (Since RP-b1 the agenda roll is a rate, so a non-punctual part's walk falls at a host-dependent
+/// lattice instant: the requests would differ, and INV-RP-1 holds only for the same requests.)
 fn world(directory: &Path) -> PathBuf {
     let pack = directory.join("parity-street");
     for sub in ["places", "people"] {
@@ -58,7 +62,7 @@ fn world(directory: &Path) -> PathBuf {
     std::fs::write(
         pack.join("people/walker.yaml"),
         format!(
-            "routine:\n  - {{ from: \"00:00\", place: shop, label: work }}\n  \
+            "routine:\n  - {{ from: \"00:01\", place: shop, label: work, punctual: true }}\n  \
              - {{ from: \"12:00\", place: shop, label: stock }}\ntags:\n  - walker\n\
              location:\n  place: street\n  position:\n    x: {}\n    y: {}\n",
             START.0, START.1
