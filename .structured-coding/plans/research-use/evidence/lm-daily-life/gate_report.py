@@ -37,7 +37,12 @@ def main(session, days, scripts):
         if actual != digest:
             raise SystemExit(f"{name}: SHA-256 {actual} is not the frozen {digest}")
     store = session / "cognition-state"
-    logs = {p.name.split(".")[0]: list(lines(p)) for p in sorted(store.glob("*.decisions.jsonl"))}
+    logs = defaultdict(list)
+    for current in sorted(store.glob("*.decisions.jsonl")):
+        # Rotated parts first, oldest (highest suffix) first, then the current file.
+        parts = sorted(store.glob(current.name + ".*"), key=lambda p: -int(p.suffix[1:]))
+        for part in (*parts, current):
+            logs[current.name.split(".")[0]].extend(lines(part))
     observer = {}
     for seat, log in logs.items():
         first = next((d for d in log if d.get("kind") == "decision"), None)

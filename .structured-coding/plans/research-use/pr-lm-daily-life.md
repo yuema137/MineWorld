@@ -1168,10 +1168,68 @@ Implementation session: a Claude Opus 5.5 subagent of the primary coordinator, f
   3 consults (2 `spoken_to`, 1 `arrived`), none a rhythm consult in that short scene.
 - Validation and the Gate: §14.5.
 
+### 14.5 Validation, mutants and Gate 1 (r4, head `a98006e09`; executable code unchanged since `eaa9daa35`)
+
+**Local tests, all under a `cast-slots` slot** (GitHub CI no longer gates, coordinator 2026-12-13):
+- C3 `test_lockstep_daily_life.py` (real binary, scripted model, Market Town, 6 LM seats, seed 7, 2 days), on
+  `eaa9daa35`: **PASS** (2 passed, 148 s). `daylife.py`: **valid, 0 of 12 LM person-days abnormal**; mean sleep 7.87 h,
+  meal 1.71 h, work 1.65 h, travel 1.22 h, talk 0.03 h; every one of 23 LM `fell-asleep` began with that seat's own
+  acted `sleep`/`sleep-until`; fallbacks 0 for every outcome, handbacks 0; no rhythm consult while asleep; no withdrawn
+  kind. Rhythm consults over the 2 days: alice 16, bob 23, carol 17, erin 14, felix 13, ivan 15 (6.5–11.5 per seat-day).
+  The run before the arrival fix (`2ded5cd18`) failed honestly: 3 `arrived` consults while asleep, arrivals seen awake
+  and offered after the person fell asleep; fixed in `eaa9daa35` (waiting arrivals dropped on falling asleep, both
+  runners) with its own test.
+- Impacted cognition suites (31 files, 273 tests) on `eaa9daa35`'s code: 271 passed, 1 skipped, **1 failed**:
+  `test_controller_seat.py::test_a_world_day_ceiling_hands_a_hosted_seat_back…`. Diagnosis: the hosted case jumps whole
+  world days, and the rhythm adds a consult of its own at day 4 (`chose, budget, chose, budget`). Not a defect of the
+  claim under test; the case now pins `daily_life = false` (`a98006e09`), 37/37 three times.
+- The whole cognition package suite (`pytest cognition/lm-controller/tests`, real binary included, live models
+  deselected) on `a98006e09`: **PASS, 1043 passed, 5 skipped, 0 failed** (2 399 s). The Rust tests that spawn the
+  cognition process (`lockstep_run`, `milestone_d` with `she_remembers_across_the_two_views`, `correction_memory`,
+  `price_reporter_lm`; `--include-ignored`, the two operator-run tests skipped: `record_*`, `the_bounded_live_gate`):
+  **PASS, 21 passed**.
+- ruff, ruff format, pyright strict over the package: clean. `docs/reference` regenerated; `test_reference` passes.
+
+**Mutants** (`evidence/lm-daily-life/mutants.py`, run in a scratch worktree of `a98006e09`; TSV in
+`_evidence/lm-daily-life/mutants.tsv`): **15 of 15 CAUGHT, 0 survived, M3 void (no `part`).** M1 (home labelled by the
+name book only), M2 (`sleep` never offered), M4 (`rhythm_due` ignores the period), M5 (rhythm while asleep), M6 (a
+consult does not restart the rhythm), M7 (`DailyState` not restored: caught by `test_lockstep_run`'s 2+1 = 3 days resume
+test on the real binary), M8 (sleep gate removed), M8b (waiting arrivals not dropped on falling asleep), M9 (`reached`
+armed on a refused `go`), M10 (period default 45), M11 (phase ignored), M12 (rhythm displaces `spoken_to`), M13
+(displaces `upcoming`), M15 (displaces `feeling`), M14 (a fallback's sleep counted as an LM sleep).
+
+**Gate 1, live check** (`gate/live-check`, Alice alone, 1 day, cap 6, head `eaa9daa35`): **PASS**. 12 calls, every
+answer complete and parsed; `rhythm` consults appeared (1 acted, 1 chose, 4 refused by the cap); no withdrawn kind.
+
+**Gate 1, session gate-s1** (`session.sh gate-s1 t3-resp-on-lm6.yaml 2 65`: `worlds-v7/mt-jobs-resp`, seed 201, the six
+workers on luna, stride 12 / pace 60, cap 65 calls per seat-world-day, head `eaa9daa35`; report
+`_evidence/lm-daily-life/gate/gate-s1/gate-report.txt`): **FAIL** on D-1, D-3 and D-4. Returned to the operator per
+§9 and Q-LDL-6; no second session.
+
+| # | Result |
+| --- | --- |
+| D-1 | **INVALID**: 9 of 12 LM person-days abnormal (0.75) |
+| D-2 | `sleep_low` 4, `no_meal` 3, `work_low` 4, `still` 0. Mean sleep **4.19 h** (rule 7.64 h, ATUS 9.03 h); meal 0.47 h; work 2.38 h; travel 4.49 h; talk 0.67 h (union 0.96 h); idle 11.79 h |
+| D-3 | **FAIL**: every one of 12 LM `fell-asleep` began with that seat's own LM-choice sleep (12/12), but **378 consults were refused by the world-day budget** and **394 handbacks** gave the seats to `rule` (alice 93, bob 42, carol 64, erin 47, felix 45, ivan 103); 16 `fell_back` |
+| D-4 | **FAIL**: 823 calls, US$0.4684, **US$0.0390 and 68.6 calls per LM seat-day** (bound US$0.015) |
+| D-5 | Consults per LM person per world day (all kinds, refused included): alice 98 / 82, bob 65 / 63, carol 96 / 69, erin 77 / 57, felix 62 / 62, ivan 107 / 73. Of these, **`rhythm` 6–11 per person-day**; `spoken_to` 24–68; `arrived` 5–30; `feeling` 4–14; `reached` 1–5; `upcoming` 0–2. Consults while asleep: `upcoming` 8 (LE's wake band), nothing else. `asleep_dropped`: bob 298, erin 343, felix 179, ivan 33, carol 12, alice 0 |
+
+**Diagnosis.** The rhythm is not the cost: at 60 minutes it adds 6–11 consults per person-day, as §7.1 of the audit
+predicted (~16 waking). The calls are lines spoken to the LM people (24–68 consults per person-day): the six LM workers
+talk with each other and with rule people all day, and the 65-call cap is exhausted by midday, after which `rule`
+decides for them (394 handbacks). D-3 therefore fails for the budget reason the design anticipated (D-LDL-8), and D-1's
+abnormal days are partly `rule`'s and partly the LM's own: where the LM decided, every night began with its own sleep
+(12/12), but sleeps were short (4.19 h mean) and three person-days had no meal. Travel of 11–13 h on several day-0
+person-days is the hosted walking cadence (stride 12, pr-research-parity R-1), not LDL. This is the realism finding the
+operator asked for, reported as found; no nudge was added. Decisions for the operator: the conversation volume (CC-b's
+guards and Q-EM-4's re-measure), the cap for such a session, and whether to re-run the Gate after those, at 60 minutes
+or in the 30/60/120 sweep. The consult period is unchanged at 60 (coordinator, Q-EM-1).
+
 - **Process slips, recorded honestly:** one empty `python3 - <<EOF` and one `python3 -c "print(1)"` were run by
   mistake (no effect), and one `sed -i ''` edited `tests/test_daily_render.py` (one literal); the brief forbids all
   three. Three `perl -pi` in-place edits (same class as `sed -i`) were also used for test and import edits during C2;
   from then on edits use the Edit tool only.
 
 - **Evidence:** above and below. Bulky output under `/Users/yuema137/mineworld-worktrees/_evidence/lm-daily-life/`.
-- **Spend:** design session US$0; implementation so far US$0.
+- **Spend:** design session US$0; implementation **US$0.4733** of luna (live check 12 calls + gate-s1 823 calls; 1 776 687
+  input and 98 318 output tokens at US$0.20 / US$1.20 per 1M), inside the US$1.00 envelope; one spend-ledger row.
