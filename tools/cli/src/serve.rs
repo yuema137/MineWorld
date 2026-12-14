@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, WorldTime};
+use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, SimDuration, WorldTime};
 use mineworld_decision::{ResolvedDecisions, SeatModel};
 use mineworld_persistence::{
     Creation, Durability, PersistError, PersistenceBackend, PersistentWorld, SqliteBackend,
@@ -116,6 +116,25 @@ fn drivers(
             Some((seat.clone(), driver, hosted::Tally::default()))
         })
         .collect()
+}
+
+/// A `--town` lattice too slow for a seat's model, refused before anything binds (`ARC-392`, INV-RP-6): the period
+/// is `--cadence` times the time scale the world starts at (the flag's, else the pack's; a save's journal may
+/// still choose another, and a live rescale changes it, where each initiative chance saturates at one).
+fn check_cadence(
+    driven: &[(EntityKey, Driver, hosted::Tally)],
+    cadence: NonZeroU32,
+    scale: Option<NonZeroU32>,
+) -> Result<(), String> {
+    let scale = scale.unwrap_or(NonZeroU32::MIN);
+    let period = SimDuration::from_seconds(i64::from(cadence.get()) * i64::from(scale.get()));
+    let models = driven.iter().filter_map(|(_, driver, _)| match driver {
+        Driver::Modelled { model, .. } => Some(&**model),
+        Driver::Reactive => None,
+    });
+    mineworld_decision::check_period(models, period).map_err(|refused| {
+        format!("[mineworld] --cadence {cadence} at time scale {scale}: {refused}")
+    })
 }
 
 /// The operator's decision flags checked against the rest of the command line (QDLa-1): they choose how
@@ -250,6 +269,7 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
         .collect();
     let rebuilt = schedules.clone();
     let driven = drivers(&roster, &agents, town, &resolved, &schedules);
+    check_cadence(&driven, cadence, time_scale.or(pack.hosting_time_scale()))?;
     let tallies: Vec<(EntityKey, hosted::Tally)> = driven
         .iter()
         .map(|(seat, _, tally)| (seat.clone(), Arc::clone(tally)))

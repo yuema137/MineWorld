@@ -2,13 +2,15 @@
 //! default the seeded paced rule (`ARC-27`, `ARC-84`).
 //!
 //! ```text
-//! for each consult instant t, in time order       seat k at genesis + k + m·PACE, and at
-//!                                                  genesis + k + n·RUN_STEP while its person walks
+//! for each consult (t, k), in time order          seat k at genesis + k + m·PACE, at
+//!   then roster order                              genesis + k + n·RUN_STEP while its person walks, and
+//!                                                  one world second after a fact addressed its Person
+//!                                                  (a reply consult, ARC-392)
 //!     advance the world to t                       whatever was due fires first
 //!     observe(world, seat, t)                      the pack's own perception
-//!     SeatModel::decide(seed, PACE, observation)   a pure function of its parameters, the seed and the
-//!       or ::step(…)                               observation; between lattice instants only the
-//!                                                  walk's next stride
+//!     SeatModel::decide(Consult { seed, elapsed,   a pure function of its parameters, the seed, the time
+//!       period: PACE, observation })               since its last deciding consult and the observation;
+//!       or ::step(…)                               between them only the walk's next stride
 //!     ActionIntent::allocate(request, id, t)       the server's step, with this run's allocator
 //!     dispatch(intent, t)                          journaled first when the world is saved
 //! ```
@@ -50,7 +52,9 @@ use crate::scheduled::{self, SeatSchedule};
 use crate::{described, saved_genesis};
 
 mod host;
+mod replies;
 use host::RunHost;
+use replies::{Position, Replies};
 
 /// How often each seat is consulted: every fifteen simulated minutes. Ten in S7 (step-08 HD-2); raised
 /// when the twelve-person town made one 300-day debug run take 77 s, under the rule that the pace
@@ -142,6 +146,9 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     // Each seat's scheduled acts, run before its model at lattice consults (`pr-scheduled-acts.md` §4.2).
     let mut schedules = scheduled::bands(&resolved);
     scheduled::check_pace(&resolved, &schedules, pace)?;
+    // A pace longer than a seat's model allows would saturate its initiative chances (ARC-392, INV-RP-6).
+    mineworld_decision::check_period(models.iter().flatten().map(|model| &**model), pace)
+        .map_err(|refused| format!("[mineworld] --pace {}: {refused}", pace.seconds()))?;
     let external = lockstep::externals(
         &pack,
         &resolved,
@@ -203,6 +210,7 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     }
     let seed = Seed::new(request.seed);
     let mut tally = Tally::new(&begun.began);
+    let mut restep_head = false;
     let mut hosting = match (&request.cognition, &request.save) {
         (Some(command), Some(save)) if !external.is_empty() => {
             let (hosting, hearing) = lockstep::open(
@@ -217,23 +225,45 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
             begun.hearing = Some(hearing);
             // A request of an external seat at the head: that seat's step may have stopped before its consult (a
             // model that failed past its retries), so its instant is stepped again; the cognition process answers an
-            // instant it already served `done` and changes nothing. No two seats share an instant (`ARC-341`).
-            if begun
+            // instant it already served `done` and changes nothing.
+            restep_head = begun
                 .head_actor
-                .is_some_and(|actor| external.iter().any(|&k| observers[k] == actor))
-            {
-                begun.start -= 1;
-            }
+                .is_some_and(|actor| external.iter().any(|&k| observers[k] == actor));
             Some(hosting)
         }
         _ => None,
     };
     let seat_count = i64::try_from(seats.len()).unwrap_or(i64::MAX);
-
-    let mut next_day = ((begun.start - genesis) / DAY + 1).max(1);
+    let start = start_position(&begun, &observers, restep_head);
+    // Reply consults for the seats this loop consults itself (ARC-392); a resume recomputes what is owed.
+    begun.replies = Replies::new(
+        (0..seats.len())
+            .map(|k| {
+                let lockstep = hosting.is_some() && external.contains(&k);
+                let model = models[k].as_ref().filter(|_| !lockstep)?;
+                Some((observers[k], Arc::clone(model)))
+            })
+            .collect(),
+    );
+    if let (Some(save), true) = (&request.save, begun.how.starts_with("resumed")) {
+        let facts = facts_since(save, Replies::look_back_from(start, pace))?;
+        begun.replies.resumed(facts, start, genesis, pace);
+    }
+    let mut next_day = ((start.0 - genesis) / DAY + 1).max(1);
     // Rounds of the stride: every pace / stride-th round is the lattice (ARC-27 note, 2026-10-09).
     let per_pace = pace.seconds() / stride.seconds();
-    let first_round = ((begun.start - genesis - seat_count) / stride.seconds()).max(0);
+    let first_round = ((start.0 - genesis - seat_count) / stride.seconds()).max(0);
+    let looping = Looping {
+        seats: &seats,
+        observers: &observers,
+        models: &models,
+        genesis,
+        end,
+        days,
+        seed,
+        pace,
+        stride,
+    };
     'rounds: for round in first_round.. {
         let lattice = round % per_pace == 0;
         for (k, (seat, observer)) in seats.iter().zip(&observers).enumerate() {
@@ -243,6 +273,15 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
                 round,
                 stride.seconds(),
             );
+            // The reply consults ordered before this one go first, in time order, ties by roster (ARC-392).
+            looping.replies_before(
+                (at.min(end), k),
+                start,
+                &mut begun,
+                &mut tally,
+                &mut schedules,
+                &mut next_day,
+            )?;
             if at >= end {
                 break 'rounds;
             }
@@ -251,16 +290,17 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
             if models[k].is_none() && !hosted {
                 continue;
             }
-            // Between lattice instants only a walker is consulted. A Walking is created only by a
-            // request, so a seat not walking now is not walking at `at`, and its clock need not move.
+            // A reply consult owed at this very consult is this consult (ARC-392).
+            let reply = !hosted && begun.replies.take((at, k));
+            // Between lattice instants only a walker is consulted, or a seat owed a reply. A Walking is created
+            // only by a request, so a seat not walking now is not walking at `at`, and its clock need not move.
             // An external seat in lockstep is stepped at every stride instant (Q-MA3b-1).
-            if at < begun.start || (!lattice && !hosted && !walking(&begun.driven, persons[k])) {
+            if (at, k) < start
+                || (!lattice && !reply && !hosted && !walking(&begun.driven, persons[k]))
+            {
                 continue;
             }
-            while next_day <= days && genesis + next_day * DAY <= at {
-                tally.day(next_day, begun.driven.revision());
-                next_day += 1;
-            }
+            looping.days_to(at, &begun, &tally, &mut next_day);
             let fired = begun.advance_to(WorldTime::from_seconds(at))?;
             tally.facts(&fired);
             if let (true, Some(hosting)) = (hosted, &mut hosting) {
@@ -281,20 +321,37 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
             let Some(model) = &models[k] else {
                 continue;
             };
-            // A reaction during the advance may have ended the walk.
-            if !lattice && !walking(&begun.driven, persons[k]) {
-                continue;
-            }
+            let kind = match (lattice, reply) {
+                (true, _) => Kind::Lattice,
+                (false, true) => Kind::Reply,
+                // A reaction during the advance may have ended the walk.
+                (false, false) if !walking(&begun.driven, persons[k]) => continue,
+                (false, false) => Kind::Stride,
+            };
+            // An external seat's fallback is told one pace: the cognition process, not this loop, tracks it.
+            let elapsed = if hosted {
+                pace
+            } else {
+                begun.replies.elapsed(k, at, pace)
+            };
             let consult = Consult {
                 seat,
+                k,
                 observer: *observer,
                 at,
-                lattice,
+                kind,
+                elapsed,
                 bucket: (at - genesis) / (BUCKET_DAYS * DAY),
                 stride,
             };
-            let schedule = schedules[k].as_mut();
-            consult.run(&**model, schedule, seed, pace, &mut begun, &mut tally)?;
+            consult.run(
+                &**model,
+                schedules[k].as_mut(),
+                seed,
+                pace,
+                &mut begun,
+                &mut tally,
+            )?;
         }
     }
     let fired = begun.advance_to(WorldTime::from_seconds(end))?;
@@ -323,14 +380,29 @@ const fn instant(genesis: i64, k: i64, round: i64, stride: i64) -> i64 {
     genesis + k + round * stride
 }
 
+/// Which consult this is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// On the lattice: the scheduled acts, else `decide`, and the next stride when `decide` answers nothing
+    /// for a walker (step-11 N-D13). A reply consult owed at the same instant is this one.
+    Lattice,
+    /// A reply consult one world second after a fact addressed the seat (`ARC-392`): `decide`, then the
+    /// stride, never the scheduled acts, which run on the lattice only (`pr-scheduled-acts.md` §4.2).
+    Reply,
+    /// Between lattice instants, for a walker: only the next stride (SD-N15, SD-N16).
+    Stride,
+}
+
 /// One consult of one seat at one instant: observe, ask the controller, dispatch what it asked.
 struct Consult<'a> {
     seat: &'a EntityKey,
+    /// The seat's roster index.
+    k: usize,
     observer: EntityId,
     at: i64,
-    /// On the lattice: `decide`, and the next stride when `decide` answers nothing for a walker
-    /// (step-11 N-D13). Between lattice instants: only the next stride (SD-N15, SD-N16).
-    lattice: bool,
+    kind: Kind,
+    /// The world time since the seat's last deciding consult (`Consult::elapsed`, `ARC-392`).
+    elapsed: SimDuration,
     bucket: i64,
     /// The run's stride cadence (`--stride`, `ARC-341`), told to the model as `Consult::stride`.
     stride: SimDuration,
@@ -351,24 +423,28 @@ impl Consult<'_> {
             begun.providers.iter().map(AsRef::as_ref).collect();
         let seen = observe(begun.driven.world(), self.observer, at, &borrowed);
         tally.consults += 1;
-        // The pace is the answer window: a line heard since the last lattice consult is this one's.
+        // `elapsed` is the answer window and the initiative exposure; the pace is the lattice period, the
+        // look-ahead of condition rungs (ARC-392).
         let asked = mineworld_decision::Consult {
             seed,
-            elapsed: pace,
+            elapsed: self.elapsed,
             period: pace,
             stride: self.stride,
             observation: &seen,
         };
+        if self.kind != Kind::Stride {
+            begun.replies.decided(self.k, self.at);
+        }
         // On the lattice a seat with scheduled acts runs its band first (§4.2); strides are the model's alone.
-        let decided = match (&schedule, self.lattice) {
-            (Some(schedule), lattice) => {
+        let decided = match (&schedule, self.kind) {
+            (Some(schedule), Kind::Lattice) => {
                 schedule
                     .band
-                    .consult(model, &asked, lattice, &schedule.submitted)
+                    .consult(model, &asked, true, &schedule.submitted)
                     .0
             }
-            (None, true) => model.decide(&asked).or_else(|| model.step(&asked)),
-            (None, false) => model.step(&asked),
+            (_, Kind::Lattice | Kind::Reply) => model.decide(&asked).or_else(|| model.step(&asked)),
+            (_, Kind::Stride) => model.step(&asked),
         };
         let Some(decided) = decided else {
             return Ok(());
@@ -387,6 +463,102 @@ impl Consult<'_> {
         }
         Ok(())
     }
+}
+
+/// What every consult of one invocation shares, for the consults the loop makes outside its rounds.
+struct Looping<'a> {
+    seats: &'a [EntityKey],
+    observers: &'a [EntityId],
+    models: &'a [Option<Arc<dyn SeatModel>>],
+    genesis: i64,
+    end: i64,
+    days: i64,
+    seed: Seed,
+    pace: SimDuration,
+    stride: SimDuration,
+}
+
+impl Looping<'_> {
+    /// Prints each day's line once the loop reaches its first instant.
+    fn days_to(&self, at: i64, begun: &Begun, tally: &Tally, next_day: &mut i64) {
+        while *next_day <= self.days && self.genesis + *next_day * DAY <= at {
+            tally.day(*next_day, begun.driven.revision());
+            *next_day += 1;
+        }
+    }
+
+    /// Runs every reply consult owed before `position`, in order. One owed before this invocation's `start`
+    /// was run by the invocation that recorded its fact; one at or after the end is the next invocation's.
+    fn replies_before(
+        &self,
+        position: Position,
+        start: Position,
+        begun: &mut Begun,
+        tally: &mut Tally,
+        schedules: &mut [Option<SeatSchedule>],
+        next_day: &mut i64,
+    ) -> Result<(), String> {
+        while let Some((at, k)) = begun.replies.next_before(position) {
+            if (at, k) < start || at >= self.end {
+                continue;
+            }
+            let Some(model) = &self.models[k] else {
+                continue;
+            };
+            self.days_to(at, begun, tally, next_day);
+            let fired = begun.advance_to(WorldTime::from_seconds(at))?;
+            tally.facts(&fired);
+            let consult = Consult {
+                seat: &self.seats[k],
+                k,
+                observer: self.observers[k],
+                at,
+                kind: Kind::Reply,
+                elapsed: begun.replies.elapsed(k, at, self.pace),
+                bucket: (at - self.genesis) / (BUCKET_DAYS * DAY),
+                stride: self.stride,
+            };
+            consult.run(
+                &**model,
+                schedules[k].as_mut(),
+                self.seed,
+                self.pace,
+                begun,
+                tally,
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// Where this invocation's first consult falls (step-08 HD-7, `ARC-392`). A request at the save's head was its
+/// seat's consult, so the consults after it at that instant, in roster order, are still to come — or, for an
+/// external seat whose step may have stopped before its consult, that seat's own step again (`ARC-383`).
+/// Anything else at the head leaves its whole instant to be consulted.
+fn start_position(begun: &Begun, observers: &[EntityId], restep_head: bool) -> Position {
+    let head_seat = begun
+        .head_actor
+        .and_then(|actor| observers.iter().position(|observer| *observer == actor));
+    match head_seat {
+        // `begun.start` is the instant after the head's when the head was a request.
+        Some(k) => (begun.start - 1, if restep_head { k } else { k + 1 }),
+        None => (begun.start, 0),
+    }
+}
+
+/// A save's facts recorded at or after `from`, in log order: what a resume recomputes its reply consults from.
+fn facts_since(save: &Path, from: i64) -> Result<Vec<EventEnvelope>, String> {
+    let backend = SqliteBackend::open(save, Durability::ProcessCrash).map_err(stopped)?;
+    let mut kept = Vec::new();
+    // Streamed, one sealed block at a time (`ARC-89`); only the tail is kept.
+    for fact in backend.facts_after(None).map_err(stopped)? {
+        let fact: EventEnvelope =
+            format::decode(&fact.map_err(stopped)?.bytes, "fact").map_err(stopped)?;
+        if fact.at().seconds() >= from {
+            kept.push(fact);
+        }
+    }
+    Ok(kept)
 }
 
 /// The seat's entity as a person, if it is one: only a person can walk.
@@ -418,6 +590,8 @@ struct Begun {
     head_actor: Option<EntityId>,
     /// What each external seat perceived, when the cognition process hosts them (`run --cognition`).
     pub(crate) hearing: Option<Hearing>,
+    /// The reply consults the recorded facts owe (`ARC-392`): told every fact as it is recorded.
+    replies: Replies,
 }
 
 impl Begun {
@@ -427,6 +601,7 @@ impl Begun {
         if let Some(hearing) = &mut self.hearing {
             hearing.record(&fired);
         }
+        self.replies.hear(&fired);
         Ok(fired)
     }
 
@@ -439,6 +614,9 @@ impl Begun {
         let dispatched = self.driven.dispatch(intent, at)?;
         if let (Some(hearing), Some(dispatched)) = (&mut self.hearing, &dispatched) {
             hearing.record(dispatched.events());
+        }
+        if let Some(dispatched) = &dispatched {
+            self.replies.hear(dispatched.events());
         }
         Ok(dispatched)
     }
@@ -474,6 +652,7 @@ impl Begun {
                 how: "in memory".to_owned(),
                 head_actor: None,
                 hearing: None,
+                replies: Replies::new(Vec::new()),
             });
         };
         let file = SqliteBackend::file(save).display().to_string();
@@ -504,6 +683,7 @@ impl Begun {
                 how: format!("created {file}"),
                 head_actor: None,
                 hearing: None,
+                replies: Replies::new(Vec::new()),
             });
         }
 
@@ -538,6 +718,7 @@ impl Begun {
                 resumed.replayed,
             ),
             hearing: None,
+            replies: Replies::new(Vec::new()),
         })
     }
 }
