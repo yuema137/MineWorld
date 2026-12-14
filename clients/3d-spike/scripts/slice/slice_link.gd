@@ -226,13 +226,21 @@ func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
 		"observer %s, world %s" % [observer, world.get("instance", "?")])
 
 
-## Whether the link is seated and has drawn its first view: the world has named the
-## place the body is in, the body stands where the first observation put it, and an
-## observation is at hand. Probes wait on this before they act, through this one
-## predicate rather than each re-reading the link's fields.
-func has_first_view() -> bool:
-	return client != null and client.is_seated() and client.latest != null \
-		and here != "" and not _reconcile
+## Whether the link knows where the seat is (3D-UP C2): seated, the world has named the
+## place the body is in, and an observation of it is at hand. The player's loading layer
+## waits on this: in a place this client cannot draw it ends on the worded state
+## (`link.in_place_undrawn`) with input and Quit working, and the body is placed by the
+## first observation of a drawn place, whenever that comes (`_reconcile` stays set).
+func is_known() -> bool:
+	return client != null and client.is_seated() and client.latest != null and here != ""
+
+
+## Whether the body is placed: known, and standing where the first observation of a drawn
+## place put it. Probes wait on this before they act, through this one predicate rather
+## than each re-reading the link's fields, so a scripted run in an undrawn place still
+## fails by name.
+func is_placed() -> bool:
+	return is_known() and not _reconcile
 
 
 ## THE ONE PLACE an entity is named for the player: every figure label, every

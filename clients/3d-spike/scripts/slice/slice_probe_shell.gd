@@ -48,10 +48,10 @@ func _shell_door_check() -> void:
 		print("FAIL: no --server= given")
 		return
 	var waited := 0.0
-	while waited < 20.0 and not link.has_first_view():
+	while waited < 20.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
-	if not link.has_first_view():
+	if not link.is_placed():
 		print("FAIL: no first view after 20 s (%s)" % _where(link))
 		return
 	await _hold(0.8)

@@ -5,6 +5,9 @@
 //! T-1  a save in which `visitor` stands in The Flats (`fixtures/visitor-in-flats/<world>`, its SOURCE.md),
 //!      for Market Town and Social Café: the 3D join check (`--slice-join-check`) as `visitor` is
 //!      placed where the world says, in The Flats drawn as a shell, never "(not drawn by this slice)"
+//! M-5  a copy of Market Town whose Flats disclose no place-shape, `visitor` starting there: the player's
+//!      launch (no probe) leaves its loading layer for the worded undrawn state within the limit, rather
+//!      than waiting for a placement that cannot come
 //! ```
 //!
 //! Every test starts Godot and a server, so each is `#[ignore]`d: `cargo test` reports it as ignored, never as
@@ -26,6 +29,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use godot2d::World;
+use godot2d::worlds::copy_dir;
 use support::{INVITE, SaveDir};
 
 const WORLDS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds");
@@ -110,6 +114,7 @@ fn slice(
 /// T-1 on one world's save fixture.
 async fn visitor_in_the_flats_is_drawn(world: &str) {
     let save = SaveDir::new(&format!("undrawn-t1-{world}"));
+    std::fs::create_dir_all(save.path()).expect("the save's directory");
     std::fs::copy(
         Path::new(FIXTURES).join(world).join("world.sqlite"),
         Path::new(save.path()).join("world.sqlite"),
@@ -162,4 +167,73 @@ async fn t1_market_town_visitor_in_the_flats_is_drawn_and_placed() {
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored"]
 async fn t1_social_cafe_visitor_in_the_flats_is_drawn_and_placed() {
     visitor_in_the_flats_is_drawn("social-cafe").await;
+}
+
+/// A copy of Market Town whose apartments' `body:` (its last section) is removed and whose `visitor` starts
+/// there: a place a seat stands in that discloses no shape. The edits are checked, never guessed.
+fn unshaped_market_town(into: &Path) -> String {
+    let pack = into.join("market-town");
+    copy_dir(&Path::new(WORLDS).join("market-town"), &pack);
+    let flats = pack.join("places/apartments.yaml");
+    let text = std::fs::read_to_string(&flats).expect("apartments.yaml");
+    let cut = text
+        .find("\nbody:")
+        .expect("apartments has a body: section");
+    assert!(
+        !text[cut + 1..]
+            .lines()
+            .skip(1)
+            .any(|l| l.chars().next().is_some_and(|c| c.is_ascii_lowercase())),
+        "apartments.yaml has a section after body:"
+    );
+    std::fs::write(&flats, &text[..=cut]).expect("apartments.yaml written");
+    let person = pack.join("people/visitor.yaml");
+    let p = std::fs::read_to_string(&person).expect("visitor.yaml");
+    let start = "  place: cafe\n  position:\n    x: 1610\n    y: 600\n";
+    assert_eq!(
+        p.matches(start).count(),
+        1,
+        "visitor's start is not the expected text"
+    );
+    std::fs::write(
+        &person,
+        p.replace(
+            start,
+            "  place: apartments\n  position:\n    x: 4000\n    y: 3000\n",
+        ),
+    )
+    .expect("visitor.yaml written");
+    pack.to_str().expect("a UTF-8 path").to_owned()
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored"]
+async fn m5_a_place_with_no_shape_ends_loading_on_the_worded_state() {
+    let dir = mineworld_test_support::scratch!(empty "undrawn-m5");
+    let pack = unshaped_market_town(&dir);
+    let server = World::start(&["server", &pack], None).await;
+    // the player's launch: no probe, so the loading layer waits as it does for a player
+    let lines = slice(server.address, "market-town", &[], |l| {
+        l.starts_with("[startup]") && l.contains("client scene")
+    });
+    let has = |want: &str| lines.iter().any(|l| l.contains(want));
+    assert!(
+        has("[link] in the The Flats (not drawn by this slice)"),
+        "the seat's undrawn place is not said:\n{}",
+        lines.join("\n")
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("[startup]") && l.contains("client scene")),
+        "the loading layer never finished on the worded state:\n{}",
+        lines.join("\n")
+    );
+    assert!(
+        !has("placed where the world says you are"),
+        "a place with no shape was placed:\n{}",
+        lines.join("\n")
+    );
+    drop(server);
+    drop(dir);
 }

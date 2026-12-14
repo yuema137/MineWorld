@@ -420,3 +420,45 @@ Discoveries and bounded deviations (commit 2):
   the join check under M-6 still prints `placed where the world says you are`, because a body placed at the
   scene origin is still placed. The run that catches M-6 is the shell-door probe started from the T-1 save:
   it needs the street bound to walk out. The evidence names that run, not T-1's lines.
+
+#### Commit 3: *known* and *placed* (C2), with M-5's variant
+
+- [x] **Implementation.**
+  - `slice_link.gd`: `has_first_view()` is split into two predicates. `is_known()` means seated, `here`
+    named, and an observation at hand. `is_placed()` means `is_known()` and `_reconcile` cleared.
+  - `slice_main.gd`: the player's loading layer waits on `is_known()`. In an undrawn place, the HUD keeps the
+    `link.in_place_undrawn` wording already said by `_on_observed`. `_reconcile` stays set, so the first
+    observation of a drawn place runs the existing placement.
+  - Every probe that waited on `has_first_view()` now waits on `is_placed()`. That covers the market, town
+    (2), world (6), geometry, join (2) and shell (2) waits.
+  - `clients/shared/LOADING.md` names the two predicates.
+  - `tools/cli/tests/client_3d_undrawn.rs` gains `m5_a_place_with_no_shape_ends_loading_on_the_worded_state`.
+    It copies Market Town with apartments' `body:` removed (its last section, checked) and `visitor` starting
+    there. It then makes the player's launch, with no probe flag, and reads until a `[startup] … client scene`
+    line or the 300 s limit.
+  - Bounded fix to commit 2's test: the T-1 test copied its fixture into a `SaveDir` path that did not exist
+    yet. Commit 2's T-1 evidence came from the driver runs, not this test, so that evidence stands; the test
+    now creates the directory first.
+- [x] **Deterministic validation.**
+  - `ci_gdparse` PASS.
+  - `cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored --test-threads=1`: **3 passed**, 42.5 s
+    (`c3-rust-2.log`).
+    - M-5: `in the The Flats (not drawn by this slice)`, then `[startup] 15106 ms: client scene visible`.
+    - T-1 Market Town: placed `{2200, 350}`, drawn `shell`.
+    - T-1 Social Café: placed `{1850, 350}`, drawn `shell`.
+- [x] **Mutant M-5** (the loading layer waits on `is_placed()`), restored (`cmp`): **caught**. The client
+  prints `in the The Flats (not drawn by this slice)` and then never leaves its loading layer. The test fails
+  "the 3D launch did not finish in 300s" (`c3-m5.log`, 302.8 s).
+- [x] **LLM logic review.**
+  - Only the player path changed which predicate it waits on, and scripted runs never wait there (`_scripted()`).
+  - Within the predicates, the only change is the split: `is_placed()` is exactly the old `has_first_view()`.
+  - Inside an undrawn place, `_physics_process` reports nothing (`not layout.is_drawn(here)`), so the released
+    input moves a body the server never hears of. That is the existing offline behaviour, and the HUD says
+    where the seat is.
+
+Discoveries (commit 3):
+
+- **D-UP-6, scripted runs print `client scene visible` before the join.** A scripted run never waits on the
+  link, so `[startup] … client scene visible` is not evidence of a join in a scripted run. T-1's discriminating
+  lines are therefore `placed where the world says you are` and the absence of `(not drawn by this slice)`.
+  Only M-5's player launch uses the startup line as its verdict.
