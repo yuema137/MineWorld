@@ -361,3 +361,62 @@ Discoveries and bounded deviations (commit 1):
   unit-wide slab behind the door, and hiding that hollows the building in aerial views. An authored hall with
   its door made enterable is 3D-UP-2's work (Q-UP-2). This is a visual limitation for the operator's review
   under `no-interpenetration`.
+
+#### Commit 2: R-2, with T-1's fixtures and T-1
+
+- [x] **Implementation.**
+  - `slice_layout.gd`: `learn` passes whether the place disclosed a `place-shape`. `_bind_anchor` calls
+    `_bind_unanchored(place)` when no entry is a candidate, there is no tie, and the place has a shape. A
+    place without a shape stays unbound, which is C2's worded state.
+  - `_bind_unanchored` takes the depiction's one STREET entry with a declared frame (`_street_entry("")`
+    with an `origin`). The first passage whose `to_tags` make that entry the candidate binds the street at
+    the frame. The place is then bound from the street side:
+    - behind the drawn door its doorway lands on (R-1, `_bind_behind_door`, with `here` from the place's
+      own frame);
+    - glued at `origin(street) + there − here` with no drawn door there;
+    - not at all, as a miss, on a door another entry claims.
+  - N2's fallback anchors the place at the scene origin as a SHELL.
+  - Fixtures: `tools/cli/tests/fixtures/visitor-in-flats/{market-town,social-cafe}/world.sqlite`, with
+    `SOURCE.md` giving the command, seed, base and hashes.
+  - Test: `tools/cli/tests/client_3d_undrawn.rs`. Its two ignored T-1 tests run the join check on a copy of
+    each save.
+- [x] **Deterministic validation.** `ci_gdparse` PASS. T-1 was run with the join check (`--slice-join-check
+  --join-wait=60`, seat `visitor`) on a fresh copy of each save, through the local driver:
+  - **Market Town: PASS** (`t1-r2-market-town`, 20 s): `in the The Flats` (no "not drawn"), `placed where the
+    world says you are` `{2200, 350}`, and `JOIN-CHECK {"drawn":"shell",…}`.
+  - **Social Café: PASS** (`t1-r2-social-cafe`, 30 s): the same rows, placed at `{1850, 350}`.
+  - **T-2/T-3 from the save: PASS** (`c2-door`, 91 s). `--slice-shell-door` on the Market Town save starts in
+    The Flats as bound by R-2, walks out onto the street, and then in and out of all three doors. In The
+    Flats the doorway is 0.000 m from the plan's point and the shell's nearest piece is 0.150 m behind the
+    façade, the same as the R-1 binding.
+- [x] **Mutants**, each restored afterwards (`cmp`):
+  - **M-2** (R-2 reverted, the commit-1 layout) on T-1 Market Town: **caught**. The client prints `in the The
+    Flats (not drawn by this slice)` and fails "not seated after 60 s (seated, but no place disclosed)"
+    (`c2-m2`). This is also the defect as it stands on `main`.
+  - **M-6** (scene-origin fallback taken although a street passage exists) on the probe from the save:
+    **caught**. It fails "could not step out onto the street (1 (shell))", because no street is bound
+    (`c2-m6`).
+- [x] **LLM logic review.**
+  - R-2 runs only when no entry is a candidate (`why` is empty, so not a tie) and the place has a shape.
+  - A claimed door is a miss that leaves the street unbound, so the next observation retries cleanly.
+  - `_street_entry("")` refuses two STREET entries.
+  - The street entry's `origin` is the depiction's declared frame (`SliceBoxDepiction.register`: the STREET
+    entry carries `frame_origin()`). `to_scene(street, there)` is therefore `origin + _flat(there)`, which
+    is used before the street is bound.
+  - No place key, tag or world is named.
+
+Discoveries and bounded deviations (commit 2):
+
+- **D-UP-4, R-2 binds through the drawn door, not by plain gluing.**
+  - Previous assumption: §3.1 R-2 says the place "is then glued as a SHELL at `origin(street) + there − here`".
+  - Audit evidence: glued frames overlap by the two doorway insets (`ARC-45`, `SliceShells.keep`). In Market
+    Town that puts The Flats' south wall 0.8 m in front of the façade. T-3 (no shell piece in front of the
+    façade) would then fail for every seat that starts there. It would also disagree with R-1's placement of
+    the same place (D-UP-1's door geometry).
+  - Decision: from the street side, the doorway is bound by doorway coincidence, which I-3 lists as a
+    declared binding. It lands behind a drawn door when there is one (R-1's formula) and is glued as written
+    when there is none. The result is the same as R-1, and T-3's rows are identical (`c2-door`).
+- **D-UP-5, what catches M-6.** §5 says T-1's "placed where the world says" and T-3 catch M-6. In the event,
+  the join check under M-6 still prints `placed where the world says you are`, because a body placed at the
+  scene origin is still placed. The run that catches M-6 is the shell-door probe started from the T-1 save:
+  it needs the street bound to walk out. The evidence names that run, not T-1's lines.

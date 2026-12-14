@@ -113,7 +113,7 @@ func learn(obs: MineWorldObservation) -> void:
 	tags[place] = (t as Array).duplicate() if typeof(t) == TYPE_ARRAY else []
 	passages[place] = _passages_of(obs, place)
 	if anchor == "":
-		_bind_anchor(place)
+		_bind_anchor(place, typeof(obs.component_value(place, "place-shape")) == TYPE_DICTIONARY)
 	if anchor != "" and origins.has(place):
 		_bind_doorways(place)
 
@@ -286,8 +286,9 @@ func _candidate(place_tags: Array, why: Array = []) -> int:
 ## The first place with a candidate that can anchor binds the scene (rule 2), and
 ## the place its door opens onto is the street (rule 3). A depiction with no
 ## entries (a world drawn plainly from disclosure) anchors the first place at the
-## scene's origin, drawn as a SHELL.
-func _bind_anchor(place: String) -> void:
+## scene's origin, drawn as a SHELL. A first place no entry is a candidate for binds by
+## R-2 (`_bind_unanchored`) when it disclosed its shape (`shaped`).
+func _bind_anchor(place: String, shaped := false) -> void:
 	if depiction != null and _entries().is_empty():
 		anchor = place
 		_bind(place, SHELL, "", -1, Vector3.ZERO)
@@ -297,6 +298,8 @@ func _bind_anchor(place: String) -> void:
 	if c < 0:
 		if not why.is_empty():
 			misses[place] = {"at": Vector3.ZERO, "nearest": "", "distance": INF, "why": why[0]}
+		elif shaped:
+			_bind_unanchored(place)
 		return
 	var e: Dictionary = _entries()[c]
 	if e["origin"] != null:
@@ -423,6 +426,43 @@ func _nearest_door(at: Vector3) -> Array:
 			best_d = dd
 			best = i
 	return [best, best_d]
+
+
+## R-2 (3D-UP): the first place the observer stands in is one no entry is a candidate for, and it disclosed
+## its shape. The depiction's one STREET entry with a declared frame (`PRESENTATION.md` §7 "Frame and
+## units") binds the street at that frame, through the first passage whose door sign (`to_tags`, `ARC-82`)
+## makes that entry the candidate. The place is then bound from the street side exactly as rule 4 binds it
+## walking in: behind the drawn door its doorway lands on (R-1), or, with no drawn door there, glued at
+## origin(street) + there - here as a SHELL. A doorway on a door another entry claims is a miss, and nothing
+## is bound. With no framed street, or no passage to it (N2), the place anchors at the scene's origin as a
+## SHELL, as in a plain depiction. Nothing is guessed (I-3).
+func _bind_unanchored(place: String) -> void:
+	var s := _street_entry("")
+	var e: Dictionary = _entries()[s] if s >= 0 else {"origin": null}
+	var ways: Array = passages[place] if e["origin"] != null else []
+	for p in ways:
+		if _candidate(p["to_tags"]) != s:
+			continue
+		var origin: Vector3 = e["origin"]
+		var at := origin + _flat(p["there"])
+		var nearest := _nearest_door(at)
+		var best: int = nearest[0]
+		var by_door := best >= 0 and float(nearest[1]) <= DOOR_MATCH
+		for other in _entries() if by_door else []:
+			if other["door"] == best and other["drawn_as"] != STREET:
+				misses[place] = {"at": at, "nearest": _doors()[best][2], "distance": nearest[1],
+					"why": "that door depicts a place tagged %s" % ",".join(other["tags"])}
+				return
+		street = p["to"]
+		_bind(street, STREET, e["volume"], -1, origin)
+		anchor = place
+		if by_door:
+			_bind_behind_door(place, best, p["here"])
+		else:
+			_bind(place, SHELL, "", -1, origin + _flat(p["there"]) - _flat(p["here"]))
+		return
+	anchor = place
+	_bind(place, SHELL, "", -1, Vector3.ZERO)
 
 
 ## Bind `place` behind drawn door `at`, its doorway `there` (in its own frame) on the door's in-point: an
