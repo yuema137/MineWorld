@@ -37,3 +37,10 @@ When the agent lane hands back: merge it, ledger. When RP-b1 merges: rebase/merg
   `may_sleep` after the place (6), and in `offer.rs` after the place; `systems/sleep/tests/without_conversation.rs`
   `the_place_is_refused_before_the_floor` is the order test.
 
+
+## Update 2026-12-14
+
+- c1–c6 committed; RP-b1 and main `f1b9fb7a0` merged in. All lanes merged; lane worktrees removed.
+- Branch pushed and PR opened (see the PR for the head). `target/` kept in this worktree for the primary's mutant.
+- Open: `shop_hours` N1-I7 (ledger §12.1, "Open item"), for the coordinator; main's pre-existing failures listed there.
+- Next: red team, the primary's mutant, merge by the primary; then the after-merge updates of §11.
