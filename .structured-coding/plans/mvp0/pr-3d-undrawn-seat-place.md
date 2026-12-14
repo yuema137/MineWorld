@@ -569,3 +569,25 @@ Discoveries (commit 4):
   the street's frame (`entered: street, from 5` in the table). It is drawn, so T-4 passes. Whether the hall
   should then rebind to its kit room is a question for the station lane. It predates this PR and is not in
   3D-UP's scope.
+
+#### Final head: regressions and readiness
+
+These runs are on the commit-4 head `c54e02dcc`, through `with-slot.sh`:
+
+| Run | Result |
+| --- | --- |
+| `--slice-shell-door`, Market Town, seat `visitor` (`fin-shell`, 94 s) | **PASS** |
+| `--slice-link`, Social Café, seat `visitor` (`fin-link`, 46 s) | **PASS** |
+| `--slice-layout`, Market Town, seat `visitor` (`fin-layout`, 35 s) | **FAIL**, on `L-4` only |
+
+`L-4` is the same failure on base `a11ce4e4e` in the base worktree `impl-3d-shell-base`, with the same
+binary and world (`base-layout`, 37 s): `L-4 FAIL in the café: 6 figures drawn, 3 not the world's` and the
+same on the street. So it was already failing before this PR and is not caused by it. The figures it names
+are `Measure_<id>` nodes. That failure is outside this PR's scope and is recorded for the 3D lane. L-1 (every
+street doorway on a distinct drawn door) passes with the closed doors now bound as shells.
+
+**Lifecycle: READY FOR OPERATOR REVIEW.** The PR is #854, branch `impl/3d-undrawn-shell`. The merge gate is
+operator-defined for 2026-12-13: local relevant tests, the red team, and the primary's mutant. GitHub CI does not
+gate it. The implementation context is CLOSED / AWAITING OPERATOR ACTION.
+
+The parent step and overall documents are synchronized by the planning session after merge.
