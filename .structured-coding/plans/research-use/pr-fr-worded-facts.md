@@ -1116,3 +1116,24 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   scenario (`no_meal` = 0 for Erin and Ivan) runs with the real binary: §15.7.
 - [x] **Review.** No offer wording reveals what the observer may not see: each reads only the offer's own payload and
   target, and the kind's name comes from the catalogue the observer was shown.
+
+### 15.7 Gate 1 — pre-registration (written before the run)
+
+- **Claim (Gate-1 owned):** with a real model on the real lockstep path, the fine path reaches the fined person in
+  words with its rule (G-1), the terms reach exactly the bound employees (G-2), no prompt shows a generic fallback
+  render or an entity id (G-3), and every `buy` an LM seat attempts names its item (G-4).
+- **Executable:** release binary built from `3db38f718` (C6); this ledger commit changes no executable content.
+- **Command:** `evidence/fact-rendering/gate/run.sh <label>` — `mineworld run <mt-jobs-resp-fr1> --headless --seed
+  201 --days 1 --stride 30 --pace 900 --decisions t3-resp-on-lm6.yaml --cognition -- … --lockstep --config
+  luna-gate.toml`: the baseline's world (plus `notices` and `announce_topic`, the treatment), seed, decisions, seats and
+  cadence; one world day (enactment 09:30 and fine 11:32 are both on Day 1); luna, reasoning off.
+- **Budget:** projected US$0.45–0.55 (half the baseline's US$0.97); hard stop by `tokens_per_wall_day = 3 600 000`
+  (≈ US$0.86 at the baseline's token mix); at most two sessions, total ≤ US$1.00; logged in the US$100 ledger.
+- **PASS evidence:** G-1 Bob's first consult after the fine (if he is fined) contains the deduction line with the
+  amount and `(Fines for lateness)`; G-2 every LM seat bound by the provision and subscribed has, in a later consult,
+  the notice text (memory), no unbound LM seat does, and no prompt contains `Provision … in force`; G-3 no prompt
+  contains a generic `<kind> at somewhere` line for an FR-1 kind and no entity id; G-4 every `buy` attempt's offer
+  line names an item. **INCONCLUSIVE** if Bob is not fined (the lateness is endogenous): then A-1's golden owns G-1.
+- **Measured, not pass/fail:** M-a rule mentions in LM `say` utterances (baseline 0 of 2 022, both days), M-b by the
+  fined person (baseline 0 of 504), M-c `buy` attempts by kind; `mentions.sh` is committed before the run.
+- **Evidence destination:** `/Users/yuema137/mineworld-worktrees/_evidence/fact-rendering/gate/<label>/`.
