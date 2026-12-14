@@ -274,6 +274,16 @@ check of C2's Rust side. The design's checklists are kept per concern below.
   before the covered interval is unknown, not lm"). **M9** (row after dispatch): not run. A crash-injection hook
   would be test-only code in `run`; the write-before-dispatch order is reviewed (`Consult::run`), and its failure
   consequence (a row whose request never reached the save) is what the C1 test forges and reconciliation drops.
+- **Exact-head validation** (code head `ba3b95a1a`; the next commit is this ledger only): `cargo fmt --check`,
+  `cargo clippy -p mineworld-cli --all-targets -D warnings` clean; `--bin mineworld lockstep` 7 passed;
+  `--test lockstep_run --include-ignored` 12 passed, 1 failed (the pre-existing broken-child test below), including
+  the new reconcile test, the handback test and the two lockstep determinism tests; `--test reply_consults` 1
+  passed; `--test run_restart --include-ignored` 3 passed (byte-for-byte restart); real-binary pytest
+  (`test_lockstep_run.py`, `test_lockstep_seat.py`, `test_lockstep_frames.py`) 38 passed, 1 failed:
+  `test_record_then_replay_gives_the_same_history_and_the_save_replays_alone` ("Alice acted on at least one
+  consult"), which fails identically on `origin/main @ f68fe44c6` (probe worktree, its own build). `test_drivers.py`
+  17 checks passed. `origin/main` has since moved to `ed429d7a5` (#848), touching none of these files; `git
+  merge-tree` merges clean.
 - **Pre-existing failure, not MC-0.** `a_broken_child_stops_the_run_by_name_and_the_save_resumes` fails on
   `origin/main @ f68fe44c6` unchanged (a detached probe worktree built from main: "2880 steps, 0 submits": the
   stub's `five` mode never finds a `talk` offer since #852/#850), and identically here.
