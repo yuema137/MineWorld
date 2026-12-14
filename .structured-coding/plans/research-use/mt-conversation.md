@@ -1,7 +1,11 @@
 # Motivation stage MT-2c: conversation emerges from motivation (stage plan)
 
-**Lifecycle:** `DRAFT` r1 (2026-12-13). This is a stage plan inside [`motivation.md`](motivation.md) (AGREED DIRECTION
-r2). It authorizes no code. Each of its PRs (§9) needs its own PR design and `DESIGN FROZEN` approval.
+**Lifecycle:** `AGREED DIRECTION (operator 2026-12-13)`, r2. The operator answered Q-MC-1 … Q-MC-9 as recommended
+("全部照建议，审过即定稿", relayed by the coordinator; §12). The red team passed r1 (head `650106c9d`) PASS-WITH-NITS
+(`/Users/yuema137/mineworld-worktrees/_reviews/853-20261213.md`); C1–C3, N1–N5, the authored-magnitude labels and the
+three added mutants are folded in (r2; §13). This is a stage plan inside [`motivation.md`](motivation.md) (AGREED
+DIRECTION r2). It authorizes no code. Each of its PRs (§9) needs its own PR design and `DESIGN FROZEN` approval.
+MC-0 may start at once (Q-MC-9).
 **Audit base:** `origin/main @ 2048b47de` (#849 merged). Worktree `/Users/yuema137/mineworld-worktrees/design-motivation`,
 branch `docs/plan-mt-conversation`.
 **Operator direction (2026-12-13, relayed by the coordinator), verbatim:**
@@ -78,7 +82,8 @@ Hence the order in §9: the content source and the prompt change first, then the
 | Sacks, Schegloff & Jefferson 1974, *Language* 50(4):696 ("A simplest systematics for the organization of turn-taking for conversation") *(known text)* | Turns are allocated locally: the current speaker may select the next, else anyone may self-select, else the current speaker may continue. A turn is not owed by rule; it is taken | no Controller is told to reply; a line addressed to me makes a reply *relevant*, not required |
 | Schegloff 1968, *Am Anthropol* 70(6):1075; Schegloff & Sacks 1973, *Semiotica* 8:289 *(known text)* | Adjacency pairs and **conditional relevance**: after a first pair part, the absence of a second is **noticeable and accountable**. Closings are negotiated (pre-closings, leave-taking) | the world records an unanswered line as a fact the speaker perceives (§4.1); a farewell and a walk-out are distinct closings |
 | Goffman 1955, *Psychiatry* 18(3):213 ("On face-work"); 1963, *Behavior in Public Places*; 1967, *Interaction Ritual* *(known text)* | Face; avoidance and presentational rituals; civil inattention; open versus closed persons (accessibility) | approachability: a Person engaged in an activity or a conversation is less accessible (§5.2); leaving without leave-taking is a breach others perceive |
-| Brown & Levinson 1987, *Politeness* *(known text)* | The weight of a face-threatening act is `W = D(distance) + P(power) + R(imposition)`. Ignoring and walking off are face threats whose cost grows with closeness | the **face** consideration of not answering, weighted by familiarity and regard (§5.1) |
+| Brown & Levinson 1987, *Politeness* *(known text)* | The weight of a face-threatening act is `W = D(distance) + P(power) + R(imposition)`: **more** redressive care with greater distance, so with strangers | the **form** of an act (how polite a line or a leave-taking is), which `drive` does not model. It is **not** used for whether to answer (red team C3) |
+| Clark & Mills 1979, *JPSP* 37(1):12; Clark, Mills & Powell 1986, *JPSP* 51(2):333 (communal and exchange relationships) *(known text)* | In communal relationships people attend and respond to the other's needs and bids, and the obligation strengthens with closeness; with strangers (exchange norms) it is weak | the **responsiveness** consideration: answering a closer or better-liked person is more likely (§5.1) |
 | Knapp, Hart, Friedrich & Shulman 1973, *Speech Monogr* 40(3):182 ("The rhetoric of goodbye"); Albert & Kessler 1978, *J Theory Soc Behav* 8(3):233 *(known text)* | Leave-taking signals summarise, express supportiveness and signal continuity | `end-conversation` (CC-a farewell) as the face-preserving way out; walking off as the costly one |
 | Mastroianni, Gilbert, Cooney & Wilson 2021, *PNAS* 118(10):e2011809118 ("Do conversations end when people want them to?") *(known text)* | Conversations almost never end when both want them to; partners' wishes are poorly coordinated and poorly perceived | conversation length emerges from **two** independent social balances, with mismatch, not from one rule |
 | Hill 1987, *JPSP* 52(5):1008 (affiliation motivation: positive stimulation, attention, emotional support, social comparison); Gottman & Driver 2005, *J Couple Fam Psychother* 4(2-3):63 ("bids for connection": turning toward, away, against) *(known text)* | Answering is turning toward a bid; ignoring is turning away | reply = an act that serves `company`; ignoring = choosing another act |
@@ -107,14 +112,19 @@ CiF), and norms perceived as events (Versu). One DEP record states this.
 ### 4.1 `conversation`: the unanswered line and the walk-out are facts
 
 - **Unanswered.** A conversation that ends by `silence` whose **last line was addressed to a member who did not
-  speak after it** carries `unanswered: { speaker, addressee, line: EventId }` in its `conversation-ended` fact.
+  speak after it**, and **who perceived that line** (the addressee was in the line's audience, as `conversation`'s
+  emission recorded it, and awake, as `sleep`'s disclosed state at the line's instant says; red team C2b), carries
+  `unanswered: { speaker, addressee, line: EventId }` in its `conversation-ended` fact. An addressee who was
+  asleep, out of earshot or already gone did not ignore anyone, and no `unanswered` is stated.
   `conversation` already knows the last line and its addressee (`ConversationState`), so this adds a field, not a
   Process. This is Schegloff's noticeable absence made a fact, through the owner's existing silence gap. The fact's
   Wording (FR-1) gives the speaker, in plain words, "Bob did not answer you." No new consult kind is needed: it is a
   perceived fact under E-4 item 1.
-- **Walked away.** When a member of an open conversation leaves the place (a `movement` fact) or starts another
-  conversation with someone else while their partner's line to them is unanswered, the conversation ends at once
-  with `how: departed { by }`. Talk needs co-presence; this is a world rule about the conversation, not about the
+- **Walked away.** When a member of an open conversation **leaves co-presence** (a place change heard from
+  `presence`'s published facts), the conversation ends at once with `how: departed { by }`. Starting another
+  conversation in the same place does **not** count: conversations are pairwise today (G-MC-4), so in a three-person
+  scene answering C after B spoke would otherwise be a false walk-out (red team C2a). That pairwise case ends by
+  `conversation`'s ordinary silence rule. Talk needs co-presence; this is a world rule about the conversation, not about the
   Person. Its Wording: "Ann walked away while you were talking."
 - **Not a fact:** "I chose not to answer." A choice to do something else is not an event. Only its consequence in
   the world is (the silence closing, the departure).
@@ -127,9 +137,13 @@ New Interaction List parameters, same shape as `declined_regard`:
 
 | Parameter | Default | Meaning | Source |
 | --- | --- | --- | --- |
-| `unanswered_regard` | −10 | the speaker's regard for the addressee who left the line unanswered | **authored, informed by** Williams et al. 2000 (brief ignoring lowers belonging and liking); a third of `declined_regard`'s −30 because an unanswered line is ambiguous (a declined invitation is explicit) |
-| `departed_regard` | −15 | the regard of the person left for the one who walked away | **authored, informed by** Goffman 1967 and Knapp et al. 1973 (leaving without leave-taking is a face breach) |
+| `unanswered_regard` | −10 | the speaker's regard for the addressee who left the line unanswered | **authored default** (magnitude not from any source). Direction informed by Williams et al. 2000: brief ignoring lowers belonging and liking. Smaller in size than the also-authored `declined_regard` (−30) only because an unanswered line is ambiguous; that ordering is a modelling choice, not a derivation |
+| `departed_regard` | −15 | the regard of the person left for the one who walked away | **authored default**. Direction informed by Goffman 1967 and Knapp et al. 1973: leaving without leave-taking is a face breach |
 | `farewell_regard` | 0 | a farewell closing | CC-a: a farewell is the face-preserving close |
+
+**Sensitivity rule (red team).** Every research pre-registration whose outcome can depend on these entries, or on
+§4.3's, runs a **sensitivity arm with the entries set to 0**, or states with evidence why its outcome is invariant to
+them. The values stay world parameters; no study treats them as measured.
 
 Each entry can be removed (0), varied per actor or place (existing `actor:`, `place:` forms), and governed (`while:
 provision.<id>`). `relationships` already discloses regard and familiarity as levels to the holder, so the change is
@@ -146,8 +160,8 @@ social:
     - { fact: conversation-ended, when: { how: departed, left: me },  balance: +60 }
 ```
 
-`+100` and `+60` are **authored, informed by** Maner et al. 2007, which reports a direction but no magnitude. Both
-are removable entries.
+`+100` and `+60` are **authored defaults**. Their direction is informed by Maner et al. 2007, which reports no
+magnitude. Both are removable entries under §4.2's sensitivity rule.
 
 ## 5. `drive`'s conversation policy (data; the MT-2 choice rule extended)
 
@@ -166,8 +180,8 @@ choice:
   partner:                                   # per candidate partner: a band from the disclosed relation, data
     regard_bands:      [-300, 0, 300]        # relationships' disclosed regard → 4 bands
     familiarity_bands: [100, 400]
-  face:                                      # Brown & Levinson: not answering costs more with closer people
-    answer_bonus_bands: { familiarity: [0, 0, 1], regard: [-1, 0, 0, 1] }   # added to company's band for this reply only
+  responsiveness:                            # Clark & Mills 1979: communal norms; responding to bids strengthens with closeness
+    answer_bonus_bands: { familiarity: [0, 0, 1], regard: [-1, 0, 0, 1] }   # added to company's band for this reply only (authored sizes)
   accessible:                                # Goffman: an engaged person is less approachable
     engaged_in: [conversation, group-activity, eating, shift]   # own Process kinds disclosed about them
     approach_penalty_bands: 1
@@ -178,8 +192,11 @@ choice:
     stress: { stressed: 0 }                  # sign left 0 by default: the literature splits (Taylor 2000 vs withdrawal)
 ```
 
-- **Reply.** A line addressed to me is a **bid**. The candidate reply's band is `company`'s band, plus the face bonus
-  for this partner, plus the interest bonus if the line's topic interests me. It competes with every other motive's
+- **Reply.** A line addressed to me is a **bid**. The candidate reply's band is `company`'s band, plus the
+  responsiveness bonus for this partner (Clark & Mills 1979; Clark, Mills & Powell 1986: in communal relationships
+  people respond to each other's bids, and more so the closer they are; red team C3 re-grounded this away from
+  Brown & Levinson, whose distance term predicts more politeness toward strangers, which concerns form, not whether
+  to answer), plus the interest bonus if the line's topic interests me. It competes with every other motive's
   band by the MT-2 rule (`act_from`, `precedence`, `keep_margin_bands`). If something else wins, or nothing reaches
   its `act_from`, the Person does not answer. Nobody is told to answer, and no reply rate exists.
 - **Start.** `company` at or above its `act_from` picks a partner among those present: the highest partner band
@@ -213,11 +230,15 @@ A `drive` line is a **speech act with content**, chosen from candidates the Pers
 | hearsay | a line someone **else** said to the Person (who, what), from the disclosed conversation history | 2 | "Carol told me the bakery is closed." |
 | question | about something the partner disclosed that the Person perceives (their felt word, their activity) | 0–1 | "Are you working today?" |
 
-- **Never the hearer's own words.** A candidate whose source is a line by the current addressee is not a candidate.
-  This holds by construction, not by a filter on output: the hearsay source excludes the addressee.
+- **Novelty is Grice's quantity maxim (red team C1).** A candidate is novel for this hearer when it is **not a fact
+  the hearer is known to have perceived**: the speaker knows, from their own disclosed history and perception, what
+  the hearer said, what was said to the hearer, and what the hearer witnessed with them (Grice 1975, "Logic and
+  conversation", in Cole & Morgan, *Syntax and Semantics* 3: make your contribution as informative as required, and
+  no more). The hearer's own lines therefore fail novelty naturally, as does hearsay the hearer also heard, or a
+  felt word already told to them. **No special exclusion exists**; T-C4's echo check is a measure of the outcome,
+  not the mechanism. Questions are novel until asked of this partner.
 - **Choice of content** (data): the candidate with the highest `(depth allowed by familiarity band) × interest band ×
-  novelty`. Novelty means not yet told to this partner, read from the Person's own disclosed conversation history,
-  which contains their own past lines. Ties are broken by a time-free hash. Depth allowed: familiarity band 0 → depth
+  novelty`, with novelty as above, read from the Person's own disclosed conversation history and perceptions. Ties are broken by a time-free hash. Depth allowed: familiarity band 0 → depth
   0, band 1 → depth ≤ 1, band 2 → depth ≤ 2.
 - **Rendering.** Text comes from owners' Wordings (FR-1) and `felt` labels, with a small declared set of sentence
   frames per kind (data, per locale, ARC-129 route). The frames are interface (how a rule person without language
@@ -250,7 +271,7 @@ Every line of the system and user prompt is classified once more under §23.2. T
 | L-12 | "Conversations end; you need not reply to every line." | **removed**. The options line stays neutral: "When someone has just spoken to you, the acts listed are open to you." |
 | L-19 | "(480 for a night)" | **removed**; `sleep-terms` bounds as disclosed |
 | recall format | "Each recall is an object {…}", "quote the lines … that hold those facts, not the words they just said to you", "Lines where "I said" … never quote them in recalls" | **kept as interface, reworded as format**: "A recall cites a line under WHAT I REMEMBER that states the fact, by someone other than me." The validator already refuses own-line recalls (`own_line`). This is neutral among acts |
-| L-18 | "Choose only among the people and offers listed. Never invent people, events or numbers." | kept: interface (the world cannot accept an id it did not offer); the reviewer records it as such |
+| L-18 | "Choose only among the people and offers listed. Never invent people, events or numbers." | **reworded as format (red team N1)**: "People and offers are referred to by the names and numbers listed." The content-honesty half ("events or numbers") is not a prompt line: it is enforced, and reported, by B2's attribution validation (recalls checked against WHAT I REMEMBER; the digit rule as an E-1 declared content guard, Q-EM-12 pending), which is interface on the reply, not an instruction to the model |
 | — | memory section headings ("What X and I said to each other before") | kept: description of memory |
 
 - The **dialogue-memory rubric** (`../mvp0/pr-playable-dialogue-memory.md` §6, FROZEN) is amended in the same PR, as
@@ -293,9 +314,17 @@ Pass for removing the guard code (deleting it, not only switching it off): A ≤
 failure returns to the operator with the evidence. It never brings a guard back by default. **The ≤ 0.10 is
 measured: no mechanism in the run enforces it.**
 
-**Spend.** About 24 LM seat-days for arm A and 24 for arm C, at the diagnosis's uncapped estimate of about US$0.05–0.07
-per seat-day: **about US$3–4**, within the luna budget gates (#766). The per-seat cap stays as cost control and is
-reported.
+**Spend (N4).** Arms A, B and C each have 6 LM seats × 2 seeds × 2 days, so about 72 LM seat-days. At the
+diagnosis's uncapped estimate of about US$0.05–0.07 per seat-day, that is **about US$3.6–5.0**, within the luna
+budget gates (#766). The per-seat cap stays as cost control and is reported.
+
+**Measure definition (N4).** "Reset per conversation" in the loop-share window is option (a) of the #819 review's
+C1, and it changes a pre-registered measure. It is recorded as a **dated pre-registration amendment** on the
+experiments branch before arm A runs; arm A reports the share under both the original and the amended window.
+
+**Comparability (N3).** experiments-1's results were produced with `legacy` `rule` partners. Arms with `drive`
+partners are a model change: they are reported as such and are not pooled with or directly compared to
+experiments-1.
 
 ## 9. PR sequence (inside the motivation step)
 
@@ -309,24 +338,27 @@ reported.
 
 `motivated`'s conversation policy (A-4) moves with MT-3 (`utility`) over the same bands. **CC-c** (legacy echo
 nesting) and the diagnosis's **CC-e** (legacy echo rewording) are not needed for research arms once `legacy` is
-excluded from mixed arms. Q-MC-3 asks whether to withdraw them.
+excluded from mixed arms. They are **withdrawn** (Q-MC-3, ruled).
 
 ## 10. Tests and mutants (stage level; each PR design refines)
 
 | ID | PR | What it proves |
 | --- | --- | --- |
-| T-C1 | MC-1 | A line to Bob, Bob silent until the gap: `conversation-ended { how: silence, unanswered: { speaker: Ann, addressee: Bob } }`; Ann's regard for Bob −10; Ann's balance +100; Bob's unchanged. Bob answering produces no `unanswered`. Restart mid-gap gives the same facts |
-| T-C2 | MC-1 | Ann walks out mid-conversation: `departed { by: Ann }` at the walk's start; Bob's regard −15; a farewell gives 0; entries removed (0) give no change |
+| T-C1 | MC-1 | A line to Bob, Bob silent until the gap: `conversation-ended { how: silence, unanswered: { speaker: Ann, addressee: Bob } }`; Ann's regard for Bob −10; Ann's balance +100; Bob's unchanged. Bob answering produces no `unanswered`. **Bob asleep at the line's instant, or out of its audience, produces no `unanswered`** (C2b). Restart mid-gap gives the same facts |
+| T-C2 | MC-1 | Ann walks out mid-conversation: `departed { by: Ann }` when she leaves co-presence; Bob's regard −15; a farewell gives 0; entries removed (0) give no change. **Ann starting a conversation with Cal in the same place ends nothing as `departed`** (C2a) |
 | T-C3 | MC-2 | Two `drive` people: an introvert with high `solitude` leaves before an extravert; the extravert keeps starting conversations with familiar people more often; the intervals match the closed form of `motivation.md` §4.3 to the second; no rate literal exists in `drive`'s code or data (grep) |
-| T-C4 | MC-2 | Content: over a 3-day pair run, no `drive` line contains a substring of ≥ 12 characters from the addressee's lines (the echo is impossible); every proposition traces to a fact or line in the speaker's own stream (a provenance check over the content candidates); depth respects familiarity |
-| T-C5 | MC-2 | Cadence: T-C3's world gives byte-identical fact logs at lattice 60, 300, 900 and off |
-| T-C6 | MC-3 | Prompt goldens: no line from §7's "removed" column; a lint over `prompt.py` and `situation.py` flags imperative verbs addressed to the model (`must`, `should`, `do not`, `never`) outside the interface allow-list (recall format, offers, schema), with each allow-list entry justified in the lint file |
+| T-C4 | MC-2 | Content: over a 3-day pair run, the share of `drive` lines containing a substring of ≥ 12 characters from the addressee's lines is **measured and reported** (expected 0, because the addressee's lines fail novelty; a measure, not the mechanism, C1); every proposition traces to a fact or line in the speaker's own stream (a provenance check over the content candidates); depth respects familiarity |
+| T-C5 | MC-2 | Cadence: T-C3's world gives byte-identical fact logs at lattice 60, 300, 900 and off. **Depends on (N5):** RP-b1's reply consults (merged), and MT-2's occasion mechanism (the host-only scheduling channel and consults at perceived facts). T-C5 is not attempted before both are on main |
+| T-C6 | MC-3 | Prompt goldens: no line from §7's "removed" column. A lint over `prompt.py` and `situation.py` flags, outside a justified allow-list (recall format, offer and schema format, act descriptions), **(a)** modal directives (`must`, `should`, `do not`, `never`, `need not`), **(b)** sentence-initial bare imperatives addressed to the model (`Choose`, `Use`, `Answer`, `Say`, `Reply`, `Keep`, `Remember`, …, by part-of-speech of the first token against an imperative verb list), and **(c)** second-person directives (`you need`, `you should`, `you may not`, `your answer`). Each allow-list entry is justified in the lint file (N2) |
 | T-C7 | MC-0 | Every fallback request on an LM seat carries `driver: fallback` and a cause; `voting.py` splits votes by controller on the diagnosis sessions and reproduces §4's table (3 votes: 1 content, 2 budget) |
 | T-C8 | MC-4 | §8.3's arms, with their pre-registration |
 
-Planted mutants: the hearsay source admits the addressee's lines (T-C4); `unanswered` set when the addressee did
-answer (T-C1); a reply forced when `company` is below `act_from` (T-C3); a guard left switched on in arm A (T-C8's
-config check); a fallback request untagged (T-C7); an imperative line re-added to the prompt (T-C6).
+Planted mutants: novelty ignoring what the hearer perceived (the addressee's lines become candidates; T-C4's
+measure rises); `unanswered` set when the addressee did answer (T-C1); a reply forced when `company` is below
+`act_from` (T-C3); a guard left switched on in arm A (T-C8's config check); a fallback request untagged (T-C7); an
+imperative line re-added to the prompt (T-C6). Added by the red team: **`departed` stated when a member starts
+another conversation in the same place** (T-C2, C2a); **`unanswered` stated when the addressee was asleep or
+absent** (T-C1, C2b); **a bare imperative ("Choose …") slipping past the lint** (T-C6, N2).
 
 ## 11. Gaps recorded
 
@@ -338,16 +370,35 @@ config check); a fallback request untagged (T-C7); an imperative line re-added t
 | G-MC-4 | Group conversations (more than two members) are pairs in `conversation` today; `unanswered` is per pair | unchanged; noted |
 | G-MC-5 | Power (Brown & Levinson's P) has no disclosed relation except a manager's (`employment`); `face` uses familiarity and regard only | later: an Office (social-framework §6) as P |
 
-## 12. Operator questions (recommendations first)
+## 12. Operator questions
 
-| Q | Question | Recommendation |
-| --- | --- | --- |
-| Q-MC-1 | Make "unanswered" and "walked away" world facts in `conversation`, with declared regard entries in `relationships` (−10, −15, farewell 0) and motivation's balance entries (+100, +60), all authored and informed by the cited studies? | **Yes.** It is how silence becomes a perceivable consequence without a Controller-side rule |
-| Q-MC-2 | `drive` speaks from its own memory (felt states, perceived facts in owners' Wordings, hearsay from others, questions), depth by familiarity, never from the addressee's words? | **Yes** |
-| Q-MC-3 | Keep `legacy` `rule` byte-identical (echo included) as the declared baseline and the AC-15 reference, but **exclude it from mixed arms with LM seats**, and withdraw CC-c / CC-e (rewording the legacy echo)? | **Yes.** Changing the legacy baseline would break comparability with every earlier result; mixed arms use `drive` |
-| Q-MC-4 | The LM handback fallback becomes `drive` instead of `rule`, with every act tagged as a fallback input? | **Yes** |
-| Q-MC-5 | Remove L-17, A-6, L-12 and L-19 together in MC-3, keeping the recall format as interface, and amend the dialogue-memory rubric in the same PR? | **Yes** (extends Q-EM-5) |
-| Q-MC-6 | Topic interest: add an optional `about` from a world vocabulary to `talk`, and bind interest to any attribute (no `core` interest attribute added now)? | **Yes**; adding a `core` interest attribute waits for a study that needs it |
-| Q-MC-7 | The mood modulator `cheerful +1 / low −1` on `company`, and stress left at 0 by default because the literature splits? | **Yes**; a study sets the stress sign explicitly |
-| Q-MC-8 | The MC-4 re-measure (arms A–C, about US$3–4 of luna) under the existing budget gates; on pass, delete the guard code? | **Yes** |
-| Q-MC-9 | MC-0 (fallback tagging) may start now, ahead of MT-1's implementation, since it blocks nothing and fixes the current analysis? | **Yes** |
+**Ruled 2026-12-13: every question as recommended** ("全部照建议，审过即定稿", relayed by the coordinator). r2's folds
+change only wording marked below, not what was ruled.
+
+| Q | Question | Recommendation | Ruling |
+| --- | --- | --- | --- |
+| Q-MC-1 | Make "unanswered" (addressee awake and in the audience, r2) and "walked away" (leaving co-presence, r2) world facts in `conversation`, with declared regard entries in `relationships` (−10, −15, farewell 0) and motivation's balance entries (+100, +60), all **authored defaults** whose directions are informed by the cited studies, under §4.2's sensitivity rule? | **Yes.** It is how silence becomes a perceivable consequence without a Controller-side rule | as recommended |
+| Q-MC-2 | `drive` speaks from its own memory (felt states, perceived facts in owners' Wordings, hearsay, questions), depth by familiarity, choosing what the hearer is not known to have perceived (Grice's quantity; r2)? | **Yes** | as recommended |
+| Q-MC-3 | Keep `legacy` `rule` byte-identical (echo included) as the declared baseline and the AC-15 reference, **exclude it from mixed arms with LM seats**, and withdraw CC-c / CC-e? | **Yes**; comparability with earlier results (experiments-1 ran under `legacy`, N3) | as recommended |
+| Q-MC-4 | The LM handback fallback becomes `drive` instead of `rule`, with every act tagged as a fallback input? | **Yes** (after MT-2) | as recommended |
+| Q-MC-5 | Remove L-17, A-6, L-12 and L-19 together in MC-3 (L-18 reworded as format, r2), keeping the recall format as interface, and amend the dialogue-memory rubric in the same PR? | **Yes** (extends Q-EM-5) | as recommended |
+| Q-MC-6 | Topic interest: an optional `about` from a world vocabulary on `talk`, and interest bound to any attribute (no `core` interest attribute now)? | **Yes** | as recommended |
+| Q-MC-7 | The mood modulator `cheerful +1 / low −1` on `company`; stress left at 0 by default? | **Yes** | as recommended |
+| Q-MC-8 | The MC-4 re-measure (arms A–C, **about US$3.6–5.0** of luna, r2) under the existing budget gates, with the dated pre-registration amendment for the window; on pass, delete the guard code? | **Yes** | as recommended |
+| Q-MC-9 | MC-0 (fallback tagging) may start now? | **Yes** | as recommended; starts at once in a fresh session |
+
+## 13. Red-team review disposition (`_reviews/853-20261213.md`, PASS-WITH-NITS)
+
+| Item | Disposition |
+| --- | --- |
+| C1 the listener-line exclusion is an output rule in disguise | Removed. Novelty is "not a fact the hearer is known to have perceived" (Grice 1975, quantity); T-C4's echo check is a measure (§6.1, §10) |
+| C2a `departed` on starting another conversation | `departed` only on leaving co-presence (§4.1); T-C2 and a mutant |
+| C2b `unanswered` without perception | Only when the addressee was awake and in the line's audience (§4.1); T-C1 and a mutant |
+| C3 face bonus grounding inverted | Re-grounded on Clark & Mills 1979 / Clark, Mills & Powell 1986 (communal responsiveness), renamed `responsiveness`; Brown & Levinson kept only for form, which `drive` does not model (§3, §5.1) |
+| Authored magnitudes | Labelled "authored default"; −10 no longer derived from −30; sensitivity arm (entries 0) required of every pre-registration that uses them (§4.2, §4.3) |
+| N1 L-18 | Reworded as format; the honesty half belongs to B2's attribution validation (§7) |
+| N2 lint too narrow | Bare imperatives and "you" directives added (T-C6); a mutant |
+| N3 experiments-1 under `legacy` | Stated (§8.3, Q-MC-3) |
+| N4 spend and window | US$3.6–5.0 for three arms; dated pre-registration amendment, both windows reported (§8.3) |
+| N5 T-C5 dependencies | RP-b1 reply consults and MT-2's occasions named; T-C5 not attempted before (§10) |
+| Added mutants (3) | §10 |
