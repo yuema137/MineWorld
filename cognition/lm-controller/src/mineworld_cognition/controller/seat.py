@@ -67,6 +67,7 @@ from mineworld_cognition.controller.consult import (
     NewestState,
     breaker_outcome,
     consult,
+    refusal_note,
     stale_streak_record,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
@@ -113,6 +114,7 @@ from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.home.errors import HolderInvariantBroken
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import StoreIdentity, event_key
+from mineworld_cognition.memory.render import worded
 from mineworld_cognition.memory.retention.absorb import absorb
 from mineworld_cognition.memory.retention.registry import PolicyRegistry
 from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE, Retention, resolve
@@ -836,6 +838,7 @@ class SeatRunner:
             affordable=lambda request: self._gateway.affords(
                 self._key, request, world_at=world_at, world_instance=seat.instance
             ),
+            refusal=lambda answer: _read_refusal(self._store_or_raise(), answer),
         )
         record = await consult(prepared.consult, deps)
         self._daily = daily.consulted(self._daily, self._observation().at)
@@ -967,6 +970,11 @@ def _accepted(answer: Answered | RefusedRequest) -> bool:
 def _paused(seat: ResumingSeat) -> bool:
     clock = seat.clock
     return clock.paused if clock is not None else seat.welcome.world.paused
+
+
+def _read_refusal(store: SeatView, answer: Answered) -> str:
+    """The re-ask's refusal note, a refusal wording read with this seat's names (FR-1 §4.6)."""
+    return refusal_note(answer, lambda wording: worded.read(wording, NameBook.load(store)).text)
 
 
 def _answer_kind(answer: Answered | RefusedRequest) -> str:

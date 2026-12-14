@@ -32,6 +32,7 @@ from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
 from mineworld_cognition.memory.names import NameBook, tag_label
+from mineworld_cognition.memory.render import worded
 
 DISPLAY_NAME_COMPONENT = "display-name"
 PASSAGES_COMPONENT = "passages"
@@ -48,13 +49,12 @@ NEEDS_SCHEMAS = (2, 3)
 `portions` on a kind's entry (ARC-375)."""
 OPENED_COMPONENT = "opened-units"
 ITEM_CATALOGUE = "item-catalogue"
+UNITS_COMPONENT = "units"
 ASLEEP_COMPONENT = "asleep"
 EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
 PROVISIONS_COMPONENT = "provisions"
 BALLOTS_COMPONENT = "ballots"
-VOTE = ActionTypeId("vote")
-PROPOSE = ActionTypeId("propose")
 SLEEP = ActionTypeId("sleep")
 TALK = ActionTypeId("talk")
 END_CONVERSATION = ActionTypeId("end-conversation")
@@ -103,10 +103,14 @@ class Offer(CognitionModel):
     up_to: int | None = None
     """The integer `amount` the complete affordance carries, when it carries one: the most the model may
     choose (an LM boss's `penalize`, `pr-le-leave-early.md` §0.5). Read from the payload; never a rule."""
+    wording: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The providing pack's sentence for the offer, read with my names (`ARC-396`): `buy one newspaper for $2.00
+    here`. When present the prompt shows it instead of the action type and its details; `None`, and left out of the
+    log, for an offer its pack does not word."""
     detail: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    """What a governance offer chooses (ARC-380): `yes on ballot 1: enact lateness-fines` for a `vote`,
-    `enact lateness-fines` for a `propose`; read from the payload and my `ballots` record. `None`, and left
-    out of the log, for every other offer."""
+    """When a complete `sleep-until` offer ends (D-LDL-3). `None`, and left out of the log, for every other offer.
+    A governance offer's choice is governance's own wording since FR-1 (`ARC-396`), so it is no longer composed
+    here."""
 
 
 class Place(CognitionModel):
@@ -214,6 +218,7 @@ class Situation(CognitionModel):
             if label is not None and label not in end_with:
                 end_with.append(label)
         ballots = _ballots(observation)
+        kinds = _item_names(observation)
         offers = tuple(
             Offer(
                 number=number,
@@ -225,8 +230,10 @@ class Situation(CognitionModel):
                 ),
                 position=position,
                 up_to=_amount(affordance.payload),
-                detail=_sleep_until_detail(affordance.action_type, affordance.payload)
-                or _governance_detail(affordance.action_type, affordance.payload, ballots),
+                wording=None
+                if affordance.wording is None
+                else worded.read(affordance.wording, names, kinds).text,
+                detail=_sleep_until_detail(affordance.action_type, affordance.payload),
             )
             for number, (position, affordance) in enumerate(
                 (
@@ -300,22 +307,6 @@ def _ballots(observation: Observation) -> list[dict[str, Any]]:
     if not isinstance(found, list):
         return []
     return [entry for entry in found if isinstance(entry, dict)]
-
-
-def _governance_detail(
-    action: ActionTypeId, payload: JsonValue, ballots: list[dict[str, Any]]
-) -> str | None:
-    """What a `vote` or `propose` offer chooses, in words, from its payload (ARC-380)."""
-    if not isinstance(payload, dict):
-        return None
-    if action == VOTE:
-        number = payload.get("ballot")
-        ballot = next((entry for entry in ballots if entry.get("ballot") == number), None)
-        asked = "" if ballot is None else f": {ballot.get('change')} {ballot.get('provision')}"
-        return f"{payload.get('choice')} on ballot {number}{asked}"
-    if action == PROPOSE:
-        return f"{payload.get('change')} {payload.get('provision')}"
-    return None
 
 
 def _sleep_until_detail(action: ActionTypeId, payload: JsonValue) -> str | None:
@@ -648,6 +639,8 @@ def _learn(observation: Observation, names: NameBook) -> None:
                 names.learn(entity.id, name)
     for door in door_names.of(observation):
         names.learn(door.to, door.name)
+    for unit, symbol, scale in _units(observation):
+        names.learn_unit(unit, symbol, scale)
     for entity in observation.entities:
         if entity.entity_type == PLACE:
             _learn_tags(names, entity.id, entity.tags)
@@ -655,6 +648,26 @@ def _learn(observation: Observation, names: NameBook) -> None:
             if record.component_type == PASSAGES_COMPONENT:
                 for place, tags in _doorway_tags(record.payload):
                     _learn_tags(names, place, tags)
+
+
+def _units(observation: Observation) -> list[tuple[str, str, int]]:
+    """The unit formats an owner disclosed to me (`units`, `ARC-396`): each `{unit, symbol, scale}`. The reader
+    writes a worded amount with them and never learns what a unit measures."""
+    found = _component(observation, UNITS_COMPONENT)
+    entries = found.get("units") if isinstance(found, dict) else None
+    units: list[tuple[str, str, int]] = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        unit, symbol, scale = entry.get("unit"), entry.get("symbol"), entry.get("scale")
+        if (
+            isinstance(unit, str)
+            and isinstance(symbol, str)
+            and isinstance(scale, int)
+            and not isinstance(scale, bool)
+        ):
+            units.append((unit, symbol, scale))
+    return units
 
 
 def _learn_tags(names: NameBook, place: EntityId, tags: Sequence[str]) -> None:

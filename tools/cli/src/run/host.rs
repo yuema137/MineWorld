@@ -59,7 +59,7 @@ impl Host for RunHost<'_> {
         }
         let action = request.action_type().as_str().to_owned();
         // What a refusal's wording needs of the request, kept before the intent takes it (`ARC-396`).
-        let refused = (
+        let asked = (
             request.action_type().clone(),
             request.target(),
             serde_json::from_slice::<serde_json::Value>(request.payload().payload()).ok(),
@@ -81,9 +81,9 @@ impl Host for RunHost<'_> {
                         let context =
                             PerceptionContext::new(self.begun.driven.world(), observer, at, &[]);
                         let request = RefusedRequest {
-                            action_type: &refused.0,
-                            target: refused.1,
-                            payload: refused.2.as_ref(),
+                            action_type: &asked.0,
+                            target: asked.1,
+                            payload: asked.2.as_ref(),
                         };
                         self.begun
                             .perception

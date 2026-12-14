@@ -53,6 +53,7 @@ from mineworld_cognition.controller.consult import (
     LayerPolicies,
     NewestState,
     consult,
+    refusal_note,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.daily import DailyState
@@ -95,6 +96,7 @@ from mineworld_cognition.gateway import GateOutcome, Router
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import StoreIdentity, event_key
+from mineworld_cognition.memory.render import worded
 from mineworld_cognition.memory.retention.absorb import absorb
 from mineworld_cognition.memory.retention.registry import PolicyRegistry
 from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE, Retention, resolve
@@ -256,7 +258,9 @@ class LockstepSeat:
             await self._take_in(store, answer.perceived, answer.through)
             result = answer.result
             if isinstance(result, ActionAnswer):
-                return Answered(action_id=result.action_id, result=result.result)
+                return Answered(
+                    action_id=result.action_id, result=result.result, wording=result.wording
+                )
             return RefusedRequest(code=result.code, detail=result.detail)
 
         # The scheduled band before the triggers (§4.3): the act due now, with no model.
@@ -489,6 +493,9 @@ class LockstepSeat:
                 limits=ConsultLimits(expiry=NEVER, max_calls=self._controller.max_calls),
                 affordable=lambda request: self._gateway.affords(
                     self._key, request, world_at=world_at, world_instance=self._instance
+                ),
+                refusal=lambda answer: refusal_note(
+                    answer, lambda wording: worded.read(wording, NameBook.load(store)).text
                 ),
             ),
         )

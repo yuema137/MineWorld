@@ -211,4 +211,5 @@ def test_a_world_refusal_re_plans() -> None:
     )
     assert record.outcome == "acted"
     assert [attempt.layer for attempt in record.attempts] == ["semantic", "none"]
-    assert "The world refused your choice: rejected." in requests[1].messages[-1].text
+    # FR-1 §4.6 (N3): the wire's own refusal, relayed.
+    assert "The world refused your choice: busy." in requests[1].messages[-1].text

@@ -12,8 +12,10 @@ until a name replaces it (D-P6-43). No tag is singled out, so no world's vocabul
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from mineworld_sdk.wire.ids import EntityId, EventId
@@ -23,6 +25,8 @@ from mineworld_cognition.memory.records import event_key
 
 SOMEONE = "someone"
 SOMEWHERE = "somewhere"
+UNIT_META = "unit:"
+"""The prefix of a seat's `meta` rows that hold a disclosed unit's format (`ARC-396`): `unit:<id>` → JSON."""
 MAX_NAME_LENGTH = 60
 TAG_SEPARATOR = "/"
 _SPACE = re.compile(r"\s+")
@@ -40,19 +44,55 @@ def tag_label(tags: Iterable[str]) -> str | None:
     return label or None
 
 
-class NameBook:
-    """A seat's names, read from its view and written through it."""
+@dataclass(frozen=True)
+class Unit:
+    """How a disclosed unit is written (`ARC-396`): `value ÷ 10^scale`, after `symbol`. The reader never learns
+    what the unit measures."""
 
-    def __init__(self, store: SeatView, names: dict[EntityId, str]) -> None:
+    symbol: str
+    scale: int
+
+
+class NameBook:
+    """A seat's names, read from its view and written through it — and the formats of the units owners disclosed to
+    it, which a worded fact's amounts are written in."""
+
+    def __init__(
+        self, store: SeatView, names: dict[EntityId, str], units: dict[str, Unit] | None = None
+    ) -> None:
         self._store = store
         self._names = names
+        self._units = {} if units is None else units
 
     @staticmethod
     def load(store: SeatView) -> NameBook:
         rows: list[tuple[str, str]] = store.connection.execute(
             "SELECT entity, name FROM names WHERE seat = ?", (store.seat_id,)
         ).fetchall()
-        return NameBook(store, {EntityId(entity): name for entity, name in rows})
+        unit_rows: list[tuple[str, str]] = store.connection.execute(
+            "SELECT key, value FROM meta WHERE seat = ? AND key LIKE ?",
+            (store.seat_id, UNIT_META + "%"),
+        ).fetchall()
+        units: dict[str, Unit] = {}
+        for key, value in unit_rows:
+            decoded = json.loads(value)
+            symbol, scale = decoded.get("symbol"), decoded.get("scale")
+            if isinstance(symbol, str) and isinstance(scale, int):
+                units[key.removeprefix(UNIT_META)] = Unit(symbol, scale)
+        return NameBook(store, {EntityId(entity): name for entity, name in rows}, units)
+
+    def learn_unit(self, unit: str, symbol: str, scale: int) -> None:
+        """Teaches a disclosed unit's format (an owner's `units` record), kept with the seat's names."""
+        known = Unit(one_line(symbol), scale)
+        if not unit or self._units.get(unit) == known or not 0 <= scale <= 9:
+            return
+        self._units[unit] = known
+        self._store.set_meta(
+            UNIT_META + unit, json.dumps({"symbol": known.symbol, "scale": known.scale})
+        )
+
+    def unit(self, unit: str) -> Unit | None:
+        return self._units.get(unit)
 
     def learn(self, entity: EntityId, name: str, source: EventId | None = None) -> None:
         """Teaches a name; `source` is the perceived fact that disclosed it, if one did."""

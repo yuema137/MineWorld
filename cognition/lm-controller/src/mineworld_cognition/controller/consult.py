@@ -35,7 +35,14 @@ from typing import Literal
 
 from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.session import Answered, RefusedRequest
-from mineworld_sdk.wire.contract import Accepted, ActionRequest, Observation
+from mineworld_sdk.wire.contract import (
+    Accepted,
+    ActionRequest,
+    Observation,
+    Rejected,
+    SystemRejection,
+    Wording,
+)
 from mineworld_sdk.wire.ids import EntityKey
 
 from mineworld_cognition.backend.canonical import cassette_key
@@ -124,6 +131,9 @@ class ConsultDeps:
     sleep: Callable[[float], Awaitable[None]]
     policies: LayerPolicies
     limits: ConsultLimits
+    refusal: Callable[[Answered], str] = lambda answer: refusal_note(answer, None)
+    """What the re-ask says a refused answer was refused with (`refusal_note`): a host passes the seat's reader of
+    a refusal wording; a log replay passes the note it logged."""
     affordable: Callable[[CompletionRequest], bool] = lambda _request: True
     """The gateway's ledger precheck for one more call, made without calling (B2 §4): asked before an attribution
     re-ask, which is finished under §5 instead when the ledger would refuse it. Always true without a ledger."""
@@ -383,15 +393,30 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
             return _end("acted", None, attempts, proposal=proposal, request=built)
         reason = "unavailable" if answer.result == "unavailable" else "rejected"
+        note = deps.refusal(answer)
         failure = from_semantic(
-            SemanticFailure(reason=reason, detail="the world refused the request")
+            SemanticFailure(reason=reason, detail="the world refused the request"), note
         )
         attempts.append(AttemptRecord(layer="semantic", key=key, failure=failure, text=text))
         situation = deps.newest().situation
-        feedback = (*feedback, Replan(kind="replan", rejection=reason))
+        feedback = (*feedback, Replan(kind="replan", rejection=note))
         ended = await retry_or_end("semantic", failure)
         if ended is not None:
             return ended
+
+
+def refusal_note(answer: Answered, reader: Callable[[Wording], str] | None) -> str:
+    """What the re-ask note says the world refused with (§4.6 of the FR-1 design, N3): the resolving pack's wording
+    when it words the refusal, read with the seat's names; else the wire's own code — a pack's `code` for a system
+    rejection, the kernel kind's snake-case name otherwise; `unavailable` when no pack provides the act. Never the
+    developer `detail`. Interface: the same offers are listed again, and nothing is remembered."""
+    if answer.wording is not None and reader is not None:
+        return reader(answer.wording)
+    result = answer.result
+    if not isinstance(result, Rejected):
+        return "unavailable"
+    rejection = result.rejected
+    return rejection.system.code if isinstance(rejection, SystemRejection) else rejection
 
 
 STALE_STREAK = 3
