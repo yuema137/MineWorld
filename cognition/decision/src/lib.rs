@@ -6,6 +6,7 @@
 //!                                        host holds per seat (model.rs)
 //! Seed, Consult                          what a consult is given besides the parameters
 //! Draw, mix                              the seeded, counter-based draws (draw.rs)
+//! PerHour, chance_ppm, check_period      initiative as a world-time rate, and its consult bound (rate.rs)
 //! ModelParameters, bounded               typed, bounded parameters (parameters.rs)
 //! file_schema                            decisions.yaml as JSON Schema, for the reference (schema.rs)
 //! ActAdapter, ScheduledAct, Act          a scheduled act's adapter and its decoded runtime (act.rs)
@@ -27,6 +28,7 @@ mod json;
 mod model;
 mod models;
 mod parameters;
+mod rate;
 mod read;
 mod resolve;
 mod schedule_json;
@@ -41,9 +43,12 @@ pub use json::{
     SeatJson, SourceSpanJson,
 };
 pub use mineworld_sdk::Package;
-pub use model::{Configured, Consult, DecisionModel, ModelId, SeatModel, Seed};
+pub use model::{
+    Configured, Consult, DecisionModel, ModelId, SeatModel, Seed, reply_instant, reply_lookback,
+};
 pub use models::{Catalog, Decoded};
 pub use parameters::{ModelParameters, bounded};
+pub use rate::{CadenceTooSlow, MILLION, PerHour, chance_ppm, check_period, longest_gap};
 pub use read::{CHAIN_LINKS, DecisionList, DecisionsError, Fallback, MemoryChoice};
 pub use resolve::{
     MemoryPolicyChoice, Origin, ResolvedDecisions, ResolvedSeat, SeatOverride, Source, SourceSpan,
@@ -66,6 +71,9 @@ mod draw_tests;
 
 #[cfg(test)]
 mod parameters_tests;
+
+#[cfg(test)]
+mod rate_tests;
 
 #[cfg(test)]
 mod read_tests;

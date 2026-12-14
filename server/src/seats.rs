@@ -26,7 +26,7 @@ use governor::clock::Clock;
 use governor::middleware::NoOpMiddleware;
 use governor::state::{InMemoryState, NotKeyed};
 use governor::{Quota, RateLimiter};
-use mineworld_contracts::{EntityKey, WorldTime};
+use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, WorldTime};
 use serde::Serialize;
 
 use crate::admission::{OfferedResume, ResumeSecret, SeatRights};
@@ -423,7 +423,9 @@ impl SeatTable {
         })
     }
 
-    /// The hosted seats due by `now`, in instant order and then seat order.
+    /// The hosted seats due by `now`, in instant order and then seat order: the order the runtime consults
+    /// them in, one [`first_due`](Self::first_due) at a time.
+    #[cfg(test)]
     pub(crate) fn due(&self, now: WorldTime) -> Vec<(WorldTime, EntityKey)> {
         let mut due: Vec<(WorldTime, EntityKey)> = self
             .seats
@@ -462,6 +464,47 @@ impl SeatTable {
                 _ => None,
             })
             .min()
+    }
+
+    /// The earliest hosted consult due by `now`: its instant and seat, ties in seat order — the order
+    /// [`due`](Self::due) lists them in. Read again after each consult, so that a reply consult asked for
+    /// during this tick runs at its own instant, in time order with the rest (`ARC-392`).
+    pub(crate) fn first_due(&self, now: WorldTime) -> Option<(WorldTime, EntityKey)> {
+        self.seats
+            .iter()
+            .filter_map(|(seat, binding)| match binding {
+                Binding::Hosted(slot) if slot.next() <= now => Some((slot.next(), seat)),
+                _ => None,
+            })
+            .min()
+            .map(|(due, seat)| (due, seat.clone()))
+    }
+
+    /// Tells every hosted seat's controller of `fact` when its Person perceives it: `observer` resolves a
+    /// seat's Person and `admits` is the event perception's verdict (`ARC-392`).
+    pub(crate) fn hear(
+        &mut self,
+        fact: &EventEnvelope,
+        observer: impl Fn(&EntityKey) -> Option<EntityId>,
+        admits: impl Fn(EntityId) -> bool,
+    ) {
+        for (seat, binding) in &mut self.seats {
+            if let Binding::Hosted(slot) = binding
+                && let Some(person) = observer(seat)
+                && admits(person)
+            {
+                slot.heard(person, fact);
+            }
+        }
+    }
+
+    /// Moves `seat`'s due consult on without asking its controller: the world could not be brought to its
+    /// instant, or its Person is not in the world. Otherwise [`first_due`](Self::first_due) would answer it
+    /// again.
+    pub(crate) fn pass(&mut self, seat: &EntityKey, now: WorldTime) {
+        if let Some(slot) = self.hosted_mut(seat) {
+            slot.pass(now);
+        }
     }
 
     /// The controller bound to a seat, if an in-server controller drives it now.

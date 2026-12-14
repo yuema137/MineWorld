@@ -7,4 +7,4 @@ select = ["E", "F", "I", "UP", "B", "ANN", "RUF"]
 ignore = ["E501"]
 
 [lint.isort]
-known-first-party = ["tile", "conftest"]
+known-first-party = ["tile", "conftest", "town", "town_data", "town_plan", "town_geometry", "town_people", "derive"]

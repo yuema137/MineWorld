@@ -32,6 +32,19 @@ impl DecisionModel for Idle {
     fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
+
+    fn busiest_draw(&self, (): &()) -> mineworld_decision::PerHour {
+        mineworld_decision::PerHour::ZERO
+    }
+
+    fn addressed(
+        &self,
+        (): &(),
+        _: mineworld_contracts::EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> bool {
+        false
+    }
 }
 
 #[derive(Deserialize)]
@@ -187,7 +200,8 @@ fn the_shared_vectors_hold_for_the_rust_band() {
             let seen = observation(&vectors, &observe);
             let consult = Consult {
                 seed: Seed::new(7),
-                pace: SimDuration::from_seconds(900),
+                elapsed: SimDuration::from_seconds(900),
+                period: SimDuration::from_seconds(900),
                 stride: SimDuration::from_seconds(30),
                 observation: &seen,
             };

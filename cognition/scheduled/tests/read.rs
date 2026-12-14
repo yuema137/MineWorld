@@ -28,6 +28,19 @@ impl DecisionModel for RuleLike {
     fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
+
+    fn busiest_draw(&self, (): &()) -> mineworld_decision::PerHour {
+        mineworld_decision::PerHour::ZERO
+    }
+
+    fn addressed(
+        &self,
+        (): &(),
+        _: mineworld_contracts::EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> bool {
+        false
+    }
 }
 
 mod catalog {

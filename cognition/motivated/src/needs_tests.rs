@@ -173,7 +173,7 @@ fn a_tired_person_at_night_scores_sleep_above_staying_and_mostly_sleeps() {
             .any(|entry| entry.choice == Choice::Sleep(495))
     );
     let slept = (0..SEEDS)
-        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, STRIDE, &tired))
+        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, PACE, STRIDE, &tired))
         .filter(|request| *request.action_type() == Sleep::ACTION_TYPE)
         .count();
     assert!(slept * 2 > SEEDS as usize, "{slept} of {SEEDS}");
@@ -232,7 +232,14 @@ fn a_sleeper_with_no_commute_due_scores_nothing_and_submits_nothing() {
     let observation = asleep.build();
     for seed in 0..SEEDS {
         assert_eq!(
-            decide(&Settings::defaults(), seed, PACE, STRIDE, &observation),
+            decide(
+                &Settings::defaults(),
+                seed,
+                PACE,
+                PACE,
+                STRIDE,
+                &observation
+            ),
             None,
             "seed {seed}"
         );
@@ -391,7 +398,16 @@ fn cafe(at: i64, hunger: u16) -> Observation<Value> {
 fn buys_of(at: i64, hunger: u16, item: u64) -> usize {
     let observation = cafe(at, hunger);
     (0..SEEDS)
-        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, STRIDE, &observation))
+        .filter_map(|seed| {
+            decide(
+                &Settings::defaults(),
+                seed,
+                PACE,
+                PACE,
+                STRIDE,
+                &observation,
+            )
+        })
         .filter(|request| request.action_type().as_str() == "buy")
         .filter(|request| {
             let payload: Value =
