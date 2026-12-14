@@ -300,8 +300,8 @@ impl AuthoredSection for BodiesSystem {
                     .entity(subject)
                     .map(|record| record.tags().clone())
                     .unwrap_or_default();
-                let limit = authored
-                    .and_then(|authored| occupancy::resolved(authored, shape.floor(), &tags));
+                let limit =
+                    authored.and_then(|authored| occupancy::resolved(authored, shape, &tags));
                 Ok(vec![place_shaped(
                     place,
                     shape.clone().with_occupancy(limit),

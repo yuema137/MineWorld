@@ -105,6 +105,10 @@ pub enum Basis {
     /// Derived from IBC 2021 Table 1004.5, by this use.
     #[serde(rename = "ibc-2021")]
     Ibc2021(Use),
+    /// Derived from IBC 2021 Table 1004.5 by this use, and capped at what the place's furnished floor
+    /// holds under `ARC-340`'s rule, which was the smaller (`ARC-394`, design DEV-a-7 ruling A).
+    #[serde(rename = "ibc-2021-floor")]
+    Ibc2021Floor(Use),
 }
 
 /// A place's occupancy limit, resolved: the most non-resident people it admits, and how that number
@@ -211,18 +215,33 @@ pub(crate) fn derived_load(floor: Floor, used: Use) -> u32 {
     u32::try_from(load).unwrap_or(u32::MAX).max(1)
 }
 
-/// The limit an authored occupancy resolves to on a place with this floor and these tags: a stated
-/// number as stated; `ibc` derived by the place's row, or no limit where no row applies.
+/// The most people a furnished floor holds under `ARC-340`'s rule — `4 · (n − 1) + 1` points of the
+/// 650 mm grid, free of its solids, for `n` people: `⌊(capacity − 1) / 4⌋ + 1`.
+pub(crate) fn floor_holds(shape: &PlaceShape) -> u32 {
+    let capacity = shape.room().capacity();
+    u32::try_from(capacity.saturating_sub(1) / 4 + 1).unwrap_or(u32::MAX)
+}
+
+/// The limit an authored occupancy resolves to on a place with this shape and these tags: a stated
+/// number as stated; `ibc` derived by the place's row — capped at what its furnished floor holds
+/// (`ARC-394`; DEV-a-7 ruling A: a building code's load may pack people tighter than a floor with
+/// tables in it can) — or no limit where no row applies.
 pub(crate) fn resolved(
     authored: AuthoredOccupancy,
-    floor: Floor,
+    shape: &PlaceShape,
     tags: &Tags,
 ) -> Option<Occupancy> {
     match authored {
         AuthoredOccupancy::Stated(people) => Some(Occupancy::new(people, Basis::Stated)),
-        AuthoredOccupancy::Ibc => {
-            use_of(tags).map(|used| Occupancy::new(derived_load(floor, used), Basis::Ibc2021(used)))
-        }
+        AuthoredOccupancy::Ibc => use_of(tags).map(|used| {
+            let code = derived_load(shape.floor(), used);
+            let floor = floor_holds(shape);
+            if floor < code {
+                Occupancy::new(floor, Basis::Ibc2021Floor(used))
+            } else {
+                Occupancy::new(code, Basis::Ibc2021(used))
+            }
+        }),
     }
 }
 
@@ -383,6 +402,73 @@ mod tests {
         );
     }
 
+    fn shape_of(x: i32, y: i32) -> PlaceShape {
+        shaped(x, y, &[])
+    }
+
+    /// A floor `x` × `y` with these solids `(x0, y0, x1, y1)`, each 700 mm high.
+    fn shaped(x: i32, y: i32, solids: &[(i32, i32, i32, i32)]) -> PlaceShape {
+        let solids: Vec<serde_json::Value> = solids
+            .iter()
+            .map(|(a, b, c, d)| {
+                serde_json::json!({
+                    "min": { "x": a, "y": b }, "max": { "x": c, "y": d }, "height": 700
+                })
+            })
+            .collect();
+        serde_json::from_value(serde_json::json!({
+            "floor": { "min": { "x": 0, "y": 0 }, "max": { "x": x, "y": y } },
+            "solids": solids,
+        }))
+        .expect("a shape")
+    }
+
+    /// DEV-a-7 ruling A, by hand: Market Town's café floor, 8 320 × 10 320 mm, has `(⌊7 820 / 650⌋ + 1) ×
+    /// (⌊9 820 / 650⌋ + 1) = 13 × 16 = 208` free points with no solids, so it holds `⌊207 / 4⌋ + 1 = 52`;
+    /// IBC's tables and chairs give 61 (85.9 m² ÷ 1.394), so the stored limit is 52, capped. Furnished with a
+    /// 3 m × 10 m block along one wall the floor holds less; a shop (load 10) is under its floor and kept.
+    #[test]
+    fn a_derived_load_is_capped_at_what_the_furnished_floor_holds() {
+        let cafe = tags(&["cafe"]);
+        assert_eq!(
+            resolved(AuthoredOccupancy::Ibc, &shape_of(8_320, 10_320), &cafe),
+            Some(Occupancy::new(
+                52,
+                Basis::Ibc2021Floor(Use::AssemblyUnconcentrated)
+            ))
+        );
+        // The block covers x 0–3 000: free columns are those at x ≥ 3 250, ⌊(7 820 − 3 000) / 650⌋ + 1 = 8
+        // (x = 3 500 … 8 050 from the lattice at 250 + 650 k that clear the solid by 250): 8 × 16 = 128
+        // points, ⌊127 / 4⌋ + 1 = 32.
+        let furnished = shaped(8_320, 10_320, &[(0, 0, 3_000, 10_320)]);
+        assert_eq!(floor_holds(&furnished), 32);
+        assert_eq!(
+            resolved(AuthoredOccupancy::Ibc, &furnished, &cafe),
+            Some(Occupancy::new(
+                32,
+                Basis::Ibc2021Floor(Use::AssemblyUnconcentrated)
+            ))
+        );
+        assert_eq!(
+            resolved(
+                AuthoredOccupancy::Ibc,
+                &shape_of(7_900, 7_350),
+                &tags(&["shop"])
+            ),
+            Some(Occupancy::new(10, Basis::Ibc2021(Use::Mercantile))),
+            "a load under what the floor holds is kept, uncapped"
+        );
+        assert_eq!(
+            resolved(
+                AuthoredOccupancy::Stated(500),
+                &shape_of(8_320, 10_320),
+                &cafe
+            ),
+            Some(Occupancy::new(500, Basis::Stated)),
+            "a stated number is never capped"
+        );
+    }
+
     #[test]
     fn a_role_tag_maps_to_the_first_matching_row_and_outdoor_wins() {
         assert_eq!(use_of(&tags(&["store", "shop"])), Some(Use::Mercantile));
@@ -408,13 +494,17 @@ mod tests {
     fn an_unmapped_ibc_place_resolves_to_no_limit_and_is_noted() {
         let hall = tags(&["hall", "public"]);
         assert_eq!(
-            resolved(AuthoredOccupancy::Ibc, floor(9_000, 12_000), &hall),
+            resolved(AuthoredOccupancy::Ibc, &shape_of(9_000, 12_000), &hall),
             None
         );
         assert!(unmapped_note(AuthoredOccupancy::Ibc, &hall).is_some());
         assert_eq!(unmapped_note(AuthoredOccupancy::Stated(3), &hall), None);
         assert_eq!(
-            resolved(AuthoredOccupancy::Stated(3), floor(9_000, 12_000), &hall),
+            resolved(
+                AuthoredOccupancy::Stated(3),
+                &shape_of(9_000, 12_000),
+                &hall
+            ),
             Some(Occupancy::new(3, Basis::Stated))
         );
         assert_eq!(

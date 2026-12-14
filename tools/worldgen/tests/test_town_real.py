@@ -9,8 +9,8 @@ can reach it (`ARC-340`, F-LT-1), so a connected town of 30 or 100 fails genesis
   included, and lives a day;
 - the 30- and 100-resident towns load and live a day with `bodies` (and the `body:` sections it owns) taken out,
   so every other system's content is checked at full size;
-- with bodies and `occupancy: ibc`, the 30- and 100-resident towns validate; without it they are refused
-  `bodies-capacity`.
+- with bodies and `occupancy: ibc`, the 30- and 100-resident towns validate and live a day; without it they
+  are refused `bodies-capacity`.
 """
 
 from __future__ import annotations
@@ -124,18 +124,20 @@ def test_the_full_size_town_loads_and_lives_a_day_without_bodies(
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "LT-a DEV-a-7 (open): the café's IBC 2021 tables-and-chairs load (85.9 m², 15 ft² net: 61) is more "
-        "than its furnished floor holds under ARC-340's grid rule (110 points: 28 people), so genesis refuses "
-        "bodies-capacity; awaiting the operator's ruling on how the derived load meets the floor"
+        "LT-a DEV-a-8 (open): Larkfield's 8 stair landings are tagged `landing`, which maps to no IBC 2021 "
+        "use, so they get no limit and their floors must hold everyone who can reach them (ARC-340): "
+        "bodies-capacity at flats-a-0"
     ),
 )
-def test_with_bodies_the_full_size_town_loads_with_ibc_occupancy(
+def test_with_bodies_the_full_size_town_loads_with_ibc_occupancy_and_lives_a_day(
     binary: Path, tmp_path: Path, residents: int
 ) -> None:
-    """LT-a (ARC-394): with `occupancy: ibc` on every place, each floor holds min(reach, limit + residents),
-    so the connected town of 30 or 100 loads with `bodies`; without it, ARC-340 still refuses it."""
+    """LT-a (ARC-394): with `occupancy: ibc` on every place — each derived load capped at what its
+    furnished floor holds (DEV-a-7) — each floor holds min(reach, limit + residents), so the connected town
+    of 30 or 100 loads with `bodies` and lives a day; without it, ARC-340 still refuses it."""
     pack = _write(binary, tmp_path, residents, "ibc")
     validate(binary, pack)
+    _check_day(_run_a_day(binary, pack, tmp_path / "save", residents), residents)
     without = _write(binary, tmp_path / "absent", residents, "absent")
     with pytest.raises(TownRefused) as refused:
         validate(binary, without)

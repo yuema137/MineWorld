@@ -919,6 +919,24 @@ MERGE AUTHORITY:         never without explicit authorization
   connected town loads" is not met by this PR as frozen. The test is marked `xfail(strict=True)` naming DEV-a-7
   until ruled; the other six tests of that file PASS.
 
+- 2026-12-13, **DEV-a-7 implementation (operator ruling A)**. `systems/bodies/src/occupancy.rs`: `floor_holds(shape)
+  = ⌊(capacity − 1) / 4⌋ + 1` (the free points of the 650 mm grid with the place's solids, `ARC-340`'s rule);
+  `resolved(authored, shape, tags)` caps a derived `ibc` load at it and records the cap as `Basis::Ibc2021Floor(use)`
+  (`"ibc-2021-floor"`); a stated number is never capped. `section.rs` passes the whole shape. `ARC-394` item 8 and
+  `MODULE_SPEC` state the cap. Unit test `a_derived_load_is_capped_at_what_the_furnished_floor_holds`, by hand:
+  Market Town's café floor bare holds 13 × 16 = 208 points → 52 people, IBC gives 61 → 52 capped; with a 3 m block
+  along one wall 8 × 16 = 128 points → 32, capped; a 58 m² shop keeps its IBC 10; a stated 500 is kept. Mutant
+  M-cap (`floor < code && false`) — that test red. `cargo test -p mineworld-bodies --no-fail-fast` every binary
+  PASS; clippy PASS; `mineworld-cli --test occupancy --test reference` PASS (the authored schema is unchanged).
+  **Larkfield with bodies, after the cap:** the café passes; genesis now refuses at `flats-a-0`, a stair landing,
+  "room for a person at 96 points …; the 100 people it can hold …: that needs 397". Larkfield has 8 places tagged
+  only `landing`; `landing` maps to no IBC row, so (M2, as frozen) they get no limit and their floors must hold
+  everyone who can reach them. **Probe (scratch copy only, not committed):** with every landing given a stated
+  `occupancy: 4`, Larkfield-100 validates (1 271 genesis facts) and lives a day with bodies (`run --seed 1 --days 1
+  --stride 180`, 324 s: faults 0, walk-to accepted 2 939 and none refused, buy 41, sleep 100, shift-started
+  present). So the landings are the last blocker. Recorded as **DEV-a-8**; the Larkfield test stays
+  `xfail(strict=True)` naming it.
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
@@ -956,7 +974,8 @@ Deviations from this design found in implementation:
 - **DEV-a-6 (bounded, open for the coordinator): `scripts/baselines.txt` is not re-recorded in this PR.** Its
   keys move with the version bumps alone (journal rows after genesis are identical, C4). A long record takes ≈ 30
   min and must be taken once the order of RP-a and LT-a is known, because both move `MovementSystem`.
-- **DEV-a-7 (material, open, raised 2026-12-13): a derived assembly load exceeds what its furnished floor holds.**
+- **DEV-a-7 (material; RULED 2026-12-13, option A, relayed by the coordinator; implemented, §11.1 "DEV-a-7"): a
+  derived assembly load exceeds what its furnished floor holds.**
   Evidence: §11.1 "DEV-a-1 implementation". Options:
   **A (recommended).** The derived (`ibc`) load is capped, once at seeding, by what the place's own floor holds
   under `ARC-340`'s rule: `load = min(IBC load, ⌊(capacity − 1) / 4⌋ + 1)`, `capacity` being the free points of
@@ -967,6 +986,14 @@ Deviations from this design found in implementation:
   unchanged. Moves the cap out of the pack that owns the floor.
   **C.** Larger cafés and stations in Larkfield (LT-c content) so the IBC load fits; every furnished assembly room
   anywhere stays exposed to the same refusal.
+- **DEV-a-8 (open, raised 2026-12-13): Larkfield's stair landings map to no IBC use.** Evidence: §11.1 "DEV-a-7
+  implementation". IBC 2021 Table 1004.5 has no row for a stair landing; under a gross factor a building's
+  circulation is part of its use's area. Options:
+  **A (recommended).** LT-c's generator, which knows each landing belongs to a block of flats, writes the
+  landing's limit as a stated number derived with the residential row (200 ft² gross) over the landing's floor,
+  capped as bodies caps (`min(code, floor)`), citing the gross-area rule; bodies' tag table stays tag-only.
+  **B.** bodies maps the tag `landing` to the residential row — wrong for a landing in an office or a station.
+  **C.** LT-c tags landings `residential` as well — but `sleep` reads `residential` as a sleeping place.
 - **DEV-a-5 (bounded): C1's Market Town base-build parity run is combined with C4's.** C1 changes no world's
   journal by construction (no resolver overrides `admits` in any bundled world until C3, and C3 adds limits only
   where `occupancy` is authored, which no bundled world does); one journal-row parity run of every bundled world at

@@ -1255,7 +1255,8 @@ body      bodies     places,  Two forms, one per kind of file; mixing them, or n
                               the place's first mapped role tag (residential 200 ft² gross; office,
                               workplace, clinic 150; shop, store, bakery, pharmacy, hardware 60;
                               cafe, diner, restaurant 15 net; station, ticket-office 15; library 50
-                              net); `outdoor` or an unmapped tag gives no limit, and `mineworld
+                              net), capped at what its furnished floor holds, ⌊(capacity − 1) / 4⌋ + 1
+                              people; `outdoor` or an unmapped tag gives no limit, and `mineworld
                               validate` lists the place. Absent: no limit. A place someone lives in
                               (`residents_of`) admits non-residents while fewer than load + residents
                               people are present; a resident is always admitted to their own home;
