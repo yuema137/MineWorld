@@ -1,0 +1,17 @@
+LM people: ['10', '11', '12', '14', '15', '18']
+
+## N1: LM spoken_to consults by the speaker's controller
+alice	{"consulted": 50, "lm": 4, "refused (budget)": 34, "rule": 80}
+bob	{"consulted": 50, "lm": 13, "refused (budget)": 7, "rule": 44}
+carol	{"consulted": 50, "lm": 46, "refused (budget)": 44, "rule": 48}
+erin	{"consulted": 52, "lm": 8, "refused (budget)": 18, "rule": 62}
+felix	{"consulted": 49, "lm": 45, "refused (budget)": 26, "rule": 30}
+ivan	{"consulted": 47, "lm": 7, "refused (budget)": 52, "rule": 92}
+all	{"consulted": 298, "lm": 123, "refused (budget)": 181, "rule": 356}
+share from rule speakers: 0.74
+
+## N2: LM woke facts by reason
+acted	7	mean slept 2.71 h
+alarm	2	mean slept 8.00 h
+acted wakes by the consult that woke them (trigger -> act):
+  upcoming -> walk-to	7
