@@ -3,7 +3,9 @@
 # seed 201, 2 days, stride 12 / pace 60, round 1's luna.toml) with every seat on luna (all-lm.yaml), so no rule
 # neighbour speaks. Budget about US$0.5 with a HARD STOP: a watcher meters this session's cassette every 10 s and
 # stops the run once it reaches STOP_USD; a stopped run is INCONCLUSIVE. Usage:
-#   iso.sh LABEL DAYS CALLS_PER_SEAT_WORLD_DAY STOP_USD
+#   iso.sh LABEL DAYS CALLS_PER_SEAT_WORLD_DAY STOP_USD THINK_EVERY_MINUTES
+# STOP_USD is metered over every session under $G (the arms share one hard stop). THINK_EVERY_MINUTES 0 is the arm with
+# the interim rhythm off (operator, 2026-12-13).
 set -u
 H=$(cd "$(dirname "$0")" && pwd)
 G=/Users/yuema137/mineworld-worktrees/_evidence/lm-daily-life/iso
@@ -12,12 +14,14 @@ MW=$REPO/target/debug/mineworld
 WORLD=/Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/worlds-v7/mt-jobs-resp
 LUNA=/Users/yuema137/mineworld-worktrees/_evidence/exp-social-2/explore/luna.toml
 DEC=$H/all-lm.yaml
-LABEL=$1; DAYS=$2; CAP=$3; STOP=$4
+LABEL=$1; DAYS=$2; CAP=$3; STOP=$4; THINK=$5
 T=$G/$LABEL
 if [ -e "$T" ]; then echo "iso: $T exists" >&2; exit 1; fi
 grep -q 'longest_minutes: 53' "$WORLD/configure/conversation.yaml" || { echo "iso: no closings content" >&2; exit 1; }
+grep -q '^\[controller\]' "$LUNA" || { echo "iso: $LUNA has no [controller] table" >&2; exit 1; }
 mkdir -p "$T"
-{ cat "$LUNA"; echo "calls_per_world_day = $CAP"; } > "$T/local.toml"
+{ awk -v t="$THINK" '{ print } /^\[controller\]/ { print "think_every_minutes = " t }' "$LUNA"
+  echo "calls_per_world_day = $CAP"; } > "$T/local.toml"
 git -C "$REPO" rev-parse HEAD > "$T/head.txt"
 git -C "$REPO" status --short -- cognition > "$T/tree.txt"
 cd "$REPO" || exit 1
