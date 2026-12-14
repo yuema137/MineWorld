@@ -97,3 +97,5 @@ speaking time, its speaker holds the floor, silence counts from its end, and an 
 end. Every resident's day moves in all three worlds; no `talk` is refused `Busy`. The files were re-written by the
 test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence
 check was not repeated.
+After merging main `f1b9fb7a0` (PS-1's sleep pressure, #848) into the CC-d branch, the Market Town file was re-written
+again by the writer: only its history fingerprint line moved (11 279 facts, `92205647…` → `5c3a2712…`).
