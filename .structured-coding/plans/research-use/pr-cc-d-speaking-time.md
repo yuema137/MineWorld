@@ -830,3 +830,32 @@ Market Town, seeds 1–5, 7 days, pace 60 and 900, this branch's binary, raw run
 - **The LM lockstep session from a cassette: NOT RUN.** No committed Market Town cassette exists; recording one needs
   a live model, which this PR may not spend on. The LM lane's real-binary lockstep record → replay test (c4) runs on a
   scripted model.
+
+**c5b — `clients/agent`** (lane `impl/cc-d-agent`; its subagent stopped on the usage limit twice and was taken over
+by this session; `bb0f5c05b`, `10006fc91`). Implementation [x]: `say` returns at once; a world `busy`, or a `talk`
+offer unavailable for `busy`, becomes `still_speaking { speaker, until }` when the newest observation discloses the
+person spoken to, or me, as `speaking { until }` (`player._still_speaking`, `disclosed.speaking_until`,
+`models.StillSpeaking`); no floor rule, no clock comparison, nothing queued; tool reference regenerated
+(`docs/reference/agent-tools.*`); new `tests/test_say_floor.py` (units) and `tests/test_play_say_floor.py` (real
+server). Discovery while taking over: the lane's runs hung in `test_play_mcp.py`/`test_play_http.py`. Cause: two
+plain-client helpers looped on `SeatSession.changed()` without `since`, which answers the newest frame at once; with
+`talk` unavailable for a few world seconds they spun on one frame (no await suspended) and never let the next arrive.
+Fixed to wait for a newer frame each turn; the play tests now wait for talk to Alice to be offered before the socket
+cut, and Alice answers a line once talk to its speaker is offered again. Validation [x] (`_evidence/cc-d/agent2/`):
+`uv run --locked pytest` 369 passed, 1 skipped, 3 failed — `test_idle`, `test_restart`, `test_two_handles`, each the
+server refusing `--cadence 600 at time scale 12` (RP-b1's consult-period bound, pre-existing on main, not CC-d's);
+ruff and format clean; pyright `src tests` 0 errors. Mutant (`_still_speaking` never words a busy) caught by both
+floor test files (5 tests).
+
+**After merging main `f1b9fb7a0`** (LDL r5, PS-1, 3D-UP-1, MC-0; LM-controller conflicts resolved by keeping both
+sides, `a0a0ac250`): conversation, sleep and the six cognition crates PASS (`final-crates.log`); cli bin + reply
+consults, hosted replies, cadence invariance, reference, guide, decisions, sleep_until, posture_life (Market Town
+fingerprint re-written after PS-1, `2f0ca655a`), lakeside_bodies, ac5, ac15, restart, social_composition,
+social_sections, inspect, run_restart PASS (`final-cli.log`); clippy `-D warnings` and `cargo fmt --check` clean;
+LM controller units 1 079 passed (three scale modules ignored: `yaml` is not in the environment, pre-existing;
+pyright's two errors are main's `scale_harness.py` import and PS-1's `test_needs_prompt.py`, not CC-d's).
+Godot client checks were not re-run after the merge (no client file changed in it).
+
+**Open items for the coordinator.** (1) `shop_hours` N1-I7 (above) fails on this branch. (2) Pre-existing on main and
+not addressed here: the RP-b1 consult-period refusals (`advance`, `place_names`, agent `test_idle`/`test_restart`/
+`test_two_handles`), `ac3_reconnect`, `facts`, `interaction_runs`, `walking_pace`.
