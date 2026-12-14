@@ -34,19 +34,15 @@ Continuation aid only. The authority is `pr-lt-a-occupancy.md` (§3–§6, §8, 
 
 ## Checkpoint
 
-- [x] C0 `8174bba8f` · [x] C1 `2c8e1aecc` · [x] C2 `7542db834` · [x] C3 `683f684ff` · [x] C4 (this commit)
-- Not ready for operator review: DEV-a-1 (over-occupancy refusal) and DEV-a-2 (3D door hold) await rulings;
-  DEV-a-6 (baselines re-record) awaits the RP-a/LT-a order.
-- Evidence: `/Users/yuema137/mineworld-worktrees/_evidence/lt-a-parity/`; base worktree for parity
-  `/Users/yuema137/mineworld-worktrees/_parity-lt-a-base` (detached at `ee648196e`, removable).
+- [x] C0–C4; [x] DEV-a-1 (`c03285bac`), DEV-a-7 (`3a52b2316`), DEV-a-8 (`4230b884b`), all ruled A.
+- READY FOR OPERATOR REVIEW — DO NOT MERGE (design §11.2a). PR #851.
+- Follow-ups: DEV-a-2 (3D door hold, own PR), DEV-a-6 (baselines after the RP-a/LT-a order), the 2D footprint
+  measure, the `turned-away` memory phrase.
 
-## Open decisions (raised to the coordinator)
+## Open decisions
 
-- DEV-a-1: over-occupancy refusal timing (recommend A, a generation-2 genesis fact).
-- DEV-a-2: 3D client crosses a doorway before the answer (recommend A, a separate 3D PR).
+- None. DEV-a-6 waits on the merge order, not on a ruling.
 
 ## Next action
 
-On the operator's rulings: DEV-a-1 (A: a generation-2 genesis check fact, or B: fold the authored population into
-`held`), DEV-a-2 (A: a separate 3D client PR); then the baselines re-record (DEV-a-6), then READY FOR OPERATOR
-REVIEW.
+Red-team review of #851 (the coordinator sends it); repair on findings in this worktree.

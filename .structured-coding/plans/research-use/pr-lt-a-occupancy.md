@@ -1015,6 +1015,13 @@ Deviations from this design found in implementation:
   where `occupancy` is authored, which no bundled world does); one journal-row parity run of every bundled world at
   the final head (C4) covers both commits and stays inside the validation budget.
 
+### 11.2a Status
+- 2026-12-13: **LT-a READY FOR OPERATOR REVIEW — DO NOT MERGE.** C0–C4 and the rulings on DEV-a-1, DEV-a-7 and DEV-a-8
+  are implemented and validated (§11.1). Follow-ups recorded, not done here: DEV-a-2 (the 3D client's door hold, a
+  separate small PR); DEV-a-6 (`scripts/baselines.txt`, after the RP-a/LT-a merge order is set); the 2D door-hold
+  footprint measure (INCONCLUSIVE, §11.1 C4); a phrase for `turned-away` in the LM memory text (C0-4). Merge
+  identity and parent synchronisation are pending (the primary owns pr-large-towns §6 and overall.md).
+
 ### 11.3 Review
 - 2026-12-13: red-team review `_reviews/835-20261213.md`, PASS-WITH-NITS on r1 (`248ea985b`); N1, N2, the M-a7
   suggestion and the §3.4 sentence folded into r2.
