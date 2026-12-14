@@ -32,8 +32,10 @@ from pydantic import (
 from mineworld_cognition.backend.model import ModelBackend
 from mineworld_cognition.backend.providers import (
     PRESETS,
+    Effort,
     OutputLimit,
     PresetName,
+    PromptCache,
     Reasoning,
     StructuredOutput,
     TemperatureMode,
@@ -167,7 +169,28 @@ class BackendConfig(ConfigModel):
         default="unset",
         description=(
             "The reasoning effort the server should use: `off`, `low`, `medium` or `high`. `unset` "
-            'sends no reasoning setting. Not allowed with `kind = "anthropic"`.'
+            'sends no reasoning setting. With `kind = "anthropic"`, `off` disables thinking, and '
+            "`low`, `medium` or `high` send that effort with the model's adaptive thinking (then "
+            "`effort` must stay `unset`); older Claude models refuse these settings."
+        ),
+    )
+    effort: Effort = Field(
+        default="unset",
+        description=(
+            "How much effort a Claude model spends, set apart from whether it thinks: `low`, `medium` "
+            'or `high`. `unset` sends none, leaving the model\'s default. Only with `kind = "anthropic"`, '
+            "and not together with `reasoning` set to `low`, `medium` or `high`. Pin the model's "
+            'documented default with `reasoning = "off"` for a run that must not drift if the server\'s '
+            "default changes."
+        ),
+    )
+    prompt_cache: PromptCache = Field(
+        default="off",
+        description=(
+            "`system` asks the server to cache each request's system prompt for 5 minutes, which "
+            "lowers the cost of later requests that repeat it; it never changes an answer. Token "
+            "ceilings still count the cached tokens in full. `off` sends no cache setting. `system` "
+            'is allowed only with `kind = "anthropic"`.'
         ),
     )
     temperature: TemperatureMode = Field(
@@ -269,10 +292,19 @@ class BackendConfig(ConfigModel):
                 raise ValueError(
                     'structured_output: kind = "anthropic" supports "json_schema" or "none"'
                 )
-            if self.reasoning != "unset":
-                raise ValueError('reasoning: kind = "anthropic" does not map a reasoning setting')
             if self.output_limit != "max_tokens":
                 raise ValueError('output_limit: kind = "anthropic" always sends max_tokens')
+            if self.effort != "unset" and self.reasoning not in ("unset", "off"):
+                raise ValueError(
+                    f'effort: reasoning = "{self.reasoning}" already sets the effort; set one of them'
+                )
+        elif self.effort != "unset":
+            raise ValueError('effort: only kind = "anthropic" maps an effort setting')
+        elif self.prompt_cache != "off":
+            raise ValueError(
+                'prompt_cache: only kind = "anthropic" maps a cache setting; an OpenAI-compatible '
+                "server caches on its own"
+            )
         return self
 
 
@@ -409,6 +441,33 @@ class ControllerConfig(ConfigModel):
             " the median real conversation (Mastroianni et al. 2021, Study 1)."
         ),
     )
+    daily_life: bool = Field(
+        default=True,
+        description=(
+            "Whether the seat is consulted on its own life's turns (pr-lm-daily-life r5): when a walk it chose ends"
+            " (`reached`), when a part of its own agenda begins (`agenda`), and on the interim rhythm"
+            " (`think_every_minutes`). `false` pins all three off, as a bounded live check or a counterfactual does;"
+            " the home and day lines of the prompt stay, since they only state disclosed facts."
+        ),
+    )
+    think_every_minutes: Annotated[int, Field(ge=0, le=240)] = Field(
+        default=60,
+        description=(
+            "INTERIM until the motivation pack, then off by default (operator, 2026-12-13: a fixed rhythm is too"
+            " rigid; people think when they perceive a change, when a felt state crosses a band, and when their own"
+            " activity ends or commitment comes). The period of the seat's thinking rhythm in world minutes: 0 is off,"
+            " else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult"
+            " restarts it, and each seat's first tick has a seeded phase. The default, 60, and the sweep 30/60/120"
+            " are the ruling on the emergence audit (2026-12-13, audit-emergence.md §7.1, Q-EM-1); the period is"
+            " reported with every run, and its effect is a measured finding."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _rhythm_off_or_bounded(self) -> Self:
+        if 0 < self.think_every_minutes < 15:
+            raise ValueError("think_every_minutes is 0 (off) or from 15 to 240")
+        return self
 
 
 TOPIC_ID = r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$"
@@ -478,6 +537,12 @@ class ControllerOverrides(ConfigModel):
     )
     shuffle_people: bool | None = Field(
         default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
+    daily_life: bool | None = Field(
+        default=None, description="Overrides `[controller]` daily_life for this seat."
+    )
+    think_every_minutes: Annotated[int, Field(ge=0, le=240)] | None = Field(
+        default=None, description="Overrides `[controller]` think_every_minutes for this seat."
     )
 
 

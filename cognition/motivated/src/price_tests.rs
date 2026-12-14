@@ -103,7 +103,7 @@ fn payload(request: &ActionRequest) -> Value {
 #[test]
 fn a_motivated_keeper_moves_toward_the_suggestion_at_its_index() {
     let toward = parameters(json!({ "sell": { "policy": "toward-suggestion" } }));
-    let decided = decide(toward.settings(), 7, PACE, &store(BREAD_SLOT)).expect("a request");
+    let decided = decide(toward.settings(), 7, PACE, PACE, &store(BREAD_SLOT)).expect("a request");
     assert_eq!(decided.action_type().as_str(), "set-price");
     assert_eq!(
         payload(&decided),
@@ -113,7 +113,7 @@ fn a_motivated_keeper_moves_toward_the_suggestion_at_its_index() {
     let plain = MotivatedParameters::default();
     for n in 0..16 {
         let at = BREAD_SLOT + n * 900;
-        let decided = decide(plain.settings(), 7, PACE, &store(at));
+        let decided = decide(plain.settings(), 7, PACE, PACE, &store(at));
         assert!(
             decided.is_none_or(|request| request.action_type().as_str() != "set-price"),
             "consult {n}"

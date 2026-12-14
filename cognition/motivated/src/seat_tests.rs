@@ -90,7 +90,7 @@ fn choices(settings: &Settings, observation: &Observation<Value>) -> Vec<Choice>
 
 fn submitted(settings: &Settings, observation: &Observation<Value>) -> Vec<String> {
     (0..SEEDS)
-        .filter_map(|seed| decide(settings, seed, PACE, observation))
+        .filter_map(|seed| decide(settings, seed, PACE, PACE, observation))
         .map(|request| request.payload().action_type().as_str().to_owned())
         .collect()
 }
@@ -189,7 +189,7 @@ fn a_decision_list_that_weighs_both_options_zero_makes_nobody_sit() {
         )],
     );
     let walked_to_seat = (0..SEEDS).any(|seed| {
-        decide(settings, seed, PACE, &far).is_some_and(|request| {
+        decide(settings, seed, PACE, PACE, &far).is_some_and(|request| {
             serde_json::from_slice::<WalkTo>(request.payload().payload()).is_ok_and(|walk| {
                 matches!(walk.to(), Destination::Place(to) if to.local() == Some(at(6_000, 0)))
             })
@@ -232,4 +232,50 @@ fn a_seated_person_where_the_day_keeps_them_may_stay_seated_and_seeks_no_seat() 
             .any(|choice| matches!(choice, Choice::SeekSeat(_) | Choice::Sit(_))),
         "{listed:?}"
     );
+}
+
+/// ARC-392 (§5.3, D-b-12): alone in the café near a free seat, with nothing routine to do, a person's initiatives
+/// are sitting and wandering. At 900 s the gate is always open, so the share that acts is the scores' alone, `w`; at
+/// a gap Δt it is `w · λΔt`, within 3 standard errors over 25 600 seeded consults. Mutant M-b1 (no Δt) acts `w` at
+/// every gap.
+#[test]
+fn the_initiative_gate_opens_at_its_rate_whatever_the_gap() {
+    use mineworld_decision::{MILLION, chance_ppm};
+    let settings = Settings::defaults();
+    let observation = cafe_with(
+        &[("p.near", 300, 0)],
+        vec![offer("sit", json!({ "point": "p.near" }), None)],
+    );
+    let consults = 25_600_u64;
+    let acted = |gap: i64| {
+        (0..consults)
+            .filter(|seed| {
+                decide(
+                    &settings,
+                    *seed,
+                    SimDuration::from_seconds(gap),
+                    PACE,
+                    &observation,
+                )
+                .is_some()
+            })
+            .count() as f64
+    };
+    let n = consults as f64;
+    let w = acted(900) / n;
+    assert!(
+        w > 0.2,
+        "alone near a free seat, a person often sits at 900 s: {w}"
+    );
+    for gap in [60, 300] {
+        let p =
+            chance_ppm(settings.initiative, SimDuration::from_seconds(gap)) as f64 / MILLION as f64;
+        let expected = n * w * p;
+        let se = (n * w * p * (1.0 - w * p)).sqrt();
+        let observed = acted(gap);
+        assert!(
+            (observed - expected).abs() <= 3.0 * se,
+            "at {gap} s: {observed} of {n} acted, expected {expected} ± {se}"
+        );
+    }
 }

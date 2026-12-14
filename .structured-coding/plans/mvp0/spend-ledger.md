@@ -44,14 +44,17 @@ design's ledger (linked per row).
 | 2026-12-08 | MVP-0A dry run, check 10 on luna, two sessions (10 + 5 min), on `be60c2bec` (docs/mvp0a-checklist-fixes) | OpenAI · `gpt-5.6-luna` | 42 (74 872 in, 3 408 out tokens) | 0.0191 | 2.2372 | `_evidence/mvp0a-dryrun-20261208/trial/luna/`; cost from the recorded cassettes at US$0.20 / US$1.20 per 1M |
 | 2026-12-08 | MVP-0A dry run, check 10 on luna re-run from the corrected checklist (G-1, one `[budgets]` table) | OpenAI · `gpt-5.6-luna` | 43 (76 900 in, 3 804 out tokens) | 0.0199 | 2.2571 | `_evidence/mvp0a-dryrun-20261208/trial/luna-rerun/`; cost as above |
 | 2026-12-11 | CC-b Gate 1 (research-use, #819; Q-CC-9 allowance US$1.00 from the experiments-2 exploratory allowance): live check + session s1 | OpenAI · `gpt-5.6-luna` | 207 (357 149 in, 17 159 out tokens): live check 6, s1 201 | 0.0920 | 2.3491 | `research-use/pr-conversation-closings.md` §14.6; `_evidence/cc-b/gate1/` (cassettes), meter `gate1/spend.py` at US$0.20 / US$1.20 per 1M |
+| 2026-12-11 | #812 F4 root-cause probe (#820; allowance US$0.05, coordinator 2026-12-11) | OpenAI · `gpt-5.6-luna` | 102 (173 916 in, 5 223 out tokens) | 0.0411 | 2.3902 | `research-use/evidence/f4-812/probe-summary.txt`; answers in `_evidence/f4-812/` (the local Qwen re-check cost nothing) |
+| 2026-12-13 | LDL Gate 1 (research-use, pr-lm-daily-life §9; allowance US$1.00, §13): live check (Alice, 1 day, cap 6) + session gate-s1 (6 workers, 2 days, cap 65) | OpenAI · `gpt-5.6-luna` | 835 (1 776 687 in, 98 318 out tokens): live check 12, gate-s1 823 | 0.4733 | 2.8635 | `research-use/pr-lm-daily-life.md` §14.5; `_evidence/lm-daily-life/gate/` (cassettes), meter `evidence/lm-daily-life/spend.py` at US$0.20 / US$1.20 per 1M |
+| 2026-12-13 | LDL isolation session (operator ruling 2026-12-13 "照建议：先合并，再分离重跑": about US$0.5, hard stop US$0.90): all 11 seats on luna, arm A rhythm 60 (hard-stopped at day 1 09:05), arm B rhythm off (2 days), one aborted start | OpenAI · `gpt-5.6-luna` | 1 689 (3 375 124 in, 156 900 out tokens) | 0.8633 | 3.7268 | `research-use/pr-lm-daily-life.md` §14.6; `_evidence/lm-daily-life/iso/` (cassettes); same meter |
 
-**Running total: US$2.3491 of US$100.00** (last updated 2026-12-12 by CC-b #819 on its rebase onto main: main's US$2.2571
-plus its Gate 1 row, US$0.0920; #820's probe row, US$0.0411, is in that open PR and is added by whichever merges second.
-Before it, 2026-12-11 by the merge of main into the B2 fact-recalls lane: its six rows, US$0.0247, then main's two MVP-0A dry-run rows, US$0.0390; before them, the experiments-1 lane,
+**Running total: US$3.7268 of US$100.00** (2026-12-13 by LDL: main's US$2.3902 plus its Gate 1 row, US$0.4733, and its
+isolation row, US$0.8633; a lane merging after it adds its own rows to this figure). Before it, 2026-12-13 by #820, merged after #819: main's US$2.3491 plus
+#812's probe row, US$0.0411. Before it, 2026-12-12 by CC-b #819: main's US$2.2571 plus its Gate 1 row, US$0.0920. Before it, 2026-12-11 by the merge of main into the B2 fact-recalls lane: its six rows, US$0.0247, then main's two MVP-0A dry-run rows, US$0.0390; before them, the experiments-1 lane,
 #743, reconciling with #718). The running totals continue from the exact sum before them, US$2.0886 (1.54 + 0.5250 +
 0.0236), not from the rounded 2.09.
 
-**Luna running total (test LM `gpt-5.6-luna`): US$0.8091 of the pre-approved US$20.00** (2026-12-12: CC-b Gate 1's US$0.0920 added to main's US$0.7171) (2026-12-08: the MVP-0A dry
+**Luna running total (test LM `gpt-5.6-luna`): US$2.1868 of the pre-approved US$20.00** (2026-12-13: LDL's Gate 1 US$0.4733 and isolation US$0.8633 added to US$0.8502) (2026-12-13: #812's probe US$0.0411 added to US$0.8091) (2026-12-12: CC-b Gate 1's US$0.0920 added to main's US$0.7171) (2026-12-08: the MVP-0A dry
 run's check 10 US$0.0191 and its re-run from the corrected text US$0.0199, measured; the N3 session
 US$0.0063; 2026-12-07: the B2 rows
 below the first B2 gate add US$0.0139: the 4811dc209 gate 12 832 + 944 tokens answered, the probe 17 284 + 1 202, the
@@ -92,6 +95,7 @@ rate (claude-api reference, cached 2026-11-03). Design: `research-use/pr-haiku-b
 | Date | Lane / PR | Provider · model | Calls | Cost (USD) | Haiku running total (USD) | Detail |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | Haiku backend design smoke check (docs/pr-design-haiku-backend) | Anthropic · `claude-haiku-5-5` | 14 (10 structured-output and thinking checks, 2 of them an accidental repeat; 4 prompt-caching checks) | 0.0024 (0.002394) | 0.0024 | `research-use/evidence/haiku-smoke-20261212/results.md`; token counts and cost per call measured from each response's usage |
+| 2026-12-13 | HB-a C4: the §6 live dialogue gate on Haiku at `ba9765670` (#829; machine checks PASS) | Anthropic · `claude-haiku-5-5` | 9 (warm-up 1 + ledger 8: 6 recorded with usage, 2 sent without a recorded answer) | 0.0031 (upper bound; the 6 recorded calls measure US$0.001987 with cache reads and writes priced, the warm-up is priced uncached at 1 160 + 33 tokens, and each unrecorded call at the run's largest call) | 0.0055 | `dialogue-memory-evidence/live-gate-20261213-haiku/` |
 
-**Haiku running total: US$0.0024 of the US$190.00 hard stop** (US$200.00 credit). Last updated 2026-12-12 by the
-Haiku backend design.
+**Haiku running total: US$0.0055 of the US$190.00 hard stop** (US$200.00 credit). Last updated 2026-12-13 by HB-a
+(#829, C4).

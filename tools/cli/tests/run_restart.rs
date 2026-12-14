@@ -16,8 +16,10 @@
 //!                                   head is short of the control's
 //! the survivor ignored the save     it reports resuming at that head, with a re-executed tail on at
 //!                                   least one kill point
-//! F-13 never arose                  a line heard before the day-10 restart and answered after it is
-//!                                   located in the log, and it is answered exactly once
+//! F-13 never arose                  a line heard before a day-boundary restart and answered after it is
+//!                                   located in the log when one exists, and it is answered exactly
+//!                                   once; since ARC-392 replies come one second after the line, so the
+//!                                   case is also cut on purpose by reply_consults.rs
 //! ```
 
 mod headless;
@@ -324,11 +326,14 @@ fn stopping_and_continuing_answers_a_line_that_straddles_the_restart_exactly_onc
     );
 
     // F-13's case, located rather than hoped for: the first day boundary at which a line said
-    // before it is answered after it. A run stopped at that day must answer it once, not twice.
+    // before it is answered after it. A run stopped at that day must answer it once, not twice. Since
+    // ARC-392 a line is answered one world second after it, so only a line said in a day's last second
+    // straddles a day boundary and 30 days may hold none: the stop then falls on day 10, and the case
+    // itself — a resume between a line and its reply — is `reply_consults.rs`'s, which cuts the save there.
     let (day, lines) = (1..i64::try_from(DAYS).expect("fits"))
         .map(|day| (day, straddling(&facts, day * DAY)))
         .find(|(_, lines)| !lines.is_empty())
-        .expect("some day boundary in 30 days has a straddling line");
+        .unwrap_or((10, Vec::new()));
     eprintln!("stopping at day {day}: {} straddling line(s)", lines.len());
 
     let continued = fresh("run-continue");

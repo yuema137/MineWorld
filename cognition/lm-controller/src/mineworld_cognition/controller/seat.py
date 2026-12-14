@@ -51,7 +51,7 @@ from mineworld_cognition.config import (
     controller_for,
     layer_policy,
 )
-from mineworld_cognition.controller import fill, resume_file
+from mineworld_cognition.controller import daily, fill, resume_file
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
@@ -66,6 +66,7 @@ from mineworld_cognition.controller.consult import (
     stale_streak_record,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
+from mineworld_cognition.controller.daily import DailyState
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
@@ -87,7 +88,7 @@ from mineworld_cognition.controller.scheduled import (
     logged_answer,
     submitted_from_logs,
 )
-from mineworld_cognition.controller.situation import Situation
+from mineworld_cognition.controller.situation import Situation, observer_asleep
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
@@ -226,10 +227,19 @@ class SeatRunner:
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
         self._runner_counts = dict.fromkeys(
-            ("breaker_trips", "stale_triggers", "handbacks", "unconfirmed_leaves", "scope_defects"),
+            (
+                "breaker_trips",
+                "stale_triggers",
+                "handbacks",
+                "unconfirmed_leaves",
+                "scope_defects",
+                "asleep_dropped",
+            ),
             0,
         )
         self._asked: Asked | None = None
+        self._daily: DailyState | None = None
+        """The daily-life triggers' state (pr-lm-daily-life D-LDL-7), in process memory as `_asked` is."""
         self._felt: Felt | None = None
         """How I felt at the newest observation the `feeling` trigger compared (S35 N-e)."""
         self._submit_lock = asyncio.Lock()
@@ -350,6 +360,18 @@ class SeatRunner:
             self._cursor.store = self._store
         return self._store
 
+    def _reflects_last(self) -> bool:
+        """Whether the newest observation reflects my last request (its `acted_through`): one from before an
+        accepted `go` shows no walk yet and would read as the walk's end (`reached`, D-LDL-7)."""
+        seen = self._newest
+        if seen is None:
+            return False
+        last = self._last_action
+        if last is not None and last[0] == seen.connection:
+            through = seen.frame.acted_through
+            return through is not None and int(through) >= int(last[1])
+        return True
+
     def _persist(self, seat: ResumingSeat) -> None:
         """Writes the current connection's secret (§5.10), and records which connection it belongs to."""
         secret = seat.welcome.resume
@@ -445,13 +467,16 @@ class SeatRunner:
             due = self._due_events(store)
             found = detect(*arguments, due_events=due) if due else detect(*arguments)
             newest = None if self._newest is None else self._newest.frame.observation
+            asleep = newest is not None and observer_asleep(newest)
             for trigger in found:
-                if trigger.kind == "arrived":
+                if trigger.kind == "arrived" and asleep:
+                    self._runner_counts["asleep_dropped"] += 1  # D-LDL-6, interim until G-29
+                elif trigger.kind == "arrived":
                     self._greetings.arrived(trigger, heard_at[trigger.event])
                 elif self._guard.admits(trigger, store, newest):
                     self._pending.offer(trigger, heard_at[trigger.event], self._clock())
             if self._newest is not None:
-                self._greetings.offer(self._newest.frame.observation, self._pending, self._clock())
+                self._offer_greetings(self._newest.frame.observation)
 
     def _due_events(self, store: SeatView) -> Mapping[str, str]:
         """The fact types that raise a `due` consult now: those of the fillers the newest observation lists
@@ -497,7 +522,27 @@ class SeatRunner:
             self._observed.set()
             self._offer_upcoming(seen.frame.observation)
             self._offer_feeling(seen.frame.observation)
-            self._greetings.offer(seen.frame.observation, self._pending, self._clock())
+            if self._store is not None and self._reflects_last():
+                # Only an observation that reflects my last request: one from before an accepted `go` would read
+                # as the walk's end (`reached`, D-LDL-7).
+                self._daily = daily.offer(
+                    self._daily,
+                    self._newest_state().situation,
+                    seen.frame.observation,
+                    self._controller,
+                    self._pending,
+                    seat=self._key,
+                    event=self._store.cursor() or EventId("0"),
+                    received_at=self._clock(),
+                )
+            self._offer_greetings(seen.frame.observation)
+
+    def _offer_greetings(self, observation: Observation) -> None:
+        """The waiting arrivals the observation lets me talk to; asleep, none: they are forgotten and counted
+        (D-LDL-6, interim until G-29)."""
+        if observer_asleep(observation):
+            self._runner_counts["asleep_dropped"] += self._greetings.drop_waiting()
+        self._greetings.offer(observation, self._pending, self._clock())
 
     def _offer_feeling(self, observation: Observation) -> None:
         """The `feeling` trigger (S35 N-e, §4.7): when my needs' words change, or on waking. Its event is the newest
@@ -697,6 +742,9 @@ class SeatRunner:
             answers.append(_answer_kind(answer))
             if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
                 said.extend(answer.result.accepted.events)
+                if request.action_type == daily.WALK_TO:
+                    # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
+                    self._daily = daily.armed(self._daily, request)
             return answer
 
         # MA-3a: every model call of this consult is made for one world instant, the instant its recall is made
@@ -724,6 +772,7 @@ class SeatRunner:
             ),
         )
         record = await consult(prepared.consult, deps)
+        self._daily = daily.consulted(self._daily, self._observation().at)
         if record.outcome == "stale":
             # The deadline passed before any request reached the model (#821, operator 2026-12-12): like a trigger
             # found stale before its consult, it is counted, not logged, and does not hand the seat back, unless it is

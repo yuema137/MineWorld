@@ -11,6 +11,11 @@ reads the server's verdict (`available`) and computes nothing. Pure: no clock, n
 seat's own walking speed (`gait`, `mineworld_sdk.ways`; a stride a world second, `ARC-391`). It
 states facts only and gives no advice about when to leave. `places` are the places a `go` may name: those in
 `ways`, then the next part's place if it is not among them, labelled from the name book and made unique.
+
+`home` and `now_part` (`pr-lm-daily-life.md` D-LDL-1, D-LDL-2): my own `home` record names the place that is my
+home, labelled `my home`, or `<name> (my home)` once the name book holds its name (pr-home-pack §7: no second route
+for a name); it is always among `places`. `now_part` is the part of my day in force now, as schedule discloses my
+agenda to me, and whether I am at its place. A world without the records renders exactly as before.
 """
 
 from __future__ import annotations
@@ -32,6 +37,10 @@ DISPLAY_NAME_COMPONENT = "display-name"
 PASSAGES_COMPONENT = "passages"
 PLACE = "place"
 AGENDA_COMPONENT = "agenda"
+HOME_COMPONENT = "home"
+HOME_SCHEMA = 1
+MY_HOME = "my home"
+SLEEP_UNTIL = ActionTypeId("sleep-until")
 WALKING_COMPONENT = "walking"
 NEEDS_COMPONENT = "needs"
 NEEDS_SCHEMAS = (2, 3)
@@ -118,6 +127,17 @@ class NextPart(CognitionModel):
     """About how many world minutes the way takes at the seat's cadence; `None` when it is not in `ways`."""
 
 
+class CurrentPart(CognitionModel):
+    """The part of my day in force now, as schedule discloses my agenda to me (D-LDL-2), and whether I am at its
+    place. A habit I may ignore (CORE_CONCEPTS §14.1), never an order."""
+
+    label: str
+    place: EntityId
+    since: int
+    until: int
+    here: bool
+
+
 class Situation(CognitionModel):
     me: str
     place: str
@@ -148,6 +168,11 @@ class Situation(CognitionModel):
     governance: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The provisions and my open ballots, as `governance` discloses them to me (ARC-380), one line each;
     empty, and left out of the log, in a world without governance."""
+    home: Place | None = Field(default=None, exclude_if=lambda value: value is None)
+    """My home as my own `home` record names it, with the label it has under `places` (D-LDL-1); `None`, and left
+    out of the log, without the record."""
+    now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
 
     @staticmethod
     def of(observation: Observation, names: NameBook, *, locale: str = "en") -> Situation:
@@ -197,7 +222,8 @@ class Situation(CognitionModel):
                 ),
                 position=position,
                 up_to=_amount(affordance.payload),
-                detail=_governance_detail(affordance.action_type, affordance.payload, ballots),
+                detail=_sleep_until_detail(affordance.action_type, affordance.payload)
+                or _governance_detail(affordance.action_type, affordance.payload, ballots),
             )
             for number, (position, affordance) in enumerate(
                 (
@@ -211,10 +237,19 @@ class Situation(CognitionModel):
         my_sleep = _asleep_record(observation, observation.observer)
         known_ways = ways.of(observation)
         next_part = _next_part(observation, known_ways, ways.speed(observation))
-        places = _places(known_ways, next_part, names)
+        home_id = _home(observation)
+        now_part = _now_part(observation, here_id)
+        extras = (
+            None if next_part is None else next_part.place,
+            None if now_part is None or now_part.here else now_part.place,
+        )
+        places = _places(known_ways, extras, names, home_id)
+        home = next((place for place in places if place.entity == home_id), None)
         return Situation(
             me=labels.get(observation.observer, names.person(observation.observer)),
-            place=here,
+            place=here
+            if home is None or here_id is None or here_id.entity != home_id
+            else home.label,
             at=observation.at,
             present=tuple(present),
             talk_to=tuple(talk_to),
@@ -233,6 +268,8 @@ class Situation(CognitionModel):
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
             governance=_governance(observation, ballots),
+            home=home,
+            now_part=now_part,
         )
 
 
@@ -276,6 +313,12 @@ def _governance_detail(
     if action == PROPOSE:
         return f"{payload.get('change')} {payload.get('provision')}"
     return None
+
+
+def _sleep_until_detail(action: ActionTypeId, payload: JsonValue) -> str | None:
+    """When a complete `sleep-until` offer ends (D-LDL-3): sleep's own instant, `at`, as the time of day."""
+    at = payload.get("at") if action == SLEEP_UNTIL and isinstance(payload, dict) else None
+    return f"until {clock(at)}" if isinstance(at, int) and not isinstance(at, bool) else None
 
 
 def _governance(observation: Observation, ballots: list[dict[str, Any]]) -> tuple[str, ...]:
@@ -336,6 +379,11 @@ def _asleep_record(observation: Observation, entity: EntityId) -> Asleep | None:
             if found.get("asleep") is True and since is not None:
                 return Asleep(since=since, alarm=_whole(found.get("alarm")))
     return None
+
+
+def observer_asleep(observation: Observation) -> bool:
+    """Whether sleep discloses the observer as asleep now."""
+    return _asleep_record(observation, observation.observer) is not None
 
 
 def _whole(value: JsonValue) -> int | None:
@@ -504,20 +552,64 @@ def _next_shift(observation: Observation) -> tuple[str, str, int, bool] | None:
     return SHIFT_LABEL, entity, from_at, True
 
 
+def _home(observation: Observation) -> EntityId | None:
+    """My home's place, from my own schema-1 `home` record (`{"place": {"entity": …}}`); `None` without one, or
+    for a record that does not read."""
+    for entity in observation.entities:
+        if entity.id != observation.observer:
+            continue
+        for record in entity.components:
+            if record.component_type != HOME_COMPONENT or record.schema_version != HOME_SCHEMA:
+                continue
+            place = record.payload.get("place") if isinstance(record.payload, dict) else None
+            found = place.get("entity") if isinstance(place, dict) else None
+            return EntityId(found) if isinstance(found, str) else None
+    return None
+
+
+def _now_part(observation: Observation, here: PlaceId | None) -> CurrentPart | None:
+    """schedule's agenda in force (`place`, `label`, `since`, `until`, flattened beside `next`), and whether my
+    location is its place; `None` without one, or for a record that does not read."""
+    agenda = _component(observation, AGENDA_COMPONENT)
+    if not isinstance(agenda, dict):
+        return None
+    place, label = agenda.get("place"), agenda.get("label")
+    since, until = _whole(agenda.get("since")), _whole(agenda.get("until"))
+    entity = place.get("entity") if isinstance(place, dict) else None
+    if not isinstance(entity, str) or not isinstance(label, str) or since is None or until is None:
+        return None
+    at = None if here is None else here.entity
+    return CurrentPart(
+        label=label, place=EntityId(entity), since=since, until=until, here=at == entity
+    )
+
+
 def _places(
-    known: tuple[ways.Way, ...], next_part: NextPart | None, names: NameBook
+    known: tuple[ways.Way, ...],
+    extras: tuple[EntityId | None, ...],
+    names: NameBook,
+    home: EntityId | None,
 ) -> tuple[Place, ...]:
+    """The places a `go` may name: `ways`, then those not among them of the next part, of the part in force when I
+    am not there, and my home. My home is labelled first, so its label stays as it is and a place of the same name
+    takes the ` (n)` (D-LDL-1)."""
     entities = [way.place for way in known]
-    if next_part is not None and next_part.place not in entities:
-        entities.append(next_part.place)
+    for extra in (*extras, home):
+        if extra is not None and extra not in entities:
+            entities.append(extra)
     seen: dict[str, int] = {}
-    places: list[Place] = []
+    labels: dict[EntityId, str] = {}
+    if home is not None:
+        named = names.name(home)
+        labels[home] = MY_HOME if named is None else f"{named} ({MY_HOME})"
+        seen[labels[home]] = 1
     for entity in entities:
+        if entity == home:
+            continue
         name = names.place(entity)
         seen[name] = seen.get(name, 0) + 1
-        label = name if seen[name] == 1 else f"{name} ({seen[name]})"
-        places.append(Place(label=label, entity=entity))
-    return tuple(places)
+        labels[entity] = name if seen[name] == 1 else f"{name} ({seen[name]})"
+    return tuple(Place(label=labels[entity], entity=entity) for entity in entities)
 
 
 def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, ...]:

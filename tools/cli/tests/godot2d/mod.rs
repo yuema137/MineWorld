@@ -521,7 +521,7 @@ pub async fn stub(script: StubScript) -> (SocketAddr, Arc<Mutex<StubLog>>) {
                         let mut log = shared.lock().expect("log");
                         next_stride = stub_stride(&mut log, &script).then(|| due + script.stride_every());
                     }
-                    if seated && ticks % 10 == 0 {
+                    if seated && ticks.is_multiple_of(10) {
                         seq += 1;
                         let (position, walking) = {
                             let log = shared.lock().expect("log");

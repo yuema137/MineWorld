@@ -1383,6 +1383,74 @@ MERGE AUTHORITY:         never without explicit authorization as above
   - The re-review of r3 (`8db9a37ce`) gave PASS with nit N5, which is folded into r4.
 - 2026-12-13: operator freeze ("全部照建议并定稿"); every §13 question ruled as recommended. Design revision r4.
 
+#### LT-c (implementation session, worktree `impl-lt-c`, branch `impl/lt-c-larkfield`)
+
+**Base:** `origin/main @ ce6b9dec0` (#828). LT-a is **not merged** (its PR design `pr-lt-a-occupancy.md` is a DRAFT,
+`248ea985b` in worktree `design-lt-a`); PARITY-walk and LT-s are not merged. By §6 that permits C0–C4 and defers
+C5, which is what this session builds.
+
+**C0 audit (2026-12-13, at `ce6b9dec0`):**
+
+| Assumption | Finding | Disposition |
+| --- | --- | --- |
+| `employment` has weekday shifts (§4.5) | `systems/employment/src/section.rs` `RawJob`: `employer, workplace, from, until, wage, produces, manages, title`. No weekday field | **G-LT-3 applies**: shifts are daily; the normal-life check accepts daily work |
+| `calendar` has weekdays | yes (`happenings` schedules by weekday) | not read by employment; no change |
+| The attribute sampler has a CLI | `mineworld attributes resolve <world> --json --packs entities` (`tools/cli/src/main.rs` `AttributesCommand::Resolve`), profile `san-diego-county` | **adopted**: the generator builds a throw-away sampling world and reads sex, `core.birth` and ancestry |
+| Furnishing kinds both clients draw | kinds are free keys a Presentation Pack resolves; Market Town uses `table.round`, `chair.dining`, `bench.station`, `shelves.*` | homes reuse the café's `seating.east` group (table and two chairs); workplaces, the park and the station reuse Market Town's places whole |
+| LT-a's merged API matches §4.4 | not merged. The draft recommends `body.occupancy: ibc` or a whole number, absent = no limit (Q-LTa-2 A) | **seam** (below) |
+| Housemates' initial familiarity "through the existing `relationships` section" (§4.2) | there is **no** authorable `relationships:` person section (only `configure/relationships.yaml`, the Interaction List); familiarity is only reduced from meetings | not authored; recorded as G-LT-9. Inventing a section would be a public-contract change (§14 material-deviation stop), so it is left to the operator |
+| People's appearance from the sampler (§5.3 step 3) | Market Town's system list has `appearance` (a `look:` key a Presentation Pack resolves) but not `attributes`, and I-LT-2 fixes the list | no `appearance:` is written; both clients draw the fallback (`ARC-91`). G-LT-7 |
+| Headless `run` of 30 / 100 seats | `ARC-341`: a run takes at most `stride − 1` seats | tests pass `--stride 36` (30) and `--stride 150` (100), the smallest divisors of the 900 s pace above the seat count, until PARITY-walk / LT-e |
+
+**The occupancy seam.** `town.py --occupancy absent|ibc`. `absent` (the default) writes no `occupancy`, which is
+D-LT-4 rule 1's own text ("when absent it is derived") and what today's `bodies` accepts. `ibc` writes
+`body.occupancy: ibc` on every generated place, the draft LT-a's form. Today's `bodies` refuses it as an unknown
+field. When LT-a freezes, LT-d (or a one-line change) picks the form LT-a ruled on. Until LT-a merges, a connected
+town of more than about 13 people is refused by `bodies-capacity` (`ARC-340`; F-LT-1), at 30 and at 100 alike. The
+real-binary test `test_with_bodies_the_full_size_town_waits_only_for_lt_a` pins this: with bodies, both sizes are
+refused only by `bodies-capacity` (absent) or the unknown `occupancy` field (ibc). It is the test that must change when
+LT-a merges.
+
+**Commits (C0 is this ledger, committed last with the evidence; D-LTc-6 joins C2 and C3):**
+
+| Commit | Implementation | Validation | Review |
+| --- | --- | --- | --- |
+| `36f4e8d87` C1 data tables, loader, `derive.py`, DEP-169 | [x] | [x] loader refusals (no cite, no read date, `verify`, undeclared source, shares ≠ 1 ± 1e-6); `derive.py --check` reproduces every derived table from the raw files (`TOWN_SOURCES`, PASS); a wrong-hash raw file refused, exit 2 | [x] cells spot-checked against the sources: B25024 002/003/004/009 against acs.json; OEWS 353023 20.28, 412011 17.80, 291051 79.39 against the API response; LNU02300000 60.1; ATUS Table 6 112,224 / 81,252 / 8.05 against the PDF; RECS 165.56 / 82.51 |
+| `84829abf7` C2+C3 plan, places, spec | [x] | [x] residuals ≤ 1 household per category at 30 and 100; employed round(0.601 N); every shop staffed; one household per home; same seed same plan, another seed moves only who lives where; feasible N ∈ {10 … 300}; refusals (N < 2, shops > jobs, segment too short, lot too wide); every door on its floor and clear of solids; streets ≤ 190 m, ≤ 56 solids, ±100 m; every place reached, homes within 400 m | [x] one house and one shop read against Market Town's conventions: door 0.4 m inside the front wall (as every Market Town place), the shop is Market Town's store whole; RS-1-7 house 12.80 m wide |
+| `852058b8b` C4 people, organizations, routines, CLI | [x] | [x] couples share a surname and are of the other sex; full names unique (a one-surname table forces redraws); older adults employed less often; every routine 2–24 parts, increasing, valid labels, punctual work first, home last; lunch at ATUS's midday peak; personas free of other people's names and of the forbidden words; savings bound 960 000 cents (300 d × 2 000 kcal × 1.60 c/kcal); real binary below | [x] 10 persons of Larkfield-100 read end to end (every 10th file): summaries state age decade, occupation and workplace, household size and address, nothing about anyone else; no forbidden word |
+
+**Mutants (each applied, caught, reverted; 2026-12-13):**
+
+| Mutant | Caught by | Result |
+| --- | --- | --- |
+| M-1: every household 2 adults | `test_households_match_the_census_distribution…`, the 10–300 property test | caught (11 failures) |
+| M-2: persona "Is friends with the neighbours." | `test_personas_hold_only_the_person_s_own_facts` (the forbidden-word scan refuses it) | caught |
+| M-3: work part without `punctual` | `test_every_routine_keeps_schedule_s_rules_and_work_is_punctual[30, 100]` | caught |
+| M-4: two households in one home | `test_every_household_has_a_home_of_its_own` | caught |
+| M-8: the shed bound ×10 | `test_a_home_door_beyond_the_shed_is_refused` | caught |
+| M-12: the ticket office dropped from the spec | `test_a_small_town_loads_with_bodies_and_lives_a_day` (`TOWN_STATION_NO_TICKET_OFFICE`) | caught |
+| determinism: the routine RNG unseeded | `test_the_town_regenerates_byte_for_byte[30, 100]` | caught |
+
+M-3's C5 half (the `work_low` rate) waits for C5.
+
+**Local validation on `852058b8b` (macOS, debug binary built from that base, through `with-slot.sh`; 2026-12-13):**
+
+| Check | Result |
+| --- | --- |
+| `ruff check`, `ruff format --check`, `pyright` over `tools/worldgen` | PASS (0 errors) |
+| `TOWN_SOURCES=… pytest tools/worldgen` (unit, real binary, `derive.py` reproduction; no skip) | PASS, 75 passed in 78 s |
+| `scripts/check_decision_ids.py` | PASS (292 ids, index current) |
+| `mineworld validate` Larkfield-10, every system | PASS |
+| `mineworld validate` Larkfield-30 and -100, every system | **INCONCLUSIVE, pending LT-a**: refused `bodies-capacity` (bakery: 81 points of the 650 mm grid; 117 needed at 30, 397 at 100), as F-LT-1 predicts |
+| `mineworld validate` Larkfield-30 and -100 without `bodies` | PASS |
+| Headless day, Larkfield-30 without `bodies`, `--stride 36` | PASS: 0 faults, 30 of 30 asleep at night, 18 of 18 shifts started, 885 `walk-to` accepted, none refused, 26 purchases, 9.4 s |
+| Headless day, Larkfield-100 without `bodies`, `--stride 150` | PASS: 0 faults, 100 of 100 asleep, 60 of 60 shifts started, 1 928 `walk-to`, none refused, 82 purchases, 32.9 s |
+| Plan report, 30 | households 6/7/2/1 (targets 5.40/7.92/1.77/0.90); homes 8 detached, 2 attached, 6 flats; 18 jobs, 5 at home; longest home walk 112.8 m |
+| Plan report, 100 | households 18/26/6/3 (17.90/26.23/5.88/3.00); homes 27/6/20; 60 jobs, 17 at home; longest home walk 185.7 m |
+
+Not done here: C5 (the 7-day normal-life rule run; needs PARITY-walk and LT-s), the Linux and Windows halves (CI's
+impact-selected `python` layer runs `pytest tools/worldgen` on all three), and LT-d (the checked-in packs).
+
 ### 15.2 Gaps raised (not patched around)
 - **G-LT-1:** no children, schools or guardianship (owner: a future pack).
 - **G-LT-2:** no partnership institution (couples are housemates with initial familiarity; owner: the social-framework
@@ -1390,6 +1458,79 @@ MERGE AUTHORITY:         never without explicit authorization as above
 - **G-LT-3:** weekday shifts, if `employment` lacks them (settled at LT-c C0).
 - **G-LT-4:** no transit, so no commuting out (owner: a future `lines` pack).
 - **F-LT-4:** the tiler is broken against the town rule (Q-LT-9).
+- **G-LT-5 (LT-c):** given names are not weighted by birth year: the SSA yob files refused automated download
+  (HTTP 403), so names come from the Census 1990 first-name frequencies by sex (D-LTc-1).
+- **G-LT-6 (LT-c): closed** by the operator's ruling of 2026-12-13. Same-sex couples are allocated at the ACS 2024
+  San Diego share of married couples:
+  - B09019011 same-sex spouses 11 818, against all spouses (B09019010 + B09019011) 578 845, a share of 0.020417 (`households.yaml`).
+  - Allocated by largest remainder, like the other cells. It yields 0 of 7 couples at 30 residents (target 0.14)
+    and 1 of 25 at 100 (target 0.51).
+  - The ruling named B11009. Census Reporter does not serve it, and the Census API needs a key. B09019 carries the
+    same split counted by person, one spouse per married-couple household.
+  - The split between male and female couples is not modelled: a partner has the first member's sex.
+- **G-LT-7 (LT-c):** no `appearance:` look for generated people (C0 audit); a presentation PR or the `attributes`
+  system is the owner. Until then Larkfield is **research-only**: in a client, its people draw the fallback
+  figure, below `npc-same-standard` (red team #844).
+- **G-LT-8 (LT-c):** personas carry a summary of the person's own facts only, no traits or speech: no sourced
+  personality data was read. Owner: the person-model work.
+- **G-LT-9 (LT-c):** no authorable initial familiarity between housemates (C0 audit). The operator ruled on
+  2026-12-13 (R2) that `relationships` gets an authorable section. Its design is PR RI, #847
+  (`pr-relationships-initial.md`, DRAFT), owned by `relationships`, with ARC-395 proposed; it is not part of LT-c.
+  T1's prereg states the starting condition (red team #844).
+- **G-LT-10 (LT-c):** mobile homes and boats/RVs (ACS B25024 010, 011) are not modelled; the structure shares are
+  renormalised over one-unit and multi-unit structures.
+
+#### LT-c review round (red team `_reviews/844-20261213.md`, PASS-WITH-NITS; operator rulings 2026-12-13)
+
+| Item | Disposition |
+| --- | --- |
+| **R1** (an authored daily lunch and leisure outing) | **Ruled:** lunch and leisure default to home. Going out is the person's decision (needs, controllers). `town_people.routine` writes `lunch` and `leisure` at the home Place. The non-employed keep one errand at a food shop (the purchasing row's hours), and the employed keep one after the shift. The test asserts every `lunch`, `leisure` and `home` part is at home |
+| **R2** (couples start as strangers) | **Ruled:** a separate design, PR RI (#847), not folded in (G-LT-9 above) |
+| **G-LT-6** | **Ruled:** same-sex couples at the ACS share (above) |
+| **N1** (the reproduction check runs only where the raw files are) | `derive.py --fetch --sources DIR --check` downloads every raw source and checks it. A fresh fetch on 2026-12-13 matched every recorded hash. The BLS response's per-call `responseTime` is excluded from its hash (`volatile` in `sources.yaml`). DEP-169 records that Census Reporter's bytes may change without a cell changing. **Not done here: a scheduled job.** Any change under `.github/` is a global CI prefix (`scripts/ci_impact.py` `GLOBAL_PREFIXES`), which would make this PR run the full matrix. Scheduling the command (weekly or nightly) is the CI owner's one-line change, offered to the coordinator |
+| **N2** (`ratio(age)` raises `ValueError` below 20) | `town_people.employment_ratio` refuses by name (`TownRefused("age 17", "below the labour table's first band (20)")`), tested |
+| National households (D-LTc-4) | A **modelling choice**: CPS ASEC's adults-per-household distribution is national. San Diego's higher housing cost likely means more multi-adult households. A San Diego check against ACS B11016 (household size, persons not adults) is left to LT-d's report |
+| Work-at-home reading | `all-work-at-home-share` is ATUS Table 6's per day worked share of the employed who did not work at their workplace ("elsewhere", mostly home), used as a per-person "works from home". Shifts are daily (G-LT-3), so the per-day and per-person readings coincide here. Table 6 has no "only at home" row |
+| SSA by birth year (D-LTc-1) | The operator may fetch `names.zip` once by hand. With its SHA-256 and read date recorded, `derive.py` can weight given names by birth year as designed |
+
+**Extra mutants (each applied, caught, reverted):**
+- Surnames drawn by count alone, ignoring ancestry: caught by `test_surnames_follow_the_sampled_ancestry[asian]`.
+- Employment uniform by age: it survived the first version of the test, which compared only that the old are employed
+  less often. The test now requires the 65+ rate to be under half the 25–54 rate (BLS 18.9 % against ≈ 80 %), and the
+  mutant is caught by `test_older_adults_are_employed_less_often_than_prime_age_adults`.
+- The work-at-home share forced to 0: caught by `test_employment_is_the_bls_ratio_and_every_shop_is_staffed[30]`.
+- The work-at-home share forced to 1: caught; with no jobs left on site, the plan refuses "cannot staff every shop".
+- R1, lunch at a food place: caught by `test_every_routine_keeps_schedule_s_rules_and_work_is_punctual[30]`.
+
+**Local validation of the review round (macOS, through `with-slot.sh`):**
+
+| Check | Result |
+| --- | --- |
+| ruff, format, pyright | PASS |
+| `TOWN_SOURCES=… pytest tools/worldgen` (unit, real binary, `derive.py` reproduction; no skips) | PASS: 82 passed. The new tests are the same-sex allocation ×3, surnames by ancestry ×3 and the age refusal |
+| `derive.py --sources … --check` | PASS |
+| `derive.py --fetch --check` into an empty directory | PASS |
+| Plan reports | couples: same-sex 0 / opposite-sex 7 at 30; 1 / 24 at 100 |
+
 
 ### 15.3 Deviations
-None yet.
+Bounded, LT-c (recorded as they were made; none touches §14.1 or a frozen decision's substance):
+- **D-LTc-1 (data source):** given names from the Census 1990 first-name lists, not SSA yob (G-LT-5).
+- **D-LTc-2 (data source):** floor areas from EIA RECS 2024 Table HC10.1 (heated square feet per unit, a mean), not
+  the AHS median by structure: the AHS by-structure figure is an interactive query no script could read. Detached
+  186.4 m², attached 126.0 m², flat 72.4 m².
+- **D-LTc-3 (data vintage):** OEWS wages are May 2025 (the BLS API returns the latest year), not May 2024. A wage below
+  the City of San Diego minimum (waiters, USD 17.23) is raised to USD 17.75.
+- **D-LTc-4 (data source):** the adults-per-household distribution is computed from the CPS ASEC 2025 public-use
+  household file (H_NUMPER − HUNDER18, weighted by HSUP_WGT), not derived from a mean. The mean, 1.9065, is reported.
+- **D-LTc-5 (geometry convention):** a room's floor edge is its wall, as in every Market Town place file, not four wall
+  solids with a door gap. Workplaces, the park and the station reuse Market Town's places whole (§5.3 step 2: "reused
+  from the café's kinds").
+- **D-LTc-6 (commit plan):** C2 and C3 are one commit: the plan's street allocation reads the template places'
+  frontages, so C2's tests need C3's reader.
+- **D-LTc-7 (files):** `town.py` is the CLI and orchestrator; the stages are `town_data.py`, `town_plan.py`,
+  `town_geometry.py`, `town_people.py`, each under the §4 size thresholds. The functions are §5.3's.
+- **D-LTc-8 (scope):** the spec `worlds/_specs/larkfield.yaml` lands with LT-c: it is the generator's input and its
+  tests read it. LT-d keeps the generated packs, far fields and READMEs.
+- **D-LTc-9 (record number):** the reuse record is `DEP-169` (a dependency decision; `DEP-168` is claimed on the CC-d
+  branch). C5's `ARC-<next>` record is not needed for it.

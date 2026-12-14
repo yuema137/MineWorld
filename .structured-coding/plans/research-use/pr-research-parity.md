@@ -1185,6 +1185,274 @@ fast-forward", and a6 updates the checklist to say so.
 - [x] Operator answers to §12 (2026-12-13; header).
 - [x] `DESIGN FROZEN` for RP-a and RP-b1 (2026-12-13).
 - [ ] RP-a implementation (fresh session, §13).
-- [ ] RP-b1 implementation.
+- [ ] RP-b1 implementation (branch `impl/rp-b1-cadence`, base `ce6b9dec0`; ledger in §14.2).
+
+### 14.2 RP-b1 implementation ledger (live)
+
+**Base deviation (bounded, coordinator 2026-12-13).** §13 says RP-b1's base is `origin/main` after RP-a merges. The
+coordinator dispatched RP-b1 in parallel with RP-a on `ce6b9dec0`. RP-b1 therefore still sees `walk-step`, stride
+rounds and `Consult::stride`, and leaves them alone. The files shared with RP-a are `tools/cli/src/run.rs` (RP-b1 keeps
+the stride rounds and adds the reply consults through a new `run/replies.rs`), `tools/cli/src/hosted.rs` (`PacedSeat`)
+and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second rebases, as the coordinator ruled.
+
+**Commits.**
+
+| Commit | Implementation | Deterministic validation | LLM logic review |
+| --- | --- | --- | --- |
+| b1 `3e4f2fa40` | [x] ARC-392 and its notes on ARC-27, ARC-341 and Q-MA3b-1; `PerHour`, `chance_ppm`, `longest_gap`, `check_period`, `Draw::ppm`; `Consult { elapsed, period }`; `busiest_draw` and `addressed` on the model traits; `reply_instant` and `reply_lookback` | [x] six cognition crates' tests pass, with 9 new rate tests; clippy `-D warnings` on those and on `mineworld-cli --all-targets`; fmt | [x] every host passes the pace to both fields, so no behaviour changes; the bound is refused by model name; integer arithmetic only |
+| b2 | [x] rule's initiatives become `PerHour` (draws 0, 9, 13, 14, 16); answer window and price slots use `elapsed`; condition rungs use `period`; class table in `paced.rs` | [x] rule-controller tests (111 pass, 3 new: busiest covers every band, greeting rate at 60/900 ± 3 SE (M-b1), answer chance unchanged by Δt (M-b5)); 900 s fixed point on the goldens, unchanged byte for byte: `cargo test -p mineworld-cli --test decisions --test posture_life --test lakeside_bodies --test sleep_until` PASS (20 tests, among them the social café 30-day summary, Lakeside doorways-only 30 days and the pre-N2 two-day comparison); clippy and fmt clean | [x] conversions are only on initiative draws; reactive draws 1 and 8 untouched; cumulative bands keep their order, so the passing-through branch picks the same band at 900 s; `BUSIEST_DRAW` covers every shared draw (tested) |
+| b3 | [x] `motivated`'s initiative gate, draw 6, `λ` 1 per 900 s (D-b-12); `Choice::is_discretionary`; `score::gated`; reply window `[t − elapsed, t)` (D-b-6); price slots on `elapsed`; `busiest_draw` = the gate | [x] `cargo test -p mineworld-motivated` 69 PASS (new: gate rate at 60/300 s = `w·λΔt` ± 3 SE); `cargo test -p mineworld-cli --test motivated --test motivated_town --test decision_models` PASS (at 900 s the gate is always open); clippy and fmt clean; `q₉₀₀` measured and recorded (`evidence/research-parity/motivated-q900.txt`) | [x] the literal §5.3 gate broke three tests at 900 s, and the reason is recorded (D-b-12); the implemented gate is exact at 900 s and rate-invariant elsewhere; flagged to the red team |
+| b2-A `841760c39` | [x] the joint initiative roll (`initiative.rs`, draw 7), operator ruling (A) | [x] rule-controller 113 PASS; A-2 distribution at 900 s, seeds 1–5, base against A, 11 kinds within 3 SE: PASS 11 / 11 (`evidence/research-parity/distribution-20261213.txt`) | [x] red team A-1 (would-act ranges, a new draw index), A-3 (bound 900 s) |
+| b3 follow-up `10806f485` | [x] D-b-12-1: `motivated`'s routine choices behind the gate (closed = stay) | [x] motivated 69 PASS; invariance re-measured below (sold 112 / 114 / 122, items-consumed 102 / 105 / 112: PASS) | [x] at 900 s the model is exactly as before |
+| b4 `a3012f456` | [x] reply consults in `run` (`run/replies.rs`, position resume) and the server (`heard`, `HostedSlot` replies, consult re-read), `PacedSeat`, the cadence bound in `run` and `serve` | [x] server lib 97 PASS, cli bin 20 PASS; `reply_consults` PASS (4 cuts incl. a shared instant); `hosted_replies` PASS (60×: 22 quoted replies, 300×: 12, all one second after the line); `scheduled` PASS; final batch in b5 | [x] the server learns no conversation vocabulary (`addressed` is the model's); a consult that cannot be made is passed |
+| b5 | [x] invariance evidence, A-2 distribution, re-recorded goldens with reasons | [x] see below | [x] |
+
+**STOP (§13, "the invariance relation failing with reply consults on"), 2026-12-13, reported to the coordinator.**
+
+- *Measured:* Market Town, rule only, seed 1, one day, the b1–b4 tree. Pace 60 against pace 900:
+  - `conversation-started` 86 vs 57;
+  - `walk-started` 463 vs 298;
+  - `spoke` 369 vs 246;
+  - `invited` 37 vs 37.
+
+  `cadence_invariance.rs` (15 % tolerance) FAILS.
+- *Diagnosis:* rule's initiatives are independent sequential draws that mask one another: the agenda (13, 90 %),
+  the social roll (9), the rest band (16, 50 %), the walking roll (0, 85 %) and the offered band (14). Each converts
+  correctly by itself. At 900 s, though, the 900 s chances of the bands applicable in one state sum past one per
+  consult: the 900 s regime is saturated. For someone away from their agenda, the agenda takes 90 % of consults at
+  900 s but 6 % at 60 s. So the walking roll behind it gets about 10 % of its exposure at 900 s and about 94 % at
+  60 s. This is not §5.1's residual bias, which is about higher rungs, and per-band linear conversion cannot remove
+  it.
+- *Options put to the operator:*
+  - (A) One shared ppm draw over every initiative band, with disjoint ranges in today's order. Each band's rate is
+    its effective (masked) 900 s chance, `λ_j = p_j·∏_{i<j, applicable}(1 − p_i)/900`. Invariance is then exact
+    for Δt ≤ 900, and the outcome distribution at 900 s is today's. The goldens move, because the draw-for-draw
+    fixed point is lost. Recommended.
+  - (B) Report the bias and relax §7.2.
+  - (C) Lower the rates so that Σλ·900 ≤ 1 (a change to Q-RP-5).
+- *Held until ruled:* b5's invariance evidence and the goldens.
+- **Ruled (A) by the operator, 2026-12-13, relayed by the coordinator.** The red team confirmed (A)
+  (`_reviews/rpb1-stop-20261213.md`) with these conditions:
+  - A-1: a band is applicable only if it would act when hit, with its request built from its own sub-draws, and the
+    joint roll takes a new draw index;
+  - A-2: record that b2's claim becomes "the 900 s distribution is today's", that D-RP-8 is one joint draw, and
+    that Q-RP-5 reads the effective masked chances; re-record the goldens with an explained diff, and check per-kind
+    counts at 900 s over seeds 1–5 against base within 3 SE;
+  - A-3: the rule bound is 900 s, and the in-interval state-change bias is reported;
+  - D-b-12-1: show that motivated's routine choices are condition-class, with a cadence test for purchases and
+    meals.
+- *Implemented (A):* `cognition/rule-controller/src/initiative.rs` (`Band`, `roll`, draw 7). `paced.rs` builds every
+  band's request first: the agenda, leave / invite and join, sit, offered, then the walking roll as one group. The
+  seated hold stays a fixed thinning before the roll (D-b-4). A walking band whose walk my own walk already makes
+  is a range that asks for nothing, so carrying on still ends the consult. `BUSIEST_DRAW` is 1 per 900 s.
+  Rule-controller tests: 113 PASS, including the joint roll's unit tests (masked share at 900 s, linear at 60 s, no
+  range for a band that would not act).
+- *Re-measured (seed 1, one day, Market Town, rule only), pace 60 / 300 / 900:*
+  - `conversation-started` 57 / 53 / 58;
+  - `walk-started` 345 / 298 / 316;
+  - `invited` 37 / 35 / 32.
+
+  All motivated, the same runs: `sold` 29 / 30 / 31, `items-consumed` 33 / ? / 27, `conversation-started` 7 / 11 /
+  14. Small counts; the five-seed evidence is in b5.
+
+**Operator rulings of 2026-12-13 (second set), relayed by the coordinator after the network outage.**
+
+1. The residual masking bias is accepted and reported, and §7.2's tolerance for `rule` is 25 %.
+2. Initiative must emerge from people's motivation (traits and needs), not from tuned dice. A new design (traits and a
+   motivation pack) will replace the chance bands of `rule` and `motivated`. From now on the dice `rule` controller is
+   a declared random baseline: ruling A stays as implemented, and no further effort goes into `rule` fidelity.
+3. Finish D-b-12-1, re-measure, re-record the goldens, and push the draft PR.
+
+**§7.2 invariance evidence (b5).**
+- Run: Market Town, seeds 1–5 for rule and 1–3 for motivated, 3 days, at pace 60, 300 and 900, with reply consults
+  on, on the b4 binary.
+- Files: `evidence/research-parity/invariance.sh`, `invariance-lines-20261213.txt`, and `invariance-20261213.txt`
+  (produced by `invariance_summary.py`).
+- **rule: PASS on every kind at 60 and 300** at the ruled 25 %. The residual bias stands as reported:
+  conversations 173.6 / 167.4 / 156.0, walks 963 / 929 / 864, lines 716 / 683 / 596. That is 11–20 % more at
+  60 s than at 900 s, because a consult taken by a condition rung loses that consult's exposure (§5.1).
+- **motivated: 3 relations FAIL at §7.2's 10 %; reported as a finding, not tuned (ruling 2).**
+  - walks at 60 s: 369 against 415;
+  - conversations at 300 s: 39.3 against 31.7;
+  - lines at 300 s: 79 against 59.
+
+  The counts are small (3 seeds, SE 2–7). Purchases and meals PASS after D-b-12-1.
+- The CI version is `tools/cli/tests/cadence_invariance.rs`: rule at 25 %; motivated purchases within 15 % and meals
+  within 25 %.
+
+**A-2 distributional check (b5).**
+- Run: Market Town, rule only, seeds 1–5, 3 days, pace 900, without reply consults. The base is `b03643418`'s
+  independent draws; A is the joint roll.
+- Files: `evidence/research-parity/distribution.sh`, `distribution-lines-20261213.txt` and
+  `distribution-20261213.txt`.
+- **11 of 11 kinds within 3 SE.** For example: conversations 243.0 against 242.2, walks 785 against 797, invitations
+  85.0 against 77.8, purchases 45.6 against 46.8.
+
+**Goldens re-recorded (b5), each with its reason:**
+- `fixtures/decisions/social-cafe-seed-7-30-days.txt`:
+  - consults 85 343 → 102 943 (the reply consults);
+  - conversations 5 597 → 3 503, lines 8 541 → 13 581 (fewer, longer conversations);
+  - walks 11 337 → 13 489.
+- `fixtures/lakeside/doorways-only-30d-seed7.txt`, with a `# reason` line.
+- `fixtures/posture_life/*.txt`, written by the test's own writer; `SOURCE.md` note.
+- `fixtures/pre-n2-market-town/run-seed-7-days-2.txt`: `SOURCE.md` gets a note and the new sha256.
+
+**Final local validation (b5 head, through `cast-slots/with-slot.sh`, CAST_PRIORITY=1), all PASS:**
+- `cargo test -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-price-reporter
+  -p mineworld-scheduled -p mineworld-installed-models -p mineworld-server`;
+- `cargo test -p mineworld-cli --bin mineworld` plus 20 integration binaries: `decisions`, `posture_life`,
+  `lakeside_bodies`, `sleep_until`, `cadence_invariance`, `reply_consults`, `run_restart`, `hosted_town`,
+  `hosted_replies`, `scheduled`, `motivated`, `motivated_town`, `decision_models`, `run`, `demo_a`,
+  `lockstep_run`, `food_energy`, `give_way_restart`, `fx24` and `needs_controllers`. In total 77 passed,
+  0 failed and 19 ignored (milestone-only).
+- clippy `-D warnings` (`--all-targets`) on the touched crates, and fmt, are clean.
+
+**Mutants (each caught by a named test; reverted):**
+- M-b1, a chance that ignores Δt: 4 `rate_tests` fail.
+- M-b5, the answer chance scaled by Δt: `a_line_is_answered_with_the_same_chance_one_second_or_a_pace_later` fails.
+- M-b3, run's reply consults disabled: `reply_consults` fails, with replies arriving at the next lattice consult.
+- M-D-b-5, resume at the head instant + 1, the old rule: `reply_consults` fails at the cut between two acts at one
+  instant, because the fact row counts differ.
+
+**Red-team review of #852 (`_reviews/852-20261213.md`, PASS-WITH-NITS): the required items and the nits.**
+
+*Required:*
+- **C1 (done, `2180a4228`).** `run()` was 308 lines and `run.rs` 1 023. They are now 92 and 781.
+  `run/schedule.rs` holds `ConsultSchedule`: the start position, the reply consults and the round loop.
+  `run/consult.rs` holds one consult. `run()`'s setup moves into `roster`, `resolve_seats`, `rebuild_schedules` and
+  `open_hosting`. `round_consult` carries `#[allow(clippy::too_many_arguments)]` (eight arguments: the loop's
+  mutable state). It is recorded as a review trigger, not hidden.
+- **C2 (done).** Seven more mutants were planted by `evidence/research-parity/mutants.sh`, each restored after. Every one
+  was caught:
+  - M-b2 (`1 − (1 − p₀)^(Δt/900)`): `rate_tests::the_expected_count_is_the_rate_at_every_cadence` and 3 more.
+  - M-b4 (`elapsed` replaced by the pace): `reply_consults` fails on the "answered once" and one-second checks.
+  - M-r1 (masking ignored): `initiative::each_band_acts_at_its_masked_900_s_share_per_world_second`.
+  - M-r2 (a band that would not act still takes a range): `initiative::a_band_that_would_not_act_takes_no_range`.
+  - M-r3 (the joint roll on sub-draw index 2): `decisions::with_no_decision_list_run_prints_what_the_base_printed`, the
+    30-day golden. That is a strong but non-specific catch: any index change moves it. No dedicated sub-draw
+    independence test is added, since `rule` is now a baseline.
+  - M-g1 (motivated's gate always open): `seat_tests::the_initiative_gate_opens_at_its_rate_whatever_the_gap`.
+  - M-h1 (hosted `heard` returns `None`): both `hosted_replies` cases.
+- **C3 (a duty, not done here).** RP-b1 merges first (coordinator, 2026-12-13), so RP-a rebases onto it. After the
+  rebase, RP-a re-runs these on its exact rebased head, then re-records the goldens once, with both reasons:
+  - `reply_consults`, `run_restart`, `hosted_replies`, `cadence_invariance`;
+  - the golden binaries: `decisions`, `posture_life`, `lakeside_bodies`, `sleep_until`;
+  - RP-a's `walk_parity`.
+
+*Nits:*
+- **N1, the A-2 check's power.** The minimum detectable difference per kind is the `3SE` column of
+  `distribution-20261213.txt`. Examples: conversations 25, walks 50, `joined-group-activity` 7.3, `invited` 14.5.
+  `joined-group-activity` moved +53 % (9.4 → 14.4, about 2 SE), the one suggestive shift. The joint roll keeps
+  the join band's acting share by construction: it has the same width, and it is ranged only when it would act,
+  exactly where the independent draw let it act. No mechanism was found. The counts are small, and `rule` is now a
+  declared baseline (ruling 2), so it is flagged, not investigated further.
+- **N2.** `motivated`'s gate is a decision rate of about 900 s at every cadence (ARC-392). Lateness at 60 / 300 / 900 s:
+  11 / 5 / 0 `late-for-shift` over 3 seeds × 3 days.
+- **N3.** For `motivated`, CI (`cadence_invariance.rs`) pins only purchases and meals. Its social and walking counts
+  are **reported** under §7.2, not invariant, and a CI pass does not claim them.
+- **N4.** Hosted owed replies are lost on a server restart (ARC-392).
+- **N5 (done, `2180a4228`).** The slot is the one owner of owed replies. `HostedController::replying()` tells the
+  controller just before `decide`, and `PacedSeat` keeps only a one-shot flag. There is a new slot test.
+- **N6.** The cost is O(facts × seats), as noted in ARC-392.
+- **N7.** CC-d's signature changes to `reply_instant` and `reply_lookback` are recorded in ARC-392.
+
+**Re-validation after the review round (merged with `origin/main` @ `2048b47de`; `with-slot.sh`, CAST_PRIORITY=1).**
+All PASS:
+- clippy `-D warnings --all-targets` over the 8 touched crates;
+- the cognition crates and `mineworld-server`: 415 passed, 0 failed;
+- the `mineworld-cli` bin and the same 20 integration binaries as before: 77 passed, 0 failed, 19 ignored;
+- fmt clean.
+
+**§7.3 ATUS shares: not run (INCONCLUSIVE).** RP-b1 only reports them and sets no pass condition. Ruling 2 replaces the
+chance bands they would describe. The experiments lane's `daylife.py` was not available in this lane, and neither was
+the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
+
+**Bounded discoveries (each resolved within the frozen principles).**
+
+- **D-b-1 `Consult::period` is kept, renamed from `pace`.** §5.2 removes `Consult::pace`. The answer window becomes
+  `elapsed`, as designed. The condition rungs, though, need the lattice look-ahead ("would waiting until the next
+  consult make me late?": `commute::due`, `holds`, `errand_fits`, `needs::asleep`). With `elapsed` alone, a commute
+  checked at a 1 s reply consult would look 1 s ahead while the next lattice consult is a pace away, so people would
+  set out late. §9's #807 row already names the "host's lattice period". Price slots tile time like answer windows,
+  so they read `elapsed`.
+- **D-b-2 `Draw::ppm` is percent-major.** §5.1 writes the draw as `draw.below(1_000_000, n)`. That draw is not
+  `below(100, n)` scaled, so b2's acceptance ("at elapsed = 900, every band chooses exactly as before") could not
+  hold. `ppm(n) = below(100, n)·10 000 + four more digits of the same mix` makes `ppm < p·10 000 ⇔ below(100) < p`
+  exact. The draw indices and salts are unchanged, as §5.1 requires.
+- **D-b-3 rule's busiest draw is the agenda's.** §5.1's example takes draw 0 (85 %, Δt_max ≈ 1 059 s). The busiest
+  draw is draw 13, the agenda's 90 % (Δt_max 1 000 s). The default 900 s still passes.
+- **D-b-4 the seated hold stays unconverted.** Draw 16 has two uses. Sitting down (or seeking a seat) is an initiative
+  and is converted. Holding the seat while seated is a fixed 50 % that thins the initiatives below it. Converting it
+  too would scale those initiatives twice, and the seated person's rate of setting off would then depend on Δt.
+- **D-b-5 resume is a position, not an instant.** With shared instants, "a request at the head ⇒ resume at head + 1"
+  would skip the consults ranked after the head's seat at the head's instant. Resume starts at `(head instant, head
+  seat + 1)`, or at the head seat itself for an external seat re-stepped (`ARC-383`). Reply consults and each seat's
+  last deciding consult are recomputed from every fact at or after `start − pace − reply_lookback()`, with no upper
+  bound, so a line at the head instant ordered before the head (LT-e red team R1) owes its reply at `+ 1`. This
+  matches LT-e's D-LTe-10 item 4.
+- **D-b-6 motivated's reply window becomes `[t − elapsed, t)`.** It was `(t − pace, t]`. Under reply consults, a
+  line said at a shared instant after the listener's consult there would fall in no window. Rule's window has been
+  `[ , )` since the ARC-27 note of 2026-11-27.
+- **D-b-7 hosted reply consults are held by `HostedSlot`.** They are a set of instants, separate from the
+  controller's chain. The runtime re-reads the earliest due consult after each one, so a reply consult runs at
+  h + 1 inside the same tick at any scale. A consult the runtime cannot make (the world will not advance, or the
+  seat's Person is missing) is passed. Otherwise the re-read loop would ask for it forever.
+- **D-b-8 `HostedController::heard(observer, fact) -> Option<WorldTime>`, default `None`.** §5.2 names
+  `heard(envelope)`, with `PacedSeat` setting its own next consult. The slot holds the reply instead, because the
+  slot owns the due instant.
+- **D-b-9 the hosted bound is checked at start against the start scale.** That scale is the flag's, else the pack's.
+  A save's journal scale or a live rescale (`ARC-69`) can exceed the bound. The chance then saturates at 1, and this
+  is recorded as a limitation.
+- **D-b-10 an external seat's fallback consult is told `elapsed = pace`.** The cognition process, not `run`, tracks
+  that seat.
+- **D-b-12 motivated's gate offers every choice when open (flagged for the red team; it departs from §5.3's literal
+  mechanism, not from its aim).**
+  - *Previous assumption (§5.3):* when the gate opens (`λ_init = q₉₀₀/900 s`), selection runs over the discretionary
+    choices with `Stay` removed; when it is closed, over the routine choices.
+  - *Evidence:* `q₉₀₀` was measured as specified: 36 441 of 84 710 consults, 0.430, on Market Town, seeds 1–5, 30 days
+    (`evidence/research-parity/motivated-q900.txt`). With that gate, three existing tests that pin behaviour at
+    900 s failed:
+    - a hungry resident at lunch bought food in 38 of 64 seeds, against 64;
+    - a fed resident at dinner bought in 30 of 64, against 0;
+    - a candle was bought at a meal in 16 of 64, against 0 (#677: nobody buys a non-food by chance).
+
+    With `Stay` removed, an open gate makes the only discretionary option certain, however low it scores.
+    Routing the routine choices first fixed the first two, not the third.
+  - *Implemented:* open, every choice is offered, `Stay` included (the selection made before the gate existed).
+    Closed, only the routine choices and `Stay` are offered. `λ` is 1 per 900 s (`INITIATIVE`, 4 per world hour).
+  - *Consequences:*
+    - At 900 s the gate is always open, so `motivated` decides exactly as before. This is §5.3's aim, "the rate
+      that reproduces today's behaviour at the 900 s pace", met exactly rather than in counts.
+    - At a gap Δt the discretionary choices are offered at the same rate per world hour, so INV-RP-6 holds.
+      *Which* choice, `Stay` included, stays the scores'.
+    - The busiest-draw bound for `motivated` becomes 900 s.
+  - *Validation:* all 69 `motivated` tests pass, including the new gate-rate test (`seat_tests.rs`: the share
+    acting at 60 s and 300 s is `w·λΔt` within 3 SE, where `w` is the share at 900 s).
+- **D-b-13 #807's `a_pace_longer_than_a_window_is_refused` used `--pace 1800` as the pace that runs.** That pace is
+  now refused for a `rule` seat, whose bound is 1 000 s. The test keeps its relation, "a pace equal to the window
+  runs, a longer one is refused by the window rule", with a 15-minute window: `--pace 900` runs and `--pace 1800`
+  is refused for the window. `run` checks the scheduled-act window before the model bound, so #807's message comes
+  first. #807's frozen design is unchanged.
+- **D-b-14 `hosted_town.rs` (CP-B4) asserted three accepted requests from *every* driven seat in 24 world minutes.**
+  With initiative a rate, one seat may by chance start nothing in that time. The test now runs at 24× (48 world
+  minutes) and asserts that more than half of the driven seats act. The tick-budget assertion, the test's purpose,
+  is unchanged.
+- **D-b-15 `run_restart.rs`'s straddling-line test** looked for a day boundary with a line said before it and
+  answered after it. With replies one second after the line, only a line said in a day's last second straddles one,
+  and 30 days may hold none. The test now stops at day 10 when none is found and still asserts answer-once over the
+  whole history. The straddling case itself (a resume between a line and its reply) is cut on purpose by
+  `reply_consults.rs`, at the line, just before the reply, just after it, and between two acts at one shared
+  instant.
+- **D-b-11 rule's tests that assert a per-consult share at `PACE = 600`** (the street-crossing share) now consult
+  with `since(900)`, the cadence the band was set at. No assertion is loosened.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
+- [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**
+  - The bounded correction to §5.2's N1 resume rule: with shared instants, resume may stop at S partway through an
+    instant. The pending reply set is therefore the facts at S − 1 that `addressed` accepts, **plus the facts at S that
+    `addressed` accepts and that were recorded by work ordered before the head position at S**.
+  - In-process consults at S run only if ordered after the head position.
+  - Test: a kill between two acts at one shared instant, around a line addressed to an in-process seat. The resumed run
+    gives exactly one reply consult at h + 1, and history equals the uninterrupted run's.
+  - The authority is `pr-lt-e-lockstep.md` D-LTe-10 rules 4–5. The RP-b1 session has been told and may cover it as
+    D-b-5. Whichever of RP-b1 and LT-e merges second implements it and its test, if the other has not.

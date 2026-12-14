@@ -1,0 +1,318 @@
+"""My home, my day now, and when `sleep-until` ends, in the LM seat's prompt (`pr-lm-daily-life.md` C1: D-LDL-1 to
+D-LDL-3, acceptance A-1 and A-2).
+
+Every observation is a frozen production-shaped literal: round 1's 22:00 shape (Market Town, Alice at the café, her
+home The Flats among or outside `ways`), never built by the module under test. Every expected line is written out.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from memory_fixtures import ALICE, CAFE, PARK, open_view
+from mineworld_sdk.wire.contract import Observation
+from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, JsonValue
+
+from mineworld_cognition.backend.model import Completion, Usage
+from mineworld_cognition.controller.choice import ContentFailure, parse_choice
+from mineworld_cognition.controller.intent import build
+from mineworld_cognition.controller.persona import Persona
+from mineworld_cognition.controller.prompt import Trigger, build_request
+from mineworld_cognition.controller.situation import Situation
+from mineworld_cognition.controller.validate import Go, validate
+from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.retrieve import MemorySection
+
+FLATS = EntityId("5000000009")
+SEAT = EntityKey("alice")
+NIGHT = 22 * 3600
+"""22:00 on day 0, round 1's first exhausted prompt."""
+MORNING = 31 * 3600
+"""07:00 on day 1: sleep's `morning_after` at the default `morning_minute`."""
+
+
+def _way(place: EntityId) -> dict[str, Any]:
+    return {"place": {"entity": place, "entity_type": "place"}, "doors": 1, "length": 1_340}
+
+
+def _record(component: str, payload: object, schema: int = 1) -> dict[str, Any]:
+    return {
+        "entity": ALICE,
+        "component_type": component,
+        "schema_version": schema,
+        "payload": payload,
+    }
+
+
+def _entity(
+    entity: EntityId, kind: str, name: str | None, extra: list[dict[str, Any]]
+) -> dict[str, Any]:
+    named = (
+        []
+        if name is None
+        else [
+            {
+                "entity": entity,
+                "component_type": "display-name",
+                "schema_version": 1,
+                "payload": {"name": name},
+            }
+        ]
+    )
+    return {
+        "id": entity,
+        "entity_type": kind,
+        "location": None,
+        "tags": [],
+        "components": [*named, *extra],
+    }
+
+
+def _offer(action: str, payload: JsonValue, available: bool = True) -> dict[str, Any]:
+    return {
+        "action_type": action,
+        "target": None,
+        "available": available,
+        "unavailable_reason": None,
+        "requirement": {
+            "place": "any",
+            "within_range": None,
+            "requires_line_of_access": False,
+            "requires_target_available": False,
+        },
+        "payload": payload,
+    }
+
+
+AGENDA = {
+    "place": {"entity": PARK, "entity_type": "place"},
+    "label": "walk",
+    "since": 14 * 3600,
+    "until": 18 * 3600,
+}
+
+
+def _observation(
+    *,
+    at: int = NIGHT,
+    where: EntityId = CAFE,
+    home: object = None,
+    home_schema: int = 1,
+    agenda: object = None,
+    home_in_ways: bool = False,
+    flats_named: str | None = None,
+    extra_places: list[dict[str, Any]] | None = None,
+    affordances: list[dict[str, Any]] | None = None,
+) -> Observation:
+    ways = [_way(CAFE), _way(PARK), *([_way(FLATS)] if home_in_ways else [])]
+    mine: list[dict[str, Any]] = [_record("ways", ways)]
+    if home is not None:
+        mine.append(_record("home", home, home_schema))
+    if agenda is not None:
+        mine.append(_record("agenda", agenda))
+    places = [
+        _entity(CAFE, "place", "The Daily Bean", []),
+        _entity(PARK, "place", "the Park", []),
+        *([] if flats_named is None else [_entity(FLATS, "place", flats_named, [])]),
+        *(extra_places or []),
+    ]
+    return Observation.model_validate(
+        {
+            "observer": ALICE,
+            "at": at,
+            "self_location": {
+                "place": {"entity": where, "entity_type": "place"},
+                "local": None,
+                "facing": None,
+            },
+            "entities": [_entity(ALICE, "person", "Alice", mine), *places],
+            "relations": [],
+            "events": [],
+            "affordances": affordances or [_offer("walk-to", None)],
+        }
+    )
+
+
+MY_HOME = {"place": {"entity": FLATS, "entity_type": "place"}}
+
+
+def _situation(observation: Observation) -> Situation:
+    return Situation.of(observation, NameBook.load(open_view()))
+
+
+def _user(situation: Situation) -> str:
+    request = build_request(
+        SEAT,
+        Persona(),
+        situation,
+        MemorySection(lines=()),
+        Trigger(event=EventId("9"), kind="upcoming", speaker=None, words=""),
+        (),
+    )
+    return request.messages[1].text
+
+
+def _go(label: str, situation: Situation) -> Go | ContentFailure:
+    text = (
+        '{"act": "go", "to": null, "words": "", "offer": null, "recalls": [], "place": "'
+        + label
+        + '", "amount": null}'
+    )
+    choice = parse_choice(
+        Completion(
+            text=text,
+            finish="complete",
+            usage=Usage(input_tokens=1, output_tokens=1, estimated=True),
+        )
+    )
+    assert not isinstance(choice, ContentFailure)
+    proposal = validate(choice, situation, MemorySection(lines=()))
+    assert isinstance(proposal, Go | ContentFailure)
+    return proposal
+
+
+# ── D-LDL-1: my home ──────────────────────────────────────────────────────────────────────────────
+
+
+def test_an_unnamed_home_outside_ways_is_appended_as_my_home_and_a_go_to_it_walks_there() -> None:
+    observation = _observation(home=MY_HOME)
+    situation = _situation(observation)
+    user = _user(situation)
+    assert "MY DAY\nNow: 22:00\nMy home: my home.\n" in user
+    assert "Places I can walk to: The Daily Bean, the Park, my home" in user
+    proposal = _go("my home", situation)
+    assert proposal == Go(kind="go", place=FLATS, recalls=())
+    assert isinstance(proposal, Go)
+    request = build(proposal, observation)
+    assert request is not None
+    payload = request.model_dump(mode="json")["payload"]["payload"]
+    assert payload["to"]["place"]["place"]["entity"] == FLATS
+
+
+def test_a_named_home_among_ways_is_labelled_once_with_its_name() -> None:
+    situation = _situation(_observation(home=MY_HOME, home_in_ways=True, flats_named="The Flats"))
+    user = _user(situation)
+    assert "My home: The Flats (my home)." in user
+    assert "Places I can walk to: The Daily Bean, the Park, The Flats (my home)\n" in user
+    assert _go("The Flats (my home)", situation) == Go(kind="go", place=FLATS, recalls=())
+    assert isinstance(_go("The Flats", situation), ContentFailure)
+
+
+def test_a_place_perceived_as_literally_my_home_is_made_unique_and_the_home_keeps_its_label() -> (
+    None
+):
+    other = EntityId("5000000003")
+    observation = _observation(
+        home=MY_HOME, extra_places=[_entity(other, "place", "my home", [])], home_in_ways=True
+    )
+    mine = observation.entities[0].components[0]
+    ways = mine.model_validate(_record("ways", [_way(other), _way(FLATS)]))
+    observation.entities[0].components[0] = ways
+    situation = _situation(observation)
+    assert [(p.label, p.entity) for p in situation.places] == [
+        ("my home (2)", other),
+        ("my home", FLATS),
+    ]
+    assert _go("my home", situation) == Go(kind="go", place=FLATS, recalls=())
+
+
+def test_at_home_the_place_line_names_it_as_my_home() -> None:
+    situation = _situation(_observation(home=MY_HOME, where=FLATS, flats_named="The Flats"))
+    assert "Place: The Flats (my home)\n" in _user(situation)
+
+
+def test_a_home_record_that_does_not_read_renders_as_without_one() -> None:
+    base = _user(_situation(_observation()))
+    for home, schema in (
+        ({"place": "5000000009"}, 1),
+        ({"where": {"entity": FLATS}}, 1),
+        (["5000000009"], 1),
+        (MY_HOME, 2),
+    ):
+        situation = _situation(_observation(home=home, home_schema=schema))
+        assert situation.home is None
+        assert _user(situation) == base
+    assert "My home" not in base and "My day now" not in base
+
+
+# ── D-LDL-2: my day now ───────────────────────────────────────────────────────────────────────────
+
+
+def test_the_part_in_force_is_stated_with_its_end_and_whether_i_am_there() -> None:
+    away = _user(_situation(_observation(at=15 * 3600, agenda=AGENDA)))
+    assert "Now: 15:00\nMy day now: walk at the Park until 18:00.\n" in away
+    there = _user(_situation(_observation(at=15 * 3600, where=PARK, agenda=AGENDA)))
+    assert "My day now: walk at the Park until 18:00. I am there.\n" in there
+
+
+def test_the_part_s_place_outside_ways_is_walkable_while_i_am_away() -> None:
+    far = EntityId("5000000004")
+    agenda = {**AGENDA, "place": {"entity": far, "entity_type": "place"}}
+    situation = _situation(_observation(at=15 * 3600, agenda=agenda))
+    assert "My day now: walk at somewhere until 18:00." in _user(situation)
+    assert _go("somewhere", situation) == Go(kind="go", place=far, recalls=())
+
+
+def test_the_home_line_comes_before_the_part_and_the_part_names_the_home_label() -> None:
+    agenda = {**AGENDA, "place": MY_HOME["place"], "label": "home"}
+    user = _user(_situation(_observation(home=MY_HOME, agenda=agenda)))
+    assert "Now: 22:00\nMy home: my home.\nMy day now: home at my home until 18:00.\n" in user
+
+
+def test_an_agenda_that_does_not_read_states_no_part() -> None:
+    for agenda in ({**AGENDA, "since": "14:00"}, {**AGENDA, "until": True}, {"label": "walk"}):
+        situation = _situation(_observation(agenda=agenda))
+        assert situation.now_part is None
+        assert "My day now" not in _user(situation)
+
+
+# ── D-LDL-3: sleep-until states its time ──────────────────────────────────────────────────────────
+
+
+def test_a_complete_sleep_until_states_when_it_ends_and_a_malformed_one_does_not() -> None:
+    offers = [
+        _offer("walk-to", None),
+        _offer("sleep-until", {"at": MORNING}),
+        _offer("sleep-until", {"at": "07:00"}),
+        _offer("sleep-until", {"at": True}),
+        _offer("sleep-until", {}),
+    ]
+    user = _user(_situation(_observation(home=MY_HOME, affordances=offers)))
+    assert (
+        "Offers:\n1. sleep-until (until 07:00)\n2. sleep-until\n3. sleep-until\n4. sleep-until\n"
+        in user
+    )
+
+
+def test_at_the_flats_sleep_is_an_act() -> None:
+    offers = [
+        _offer("walk-to", None),
+        _offer("sleep", None),
+        _offer("sleep-until", {"at": MORNING}),
+    ]
+    situation = _situation(_observation(home=MY_HOME, where=FLATS, affordances=offers))
+    request = build_request(
+        SEAT,
+        Persona(),
+        situation,
+        MemorySection(lines=()),
+        Trigger(event=EventId("9"), kind="upcoming", speaker=None, words=""),
+        (),
+    )
+    schema: Any = request.output_schema
+    assert "sleep" in schema["properties"]["act"]["enum"]
+    away = _situation(_observation(home=MY_HOME, affordances=offers[:1]))
+    assert "sleep" not in _schema_acts(away)
+
+
+def _schema_acts(situation: Situation) -> list[str]:
+    request = build_request(
+        SEAT,
+        Persona(),
+        situation,
+        MemorySection(lines=()),
+        Trigger(event=EventId("9"), kind="upcoming", speaker=None, words=""),
+        (),
+    )
+    schema: Any = request.output_schema
+    return list(schema["properties"]["act"]["enum"])

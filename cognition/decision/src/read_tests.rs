@@ -40,6 +40,19 @@ impl DecisionModel for Steady {
     fn decide(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
+
+    fn busiest_draw(&self, (): &()) -> crate::PerHour {
+        crate::PerHour::ZERO
+    }
+
+    fn addressed(
+        &self,
+        (): &(),
+        _: mineworld_contracts::EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> bool {
+        false
+    }
 }
 
 /// A model with parameters.
@@ -54,6 +67,19 @@ impl DecisionModel for Probe {
     fn decide(&self, _: &Patience, _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
+
+    fn busiest_draw(&self, _: &Patience) -> crate::PerHour {
+        crate::PerHour::ZERO
+    }
+
+    fn addressed(
+        &self,
+        _: &Patience,
+        _: mineworld_contracts::EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> bool {
+        false
+    }
 }
 
 /// Stands in for `rule`, which this crate cannot depend on: the implicit default's id.
@@ -67,6 +93,19 @@ impl DecisionModel for RuleLike {
 
     fn decide(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
+    }
+
+    fn busiest_draw(&self, (): &()) -> crate::PerHour {
+        crate::PerHour::ZERO
+    }
+
+    fn addressed(
+        &self,
+        (): &(),
+        _: mineworld_contracts::EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> bool {
+        false
     }
 }
 

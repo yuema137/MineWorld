@@ -480,7 +480,9 @@ fn on_a_street_of_five_doors_every_door_is_chosen_and_each_is_kept_for_a_window(
                 ..street.clone()
             }
             .build();
+            // The passing-through band is 60 % per 900 s (ARC-392): measured at the cadence it was set at.
             let Some(to) = controller(seed)
+                .since(SimDuration::from_seconds(900))
                 .decide(&observation)
                 .as_ref()
                 .and_then(enters)
@@ -555,7 +557,8 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
                     let paced = PacedRuleController::new(seed, SimDuration::from_seconds(pace));
                     let consult = Consult {
                         seed: Seed::new(seed),
-                        pace: SimDuration::from_seconds(pace),
+                        elapsed: SimDuration::from_seconds(pace),
+                        period: SimDuration::from_seconds(pace),
                         observation: &observation,
                     };
                     let decision = rule.decide(&consult);
@@ -572,5 +575,97 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
     assert!(
         decided > 1_000,
         "the comparison saw decisions, not only silence: {decided}"
+    );
+}
+
+/// ARC-392 (A-3): every group of the joint roll fits in one 900 s consult, so its ranges never pass the whole draw
+/// at a gap up to the bound, 900 s.
+#[test]
+fn the_busiest_draw_covers_every_band() {
+    use crate::paced::{BUSIEST_DRAW, GREETS, PASSES_THROUGH, PASSING_WANDERS, WALKING_ROLL};
+    use crate::social::{INVITES, JOINS, LEAVES_ACTIVITY};
+    for (draw, sum) in [
+        ("walking roll", WALKING_ROLL),
+        (
+            "passing through",
+            GREETS.plus(PASSES_THROUGH).plus(PASSING_WANDERS),
+        ),
+        ("agenda", crate::agenda::FOLLOWS_AGENDA),
+        ("social", INVITES.plus(JOINS)),
+        ("leave activity", LEAVES_ACTIVITY),
+        ("offered", crate::offered::ATTEMPTS_OFFERED),
+        ("sit", crate::rest::SITS),
+    ] {
+        assert!(sum <= BUSIEST_DRAW, "{draw}: {sum} above {BUSIEST_DRAW}");
+    }
+    assert_eq!(
+        mineworld_decision::longest_gap(BUSIEST_DRAW),
+        Some(SimDuration::from_seconds(900))
+    );
+}
+
+/// How many of `SEEDS × instants` consults greet Bob, at a consult `elapsed` after the last.
+fn greetings(elapsed: i64, instants: i64) -> usize {
+    (0..instants)
+        .flat_map(|k| {
+            // Walking not offered: the walking roll's other bands ask nothing, so a greeting is the only request.
+            let observation = View {
+                at: NOW + k * 37,
+                walk_offered: false,
+                doors: Vec::new(),
+                ..View::new()
+            }
+            .build();
+            (0..SEEDS).filter(move |seed| {
+                controller(*seed)
+                    .since(SimDuration::from_seconds(elapsed))
+                    .decide(&observation)
+                    .and_then(|request| talk(&request))
+                    .is_some_and(|(target, _)| target == Some(id(BOB)))
+            })
+        })
+        .count()
+}
+
+/// INV-RP-6 at the controller: the greeting band's frequency is λ·elapsed (20 % per 900 s), within 3 standard
+/// errors, at a consult 60 s and 900 s after the last. Mutant M-b1 (no Δt) greets 20 % at 60 s too.
+#[test]
+fn a_greeting_is_a_rate_whatever_the_gap() {
+    let instants = 200;
+    let consults = (SEEDS * u64::try_from(instants).expect("positive")) as f64;
+    for (elapsed, p) in [(60, 0.2 * 60.0 / 900.0), (900, 0.2)] {
+        let greeted = greetings(elapsed, instants) as f64;
+        let se = (consults * p * (1.0 - p)).sqrt();
+        assert!(
+            (greeted - consults * p).abs() <= 3.0 * se,
+            "at {elapsed} s: {greeted} greetings in {consults} consults, expected {} ± {se}",
+            consults * p
+        );
+    }
+}
+
+/// ARC-392: answering a line is reactive — a chance per line, the same whatever the gap. Mutant M-b5 (the answer
+/// chance scaled by Δt) answers almost never one second after the line.
+#[test]
+fn a_line_is_answered_with_the_same_chance_one_second_or_a_pace_later() {
+    let mut view = View::new();
+    view.heard = vec![said(BOB, "lovely morning", NOW - 1)];
+    let observation = view.build();
+    let answers = |elapsed: i64| -> Vec<bool> {
+        (0..SEEDS)
+            .map(|seed| {
+                controller(seed)
+                    .since(SimDuration::from_seconds(elapsed))
+                    .decide(&observation)
+                    .and_then(|request| talk(&request))
+                    .is_some_and(|(_, words)| words.starts_with("I remember you"))
+            })
+            .collect()
+    };
+    let soon = answers(1);
+    assert_eq!(soon, answers(PACE), "seed for seed, the same answers");
+    assert!(
+        soon.iter().filter(|answered| **answered).count()
+            > usize::try_from(SEEDS / 2).expect("small")
     );
 }

@@ -27,9 +27,10 @@ use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use mineworld_contracts::{
-    ActionRequest, ActionResult, ActionTypeId, EntityKey, SimDuration, WorldTime,
+    ActionRequest, ActionResult, ActionTypeId, EntityId, EntityKey, EventEnvelope, SimDuration,
+    WorldTime,
 };
-use mineworld_decision::{Consult, SeatModel, Seed};
+use mineworld_decision::{Consult, SeatModel, Seed, reply_instant};
 use mineworld_rule_controller::RuleController;
 use mineworld_server::{HostedAnswer, HostedController, WireObservation};
 
@@ -144,13 +145,12 @@ impl HostedController for ReactiveSeat {
 }
 
 /// `--town`: the seat's resolved decision model (by default the paced rule controller), on `run`'s consult
-/// lattice with the server's pace. The lattice logic is the adapter's and model-independent (SD-DLa-13); a
-/// walk is movement's to stride (`ARC-391`).
+/// lattice with the server's pace, consulted again one world second after a fact that addresses its Person
+/// (a reply consult, `ARC-392`). The lattice and the reply consults are the adapter's and model-independent
+/// (SD-DLa-13); a walk is movement's to stride (`ARC-391`).
 pub struct PacedSeat {
     model: Arc<dyn SeatModel>,
     seed: Seed,
-    /// The model's answer window: the pace in world seconds.
-    answer: SimDuration,
     /// `genesis + k`: this seat's first instant on the lattice.
     first: i64,
     /// The pace in world seconds: `--cadence` wall seconds times the time scale.
@@ -158,11 +158,12 @@ pub struct PacedSeat {
     /// The instant of the last consult, to tell whether a lattice instant lies since it when the world
     /// had already moved past the due instant (the runtime observes at `due.max(now)`).
     last: Option<i64>,
-    /// The instant of the last **lattice** consult: the answering window of the next one ends where this
-    /// one's begins, so the first lattice consult after a rescale can span the real gap (F-TWc-2).
-    last_lattice: Option<i64>,
-    /// Set by a rescale and cleared by the first lattice consult after it (`ARC-69` item 4, SD-TWc-5).
-    straddling: bool,
+    /// The instant of the last consult that asked the model to decide (lattice or reply): the next one's
+    /// `Consult::elapsed` runs from it, so consecutive windows tile time, across a rescale too (F-TWc-2).
+    last_decided: Option<i64>,
+    /// Whether the consult about to be asked is a reply consult: set by [`HostedController::replying`], which the
+    /// server's slot (the one owner of owed replies, red team N5) calls just before it, and spent by `decide`.
+    replying: bool,
     /// `--cadence` in wall seconds: the lattice's period in wall time, which never changes with the scale.
     cadence: i64,
     counting: Counting,
@@ -187,8 +188,8 @@ pub struct Pacing {
 impl PacedSeat {
     /// Seat number `k` (roster order) of a world whose lattice begins at `genesis`, driven by `model`.
     ///
-    /// The model is told its pace in world seconds, because its answering window is one pace of the
-    /// world's time long (`mineworld_decision::Consult::pace`).
+    /// The model is told the lattice period in world seconds (`Consult::period`) and the world time since
+    /// its last decision (`Consult::elapsed`), its answer window and its initiative exposure (`ARC-392`).
     pub fn new(
         pacing: Pacing,
         genesis: WorldTime,
@@ -201,15 +202,14 @@ impl PacedSeat {
         Self {
             model,
             seed: Seed::new(pacing.seed),
-            answer: SimDuration::from_seconds(pace),
             // Seat k's offset is k wall seconds too, so seats stay spread across ticks at any scale.
             first: genesis
                 .seconds()
                 .saturating_add(i64::try_from(k).unwrap_or(i64::MAX).saturating_mul(scale)),
             pace,
             last: None,
-            last_lattice: None,
-            straddling: false,
+            last_decided: None,
+            replying: false,
             cadence: i64::from(pacing.pace.get()),
             counting: Counting::new(tally),
             schedule: None,
@@ -240,40 +240,39 @@ impl PacedSeat {
         }
     }
 
-    /// The answering window of the lattice consult at `at` (SD-TWc-5, F-TWc-2): one pace, except for the first
-    /// lattice consult after a rescale, which spans exactly the real gap since the last lattice consult, so that
-    /// every line heard lies in exactly one consult's window.
-    fn lattice_window(&self, at: i64) -> i64 {
-        match self.last_lattice {
-            Some(last) if self.straddling => at - last,
-            _ => self.pace,
+    /// What the model is told at a deciding consult at `at`: the period, and the world time since the last
+    /// deciding consult — one period for the first after binding.
+    fn asked<'a>(&self, at: i64, observation: &'a WireObservation) -> Consult<'a> {
+        let elapsed = self.last_decided.map_or(self.pace, |last| at - last);
+        Consult {
+            seed: self.seed,
+            elapsed: SimDuration::from_seconds(elapsed),
+            period: SimDuration::from_seconds(self.pace),
+            observation,
         }
     }
 }
 
 impl HostedController for PacedSeat {
-    /// The first lattice instant `genesis + k + m·pace` strictly after `after`.
+    /// The first lattice instant `genesis + k + m·pace` strictly after `after`. A reply consult is the
+    /// runtime's to hold (`heard`).
     fn next_consult(&self, after: WorldTime) -> WorldTime {
         WorldTime::from_seconds(self.next_on(self.pace, after.seconds()))
     }
 
-    /// On the lattice, `decide`; a consult with no lattice instant since the last one asks nothing.
+    /// On the lattice, `decide`; at a reply consult the same, without the scheduled acts, which run on the
+    /// lattice only (`pr-scheduled-acts.md` §4.2); a consult that is neither asks nothing.
     fn decide(&mut self, observation: &WireObservation) -> Option<ActionRequest> {
         let at = observation.at().seconds();
         let lattice = self.on_lattice(at);
+        let reply = std::mem::take(&mut self.replying);
         self.last = Some(at);
-        let decided = if lattice {
-            // The window is the adapter's choice (F-TWc-2): the model is stateless and answers for the window it is given.
-            let window = self.lattice_window(at);
-            self.last_lattice = Some(at);
-            self.straddling = false;
-            let asked = Consult {
-                seed: self.seed,
-                pace: SimDuration::from_seconds(window),
-                observation,
-            };
-            match &self.schedule {
-                Some(schedule) => {
+        self.fired = None;
+        let decided = if lattice || reply {
+            let asked = self.asked(at, observation);
+            self.last_decided = Some(at);
+            match (&self.schedule, lattice) {
+                (Some(schedule), true) => {
                     let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
                     let (decided, fired) =
                         schedule
@@ -282,10 +281,9 @@ impl HostedController for PacedSeat {
                     self.fired = fired;
                     decided
                 }
-                None => self.model.decide(&asked),
+                _ => self.model.decide(&asked),
             }
         } else {
-            self.fired = None;
             None
         };
         self.counting.consulted(decided)
@@ -306,15 +304,23 @@ impl HostedController for PacedSeat {
         self.counting.answered(answer);
     }
 
-    /// The server moved the pending consult to `pending` at a rescale (`ARC-69` item 2). The lattice restarts
-    /// from it at the new scale: consults stay one cadence of wall time apart. The first
-    /// lattice consult after it answers the real gap since the last lattice consult (`lattice_window`).
+    /// The server moved the pending consult to `pending` at a rescale (`ARC-69` item 2). The lattice and the
+    /// reply consults follow at the new scale: consults stay one cadence of wall time apart. The first
+    /// deciding consult after it answers the real gap since the last one (`last_decided`).
     fn rescaled(&mut self, pending: WorldTime, scale: NonZeroU32) {
         let scale = i64::from(scale.get());
         self.first = pending.seconds();
         self.pace = self.cadence * scale;
-        self.answer = SimDuration::from_seconds(self.pace);
-        self.straddling = true;
+    }
+
+    /// A fact that addresses my Person asks for a reply consult, at the instant the model's reply rule names
+    /// (`mineworld_decision::reply_instant`: one world second after it).
+    fn heard(&mut self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
+        reply_instant(&*self.model, observer, fact)
+    }
+
+    fn replying(&mut self) {
+        self.replying = true;
     }
 }
 
@@ -528,9 +534,10 @@ mod tests {
                 pending = moved;
                 continue;
             }
-            let window = seat.lattice_window(pending);
+            let observation = alone(pending, false);
+            let window = seat.asked(pending, &observation).elapsed.seconds();
             consults.push((pending, window));
-            seat.decide(&alone(pending, false));
+            seat.decide(&observation);
             pending = seat
                 .next_consult(WorldTime::from_seconds(pending))
                 .seconds();

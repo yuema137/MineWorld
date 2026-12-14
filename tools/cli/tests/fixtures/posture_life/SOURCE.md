@@ -86,3 +86,8 @@ the build does not provide), the test **PASSES byte-for-byte** against the commi
 `99ac2b6f…` → `cb6e4324…`; Market Town 10 770 facts `7d9457df…` → `895f3ae1…`; Social Café 12 217 facts
 `3df4a1bf…` → `163a331f…`); every other line, facts and counts included, is unchanged. Re-written by the test's
 writer. Nothing posture-related changed, so the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-13 (PR RP-b1, `ARC-392`, `impl/rp-b1-cadence` at `a3012f456`).** Rule's initiatives are world-time
+rates on one joint roll (operator ruling A), and replies come at reply consults one world second after the line. Every
+resident's day moves in all three worlds. The files were re-written by the test's writer. Nothing posture-related
+changed, so the posture-withheld independence check was not repeated.
