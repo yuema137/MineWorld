@@ -1,0 +1,215 @@
+## A closed drawn door that the world says is a passage, made passable (3D-UP R-1 with C1,
+## `.structured-coding/plans/mvp0/pr-3d-undrawn-seat-place.md` §3.1; `docs/decisions/ARC-52.md`).
+##
+## `SliceLayout` binds the place behind a closed door as a SHELL glued on the door's in-point. The art
+## drawn there was drawn as a closed front: a door leaf, the frontage's solid mass behind it, and the
+## occluders made from that mass. The world's disclosed passage is the permission to walk through, so
+## for collision and occlusion that door is treated exactly as an enterable door:
+##
+##   the passage   a box from the door's sill to its in-point, as wide as the disclosed colliders' gap
+##                 (`SliceClientBodies.DOOR_GAP`) and as high as their walls (`WALL_TALL`)
+##   the room      once the shell is drawn, its floor's box up to the same height (`SliceShells.interior`)
+##
+## Every art collider (`Build.LAYER_ART`: what the camera boom, the targeting ray and the geometry probe
+## meet; the body already ignores art where a place discloses its walls) and every occluder whose box
+## meets either region is switched off: the collider's shapes disabled, the occluder hidden. Nothing is
+## moved or redrawn, and nothing outside those boxes is touched. The regions are sizes the client already
+## declares; none is fitted to the art. A closed door's reveal has no floor, so one is drawn through it in
+## the shell's floor style (`_threshold_floor`), as an enterable door's art draws its threshold. The art
+## drawn wholly inside the passage box -- the leaf -- is hidden (`_hide_leaf`), so the door reads as open,
+## as the world says it is; an authored place asset (3D-UP-2) later draws a real open door.
+##
+## Presentation only. Which place the body is in stays the server's answer (`movement` decides the
+## crossing); this only stops the scene's own art from standing in a doorway the world has.
+class_name SliceShellDoors
+extends RefCounted
+
+## A region is pulled in by this much on every side, so art that only touches it is left alone.
+const INSET := 0.02
+
+## place id -> how far it has been opened: 1 the passage only, 2 the passage and the drawn room.
+var opened := {}
+## The colliders' shapes and occluders switched off, to switch back on when the world instance changes.
+var _shapes: Array[CollisionShape3D] = []
+var _occluders: Array[OccluderInstance3D] = []
+## The floors drawn through doors' reveals (`_threshold_floor`), dropped when the world instance changes.
+var _floors: Array[Node3D] = []
+## The art meshes hidden inside a passage (`_hide_leaf`), shown again when the world instance changes.
+var hidden_meshes: Array[MeshInstance3D] = []
+
+
+## Opens every closed door a SHELL is bound behind, and widens an opening once its shell is drawn.
+## Returns true when anything was switched off.
+func observe(layout: SliceLayout, shells: SliceShells, root: Node3D) -> bool:
+	if root == null:
+		return false
+	var changed := false
+	for place in layout.drawn_as:
+		var at: int = layout.doors.get(place, -1)
+		if layout.drawn_as[place] != SliceLayout.SHELL or at < 0 or not layout.is_drawn(place):
+			continue
+		var room: AABB = shells.interior(place) if shells != null else AABB()
+		var level := 2 if room.has_volume() else 1
+		if int(opened.get(place, 0)) >= level:
+			continue
+		var regions: Array[AABB] = [passage(layout.door_of(place))]
+		if room.has_volume():
+			regions.append(room)
+		var counts := _switch_off(root, regions)
+		var hidden := 0
+		if not opened.has(place):
+			_threshold_floor(root, layout, shells, place)
+			hidden = _hide_leaf(layout.depiction.art if layout.depiction != null else [], regions[0])
+		opened[place] = level
+		changed = true
+		print("[shells] door %s opened for place %s (%s): %d art colliders, %d occluders off, %d art meshes hidden"
+			% [str(layout.door_of(place)[2]), place, "passage and room" if level == 2 else "passage",
+			counts[0], counts[1], hidden])
+	return changed
+
+
+## The art drawn wholly inside the passage box -- a closed door's leaf, its glazing, its reveal linings --
+## hidden (red team C1 on #854, D-UP-3: a body must not walk through a drawn leaf, `no interpenetration`).
+## Containment, never intersection: the frontage's mass, which runs far past the box, is untouched, and
+## so is anything proud of the façade (the architrave, the step). Only the depiction's own art is looked
+## at (`SliceDepiction.art`): no person, shell, furniture or object. Restored by `forget`.
+func _hide_leaf(art: Array, box: AABB) -> int:
+	var hidden := 0
+	var within := box.grow(INSET)
+	for top in art:
+		if not is_instance_valid(top):
+			continue
+		var stack: Array[Node] = [top]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			stack.append_array(n.get_children())
+			var mi := n as MeshInstance3D
+			if mi == null or not mi.visible or mi.mesh == null:
+				continue
+			if within.encloses(mi.global_transform * mi.get_aabb()):
+				mi.visible = false
+				hidden_meshes.append(mi)
+				hidden += 1
+	return hidden
+
+
+## The ground through the door's reveal (runs `t2-b` … `t2-e`, 2026-12-13): a closed door's art has no floor
+## in its reveal, and the step drawn in front of it is walked onto from the street only, so a body leaving
+## the shell stopped in the reveal, still reported in the shell, and the server held it there. A threshold
+## is drawn as `Build.step` draws one: from the sill to the room's inner face (the door's depth), as wide as
+## the passage, its top at the drawn ground just outside the sill (measured down on `Build.LAYER_WORLD`,
+## else the room's floor), walked onto from the room's floor by the step's own walk aid. Its look is the
+## shell's floor style.
+func _threshold_floor(root: Node3D, layout: SliceLayout, shells: SliceShells, place: String) -> void:
+	var door := layout.door_of(place)
+	var sill: Vector3 = door[0]
+	var outward := Vector3(sin(float(door[1])), 0.0, cos(float(door[1])))
+	var depth: float = door[4] if door.size() > 4 else 0.0
+	var low := SliceLayout.in_point(door).y
+	var top := maxf(low, _ground_at(root, sill + outward * 0.05, low))
+	if depth <= 0.0:
+		return
+	var node := Node3D.new()
+	node.name = "ShellDoorFloor_%s" % place.validate_node_name()
+	root.add_child(node)
+	var mat := shells.floor_material(layout.tags.get(place, [])) if shells != null else null
+	# down to a slab's thickness below the room's floor, so no gap shows under it
+	var thick := top - low + SliceShells.FLOOR_T
+	var centre := node.to_local(sill - outward * depth * 0.5 + Vector3(0.0, top - thick * 0.5 - sill.y, 0.0))
+	# the step's local +z is the outward normal, so the room side it is walked onto from is its -z face
+	Build.step(node, centre, Vector3(SliceClientBodies.DOOR_GAP, thick, depth), mat, -1,
+		node.to_local(Vector3(0.0, low, 0.0)).y, float(door[1]))
+	_floors.append(node)
+	print("[shells] place %s: a threshold through the door's reveal, %.2f m deep, its top %.3f m (the room's floor %.3f m)"
+		% [place, depth, top, low])
+
+
+## The height of the drawn ground (`Build.LAYER_WORLD`) under scene point `p`, or `fallback` when none is
+## within a metre above or below.
+static func _ground_at(root: Node3D, p: Vector3, fallback: float) -> float:
+	if not root.is_inside_tree():
+		return fallback
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0.0, 1.0, 0.0), p - Vector3(0.0, 1.0, 0.0),
+		Build.LAYER_WORLD)
+	var hit := root.get_world_3d().direct_space_state.intersect_ray(q)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else fallback
+
+
+## The passage through drawn door `door` (a `SliceDoors` row): from its sill to its in-point, the
+## disclosed gap wide and the disclosed walls high, as a scene box.
+static func passage(door: Array) -> AABB:
+	var sill: Vector3 = door[0]
+	var inner := SliceLayout.in_point(door)
+	var yaw: float = door[1]
+	var along := Vector3(cos(yaw), 0.0, -sin(yaw)) * (SliceClientBodies.DOOR_GAP * 0.5)
+	var box := AABB(sill, Vector3.ZERO)
+	for p in [sill + along, sill - along, inner + along, inner - along]:
+		box = box.expand(p)
+		box = box.expand(p + Vector3(0.0, SliceClientBodies.WALL_TALL, 0.0))
+	return box
+
+
+## Whether art collider or occluder `box` meets one of `regions` (each pulled in by INSET).
+static func meets(box: AABB, regions: Array[AABB]) -> bool:
+	for r in regions:
+		if r.grow(-INSET).intersects(box):
+			return true
+	return false
+
+
+## Switch on again everything switched off: the world instance changed (`ARC-45` point 2).
+func forget() -> void:
+	for cs in _shapes:
+		if is_instance_valid(cs):
+			cs.set_deferred("disabled", false)
+	for oi in _occluders:
+		if is_instance_valid(oi):
+			oi.visible = true
+	for n in _floors:
+		if is_instance_valid(n):
+			n.queue_free()
+	for mi in hidden_meshes:
+		if is_instance_valid(mi):
+			mi.visible = true
+	_shapes.clear()
+	_occluders.clear()
+	_floors.clear()
+	hidden_meshes.clear()
+	opened.clear()
+
+
+## [art colliders' shapes, occluders] switched off under `root` that meet `regions`.
+func _switch_off(root: Node, regions: Array[AABB]) -> Array:
+	var counts := [0, 0]
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is CollisionShape3D:
+			var cs := n as CollisionShape3D
+			var body := cs.get_parent() as CollisionObject3D
+			if body == null or body.collision_layer & Build.LAYER_ART == 0 or cs.disabled or cs.shape == null:
+				continue
+			if meets(cs.global_transform * cs.shape.get_debug_mesh().get_aabb(), regions):
+				cs.set_deferred("disabled", true)
+				_shapes.append(cs)
+				counts[0] += 1
+		elif n is OccluderInstance3D:
+			var oi := n as OccluderInstance3D
+			if not oi.visible or oi.occluder == null:
+				continue
+			if meets(oi.global_transform * _occluder_box(oi.occluder), regions):
+				oi.visible = false
+				_occluders.append(oi)
+				counts[1] += 1
+	return counts
+
+
+static func _occluder_box(o: Occluder3D) -> AABB:
+	var vs := o.get_vertices()
+	if vs.is_empty():
+		return AABB()
+	var box := AABB(vs[0], Vector3.ZERO)
+	for v in vs:
+		box = box.expand(v)
+	return box
