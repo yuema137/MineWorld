@@ -640,3 +640,23 @@ Validation after the round:
 - `cargo clippy -p mineworld-cli --tests -D warnings`: clean.
 - `cargo fmt`: applied.
 - `--slice-shell-door` on Market Town: PASS (`rt-base`).
+
+#### Primary's planted mutant (M-11): a closed door bound `door` again
+
+- **The survival.** The primary changed `_bind_behind_door` to bind a closed door as `DOOR` instead of
+  `SHELL` (`ROOM if volume != "" else DOOR`), keeping the origin. T-4's ignored test still passed (1 passed,
+  95 s).
+- **Why it survived.** The audit counted a place as drawn by `SliceLayout.is_drawn` (an origin is bound),
+  whatever `drawn_as` said. The shell-door probe caught the mutant; T-4 did not.
+- **Tightening.** `slice_probe_layout_audit.gd`'s `_draws(kind)` counts a binding as drawn only when it is a
+  ROOM, the STREET or a SHELL. A `door` binding draws nothing behind its door, so it is reported as `door`
+  and fails, origin or not (`FAIL: … not drawn … (bound door)`).
+- **T-4's own test against the mutant** (`cargo test -p mineworld-cli --test layout_coverage every_recorded_place
+  -- --ignored`, `m11.txt`):
+
+  | Tree | Result |
+  | --- | --- |
+  | clean | 1 passed, 31.9 s |
+  | mutant | **FAILED**, 30.2 s. Places 1 (The Flats), 3 (park) and 9 (office) are "not drawn as the seat's first place (bound door)" in Market Town and in Social Café |
+
+  The tree was restored afterwards (`cmp`). The mutant is now caught by T-4 itself, not only by the probe.
