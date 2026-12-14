@@ -914,3 +914,48 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
 - **Deviation D-3 (bounded).** The cross-path parity test with a pack that words (in-server vs joined vs lockstep
   vs `perceived`, M6/M13) needs a real worded pack inside the installed set; it lands with C4 (employment) in
   `tools/cli/tests`, not in C1. C1's server test owns the server's own per-observer and per-stream claims.
+
+### 15.2 C2 — The no-regression gate
+
+- [x] **Implementation.**
+  - `kernel/src/system.rs`: `SystemDeclaration::emitting_internal::<E>()` (= `emitting` + listed in `internal`,
+    serialized only when non-empty), `internal()`, `is_internal()`. `kernel/src/dispatch.rs::record` (the one path
+    for genesis, dispatch and reactions) refuses an emission of an internal kind whose visibility is not
+    `SystemInternal`: `KernelError::InternalEventEmittedVisibly { system, event_type }`. No domain meaning.
+  - Re-declared internal, after auditing each emission site (all `Visibility::SystemInternal`, several through
+    `Emission::new::<Self>` helpers): economy `currency-declared`, `reference-declared`, `economy-configured`;
+    employment `provision-applied`, `provision-lifted`; needs `nourishment-assigned`; conversation
+    `conversation-provision-applied/-lifted`; home `housed`; messages `messages-configured`, `letter-delivered`;
+    notices `notices-configured`, `subscriptions-seeded`; happenings `happenings-configured`, `happening-withheld`;
+    calendar `calendar-configured`; weather `weather-configured`, `weather-day`; naming `place-named`; price-survey
+    `survey-book-opened`, `price-noted`; governance `governance-configured`; attributes `attributes-composed`,
+    `attributes-handed`; and, in the sdk, every pack's `<pack>-interactions-configured`
+    (`sdk/rust/src/interactions/lookup.rs::declare`, stated `SystemInternal` at genesis, `ARC-61` item 8).
+  - `systems/installed/tests/wordings.rs`: for every installed pack (`Capability::declaration`,
+    `Capability::wording_samples`, `Capability::wording`), each kind under its vocabulary owner is internal (every
+    emitter declares it so), worded (a sample worded for the actor **and** one other perceiver, with different text
+    where the sample says the perspectives differ — N2), or on `wordings-pending.txt`; the list must equal exactly
+    the unworded set (a worded or internal kind left on it fails too). `wording_faults()` must not move.
+  - `wordings-pending.txt`: 92 kinds, each with its FR phase, generated from the gate's own computation and
+    cross-checked against `evidence/fact-rendering/fact-audit.tsv`; FR-1's 16 (employment 6, governance 6, economy
+    `money-transferred`/`wage-unpaid`/`deduction-unpaid`, notices `notice-published`) leave it in C4/C5. `acme-fishing`
+    (an external pack) kinds are on it under FR-5. PS-1's `overcome-by-sleep` is not on it: PS-1 has not landed
+    (D-PS1-6: if it lands after FR-1 C1–C2, PS-1 words its kinds itself).
+  - **Deviation D-4 (bounded): the fingerprint.** §9.4 says the gate computes SHA-256 over the sorted lines. No
+    SHA-256 crate is in the workspace and adding one is a dependency decision (`REUSE_POLICY`). The gate instead
+    writes the sorted lines themselves to `wordings.fingerprint` and fails while it is stale — the diff then shows the
+    exact wording change, which is what N1 needs — and a run manifest records `shasum -a 256` of that file.
+- [x] **Validation.**
+  - `cargo test -p mineworld-installed-systems`: green, including both gate tests (`wordings`, 2).
+  - `cargo test -p mineworld-kernel`: green; new `genesis.rs::an_internal_kind_stated_to_somebody_is_refused_by_name`
+    (refused publicly, recorded internally), and the test pack `Almanac` now declares its always-internal kind.
+  - The 14 re-declared packs' own suites (`cargo test -p` each): green — every exercised emission of a re-declared
+    kind passed the new kernel check.
+  - `cargo test -p mineworld-sdk`: green.
+  - Mutants M1, M2, M17: recorded in §15.7.
+- [x] **Review.** "Always internal" checked per kind above; the kernel check would turn any missed emission red in
+  that pack's tests. **Persistence consequence (recorded, not a design change):** a `SystemDeclaration` is stored in
+  each snapshot's composition and compared at resume (`persistence/src/replay.rs::check_composition`), so a save made
+  before FR-1 by a world with a re-declared pack — or with employment or notices, whose declarations FR-1 also
+  changes — no longer resumes (`CompositionDiffers`). Pre-stable, no compatibility shim (`CLAUDE.md` §4 rule 12);
+  research sessions begin new worlds.

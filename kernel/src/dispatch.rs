@@ -69,7 +69,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mineworld_contracts::{
     ActionId, ActionIntent, ActionResult, Causation, EventEnvelope, EventId, ProcessId, Provenance,
-    SystemId, WorldTime,
+    SystemId, Visibility, WorldTime,
 };
 
 use crate::components::ComponentStore;
@@ -678,12 +678,20 @@ impl Dispatcher<'_> {
     ) -> Result<Vec<EventEnvelope>, KernelError> {
         let mut recorded = Vec::with_capacity(emissions.len());
         for emission in emissions {
-            let declared = self
-                .systems
-                .declaration(emitter)
+            let declaration = self.systems.declaration(emitter);
+            let declared = declaration
                 .is_some_and(|declaration| declaration.emits_event(emission.event_type()));
             if !declared {
                 return Err(KernelError::EventTypeNotInSystemDeclaration {
+                    system: emitter.clone(),
+                    event_type: emission.event_type().clone(),
+                });
+            }
+            // A kind declared internal reaches nobody (`ARC-396`): the wording gate relies on it.
+            if declaration.is_some_and(|declaration| declaration.is_internal(emission.event_type()))
+                && *emission.visibility() != Visibility::SystemInternal
+            {
+                return Err(KernelError::InternalEventEmittedVisibly {
                     system: emitter.clone(),
                     event_type: emission.event_type().clone(),
                 });

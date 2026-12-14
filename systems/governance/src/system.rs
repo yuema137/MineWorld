@@ -113,7 +113,7 @@ impl System for GovernanceSystem {
             .owning::<Ballots>()
             .providing::<Vote>()
             .providing::<Propose>()
-            .emitting::<GovernanceConfigured>()
+            .emitting_internal::<GovernanceConfigured>()
             .emitting::<BallotOpened>()
             .emitting::<BallotPassedOver>()
             .emitting::<Voted>()

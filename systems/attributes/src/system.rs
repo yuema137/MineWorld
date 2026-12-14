@@ -111,9 +111,9 @@ impl System for AttributesSystem {
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
             .owning::<Traits>()
-            .emitting::<AttributesComposed>()
+            .emitting_internal::<AttributesComposed>()
             .emitting::<TraitsStated>()
-            .emitting::<AttributesHanded>()
+            .emitting_internal::<AttributesHanded>()
             .emitting::<TraitChanged>()
             .subscribing_to::<AttributesComposed>()
             .subscribing_to::<TraitsStated>()

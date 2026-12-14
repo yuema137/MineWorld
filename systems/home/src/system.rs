@@ -61,7 +61,7 @@ impl System for HomeSystem {
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
             .owning::<Home>()
-            .emitting::<Housed>()
+            .emitting_internal::<Housed>()
             .subscribing_to::<Housed>()
     }
 
