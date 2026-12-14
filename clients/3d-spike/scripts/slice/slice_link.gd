@@ -106,6 +106,8 @@ var furnishings: SliceFurnishings = null
 var seating: SliceSeating = null
 ## Every place no depiction draws, drawn plainly from its disclosure, styled by the pack (16f-b, ARC-52).
 var shells: SliceShells = null
+## Every closed drawn door a shell is bound behind, made passable (3D-UP R-1, C1).
+var shell_doors := SliceShellDoors.new()
 ## The world instance the layout was learned in; a new one drops it (`ARC-45` point 2).
 var _instance := ""
 ## The drawn place's loose objects (SD-E7).
@@ -218,6 +220,7 @@ func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
 	if _instance != "" and instance != _instance:
 		layout.forget()
 		shells.forget()
+		shell_doors.forget()
 	_instance = instance
 	_say("seated as %s" % seat, "link.seated", {"seat": seat}, true,
 		"observer %s, world %s" % [observer, world.get("instance", "?")])
@@ -348,6 +351,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 	var misses_before := layout.misses.size()
 	layout.learn(obs)
 	shells.observe(obs, layout, world_root)
+	shell_doors.observe(layout, shells, world_root)
 	things.learn(obs)
 	# The station's fixtures show what the world disclosed in their places (S29-e §5.6, ARC-108).
 	StationFixtures.learn(obs)

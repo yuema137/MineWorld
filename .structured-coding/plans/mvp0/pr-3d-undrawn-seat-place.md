@@ -267,4 +267,97 @@ as its base.
 - Gates: T-1 (layer-2 variant), T-2, T-3 and the far-field checks.
 - Spending: only within the generation budget, and asked for before any paid generation.
 
-Progress and evidence: (none yet).
+### 8.1 Progress and evidence: 3D-UP-1
+
+Implementation session 2026-12-13. Branch `impl/3d-undrawn-shell`, worktree
+`/Users/yuema137/mineworld-worktrees/impl-3d-shell`, base `origin/main` `a11ce4e4e`. Handoff:
+`handoff-3d-shell.md`. Evidence logs: `/Users/yuema137/mineworld-worktrees/_evidence/3d-shell/` (not tracked).
+Every Godot run went through `cast-slots/with-slot.sh`. The local driver hosts the world with the branch's
+`mineworld server … --packs entities --packs presentation/mineworld-default` on `127.0.0.1:0`. It then runs
+`godot --headless --path clients/3d-spike res://scenes/slice.tscn -- --server=… --invite=… --world-key=…
+--settings=none <mode flags>`, which is how `mineworld-slice --world=<pack>` runs it.
+
+#### Commit 1: R-1 with C1, and T-2 (and T-3's door rows)
+
+- [x] **Implementation.**
+  - `slice_layout.gd`: `_bind_doorways` binds a doorway that lands on a closed drawn door through
+    `_bind_behind_door(place, door, there)`. That gives `ROOM` for an enterable door and `SHELL` for a closed
+    one, at `in_point(d) − _flat(there)` with the door index kept. The nearest-door search is factored into
+    `_nearest_door` (R-2 reuses it). The header gains the closed-door rule. `DOOR` stays in the vocabulary
+    because depiction entries may still use it, but no binding produces it any more.
+  - New `scripts/places/shell_doors.gd` (`SliceShellDoors`), owned by `SliceLink` (`shell_doors`). It is called
+    after `shells.observe` and forgotten with the layout. For every SHELL bound behind a drawn door, it switches
+    off the art colliders (`Build.LAYER_ART` shapes disabled) and the occluders (hidden) that meet the passage
+    box. That box runs from the sill to the in-point, `DOOR_GAP` wide and `WALL_TALL` high. Once the shell is
+    drawn, the same is done for the shell's room box (`SliceShells.interior`).
+  - The same file draws a threshold through the door's reveal. It is a `Build.step` from the sill to the
+    room's inner face (the door's depth), `DOOR_GAP` wide, with its top at the drawn ground just outside the
+    sill (a ray down on `LAYER_WORLD`). It is walked onto from the room by the step's own walk aid and drawn
+    in the shell's floor style (`SliceShells.floor_material`).
+  - New probe `scripts/slice/slice_probe_shell.gd` (`--slice-shell-door`, also `mineworld-slice --shell-door`),
+    registered in `slice_main.gd`. It names no place. From the street, it walks into and out of every place
+    the layout bound as a SHELL behind a closed door. In each place it checks C1/M-4 (no art collider or
+    occluder in the passage, then in the passage and the room), T-2 (the server's place, and the body more
+    than the door's depth behind its plane) and T-3. T-3 has four rows:
+    - the shell's doorway by the plan's 0.40 m rule, held as a literal;
+    - no drawn piece of the shell in front of the façade's plane;
+    - each disclosed solid drawn where disclosed;
+    - the far field drawn (I-4).
+- [x] **Deterministic validation.**
+  - `python3 scripts/ci_gdparse.py clients/3d-spike`: PASS. Run 1 failed on the probe's `_verdict`, which
+    shadowed the parent's signature, so it was renamed `_shell_verdict`.
+  - `check_client_rules.py`, `check_quit_paths.py` and `check_test_hooks.py`: PASS.
+  - T-2/T-3 on Market Town, seat `visitor`, a still world (no `--town`): **PASS** (`c1-base`, 95 s). Three
+    places are bound behind closed drawn doors: 1 (The Flats), 3 and 9 (the park and the office house doors).
+    For each place:
+    - C1 finds 0 colliders and 0 occluders in the passage, before walking in and after.
+    - The server's place changes street → place → street.
+    - The body stands 1.61 m behind the door's plane (the skin is 0.35 m).
+    - The doorway is 0.000 m from the plan's point.
+    - The shell's nearest piece is 0.150 m behind the façade.
+    - Each solid is drawn within 0.000 m.
+    - The far field is visible.
+- [x] **Mutants**, each run against the full probe and restored afterwards (`cmp`-checked). Every one was
+  caught:
+  - **M-1** (R-1 reverted to `DOOR`, `Vector3.INF`) fails "no closed drawn door has a place bound behind it as
+    a shell" (`c1-m1`).
+  - **M-3** (origin moved toward the street by the door's depth) fails T-3 in each place: the doorway is
+    0.350 m off and a piece stands 0.200 m in front of the façade (`c1-m3`).
+  - **M-7** (`+ there`) fails T-2 in each place: the server never puts the player in the place (`c1-m7`).
+  - **M-4** (`_switch_off` skipped) fails C1 in each place: 10/8 art colliders in the passage and 15/12 in the
+    passage and room (`c1-m4`).
+- [x] **LLM logic review.**
+  - The body already ignored art where a place discloses its walls (`Player.set_art_blocks`). C1's colliders
+    therefore matter for the camera boom, the targeting ray and the geometry probe. They also matter for any
+    frame in which `bodies.node` is null.
+  - Every region is a size the client already declares. No art is moved. Nothing outside the boxes is touched.
+  - `forget()` re-enables the switched-off art and drops the threshold floors when the world instance changes.
+  - `figures.gd` `_leave` indexes `SliceDoors.rows[layout.doors[place]]` for every bound place. Before this
+    change a glued shell had `doors = -1`, so that line wrapped to the last row (an existing defect, recorded
+    here, not fixed in this PR). A shell bound behind a door now holds a real index.
+  - The `--layout` probe's L-1 reads `lay.doors.has(to)`, which still holds for a SHELL.
+
+Discoveries and bounded deviations (commit 1):
+
+- **D-UP-1, the closed door's reveal has no floor.** In runs `t2-a` … `t2-e`, walking in passed, but walking
+  out failed. The body stopped in the reveal, 0.21 m behind the façade, against
+  `Model_social-cafe-north-frontage/…/node_98ac0752778c_184`. That is the drawn door step in front of the
+  house door, which is walked onto from the street only (its walk aid faces the street). The body's last
+  report was still inside the shell's floor, so the server held it a radius inside the floor
+  (`stopped short … reached y 260`).
+  - The design's C1 says the door is "treated … exactly as an enterable door". An enterable door's art draws
+    its threshold and steps (`Profile._open_door`), so drawing a threshold is within C1.
+  - It is drawn with the existing `Build.step` (a drawn box, a `LAYER_WORLD` collider and a walk aid), not an
+    invisible floor. Run `t2-f` and every later run walk out on the first attempt.
+  - The probe still walks out up to twice, as a player walks on after a correction. That is not a weakened
+    assertion: a body that never leaves is still a FAIL.
+- **D-UP-2, no occluders in pack art at run time.** `presentation/mineworld-default/3D/materials/material_rules.yaml`
+  has no `OccluderInstance3D` recipe, and no client script builds one outside the authoring tool. So C1's
+  occluder branch switches off 0 in every world drawn today, and M-4's occluder half cannot be shown failing.
+  The branch is kept because C1 requires it for a depiction that carries occluders. It is a limitation for
+  the reviewer, not a claim.
+- **D-UP-3, the leaf stays drawn.** Layer 1 draws no door of its own, so a body walks through the closed
+  leaf's mesh, which has no collider. Hiding art meshes was rejected because the residential frontage is a
+  unit-wide slab behind the door, and hiding that hollows the building in aerial views. An authored hall with
+  its door made enterable is 3D-UP-2's work (Q-UP-2). This is a visual limitation for the operator's review
+  under `no-interpenetration`.

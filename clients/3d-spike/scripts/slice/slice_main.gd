@@ -150,6 +150,8 @@ func _start_probe() -> void:
 			probe = SliceProbeSeat.new()
 		elif SliceProbeJoin.requested():
 			probe = SliceProbeJoin.new()
+		elif SliceProbeShell.requested():
+			probe = SliceProbeShell.new()
 		elif SliceProbeSit.requested():
 			probe = SliceProbeSit.new()
 		elif SliceProbeWorld.requested():
@@ -276,7 +278,7 @@ static func _scripted() -> bool:
 	return SliceProbe.scripted() or SliceProbeWorld.requested() or SliceProbeTown.requested() \
 		or SliceProbeMarket.requested() or SliceProbeSeat.requested() or SliceProbeJoin.requested() \
 		or SliceProbeGeometry.requested() or SliceProbeBodies.requested() or SliceProbeProps.requested() \
-		or SliceProbeSit.requested()
+		or SliceProbeSit.requested() or SliceProbeShell.requested()
 
 
 ## Every probe mode is a harness flag: a scripted run never reads the player's settings (INV-SET-5).
@@ -285,7 +287,7 @@ static func harness_flags() -> PackedStringArray:
 	for mode in SliceProbe.MODES + SliceProbeWorld.WORLD_MODES + SliceProbeTown.TOWN_MODES \
 			+ SliceProbeMarket.MARKET_MODES + SliceProbeGeometry.GEOMETRY_MODES + SliceProbeBodies.BODIES_MODES \
 			+ SliceProbeProps.PROPS_MODES + SliceProbeSeat.SEAT_MODES + SliceProbeJoin.JOIN_MODES \
-			+ SliceProbeSit.SIT_MODES:
+			+ SliceProbeSit.SIT_MODES + SliceProbeShell.SHELL_MODES:
 		out.append("slice-" + mode)
 	return out
 

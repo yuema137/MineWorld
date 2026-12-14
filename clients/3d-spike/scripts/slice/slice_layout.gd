@@ -24,9 +24,13 @@
 ##                whose out-point lies within DOOR_MATCH of the doorway's scene
 ##                point. An enterable door binds its room's volume to that place
 ##                (the florist becomes the world's store, SC-3); a closed door
-##                binds the place as a door, with nothing drawn behind it. When
+##                binds the place as a shell behind it (next rule). When
 ##                the place's tags are known, a door an entry claims binds only a
 ##                place that entry is a candidate for.
+##   a closed     a closed door has nothing drawn behind it, so the place behind it
+##   door         binds as a SHELL with its doorway on the door's in-point, exactly
+##                as an enterable door's room: origin = in_point(door) - there
+##                (3D-UP R-1). `SliceShellDoors` makes that door passable.
 ##
 ## A doorway that lands on no drawn door binds its place as a SHELL (16f-b,
 ## `ARC-52`): glued at the passage by translation only (`ARC-45` point 1), its
@@ -387,13 +391,9 @@ func _bind_doorways(from: String) -> void:
 		if drawn_as.has(to):
 			continue
 		var at := to_scene(from, p["here"])
-		var best := -1
-		var best_d := INF
-		for i in all_doors.size():
-			var dd := _horizontal(at, out_point(all_doors[i]))
-			if dd < best_d:
-				best_d = dd
-				best = i
+		var nearest := _nearest_door(at)
+		var best: int = nearest[0]
+		var best_d: float = nearest[1]
 		var label: String = all_doors[best][2] if best >= 0 else ""
 		if best < 0 or best_d > DOOR_MATCH:
 			# no drawn door here: the place is glued at its passage and drawn as a shell
@@ -407,13 +407,32 @@ func _bind_doorways(from: String) -> void:
 			misses[to] = {"at": at, "nearest": label, "distance": best_d,
 				"why": "that door depicts a place tagged %s" % ",".join(entries[claimed[best]]["tags"])}
 			continue
-		var d: Array = all_doors[best]
-		var volume: String = d[3] if d.size() > 3 else ""
 		used[best] = to
-		if volume != "":
-			_bind(to, ROOM, volume, best, in_point(d) - _flat(p["there"]))
-		else:
-			_bind(to, DOOR, "", best, Vector3.INF)
+		_bind_behind_door(to, best, p["there"])
+
+
+## [the index of the drawn door whose out-point lies nearest scene point `at`, horizontally, or -1; that
+## distance].
+func _nearest_door(at: Vector3) -> Array:
+	var all_doors := _doors()
+	var best := -1
+	var best_d := INF
+	for i in all_doors.size():
+		var dd := _horizontal(at, out_point(all_doors[i]))
+		if dd < best_d:
+			best_d = dd
+			best = i
+	return [best, best_d]
+
+
+## Bind `place` behind drawn door `at`, its doorway `there` (in its own frame) on the door's in-point: an
+## enterable door binds its room's volume (ROOM); a closed door, with nothing drawn behind it, binds the
+## place as a SHELL glued there (3D-UP R-1, `ARC-52`), drawn from its disclosure once it is stood in, and
+## the door is made passable for it (`SliceShellDoors`).
+func _bind_behind_door(place: String, at: int, there: Variant) -> void:
+	var d: Array = _doors()[at]
+	var volume: String = d[3] if d.size() > 3 else ""
+	_bind(place, ROOM if volume != "" else SHELL, volume, at, in_point(d) - _flat(there))
 
 
 ## The scene volume that depicts `place` from now on (a shell's floor or threshold, `SliceShells`).
