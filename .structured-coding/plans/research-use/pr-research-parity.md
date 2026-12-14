@@ -1091,6 +1091,48 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
 - M-D-b-5, resume at the head instant + 1, the old rule: `reply_consults` fails at the cut between two acts at one
   instant, because the fact row counts differ.
 
+**Red-team review of #852 (`_reviews/852-20261213.md`, PASS-WITH-NITS): the required items and the nits.**
+
+*Required:*
+- **C1 (done, `2180a4228`).** `run()` was 308 lines and `run.rs` 1 023. They are now 92 and 781.
+  `run/schedule.rs` holds `ConsultSchedule`: the start position, the reply consults and the round loop.
+  `run/consult.rs` holds one consult. `run()`'s setup moves into `roster`, `resolve_seats`, `rebuild_schedules` and
+  `open_hosting`. `round_consult` carries `#[allow(clippy::too_many_arguments)]` (eight arguments: the loop's
+  mutable state). It is recorded as a review trigger, not hidden.
+- **C2 (done).** Seven more mutants were planted by `evidence/research-parity/mutants.sh`, each restored after. Every one
+  was caught:
+  - M-b2 (`1 − (1 − p₀)^(Δt/900)`): `rate_tests::the_expected_count_is_the_rate_at_every_cadence` and 3 more.
+  - M-b4 (`elapsed` replaced by the pace): `reply_consults` fails on the "answered once" and one-second checks.
+  - M-r1 (masking ignored): `initiative::each_band_acts_at_its_masked_900_s_share_per_world_second`.
+  - M-r2 (a band that would not act still takes a range): `initiative::a_band_that_would_not_act_takes_no_range`.
+  - M-r3 (the joint roll on sub-draw index 2): `decisions::with_no_decision_list_run_prints_what_the_base_printed`, the
+    30-day golden. That is a strong but non-specific catch: any index change moves it. No dedicated sub-draw
+    independence test is added, since `rule` is now a baseline.
+  - M-g1 (motivated's gate always open): `seat_tests::the_initiative_gate_opens_at_its_rate_whatever_the_gap`.
+  - M-h1 (hosted `heard` returns `None`): both `hosted_replies` cases.
+- **C3 (a duty, not done here).** RP-b1 merges first (coordinator, 2026-12-13), so RP-a rebases onto it. After the
+  rebase, RP-a re-runs these on its exact rebased head, then re-records the goldens once, with both reasons:
+  - `reply_consults`, `run_restart`, `hosted_replies`, `cadence_invariance`;
+  - the golden binaries: `decisions`, `posture_life`, `lakeside_bodies`, `sleep_until`;
+  - RP-a's `walk_parity`.
+
+*Nits:*
+- **N1, the A-2 check's power.** The minimum detectable difference per kind is the `3SE` column of
+  `distribution-20261213.txt`. Examples: conversations 25, walks 50, `joined-group-activity` 7.3, `invited` 14.5.
+  `joined-group-activity` moved +53 % (9.4 → 14.4, about 2 SE), the one suggestive shift. The joint roll keeps
+  the join band's acting share by construction: it has the same width, and it is ranged only when it would act,
+  exactly where the independent draw let it act. No mechanism was found. The counts are small, and `rule` is now a
+  declared baseline (ruling 2), so it is flagged, not investigated further.
+- **N2.** `motivated`'s gate is a decision rate of about 900 s at every cadence (ARC-392). Lateness at 60 / 300 / 900 s:
+  11 / 5 / 0 `late-for-shift` over 3 seeds × 3 days.
+- **N3.** For `motivated`, CI (`cadence_invariance.rs`) pins only purchases and meals. Its social and walking counts
+  are **reported** under §7.2, not invariant, and a CI pass does not claim them.
+- **N4.** Hosted owed replies are lost on a server restart (ARC-392).
+- **N5 (done, `2180a4228`).** The slot is the one owner of owed replies. `HostedController::replying()` tells the
+  controller just before `decide`, and `PacedSeat` keeps only a one-shot flag. There is a new slot test.
+- **N6.** The cost is O(facts × seats), as noted in ARC-392.
+- **N7.** CC-d's signature changes to `reply_instant` and `reply_lookback` are recorded in ARC-392.
+
 **§7.3 ATUS shares: not run (INCONCLUSIVE).** RP-b1 only reports them and sets no pass condition. Ruling 2 replaces the
 chance bands they would describe. The experiments lane's `daylife.py` was not available in this lane, and neither was
 the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
