@@ -21,18 +21,18 @@ A continuation aid only. The authority is the PR design,
 
 ## Checkpoint
 
-- [x] C1 three-process model + felt sleepiness words (`ceb2c24af`; validated alone)
-- [ ] C2 `felt` list on ARC-129's route — **STOPPED** (ledger F-PS1-5), awaiting the operator's ruling on the loader
-- [x] C3 overcome by sleep (`423972d4d`, test-world fix `04fc3358c`)
-- [~] C4 docs: MODULE_SPEC, reference, DEP-170 done; ARC record, READMEs, health-affect amendments, goldens wait for C2
-- Draft PR opened (see `gh pr list --head impl/ps1-sleep-pressure`); lifecycle stays FROZEN / not ready
+- [x] C1 three-process model + felt sleepiness words
+- [x] C3 overcome by sleep; F-PS1-4 ruling (limit reads S + C + U; genesis waking from the routine) `4747f14f5`
+- [x] C2 `felt` on the generic label pack (ruling on F-PS1-5): authoring `labels.rs`, attributes delegating, needs
+  `felt.rs` + `labels/zh_Hans.yaml`, LM/agent/2D/3D readers, need-word catalog keys removed
+- [x] C4 docs: MODULE_SPEC, reference, DEP-170 (renumbered from 169), ARC-395, ARC-129 amendment, needs README,
+  health-affect §3.1/§5.3
+- Rebased onto `origin/main @ 3c9a5d535` (LT-c); PR #848
 
-Scratch (not in the repository): `/Users/yuema137/mineworld-worktrees/_scratch/ps1/` (FIPS source clone, R library,
-generator copies, test logs `t-*.log`, mutant runner `scripts/mutate.py` + `mutants.json`, logs `mutant-logs/`).
-`target/` kept for the primary's mutant.
+Scratch (not in the repository): `/Users/yuema137/mineworld-worktrees/_scratch/ps1/` (FIPS, R library, logs, mutant
+runner). `target/` kept for the primary's mutant.
 
 ## Exact next action
 
-Wait for the operator's C2 ruling (F-PS1-5) and the F-PS1-4 note; then implement C2 (generic label pack, `felt`,
-readers, `.po` need-word keys removed), finish C4 (ARC record ≥ ARC-394 after recheck, READMEs, interaction-list
-prose, health-affect §3.1/§5.3 amendments), rerun T-9/T-10 and the client checks.
+Finish validation of the C2 head (GD checks, needs_rows_parity under Godot, agent and cognition tests, clippy), the
+mutants M-10, M-13, M-15 (watch reads W), commit, push once, mark #848 ready, report.

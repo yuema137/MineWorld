@@ -2673,11 +2673,21 @@ refused.
   word }`, `kss_tenths` clamped to the standard 10 … 90 and `word` one of `alert`, `drowsy`, `sleepy`,
   `struggling-to-stay-awake`, `fighting-sleep` (MineWorld's own words for the KSS anchors' meaning; the
   instrument's text is not reproduced); asleep, neither; `rates` without the tiredness rates. The numeric
-  `tiredness` stays.
+  `tiredness` stays. The felt KSS includes sleep inertia, from the person's last waking — at genesis, the latest
+  time their routine (`schedule`) left their home (`home`) at or before genesis, else genesis.
+
+  **Felt states** (both models; ARC-395, ARC-129 as amended). Every record also carries `felt: [{ state, word, band,
+  bands, texts: { <locale>: { state, word } } }]` — hunger, then sleepiness (three-process, awake) or tiredness
+  (linear) — mirroring `words`, with the server's words in English (the pack's declaration) and each locale of its
+  label packs (`systems/needs/labels/<locale>.yaml`; zh_Hans). The convention is generic: any pack that owns a fast
+  state lists it the same way in its holder-only record, and every reader (LM seat, 2D, 3D, MCP agent) reads every
+  own record's `felt` and selects a locale by the one locale rule, translating nothing. The client catalogs hold no
+  need words.
 
   **Overcome by sleep.** With `overcome_from_kss_tenths` set, `needs` keeps one `overcome-watch` Process per person
-  (and an `overcome-watched` component naming it), expected to end at the first minute the raw KSS of the person
-  kept awake would reach the limit (5-minute steps over 72 h, refined to the minute). `fell-asleep` parks it;
+  (and an `overcome-watched` component naming it), expected to end at the first minute the KSS from `S + C + U` —
+  sleep inertia left out, so grogginess never overcomes anybody (ruling on F-PS1-4) — of the person kept awake would
+  reach the limit (5-minute steps over 72 h, refined to the minute). `fell-asleep` parks it;
   `woke` re-arms it, from the end of the refractory when the sleep was overcome and ended before its alarm. When
   it falls due and the person is a living Person, awake and at the limit, `needs` states `overcome-by-sleep {
   person, kss_tenths, awake_since, rested_at }` to the person alone (type in `mineworld-needs-facts`), with

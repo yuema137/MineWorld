@@ -570,3 +570,58 @@ Each catch is a test failure (panicking assertion) or a lint error, not a compil
 | server facts and headless | `cargo test -p mineworld-server --test facts --test headless` | **PASS** |
 | 2D/3D HUD and MCP `felt` readers | — | **NOT RUN**: C2 stopped; no client or cognition file changed |
 | `scripts/ci_impact.py` | `--base d1d535bc0 --head HEAD` | needs and sleep reach 31 dependent packages (≈ full suite); not run locally (R-LOAD-1); the remote PR CI is informational only (operator 2026-12-13) |
+
+### 6.8 Operator rulings of 2026-12-13 ("两条都照建议", relayed by the coordinator) and their implementation
+
+- **F-PS1-4 ruled:** the overcome watch reads the KSS without sleep inertia; the felt word keeps W; at genesis the
+  waking instant derives from the routine. Implemented (`4747f14f5`): `three_process::overcome_kss_tenths` reads
+  `S + C + U` (the ruling says "S and C"; C is read here as the circadian processes C and its 12-hour harmonic U,
+  as FIPS's own default `alertness ~ s + c + u` does, so FIPS parity of the predicted minute stands; excluding U as
+  well would be a one-line change); `waking.rs` derives `awake_since` at genesis from schedule's `Routine` and home's
+  `home_of` (the latest part of the routine that leaves home, at or before genesis; else genesis); `Needs` carries an
+  optional `genesis` marker, written only in a three-process world. Tests: `a_person_woken_at_night_is_not_overcome_for_grogginess`,
+  `high_tiredness_at_genesis_overcomes_only_when_s_and_c_say_so` (consumption), Carol's `awake_since` = 06:00 (CLI).
+- **F-PS1-5 ruled:** the generic label-pack rules moved into `mineworld-authoring` (`authoring/src/labels.rs`:
+  `LabelMerge`, `LabelPack<K, V>`, `label_locale`, `LabelRefusal`); attributes now uses them (its `Merging` and locale
+  check delegate; behaviour unchanged, its 47 + label tests pass); `needs` is a second owner (`systems/needs/src/felt.rs`,
+  `labels/zh_Hans.yaml`). ARC-129 amended; ARC-395 records the PS-1 decision.
+- **C2 done:** `felt` in the `needs` record (both models); readers: LM `_feelings` reads every own record's `felt` in
+  the seat's locale, falling back to the `words` map for recordings made before PS-1; the agent's `NeedsLine.felt`;
+  the protocol module's `MineWorldNeeds.row_text(row, locale)` used by the 2D panel and the 3D HUD; the client
+  catalogs' nine need-word keys removed (`en.po`, `zh_Hans.po`, `messages.pot`), and the acceptance list of pack words
+  now holds only employment's lateness levels.
+- **F-PS1-13 (English words):** `felt`'s English is the pack's declaration and equals the slugs where the slug is a word
+  (`ok`, not the catalog's former "fine"; state names lower case), so an LM seat's prompt in a linear world is
+  byte-for-byte what it was. The visible cost: the English HUD row reads "hunger: ok" where the catalog said
+  "Hunger: fine". A one-line change in `felt.rs` if the operator prefers the catalog's words (it changes LM prompts).
+- **F-PS1-14 (recorded fixtures predate `felt`):** `tests/fixtures/observations/needs/*.json` were recorded before
+  PS-1 and are not hand-edited (their SOURCE.md). Readers fall back to the slugs for them, so the hand-written row
+  oracles `rows*.{en,zh_Hans}.txt` now show slugs for the need rows. A re-recording (a reviewed change with new hashes)
+  would bring the server's words into those fixtures; follow-up.
+- **DEP renumbered:** DEP-169 is LT-c's (#844, merged); the FIPS record is **DEP-170**.
+- **ARC number:** ARC-394 is LT-a's (#851); main ends at ARC-390, RP-a holds 391 (#845), #852 holds 392, the CC-d lane
+  393. The PS-1 record is **ARC-395**.
+
+### 6.9 Validation of the C2 and rulings head (local)
+
+| Claim | Command | Result |
+| --- | --- | --- |
+| generic label pack: world wins, packs collide, locale = stem, never English | `cargo test -p mineworld-authoring --lib labels` | **PASS** |
+| attributes unchanged on the generic rules | `cargo test -p mineworld-attributes-model`; CLI `attributes_labels` | **PASS** |
+| needs: shipped zh_Hans pack labels every state and word; unknown keys refused; half-labelled → English | `cargo test -p mineworld-needs` | **PASS** |
+| `felt` mirrors `words` in both models, with en and zh_Hans texts; linear golden unchanged with `felt` removed | consumption `needs_sleepiness`, `needs_linear_unchanged` | **PASS** |
+| ruling F-PS1-4: night waking not overcome for grogginess; genesis 700 not overcome, 990 at the first minute; all T-5/T-6 | consumption `needs_overcome` (7) | **PASS** |
+| T-8 + Carol's routine waking 06:00; reference | CLI `overcome`, `reference` | **PASS** |
+| T-9 LM `_feelings` (every own record, locale, other's record ignored, trigger, old recordings, no domain text) | `uv run pytest tests/test_felt.py tests/test_needs_prompt.py tests/test_needs_triggers.py` | **PASS** (22) |
+| T-10 agent `felt` (own records only) | `uv run pytest tests/test_needs_view.py` | **PASS** (30) |
+| T-10 GD reader: rows carry server words, locale selection, slug fallback | `godot --headless --path clients/protocol --script res://checks/needs_check.gd` (after `--import`) | **PASS** (0 failures); attributes check PASS |
+| 2D and 3D scripts parse | `scripts/ci_gdparse.py` | **PASS** (75 + 170 scripts) |
+| 3D needs rows equal the (updated) oracle in en and zh_Hans | `cargo test -p mineworld-cli --test needs_rows_parity -- --ignored` | **PASS** |
+| catalogs: no unused or missing key | `cargo test -p mineworld-acceptance --test client_text` | **PASS** |
+| clippy `-D warnings` | authoring, attributes-model, needs, sleep, consumption, all targets | **PASS** |
+
+| M | Mutation | Caught by | Result |
+| --- | --- | --- | --- |
+| M-10 | `_feelings` reads only the `needs` record | `test_felt.py` (3 tests) | CAUGHT |
+| M-13 | `felt` read from every entity's records | `test_a_felt_list_about_somebody_else_is_ignored` | CAUGHT |
+| M-15 | the overcome limit reads the felt KSS (with W) again | `a_person_woken_at_night_…`, `high_tiredness_at_genesis_…` | CAUGHT |
