@@ -31,90 +31,6 @@
   {
     "flavour": "3d",
     "request": {
-      "action_type": "walk-step",
-      "actor": "20",
-      "actor_location": null,
-      "payload": {
-        "action_type": "walk-step",
-        "payload": {}
-      },
-      "target": null
-    },
-    "token": "c2"
-  },
-  {
-    "flavour": "3d",
-    "request": {
-      "action_type": "walk-step",
-      "actor": "20",
-      "actor_location": null,
-      "payload": {
-        "action_type": "walk-step",
-        "payload": {}
-      },
-      "target": null
-    },
-    "token": "c3"
-  },
-  {
-    "flavour": "3d",
-    "request": {
-      "action_type": "walk-step",
-      "actor": "20",
-      "actor_location": null,
-      "payload": {
-        "action_type": "walk-step",
-        "payload": {}
-      },
-      "target": null
-    },
-    "token": "c4"
-  },
-  {
-    "flavour": "3d",
-    "request": {
-      "action_type": "walk-step",
-      "actor": "20",
-      "actor_location": null,
-      "payload": {
-        "action_type": "walk-step",
-        "payload": {}
-      },
-      "target": null
-    },
-    "token": "c5"
-  },
-  {
-    "flavour": "3d",
-    "request": {
-      "action_type": "walk-step",
-      "actor": "20",
-      "actor_location": null,
-      "payload": {
-        "action_type": "walk-step",
-        "payload": {}
-      },
-      "target": null
-    },
-    "token": "c6"
-  },
-  {
-    "flavour": "3d",
-    "request": {
-      "action_type": "walk-step",
-      "actor": "20",
-      "actor_location": null,
-      "payload": {
-        "action_type": "walk-step",
-        "payload": {}
-      },
-      "target": null
-    },
-    "token": "c7"
-  },
-  {
-    "flavour": "3d",
-    "request": {
       "action_type": "talk",
       "actor": "20",
       "actor_location": {
@@ -140,6 +56,6 @@
       },
       "target": "10"
     },
-    "token": "c8"
+    "token": "c2"
   }
 ]
