@@ -315,6 +315,8 @@ def test_felt_lists_of_every_own_record_are_passed_on_and_others_are_not() -> No
     )
     rendered, _ = rendered_of(value)
     assert rendered.me.needs is not None
-    felt = [(line.state, line.word, line.texts["zh_Hans"].word) for line in rendered.me.needs.felt]
+    felt = [
+        (line.state, line.word, line.texts["zh_Hans"].word.text) for line in rendered.me.needs.felt
+    ]
     assert ("stress", "tense", "紧张") in felt
     assert all(word != "calm" for _, word, _ in felt)

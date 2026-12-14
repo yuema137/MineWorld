@@ -625,3 +625,4 @@ Each catch is a test failure (panicking assertion) or a lint error, not a compil
 | M-10 | `_feelings` reads only the `needs` record | `test_felt.py` (3 tests) | CAUGHT |
 | M-13 | `felt` read from every entity's records | `test_a_felt_list_about_somebody_else_is_ignored` | CAUGHT |
 | M-15 | the overcome limit reads the felt KSS (with W) again | `a_person_woken_at_night_…`, `high_tiredness_at_genesis_…` | CAUGHT |
+| agent suite (all, 14 min) | `uv run pytest -q` in `clients/agent` | first run 2 FAIL: the golden tool list (`docs/reference/agent-tools.json`) and `test_every_string_outside_world_text_is_constrained` (felt texts were plain `str`); fixed: felt texts are `WorldText` labels, golden regenerated; `test_cli.py`, `test_world_text.py`, `test_needs_view.py` **PASS**, ruff and pyright clean |

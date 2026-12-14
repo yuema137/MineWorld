@@ -78,6 +78,7 @@ from mineworld_agent.models import (
     CurrencyLine,
     DoingLine,
     FeltLine,
+    FeltText,
     InvitationLine,
     ItemCount,
     JobLine,
@@ -649,11 +650,35 @@ def felt(me: PerceivedEntity | None) -> list[FeltLine]:
         if not isinstance(entries, list):
             continue
         for entry in entries:
-            try:
-                out.append(FeltLine.model_validate(entry))
-            except ValidationError:
-                continue
+            line = _felt_line(_obj(entry))
+            if line is not None:
+                out.append(line)
     return out
+
+
+def _felt_line(entry: Json | None) -> FeltLine | None:
+    """One `felt` entry, its texts as the owner's labels (`WorldText`, kind `label`); `None` when it does not read."""
+    if entry is None:
+        return None
+    texts: dict[str, FeltText] = {}
+    for locale, said in (_obj(entry.get("texts")) or {}).items():
+        pair = _obj(said)
+        state = None if pair is None else pair.get("state")
+        word = None if pair is None else pair.get("word")
+        if isinstance(state, str) and isinstance(word, str):
+            texts[locale] = FeltText(
+                state=WorldText(text=state, kind="label"), word=WorldText(text=word, kind="label")
+            )
+    try:
+        return FeltLine(
+            state=entry.get("state"),  # pyright: ignore[reportArgumentType]
+            word=entry.get("word"),  # pyright: ignore[reportArgumentType]
+            band=entry.get("band"),  # pyright: ignore[reportArgumentType]
+            bands=entry.get("bands"),  # pyright: ignore[reportArgumentType]
+            texts=texts,
+        )
+    except ValidationError:
+        return None
 
 
 SIT = "sit"

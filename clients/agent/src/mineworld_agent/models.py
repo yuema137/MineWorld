@@ -512,10 +512,10 @@ class NeedLine(AgentModel):
 class FeltText(AgentModel):
     """One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3)."""
 
-    state: str
-    """The state's name in that locale."""
-    word: str
-    """The word in that locale."""
+    state: WorldText
+    """The state's name in that locale: the owning pack's label."""
+    word: WorldText
+    """The word in that locale: the owning pack's label."""
 
 
 class FeltLine(AgentModel):
