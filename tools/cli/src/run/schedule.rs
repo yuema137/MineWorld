@@ -19,7 +19,7 @@ use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, PersonId, SimDurat
 use mineworld_decision::{SeatModel, Seed};
 use mineworld_persistence::{Durability, PersistenceBackend, SqliteBackend, format};
 
-use super::consult::{Consult, Kind};
+use super::consult::{Consult, Fallback, Kind};
 use super::host::RunHost;
 use super::replies::{Position, Replies};
 use super::{BUCKET_DAYS, Begun, DAY, Tally, instant, stopped, walking};
@@ -145,6 +145,8 @@ impl ConsultSchedule<'_> {
         let fired = begun.advance_to(WorldTime::from_seconds(at))?;
         tally.facts(&fired);
         let bucket = (at - self.genesis) / (BUCKET_DAYS * DAY);
+        // The handback that hands this instant to the seat's fallback, journaled with each of its requests (MC-0).
+        let mut handed = None;
         if let (true, Some(hosting)) = (hosted, hosting.as_mut()) {
             let seat = &self.seats[k];
             let mut host = RunHost {
@@ -154,11 +156,12 @@ impl ConsultSchedule<'_> {
                 bucket,
                 schedule: schedules[k].as_mut(),
             };
-            let handed_back = hosting.step(&mut host, (k, seat, self.observers[k]), at)?;
+            let handback = hosting.step(&mut host, (k, seat, self.observers[k]), at)?;
             // A handback runs the fallback at this same instant, exactly as for a rule seat (§4.3).
-            if !handed_back || !(lattice || walks(begun)) {
+            if handback.is_none() || !(lattice || walks(begun)) {
                 return Ok(());
             }
+            handed = handback;
         }
         let Some(model) = &self.models[k] else {
             return Ok(());
@@ -176,7 +179,14 @@ impl ConsultSchedule<'_> {
         } else {
             begun.replies.elapsed(k, at, self.pace)
         };
-        self.consult(k, at, kind, elapsed, bucket).run(
+        let fallback = handed
+            .zip(hosting.as_mut())
+            .map(|(handback, hosting)| Fallback {
+                hosting,
+                k,
+                handback,
+            });
+        self.consult(k, at, kind, elapsed, bucket, fallback).run(
             &**model,
             schedules[k].as_mut(),
             self.seed,
@@ -186,14 +196,15 @@ impl ConsultSchedule<'_> {
         )
     }
 
-    fn consult(
-        &self,
+    fn consult<'a>(
+        &'a self,
         k: usize,
         at: i64,
         kind: Kind,
         elapsed: SimDuration,
         bucket: i64,
-    ) -> Consult<'_> {
+        fallback: Option<Fallback<'a>>,
+    ) -> Consult<'a> {
         Consult {
             seat: &self.seats[k],
             k,
@@ -203,6 +214,7 @@ impl ConsultSchedule<'_> {
             elapsed,
             bucket,
             stride: self.stride,
+            fallback,
         }
     }
 
@@ -236,14 +248,15 @@ impl ConsultSchedule<'_> {
             tally.facts(&fired);
             let elapsed = begun.replies.elapsed(k, at, self.pace);
             let bucket = (at - self.genesis) / (BUCKET_DAYS * DAY);
-            self.consult(k, at, Kind::Reply, elapsed, bucket).run(
-                &**model,
-                schedules[k].as_mut(),
-                self.seed,
-                self.pace,
-                begun,
-                tally,
-            )?;
+            self.consult(k, at, Kind::Reply, elapsed, bucket, None)
+                .run(
+                    &**model,
+                    schedules[k].as_mut(),
+                    self.seed,
+                    self.pace,
+                    begun,
+                    tally,
+                )?;
         }
         Ok(())
     }

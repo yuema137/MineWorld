@@ -77,7 +77,7 @@ class FakeRun:
         return [frame["t"] for frame in self.received]
 
 
-def hello(version: int = 1, seat: str = "alice") -> dict[str, Any]:
+def hello(version: int = 2, seat: str = "alice") -> dict[str, Any]:
     return {
         "t": "hello",
         "version": version,
@@ -205,8 +205,8 @@ def test_hello_is_ready_with_the_homes_cursor_a_line_is_a_consult_and_bye_exits_
     status, fake = serve(tmp_path, frames, backend)
     assert status == 0
     assert fake.kinds() == ["ready", "done", "done"]
-    assert fake.received[0] == {"t": "ready", "version": 1, "cursors": {"alice": None}}
-    assert [frame["handback"] for frame in fake.received[1:]] == [False, False]
+    assert fake.received[0] == {"t": "ready", "version": 2, "cursors": {"alice": None}}
+    assert [frame["handback"] for frame in fake.received[1:]] == [None, None]
     decisions = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     assert [d.input.trigger.kind for d in decisions] == ["spoken_to", "spoken_to"]
     assert backend.calls == 2
@@ -220,7 +220,12 @@ def test_a_world_day_refusal_hands_back_and_a_choice_does_not(tmp_path: Path) ->
     frames = [hello(), *lines_to_alice((100, "2"), (130, "4"), (86_500, "6")), {"t": "bye"}]
     status, fake = serve(tmp_path, frames, backend, budgets={"calls_per_world_day": 1})
     assert status == 0
-    assert [frame["handback"] for frame in fake.received[1:]] == [False, True, False]
+    # The refusal names its class and the decision record that refused (MC-0): consult 2 of this seat.
+    assert [frame["handback"] for frame in fake.received[1:]] == [
+        None,
+        {"cause": "budget", "consult": 2},
+        None,
+    ]
     decisions = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     assert [d.record.outcome for d in decisions] == ["chose", "budget", "chose"]
 
@@ -232,7 +237,7 @@ def test_no_consult_deadline_is_applied(tmp_path: Path) -> None:
     assert status == 0
     (decision,) = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     assert decision.record.outcome == "chose"
-    assert fake.received[1]["handback"] is False
+    assert fake.received[1]["handback"] is None
 
 
 def test_a_model_that_stays_unavailable_is_fatal_not_a_fallback(tmp_path: Path) -> None:
@@ -248,7 +253,7 @@ def test_a_model_that_stays_unavailable_is_fatal_not_a_fallback(tmp_path: Path) 
 @pytest.mark.parametrize(
     ("frames", "named"),
     [
-        ([hello(version=2)], "lockstep version 2"),
+        ([hello(version=1)], "lockstep version 1"),
         ([hello(seat="bob")], "does not assign to lm"),
         ([hello(), {"t": "bye", "extra": 1}], "not a lockstep frame"),
         (
@@ -280,7 +285,9 @@ def test_an_invalid_answer_is_recorded_and_replays_to_the_same_fallback(tmp_path
         tmp_path / "a", [hello(), *lines_to_alice((100, "2")), {"t": "bye"}], recorded
     )
     assert status == 0
-    assert fake.received[1]["handback"] is True, "the layered fallback ran out: hand back"
+    assert fake.received[1]["handback"] == {"cause": "content", "consult": 1}, (
+        "the layered fallback ran out: hand back, as content"
+    )
     (first,) = read_decisions(tmp_path / "a" / "store" / "alice.decisions.jsonl")
     assert first.record.outcome == "fell_back"
     entries = Cassette.load(cassette).entries
