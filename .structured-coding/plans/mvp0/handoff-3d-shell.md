@@ -28,21 +28,44 @@ Continuation aid only; the authority is the PR design.
 
 ## Current checkpoint
 
-Resumed after a network outage (coordinator, 2026-12-13). Nothing committed yet. Working tree holds R-1
-(`slice_layout._bind_behind_door`), C1 (`scripts/places/shell_doors.gd`, `SliceShells.interior` /
-`floor_material`), R-2 (`slice_layout._bind_unanchored`, to be split into commit 2), the T-2/T-3 probe
-`scripts/slice/slice_probe_shell.gd` (`--slice-shell-door`), registered in `slice_main.gd`.
+The session was resumed twice: once after a network outage and once after the account was logged in again
+(coordinator, 2026-12-13).
 
-- CLI built at `_targets/impl-3d-shell/debug/mineworld`. Godot cache copied from the main checkout.
-- Driver scripts: scratchpad `run3d.sh` (host a world and run the slice) and `mksave.sh` (a `--town` save).
-- T-1 saves made: `_evidence/3d-shell/save-mt`, `save-sc` (visitor in apartments at 07:15, 80 s wall, seed 0).
-- T-2 runs a–e: walking in PASSES (T-2/T-3 rows green). Walking out failed. Run e showed why: a drawn door
-  step in front of the house door, walked onto from the street only, stops the body in the reveal. The fix is
-  a threshold `Build.step` through the reveal, walked onto from the room (run f in progress).
+Commits 1 to 3 are done:
+
+| Commit | What it holds |
+| --- | --- |
+| `4656ecba0` | R-1 and C1, and the T-2 probe |
+| `f9edd2696` | R-2, and T-1's fixtures and test |
+| `498ab6e93` | C2 and M-5 |
+
+Every mutant run so far was caught: M-1, M-2, M-3, M-4, M-5, M-6 and M-7. The evidence is in the design's §8.1.
+
+Commit 4 (T-4) is in progress in the working tree:
+
+- `tools/cli/tests/layout_coverage.rs`: the recorder, the completeness check and the ignored 3D audit.
+- `tests/fixtures/observations/layout/`: the recorded observations (5 worlds) and their `SOURCE.md`.
+- `clients/3d-spike/scripts/slice/slice_probe_layout_audit.gd`: `--slice-layout-audit`, registered in
+  `slice_main.gd`.
+- `clients/2d/scripts/harness/layout_audit.gd`: the 2D column.
+- Docs: `PRESENTATION.md` §6.1, and notes on ARC-52 and ARC-177.
+
+Run `t4-a` found two things:
+
+1. The station hall did not bind as the seat's first place. Its anchor discloses several passages. The fix:
+   `_bind_anchor` filters the passages to the one whose door sign names the street. Run `t4-b` checks it.
+2. The 3D client refuses commute-town with `FAR_FIELD_MISSING`, so the 3D audit skips it, and says so.
 
 ## Exact next actions
 
-1. Commit 1: R-1 + C1 (door passable) + T-2 probe.
-2. Commit 2: R-2 + T-1 fixtures + T-1.
-3. Commit 3: `is_known` / `is_placed` + M-5 variant.
-4. Commit 4: T-4 audit table; docs (PRESENTATION.md, ARC-52 note); PR.
+1. Read `t4-b`. Then record the T-4 table and the commit-4 ledger in the design's §8.1, and commit.
+2. Run the final checks:
+   - the shell-door probe on Market Town and on the save;
+   - `--layout` on market-town, for regression;
+   - `cargo test` for `client_rules` and for `layout_coverage` (non-ignored);
+   - `ci_gdparse`.
+3. Push `impl/3d-undrawn-shell`, open the PR, and mark it READY FOR OPERATOR REVIEW.
+4. Clean up `_targets/impl-3d-shell`, the copied `.godot`, and the large scratch saves.
+
+Driver scripts are in the scratchpad: `run3d.sh`, `mksave.sh`, `t1.sh`, `up1_t4.sh` and `mut/`.
+Never wait with `pgrep -f` on a pattern: the waiter's own command line matches it, so the wait never ends.

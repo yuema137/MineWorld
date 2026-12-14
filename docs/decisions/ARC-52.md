@@ -25,3 +25,11 @@
 **Limitation accepted.** The server discloses only the room the observer stands in, so a shell neighbour is drawn only once it has been stood in; until then it is a threshold. Where art and disclosure disagree, the body is no longer stopped by the art and may pass through a drawn wall; the geometry probe names the face. Glued frames overlap at a doorway by the two doorway insets (`ARC-45`), so a shell's walls can stand inside its neighbour's floor near the doorway. Offline, a plain world draws only the far field and the ground: the recorded observation the furnishings use exists for social-cafe only.
 
 **Revisit** when disclosure widens to neighbouring places' shapes (Q-FD-3), so a neighbour's shell can be drawn before it is visited, or when 16f-d2 completes the move of the café's art into the pack.
+
+**Note, 2026-12-13 (PR 3D-UP-1; `.structured-coding/plans/mvp0/pr-3d-undrawn-seat-place.md` §3.1, §8.1; operator rulings Q-UP-1 … Q-UP-4).** Every place a seat can stand in that discloses a `place-shape` is now drawn. Point 3 extends to three more cases:
+
+1. A doorway that lands on a drawn **closed** door binds its place as a shell, with its doorway on the door's in-point, as an enterable door's room is bound (R-1). It was previously `door`, with nothing drawn. `SliceShellDoors` makes that door a passage: art colliders and occluders in the passage and the shell's room are switched off, and a threshold step is drawn through the reveal. The leaf stays drawn until an authored asset replaces the shell (3D-UP-2).
+2. A seat whose first place has no candidate entry binds the depiction's framed street, through the passage whose door sign names it, and the place from the street side (R-2). With no framed street, the place anchors at the scene's origin, as in point 5.
+3. A place without a disclosed shape stays undrawn. The player's loading layer then ends on the worded `link.in_place_undrawn` state (`SliceLink.is_known`) rather than waiting forever.
+
+Still presentation only: which place the body is in remains the server's answer (`movement` decides every crossing). No server, protocol or world content changes.

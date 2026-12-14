@@ -338,6 +338,32 @@ that stop the body are `scripts/slice/client_bodies.gd`'s, from the same disclos
 draws collides on `Build.LAYER_ART`, which the body ignores wherever the current place discloses its
 walls (`ARC-52`).
 
+### 6.1 Which places are drawn as shells (3D-UP layer 1)
+
+`scripts/slice/slice_layout.gd` (`SliceLayout`) binds every place a seat can stand in that discloses a
+`place-shape`. The 3D-UP-1 rules (`.structured-coding/plans/mvp0/pr-3d-undrawn-seat-place.md` §3.1):
+
+| Case | Binding |
+| --- | --- |
+| a doorway that lands on no drawn door | a SHELL glued at the passage: origin = origin(from) + here − there (16f-b) |
+| a doorway that lands on a drawn **closed** door (a `doors` row with no room behind it, §8) | a SHELL with its doorway on the door's in-point, exactly as an enterable door's room: origin = in_point(door) − there (R-1) |
+| the seat's **first** place is one no entry is a candidate for | the depiction's one STREET entry with a declared frame binds the street at that frame, through the passage whose door sign names it. The place is then bound from the street side by the two rows above (R-2). With no framed street, or no passage to it, the place anchors at the scene's origin as a SHELL |
+| a place that discloses no `place-shape` | not drawn: the player's loading layer ends on the worded `link.in_place_undrawn` state (`SliceLink.is_known`), and the body is placed by the first observation of a drawn place |
+
+A closed door a shell is bound behind is made a passage (`scripts/places/shell_doors.gd`,
+`SliceShellDoors`):
+
+- Every art collider and occluder that meets the passage is switched off. The passage is the box from the
+  door's sill to its in-point, the disclosed colliders' gap wide and their walls high. Once the shell is
+  drawn, the same is done for the shell's room.
+- A threshold is drawn through the door's reveal: a `Build.step` from the sill to the room's inner face, its
+  top at the drawn ground outside, walked onto from the room by its walk aid, in the shell's floor style.
+- The door leaf stays drawn. An authored place asset whose door is made enterable (§8, `depicts`) replaces
+  the shell (3D-UP-2).
+
+`./mineworld-slice --world=market-town --shell-door` walks into and out of every such place and checks
+that the door is a passage and that the shell stands where the plan's doorway rule puts it.
+
 ## 7. `depictions/<world-key>.yaml`
 
 A world's 3D look as data (`ARC-177`; the rules every reader keeps and the eight refusal codes are

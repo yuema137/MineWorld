@@ -462,3 +462,110 @@ Discoveries (commit 3):
   link, so `[startup] … client scene visible` is not evidence of a join in a scripted run. T-1's discriminating
   lines are therefore `placed where the world says you are` and the absence of `(not drawn by this slice)`.
   Only M-5's player launch uses the startup line as its verdict.
+
+#### Commit 4: the T-4 coverage audit, and the docs
+
+- [x] **Implementation.**
+  - **Recorder.** `tools/cli/tests/layout_coverage.rs`, run with `MINEWORLD_WRITE_FIXTURES=1`, hosts each world
+    of `worlds/` and the CLI's `commute-town` with the real server. It walks the first seat into every place by
+    `walk-to` and paced `walk-step`s, and keeps each arrival observation as the server sent it. The output is
+    `tests/fixtures/observations/layout/<world>.json`, described in that directory's `SOURCE.md`.
+  - **Completeness check.** Without the variable, the same test checks that every place has a recorded
+    observation. It reads only the files and starts no server.
+  - **3D audit.** `--slice-layout-audit` (`scripts/slice/slice_probe_layout_audit.gd`, registered in
+    `slice_main.gd`) runs offline, in the scene the world's depiction builds. It feeds each place to a fresh
+    `SliceLayout` twice: as the seat's first place, and after a neighbour's observation. The ignored test
+    `every_recorded_place_is_drawn_by_the_3d_layout_both_ways` runs it for every world the 3D client can open.
+    A world without a 3D far field (commute-town) is skipped, and the test says so on stderr.
+  - **2D column.** `clients/2d/scripts/harness/layout_audit.gd` feeds the same observations to the 2D town
+    layout.
+  - **Docs.** `clients/3d-spike/PRESENTATION.md` gains §6.1, the binding rules. `docs/decisions/ARC-52.md` and
+    `ARC-177.md` each gain a note dated 2026-12-13.
+- [x] **Deterministic validation.**
+  - Run `t4-a` found a gap. A seat whose first place is the station hall was not drawn in Market Town
+    (place 4), Social Café (place 4) or Lakeside (place 8). The rule-2 anchor refused a drawn room that
+    discloses several passages ("the anchor discloses 3 passages; its drawn room has one door").
+  - Fix (D-UP-7, below): the anchor keeps the one passage whose door sign names the street.
+  - Run `t4-b`: every world the 3D client opens **PASSES** both ways (`all layout-audit checks pass` for
+    market-town 9/9, social-cafe 9/9, lakeside 10/10 and bodies-yard 2/2). The 2D column also passes
+    (`all 2d layout-audit checks pass`, 36/36). The commute-town row is FAR_FIELD_MISSING by name, not a pass.
+  - Other checks:
+    - `cargo test -p mineworld-acceptance --test client_rules`: 13 passed.
+    - `cargo test -p mineworld-cli --test layout_coverage`: 1 passed, 1 ignored.
+    - `cargo clippy -p mineworld-cli --tests -- -D warnings`: clean, after one `let_and_return` fix in
+      `client_3d_undrawn.rs`.
+    - `cargo fmt`: applied.
+    - `ci_gdparse` on both clients: PASS.
+
+T-4's table, from run `t4-b`. The 3D columns give how `SliceLayout` binds the place (`drawn_as`). The 2D column
+gives how the 2D town layout places it: `shape` means placed and drawn from its disclosed `place-shape`, and
+`placed` means placed at the pack's size.
+
+| World | Place | Tags | 3D: first place (R-2) | 3D: entered (R-1), from | 2D: first / entered |
+| --- | --- | --- | --- | --- | --- |
+| market-town | 2 | cafe,public | room | room, from 8 | shape / shape |
+| market-town | 1 | apartments,residential | shell | shell, from 8 | shape / shape |
+| market-town | 3 | outdoor,park,public | shell | shell, from 8 | shape / shape |
+| market-town | 4 | landmark,public,station | room | street, from 5 | shape / shape |
+| market-town | 5 | outdoor,platform,public,station,stop | room | room, from 4 | shape / shape |
+| market-town | 6 | public,station,ticket-office | room | room, from 4 | shape / shape |
+| market-town | 7 | public,shop,store | room | room, from 8 | shape / shape |
+| market-town | 8 | public,street | street | street, from 1 | shape / shape |
+| market-town | 9 | office,workplace | shell | shell, from 8 | shape / shape |
+| social-cafe | 2 | cafe,public | room | room, from 8 | shape / shape |
+| social-cafe | 1 | apartments,residential | shell | shell, from 8 | shape / shape |
+| social-cafe | 3 | outdoor,park,public | shell | shell, from 8 | shape / shape |
+| social-cafe | 4 | landmark,public,station | room | street, from 5 | shape / shape |
+| social-cafe | 5 | outdoor,platform,public,station,stop | room | room, from 4 | shape / shape |
+| social-cafe | 6 | public,station,ticket-office | room | room, from 4 | shape / shape |
+| social-cafe | 7 | public,shop,store | room | room, from 8 | shape / shape |
+| social-cafe | 8 | public,street | street | street, from 1 | shape / shape |
+| social-cafe | 9 | office,workplace | shell | shell, from 8 | shape / shape |
+| lakeside | 3 | cottages,residential | room | room, from 4 | shape / shape |
+| lakeside | 1 | bakery,indoor | room | room, from 4 | shape / shape |
+| lakeside | 2 | boathouse,residential | room | room, from 4 | shape / shape |
+| lakeside | 4 | outdoor,public,street | street | street, from 1 | shape / shape |
+| lakeside | 5 | landmark,outdoor,pier,public,water | room | room, from 4 | shape / shape |
+| lakeside | 6 | outdoor,public,shore,water | room | room, from 4 | shape / shape |
+| lakeside | 7 | outdoor,public,square | room | room, from 4 | shape / shape |
+| lakeside | 8 | public,station | room | room, from 4 | shape / shape |
+| lakeside | 9 | outdoor,platform,public,station,stop | room | room, from 8 | shape / shape |
+| lakeside | 10 | public,station,ticket-office | room | room, from 8 | shape / shape |
+| bodies-yard | 2 | hall | shell | shell, from 1 | shape / shape |
+| bodies-yard | 1 | court | shell | shell, from 2 | shape / shape |
+| commute-town | 1 | - | not opened by 3D (FAR_FIELD_MISSING) | - | placed / placed |
+| commute-town | 2 | - | not opened by 3D (FAR_FIELD_MISSING) | - | placed / placed |
+| commute-town | 3 | - | not opened by 3D (FAR_FIELD_MISSING) | - | placed / placed |
+| commute-town | 4 | - | not opened by 3D (FAR_FIELD_MISSING) | - | placed / placed |
+| commute-town | 5 | - | not opened by 3D (FAR_FIELD_MISSING) | - | placed / placed |
+| commute-town | 6 | - | not opened by 3D (FAR_FIELD_MISSING) | - | placed / placed |
+
+Every place a seat can stand in, in every world the 3D client can open, is drawn by the 3D layout both as the
+first place and walking in. 2D parity holds for every recorded place. **No gap remains** in the five worlds.
+commute-town is a CLI test world with no 3D far field, so the 3D client refuses it by name
+(`FAR_FIELD_MISSING`, the `always far field` rule). That refusal is a launch refusal, not an undrawn place.
+
+- [x] **LLM logic review.**
+  - The D-UP-7 filter applies only when the anchor discloses more than one passage. A one-door room behaves
+    as before.
+  - The filter reads the declared door signs (`ARC-82`). With none or several, the place is still a miss
+    with its reason.
+  - The audit holds no expected value of its own. Each row is the layout's own answer on recorded server
+    output, and the verdict is only "bound or not".
+
+Discoveries (commit 4):
+
+- **D-UP-7, a multi-door room as the first place.**
+  - Previous behaviour: `_bind_anchor` refused a candidate room with several passages, so a seat starting in
+    a station hall could never be drawn.
+  - Corrected rule: keep the one passage whose door sign makes a STREET entry the candidate. That is the
+    side its drawn door opens onto, the same declared sign `_bind_street_anchor` reads.
+  - Validation: T-4 `t4-b`.
+  - This is bounded by I-5 ("every bundled world's 3D launch reaches its first view … drawn whenever the
+    place has a disclosed shape").
+- **F-UP-8 (existing behaviour, recorded, not changed).** A seat whose first place is the station
+  **platform** anchors on the platform's door. Rule 3 then binds the place that door opens onto, the station
+  hall, as the depiction's STREET, because the hall's tags are not yet known there. So the hall is drawn in
+  the street's frame (`entered: street, from 5` in the table). It is drawn, so T-4 passes. Whether the hall
+  should then rebind to its kit room is a question for the station lane. It predates this PR and is not in
+  3D-UP's scope.

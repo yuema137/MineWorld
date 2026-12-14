@@ -314,9 +314,15 @@ func _bind_anchor(place: String, shaped := false) -> void:
 	if e["door"] < 0:
 		return
 	var ps: Array = passages[place]
+	if ps.size() > 1:
+		# 3D-UP T-4: a room with several doorways (a station's hall) anchors through the one whose door sign
+		# (`to_tags`, `ARC-82`) names the street, the side its drawn door opens onto; none or several is a miss
+		ps = ps.filter(func(q: Dictionary) -> bool:
+			var s := _candidate(q["to_tags"])
+			return s >= 0 and _entries()[s]["drawn_as"] == STREET)
 	if ps.size() != 1:
 		misses[place] = {"at": Vector3.ZERO, "nearest": "", "distance": INF,
-			"why": "the anchor discloses %d passages; its drawn room has one door" % ps.size()}
+			"why": "the anchor discloses %d passages to a street; its drawn room has one door" % ps.size()}
 		return
 	var d: Array = _doors()[e["door"]]
 	var p: Dictionary = ps[0]

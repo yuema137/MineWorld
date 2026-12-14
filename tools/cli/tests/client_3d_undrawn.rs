@@ -107,8 +107,7 @@ fn slice(
     for reader in readers {
         reader.join().expect("a reader ends");
     }
-    let printed = lines.lock().expect("lines").clone();
-    printed
+    lines.lock().expect("lines").clone()
 }
 
 /// T-1 on one world's save fixture.
