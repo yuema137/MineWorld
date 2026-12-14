@@ -109,6 +109,11 @@ def _offered(
     return after, None if waiting is None else waiting.trigger
 
 
+def _quiet(at: int) -> DailyState:
+    """A state as of a consult at `at`, the walk part already seen."""
+    return DailyState(last_consult_at=at, part_since=WALK.since)
+
+
 def _kind(
     state: DailyState | None, situation: Situation, *, config: ControllerConfig = CONFIG
 ) -> str | None:
@@ -151,23 +156,23 @@ def test_seats_have_different_phases() -> None:
 
 
 def test_any_consult_restarts_the_rhythm() -> None:
-    state = daily.consulted(DailyState(last_consult_at=14 * H), 14 * H + 40 * M)
+    state = daily.consulted(_quiet(14 * H), 14 * H + 40 * M)
     assert _kind(state, _situation(15 * H)) is None
     assert _kind(state, _situation(15 * H + 40 * M)) == "rhythm"
 
 
 def test_no_rhythm_while_asleep_and_the_clock_alone_names_no_meal_or_night() -> None:
-    quiet = DailyState(last_consult_at=21 * H)
+    quiet = _quiet(21 * H)
     for at in (22 * H, 23 * H, 32 * H):
         assert _kind(quiet, _situation(at, asleep=True)) is None
     for at in (8 * H, 12 * H, 18 * H, 22 * H):
-        _, trigger = _offered(DailyState(last_consult_at=at - H), _situation(at))
+        _, trigger = _offered(_quiet(at - H), _situation(at))
         assert trigger is not None and trigger.kind == "rhythm"
         assert "meal" not in trigger.words and "night" not in trigger.words
 
 
 def test_the_rhythm_holds_walking_at_my_part_and_without_any_routine() -> None:
-    quiet = DailyState(last_consult_at=10 * H)
+    quiet = _quiet(10 * H)
     assert _kind(quiet, _situation(11 * H, walking=True)) == "rhythm"
     assert _kind(quiet, _situation(11 * H, part=None)) == "rhythm"
 
@@ -175,7 +180,7 @@ def test_the_rhythm_holds_walking_at_my_part_and_without_any_routine() -> None:
 @pytest.mark.parametrize("minutes", [30, 120])
 def test_the_sweep_periods_change_only_the_period(minutes: int) -> None:
     config = ControllerConfig(think_every_minutes=minutes)
-    quiet = DailyState(last_consult_at=0)
+    quiet = _quiet(0)
     assert _kind(quiet, _situation(minutes * M - 1), config=config) is None
     assert _kind(quiet, _situation(minutes * M), config=config) == "rhythm"
 
@@ -213,7 +218,7 @@ def _walk_to(place: EntityId) -> ActionRequest:
 
 
 def test_reached_fires_when_the_walk_a_go_started_ends_with_where_it_ended() -> None:
-    armed = daily.armed(DailyState(last_consult_at=18 * H), _walk_to(FLATS))
+    armed = daily.armed(_quiet(18 * H), _walk_to(FLATS))
     assert armed.walk_to == FLATS
     at = 18 * H + 5 * M
     walking, trigger = _offered(armed, _situation(at, walking=True))
@@ -228,15 +233,14 @@ def test_reached_fires_when_the_walk_a_go_started_ends_with_where_it_ended() -> 
 
 def test_only_a_walk_to_arms_reached_and_a_walk_ended_asleep_is_not_asked() -> None:
     sleep = _walk_to(FLATS).model_copy(update={"action_type": "sleep"})
-    assert daily.armed(DailyState(last_consult_at=0), sleep).walk_to is None
-    armed = daily.armed(DailyState(last_consult_at=19 * H), _walk_to(FLATS))
+    assert daily.armed(_quiet(0), sleep).walk_to is None
+    armed = daily.armed(_quiet(19 * H), _walk_to(FLATS))
     state, trigger = _offered(armed, _situation(19 * H + 60, asleep=True))
     assert trigger is None and state.walk_to is None
 
 
 def test_reached_outranks_the_rhythm_at_one_instant() -> None:
-    assert daily.PRECEDENCE == ("reached", "rhythm")
-    armed = daily.armed(DailyState(last_consult_at=17 * H), _walk_to(PARK))
+    armed = daily.armed(_quiet(17 * H), _walk_to(PARK))
     state, trigger = _offered(armed, _situation(18 * H))
     assert trigger is not None and trigger.kind == "reached"
     assert state.last_consult_at == 18 * H
@@ -244,7 +248,7 @@ def test_reached_outranks_the_rhythm_at_one_instant() -> None:
 
 def test_switched_off_nothing_is_offered() -> None:
     off = ControllerConfig(daily_life=False)
-    armed = daily.armed(DailyState(last_consult_at=0), _walk_to(PARK))
+    armed = daily.armed(_quiet(0), _walk_to(PARK))
     assert _kind(armed, _situation(18 * H), config=off) is None
 
 
@@ -297,3 +301,52 @@ def test_every_word_change_of_hunger_and_tiredness_is_a_feeling_consult_and_none
     assert feeling_due(asleep, last) is None
     awake = Felt(pairs=asleep.pairs, asleep=False)
     assert feeling_due(awake, asleep) == "I notice that I am awake again."
+
+
+# ── agenda: my own commitment's time comes (r5, operator 2026-12-13) ──────────────────────────────
+
+
+HOME_PART = CurrentPart(label="home", place=FLATS, since=18 * H, until=29 * H + 30 * M, here=False)
+
+
+def test_a_new_part_of_my_agenda_is_a_consult_there_or_not_and_the_first_observation_is_only_a_baseline() -> (
+    None
+):
+    state, trigger = _offered(None, _situation(17 * H, part=WALK))
+    assert trigger is None and state.part_since == WALK.since
+    state, trigger = _offered(state, _situation(18 * H, part=HOME_PART))
+    assert trigger is not None and trigger.kind == "agenda"
+    assert trigger.words == "My day moves on: home at my home until 05:30."
+    assert _kind(state, _situation(18 * H + 30, part=HOME_PART)) is None
+    there = HOME_PART.model_copy(update={"here": True})
+    _, trigger = _offered(
+        DailyState(last_consult_at=17 * H, part_since=WALK.since), _situation(18 * H, part=there)
+    )
+    assert trigger is not None and trigger.kind == "agenda"
+
+
+def test_a_part_that_begins_while_i_sleep_is_marked_seen_and_not_asked_on_waking() -> None:
+    before = DailyState(last_consult_at=17 * H + 30 * M, part_since=WALK.since)
+    state, trigger = _offered(before, _situation(18 * H, part=HOME_PART, asleep=True))
+    assert trigger is None and state.part_since == HOME_PART.since
+    assert _kind(state, _situation(18 * H + 60, part=HOME_PART)) is None
+
+
+def test_reached_outranks_agenda_and_agenda_outranks_the_rhythm() -> None:
+    assert daily.PRECEDENCE == ("reached", "agenda", "rhythm")
+    quiet = DailyState(last_consult_at=16 * H, part_since=WALK.since)
+    state, trigger = _offered(quiet, _situation(18 * H, part=HOME_PART))
+    assert trigger is not None and trigger.kind == "agenda" and state.last_consult_at == 18 * H
+
+
+# ── the rhythm is interim and can be off (r5) ─────────────────────────────────────────────────────
+
+
+def test_a_rhythm_of_zero_is_off_and_the_other_consults_stay() -> None:
+    off = ControllerConfig(think_every_minutes=0)
+    quiet = DailyState(last_consult_at=0, part_since=WALK.since)
+    assert _kind(quiet, _situation(20 * H), config=off) is None
+    assert _kind(quiet, _situation(20 * H, part=HOME_PART), config=off) == "agenda"
+    armed = daily.armed(quiet, _walk_to(PARK))
+    assert _kind(armed, _situation(20 * H), config=off) == "reached"
+    assert daily.phase_s(SEAT, 0) == 0

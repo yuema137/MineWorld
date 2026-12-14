@@ -138,7 +138,11 @@ def test_a_go_the_world_accepted_ends_in_one_reached_consult_and_a_refused_one_i
         assert decisions[1].input.trigger.words == "I stopped walking at somewhere."
     assert decisions[-1].input.trigger.words == "Time has passed; it is now 15:01."
     state = json.loads((tmp_path / "store" / "alice.lockstep.json").read_text(encoding="utf-8"))
-    assert state["daily"] == {"last_consult_at": 14 * H + 61 * 60, "walk_to": None}
+    assert state["daily"] == {
+        "last_consult_at": 14 * H + 61 * 60,
+        "walk_to": None,
+        "part_since": 14 * H,
+    }
 
 
 def _arrival(*_arguments: object, **_named: object) -> list[Trigger]:

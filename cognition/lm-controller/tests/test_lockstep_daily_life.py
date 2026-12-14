@@ -35,7 +35,7 @@ TESTS = Path(__file__).resolve().parent
 MARKET = "worlds/market-town"
 SEATS = ("alice", "bob", "carol", "erin", "felix", "ivan")
 DAYS = 2
-DAILY = ("rhythm", "reached")
+DAILY = ("rhythm", "reached", "agenda")
 WITHDRAWN = ("part", "night", "meal", "idle")
 """r2's trigger kinds, withdrawn by the operator's rulings of 2026-12-13: none may appear in a log."""
 SCRIPTS = REPOSITORY / ".structured-coding/plans/research-use/evidence/experiments-2/scripts"
@@ -46,7 +46,7 @@ FROZEN = {
 """The pre-registered check's SHA-256 at `3d7157652` (design, Binding parents)."""
 OWNED = {"sleep_low", "no_meal", "still"}
 """The flags G-24 and G-25 own; the others are reported, not asserted (§8 C3, item 7)."""
-CEILING = {"rhythm": 24}
+CEILING = {"rhythm": 24, "agenda": 4}
 """The rhythm's per-seat-day ceiling: 1 440 / 60 consults if never consulted otherwise and never asleep; `reached` is
 bounded by the seat's accepted `go`s instead."""
 DECISIONS = "models:\n  lm: { fallback: rule }\nassign:\n" + "".join(

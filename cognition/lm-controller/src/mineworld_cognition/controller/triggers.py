@@ -218,7 +218,7 @@ class Pending:
     `arrived` once overwrote a player's unanswered line), nor by another speaker's words (red-team P-1): only a newer
     line of the same speaker supersedes it (a burst is answered at its newest line, §4.5). Nor is a waiting `upcoming`
     (the commute to a Commitment, red team #825 C3) or `feeling` (a body signal, pr-lm-daily-life r3) displaced by a
-    rhythm trigger (`rhythm`, `reached`). Every trigger lost either way is counted in `superseded`."""
+    trigger of `controller.daily` (`reached`, `agenda`, `rhythm`). Every trigger lost either way is counted in `superseded`."""
 
     def __init__(self) -> None:
         self._waiting: Waiting | None = None

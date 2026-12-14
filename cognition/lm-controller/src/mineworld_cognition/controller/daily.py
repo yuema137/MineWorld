@@ -1,29 +1,32 @@
-"""An LM person's thinking rhythm: one uniform tick in world time, plus a walk I chose ending (`pr-lm-daily-life.md`
-r4; operator rulings 2026-12-13; `audit-emergence.md` §7.1, Q-EM-1, Q-EM-2).
+"""When an LM person thinks, beyond what they perceive others do (`pr-lm-daily-life.md` r5; operator rulings 2026-12-13;
+`audit-emergence.md` §7.1, Q-EM-1, Q-EM-2).
 
-The operator ruled that no consult is a reminder: the behaviour and the thinking should emerge, not be patched in. So
-nothing here knows about nights, meals or routines. A person is consulted:
+The operator ruled that no consult is a reminder, and then that a fixed rhythm is too rigid: people think when (1) they
+perceive a change (spoken to, someone coming in, arriving), (2) a state they feel crosses a band (hunger, sleepiness),
+or (3) their own activity ends or their own commitment's time comes. (1) and (2) are `triggers.detect`, `Greetings`
+and `triggers.feeling_due` (which also tells waking, so a `sleep-until` or a sleep ending is a consult). This module adds
+the rest of (3), and an interim rhythm:
 
 ```text
-rhythm   every `think_every_minutes` of world time without a consult, while awake   "Time has passed; it is now HH:MM."
-reached  a walk a `go` of mine started has ended                                     "I have arrived at <place>." /
-                                                                                     "I stopped walking at <place>."
+reached  a walk a `go` of mine started has ended (3)                "I have arrived at <place>." / "I stopped walking at <place>."
+agenda   a part of my own agenda has begun (3)                      "My day moves on: <label> at <place> until HH:MM."
+rhythm   INTERIM: every `think_every_minutes` without a consult     "Time has passed; it is now HH:MM."
 ```
 
-and, outside this module, on what they perceive: being spoken to, someone coming in, a word of how they feel changing
-(`triggers.feeling_due`), waking. Whatever the person does with the hour, the meal or the bed is the model's own
-thought, from the facts the prompt states (the clock, my home, my day, how I feel).
+`agenda` is my own commitment's time coming, as schedule discloses my agenda to me alone; whether I keep it is mine to
+decide. It is due at the first observation of a new part while I am awake; a part that begins while I sleep is marked
+seen (waking is a `feeling` consult with the part in view). A seat's first observation only sets the baseline: the part
+in force did not begin then. A job's shift is a part of the agenda in every shipped world (its routine names it), so it
+needs no trigger of its own.
 
-The period is the same for every Person, place and hour. Each seat's first tick has a phase in `[0, period)`, a seeded
-hash of the seat (`phase_s`), so that seats do not all think at one instant; it carries no behaviour. A consult for
-any reason restarts the tick. Neither kind is due while I am asleep: a sleeper perceives nothing (the world rule is
-G-29's). A sleeper is still consulted when spoken to (talk wakes, by the world's rule) and on LE's `upcoming`, which
-this module does not touch (Q-EM-3 removes `upcoming` in a separate PR).
+`rhythm` is a declared interim parameter, "interim until the motivation pack, then off by default" (operator,
+2026-12-13): `think_every_minutes = 0` turns it off; any consult restarts it; each seat's first tick has a seeded phase.
+No kind here is due while I am asleep: a sleeper perceives nothing (the world rule is G-29's).
 
 Every function is pure in world time (I-LDL-4). `DailyState` is what a seat holds between observations; the lockstep
 seat persists it (`SeatState.daily`), the hosted seat keeps it in process memory. `reached` is anchored on the
 disclosed `walking` record, not on a runner's stride: armed by an accepted `go` (`armed`), it fires at the first
-observation after that shows no walk of mine, the signal both runners already ingest (pr-research-parity §9).
+observation after that shows no walk of mine (pr-research-parity §9).
 """
 
 from __future__ import annotations
@@ -40,30 +43,35 @@ from mineworld_cognition.controller.prompt import DailyKind, Trigger
 from mineworld_cognition.controller.situation import Situation, clock
 from mineworld_cognition.controller.triggers import Pending
 
-PRECEDENCE: tuple[DailyKind, ...] = ("reached", "rhythm")
+PRECEDENCE: tuple[DailyKind, ...] = ("reached", "agenda", "rhythm")
 WALK_TO = ActionTypeId("walk-to")
 
 
 class DailyState(CognitionModel):
-    """What a seat holds between observations for its rhythm. World seconds and ids only."""
+    """What a seat holds between observations for these consults. World seconds and ids only."""
 
     last_consult_at: int | None = None
-    """When the seat was last consulted, on any trigger, or a rhythm trigger was offered; at the first observation,
-    that instant less the seat's phase."""
+    """When the seat was last consulted, on any trigger, or one of these was offered; at the first observation, that
+    instant less the seat's phase."""
     walk_to: EntityIdField | None = Field(default=None)
     """The destination of a walk an accepted `go` started, until it ends."""
+    part_since: int | None = None
+    """The `since` of the last part of my agenda seen."""
 
 
 def phase_s(seat: EntityKey, period_s: int) -> int:
     """The seat's phase in `[0, period_s)`: `sha256("rhythm:<seat>")`'s first eight bytes, modulo the period. Pure and
-    seeded by the seat alone, so record and replay agree."""
+    seeded by the seat alone, so record and replay agree. 0 for a rhythm that is off."""
+    if period_s <= 0:
+        return 0
     digest = hashlib.sha256(f"rhythm:{seat}".encode()).digest()
     return int.from_bytes(digest[:8], "big") % period_s
 
 
 def rhythm_due(now: int, last_consult_at: int | None, period_s: int) -> bool:
-    """`period_s` or more of world time since the last consult. Pure. Whether I am awake is the caller's."""
-    return last_consult_at is not None and now - last_consult_at >= period_s
+    """`period_s` or more of world time since the last consult; never for a period of 0 (off). Pure. Whether I am
+    awake is the caller's."""
+    return period_s > 0 and last_consult_at is not None and now - last_consult_at >= period_s
 
 
 def reached_line(place: str, here: EntityId | None, walk_to: EntityId) -> str:
@@ -77,7 +85,7 @@ def reached_line(place: str, here: EntityId | None, walk_to: EntityId) -> str:
 def due(
     state: DailyState, situation: Situation, observation: Observation, config: ControllerConfig
 ) -> tuple[DailyState, dict[DailyKind, str]]:
-    """Every rhythm trigger due at this observation, with its line, and the state with each marked. Pure."""
+    """Every kind due at this observation, with its line, and the state with each marked. Pure."""
     now = situation.at
     awake = situation.asleep_since is None
     lines: dict[DailyKind, str] = {}
@@ -89,6 +97,14 @@ def due(
             lines["reached"] = reached_line(
                 situation.place, None if here is None else here.place.entity, state.walk_to
             )
+    part = situation.now_part
+    if part is not None and part.since != state.part_since:
+        marked = marked.model_copy(update={"part_since": part.since})
+        if awake:
+            where = next(
+                (p.label for p in situation.places if p.entity == part.place), situation.place
+            )
+            lines["agenda"] = f"My day moves on: {part.label} at {where} until {clock(part.until)}."
     if awake and rhythm_due(now, state.last_consult_at, config.think_every_minutes * 60):
         lines["rhythm"] = f"Time has passed; it is now {clock(now)}."
     if lines:
@@ -107,17 +123,20 @@ def offer(
     event: EventId,
     received_at: float,
 ) -> DailyState:
-    """At one observation: offers the first due rhythm trigger, by `PRECEDENCE`, to the pending slot, and returns the
-    state with every due one marked. A seat's first observation (`state` `None`, as for a state file written before
-    LDL) sets the baseline: the first tick falls `period - phase` after it. Off (`daily_life = false`), nothing is
-    offered and the state is kept as it is."""
+    """At one observation: offers the first due kind, by `PRECEDENCE`, to the pending slot, and returns the state with
+    every due one marked. A seat's first observation (`state` `None`, as for a state file written before LDL) sets the
+    baseline: the part in force is seen, and the first tick falls `period - phase` after it. Off (`daily_life =
+    false`), nothing is offered and the state is kept as it is."""
     period = config.think_every_minutes * 60
-    current = (
-        DailyState(last_consult_at=situation.at - phase_s(seat, period)) if state is None else state
-    )
+    if state is None:
+        part = situation.now_part
+        return DailyState(
+            last_consult_at=situation.at - phase_s(seat, period),
+            part_since=None if part is None else part.since,
+        )
     if not config.daily_life:
-        return current
-    marked, lines = due(current, situation, observation, config)
+        return state
+    marked, lines = due(state, situation, observation, config)
     chosen: DailyKind | None = next((kind for kind in PRECEDENCE if kind in lines), None)
     if chosen is not None:
         pending.offer(
@@ -148,6 +167,6 @@ def walk_destination(request: ActionRequest) -> EntityId | None:
 
 
 def consulted(state: DailyState | None, at: int) -> DailyState:
-    """After any consult, whatever its outcome: the tick restarts from `at`."""
+    """After any consult, whatever its outcome: the rhythm restarts from `at`."""
     current = DailyState() if state is None else state
     return current.model_copy(update={"last_consult_at": at})
