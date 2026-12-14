@@ -213,7 +213,7 @@ async fn m5_a_place_with_no_shape_ends_loading_on_the_worded_state() {
     let server = World::start(&["server", &pack], None).await;
     // the player's launch: no probe, so the loading layer waits as it does for a player
     let lines = slice(server.address, "market-town", &[], |l| {
-        l.starts_with("[startup]") && l.contains("client scene")
+        l.starts_with("[startup]") && l.contains("in an undrawn place, worded")
     });
     let has = |want: &str| lines.iter().any(|l| l.contains(want));
     assert!(
@@ -226,6 +226,13 @@ async fn m5_a_place_with_no_shape_ends_loading_on_the_worded_state() {
             .iter()
             .any(|l| l.starts_with("[startup]") && l.contains("client scene")),
         "the loading layer never finished on the worded state:\n{}",
+        lines.join("\n")
+    );
+    // red team N2 on #854: the worded state is a real view -- the far field drawn (I-4), input (and so the
+    // settings menu's Quit) no longer held
+    assert!(
+        has("in an undrawn place, worded; far field drawn: true; input held: false"),
+        "the worded state is not a live view with the far field drawn:\n{}",
         lines.join("\n")
     );
     assert!(

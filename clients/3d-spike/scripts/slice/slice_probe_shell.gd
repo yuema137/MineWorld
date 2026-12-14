@@ -92,6 +92,7 @@ func _walk_in(link: SliceLink, place: String) -> void:
 	var passage := SliceShellDoors.passage(door)
 	var before: Array[AABB] = [passage]
 	_clear("passage before walking in", before)
+	_no_art_in(passage, label)
 	# to the door by the world's own route round the street's solids, then in through it on foot
 	await _route_to(link, link.to_world(lay.street, SliceLayout.out_point(door) + outward * 0.8), 30.0, true)
 	if not await _through_door(link, place, true):
@@ -164,6 +165,32 @@ func _clear(what: String, regions: Array[AABB]) -> void:
 	if colliders + occluders > 0:
 		_fail("T-2", "the door is not a passage: %d art colliders and %d occluders in the %s"
 			% [colliders, occluders, what])
+
+
+## T-3 (red team C1 on #854, M-10): no art mesh of the depiction is drawn wholly inside the passage box,
+## so no body walks through a drawn leaf. The meshes the door's opening hid are named with their sizes, so
+## a leaf merged into a larger mesh (nothing hidden) is visible in the evidence.
+func _no_art_in(passage: AABB, label: String) -> void:
+	var within := passage.grow(SliceShellDoors.INSET)
+	var drawn := 0
+	for top in SliceWorlds.current.art if SliceWorlds.current != null else []:
+		if not is_instance_valid(top):
+			continue
+		var all: Array = (top as Node).find_children("*", "MeshInstance3D", true, false)
+		all.append(top)
+		for n in all:
+			var mi := n as MeshInstance3D
+			if mi != null and mi.is_visible_in_tree() and mi.mesh != null \
+					and within.encloses(mi.global_transform * mi.get_aabb()):
+				drawn += 1
+	var hidden := slice.link.shell_doors.hidden_meshes.filter(func(m: MeshInstance3D) -> bool:
+		return is_instance_valid(m) and within.encloses(m.global_transform * m.get_aabb()))
+	var sizes := hidden.map(func(m: MeshInstance3D) -> String:
+		var s := (m.global_transform * m.get_aabb()).size
+		return "%.2fx%.2fx%.2f" % [s.x, s.y, s.z])
+	print("T-3      door %s: %d art meshes drawn inside its passage; %d hidden %s" % [label, drawn, hidden.size(), sizes])
+	if drawn > 0:
+		_fail("T-3", "%d art meshes are drawn inside the passage of %s: a body walks through them" % [drawn, label])
 
 
 ## T-3: the shell's own doorway point, by the plan's rule, PLAN_INSET past the door's inner face.

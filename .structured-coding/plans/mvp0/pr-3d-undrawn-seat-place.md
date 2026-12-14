@@ -591,3 +591,52 @@ operator-defined for 2026-12-13: local relevant tests, the red team, and the pri
 gate it. The implementation context is CLOSED / AWAITING OPERATOR ACTION.
 
 The parent step and overall documents are synchronized by the planning session after merge.
+
+#### Red-team round (`_reviews/854-20261213.md`: PASS-WITH-NITS, condition C1)
+
+**C1 / D-UP-3: the leaf is hidden now, not deferred.**
+
+- **Implementation.**
+  - `SliceShellDoors._hide_leaf` runs in the same opening pass as the collider switch-off. It hides every
+    `MeshInstance3D` of the depiction's own art (`SliceDepiction.art`: the built node's children, recorded in
+    `SliceMain` right after `build`) whose world AABB is **contained in** the passage box.
+  - Containment, never intersection, so the frontage's slab, its architrave and its step are untouched.
+  - People, shells, furniture and objects are never looked at, because they are not in `art`.
+  - `forget()` shows the meshes again.
+  - D-UP-3 is withdrawn: the leaf is its own mesh, so the deferral did not stand.
+- **T-3 row (M-10).** `_no_art_in` asserts that no art mesh is drawn inside the passage box. It also names the
+  hidden meshes with their sizes, so a leaf merged into a larger mesh would show in the evidence.
+- **Evidence (`rt-base`, 94 s): PASS.** Every door hides 3 meshes: `0.98×2.10×0.05` (the leaf), `1.04×2.10×0.15`
+  (the reveal linings) and `1.00×0.26×0.01` (the fanlight glazing). The leaf is **not** merged into the slab
+  mesh, so the stop condition does not apply. All shell-door checks pass.
+
+**N2.** After loading, the player's launch now prints `[startup] … in an undrawn place, worded; far field drawn:
+<bool>; input held: <bool>` when the seat is known but not placed. The M-5 test asserts `far field drawn: true;
+input held: false`: the far field is drawn (I-4), and input, so the settings menu's Quit, is live.
+
+**N4.** `tests/fixtures/observations/layout/SOURCE.md` notes that the recorder walks with `walk-step`, which RP-a
+(#845) removes. The recorder must be ported when this work rebases onto RP-a. The completeness check reads only
+files.
+
+**N5.** L-4 is tracked as issue #856, owned by the 3D client lane.
+
+**New mutants**, each restored (`cmp`):
+
+| Mutant | Change | Result |
+| --- | --- | --- |
+| **M-8** (N1) | no threshold step | caught: "could not walk back out of 1 onto the street" (`rt-m8`) |
+| **M-9** (N3) | D-UP-7's filter removed | caught: T-4 Market Town, "place 4 (station) is not drawn as the seat's first place" (`rt-m9`) |
+| **M-10** (C1) | the leaf not hidden | caught: T-3 "3 art meshes are drawn inside the passage of house door" at each of the 3 doors (`rt-m10`) |
+
+The docs follow the change: `PRESENTATION.md` §6.1 and the ARC-52 note now say the leaf is hidden by
+containment.
+
+Validation after the round:
+
+- `ci_gdparse` 3D client: PASS.
+- `cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored`: **3 passed** (`rt-rust.log`). M-5 prints
+  `[startup] 10853 ms: in an undrawn place, worded; far field drawn: true; input held: false`. Both T-1 tests
+  pass.
+- `cargo clippy -p mineworld-cli --tests -D warnings`: clean.
+- `cargo fmt`: applied.
+- `--slice-shell-door` on Market Town: PASS (`rt-base`).

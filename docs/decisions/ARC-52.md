@@ -28,7 +28,7 @@
 
 **Note, 2026-12-13 (PR 3D-UP-1; `.structured-coding/plans/mvp0/pr-3d-undrawn-seat-place.md` §3.1, §8.1; operator rulings Q-UP-1 … Q-UP-4).** Every place a seat can stand in that discloses a `place-shape` is now drawn. Point 3 extends to three more cases:
 
-1. A doorway that lands on a drawn **closed** door binds its place as a shell, with its doorway on the door's in-point, as an enterable door's room is bound (R-1). It was previously `door`, with nothing drawn. `SliceShellDoors` makes that door a passage: art colliders and occluders in the passage and the shell's room are switched off, and a threshold step is drawn through the reveal. The leaf stays drawn until an authored asset replaces the shell (3D-UP-2).
+1. A doorway that lands on a drawn **closed** door binds its place as a shell, with its doorway on the door's in-point, as an enterable door's room is bound (R-1). It was previously `door`, with nothing drawn. `SliceShellDoors` makes that door a passage: art colliders and occluders in the passage and the shell's room are switched off, a threshold step is drawn through the reveal, and the art drawn wholly inside the passage box (the leaf, by containment, never the frontage's mass) is hidden, so no body walks through a drawn leaf (`no interpenetration`; red team C1 on #854).
 2. A seat whose first place has no candidate entry binds the depiction's framed street, through the passage whose door sign names it, and the place from the street side (R-2). With no framed street, the place anchors at the scene's origin, as in point 5.
 3. A place without a disclosed shape stays undrawn. The player's loading layer then ends on the worded `link.in_place_undrawn` state (`SliceLink.is_known`) rather than waiting forever.
 

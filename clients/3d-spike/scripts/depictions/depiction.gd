@@ -29,6 +29,10 @@ var key := ""
 ## A refusal line set by `build` when something the depiction draws from is refused by name (a station
 ## kit, ARC-192); the slice prints and shows it, and a scripted run exits 3 (`SliceMain`).
 var refusal := ""
+## What `build` drew: the built node's children right after it returned (`SliceMain`), before people,
+## shells, furniture or anything else the link adds under the same node. `SliceShellDoors` hides only art
+## from here (3D-UP C1, D-UP-3).
+var art: Array[Node] = []
 
 
 ## Build the world's scene under `root` and return it. `connected`: a hosted or joined server is

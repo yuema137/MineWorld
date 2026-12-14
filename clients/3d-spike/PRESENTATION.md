@@ -358,8 +358,10 @@ A closed door a shell is bound behind is made a passage (`scripts/places/shell_d
   drawn, the same is done for the shell's room.
 - A threshold is drawn through the door's reveal: a `Build.step` from the sill to the room's inner face, its
   top at the drawn ground outside, walked onto from the room by its walk aid, in the shell's floor style.
-- The door leaf stays drawn. An authored place asset whose door is made enterable (§8, `depicts`) replaces
-  the shell (3D-UP-2).
+- The depiction's art drawn wholly inside the passage box is hidden: the leaf, its glazing and its reveal
+  linings. It is a containment test, so the frontage's mass and anything proud of the façade (the
+  architrave, the step) stay drawn. The door reads as open, as the world says it is. Later, an authored
+  place asset whose door is made enterable (§8, `depicts`) replaces the shell (3D-UP-2).
 
 `./mineworld-slice --world=market-town --shell-door` walks into and out of every such place and checks
 that the door is a passage and that the shell stands where the plan's doorway rule puts it.

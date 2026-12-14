@@ -92,6 +92,8 @@ func _ready() -> void:
 	# connected or not is known from the arguments before anything is built
 	await _loading_stage("loading.world")
 	world = depiction.build(self, far_field, SliceLink.address_from_args() != "")
+	if world != null:
+		depiction.art.assign(world.get_children())
 	if depiction.refusal != "":
 		_refuse(depiction.refusal)   # a station kit or site refused by name (ARC-192)
 		world.queue_free()
@@ -131,6 +133,12 @@ func _ready() -> void:
 	_hold_input(false)
 	Input.mouse_mode = mouse_before_loading
 	_loading = null
+	if link != null and link.is_known() and not link.is_placed():
+		# the worded undrawn state (C2): a real view -- the far field drawn (I-4), input and Quit live
+		var far := world.find_children("FarField", "", true, false).filter(
+			func(n: Node) -> bool: return n is Node3D and (n as Node3D).is_visible_in_tree())
+		print("[startup] %d ms: in an undrawn place, worded; far field drawn: %s; input held: %s" % [
+			Time.get_ticks_msec(), not far.is_empty(), _holds > 0])
 
 	_start_probe()
 

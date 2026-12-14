@@ -31,4 +31,8 @@ Recorded 2026-12-13 on macOS arm64 by the 3D-UP-1 branch (`impl/3d-undrawn-shell
 The recorder reported 2 places for bodies-yard, 10 for lakeside, 9 for market-town, 9 for social-cafe and 6 for
 commute-town.
 
+**The recorder depends on `walk-step`** (red team N4 on #854). RP-a (#845) removes `walk-step`. Once RP-a lands,
+re-recording breaks until the recorder is ported to RP-a's walk. Port it in the first change that rebases onto
+RP-a. The completeness check reads only these files, so CI is unaffected.
+
 **Hand edits: none.** A re-recording that changes these files is a reviewed change; say why in the commit.
