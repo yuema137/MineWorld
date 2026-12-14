@@ -17,7 +17,7 @@ from mineworld_sdk.wire.ids import JsonValue
 
 FRAMES = Path(__file__).resolve().parents[3] / "tools" / "cli" / "tests" / "lockstep_frames"
 HOST = ("hello", "step", "answer-result", "answer-rejected", "answer-refused", "bye")
-CHILD = ("ready", "fatal", "fatal-unseated", "submit", "done")
+CHILD = ("ready", "fatal", "fatal-unseated", "submit", "done", "done-handback")
 
 
 def golden(name: str) -> tuple[str, JsonValue]:
@@ -57,6 +57,13 @@ def test_an_unknown_field_or_kind_is_refused() -> None:
     assert isinstance(done, dict)
     with pytest.raises(MalformedFrame, match="confidence"):
         lockstep.decode_child(json.dumps({**done, "confidence": 1}))
+    # A handback names one of the four fallback classes (version 2); a bare `true` is version 1 and refused.
+    _, handed = golden("done-handback")
+    assert isinstance(handed, dict)
+    with pytest.raises(MalformedFrame, match="tired"):
+        lockstep.decode_child(json.dumps({**handed, "handback": {"cause": "tired", "consult": 1}}))
+    with pytest.raises(MalformedFrame):
+        lockstep.decode_child(json.dumps({**handed, "handback": True}))
     with pytest.raises(MalformedFrame):
         lockstep.decode_child(json.dumps({"t": "assert", "money": 5000}))
     with pytest.raises(MalformedFrame):

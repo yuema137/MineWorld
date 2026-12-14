@@ -211,7 +211,19 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
                 begun.newest_fact()?,
                 external
                     .iter()
-                    .map(|&k| (k, seats[k].clone(), observers[k])),
+                    .map(|&k| {
+                        let fallback = resolved
+                            .drives(k)
+                            .map_or_else(|| "none".to_owned(), |drives| drives.id().to_string());
+                        let seat = lockstep::journal::HostedSeat {
+                            seat: seats[k].clone(),
+                            entity: observers[k],
+                            fallback,
+                        };
+                        (k, seat)
+                    })
+                    .collect(),
+                begun.next_action,
                 stride,
             )?;
             begun.hearing = Some(hearing);
@@ -247,6 +259,8 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
                 break 'rounds;
             }
             let hosted = hosting.as_ref().is_some_and(|_| external.contains(&k));
+            // The handback that hands this instant to the seat's fallback, journaled with each of its requests (MC-0).
+            let mut handed = None;
             // A seat whose fallback chain ends at `none` is never consulted, unless the cognition process hosts it.
             if models[k].is_none() && !hosted {
                 continue;
@@ -272,11 +286,12 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
                     bucket,
                     schedule: schedules[k].as_mut(),
                 };
-                let handed_back = hosting.step(&mut host, (k, seat, *observer), at)?;
+                let handback = hosting.step(&mut host, (k, seat, *observer), at)?;
                 // A handback runs the fallback at this same instant, exactly as for a rule seat (§4.3).
-                if !handed_back || !(lattice || walking(&begun.driven, persons[k])) {
+                if handback.is_none() || !(lattice || walking(&begun.driven, persons[k])) {
                     continue;
                 }
+                handed = handback;
             }
             let Some(model) = &models[k] else {
                 continue;
@@ -292,6 +307,13 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
                 lattice,
                 bucket: (at - genesis) / (BUCKET_DAYS * DAY),
                 stride,
+                fallback: handed
+                    .zip(hosting.as_mut())
+                    .map(|(handback, hosting)| Fallback {
+                        hosting,
+                        k,
+                        handback,
+                    }),
             };
             let schedule = schedules[k].as_mut();
             consult.run(&**model, schedule, seed, pace, &mut begun, &mut tally)?;
@@ -334,11 +356,20 @@ struct Consult<'a> {
     bucket: i64,
     /// The run's stride cadence (`--stride`, `ARC-341`), told to the model as `Consult::stride`.
     stride: SimDuration,
+    /// After a handback of a hosted seat: where its fallback's requests are journaled, and why (MC-0).
+    fallback: Option<Fallback<'a>>,
+}
+
+/// A hosted seat's handback, for the journal row each request of its fallback gets before dispatch (MC-0).
+struct Fallback<'a> {
+    hosting: &'a mut lockstep::Hosting,
+    k: usize,
+    handback: lockstep::frames::Handback,
 }
 
 impl Consult<'_> {
     fn run(
-        &self,
+        self,
         model: &dyn SeatModel,
         schedule: Option<&mut SeatSchedule>,
         seed: Seed,
@@ -359,21 +390,29 @@ impl Consult<'_> {
             observation: &seen,
         };
         // On the lattice a seat with scheduled acts runs its band first (§4.2); strides are the model's alone.
-        let decided = match (&schedule, self.lattice) {
+        // The band's index when a scheduled act, not the model, made the request.
+        let (decided, scheduled) = match (&schedule, self.lattice) {
             (Some(schedule), lattice) => {
                 schedule
                     .band
                     .consult(model, &asked, lattice, &schedule.submitted)
-                    .0
             }
-            (None, true) => model.decide(&asked).or_else(|| model.step(&asked)),
-            (None, false) => model.step(&asked),
+            (None, true) => (model.decide(&asked).or_else(|| model.step(&asked)), None),
+            (None, false) => (model.step(&asked), None),
         };
         let Some(decided) = decided else {
             return Ok(());
         };
         let action = decided.payload().action_type().as_str().to_owned();
-        let intent = ActionIntent::allocate(decided, ActionId::from_raw(begun.next_action), at);
+        let id = ActionId::from_raw(begun.next_action);
+        // A hosted seat's fallback request is journaled before it is dispatched, so the journal never misses one.
+        if let Some(fallback) = self.fallback {
+            let by = scheduled.map(|_| "scheduled");
+            fallback
+                .hosting
+                .journal_fallback(fallback.k, id, self.at, fallback.handback, by)?;
+        }
+        let intent = ActionIntent::allocate(decided, id, at);
         begun.next_action += 1;
         let dispatched = begun.dispatch(&intent, at)?;
         // Journaled whatever the world answered, so submitted as the journal will say on resume (D-SA-1).

@@ -332,6 +332,72 @@ fn a_handback_runs_the_fallback_at_the_same_instant() {
             "Alice's request at {at} is not at a handed-back step"
         );
     }
+    // MC-0: each of those requests has exactly one `fallback` row in the host journal, by request id, at its instant,
+    // with the cause and consult the stub's handback named; no row names any other request.
+    journal_agrees_with_the_save(&handed, &alice);
+    // A resumed run keeps them in agreement: no duplicate row, no row for a request the save does not hold.
+    succeeded(&hosted(
+        &handed,
+        "2",
+        &["--mode", "handback", "--every", "30"],
+    ));
+    journal_agrees_with_the_save(&handed, &alice);
+}
+
+/// The stub's handback causes, cycled per handback (`stub_child.py` `CAUSES`).
+const CAUSES: [&str; 4] = ["budget", "content", "disconnected", "stale"];
+
+/// Every request of Alice's in the save (all her fallback's: the stub submits nothing) is one `fallback` row of
+/// `<save>/drivers.jsonl` with the same id and instant, and every row is one of them (MC-0 I-MC0-2).
+fn journal_agrees_with_the_save(save: &Path, alice: &Value) {
+    let requests: std::collections::BTreeMap<String, i64> = Tables::read(save)
+        .journal
+        .iter()
+        .map(|(_, bytes)| serde_json::from_slice::<Value>(bytes).expect("a JSON journal entry"))
+        .filter(|entry| entry["input"]["dispatch"]["intent"]["actor"] == *alice)
+        .map(|entry| {
+            let dispatch = &entry["input"]["dispatch"];
+            (
+                dispatch["intent"]["action_id"]
+                    .as_str()
+                    .expect("a request id")
+                    .to_owned(),
+                dispatch["at"].as_i64().expect("the request's instant"),
+            )
+        })
+        .collect();
+    let rows: Vec<Value> = std::fs::read_to_string(save.join("drivers.jsonl"))
+        .expect("the host journal")
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a journal row"))
+        .filter(|row| row["kind"] == "fallback")
+        .collect();
+    let journaled: std::collections::BTreeMap<String, i64> = rows
+        .iter()
+        .map(|row| {
+            (
+                row["action"].as_str().expect("an id").to_owned(),
+                row["at"].as_i64().expect("an instant"),
+            )
+        })
+        .collect();
+    assert_eq!(journaled.len(), rows.len(), "a request journaled twice");
+    assert_eq!(journaled, requests, "the journal and the save disagree");
+    for row in &rows {
+        assert_eq!(
+            (&row["seat"], &row["entity"], &row["driver"], &row["model"]),
+            (
+                &Value::from("alice"),
+                alice,
+                &Value::from("fallback"),
+                &Value::from("rule")
+            ),
+            "{row}"
+        );
+        let consult = row["consult"].as_u64().expect("a consult number");
+        let cause = CAUSES[usize::try_from((consult - 1) / 30 % 4).expect("small")];
+        assert_eq!(row["cause"], cause, "{row}");
+    }
 }
 
 #[test]
