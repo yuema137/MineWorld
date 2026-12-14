@@ -22,7 +22,7 @@
 //! because only a controller's adapter knows which action type it asked for; the server prints no
 //! action type.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -179,8 +179,9 @@ pub struct PacedSeat {
     /// The instant of the last consult that asked the model to decide (lattice or reply): the next one's
     /// `Consult::elapsed` runs from it, so consecutive windows tile time, across a rescale too (F-TWc-2).
     last_decided: Option<i64>,
-    /// The reply consults asked for by [`HostedController::heard`] and not yet held.
-    replies: BTreeSet<i64>,
+    /// Whether the consult about to be asked is a reply consult: set by [`HostedController::replying`], which the
+    /// server's slot (the one owner of owed replies, red team N5) calls just before it, and spent by `decide`.
+    replying: bool,
     /// `--cadence` in wall seconds: the lattice's period in wall time, which never changes with the scale.
     cadence: i64,
     counting: Counting,
@@ -228,7 +229,7 @@ impl PacedSeat {
             walking: false,
             last: None,
             last_decided: None,
-            replies: BTreeSet::new(),
+            replying: false,
             cadence: i64::from(pacing.pace.get()),
             counting: Counting::new(tally),
             schedule: None,
@@ -288,8 +289,7 @@ impl HostedController for PacedSeat {
     fn decide(&mut self, observation: &WireObservation) -> Option<ActionRequest> {
         let at = observation.at().seconds();
         let lattice = self.on_lattice(at);
-        let reply = self.replies.first().is_some_and(|reply| *reply <= at);
-        self.replies.retain(|reply| *reply > at);
+        let reply = std::mem::take(&mut self.replying);
         self.last = Some(at);
         self.fired = None;
         let decided = if lattice || reply {
@@ -354,9 +354,11 @@ impl HostedController for PacedSeat {
     /// A fact that addresses my Person asks for a reply consult, at the instant the model's reply rule names
     /// (`mineworld_decision::reply_instant`: one world second after it).
     fn heard(&mut self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
-        let at = reply_instant(&*self.model, observer, fact)?;
-        self.replies.insert(at.seconds());
-        Some(at)
+        reply_instant(&*self.model, observer, fact)
+    }
+
+    fn replying(&mut self) {
+        self.replying = true;
     }
 }
 

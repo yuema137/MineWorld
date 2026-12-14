@@ -56,6 +56,11 @@ pub trait HostedController: 'static {
     fn heard(&mut self, _observer: EntityId, _fact: &EventEnvelope) -> Option<WorldTime> {
         None
     }
+
+    /// The consult the server is about to ask for is a reply consult it holds for this controller (`heard`). The
+    /// slot is the one owner of owed replies (`ARC-392`), so a controller learns of one only here, just before its
+    /// `decide`. Default: nothing to do.
+    fn replying(&mut self) {}
 }
 
 /// What a controller is bound with: the instant it is bound at, and the time scale in force then. A
@@ -121,6 +126,10 @@ impl HostedSlot {
         observation: &WireObservation,
         now: WorldTime,
     ) -> Option<ActionRequest> {
+        let due = self.next();
+        if self.replies.first().is_some_and(|reply| *reply <= due) {
+            self.controller.replying();
+        }
         let request = self.controller.decide(observation);
         self.pass(now);
         request
@@ -384,6 +393,55 @@ mod tests {
         assert_eq!(two.next(), at(931));
         two.decide(&alone(), at(931));
         assert_eq!(two.next(), at(941), "and the later one after it");
+    }
+
+    /// N5: the slot, the one owner of owed replies, tells the controller that a consult is a reply consult just
+    /// before it, and only then: never at a lattice consult, and never for a reply it passed without asking.
+    #[test]
+    fn the_slot_tells_the_controller_of_a_reply_consult_and_only_of_one() {
+        use std::cell::Cell;
+        use std::rc::Rc;
+
+        struct Told {
+            told: Rc<Cell<u32>>,
+        }
+        impl HostedController for Told {
+            fn next_consult(&self, after: WorldTime) -> WorldTime {
+                WorldTime::from_seconds((after.seconds() / 60 + 1) * 60)
+            }
+            fn decide(&mut self, _observation: &WireObservation) -> Option<ActionRequest> {
+                None
+            }
+            fn rescaled(&mut self, _pending: WorldTime, _scale: NonZeroU32) {}
+            fn heard(&mut self, _observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
+                Some(WorldTime::from_seconds(fact.at().seconds() + 1))
+            }
+            fn replying(&mut self) {
+                self.told.set(self.told.get() + 1);
+            }
+        }
+
+        let told = Rc::new(Cell::new(0));
+        let mut slot = HostedSlot {
+            controller: Box::new(Told {
+                told: Rc::clone(&told),
+            }),
+            next: at(960),
+            replies: BTreeSet::new(),
+        };
+        slot.heard(EntityId::from_raw(3), &fact(930));
+        slot.decide(&alone(), at(931));
+        assert_eq!(told.get(), 1, "the reply consult at 931");
+        slot.decide(&alone(), at(960));
+        assert_eq!(told.get(), 1, "the lattice consult at 960 is no reply");
+        slot.heard(EntityId::from_raw(3), &fact(990));
+        slot.pass(at(991));
+        slot.decide(&alone(), at(1_020));
+        assert_eq!(
+            told.get(),
+            1,
+            "a reply passed without asking is never told later"
+        );
     }
 
     fn alone() -> WireObservation {
