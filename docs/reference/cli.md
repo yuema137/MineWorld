@@ -92,7 +92,7 @@ Run a World Pack headless — no renderer, no network — every seat driven by i
 | `--seed SEED` | yes | — | The controllers' seed. The same seed reproduces the run exactly. |
 | `--days DAYS` | yes | — | The age to run the world to, in simulated days since its genesis. |
 | `--save DIR` | no | — | Keep the world in DIR/world.sqlite; an existing save is resumed and run on to the same age, so re-running a killed command finishes the same world. |
-| `--pace SECONDS` | no | — | World seconds between a seat's consults (default 900). A measurement knob for FX-24 (`ARC-69` item 11): a multiple of the run's stride step (`--stride`) |
+| `--pace SECONDS` | no | — | World seconds between a seat's lattice consults (default 900); a seat addressed by a line is also consulted when the line ends, at least one world second after it (ARC-392, ARC-393). A multiple of the run's stride step (`--stride`), and at most what each seat's model allows (rule: 1000) |
 | `--stride SECONDS` | no | — | World seconds between a walking seat's stride consults (default 30). A divisor of the pace; a run takes at most one seat fewer than the stride, so a larger world passes a larger one (`ARC-341`) |
 | `--cognition` | no | `false` | Host the seats assigned an out-of-process model through the cognition process given after `--`, in lockstep: world time waits for each consult (ARC-383). Requires --save. |
 | `<command>` … | no | — | The cognition process's command and arguments, exactly as given after `--`. |

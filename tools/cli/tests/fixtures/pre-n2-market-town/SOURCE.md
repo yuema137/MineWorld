@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `d8d41bf8a22591e2a63fbb3513cef475632ed659dc671d739b0760668a18bb9f` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `b5b237947702655ca6f3f825397d4b56f07087014ae7c43ab3fcf3ffd691144f` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -95,3 +95,10 @@ world-time rates on one joint roll (operator ruling A), and an addressed seat is
 line. Both move every resident's day. The lines were captured by the same command, with the same three lines removed,
 from this branch's binary; the sha256 is the table's (previous `e3491fc3…`). The world.sqlite save is unchanged,
 and the test's drift refusal (N2-I14) is unaffected.
+
+**Re-recorded 2026-12-13 (PR CC-d, `ARC-393`, branch `impl/cc-d-speaking-time`, merged with main `8131701a0`).** A
+line takes speaking time, its speaker holds the floor, silence counts from its end, and an addressed seat's reply
+consult falls at the line's end: every resident's day moves (talk 347 lines in two days; none refused `Busy`). The
+lines were captured by the same command, with the same three lines removed, from this branch's binary; the sha256 is
+the table's (previous `d8d41bf8…`). The world.sqlite save is unchanged. Its conversation v7 composition is now refused
+by name with the sleep drift (N2-I14), which the refusal test still asserts.

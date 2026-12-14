@@ -91,3 +91,9 @@ writer. Nothing posture-related changed, so the posture-withheld independence ch
 rates on one joint roll (operator ruling A), and replies come at reply consults one world second after the line. Every
 resident's day moves in all three worlds. The files were re-written by the test's writer. Nothing posture-related
 changed, so the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-13 (PR CC-d, `ARC-393`, `impl/cc-d-speaking-time` merged with main `8131701a0`).** A line takes
+speaking time, its speaker holds the floor, silence counts from its end, and an addressed seat replies at the line's
+end. Every resident's day moves in all three worlds; no `talk` is refused `Busy`. The files were re-written by the
+test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence
+check was not repeated.

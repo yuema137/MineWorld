@@ -258,7 +258,8 @@ enum Subcommand {
         #[arg(long, value_name = "DIR")]
         save: Option<PathBuf>,
         /// World seconds between a seat's lattice consults (default 900); a seat addressed by a line is
-        /// also consulted one world second after it (ARC-392). A multiple of the run's stride step
+        /// also consulted when the line ends, at least one world second after it (ARC-392, ARC-393). A
+        /// multiple of the run's stride step
         /// (`--stride`), and at most what each seat's model allows (rule: 1000).
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
         pace: Option<u64>,

@@ -168,10 +168,7 @@ fn a_line_is_answered_at_its_end_once_and_a_crash_around_it_changes_nothing() {
         .filter(|(line, reply)| at(*reply) != due(*line))
         .map(|(line, reply)| (at(*line), ends(*line), at(*reply)))
         .collect();
-    assert!(
-        late.is_empty(),
-        "replies not at their line's end: {late:?}"
-    );
+    assert!(late.is_empty(), "replies not at their line's end: {late:?}");
     // Some answered line lasts more than a second, so "one second after" and "at the end" differ (M-4).
     assert!(
         answered.iter().any(|(line, _)| ends(*line) > at(*line) + 1),

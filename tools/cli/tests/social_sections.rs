@@ -298,6 +298,8 @@ fn a_forbidden_talk_is_refused_before_distance_and_its_offer_says_why() {
         accepted(&town.talk("grace", "carol").0),
         "no rule the other way"
     );
+    // Once Grace's line has been said (CC-d: a line takes speaking time), talk is offered again.
+    let _ = town.wait(10);
     assert!(town.offered("grace", "carol", "talk").is_available());
 }
 

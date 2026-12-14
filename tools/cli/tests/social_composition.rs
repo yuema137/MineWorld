@@ -305,6 +305,12 @@ fn without_appearance_every_other_system_is_unchanged() {
 /// a reply which named somebody now says "someone else", because the controller is told no name. The
 /// controller is not a system; what it says is the one thing that may move, and only by that one
 /// substitution.
+///
+/// Since CC-d (`ARC-393`) a line takes speaking time that depends on its words, so a substituted reply of
+/// another length ends at another instant, and the two worlds part from there by the world's own rule. The
+/// claim is therefore asserted up to the first reply whose length the substitution changed: every fact before
+/// it, and that reply's own fact but for its words and end, is the same; the two runs are fault-free and the
+/// bare one names nobody throughout.
 #[test]
 fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say() {
     let full_save = fresh("composition-full-for-naming");
@@ -329,13 +335,9 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         .iter()
         .filter(|fact| !naming_fact(fact))
         .collect();
-    assert_eq!(
-        others.len(),
-        bare.len(),
-        "the same number of every other fact"
-    );
     assert!(others.len() > 10_000, "a busy month: {}", others.len());
     let mut substituted = 0;
+    let mut parted_at = None;
     for (row, (full, bare)) in others.iter().zip(&bare).enumerate() {
         let (mut a, mut b) = (said(full), said(bare));
         if a.0 == "spoke" {
@@ -358,6 +360,16 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
                     "row {row}: a name in a world that names nobody: {bare_words:?}"
                 );
                 substituted += 1;
+                let ends = |fact: &EventEnvelope| {
+                    social::decoded::<mineworld_conversation::Spoke>(fact)
+                        .expect("a spoke")
+                        .until()
+                };
+                if ends(full) != ends(bare) {
+                    // A reply of another length ends at another instant (CC-d): the worlds part here.
+                    parted_at = Some(row);
+                    break;
+                }
             }
             // Compared above, by the words; everything else about the fact is compared below.
             a.5.clear();
@@ -389,17 +401,24 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         full_names > 0,
         "located: in the full world a reply names the earlier speaker in full"
     );
-    for prefix in ["requests ", "activity ", "consults "] {
+    if parted_at.is_none() {
         assert_eq!(
-            lines(&full, prefix),
-            lines(&printed, prefix),
-            "{prefix}lines"
+            others.len(),
+            bare.len(),
+            "the same number of every other fact"
         );
+        for prefix in ["requests ", "activity ", "consults "] {
+            assert_eq!(
+                lines(&full, prefix),
+                lines(&printed, prefix),
+                "{prefix}lines"
+            );
+        }
     }
     eprintln!(
-        "without naming: {} facts compared; {substituted} replies differ, the bare ones naming \
-         nobody; {full_names} full-world replies say a full name",
-        others.len()
+        "without naming: {} facts compared (parted at {parted_at:?}); {substituted} replies \
+         differ, the bare ones naming nobody; {full_names} full-world replies say a full name",
+        parted_at.unwrap_or(others.len())
     );
 }
 
@@ -461,7 +480,7 @@ fn without_schedule_the_world_runs_and_nobody_keeps_a_day() {
     assert_eq!(
         lines(&stdout(&inspected), "systems "),
         [
-            "systems    presence v3, movement v3, conversation v7, group-activity v3, \
+            "systems    presence v3, movement v3, conversation v8, group-activity v3, \
              relationships v3, naming v1, bodies v12, persona v1, appearance v1, calendar v1, posture v2, \
              home v1"
         ],
@@ -502,7 +521,7 @@ fn without_group_activity_relationships_stays_and_the_world_runs() {
     assert_eq!(
         systems,
         [
-            "systems    presence v3, movement v3, conversation v7, relationships v3, naming v1, \
+            "systems    presence v3, movement v3, conversation v8, relationships v3, naming v1, \
              schedule v1, bodies v12, persona v1, appearance v1, calendar v1, posture v2, home v1"
         ],
         "relationships is installed and enabled, group-activity is not there"
