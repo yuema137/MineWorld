@@ -1222,6 +1222,25 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
   instant.
 - **D-b-11 rule's tests that assert a per-consult share at `PACE = 600`** (the street-crossing share) now consult
   with `since(900)`, the cadence the band was set at. No assertion is loosened.
+- **D-b-16 two lockstep tests rested on a resident's chance initiative landing at a fixed point (post-merge red on
+  main, found at `f68fe44c6`, fixed in `fix/lockstep-regressions`).** Bisected with a worktree at each merge:
+  `4496950d7` (before #852) passes both, `8131701a0` (#852) fails both; #850 changes no Rust and does not affect
+  either cause. The joint initiative roll (ruling A) and reply consults move which residents meet and talk on seed 7,
+  as designed; neither test was wrong about the code, both were wrong about the world.
+  - `lockstep_run.rs` `a_broken_child_stops_the_run_by_name_and_the_save_resumes` (`five`): the stub submitted only
+    at every 200th step, and with Alice standing still (`quiet` and `five` submit nothing until then) a `talk` offer
+    is up on steps 96–302 before #852 and on 1–2, 273–332, 334–392, 456–483, 849–872, 1053–1083, 1116–1142 and
+    1266–1382 after: no multiple of 200. `five` now submits on the first step that offers `talk`; the run still
+    refuses the fifth by name, and the save still resumes.
+  - `test_lockstep_run.py` (iv) A-5: the scripted model `replies` speaks only when spoken to. Before #852 Bob
+    addressed Alice once on day 2 (consult 11, `spoken_to`); after, no line in the two days names Alice (listener
+    10) among 76 she perceived. The record run now uses `lockstep_cognition.py --greet` (`greets`: `replies`, plus a
+    hello to the first person I can talk to on an `arrived`), so a consult of hers chooses a `talk` whatever the
+    residents do. Her greeting is now the first line between strangers, so her accepted talk also returns
+    `became-acquainted`, caused by her `spoke` fact rather than by an action. The old check ran "caused by an action"
+    over every returned fact, which held only because Bob's line had made them acquainted first. It now checks that
+    every `spoke` fact is caused by an action, as (iv) states, and that every other returned fact is caused by an
+    action or by one of the returned facts.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
 - [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**
