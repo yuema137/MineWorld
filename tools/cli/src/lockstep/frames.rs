@@ -8,9 +8,12 @@
 //! run → cog   step     {seat, at, observation, perceived, through}
 //! cog → run   submit   {seat, request}                                    0 … MAX_SUBMITS per step
 //! run → cog   answer   {seat, result, perceived, through}                 the dispatched result at the same `at`
-//! cog → run   done     {seat, handback}                                   finished; handback: run the fallback now
+//! cog → run   done     {seat, handback: null|{cause, consult}}            finished; handback: run the fallback now
 //! run → cog   bye      {}                                                 end of run; the child exits 0
 //! ```
+//!
+//! Version 2 (MC-0, `mt-conversation.md` §8.2): a handback names its [`FallbackCause`] and the consult number of
+//! the seat's decision record, so the host can journal every fallback act with why it happened.
 //!
 //! A host-to-controller transport, like the server's protocol module, and so not world vocabulary: the frames
 //! live in this composition root, not in `contracts/`. The payloads are the existing wire encodings, unchanged —
@@ -32,7 +35,31 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// The revision of these frames. `hello` states it and `ready` must echo it.
-pub const LOCKSTEP_VERSION: u32 = 1;
+pub const LOCKSTEP_VERSION: u32 = 2;
+
+/// Why a consult handed its seat back (`mt-conversation.md` §8.2): the class of the consult's cause. The precise
+/// cause is in the seat's decision record, found by [`Handback::consult`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FallbackCause {
+    /// A cost control refused the call (a world-day or wall budget).
+    Budget,
+    /// The model was asked and no usable act came of it (invalid, unsupported or capped answers).
+    Content,
+    /// A link failed: the seat, the transport or the frame.
+    Disconnected,
+    /// The trigger aged out (a deadline, a stale streak).
+    Stale,
+}
+
+/// A seat handed back for this instant: why, and which of its consults did (the handback id).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handback {
+    pub cause: FallbackCause,
+    /// The seat's decision record's `consult` number.
+    pub consult: u64,
+}
 
 /// The most `submit` frames one step may carry: a consult submits once, and the margin covers a `go` with its
 /// first `walk-step` (§4.2). A fifth is refused and stops the run.
@@ -121,8 +148,11 @@ pub enum ChildFrame {
         seat: EntityKey,
         request: ActionRequest<WirePayload>,
     },
-    /// The stepped seat is finished with this instant; `handback` asks `run` to consult its fallback now.
-    Done { seat: EntityKey, handback: bool },
+    /// The stepped seat is finished with this instant; a `handback` asks `run` to consult its fallback now.
+    Done {
+        seat: EntityKey,
+        handback: Option<Handback>,
+    },
 }
 
 /// Why a line from the child is not a frame `run` takes, by name.
@@ -268,7 +298,14 @@ mod tests {
         "bye",
         "answer-rejected",
     ];
-    const CHILD: [&str; 5] = ["ready", "fatal", "submit", "done", "fatal-unseated"];
+    const CHILD: [&str; 6] = [
+        "ready",
+        "fatal",
+        "submit",
+        "done",
+        "done-handback",
+        "fatal-unseated",
+    ];
 
     #[test]
     fn every_golden_frame_round_trips_through_its_type() {
@@ -302,6 +339,19 @@ mod tests {
         assert!(
             refused.to_string().contains("unknown field `confidence`"),
             "{refused}"
+        );
+        // A handback names one of the four causes (MC-0); any other, or a bare `true`, is refused.
+        let (_, mut handed) = golden("done-handback");
+        handed["handback"]["cause"] = Value::from("tired");
+        let refused = ChildFrame::decode(&handed.to_string()).expect_err("an unknown cause");
+        assert!(
+            refused.to_string().contains("unknown variant `tired`"),
+            "{refused}"
+        );
+        handed["handback"] = Value::from(true);
+        assert!(
+            ChildFrame::decode(&handed.to_string()).is_err(),
+            "a version-1 handback"
         );
         let refused = ChildFrame::decode(r#"{"t":"assert","money":5000}"#).expect_err("a kind");
         assert!(
@@ -344,7 +394,7 @@ mod tests {
         let bob = EntityKey::new("bob").expect("a key");
         let done = |seat: &EntityKey| ChildFrame::Done {
             seat: seat.clone(),
-            handback: false,
+            handback: None,
         };
         let mut awaiting = Awaiting::Ready;
         assert!(matches!(

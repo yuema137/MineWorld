@@ -1,0 +1,44 @@
+# Overcome Town — a test-only World Pack (`pr-ps1-sleep-pressure.md` §1.2, T-8): not a reference world.
+#
+# `needs` runs the three-process tiredness model with `overcome_from_kss_tenths: 95`. Ann stands in the park
+# from 07:00 on day 0 and is no seat, so she never asks to sleep: on the second night her sleepiness reaches
+# the limit and she falls asleep on the spot, where nobody may sleep by choice (the park is not
+# residential). Bob, the one seat (the rule controller), lives at home; he is there so `run` has a seat.
+#
+# Nothing in any crate names this world; `tools/cli/tests/overcome.rs` reads it by path.
+
+world:
+  id: overcome-town
+  name: Overcome Town
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  # Where Carol lives: her routine waking at genesis is when her routine leaves home.
+  - home
+  - sleep
+  - needs
+
+configure:
+  - needs
+
+places:
+  - home
+  - park
+
+population:
+  - ann
+  - bob
+  - carol
+
+seats:
+  - bob
+
+begins: "07:00"

@@ -23,6 +23,9 @@ members = [
     # messages' postage request, published apart so economy decodes it without a Cargo cycle
     # (pr-messages-pack.md r6, S2(a)). Nested, so the glob above does not reach it.
     "systems/messages/postage",
+    # needs' `overcome-by-sleep`, published apart so sleep decodes it without a Cargo cycle (needs
+    # already hears sleep's facts; pr-ps1-sleep-pressure.md I-PS1-4). Nested, as postage.
+    "systems/needs/facts",
     "tests/acceptance",
     "tests/support",
     "tools/cli",
@@ -57,6 +60,8 @@ mineworld-naming = { path = "systems/naming" }
 mineworld-home = { path = "systems/home" }
 # The one fact messages asks economy to settle postage with (pr-messages-pack.md r6, S2(a)).
 mineworld-messages-postage = { path = "systems/messages/postage" }
+# needs' overcome-by-sleep, which sleep reacts to (pr-ps1-sleep-pressure.md D-PS1-4, D-PS1-5).
+mineworld-needs-facts = { path = "systems/needs/facts" }
 mineworld-appearance = { path = "systems/appearance" }
 mineworld-posture = { path = "systems/posture" }
 mineworld-kernel = { path = "kernel" }

@@ -210,8 +210,10 @@ what a faculty does to it (as a Provision's effect is declared by its owner, `so
 - `employment`: `start-shift` refused below a declared `work` floor; the shift Commitment records an **excused**
   absence citing the grade fact instead of `late-for-shift`.
 - `conversation`: `speech` 0 refuses `talk`.
-- `sleep`: `health.sleep-deprivation` grade `severe` → an involuntary `fell-asleep` (the coupling ARC-284 deferred, now
-  by a fact through `health-facts`, not a read of `needs`).
+- `sleep`: ~~`health.sleep-deprivation` grade `severe` → an involuntary `fell-asleep`~~ **Amended by PS-1 (Q-PS-1,
+  ARC-395):** involuntary sleep is homeostatic, not a health condition: `needs` states `overcome-by-sleep`
+  (`mineworld-needs-facts`) at the overcome limit and `sleep` reacts. `health.sleep-deprivation` keeps the capability
+  consequences (grades, faculties) only. In PS-4, `sleep` contributes `awareness 0` while a person is overcome-asleep.
 - Every owner: `awareness` 0 (critical/terminal) admits no act: **out of play**.
 
 ### 3.2 Seeking care
@@ -298,7 +300,7 @@ Process** whose expected end is that instant (consulted, so a person already ret
 | `schedule`, Commitments | routine ended; Commitments where debtor/creditor end `ended-by-exit` |
 | `sleep`, `consumption`, `conversation`, `group-activity` | end their Processes with their own end facts; invitations withdrawn |
 | governance (GOV-a) | cast votes stand; quorum counts Active Persons; Offices vacated when Offices exist |
-| `needs`, `health`, `affect`, `attributes`, `notices`, `price-survey` | lazy reads stop at the retirement instant; values kept; no new entries about the retired |
+| `needs`, `health`, `affect`, `attributes`, `notices`, `price-survey` | lazy reads stop at the retirement instant; values kept; no new entries about the retired; `needs` also ends the person's `overcome-watch` Process (PS-1 N4, ARC-395) |
 | server, cognition | seat closed (`PersonRetired`); memory home section **archived**, never deleted; LM budget freed |
 | `affect` (others) | `affect.bereaved` for each related person, weighted by the relation (§2.3) |
 | **remains (gap)** | **none in this design.** A-1 J-3: the Person leaves presence; nothing lies "still". Perceivable remains are a later **deathcare** pack's own entity (e.g. an Item it enters at that Place), FR-1 of #687. Changed since r1 (Q-HA-12). |

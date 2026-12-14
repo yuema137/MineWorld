@@ -14,7 +14,8 @@ the pack, the seed and this script, whatever the wall time:
     --mode hang-hello   never answers hello
     --mode garbage      answers hello with a line that is not a frame
     --mode fatal-at N   reports `fatal` on the N-th step and exits 1
-    --mode handback     every --every-th step is handed back
+    --mode handback     every --every-th step is handed back, its cause cycling budget, content, disconnected,
+                        stale and its consult number the step's ordinal (the host journals both)
     --latency S         wall seconds slept before each step that submits is done (a model's latency)
     --stall S           wall seconds slept before reading every --stall-every-th step (a slow child)
     --cursor ID         the cursor `ready` reports for every seat (default: none)
@@ -27,6 +28,9 @@ import argparse
 import json
 import sys
 import time
+
+CAUSES = ("budget", "content", "disconnected", "stale")
+"""The four fallback classes of a handback (lockstep version 2), in the order `--mode handback` cycles them."""
 
 
 def main() -> int:
@@ -164,7 +168,10 @@ def main() -> int:
             return 1
         if submits and arguments.latency:
             time.sleep(arguments.latency)
-        handback = mode == "handback" and (steps - 1) % arguments.every == 0
+        handback = None
+        if mode == "handback" and (steps - 1) % arguments.every == 0:
+            handed = (steps - 1) // arguments.every
+            handback = {"cause": CAUSES[handed % len(CAUSES)], "consult": steps}
         send({"t": "done", "seat": seat, "handback": handback})
 
 
