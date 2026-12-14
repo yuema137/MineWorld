@@ -1133,6 +1133,13 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
 - **N6.** The cost is O(facts × seats), as noted in ARC-392.
 - **N7.** CC-d's signature changes to `reply_instant` and `reply_lookback` are recorded in ARC-392.
 
+**Re-validation after the review round (merged with `origin/main` @ `2048b47de`; `with-slot.sh`, CAST_PRIORITY=1).**
+All PASS:
+- clippy `-D warnings --all-targets` over the 8 touched crates;
+- the cognition crates and `mineworld-server`: 415 passed, 0 failed;
+- the `mineworld-cli` bin and the same 20 integration binaries as before: 77 passed, 0 failed, 19 ignored;
+- fmt clean.
+
 **§7.3 ATUS shares: not run (INCONCLUSIVE).** RP-b1 only reports them and sets no pass condition. Ruling 2 replaces the
 chance bands they would describe. The experiments lane's `daylife.py` was not available in this lane, and neither was
 the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.

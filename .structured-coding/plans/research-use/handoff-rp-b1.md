@@ -18,6 +18,12 @@ Continuation aid only. The authority is the PR design; this file never overrides
 
 ## Current checkpoint (latest first)
 
+- 2026-12-13 review round: the red team passed #852 with nits.
+  - Done: C1 (`ConsultSchedule`; `run()` 92 lines, `run.rs` 781), N5 (the slot owns owed replies), C2 (7 mutants
+    caught), and N1–N4, N6, N7 (ledger and ARC-392).
+  - Merged with `origin/main` and re-validated.
+  - C3 (re-validation after RP-a's rebase) is RP-a's duty: RP-b1 merges first.
+
 - 2026-12-13 final: draft PR #852 is pushed at the head that contains this note. It holds b1, b2, b2-A (ruling A),
   b3, b3 follow-up (D-b-12-1), b4, b5 and the ledger. All local validation passes, and 4 mutants are caught (design
   §14.2). Context CLOSED / AWAITING the red team, the primary's mutant (`target/` kept), and the merge order with
