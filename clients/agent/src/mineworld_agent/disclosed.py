@@ -29,6 +29,7 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `needs`          | needs          | the holder           | `MeLine.needs`               |
 | `asleep`         | sleep          | the sleeper sees `alarm`; anyone perceiving sees `since` | `MeLine.asleep`, `PersonLine.asleep` |
 | `posture-state`  | posture        | anyone perceiving the person | `MeLine.seated`, `PersonLine.seated` |
+| `speaking`       | conversation   | anyone perceiving the speaker | `say`'s `still_speaking { speaker, until }` |
 | `sit-points`     | posture        | anyone in the place  | `Here.sit_points`; each `SeatedLine.words` |
 | `traits`         | attributes     | the holder: every non-hidden entry; anyone else: perceivable ones | `MeLine.attributes`, `PersonLine.description` |
 | an owner's `attributes` member | the owning pack | as `traits` | `MeLine.attributes`, `PersonLine.description` |
@@ -702,6 +703,14 @@ def asleep(entity: PerceivedEntity | None) -> AsleepLine | None:
     if found is None or found.get("asleep") is not True or since is None:
         return None
     return AsleepLine(since=since, alarm=_int(found.get("alarm")))
+
+
+def speaking_until(entity: PerceivedEntity | None) -> int | None:
+    """The world second `entity`'s line in progress ends (conversation's `speaking { until }`, `ARC-393`), or
+    `None` when it is not disclosed speaking. The record is disclosed exactly while the person speaks; `until`
+    is wording for an answer, never compared with a clock here."""
+    found = _obj(payload(entity, "speaking"))
+    return None if found is None else _int(found.get("until"))
 
 
 DESCRIPTION_FACET = "observed"
