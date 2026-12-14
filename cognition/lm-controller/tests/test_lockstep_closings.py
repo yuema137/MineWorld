@@ -253,8 +253,19 @@ def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it
         assert len(consults) <= 5, (encounter, consults)
         assert encounter.how == "silence", encounter
         assert encounter.ended_at <= encounter.last + GAP_S + 1 + STRIDE_S, encounter
+    # A loop needs both seats to speak. Since RP-a (world-time walking, ARC-391) a third person can reach Bob first:
+    # Alice's greeting then shares Bob's step with that person's line, Bob answers the other (one trigger per step),
+    # Alice's line is superseded, and the encounter is a single unanswered line that silence closes with no repeat
+    # to suppress (seed 7: 10:00:30, person 16 at 10:00:06). Such an encounter must show as a superseded trigger.
+    loops = [encounter for encounter in met if encounter.lines >= 2]
+    unanswered = len(met) - len(loops)
+    assert loops, "Alice and Bob looped at least once"
     repeats = sum(lane.counters(seat)["suppressed_repeat"] for seat in SEATS)
-    assert repeats >= len(met), "each encounter ended because a repeated line was not consulted"
+    assert repeats >= len(loops), "each loop ended because a repeated line was not consulted"
+    superseded = sum(lane.counters(seat)["superseded_triggers"] for seat in SEATS)
+    assert superseded >= unanswered, (
+        "an unanswered encounter is a line superseded by another speaker's"
+    )
     spent = sum(lane.counters(seat)["consults"] for seat in SEATS)
     assert spent < BASELINE // 10, (spent, BASELINE)
     total = sum(len(heard_consults(lane, e)) for e in met)
