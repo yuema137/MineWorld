@@ -587,10 +587,15 @@ Each commit tracks implementation, deterministic validation and LLM logic review
     test_lockstep_seat test_leave_early test_place_labels test_lockstep_closings test_controller_resilience
     test_lockstep_run`: 46 passed, 2 failed. `test_leave_early`'s script rule waited for now ≥ leave-by, which a
     one-minute walk puts between two asks; it now goes when the next ask would be late (10/10 PASS).
-    **Open (FAIL):** `test_lockstep_closings::test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_
-    closes_it_by_silence` — 6 encounters, 5 suppressed repeats (`repeats >= len(met)`); every encounter still ends
-    by silence within 5 consults. Not diagnosed: an encounter that ends without its repeat being consulted, under
-    world-time walking. CC-b's relation; brought to the coordinator rather than loosened.
+    **Was open (FAIL), diagnosed 2026-12-13 (resume session, `ad3788603`):**
+    `test_lockstep_closings::test_a_fixed_polite_loop_…` — 6 encounters, 5 suppressed repeats. Five encounters
+    are the 5-line thank-you loop, each closed by one suppressed repeat. The sixth (10:00:30, seed 7) is **one
+    line**: Alice greets Bob while person 16 (a rule seat) spoke to him at 10:00:06; Bob's step at 10:00:31
+    answers 16, Alice's line is a superseded trigger (`superseded_triggers` 2), and silence closes a
+    conversation that never looped. World-time walking brought the third person there; the repeat guard (CC-b
+    G5) is correct. The relation now counts loops (encounters of ≥ 2 lines) against suppressed repeats and
+    requires every one-line encounter to show as a superseded trigger; no bound widened. `pytest
+    test_lockstep_closings.py` 4/4 (PASS, 143 s, through `with-slot.sh`).
   - The recorded-cassette lockstep run is `test_lockstep_run.py` (passed in the set above).
 - [x] Review: no wall-clock pacing left in any walking path (`git grep -n "pacer\|walk-step\|WALK_STEP" --
   sdk/python/src cognition/lm-controller/src clients/agent/src` is empty).
@@ -617,6 +622,35 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   `walk-step`s and asserts pacing), `client_2d_bodies.rs`, `client_2d_sit.rs`, `client_3d_market.rs`,
   `ac13_semantic_parity.rs`, `request_rate_2d.rs` at scales 1 and 12, the protocol evidence (`clients/protocol/run.sh`),
   the drawn-speed probe check (`slice_probe.gd` "walking speed") and the 12× captures; M-a6 not yet run.
+  - **Resume session (2026-12-13, `f3d469dbb` and after):**
+    - The 2D stub (`godot2d/mod.rs`) walks a walk itself, a 1.34 m stride per world second at its time scale (told
+      in the welcome), disclosing `walking.speed_mm_s`; `walk-step` is no action there. `StubScript` scripts
+      strides (`resolve`, `teleport_after`, `stall_after`). `client_2d.rs`: a walk is one `walk-to`; a refused walk
+      and a world-stalled walk both end the walk here; the café walk's strides are `Causation::Process` arrivals,
+      none a request's; the relaunch oracle reads where the world put carol (her walk goes on without the client
+      until the `move` ends it, and bodies may stop it short: 15 mm off the asked point); the reconnect run waits
+      for the third `walk-to`. `client_2d` 12/12 (PASS).
+    - **The probe check (§4.6 "Checks").** Rather than a constant row in `slice_probe.gd` (whose
+      `Player.WALK_SPEED` row stays: it is the clip's authored speed), the check measures what is drawn:
+      `client_2d.rs` `a_walk_is_drawn_at_the_worlds_speed_times_the_scale` (2D walker, stub at 1× and 12×, median
+      drawn speed against the wall clock) and `drawn_speed_3d.rs` + `slice/drawn_speed_check.gd` (a real
+      `SliceFigures` figure walked by a scripted world at 1× and 12×; drawn speed and gait speed = clip speed ×
+      playback rate). Measured: 3D 1.327 m/s at 1× (want 1.340), 15.84–15.95 at 12× (want 16.08); 2D within 5 %
+      at both (PASS).
+    - **Found by the probe (fixed):** the stride that ends a walk arrives with the `walking` record already gone,
+      so `figures.gd` drew it at an observed speed capped at a jog: median 3.9 m/s at 12×. `figures.gd` and the
+      2D `people.gd` now draw that stride at the walk's speed.
+    - **Discovery for the visual review:** at 12×, `Human.set_gait` plays the *jog* clip at rate 16.08/jog speed
+      (its band switches clip above the walk/jog midpoint), not the walk clip at 12×. Gait speed equals drawn speed
+      either way (no skating); the clip choice is presentation, unchanged here, and scale 1 is the default (Q-RP-1).
+    - `ac13_semantic_parity.rs` waits for the world's walk after the replayed `walk-to` (the recordings are
+      regenerated with the protocol evidence); `request_rate_2d.rs` asserts the click path is `walk-to` only and
+      drives a new `--drive=keys` scenario at 1× and 12× under `--request-budget 10/80` (each `move` ≤ 1.9 m, no
+      `rate_limited`, p99 ≤ 10 a second). `walk-step` left `LOCOMOTION`/`WALKING`, `client_2d_bodies`,
+      `client_2d_sit`, the support helpers and the protocol `run.sh`/evidence README.
+    - `ac13_clients` 3/3 (PASS). `client_2d_bodies` had a scratch-name collision already on `main`
+      (`a_yard_without_bodies_in_2d` named its save and its client directory alike); renamed.
+    - `ci_gdparse.py`: clients/2d 75 scripts, clients/3d-spike 171 (PASS).
   Original text: `tools/cli/tests/{client_2d.rs, client_2d_bodies.rs, client_2d_sit.rs, client_3d_market.rs,
   ac13_semantic_parity.rs}` (Godot headless, on the CI matrix for macOS, Linux and Windows per *all platforms*). A probe
   check asserts drawn speed = disclosed speed × scale (±5 %) at scales 1 and 12, and gait playback rate = drawn speed /

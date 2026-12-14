@@ -381,9 +381,12 @@ async fn two_d_settings_never_reach_the_server() {
     assert_eq!(first(en_lines, "settings")["language"], "en");
     assert_eq!(first(zh_lines, "settings")["language"], "zh_Hans");
     assert_eq!(first(zh_lines, "settings")["max_fps"], 30);
+    // The scenario's walk is one `walk-to`; the world walks it (`ARC-391`), so no `walk-step` follows.
     assert!(
-        en_frames.iter().filter(|f| f["t"] == "submit").count() >= 2,
-        "the scenario sent requests: {en_frames:?}"
+        en_frames
+            .iter()
+            .any(|f| f["t"] == "submit" && f["request"]["action_type"] == "walk-to"),
+        "the scenario sent its walk: {en_frames:?}"
     );
     assert_eq!(
         en_frames.last().map(|f| f["t"].clone()),
