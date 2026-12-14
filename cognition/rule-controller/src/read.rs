@@ -9,11 +9,11 @@
 use std::collections::BTreeMap;
 
 use mineworld_contracts::{
-    Action, Component, EntityId, EntityType, LocalPosition, Location, Observation, PerceivedEntity,
-    PlaceId, Tag,
+    Action, Component, EntityId, EntityType, EventEnvelope, LocalPosition, Location, Observation,
+    PerceivedEntity, PlaceId, Tag,
 };
-use mineworld_conversation::{ConversationHistory, Heard, Talk};
-use mineworld_group_activity::Participation;
+use mineworld_conversation::{ConversationHistory, Heard, Spoke, Talk};
+use mineworld_group_activity::{Invited, Participation};
 use mineworld_movement::{Destination, Passages, Walking};
 use mineworld_naming::DisplayName;
 use serde::Deserialize;
@@ -231,4 +231,21 @@ pub fn walks(observation: &Observation<Value>) -> bool {
                 .iter()
                 .any(|record| *record.component_type() == Walking::COMPONENT_TYPE)
         })
+}
+
+/// Whether `fact` addresses `observer`: a line said to them (`spoke`, the listener), or an invitation to them
+/// (`invited`, the invitee). What a host gives a reply consult for (`DECISIONS.md` `ARC-392`), and the stimuli
+/// the reactive rungs answer: [`PacedRuleController`](crate::PacedRuleController)'s reply and invitation
+/// answer, and `motivated`'s. A letter, a notice or a line overheard addresses nobody here.
+pub fn addresses(observer: EntityId, fact: &EventEnvelope) -> bool {
+    let record = fact.payload();
+    if let Ok(bytes) = record.payload_for::<Spoke>() {
+        return serde_json::from_slice::<Spoke>(bytes)
+            .is_ok_and(|spoke| spoke.listener().entity_id() == observer);
+    }
+    if let Ok(bytes) = record.payload_for::<Invited>() {
+        return serde_json::from_slice::<Invited>(bytes)
+            .is_ok_and(|invited| invited.invitee().entity_id() == observer);
+    }
+    false
 }

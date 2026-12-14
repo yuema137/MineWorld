@@ -347,43 +347,84 @@ fn a_handback_runs_the_fallback_at_the_same_instant() {
 /// The stub's handback causes, cycled per handback (`stub_child.py` `CAUSES`).
 const CAUSES: [&str; 4] = ["budget", "content", "disconnected", "stale"];
 
-/// Every request of Alice's in the save (all her fallback's: the stub submits nothing) is one `fallback` row of
-/// `<save>/drivers.jsonl` with the same id and instant, and every row is one of them (MC-0 I-MC0-2).
-fn journal_agrees_with_the_save(save: &Path, alice: &Value) {
-    let requests: std::collections::BTreeMap<String, i64> = Tables::read(save)
+/// Every request of the save: (request id, actor, instant), in journal order.
+fn dispatches(save: &Path) -> Vec<(u64, Value, i64)> {
+    Tables::read(save)
         .journal
         .iter()
         .map(|(_, bytes)| serde_json::from_slice::<Value>(bytes).expect("a JSON journal entry"))
-        .filter(|entry| entry["input"]["dispatch"]["intent"]["actor"] == *alice)
+        .filter(|entry| !entry["input"]["dispatch"].is_null())
         .map(|entry| {
             let dispatch = &entry["input"]["dispatch"];
-            (
-                dispatch["intent"]["action_id"]
-                    .as_str()
-                    .expect("a request id")
-                    .to_owned(),
-                dispatch["at"].as_i64().expect("the request's instant"),
-            )
+            let id = dispatch["intent"]["action_id"]
+                .as_str()
+                .expect("a request id")
+                .parse()
+                .expect("a number");
+            let at = dispatch["at"].as_i64().expect("the request's instant");
+            (id, dispatch["intent"]["actor"].clone(), at)
         })
-        .collect();
-    let rows: Vec<Value> = std::fs::read_to_string(save.join("drivers.jsonl"))
+        .collect()
+}
+
+fn journal_rows(save: &Path) -> Vec<Value> {
+    std::fs::read_to_string(save.join("drivers.jsonl"))
         .expect("the host journal")
         .lines()
         .map(|line| serde_json::from_str::<Value>(line).expect("a journal row"))
+        .collect()
+}
+
+fn id_of(row: &Value, key: &str) -> u64 {
+    row[key].as_str().expect("an id").parse().expect("a number")
+}
+
+/// Every request of Alice's in the save made by an invocation that hosted her (all her fallback's: the stub submits
+/// nothing) is one `fallback` row of `<save>/drivers.jsonl` with the same id and instant, and every row is one of
+/// them (MC-0 I-MC0-2). The hosted invocations are the `opened` rows that name seats, each up to the next `opened`.
+fn journal_agrees_with_the_save(save: &Path, alice: &Value) {
+    let rows = journal_rows(save);
+    let mut opened: Vec<(u64, bool)> = rows
+        .iter()
+        .filter(|row| row["kind"] == "opened")
+        .map(|row| {
+            let seats = row["seats"].as_array().expect("seats");
+            (id_of(row, "next_action"), !seats.is_empty())
+        })
+        .collect();
+    opened.sort_unstable();
+    let hosted = |id: u64| {
+        opened
+            .iter()
+            .rev()
+            .find(|(from, _)| *from <= id)
+            .is_some_and(|(_, hosts)| *hosts)
+    };
+    let requests: std::collections::BTreeMap<u64, i64> = dispatches(save)
+        .into_iter()
+        .filter(|(id, actor, _)| actor == alice && hosted(*id))
+        .map(|(id, _, at)| (id, at))
+        .collect();
+    let fallbacks: Vec<&Value> = rows
+        .iter()
         .filter(|row| row["kind"] == "fallback")
         .collect();
-    let journaled: std::collections::BTreeMap<String, i64> = rows
+    let journaled: std::collections::BTreeMap<u64, i64> = fallbacks
         .iter()
         .map(|row| {
             (
-                row["action"].as_str().expect("an id").to_owned(),
+                id_of(row, "action"),
                 row["at"].as_i64().expect("an instant"),
             )
         })
         .collect();
-    assert_eq!(journaled.len(), rows.len(), "a request journaled twice");
+    assert_eq!(
+        journaled.len(),
+        fallbacks.len(),
+        "a request journaled twice"
+    );
     assert_eq!(journaled, requests, "the journal and the save disagree");
-    for row in &rows {
+    for row in &fallbacks {
         assert_eq!(
             (&row["seat"], &row["entity"], &row["driver"], &row["model"]),
             (
@@ -398,6 +439,81 @@ fn journal_agrees_with_the_save(save: &Path, alice: &Value) {
         let cause = CAUSES[usize::try_from((consult - 1) / 30 % 4).expect("small")];
         assert_eq!(row["cause"], cause, "{row}");
     }
+}
+
+/// Red team C1 on #855: a row journaled before a kill (its request never reached the save), and a row whose id the
+/// save gave another seat's request, are both dropped when the save is next run, with or without `--cognition`. The
+/// sequence is a hosted run, the two forged rows, a resume **without** cognition (the journal is reconciled and an
+/// `opened` row with no seats appended), then a resume with cognition: the journal and the save agree (M7).
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn the_journal_is_reconciled_across_a_kill_and_a_resume_without_cognition() {
+    let save = fresh("lockstep-reconcile");
+    let handback = ["--mode", "handback", "--every", "30"];
+    succeeded(&hosted(&save, "1", &handback));
+    let rows = journal_rows(&save);
+    let alice = rows
+        .iter()
+        .find(|row| row["kind"] == "fallback")
+        .map(|row| row["entity"].clone())
+        .expect("a fallback row");
+    let requests = dispatches(&save);
+    let next = requests
+        .iter()
+        .map(|(id, ..)| id + 1)
+        .max()
+        .expect("requests");
+    let (other, ..) = requests
+        .iter()
+        .find(|(_, actor, _)| *actor != alice)
+        .expect("another seat's request")
+        .clone();
+    let forged = |action: u64| {
+        serde_json::json!({"kind": "fallback", "action": action.to_string(), "seat": "alice", "entity": alice,
+            "at": 0, "driver": "fallback", "model": "rule", "cause": "budget", "consult": 1})
+        .to_string()
+    };
+    let mut text = std::fs::read_to_string(save.join("drivers.jsonl")).expect("the journal");
+    text.push_str(&format!("{}\n{}\n", forged(other), forged(next)));
+    std::fs::write(save.join("drivers.jsonl"), text).expect("forged");
+
+    let printed = succeeded(&mineworld(&[
+        "run",
+        MARKET,
+        "--headless",
+        "--seed",
+        "7",
+        "--days",
+        "2",
+        "--save",
+        save.to_str().expect("UTF-8"),
+        "--decisions",
+        ALICE_LM,
+    ]));
+    assert!(printed.contains("resumed"), "{printed}");
+    let after: Vec<Value> = journal_rows(&save);
+    let named: Vec<u64> = after
+        .iter()
+        .filter(|row| row["kind"] == "fallback")
+        .map(|row| id_of(row, "action"))
+        .collect();
+    assert!(
+        !named.contains(&other),
+        "a row naming another seat's request survived"
+    );
+    assert!(
+        !named.contains(&next),
+        "a row whose request never reached the save survived"
+    );
+    let last = after.last().expect("rows");
+    assert_eq!(
+        (&last["kind"], &last["seats"], id_of(last, "next_action")),
+        (&Value::from("opened"), &serde_json::json!([]), next),
+        "an invocation that hosts no seat says so"
+    );
+
+    succeeded(&hosted(&save, "3", &handback));
+    journal_agrees_with_the_save(&save, &alice);
 }
 
 #[test]

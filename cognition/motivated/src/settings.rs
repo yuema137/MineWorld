@@ -14,9 +14,16 @@ use mineworld_rule_controller::price::Pricing;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use mineworld_decision::PerHour;
+
 use crate::curve::Curve;
 use crate::curves::{CurveSet, TABLE, Table, from_a3};
 use crate::two_process;
+
+/// The initiative gate's rate (`ARC-392`, D-b-12): the discretionary choices are offered once per 900 s consult
+/// before the gate, every consult, so read as a rate that is one per 900 world seconds (4 per world hour). At the
+/// 900 s pace the gate is always open and `motivated` decides as before; the busiest consult gap it allows is 900 s.
+pub const INITIATIVE: PerHour = PerHour::per_consult(100, 900);
 
 /// The base weight of each kind of choice, per mille (§5.4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -208,6 +215,8 @@ impl AttributeRule {
 pub struct Settings {
     /// Out of 1 000: choices within this share of the best score form the band a draw chooses from.
     pub top_band: u32,
+    /// The initiative gate's rate (`ARC-392`, D-b-12): [`INITIATIVE`].
+    pub initiative: PerHour,
     /// How long, in minutes, a person keeps heading for the same door (the commitment window).
     pub commit_minutes: i64,
     /// Hours without contact at which loneliness reaches its top.
@@ -263,6 +272,7 @@ impl Settings {
     pub fn with_table(table: &Table, social_need_hours: i64) -> Self {
         Self {
             top_band: 100,
+            initiative: INITIATIVE,
             commit_minutes: 180,
             social_need_hours,
             reply_floor: 250,

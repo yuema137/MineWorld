@@ -95,7 +95,7 @@ fn walks_to_cafe(request: &mineworld_contracts::ActionRequest) -> bool {
 
 fn commuters(settings: &Settings, at: i64) -> usize {
     (0..SEEDS)
-        .filter_map(|seed| decide(settings, seed, PACE, STRIDE, &view(at, Some(true))))
+        .filter_map(|seed| decide(settings, seed, PACE, PACE, STRIDE, &view(at, Some(true))))
         .filter(walks_to_cafe)
         .count()
 }
@@ -110,7 +110,16 @@ fn once_it_is_time_to_leave_every_seed_sets_out_and_none_stops_to_chat() {
     );
     assert_eq!(commuters(&settings, FROM - 1), SEEDS as usize);
     let replies = (0..SEEDS)
-        .filter_map(|seed| decide(&settings, seed, PACE, STRIDE, &view(LEAVE_BY, Some(true))))
+        .filter_map(|seed| {
+            decide(
+                &settings,
+                seed,
+                PACE,
+                PACE,
+                STRIDE,
+                &view(LEAVE_BY, Some(true)),
+            )
+        })
         .filter(|request| *request.action_type() == Talk::ACTION_TYPE)
         .count();
     assert_eq!(replies, 0, "unhurried at 0: no small talk");
@@ -136,8 +145,8 @@ fn with_no_punctual_part_every_decision_is_what_it_was() {
     for at in (FROM - 4 * 3_600..FROM + 3_600).step_by(300) {
         for seed in 0..SEEDS {
             assert_eq!(
-                decide(&settings, seed, PACE, STRIDE, &view(at, Some(false))),
-                decide(&settings, seed, PACE, STRIDE, &view(at, None)),
+                decide(&settings, seed, PACE, PACE, STRIDE, &view(at, Some(false))),
+                decide(&settings, seed, PACE, PACE, STRIDE, &view(at, None)),
                 "seed {seed} at {at}"
             );
         }
