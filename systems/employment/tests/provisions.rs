@@ -16,7 +16,8 @@ use mineworld_authoring::{
     Attached, AuthoredSection, ConfigurationContext, EntityClasses, Seeding,
 };
 use mineworld_contracts::{
-    ActionId, ActionIntent, ActionRecord, ActionResult, Causation, EventEnvelope, Visibility,
+    ActionId, ActionIntent, ActionRecord, ActionResult, Causation, EntityRole, EventEnvelope,
+    Visibility, WordingRef,
 };
 use mineworld_employment::{
     EmploymentSystem, LateForShift, ProvisionApplied, ProvisionLifted, WHILE_UNDECLARED,
@@ -384,4 +385,109 @@ fn a_provision_in_force_at_genesis_survives_a_restart() {
 fn a_provision_out_of_force_at_genesis_is_not_applied_at_genesis() {
     let town = town(FINES, ENACTED_EARLY, true).expect("begins");
     assert!(of::<ProvisionApplied>(&town.genesis).is_empty());
+}
+
+/// FR-1 C4 (`ARC-396`, principle 2): the deduction names the provision that made lateness cost money, in its
+/// payload (schema 2, M12) and in employment's wording of it — for the one docked and for anybody else — and the
+/// complaint is worded at the workplace. Expected texts written by hand from the payloads (test rules §25).
+#[test]
+fn a_deduction_names_its_rule_and_is_worded_from_each_side() {
+    let (town, facts) = two_days(FINES);
+    let (due, envelope) = of::<WageDeductionDue>(&facts)
+        .into_iter()
+        .next()
+        .expect("Dave's deduction");
+    assert_eq!(due.rule().map(|rule| rule.as_str()), Some("lateness-fines"));
+    assert_eq!(due.late_by(), 4 * HOUR as u64, "absent: the shift's length");
+    let raw: serde_json::Value =
+        serde_json::from_slice(envelope.payload().payload()).expect("JSON");
+    assert_eq!(raw["rule"], "lateness-fines");
+    assert_eq!(envelope.payload().schema_version().get(), 2);
+
+    let read = town.world.read();
+    let word = |observer| {
+        EmploymentSystem::default()
+            .word_fact(&envelope, town.id(observer), &read)
+            .expect("worded")
+    };
+    let dave = word("dave");
+    assert_eq!(
+        dave.text(),
+        "My employer deducted {0} from my pay for being {1} late for my shift on {2}."
+    );
+    assert_eq!(
+        dave.refs(),
+        &[
+            WordingRef::Amount {
+                value: 600,
+                unit: "money".to_owned()
+            },
+            WordingRef::Duration(4 * 3_600),
+            WordingRef::Instant(t(12 * HOUR - 4 * HOUR)),
+        ]
+    );
+    let rule = dave.rule().expect("the rule");
+    assert_eq!(
+        (rule.provision.as_str(), rule.title.as_str()),
+        ("lateness-fines", "lateness-fines"),
+        "no title is configured, so the id stands in"
+    );
+    let alice = word("alice");
+    assert_eq!(
+        alice.text(),
+        "{0}'s pay was docked {1} for being {2} late for a shift on {3}."
+    );
+    assert_eq!(
+        alice.refs()[0],
+        WordingRef::Entity {
+            id: town.id("dave"),
+            role: EntityRole::Person
+        }
+    );
+
+    // The complaint about Carol, to Carol: at the workplace, the café, by reference.
+    let (_, carol_late) = of::<LateForShift>(&facts)
+        .into_iter()
+        .next()
+        .expect("Carol's lateness");
+    let carol = EmploymentSystem::default()
+        .word_fact(&carol_late, town.id("carol"), &read)
+        .expect("worded");
+    assert_eq!(carol.text(), "I was {0} late for my shift at {1}.");
+    assert_eq!(
+        carol.refs()[1],
+        WordingRef::Entity {
+            id: town.id("cafe"),
+            role: EntityRole::Place
+        }
+    );
+    // I-FR-5: no id, name or number with a reference kind is spelled into a text.
+    for wording in [&dave, &alice, &carol] {
+        let bare: String = wording
+            .text()
+            .split(['{', '}'])
+            .enumerate()
+            .filter(|(index, _)| index % 2 == 0)
+            .map(|(_, part)| part)
+            .collect();
+        assert!(
+            !bare.chars().any(|c| c.is_ascii_digit()),
+            "{}",
+            wording.text()
+        );
+        assert!(!bare.contains("Dave") && !bare.contains("cafe-company"));
+    }
+}
+
+/// A schema-1-shaped payload (no `rule`, no `late_by`) still decodes into the schema-2 type.
+#[test]
+fn a_schema_one_deduction_payload_decodes_with_no_rule() {
+    let v1 = serde_json::json!({
+        "employee": { "entity": "11", "entity_type": "person" },
+        "employer": { "entity": "48", "entity_type": "organization" },
+        "amount": 165,
+        "shift": 39_600
+    });
+    let due: WageDeductionDue = serde_json::from_value(v1).expect("decodes");
+    assert_eq!((due.rule(), due.late_by(), due.amount()), (None, 0, 165));
 }

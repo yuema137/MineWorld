@@ -44,6 +44,7 @@ pub mod ids;
 pub mod process;
 mod rules;
 pub mod system;
+mod wording;
 
 pub use action::{
     ALREADY_VOTED, BALLOT_OPEN, PROVISION_IN_FORCE, PROVISION_NOT_IN_FORCE, Propose, Vote,
@@ -57,3 +58,4 @@ pub use event::{
 pub use ids::{BallotId, Change, Choice, Outcome, ProvisionId};
 pub use process::{BallotProcess, BallotState, ProvisionsProcess, ProvisionsState};
 pub use system::{BALLOT_NOT_AFTER_GENESIS, GovernanceSystem};
+pub use wording::title;

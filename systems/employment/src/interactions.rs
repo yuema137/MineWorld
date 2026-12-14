@@ -142,14 +142,23 @@ pub(crate) fn parameters(
     employee: EntityId,
     job: &Job,
 ) -> Result<EmploymentParameters, mineworld_kernel::KernelError> {
+    let held = crate::provisions::in_force(world)?;
+    Ok(parameters_held(world, employee, job, &held))
+}
+
+/// The parameters for `employee`'s `job` at its workplace while exactly the conditions `held` hold: what
+/// [`parameters`] reads with the in-force set, and what a terms notice and a deduction's rule compare against.
+pub(crate) fn parameters_held(
+    world: &WorldRead<'_>,
+    employee: EntityId,
+    job: &Job,
+    held: &std::collections::BTreeSet<interactions::Condition>,
+) -> EmploymentParameters {
     let roles = Roles::new()
         .with(Role::Actor, employee)
         .with(Role::Target, job.employer().entity_id());
     let place: PlaceId = job.workplace();
-    let held = crate::provisions::in_force(world)?;
-    Ok(interactions::parameters_while::<EmploymentSystem>(
-        world, place, &roles, &held,
-    ))
+    interactions::parameters_while::<EmploymentSystem>(world, place, &roles, held)
 }
 
 #[cfg(test)]

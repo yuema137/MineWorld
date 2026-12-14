@@ -24,7 +24,7 @@ use crate::code::{self, CURRENCY_UNDECLARED};
 use crate::codec;
 use crate::component::{Ask, Asks, ReferenceValue, Shop, ShopStock, Wallet, Wealth};
 use crate::configuration::EconomyConfiguration;
-use crate::currency::{self, CurrencyProcess, CurrencyRecord, currency_process};
+use crate::currency::{self, CurrencyProcess, CurrencyRecord, Units, currency_process};
 use crate::event::{
     CurrencyDeclared, DeductionUnpaid, EconomyConfigured, Funded, Listed, MoneyTransferred,
     PriceProposed, PriceSet, PricesAdjusted, PricesRestored, ProposalAccepted, ProposalDeclined,
@@ -54,6 +54,31 @@ impl SystemPack for EconomySystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::owns_section!();
     mineworld_sdk::configures!();
+
+    /// Money moved, and wages or deductions that could not be paid, worded for each observer (`ARC-396`,
+    /// `src/wording.rs`). Sales, asks and prices are FR-2's.
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer, world)
+    }
+
+    /// `buy`: which kind, for how much (G-28).
+    fn word_offer(
+        &self,
+        offer: &mineworld_contracts::Affordance<Value>,
+        _observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::offer(offer)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 /// `configure/economy.yaml` (`ARC-61`, `ARC-111`; WE-a design §6.2): the world's currency, required, and
@@ -156,8 +181,9 @@ impl System for EconomySystem {
     /// currency is required configuration, and prices are the sellers' asks. 5 since S31-h
     /// (`ARC-118`): it owns `proposals`, provides four haggling actions and states four facts. 6 since
     /// MSG-a (`ARC-389`): it answers messages' `postage-requested` with `postage-paid` or
-    /// `postage-refused`.
-    const VERSION: SystemVersion = SystemVersion::new(6);
+    /// `postage-refused`. 7 since FR-1 (`ARC-396`): it owns `units`, discloses it beside `currency`, and words its
+    /// money facts and its offers.
+    const VERSION: SystemVersion = SystemVersion::new(7);
 
     /// Depends on inventory, whose `items-transferred` a purchase states and whose stock a listing
     /// reads (`ARC-26`), and on presence, whose positions it reads. Subscribes to employment's
@@ -173,6 +199,7 @@ impl System for EconomySystem {
             .owning::<Shop>()
             .owning::<ReferenceValue>()
             .owning::<CurrencyRecord>()
+            .owning::<Units>()
             .owning::<Wealth>()
             .owning::<ShopStock>()
             .providing::<Buy>()
@@ -234,6 +261,7 @@ impl System for EconomySystem {
         tables.component::<Shop>()?;
         tables.component::<ReferenceValue>()?;
         tables.component::<CurrencyRecord>()?;
+        tables.component::<Units>()?;
         tables.component::<Wealth>()?;
         tables.component::<ShopStock>()?;
         tables.component::<Proposals>()
@@ -690,6 +718,14 @@ impl PerceptionProvider for EconomySystem {
             disclosed.push(ComponentRecord::new::<CurrencyRecord>(
                 subject,
                 codec::to_value(&record),
+            ));
+        }
+        if currency::tells(world, observer, subject)
+            && let Some(units) = currency::units(world)
+        {
+            disclosed.push(ComponentRecord::new::<Units>(
+                subject,
+                codec::to_value(&units),
             ));
         }
         if observer == subject && world.component::<Wallet>(subject).is_some() {

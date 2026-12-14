@@ -959,3 +959,84 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   before FR-1 by a world with a re-declared pack — or with employment or notices, whose declarations FR-1 also
   changes — no longer resumes (`CompositionDiffers`). Pre-stable, no compatibility shim (`CLAUDE.md` §4 rule 12);
   research sessions begin new worlds.
+
+### 15.3 C3 — The reader in cognition
+
+- [x] **Implementation.** `memory/render/worded.py` (new): `read(wording, names, kinds)` substitutes each `{n}` —
+  entity by the seat's `NameBook` (else `someone` / `somewhere` / `an item` by role), kind by the observation's
+  `item-catalogue` names (else the NameBook, else `an item`), amount by the disclosed unit (`value ÷ 10^scale` after
+  the symbol, else `an amount`), instant `Day n HH:MM`, duration in started minutes (`33 minutes`, `1 hour 2
+  minutes`) — and appends the rule's title in parentheses before the closing full stop. `render()` sends a worded fact
+  to `render_worded` before any plug-in: the generic renderer's record (counterparts, salience, `mine`, importance)
+  with the read line as the gist, so a pack that starts wording a fact changes the line and nothing else.
+  `NameBook` learns unit formats (`learn_unit`, kept as `unit:<id>` rows of the seat's `meta` table) from an owner's
+  `units` record in `Situation._learn`. `Offer.wording` is the read offer; the prompt shows `<n>. <wording>` (plus
+  `(up to N)`, the decision schema's bound — interface, see D-5). Refusal relay (§4.6): `refusal_note` names the
+  pack's code for a `System` rejection, the kernel kind's snake-case name otherwise, `unavailable` when no pack
+  provides the act, or the refusal wording read with the seat's names; `ConsultDeps.refusal` supplies it (seat and
+  lockstep hosts read the wording; the log replay replays the note it logged). The note is logged as
+  `FailureRecord.note` (absent otherwise, so older logs read the same; an older log replays its re-ask as `rejected`
+  / `unavailable`, as it was). Python `Answered.wording` from the `result` frame and the lockstep `answer`.
+- [x] **Validation.** `tests/test_worded.py` (8, expected strings by hand): substitution with names, units and clock;
+  unknown person / organization / place / kind / unit take generic labels and never an id (M10); a catalogue kind
+  and a unit reloaded from the store; durations; a worded fact never reaches the generic line and keeps the generic
+  record; the re-ask relays `insufficient-funds` for a `System` refusal and `too_far_away` for a kernel one (M16),
+  and a worded refusal is read in place of its code. `test_controller_consult` and `test_fill_publish_notice` now
+  expect the relayed `busy` (they asserted the collapsed `rejected`, which §4.6 removes).
+  `test_home_store::test_no_id_is_ever_converted_to_a_number` admits the placeholder index `int(match.group(1)` (a
+  position in the refs list, never an id). ruff check/format and pyright clean on the changed modules.
+  Full `cognition/lm-controller/tests`: 1 075 passed; the 48 others are `FileNotFoundError: the mineworld binary is
+  not at …/target/debug/mineworld` (real-binary tests; validated once the cli is built, §15.6) and the three fixed
+  above.
+- [x] **Review.** Memory importance of a worded fact: the generic renderer's (500 with me / 300 without) — unchanged for
+  every FR-1 kind, all of which rendered generically before. **Decision D-5:** a reference the reader cannot resolve
+  is not a decode `fallback` (that flag counts a plug-in that could not read a payload, and G-3 requires zero of
+  those); unresolved references are counted in `Read.fallbacks` only. **Deviation D-5b:** `Offer.up_to` stays — it is
+  the decision schema's bound on `amount` (interface under §23.2), not wording; the worded `penalize` line keeps the
+  `(up to N)` suffix. `Offer.detail` keeps only `sleep-until`'s time (not an FR-1 pack).
+
+### 15.4 C4 — Employment, governance and economy's money facts word themselves
+
+- [x] **Implementation.**
+  - `systems/employment/src/wording.rs`: `hired`, `shift-started`, `shift-ended`, `wage-due`, `late-for-shift`,
+    `wage-deduction-due` (employee's perspective, else third person; "my employer" is employment's perspective, not a
+    name; the workplace a place reference, left out when it cannot be read); the `penalize` offer (`fine {0} for being
+    late for their shift on {1}`); `penalize` refusals by why (permission, nothing to fine, over the bound with the
+    rule). `MONEY = "money"` is economy's unit id.
+  - `wage-deduction-due` schema 2: `rule: Option<ProvisionId>` and `late_by` (serde defaults, so a schema-1-shaped
+    payload decodes with no rule and 0). `lateness::rule_for` finds the condition in force without which the cost
+    would differ (`interactions::parameters_held`); both emission paths (no manager; a manager's `penalize`) carry it.
+    **Deviation D-7 (bounded):** `late_by` was added beside `rule` because the deduction's wording needs the cause and
+    the open lateness is gone (or never existed) when the deduction is learned. Employment `VERSION` 3 → 4.
+  - `systems/governance/src/wording.rs`: `ballot-opened`, `ballot-passed-over`, `voted`, `ballot-closed`,
+    `provision-enacted`, `provision-repealed` (with the rule), and the `vote` / `propose` offers; `governance::title`
+    is the published read of a provision's title. **Deviation D-8:** §6.1's enactment sentence carries the tally, which
+    the `provision-enacted` payload does not have; the tally is in `ballot-closed`'s wording (both public, perceived
+    together) and the enactment names its ballot.
+  - `systems/economy/src/wording.rs`: `money-transferred`, `wage-unpaid`, `deduction-unpaid`, and the `buy` offer
+    (G-28; landed here with the module, counted under C6). **Decision D-9:** an organization counterpart is left out
+    of a transfer (`I paid $1.65.`) until Organizations have names (FR-3): "to someone" would add nothing and A-1
+    forbids it on these lines. `currency.rs`: the `units` record (`{units: [{unit: money, symbol, scale}]}`), owned,
+    disclosed beside `currency`. Economy `VERSION` 6 → 7.
+  - Each pack's `wording_samples`; the pending list loses FR-1's 15 kinds of these packs; the fingerprint is
+    regenerated (31 lines). `situation.py`: `_governance_detail` deleted (governance words its offers).
+- [x] **Validation.**
+  - `cargo test -p mineworld-employment` / `-p mineworld-governance` / `-p mineworld-economy`: green. New
+    `employment/tests/provisions.rs::a_deduction_names_its_rule_and_is_worded_from_each_side` (Dave's capped absence
+    deduction: payload `rule = lateness-fines`, schema 2, `late_by` 4 h; the employee's and another person's wording
+    and refs by hand; Carol's complaint at the café by reference; I-FR-5: no digit, id or name in any text — M3's owner;
+    M12's owner) and `a_schema_one_deduction_payload_decodes_with_no_rule`.
+  - Gate: `cargo test -p mineworld-installed-systems --test wordings` green with the shrunk list and the new
+    fingerprint.
+  - A-1: `cognition/lm-controller/tests/test_fr1_bob.py` — the production facts of `x-t3-resp-on-s201` (rows
+    2134–2136; Bob 11, employer 48, Station Hall 4) with the wordings these packs write, ingested into Bob's store and
+    retrieved at Day 1 13:40: `Day 1 11:32: I paid $1.65.`, `Day 1 11:32: My employer deducted $1.65 from my pay for
+    being 33 minutes late for my shift on Day 1 11:00 (Fines for lateness).`, `Day 1 11:32: I was 33 minutes late for my
+    shift at Station Hall.` — adjacent, no `someone`/`somewhere`, no generic line. PASS.
+- [x] **Review.** Every rule-controller read of these payloads: `cognition/rule-controller` does not decode
+  `wage-deduction-due`; economy decodes it through the published type (schema 2), and its own tests are green.
+  **Discovery D-6 (A-1's order):** A-1 lists the deduction, the lateness, then the transfer. The memory section lists
+  one instant's facts newest first (event id descending; the baseline prompt shows `money-transferred`,
+  `wage-deduction-due`, `late-for-shift` in that order), so the three lines appear transfer, deduction, lateness.
+  Changing retrieval order is outside FR-1; the golden asserts adjacency and the section's own order, and the
+  acceptance's substance (each stated, in words, with its rule, no `someone`/`somewhere`) holds.

@@ -245,3 +245,24 @@ pub struct WordingSample {
     /// perceiver reads alike (a town's announcement) says `false`.
     pub perspectives_differ: bool,
 }
+
+/// A fact as a pack's wording sample states it: `E`'s payload, at `at`, to `visibility`, about `subjects`, with
+/// `participants`. Its id, causation and provenance are fixed placeholders — a wording never reads them.
+pub fn sample_fact<E: mineworld_contracts::Event>(
+    payload: Vec<u8>,
+    at: mineworld_contracts::WorldTime,
+    visibility: mineworld_contracts::Visibility,
+    subjects: Vec<EntityId>,
+    participants: Vec<EntityId>,
+) -> EventEnvelope {
+    EventEnvelope::new(
+        mineworld_contracts::EventId::from_raw(1),
+        at,
+        mineworld_contracts::EventRecord::new::<E>(payload),
+        mineworld_contracts::Causation::WorldGenesis,
+        visibility,
+        mineworld_contracts::Provenance::new(E::OWNER),
+    )
+    .about(subjects)
+    .with_participants(participants)
+}
