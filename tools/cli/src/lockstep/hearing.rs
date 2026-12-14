@@ -63,8 +63,10 @@ impl Hearing {
     }
 
     /// Folds the save's log from its first fact, keeping for each seat the facts after its home's cursor (`None`:
-    /// every fact it perceived). Called once, before the first step. Facts read back from the save are unworded,
-    /// as the server's backfill is (the PR design's §15 D-1).
+    /// every fact it perceived). Called once, before the first step. With `live` — the run's world and perception,
+    /// as they stand when the seat is told — each fact is worded for its seat as the run's own facts are (the seat
+    /// learns of it now; on a fresh run that is the world right after genesis, so a `hired` reads as it would have):
+    /// the PR design's §15 D-1 amendment D-13. Without it, unworded, as the server's backfill is.
     ///
     /// # Errors
     ///
@@ -73,6 +75,7 @@ impl Hearing {
         &mut self,
         facts: impl Iterator<Item = EventEnvelope>,
         cursors: &BTreeMap<usize, Option<EventId>>,
+        live: Option<(&World, &dyn Perception)>,
     ) -> Result<(), String> {
         for fact in facts {
             self.whereabouts.apply(&fact);
@@ -84,7 +87,21 @@ impl Hearing {
                     .flatten()
                     .is_none_or(|cursor| fact.id() > cursor);
                 if after && admits(&self.whereabouts, &fact, heard.observer) {
-                    heard.facts.push(written(&fact, FactReader::History)?);
+                    let told = match live {
+                        Some((world, perception)) => {
+                            let context =
+                                PerceptionContext::new(world, heard.observer, world.now(), &[]);
+                            written(
+                                &fact,
+                                FactReader::Live {
+                                    context: &context,
+                                    perception,
+                                },
+                            )?
+                        }
+                        None => written(&fact, FactReader::History)?,
+                    };
+                    heard.facts.push(told);
                 }
             }
         }

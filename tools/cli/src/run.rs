@@ -306,6 +306,7 @@ fn open_hosting(
             .iter()
             .map(|&k| (k, seats[k].clone(), observers[k])),
         request.stride,
+        Some((begun.driven.world(), &begun.perception)),
     )?;
     begun.hearing = Some(hearing);
     let restep_head = begun

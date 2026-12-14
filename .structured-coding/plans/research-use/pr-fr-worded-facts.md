@@ -1137,3 +1137,22 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
 - **Measured, not pass/fail:** M-a rule mentions in LM `say` utterances (baseline 0 of 2 022, both days), M-b by the
   fined person (baseline 0 of 504), M-c `buy` attempts by kind; `mentions.sh` is committed before the run.
 - **Evidence destination:** `/Users/yuema137/mineworld-worktrees/_evidence/fact-rendering/gate/<label>/`.
+
+### 15.8 Gate 1 — session 1 (FAIL, diagnosed) and the fixes
+
+- **Session 1** `fr1-gate-s201` (built from `3db38f718`): stopped at Day 1 10:54 after 84 calls — the cognition
+  process exited with `ConflictingFact: fact 806 was delivered again with different content`
+  (`memory/scopes/world.py`). Spend: 152 251 input + 6 205 output tokens = **US$0.038**. Classification: **FAIL of an
+  implementation defect** (the intended path ran and broke), not an infrastructure problem.
+- **Discovery D-12.** The six LM seats share one memory home, which stores each fact once and verifies a re-delivery by
+  the digest of its whole JSON. A fact perceived by two seats now carries two observers' wordings, so the second
+  delivery "differed". The wording is presentation, never identity (I-FR-2): `memory/ingest.py::digest` now excludes
+  `wording` (an unworded fact digests exactly as before). Test:
+  `test_worded.py::test_one_fact_in_two_observers_words_is_one_fact_to_a_shared_home`.
+- **Discovery D-13 (amends D-1 for lockstep).** Session 1's partial checks (84 consults): G-2 all six LM seats saw the
+  staff notice in memory, no `Provision … in force` line, both `buy` attempts named their item — but `hired at
+  somewhere` lines appeared: genesis facts reach a fresh lockstep run through the catch-up from the save, which D-1
+  left unworded. The catch-up delivers those facts *now*, with the run's world at hand (on a fresh run, the world right
+  after genesis), so `Hearing::catch_up` words them live against it (`lockstep::open` takes the run's world and
+  perception). The server's backfill (no world on its thread) and `mineworld perceived` stay unworded.
+- Partial measures, session 1: 84 consults, people as the baseline.

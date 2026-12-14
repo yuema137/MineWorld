@@ -86,6 +86,7 @@ pub fn open(
     since: Option<EventId>,
     seats: impl Iterator<Item = (usize, EntityKey, EntityId)>,
     stride: SimDuration,
+    live: Option<(&mineworld_kernel::World, &dyn mineworld_server::Perception)>,
 ) -> Result<(Hosting, Hearing), String> {
     let seats: Vec<(usize, EntityKey, EntityId)> = seats.collect();
     let damaged = |error: mineworld_persistence::PersistError| format!("[mineworld] {error}");
@@ -134,7 +135,7 @@ pub fn open(
         by_index.insert(*k, cursor);
     }
     let mut hearing = Hearing::new(seats.iter().map(|(k, _, entity)| (*k, *entity)));
-    crate::history::with_saved_facts(save, |facts| hearing.catch_up(facts, &by_index))
+    crate::history::with_saved_facts(save, |facts| hearing.catch_up(facts, &by_index, live))
         .map_err(damaged)??;
     Ok((
         Hosting {

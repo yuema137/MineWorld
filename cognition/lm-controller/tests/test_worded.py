@@ -165,3 +165,18 @@ def test_places_are_somewhere_when_unknown() -> None:
     with seat_view() as store:
         assert read(wording, NameBook(store, {})).text == "I arrived at somewhere"
         assert read(wording, NameBook(store, {CAFE: "the café"})).text == "I arrived at the café"
+
+
+def test_one_fact_in_two_observers_words_is_one_fact_to_a_shared_home() -> None:
+    # FR-1 Gate discovery D-12 (I-FR-2): the wording is presentation, never identity. Two seats of one home perceived
+    # the same deduction worded for each; the home's digest of the fact is the same, and the unworded one's too.
+    from mineworld_cognition.memory.ingest import digest
+
+    mine = _worded_fact(_deduction())
+    theirs = _worded_fact(
+        _wording(
+            "{0}'s pay was docked {1}.",
+            [{"entity": {"id": str(ALICE), "as": "person"}}, {"duration": 1}],
+        )
+    )
+    assert digest(mine) == digest(theirs) == digest(_worded_fact(None))

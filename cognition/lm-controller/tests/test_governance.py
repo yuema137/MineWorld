@@ -101,7 +101,9 @@ def _user(situation: Situation) -> str:
     return request.messages[1].text
 
 
-def test_the_prompt_states_the_ballot_and_two_distinct_worded_votes_and_no_provision_label() -> None:
+def test_the_prompt_states_the_ballot_and_two_distinct_worded_votes_and_no_provision_label() -> (
+    None
+):
     observation = _observation(governed=True)
     situation = Situation.of(observation, NameBook.load(open_view()))
     assert [offer.detail for offer in situation.offers] == [None, None]
