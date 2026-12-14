@@ -46,3 +46,15 @@ Continuation aid only. The authority is `pr-research-parity.md` (§4, §13); thi
 
 - RP-b1 shares `tools/cli/src/run.rs` and `tools/cli/src/hosted.rs`: whichever merges second rebases.
 - LDL edits `lockstep.py`/`seat.py`; RP-a removed `_stride`, the pacer and `_walking` there (D-LDL-7 note).
+
+## Coordinator directives (2026-12-13, after the draft PR #845)
+
+- Merge order: RP-b1 (#852) lands first; then rebase/merge RP-a onto main. On the exact head re-run (red-team C3 on
+  #852): reply_consults, run_restart, hosted_replies, cadence_invariance, the golden binaries, walk_parity.
+  Re-record goldens once, naming both reasons (RP-b1 and RP-a).
+- LT-a (#851) also bumps `MovementSystem` to 4 and touches `systems/movement/src/system.rs`; whichever lands
+  second takes VERSION 5. LT-a made `turned_away` `pub(crate)` so `clock::stride` can call it.
+- Remaining RP-a items, in order: `test_lockstep_closings` diagnosis; 2D stub migration (`tools/cli/tests/client_2d.rs`,
+  `godot2d/mod.rs`); Godot client tests; protocol evidence (`clients/protocol/run.sh`) and M-a6; goldens (§4.10);
+  trial-a free checks 1–9, 11.
+- Status at this note: #852 and #851 both OPEN; RP-a head `0d2be8bde` not yet rebased.
