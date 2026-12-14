@@ -219,8 +219,14 @@ async def _plain_says(server: Server, words: str) -> None:
     plain = await seated(server, "alice")
     try:
         async with asyncio.timeout(PATIENCE):
+            # Each turn waits for a newer observation than the last one read: `changed()` with no `since` answers the
+            # newest at once, and a line still being said (CC-d) keeps `talk` unavailable for some world seconds, so
+            # without `since` this loop would spin on one frame and never let the next arrive.
+            since = None
             while True:
-                seen = (await plain.changed()).observation
+                frame = await plain.changed(since)
+                since = frame.seq
+                seen = frame.observation
                 target = next(
                     (
                         entity.id
@@ -530,6 +536,19 @@ async def play(town: Server, tmp_path: Path, launch: Launch) -> None:
             # (`refused { not_connected }`), and the seat resumes inside its hold on its own, with its resume secret
             # (the server's new welcome is the oracle: `took_over: "held"`). Every transport is aborted, no close
             # frame (R-d-7).
+            # A line takes speaking time (CC-d): wait until talk to Alice is offered, so the act cut below is a say
+            # the world would take, and what is tested is the cut, not the floor.
+            offered = await call(
+                session,
+                transcript,
+                "wait",
+                {
+                    "handle": handle,
+                    "until": {"kind": "offer_available", "action_type": "talk", "target": alice},
+                    "timeout_s": 25,
+                },
+            )
+            assert offered["woke"] == "offer_available", offered
             welcomes_before = len(relay.welcomes)
             relay.cut_on_next_submit(lasting_s=CUT_S)
 
