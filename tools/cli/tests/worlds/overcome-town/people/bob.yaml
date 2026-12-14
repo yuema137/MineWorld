@@ -1,6 +1,7 @@
-# Bob, the world's one seat, stays at home.
+# Bob, the world's one seat, stays at home (a routine has at least two parts; both are home).
 routine:
-  - { from: "00:00", place: home, label: home }
+  - { from: "00:00", place: home, label: night }
+  - { from: "07:00", place: home, label: day }
 
 location:
   place: home

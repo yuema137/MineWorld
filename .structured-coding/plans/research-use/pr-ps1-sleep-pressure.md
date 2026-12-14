@@ -511,3 +511,62 @@ on; machine load 8–34 (other lanes).
 | existing needs/sleep/consumption suites | `cargo test --no-fail-fast -p mineworld-consumption`, `-p mineworld-sleep`, `-p mineworld-needs-facts` | **PASS** |
 | clippy `-D warnings`, all targets, incl. `#![deny(clippy::float_arithmetic)]` in `three_process.rs` and `watch.rs` | `cargo clippy -p mineworld-needs -p mineworld-needs-facts -p mineworld-sleep -p mineworld-consumption --all-targets -- -D warnings` | **PASS** |
 | generated reference | `cargo run -p mineworld-cli -- reference --out docs/reference` | regenerated: `interaction-list.md`, `schema/configure-needs.schema.json` |
+| C1 alone (the commit's own tree, C3 stashed): needs lib, consumption `needs_sleepiness`, `needs_linear_unchanged`, `needs_lazy`, `needs_configuration`, clippy | as above | **PASS** |
+
+### 6.5 LLM logic review (implementer's own; the red team reviews independently)
+
+- **Ownership and cycles (C3).** `needs` → `sleep` (types) → `mineworld-needs-facts`; `needs` → `mineworld-needs-facts`;
+  `sleep` never links `mineworld-needs` (I-PS1-4). `needs` writes only `Needs`, `Nourishment`, `Watched` and its own
+  Process; `sleep` alone writes `Asleep` and decides being asleep. No kernel, contract or protocol file changed
+  (I-PS1-5).
+- **One verdict (I-PS1-7).** `offered` asks `may_wake` for the asleep `wake` offer; dispatch's `validate` and `resolve`
+  ask the same function. M-8 pins it.
+- **I-PS1-6.** Reschedules write no fact; per overcome: one `overcome-by-sleep`, one `fell-asleep`, one `alarm-set`,
+  one `woke`; the refractory spaces re-overcomes (M-6). The watch's fallback re-arm at `now + refractory` (if no sleep
+  followed) also respects the bound.
+- **No cognition text (I-PS1-9).** No Python, GDScript or client file changed; nothing composes words for the new
+  fact or refusal. FR-1's Wordings are not on the base (D-PS1-6 second branch); FR-1 C2's implementer adds
+  `overcome-by-sleep` (owner `needs`) to the pending list.
+- **Determinism (I-PS1-2, I-PS1-3).** Integer only, lint-enforced in both new modules; no draw; prediction is a pure
+  function of stored state and parameters; the CLI test compares two runs and kill/resume byte for byte.
+- **Size.** `three_process.rs` ≈ 700 lines, of which ≈ 165 are the two committed tables and ≈ 230 tests; the
+  model functions are each under 40 lines. `needs/src/system.rs` grew to ≈ 560 lines (the watch's three reactions
+  are small free functions; the pure prediction is in `watch.rs`). `interactions.rs` grew to ≈ 640 lines, mostly
+  parameter declarations and their bounds; a later split of the tiredness parameters into their own module would be
+  conceptual, not required now.
+- **Technical debt recorded.** F-PS1-4 (inertia and the limit) is a model decision for PS-2, not code debt. The
+  `OvercomeLimit` reference schema states the inner type's bounds (0 … 65 535) rather than 50 … 150; the parameter's
+  description states the real bound and decode refuses outside it.
+
+### 6.6 Planted mutants (each alone, then the file restored; `_scratch/ps1/scripts/mutate.py`)
+
+| M | Mutation (exact edit) | Caught by | Result |
+| --- | --- | --- | --- |
+| M-1 | alertness `s + c + u + w` → `s + c + w` | `matches_fips_reference` | CAUGHT |
+| M-2 | no break point (exponential from the start) | `recovery_breakpoint` | CAUGHT |
+| M-3 | circadian peak fixed at 16:00 | `matches_fips_reference` | CAUGHT |
+| M-4 | sleepiness word from tiredness / 10 | `a_seven_o_clock_riser_feels_each_word_at_the_fixtures_minute` | CAUGHT |
+| M-5 | watch neither parked by `fell-asleep` nor consulting state or KSS | `going_to_bed_before_the_limit_is_never_overcome` (F-PS1-12) | CAUGHT |
+| M-6 | no refractory after an early waking | `a_walk_wakes_her_and_the_watch_waits_out_the_refractory` | CAUGHT |
+| M-7 | overcome reaction consults the place rule | `a_walk_wakes_…` (the walk leaves her in the flat/cafe) and T-5 | CAUGHT |
+| M-8 | offer shows `wake` available while overcome | `ana_is_overcome_once_at_the_predicted_minute_of_night_two` | CAUGHT |
+| M-9 | linear routed through the three-process curve | `a_linear_world_discloses_what_the_build_before_ps1_disclosed` | CAUGHT |
+| M-11 | a float `exp` in `decay_nano` | `cargo clippy -p mineworld-needs -- -D warnings` (`float_arithmetic`) | CAUGHT |
+| M-12 | an own arrival does not wake an overcome sleeper | `a_walk_wakes_…` | CAUGHT |
+| M-14 | sleepiness disclosed while asleep | `asleep_no_sleepiness_and_never_a_tiredness_word` | CAUGHT |
+| M-10, M-13 | `_feelings` / `felt` reader mutants | — | N/A: C2 stopped |
+
+Each catch is a test failure (panicking assertion) or a lint error, not a compile error (logs in
+`_scratch/ps1/mutant-logs/`).
+
+### 6.7 Validation of the reached packages (C3 head)
+
+| Claim | Command | Result |
+| --- | --- | --- |
+| T-8 real binary: Ann overcome once at 07:00 + 2 597 min (FIPS 2 598 ± 3), to her alone; `fell-asleep { how: overcome }` in the park; `woke { reason: alarm }` at the `alarm-set` instant; a second run byte-identical; `--days 2` stops mid-sleep (asserted) and `--days 3` continues byte-identical; SIGKILL after `day 2` and resume byte-identical (the kill landed: the "finished before the kill" branch did not print) | `cargo test -p mineworld-cli --test overcome` | **PASS** (first run FAIL: a one-part routine for Bob is refused by `schedule`; fixed in the test world) |
+| reference regenerated and checked; `sleep-until` (pre-N2 save still refused by drift on sleep; two-day summary unchanged); sleep and needs sections; needs fixtures; food energy; interactions | `cargo test -p mineworld-cli --test reference --test sleep_until --test sleep_sections --test needs_sections --test needs_fixtures --test needs_rows_parity --test food_energy --test interactions` | **PASS** (Godot-only `needs_rows_parity` ignored: not run) |
+| acceptance vocabulary and composability | `cargo test -p mineworld-acceptance --test configuration_vocabulary --test ac1_composability --test seam_vocabulary --test precursor_vocabulary` | **PASS** |
+| bodies isolation (reads `systems/`) | `cargo test -p mineworld-bodies --test isolation` | **PASS** |
+| server facts and headless | `cargo test -p mineworld-server --test facts --test headless` | **PASS** |
+| 2D/3D HUD and MCP `felt` readers | — | **NOT RUN**: C2 stopped; no client or cognition file changed |
+| `scripts/ci_impact.py` | `--base d1d535bc0 --head HEAD` | needs and sleep reach 31 dependent packages (≈ full suite); not run locally (R-LOAD-1); the remote PR CI is informational only (operator 2026-12-13) |
