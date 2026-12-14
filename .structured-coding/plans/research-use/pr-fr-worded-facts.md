@@ -833,3 +833,84 @@ MERGE AUTHORITY:  NEVER merge without explicit operator approval.
 ```
 
 ## 15. Ledger (live; empty until implementation)
+
+**Implementation session:** branch `impl/fr1-worded-facts`, worktree `/Users/yuema137/mineworld-worktrees/impl-fr1`
+(names from the coordinator's kickoff, 2026-12-13; they replace §14's `impl/fr-1-worded-facts` / `impl-fr-1` /
+`handoff-fr-1.md`, naming only). **Base:** `origin/main` `f68fe44c6` (LDL r5 #850 merged: Q-FR-9 met).
+**Handoff:** `handoff-fr1.md`. **Merge gate (operator, 2026-12-13, relayed):** GitHub CI does not gate; local relevant
+tests (through `cast-slots/with-slot.sh`, one package per command), red team, and the primary's mutant.
+
+### 15.1 C1 — `Wording` in the contract and the perception seam
+
+- [x] **Implementation.**
+  - Audit (C1 step 1). `PerceivedEvent` construction: only `server/src/protocol/fact.rs::wire_fact` (plus test
+    helpers). `wire_fact` callers: `server/src/runtime/delivery.rs` (live learn), `server/src/protocol/fact.rs`
+    (`BackfillFrames`, the joined backfill), `tools/cli/src/lockstep/hearing.rs` (lockstep), `tools/cli/src/perceived.rs`
+    (`perceived --json`), and two server tests. Observation construction for a seat: `server/src/runtime/delivery.rs`
+    (`sweep`), `server/src/runtime.rs` (`consult`, the in-server hosted controllers), `tools/cli/src/run/host.rs`
+    (lockstep host) and `tools/cli/src/run/consult.rs` (`mineworld run` rule seats) — the last two called presence's
+    `observe` directly and now go through `PackPerception`. Outcome frames: `ServerFrame::Result` (built in
+    `server/src/session.rs` from `Submitted`) and the lockstep `Answered::Result`. **Further sites found:**
+    `server/src/runtime.rs::submit_at` (refusal wording), `worldpack/src/load.rs` (where providers are built).
+  - `contracts/src/wording.rs`: `Wording { text, refs, rule }`, `WordingRef` (`entity {id, as}`, `kind`, `amount
+    {value, unit}`, `instant`, `duration`), `EntityRole`, `WordingRule`, `MAX_WORDING_BYTES = 280`; `Wording::new`
+    refuses an empty or multi-line text, a stray brace, a placeholder without a reference, an over-limit text;
+    `Wording::fit` shortens with `…` without splitting a placeholder. Deserialization runs the same check
+    (`try_from`). `ContractError::{WordingTooLong, WordingMalformed}`.
+  - `PerceivedEvent` is no longer `#[serde(transparent)]`: `{ #[serde(flatten)] envelope, wording: Option }` with
+    `skip_serializing_if`, so an unworded event is the same bytes (frames goldens unchanged). `Affordance.wording`
+    likewise. `ServerFrame::Result.wording` and lockstep `Answered::Result.wording`, optional.
+  - `sdk/rust/src/wording.rs`: object-safe `Words` (blanket over `SystemPack`), `Wordings` registry (routes a fact
+    to its vocabulary owner — the emitter, or the owner its declaration names for that type — an offer and a refusal
+    to the action's provider), `words()` (run-time constructor: shortens and counts, drops-and-counts a malformed
+    one), `catch_unwind` around every pack call (a panic is counted, the thing goes unworded), `wording_faults()`,
+    `RefusedRequest`, `WordingSample` (C2's hook). `SystemPack::{word_fact, word_offer, word_refusal,
+    wording_samples}` default `None`/empty. Installed-set macro: `Capability::{wording, wording_samples,
+    declaration}`.
+  - `worldpack/src/load.rs`: `wordings()` built from the same `ProviderContexts` as `providers()`; a `wordings`
+    field on `ComposedWorld`, `AssembledWorld`, `LoadedWorld`, `RunningWorld`.
+  - Server seam: `Perception::{word_fact, word_refusal}` (default `None`); `wire_fact(fact, FactReader)` with
+    `FactReader::Live { context, perception }` or `FactReader::History`; `learn_one` renders per subscriber
+    (`Live`); `submit_at` words a `Rejected` result through `word_refusal`; `Submitted::wording`.
+  - `tools/cli/src/perceive.rs::PackPerception` holds providers **and** wordings: words each affordance in `observe`
+    and answers `word_fact`/`word_refusal`. `Begun` holds a `PackPerception` (`run`, lockstep host, rule seats);
+    `Hearing::record(facts, world, perception)` words at record time (`Live`), `catch_up` uses `History`;
+    `RunHost::submit` words refusals. `serve` builds `PackPerception::new(providers, wordings)`.
+  - Python: `Wording`, `WordingRef` models (strict, the contract's decode checks), optional `wording` on
+    `PerceivedEvent`, `Affordance`, frames `Result`, lockstep `ActionAnswer`.
+  - Docs: `docs/CORE_CONCEPTS.md` §15.1 (the term) and §15.2 consequence 2; `server/PROTOCOL.md` §5.2, §5.4 and
+    the landing table; `docs/decisions/ARC-396.md` (+ INDEX).
+- [x] **Validation.**
+  - `cargo test -p mineworld-contracts`: all green; `contracts/src/wording.rs` units (round trip with typed refs and
+    rule; refusal of stray/missing placeholders and multi-line on both `new` and deserialize; `fit` shortens without
+    splitting a placeholder). Two trybuild `.stderr` files re-blessed: Affordance's private-field note now lists
+    `payload` and `wording`; `Entity` is now printed path-qualified because `WordingRef::Entity` exists (diagnostic
+    text only).
+  - `cargo test -p mineworld-server`: all green (98 lib + every integration binary). New
+    `server/tests/wordings.rs` (2): one fact worded **per observer** from that observer's perspective with the
+    speaker as a typed reference; the observation's `events` and the `perceived` stream carry the identical worded
+    event; the envelope is byte-equal across two observers with different wordings and the payload holds no
+    `wording` (I-FR-2; this is M4's owner); a `Rejected` result carries the refusal wording and an `Accepted` one none.
+    `frames` and `deltas` goldens unchanged (absent wording = base bytes).
+  - `cargo test -p mineworld-sdk`: green. `cargo check -p mineworld-cli --tests`: green.
+  - Python `uv run --locked pytest sdk/python -q`: 170 passed; 9 `test_real_server` **errors** are the fixture's
+    missing debug binary (`target/debug/mineworld`, "real_server tests never skip"), environment, not FR-1 —
+    exercised when the cli is built (C4 validation).
+- [x] **Review.** Every `wire_fact` consumer audited above. Delta frames: `ObservationDelta` diffs whole
+  `PerceivedEvent`/`Affordance` values, so a wording rides in a delta exactly as in a keyframe (the delta's equality
+  is the contract's `PartialEq`, which includes `wording`). The kernel is untouched in C1.
+- **Discovery D-1 (history reads are unworded).** *Previous assumption:* `perceived --json` and every path word a
+  fact. *Audit:* the joined backfill (`server/src/session/backfill.rs`) runs on a blocking-pool thread with no world;
+  `mineworld perceived` reads a save offline; the lockstep catch-up reads the save before the run. A wording must be
+  read against the world as it is when the fact is learned (an employee's terms, "my employer"), and that world is not
+  at hand for a fact read back from history. *Decision:* `FactReader::History` — such facts go **unworded**, on all
+  three history paths alike, so they still agree with each other byte for byte; live facts are worded on every live
+  path (in-server, joined live stream, lockstep). *Consequence:* I-FR-3's `perceived --json` leg compares unworded
+  facts; the live legs carry wordings. Recorded in `ARC-396` "Revisit when". The Gate is one live run with no resume,
+  so it is unaffected.
+- **Deviation D-2 (bounded).** `worldpack/src/load.rs` and `tools/cli/Cargo.toml` (adds `mineworld-sdk`) are outside
+  §14's scope list. *Reason:* the registry is "built where `provider_in` is" (§10 C1), which is `worldpack`'s
+  `providers()`; the composition root needs the sdk type. *Impact:* none on behaviour. *Validation:* as above.
+- **Deviation D-3 (bounded).** The cross-path parity test with a pack that words (in-server vs joined vs lockstep
+  vs `perceived`, M6/M13) needs a real worded pack inside the installed set; it lands with C4 (employment) in
+  `tools/cli/tests`, not in C1. C1's server test owns the server's own per-observer and per-stream claims.

@@ -28,25 +28,36 @@
 //! own state as an already-encoded value, `observe` produces `Observation<Value>` directly, and the
 //! conversion is deleted rather than extended.
 
-use mineworld_contracts::{EntityId, EventEnvelope};
+use mineworld_contracts::{EntityId, EventEnvelope, Rejection, Wording};
 use mineworld_kernel::World;
 use mineworld_presence::audience::{Whereabouts, admits};
 use mineworld_presence::{PerceptionProvider, observe};
-use mineworld_server::{EventPerception, Perception, PerceptionContext, WireObservation};
+use mineworld_sdk::wording::Wordings;
+use mineworld_server::{
+    EventPerception, Perception, PerceptionContext, RefusedRequest, WireObservation,
+};
 
 /// What a loaded World Pack's observers perceive.
 ///
 /// Holds the [`PerceptionProvider`]s the pack composed, in the order it composed them, because that
 /// order is the order affordances reach an observation and an observation that reordered between two
 /// runs of one world would break replay comparison (`AC-12`).
+///
+/// Holds the packs' [`Wordings`] too (`ARC-396`): every host in this binary — `serve`, `run`, the lockstep host and
+/// `mineworld perceived` — perceives through this one value, so an observation's offers and a fact are worded by the
+/// same function on every path (I-FR-3).
 pub struct PackPerception {
     providers: Vec<Box<dyn PerceptionProvider>>,
+    wordings: Wordings,
 }
 
 impl PackPerception {
-    /// Perceives a world through these packs.
-    pub const fn new(providers: Vec<Box<dyn PerceptionProvider>>) -> Self {
-        Self { providers }
+    /// Perceives a world through these packs, worded by these wordings.
+    pub const fn new(providers: Vec<Box<dyn PerceptionProvider>>, wordings: Wordings) -> Self {
+        Self {
+            providers,
+            wordings,
+        }
     }
 }
 
@@ -54,7 +65,34 @@ impl Perception for PackPerception {
     fn observe(&self, context: &PerceptionContext<'_>) -> WireObservation {
         let borrowed: Vec<&dyn PerceptionProvider> =
             self.providers.iter().map(AsRef::as_ref).collect();
-        observe(context.world(), context.observer(), context.at(), &borrowed)
+        let observation = observe(context.world(), context.observer(), context.at(), &borrowed);
+        // Each offer worded by the pack that provides it, for this observer (`ARC-396`).
+        let worded = observation
+            .affordances()
+            .iter()
+            .map(|offer| {
+                let wording = self
+                    .wordings
+                    .offer(context.world(), offer, context.observer());
+                offer.clone().worded(wording)
+            })
+            .collect();
+        observation.offering(worded)
+    }
+
+    fn word_fact(&self, context: &PerceptionContext<'_>, fact: &EventEnvelope) -> Option<Wording> {
+        self.wordings
+            .fact(context.world(), fact, context.observer())
+    }
+
+    fn word_refusal(
+        &self,
+        context: &PerceptionContext<'_>,
+        rejection: &Rejection,
+        request: RefusedRequest<'_>,
+    ) -> Option<Wording> {
+        self.wordings
+            .refusal(context.world(), rejection, request, context.observer())
     }
 }
 

@@ -47,6 +47,7 @@ pub mod observation;
 pub mod relation;
 pub mod spatial;
 pub mod time;
+pub mod wording;
 
 pub use action::{
     Action, ActionCategory, ActionIntent, ActionRecord, ActionRequest, ActionResult, ActionTypeId,
@@ -74,3 +75,4 @@ pub use relation::{
     EntityTypeSet, Relation, RelationDirection, RelationEnd, RelationTypeDeclaration, SelfEdges,
 };
 pub use time::{SimDuration, WorldTime};
+pub use wording::{EntityRole, MAX_WORDING_BYTES, Wording, WordingRef, WordingRule};

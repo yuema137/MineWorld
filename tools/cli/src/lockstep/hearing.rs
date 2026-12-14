@@ -10,8 +10,9 @@
 use std::collections::BTreeMap;
 
 use mineworld_contracts::{EntityId, EventEnvelope, EventId};
+use mineworld_kernel::World;
 use mineworld_presence::audience::{Whereabouts, admits};
-use mineworld_server::wire_fact;
+use mineworld_server::{FactReader, Perception, PerceptionContext, wire_fact};
 
 use super::frames::WireFact;
 
@@ -24,7 +25,20 @@ pub struct Hearing {
 
 struct Heard {
     observer: EntityId,
-    facts: Vec<EventEnvelope>,
+    /// In the wire form, worded when they were recorded (`ARC-396`), as the server words a fact it learns.
+    facts: Vec<WireFact>,
+}
+
+/// `fact` as `reader` is told it.
+fn written(fact: &EventEnvelope, reader: FactReader<'_>) -> Result<WireFact, String> {
+    wire_fact(fact, reader)
+        .map(|(event, _)| event)
+        .map_err(|error| {
+            format!(
+                "[mineworld] fact {} cannot be written: {error}",
+                fact.id().raw()
+            )
+        })
 }
 
 impl Hearing {
@@ -49,12 +63,17 @@ impl Hearing {
     }
 
     /// Folds the save's log from its first fact, keeping for each seat the facts after its home's cursor (`None`:
-    /// every fact it perceived). Called once, before the first step.
+    /// every fact it perceived). Called once, before the first step. Facts read back from the save are unworded,
+    /// as the server's backfill is (the PR design's §15 D-1).
+    ///
+    /// # Errors
+    ///
+    /// A fact the server's encoder cannot write — impossible for an envelope the contract built, so a defect.
     pub fn catch_up(
         &mut self,
         facts: impl Iterator<Item = EventEnvelope>,
         cursors: &BTreeMap<usize, Option<EventId>>,
-    ) {
+    ) -> Result<(), String> {
         for fact in facts {
             self.whereabouts.apply(&fact);
             self.through = Some(fact.id());
@@ -65,47 +84,49 @@ impl Hearing {
                     .flatten()
                     .is_none_or(|cursor| fact.id() > cursor);
                 if after && admits(&self.whereabouts, &fact, heard.observer) {
-                    heard.facts.push(fact.clone());
+                    heard.facts.push(written(&fact, FactReader::History)?);
                 }
             }
         }
+        Ok(())
     }
 
-    /// Folds facts the run just recorded (an advance's or a dispatch's), in log order.
-    pub fn record(&mut self, facts: &[EventEnvelope]) {
+    /// Folds facts the run just recorded (an advance's or a dispatch's), in log order, each worded for each seat
+    /// that perceives it against `world` as it stands now — the moment the server's `learn` words it (I-FR-3).
+    ///
+    /// # Errors
+    ///
+    /// A fact the server's encoder cannot write — impossible for an envelope the contract built, so a defect.
+    pub fn record(
+        &mut self,
+        facts: &[EventEnvelope],
+        world: &World,
+        perception: &dyn Perception,
+    ) -> Result<(), String> {
         for fact in facts {
             self.whereabouts.apply(fact);
             self.through = Some(fact.id());
             for heard in self.seats.values_mut() {
                 if admits(&self.whereabouts, fact, heard.observer) {
-                    heard.facts.push(fact.clone());
+                    let context = PerceptionContext::new(world, heard.observer, fact.at(), &[]);
+                    let reader = FactReader::Live {
+                        context: &context,
+                        perception,
+                    };
+                    heard.facts.push(written(fact, reader)?);
                 }
             }
         }
+        Ok(())
     }
 
     /// Seat `k`'s undelivered facts, in the wire form, and its cursor; the seat then has none undelivered.
-    ///
-    /// # Errors
-    ///
-    /// A fact the server's encoder cannot write — impossible for an envelope the contract built, so a defect.
-    pub fn take(&mut self, k: usize) -> Result<(Vec<WireFact>, Option<EventId>), String> {
+    pub fn take(&mut self, k: usize) -> (Vec<WireFact>, Option<EventId>) {
         let facts = self
             .seats
             .get_mut(&k)
             .map(|heard| std::mem::take(&mut heard.facts))
             .unwrap_or_default();
-        let wire = facts
-            .iter()
-            .map(|fact| {
-                wire_fact(fact).map(|(event, _)| event).map_err(|error| {
-                    format!(
-                        "[mineworld] fact {} cannot be written: {error}",
-                        fact.id().raw()
-                    )
-                })
-            })
-            .collect::<Result<_, _>>()?;
-        Ok((wire, self.through))
+        (facts, self.through)
     }
 }

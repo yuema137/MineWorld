@@ -235,6 +235,7 @@ impl Town {
             ids,
             facts,
             providers,
+            ..
         } = assembled;
         world.genesis(GENESIS, facts).expect("the world begins");
         Self {
@@ -253,6 +254,7 @@ impl Town {
             ids,
             facts,
             providers,
+            ..
         } = WorldPack::read(path)
             .and_then(|pack| pack.assemble())
             .unwrap_or_else(|error| panic!("{} assembles: {error}", path.display()));

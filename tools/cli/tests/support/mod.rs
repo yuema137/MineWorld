@@ -580,6 +580,7 @@ impl Client {
                     token: echoed,
                     action_id,
                     result,
+                    ..
                 } => {
                     assert_eq!(echoed.as_str(), token, "an answer carries its own token");
                     return (action_id, result);

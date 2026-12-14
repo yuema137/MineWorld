@@ -1040,6 +1040,7 @@ dependencies = [
  "mineworld-rule-controller",
  "mineworld-schedule",
  "mineworld-scheduled",
+ "mineworld-sdk",
  "mineworld-server",
  "mineworld-sleep",
  "mineworld-test-support",
