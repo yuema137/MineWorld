@@ -58,3 +58,17 @@ Continuation aid only. The authority is `pr-research-parity.md` (§4, §13); thi
   `godot2d/mod.rs`); Godot client tests; protocol evidence (`clients/protocol/run.sh`) and M-a6; goldens (§4.10);
   trial-a free checks 1–9, 11.
 - Status at this note: #852 and #851 both OPEN; RP-a head `0d2be8bde` not yet rebased.
+
+## Resume session (2026-12-13 → 14)
+
+- Items 1–4 and 6 done; #852 (RP-b1) and #850 (LDL) merged into the branch (`74a1ff9ad`); goldens re-recorded once,
+  naming both reasons (`848fee662`); protocol evidence regenerated (`1acd64d99`). Details and evidence: the design's
+  §4.11 a4/a5/a6 and §4.12.
+- LT-a (#851) still open: `movement` stays VERSION 4 here; whichever lands second takes 5.
+- **Two failures reproduced identically on `origin/main @ ed429d7a5` (base worktree, no RP-a), so not RP-a's:**
+  `tools/cli/tests/interaction_runs.rs` `a_longer_gap_and_a_shorter_lifetime_change_the_world_as_configured` (with
+  reply consults one second after an invitation, a 60 s lifetime no longer lapses any invitation) and
+  `cognition/lm-controller/tests/test_lockstep_run.py::test_record_then_replay_…` (iv) (nobody speaks to Alice in the
+  two days, so the scripted model never acts). Brought to the coordinator; RP-b1's / LDL's scope.
+- Base worktree `/Users/yuema137/mineworld-worktrees/impl-rp-a-base` now sits on detached `ed429d7a5` (main) with a
+  debug build; remove after RP-a.

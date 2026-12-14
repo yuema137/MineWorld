@@ -709,8 +709,19 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   5 s lattice (scale 1) almost never fires in the test's minute. The walker's part is now punctual and begins a minute
   after genesis, so the commute rung (condition class, no draw) asks the same `walk-to` at genesis in every host.
   INV-RP-1 is about the same requests; it holds: run, 1× and 12× give the identical walk (PASS).
-- **Still open:** protocol evidence regeneration (`clients/protocol/run.sh evidence` and the S34-f sit recordings, which
-  `ac13_semantic_parity.rs` replays), trial-a "Example at" blocks and free checks 1–9, 11 (after merge, §8).
+- **Protocol evidence** regenerated (`1acd64d99`): `run.sh evidence` and the S34-f sit pair; every walk is one
+  `walk-to`. `ac13_semantic_parity` 3/3 (both flavours walked 6 959 mm, answered identically).
+- **Trial-a free checks 1–9 on the merged branch (pre-merge run; §8 re-runs them on the merge commit):** all PASS on
+  their relations. C1 valid, 11 seats `rule; memory: default`; C2 `(11 rule)`, 3 day lines, sold 47, items-consumed 30,
+  portion-used 87, wage-due 7, money-transferred 54 = 47 + 7, fell-asleep 20:30–23:45, every seat moves (73–78),
+  no `NEVER`, faults 0; C3 SAME, replay byte for byte (11 785 facts = history); C4 different, faults 0; C5 digests
+  differ, spread 06:02–08:45 vs all 06:00 (the 05:00 wake is an asked one in both); C6 `(1 motivated, 10 rule)` and
+  `(11 motivated)` with sold 113, items-consumed 107, wage-due 7, faults 0; C7 AC-9 line present, 120 recalled
+  utterances; C8 resumed, both history lines 19 462 / `4f7bcf85…`, replay byte for byte; C9 the `lm → rule` clause.
+  Check 11 (qwen) is not run here: NOT RUN — the session has no pinned local model running.
+- **Pre-existing on main (reproduced at `origin/main @ ed429d7a5` without RP-a; not RP-a's):** `interaction_runs`
+  (invitation lifetime 60 s no longer lapses an invitation under reply consults) and `test_lockstep_run` record (iv)
+  (nobody speaks to Alice in two days). Brought to the coordinator.
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).
