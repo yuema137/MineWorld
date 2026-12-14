@@ -10,15 +10,19 @@
 //!             sleep-until { at } until an instant within the same bounds; offered complete, `at` the
 //!                                next `morning_minute` (07:00 by default), so no client computes it
 //!             wake  { }          get up
-//! emits       fell-asleep        { person, place }: to the place; it carries no alarm
-//!             alarm-set          { person, alarm }: to the sleeper alone
+//! emits       fell-asleep        { person, place, how? }: to the place; it carries no alarm; `how:
+//!                                overcome` when sleep took the person where they were (PS-1)
+//!             alarm-set          { person, alarm, how? }: to the sleeper alone
 //!             woke               { person, slept, reason }: to the place the sleeper is in
-//! owns        Asleep             { since, alarm, process } on a sleeping person
+//! owns        Asleep             { since, alarm, process, how? } on a sleeping person
 //!             SleepTerms         declared, never stored: the `sleep-terms` record, computed
 //! process     sleep              one per sleeper, ending at the alarm
 //! hears       arrived            presence's: a sleeper who walks wakes (`acted`)
 //!             spoke              conversation's: the listener wakes (`addressed`), the speaker too
 //!                                (`acted`) — decoded through its published type, no dependency
+//!             overcome-by-sleep  needs': the person falls asleep where they are, whatever the place
+//!                                rules, until the time their tiredness recovers (`mineworld-needs-facts`)
+//! refuses     wake               `Unavailable` while overcome-asleep, until the alarm (PS-1 Q-PS-5)
 //! advance     AdvanceStop "sleep": a host's single-player night stops when this sleep ends (ARC-374)
 //! section     configure/sleep.yaml (ARC-63)
 //! depends on  presence
@@ -45,7 +49,7 @@ pub mod system;
 
 pub use action::{Sleep, SleepUntil, Wake};
 pub use component::{Asleep, SleepTerms};
-pub use event::{AlarmSet, FellAsleep, Woke, WokeReason};
+pub use event::{AlarmSet, FellAsleep, How, Woke, WokeReason};
 pub use interactions::{SleepParameters, SleepPartial};
 pub use place::SLEEPING_TAG;
 pub use process::{SleepProcess, SleepState};

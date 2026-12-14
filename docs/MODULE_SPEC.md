@@ -2490,6 +2490,13 @@ is byte-identical to one written before they existed.
   Process; it is not in the Interaction List (no `consequences` entry may name it) and is never biographical.
   Of the first two, neither is
   biographical by default; a `consequences` entry may switch `biography` on.
+- **Overcome by sleep** (*added 2026-12-13*, PS-1 D-PS1-5). `sleep` reacts to `needs`' `overcome-by-sleep`
+  (decoded through `mineworld-needs-facts`): a living, located person who is awake falls asleep where they are —
+  no place rule is consulted — with `fell-asleep { person, place, how: overcome }` and `alarm-set { person, alarm,
+  how: overcome }`, the alarm `rested_at` held within the bounds in force there. `how` is written only for an
+  overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep, `wake` is refused
+  `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to and the
+  sleeper's own acts still wake them. `SleepSystem` is version 3.
 
 ```yaml
 # configure/sleep.yaml — a world where people also nap on park benches, and nobody is woken by talk
@@ -2630,6 +2637,65 @@ refused.
   is schema 2 plus that field; readers accept 1, 2 and 3. `NeedsSystem` is version 3; the configured fact and
   `needs-interactions` are schema 3; `Needs` is schema 3 with its stored shape unchanged, because a disclosed
   record is labelled with its component's schema. Saves from earlier builds are refused as above.
+
+- **Sleep pressure as the three-process model, and overcome by sleep** (*added 2026-12-13*, PS-1;
+  `.structured-coding/plans/research-use/pr-ps1-sleep-pressure.md`; DEP-170). More parameters, all base only
+  except `circadian_peak_minute`:
+
+  | Field | Bound | Default | Meaning and source |
+  | --- | --- | --- | --- |
+  | `tiredness_model` | `linear` \| `three-process` | `linear` | `linear` is the rise and recovery above, unchanged. `three-process` makes tiredness Process S of the Three-Process Model of Alertness (Åkerstedt & Folkard 1995, 1997; parameters Åkerstedt, Folkard & Portin 2004, as stated in Ingre et al. 2014 eqs. 1.1–1.9) and adds felt sleepiness |
+  | `three_process` | `0 < la < bl < ha ≤ 100 000`, positive rates, negative KSS slope | the published set (la 2 400, ha 14 300, d −35 300 µ/h, g −381 356 µ/h, bl 12 200, Cm 0, Ca 2 500, Um −500, Ua 500, Wc −5 720, Wd −1 510 000 µ/h, KSS 10 600 / −600) | the model's constants in integer thousandths and millionths per hour |
+  | `circadian_peak_minute` | 0 … 1439; scoped by `actor` | 1008 (16:48) | the circadian peak `p` per person (chronotype) |
+  | `sleepiness_thresholds` | four tenths in 11 … 90, strictly increasing | `[55, 65, 75, 85]` | where the sleepiness words change: the KSS's own .5 rounding |
+  | `overcome_from_kss_tenths` | none, or 50 … 150 | none | the raw KSS at which a person falls asleep where they are: 95 is the extended KSS's level 10, "cannot keep awake" |
+  | `overcome_wake_tiredness` | 0 … 1 000 | 150 | the tiredness an overcome sleep recovers to: its alarm |
+  | `overcome_refractory_minutes` | 1 … 1 440 | 15 | after an overcome sleep ended early, how long before the person can be overcome again |
+
+  Refused at load (`ConfigurationContradictory`): in `linear`, `overcome_from_kss_tenths` anywhere
+  (`needs-overcome-needs-three-process`) and every other parameter of this table anywhere
+  (`needs-tiredness-parameter-conflict`); in `three-process`, `tiredness_per_hour` or `rest_per_hour` anywhere
+  (`needs-tiredness-parameter-conflict`). A set `overcome_from_kss_tenths` requires `sleep`.
+
+  **Arithmetic** (`systems/needs/src/three_process.rs`, integer only, float arithmetic denied by lint). Tiredness
+  is `T = 1 000·(ha − S)/(ha − la)`: awake `T(t) = 1 000 − (1 000 − T₀)·e^{d·t}` (never 1 000, so no clamp is reached);
+  asleep linear at `g·(bl − ha)` (≈ 67.3 an hour) while above `T_bl = 1 000·(ha − bl)/(ha − la)` (≈ 176), then
+  `T_bl·e^{g·(t − t_bl)}`; a sleep that starts below `T_bl` is exponential from its start. Alertness `S + C + U + W`
+  with `C = Cm + Ca·cos(2π(τ − p)/24 h)`, `U = Um + Ua·cos(2π(τ − p − 3 h)/12 h)`, `W = Wc·e^{Wd·t_awake}`, `τ` the
+  instant modulo 86 400; raw `kss_tenths = ⌊10·(KSS_a + KSS_b·alertness) + ½⌋`, unclamped. `e^{−x}` is `2^{−x/ln 2}`
+  from a committed table at 1/64 halvings, cosine a committed 96-point table, both linearly interpolated; folds
+  happen only at genesis, `fell-asleep` and `woke`. The time since waking is the instant the awake tiredness
+  was stored at. FIPS 0.2.1 was used offline to produce the reference curves the tests compare against
+  (`systems/needs/tests/fixtures/tpm-fips/SOURCE.md`); none of its code is in MineWorld.
+
+  **The record** under `three-process` (additive to schema 3; a `linear` record is unchanged): `tiredness_model:
+  "three-process"`; `words { hunger, sleepiness }` with no `tiredness` word; while awake `sleepiness { kss_tenths,
+  word }`, `kss_tenths` clamped to the standard 10 … 90 and `word` one of `alert`, `drowsy`, `sleepy`,
+  `struggling-to-stay-awake`, `fighting-sleep` (MineWorld's own words for the KSS anchors' meaning; the
+  instrument's text is not reproduced); asleep, neither; `rates` without the tiredness rates. The numeric
+  `tiredness` stays. The felt KSS includes sleep inertia, from the person's last waking — at genesis, the latest
+  time their routine (`schedule`) left their home (`home`) at or before genesis, else genesis.
+
+  **Felt states** (both models; ARC-395, ARC-129 as amended). Every record also carries `felt: [{ state, word, band,
+  bands, texts: { <locale>: { state, word } } }]` — hunger, then sleepiness (three-process, awake) or tiredness
+  (linear) — mirroring `words`, with the server's words in English (the pack's declaration) and each locale of its
+  label packs (`systems/needs/labels/<locale>.yaml`; zh_Hans). The convention is generic: any pack that owns a fast
+  state lists it the same way in its holder-only record, and every reader (LM seat, 2D, 3D, MCP agent) reads every
+  own record's `felt` and selects a locale by the one locale rule, translating nothing. The client catalogs hold no
+  need words.
+
+  **Overcome by sleep.** With `overcome_from_kss_tenths` set, `needs` keeps one `overcome-watch` Process per person
+  (and an `overcome-watched` component naming it), expected to end at the first minute the KSS from `S + C + U` —
+  sleep inertia left out, so grogginess never overcomes anybody (ruling on F-PS1-4) — of the person kept awake would
+  reach the limit (5-minute steps over 72 h, refined to the minute). `fell-asleep` parks it;
+  `woke` re-arms it, from the end of the refractory when the sleep was overcome and ended before its alarm. When
+  it falls due and the person is a living Person, awake and at the limit, `needs` states `overcome-by-sleep {
+  person, kss_tenths, awake_since, rested_at }` to the person alone (type in `mineworld-needs-facts`), with
+  `rested_at` the first minute their tiredness would recover to `overcome_wake_tiredness` asleep. Reschedules
+  state nothing. A world without the limit starts no Process and stores nothing new.
+
+  **Saves.** `NeedsSystem` is version 4; the configured fact and `needs-interactions` are schema 4. Saves from
+  earlier builds are refused as above.
 
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises
