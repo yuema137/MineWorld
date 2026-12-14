@@ -979,8 +979,10 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
 | b1 `3e4f2fa40` | [x] ARC-392 and its notes on ARC-27, ARC-341 and Q-MA3b-1; `PerHour`, `chance_ppm`, `longest_gap`, `check_period`, `Draw::ppm`; `Consult { elapsed, period }`; `busiest_draw` and `addressed` on the model traits; `reply_instant` and `reply_lookback` | [x] six cognition crates' tests pass, with 9 new rate tests; clippy `-D warnings` on those and on `mineworld-cli --all-targets`; fmt | [x] every host passes the pace to both fields, so no behaviour changes; the bound is refused by model name; integer arithmetic only |
 | b2 | [x] rule's initiatives become `PerHour` (draws 0, 9, 13, 14, 16); answer window and price slots use `elapsed`; condition rungs use `period`; class table in `paced.rs` | [x] rule-controller tests (111 pass, 3 new: busiest covers every band, greeting rate at 60/900 ± 3 SE (M-b1), answer chance unchanged by Δt (M-b5)); 900 s fixed point on the goldens, unchanged byte for byte: `cargo test -p mineworld-cli --test decisions --test posture_life --test lakeside_bodies --test sleep_until` PASS (20 tests, among them the social café 30-day summary, Lakeside doorways-only 30 days and the pre-N2 two-day comparison); clippy and fmt clean | [x] conversions are only on initiative draws; reactive draws 1 and 8 untouched; cumulative bands keep their order, so the passing-through branch picks the same band at 900 s; `BUSIEST_DRAW` covers every shared draw (tested) |
 | b3 | [x] `motivated`'s initiative gate, draw 6, `λ` 1 per 900 s (D-b-12); `Choice::is_discretionary`; `score::gated`; reply window `[t − elapsed, t)` (D-b-6); price slots on `elapsed`; `busiest_draw` = the gate | [x] `cargo test -p mineworld-motivated` 69 PASS (new: gate rate at 60/300 s = `w·λΔt` ± 3 SE); `cargo test -p mineworld-cli --test motivated --test motivated_town --test decision_models` PASS (at 900 s the gate is always open); clippy and fmt clean; `q₉₀₀` measured and recorded (`evidence/research-parity/motivated-q900.txt`) | [x] the literal §5.3 gate broke three tests at 900 s, and the reason is recorded (D-b-12); the implemented gate is exact at 900 s and rate-invariant elsewhere; flagged to the red team |
-| b4 | [ ] | [ ] | [ ] |
-| b5 | [ ] | [ ] | [ ] |
+| b2-A `841760c39` | [x] the joint initiative roll (`initiative.rs`, draw 7), operator ruling (A) | [x] rule-controller 113 PASS; A-2 distribution at 900 s, seeds 1–5, base against A, 11 kinds within 3 SE: PASS 11 / 11 (`evidence/research-parity/distribution-20261213.txt`) | [x] red team A-1 (would-act ranges, a new draw index), A-3 (bound 900 s) |
+| b3 follow-up `10806f485` | [x] D-b-12-1: `motivated`'s routine choices behind the gate (closed = stay) | [x] motivated 69 PASS; invariance re-measured below (sold 112 / 114 / 122, items-consumed 102 / 105 / 112: PASS) | [x] at 900 s the model is exactly as before |
+| b4 `a3012f456` | [x] reply consults in `run` (`run/replies.rs`, position resume) and the server (`heard`, `HostedSlot` replies, consult re-read), `PacedSeat`, the cadence bound in `run` and `serve` | [x] server lib 97 PASS, cli bin 20 PASS; `reply_consults` PASS (4 cuts incl. a shared instant); `hosted_replies` PASS (60×: 22 quoted replies, 300×: 12, all one second after the line); `scheduled` PASS; final batch in b5 | [x] the server learns no conversation vocabulary (`addressed` is the model's); a consult that cannot be made is passed |
+| b5 | [x] invariance evidence, A-2 distribution, re-recorded goldens with reasons | [x] see below | [x] |
 
 **STOP (§13, "the invariance relation failing with reply consults on"), 2026-12-13, reported to the coordinator.**
 
@@ -1029,6 +1031,52 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
 
   All motivated, the same runs: `sold` 29 / 30 / 31, `items-consumed` 33 / ? / 27, `conversation-started` 7 / 11 /
   14. Small counts; the five-seed evidence is in b5.
+
+**Operator rulings of 2026-12-13 (second set), relayed by the coordinator after the network outage.**
+
+1. The residual masking bias is accepted and reported, and §7.2's tolerance for `rule` is 25 %.
+2. Initiative must emerge from people's motivation (traits and needs), not from tuned dice. A new design (traits and a
+   motivation pack) will replace the chance bands of `rule` and `motivated`. From now on the dice `rule` controller is
+   a declared random baseline: ruling A stays as implemented, and no further effort goes into `rule` fidelity.
+3. Finish D-b-12-1, re-measure, re-record the goldens, and push the draft PR.
+
+**§7.2 invariance evidence (b5).**
+- Run: Market Town, seeds 1–5 for rule and 1–3 for motivated, 3 days, at pace 60, 300 and 900, with reply consults
+  on, on the b4 binary.
+- Files: `evidence/research-parity/invariance.sh`, `invariance-lines-20261213.txt`, and `invariance-20261213.txt`
+  (produced by `invariance_summary.py`).
+- **rule: PASS on every kind at 60 and 300** at the ruled 25 %. The residual bias stands as reported:
+  conversations 173.6 / 167.4 / 156.0, walks 963 / 929 / 864, lines 716 / 683 / 596. That is 11–20 % more at
+  60 s than at 900 s, because a consult taken by a condition rung loses that consult's exposure (§5.1).
+- **motivated: 3 relations FAIL at §7.2's 10 %; reported as a finding, not tuned (ruling 2).**
+  - walks at 60 s: 369 against 415;
+  - conversations at 300 s: 39.3 against 31.7;
+  - lines at 300 s: 79 against 59.
+
+  The counts are small (3 seeds, SE 2–7). Purchases and meals PASS after D-b-12-1.
+- The CI version is `tools/cli/tests/cadence_invariance.rs`: rule at 25 %; motivated purchases within 15 % and meals
+  within 25 %.
+
+**A-2 distributional check (b5).**
+- Run: Market Town, rule only, seeds 1–5, 3 days, pace 900, without reply consults. The base is `b03643418`'s
+  independent draws; A is the joint roll.
+- Files: `evidence/research-parity/distribution.sh`, `distribution-lines-20261213.txt` and
+  `distribution-20261213.txt`.
+- **11 of 11 kinds within 3 SE.** For example: conversations 243.0 against 242.2, walks 785 against 797, invitations
+  85.0 against 77.8, purchases 45.6 against 46.8.
+
+**Goldens re-recorded (b5), each with its reason:**
+- `fixtures/decisions/social-cafe-seed-7-30-days.txt`:
+  - consults 85 343 → 102 943 (the reply consults);
+  - conversations 5 597 → 3 503, lines 8 541 → 13 581 (fewer, longer conversations);
+  - walks 11 337 → 13 489.
+- `fixtures/lakeside/doorways-only-30d-seed7.txt`, with a `# reason` line.
+- `fixtures/posture_life/*.txt`, written by the test's own writer; `SOURCE.md` note.
+- `fixtures/pre-n2-market-town/run-seed-7-days-2.txt`: `SOURCE.md` gets a note and the new sha256.
+
+**§7.3 ATUS shares: not run (INCONCLUSIVE).** RP-b1 only reports them and sets no pass condition. Ruling 2 replaces the
+chance bands they would describe. The experiments lane's `daylife.py` was not available in this lane, and neither was
+the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
 
 **Bounded discoveries (each resolved within the frozen principles).**
 
@@ -1100,6 +1148,12 @@ and `cognition/decision/src/model.rs` (`Consult`). Whichever PR merges second re
   With initiative a rate, one seat may by chance start nothing in that time. The test now runs at 24× (48 world
   minutes) and asserts that more than half of the driven seats act. The tick-budget assertion, the test's purpose,
   is unchanged.
+- **D-b-15 `run_restart.rs`'s straddling-line test** looked for a day boundary with a line said before it and
+  answered after it. With replies one second after the line, only a line said in a day's last second straddles one,
+  and 30 days may hold none. The test now stops at day 10 when none is found and still asserts answer-once over the
+  whole history. The straddling case itself (a resume between a line and its reply) is cut on purpose by
+  `reply_consults.rs`, at the line, just before the reply, just after it, and between two acts at one shared
+  instant.
 - **D-b-11 rule's tests that assert a per-consult share at `PACE = 600`** (the street-crossing share) now consult
   with `since(900)`, the cadence the band was set at. No assertion is loosened.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
