@@ -1,0 +1,51 @@
+//! T-10 (`pr-mt1-traits-social.md` I-MT1-1): the pair world without `motivation` runs the same script and
+//! has no `motives` record; its facts are those of the world with motivation minus motivation's configured
+//! fact, byte for byte — motivation adds nothing to anyone else's history.
+
+mod support;
+
+use support::{Cafe, HOUR, Scratch, Setup, t};
+
+/// The script: alone, then a conversation 13:00 … 13:40, then silence; the log as (instant, type, bytes).
+type Log = Vec<(i64, String, Vec<u8>)>;
+
+fn run(setup: Setup, name: &str) -> (Cafe, Log, Scratch) {
+    let scratch = Scratch::new(format!("motivation-t10-{name}"));
+    let mut cafe = Cafe::begin(&scratch, setup);
+    let mut at = 6 * HOUR;
+    while at <= 6 * HOUR + 2_400 {
+        cafe.talk("ed", "ivy", t(at));
+        at += 240;
+    }
+    cafe.advance(t(9 * HOUR));
+    let log = cafe
+        .log
+        .iter()
+        .filter(|event| event.event_type().as_str() != "motivation-interactions-configured")
+        .map(|event| {
+            (
+                event.at().seconds(),
+                event.event_type().as_str().to_owned(),
+                event.payload().payload().to_vec(),
+            )
+        })
+        .collect();
+    (cafe, log, scratch)
+}
+
+#[test]
+fn without_motivation_the_world_is_what_it_was() {
+    let (with, with_log, _a) = run(Setup::pair(), "with");
+    let (without, without_log, _b) = run(
+        Setup {
+            section: None,
+            ..Setup::pair()
+        },
+        "without",
+    );
+    assert_eq!(with_log, without_log);
+    assert!(with.motives("ivy", "ivy").is_some());
+    for person in ["ivy", "ed", "bo"] {
+        assert_eq!(without.motives(person, person), None, "{person}");
+    }
+}
