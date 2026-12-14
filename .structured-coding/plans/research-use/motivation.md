@@ -1,8 +1,12 @@
 # Motivation: initiative and frequency emerge from a Person's needs and traits (step plan)
 
-**Lifecycle:** `DRAFT` r1 (2026-12-13). This is a step plan for review. It authorizes no code. Its first PR is
-[`pr-mt1-traits-social.md`](pr-mt1-traits-social.md) (DRAFT, not frozen). Each stage needs its own PR design and
-its own `DESIGN FROZEN` approval.
+**Lifecycle:** `AGREED DIRECTION (operator 2026-12-13)`, r2. The operator answered Q-MT-1 … Q-MT-13 as recommended
+("全部照建议，审过即定稿", relayed by the coordinator; §10). The red team passed r1 (head `e24e54115`) with nits
+(`/Users/yuema137/mineworld-worktrees/_reviews/849-20261213.md`, PASS-WITH-NITS). C1–C5, N1–N7 and the mutants M-A …
+M-D are folded in (r2; §11). The operator's ruling on when a Person thinks is written in (§4.5, and
+`ENGINEERING_RULES.md` §23 E-4 amended in the same PR). Its first PR is
+[`pr-mt1-traits-social.md`](pr-mt1-traits-social.md), **`DESIGN FROZEN` 2026-12-13**. Each later stage needs its
+own PR design and its own `DESIGN FROZEN` approval.
 **Audit base:** `origin/main @ 8167836a2` (2026-12-13). Worktree `/Users/yuema137/mineworld-worktrees/design-motivation`,
 branch `docs/pr-design-motivation-traits`. In-flight branches read at their heads: `impl/rp-b1-cadence @ a3012f456`
 (RP-b1 b1–b4), `impl/ps1-sleep-pressure @ ceb2c24af` (PS-1 C1), `impl/ldl-daily-life @ a98006e09` (LDL r4).
@@ -99,6 +103,8 @@ from another pack's profile without copying it (§5.2, Q-MT-4).
 | `pr-research-parity.md` §5.4 RP-b2 (not frozen) | social λ calibrated to ATUS 0.58 h via Little's law | **Withdrawn** (Q-MT-7). ATUS socialising becomes a held-out evaluation target for motive-driven people (E-6), never a calibration target for `rule`'s dice | RP owner, on the ruling |
 | `pr-research-parity.md` §5.3 RP-b1 (frozen, in flight) | motivated's λ_init gate | Kept for the legacy choice rule only. Under the motive choice rule there is no gate (§4.3) | MT-3 |
 | `audit-emergence.md` V-1, Q-EM-7 | ATUS curves an optional "habit prior", off in research arms after a circadian body pack exists | PS-1's `three-process` is that body pack for sleep. MT-3 turns the curves off by default under the motive choice rule | MT-3 |
+| `ENGINEERING_RULES.md` §23 E-4; `audit-emergence.md` §7.1, Q-EM-1 | one uniform rhythm (60 world min) plus perceived change | **Amended in this PR** (operator, 2026-12-13): three occasions (perceived change; own felt state crosses a band; own activity ends or own Commitment comes due); the rhythm is a declared interim, off by default from MT-2 (§4.5). §7.1 of the audit carries an amendment note | this PR (E-4); MT-2 (the default) |
+| `pr-lm-daily-life.md` LDL r4 (in flight) | `cadence` 60 min, `reached`, `arrived`, `spoken_to`, `feeling` | LDL r4 ships as frozen; its `cadence` becomes the interim rhythm and MT-2 sets its default off once occasions 2 and 3 reach LM seats through the host channel | MT-2, with the LDL owner |
 
 ## 2. Literature and open implementations (what each teaches; reuse comparison)
 
@@ -224,8 +230,8 @@ One signed level `b ∈ [−1 000, +1 000]` per Person (Altman 1975; Hall 2018):
 
 | Situation (from facts) | Target `b*` | Half-life | Default (midpoint person, `ei = 0`) | Source |
 | --- | --- | --- | --- | --- |
-| alone (no contact episode open) | +1 000 (wanting company) | `h_alone(ei)` | 6.3 h: from 0, `b` reaches the `lonely` band (+600) after ≈ 8.3 h alone | Tomova et al. 2020 (craving after 10 h comparable to hunger after 10 h fasting); the hunger analogy places "lonely" at a day's waking stretch without contact |
-| in contact (a contact episode open) | −1 000 (had enough) | `h_contact(ei)` | 1.5 h: from +600, `b` reaches the `had-enough` band (−600) after ≈ 3.0 h of contact | Leikas & Ilmarinen 2017 (fatigue ≈ 3 h after extraverted behaviour) |
+| alone (no contact episode open) | +1 000 (wanting company) | `h_alone(ei)` | 6.3 h: from 0, `b` reaches the `lonely` band (+600) after ≈ 8.3 h alone | **authored, informed by** Tomova et al. 2020 (craving after 10 h of isolation comparable to hunger after 10 h fasting); the paper gives no half-life (red team N7) |
+| in contact (a contact episode open) | −1 000 (had enough) | `h_contact(ei)` | 1.5 h: from +600, `b` reaches the `had-enough` band (−600) after ≈ 3.0 h of contact | **authored, informed by** Leikas & Ilmarinen 2017 (fatigue ≈ 3 h after extraverted behaviour); the paper gives no half-life (N7) |
 
 **Trait modulation (declared binding, §5.3).** `h_alone = h₀_alone · 2^(−k_alone · ei)` and
 `h_contact = h₀_contact · 2^(+k_contact · ei)`, `ei ∈ [−1, +1]`. A strong extravert gets lonely faster and tires of
@@ -267,31 +273,42 @@ so no Controller needs an hour curve (V-1, V-6, §7.3 of the audit).
 `motivation` discloses one holder-only record, `motives` (MT-1, D-MT1-5): for each motive its intensity, band, word
 and the server-rendered `felt` entry (PS-1's convention). `rule`, `drive`, `motivated`, LM seats, MCP agents and the
 HUD read the same record. The LM prompt renders the `felt` words through PS-1's generic reader with no cognition edit.
-Intensities are in the record for every Controller kind. The LM's rendering shows words, as for hunger.
+Intensities are in the record for every Controller kind. The LM's rendering shows words, as for hunger (Q-MT-11).
+
+**Not in any Observation (red team C1):** the instant at which a band will next change. That is a prediction the
+Person cannot perceive (E-9). The owner computes it, and it reaches only the host, on the host-only scheduling
+channel of §4.5.
 
 ### 4.2 The choice rule (decision-list data, `models: { drive: …, motivated: … }`)
 
 ```yaml
 choice:
   rule: drive                 # drive | utility | legacy
-  act_from_band: 3            # a motive drives an act only from this band up (0-based; bands are the owner's)
+  act_from: { company: 1, solitude: 1, food: 2, sleep: 1, commitment: 1, novelty: 1 }   # per motive, 0-based band (N5)
   precedence: [sleep, food, commitment, solitude, company, novelty]   # ties within a band (prepotency, data)
   keep_margin_bands: 1        # PSI selection threshold: an engaged act continues unless another motive is this many bands higher
   serves:                     # the Sims-style advertisement: which offered acts serve which motive
     company:  [talk, greet, approach, invite, join, door: { tags: [cafe, outdoor] }]
-    solitude: [end-conversation, leave, door: { tags: [residential] }]
+    solitude: [end-conversation, leave, door: { home: own }]       # N6: the Person's own home, from home's disclosure
     food:     [eat, buy: { nourishes: true }, door: { tags: [cafe, shop] }]
-    sleep:    [sleep, door: { tags: [residential] }]
+    sleep:    [sleep, door: { home: own }]
     commitment: [commute, agenda]
 ```
 
+- `act_from` is per motive because motives have different numbers of bands (`company` and `solitude` 3, `food` and
+  `sleep` 4). An entry beyond a motive's bands is refused at load (`ActFromOutOfRange`).
+- `door: { home: own }` selects the door to the Person's own home, as `home` discloses it to them (LT-s); a Person with
+  no disclosed home has no such door.
 - **`drive`** (the needs-comparing rule Controller; new model id, Q-MT-5): pick the motive with the highest band at or
-  above `act_from_band`, ties by `precedence`; do the first offered act that `serves` it, ties by a time-free seeded
+  above its `act_from`, ties by `precedence`; do the first offered act that `serves` it, ties by a time-free seeded
   hash of `(seed, person, offer id)`. If an engaged act (an own Process or open conversation that `serves` a motive)
   is under way, keep it unless the top motive's band exceeds the engaged one's by `keep_margin_bands`. **No dice.**
-- **`utility`** (`motivated` under motives, MT-3): each option's considerations are `curve(urge)` for the motives it
-  `serves`, multiplied by its existing perceived-input curves (familiarity, regard, weather); ATUS curves are off;
-  selection is the highest score, ties as above. **No initiative gate and no per-consult draw** (F-MT-2).
+- **`utility`** (`motivated` under motives, MT-3): each option's considerations are `curve(band index)` for the
+  motives it `serves` (red team C3: **bands, never intensities**, so the decision view holds no continuous
+  quantity), multiplied by its existing perceived-input curves over discrete inputs (familiarity and regard as
+  disclosed levels, weather); ATUS curves are off; selection is the highest score, ties as above. **No initiative gate
+  and no per-consult draw** (F-MT-2). A `utility` that read intensities would be invariant only in expectation, and is
+  not offered.
 - **`legacy`**: today's `motivated` (ATUS curves, λ_init gate) and today's `rule`: the declared baselines.
 
 ### 4.3 Cadence invariance by construction
@@ -299,53 +316,93 @@ choice:
 **Construction.**
 
 1. Every motive's band is a function of facts and time that changes only at instants the owner can compute:
-   at a fact that concerns the Person, or at the next band crossing of a closed-form level. `motivation` discloses
-   `next_change_at`, the earliest instant after `now` at which any band changes if no further fact occurs. A derived
-   input that is not monotone between facts (KSS has circadian terms) is evaluated on a declared grid of world
-   instants (default every 60 s from the epoch), so its band, too, changes only at instants that can be found
-   exactly (MT-1 D-MT1-6).
+   at a fact that concerns the Person, or at the next band crossing of a closed-form level. `motivation` publishes a
+   pure function `next_band_change(view, person, at)`: the earliest instant after `at` at which any of the Person's
+   bands changes if no further fact occurs. A derived input that is not monotone between facts (KSS has circadian
+   terms) is evaluated on a declared grid of world instants (default every 60 s from the epoch), so its band, too,
+   changes only at instants that can be found exactly (MT-1 D-MT1-6). The instant goes only to the host (§4.5).
 2. A `drive` or `utility` decision is a function `D'(V(o))` of a **decision view** `V`: motive bands, the engaged
    act, the offered acts and their availability, the Person's place and the people present, and unanswered lines
    addressed to the Person. `V` contains no clock and no continuous quantity, and no draw keyed on the instant.
    A fact at instant `h` enters `V` from `h + 1` (one world second of perception latency, the latency RP-b1 already
    gives a reply), so a lattice consult that falls on `h` itself still sees the view before the fact.
-3. Hosts consult a seat (a) on its lattice, (b) one world second after every fact the Person perceives (RP-b1's reply
-   consult, generalised from addressed facts to perceived facts), and (c) at `next_change_at`. Consults of one seat at
-   one instant merge into one; seats at one instant are ordered by roster (RP-b1 §5.2).
+3. Hosts consult a seat (a) on its lattice, when the interim lattice is on, (b) one world second after every fact
+   the Person perceives (RP-b1's reply consult, generalised from addressed facts to perceived facts), and (c) at
+   every instant the host-only scheduling channel names for the Person (§4.5: band changes, Process ends,
+   Commitments due, availability changes). Consults of one seat at one instant merge into one; seats at one instant
+   are ordered by roster (RP-b1 §5.2).
 4. Every request the world accepts appends at least one fact (an accepted ActionIntent is recorded, INV-11).
 5. Every change of what is offered to the Person is caused by a fact the Person perceives, or happens at an instant
-   its owner discloses (for example `schedule`'s `agenda-changed` is a fact; a shift that becomes startable at its
-   time must disclose that time). MT-2 audits every installed owner for availability that changes by time alone
-   without either, and lists each as a bounded fix or as an explicit exception to the claim.
+   its owner publishes on the scheduling channel. This includes:
+   - **reach under continuous movement** (red team C4). A walker's position is evaluated lazily, so another person
+     walking into or out of `talk` range changes what is offered with no fact at the crossing. **`movement`
+     publishes `next_reach_change(view, person, at)`**: the earliest instant at which any person present crosses
+     one of the declared interaction radii relative to the Person. Walks are piecewise linear in world time after
+     RP-a, so it is a closed-form root per pair, rounded up to the world second, and computable exactly in integers.
+     MT-2 implements it;
+   - shift start and end (`employment`), opening hours, and invitation expiry (`group-activity`): MT-2 audits every
+     installed owner and makes each publish its instants;
+   - if an owner cannot publish them, MT-2 lists it as an **explicit exception** to the claim, with the worlds it
+     affects, and returns to the operator before freezing. The claim is not stated for a world that installs an
+     unlisted exception.
 
-**Claim.** For any two lattice periods P₁ and P₂ (60, 300 and 900 s are tested), a world with only `drive` or
-`utility` seats produces the same fact log.
+**Claim (scope: facts, red team N1).** For any two lattice periods P₁ and P₂ (60, 300 and 900 s are tested), and with
+the lattice off, a world whose seats are all `drive` or `utility` produces the same **fact log**. The host's request
+journal (refused requests are journalled and reported, #807) is not claimed equal; the tests compare facts only.
 
 **Proof.** Sort the instants of kinds (b) and (c). Between two consecutive such instants, no fact concerning the
-Person enters `V`, no band changes and no offer changes (1, 2, 5), so `V` is constant. (Instants disclosed under 5
-are consulted like (c).) Every lattice consult inside that open interval returns
-`D'(V)`, the same request as the (b) or (c) consult that opened the interval. A request the world accepts yields a
-fact, which is a new (b) instant. A request the world refuses yields no fact; the offered acts carry the same
-availability that dispatch applies (ENGINEERING_RULES §8), so `D'` only picks available acts, and a re-submission
-in the same `V` would be the same request with the same outcome. Hence the lattice adds no request that (b) and (c)
-did not already make, at the same instant. By induction over the sorted instants, the logs are equal. ∎
+Person enters `V`, no band changes and no offer changes (1, 2, 5), so `V` is constant. Every lattice consult inside
+that open interval returns `D'(V)`, the same request as the (b) or (c) consult that opened the interval. A request
+the world accepts yields a fact, which is a new (b) instant. A request the world refuses yields no fact; the offered
+acts carry the same availability that dispatch applies (ENGINEERING_RULES §8), so `D'` only picks available acts, and
+a re-submission in the same `V` would be the same request with the same outcome. Hence the lattice adds no fact that
+(b) and (c) did not already cause, at the same instant. By induction over the sorted instants, the fact logs are
+equal. ∎
 
 **What is exact and what is not.** The fact log is exact. Latency from a band crossing to the act is 0 with (c)
 (compared with up to one lattice period without it). The residual bias that RP-b1 §5.1 records for stateless seats
-(a higher rung takes the consult) does not arise, because there is no per-consult exposure to lose. LM seats are not
-covered by the claim: their consults are the 60-minute rhythm plus perceived change (Q-EM-1), and a band crossing is
-a perceived change (the `feeling` trigger), so an LM Person's opportunities to act on a need are the same at every
-rhythm. The 30/60/120 sweep of Q-EM-1 measures the rest.
+(a higher rung takes the consult) does not arise, because there is no per-consult exposure to lose. **LM seats are
+not covered by the claim.** They are consulted on E-4's three occasions (§4.5), the same occasions as `drive`, but
+their decisions are not functions of a banded view. The interim rhythm's sweep (Q-EM-1: 30/60/120, on only where a run
+declares it) measures what remains.
 
 **Frequency emerges.** For one isolated pair of midpoint people with nothing else to do, the time between
-conversations is `T_alone(+300 → band 3) + T_contact + linger`, a closed form in `h_alone`, `h_contact` and the
-bands; MT-2's acceptance compares the measured intervals with it. Change `ei` and the interval changes; change the
-lattice and it does not.
+conversations is `T_alone(→ company band 1) + T_contact(→ solitude band 1) + T_close`, a closed form in `h_alone`,
+`h_contact`, the bands and `conversation`'s own silence gap (`T_close`). MT-2's acceptance compares the measured
+intervals with it. Change `ei` and the interval changes; change the lattice and it does not.
 
 ### 4.4 LM people
 
 They perceive the same `felt` words (PS-1 reader) and decide for themselves (E-5: described, not instructed). Nothing
-in the prompt says what a word should make them do. A `lonely` crossing is a perceived change under E-4.
+in the prompt says what a word should make them do. A `lonely` crossing is an occasion to think under E-4 item 2.
+
+### 4.5 When a Person thinks (operator ruling 2026-12-13, PR #849; ENGINEERING_RULES §23 E-4 as amended)
+
+"The fixed 60-minute rhythm is too rigid." People think on three occasions, the same for every Controller kind:
+
+| Occasion | Examples | Who computes the instant | How the host learns it |
+| --- | --- | --- | --- |
+| 1 perceived change | a line to me, someone arrives, a notice, a fine or wage, a refusal | the fact itself | the perceived fact stream (RP-b1's reply consult generalised: fact + 1 s) |
+| 2 own felt state crosses a band | `company` `lonely`, `solitude` `had-enough-company`, hunger `hungry`, sleepiness `sleepy`, stress (AF-1), waking | the state's owner: `motivation::next_band_change`, `needs`' felt-word crossings (PS-1), `affect`'s (AF-1) | the **host-only scheduling channel** |
+| 3 own activity ends, own Commitment comes due | a walk, conversation, group activity, sleep or shift ends; my shift's start is reached | the Process's or Commitment's owner (`movement`, `conversation`, `group-activity`, `sleep`, `employment`, `schedule`) | a Process end is a fact (occasion 1's stream); a Commitment's start is published on the scheduling channel |
+
+- **The host-only scheduling channel** (MT-2). An SDK trait that a System Pack implements to publish, for one Person
+  and an instant, the next instant something it owns changes for that Person absent new facts
+  (`next_band_change`, `next_reach_change`, a Commitment's start). The host takes the minimum over installed packs
+  and schedules a consult there. The instant never leaves the server process. In-process seats get a consult at
+  it; external seats (LM, MCP agents, human clients) get a fresh Observation pushed at it, which shows the changed
+  state and nothing else. **No Observation, disclosure record, render, prompt, HUD row or MCP tool carries it.**
+  MT-2 adds a lint over `drive`, `utility`, `rule`, `motivated`, the LM seat and the MCP adapter (red team C1, M-D).
+- **"Coming due" is the Commitment's own instant.** It is never a lead time or a re-ask chosen so that a behaviour
+  happens (that was `upcoming`, L-6, removed). Anticipating a Commitment is a felt state, the commitment motive's band
+  (MT-4, TMT), which is occasion 2.
+- **The 60-minute rhythm is a declared interim.** For LM seats (`cadence_minutes`, LDL r4) and for in-process
+  lattices, a uniform rhythm stays available as a Controller parameter in data, stated in every run report. **It is
+  off by default from MT-2 on.** MT-2 lands the host-only channel and with it occasions 2 and 3 for every Controller
+  kind. Turning the rhythm off before occasions 2 and 3 exist would leave LM people with no occasion to notice a
+  Commitment, so the default flips in the PR that makes them available, and not in MT-1, which changes no Controller
+  (I-MT1-1). A run that turns the rhythm on declares it as a configuration; under `drive` and `utility` it changes no
+  fact (§4.3).
 
 ## 5. Traits: authoring and assignment
 
@@ -381,8 +438,22 @@ a `derived` `band` attribute over the four signs (`traits-mbti.type`, for prompt
      worlds may use it and the reference worlds wait for the pin.
    - **Continuous form.** Each axis is `normal` with mean `μ = σ · Φ⁻¹(share of the + pole)` so that the share of
      positive scores equals the dichotomy share, and `σ = 0.4` (authored: about 1.2 % of draws beyond ±1 before
-     clipping; Bess & Harvey 2002 support unimodality, not a value for σ). The T–F mean is given by sex.
+     clipping; Bess & Harvey 2002 support unimodality, not a value for σ). The T–F mean is given by sex; a world
+     that does not sample `core.natal-sex` gets the pooled F share 59.8 % (μ = +0.099) through the profile's
+     fallback row (red team N3).
+   - **How the sampler draws (red team C5, audited at `authoring/attributes/src/sample/resolve.rs` `numeric_group`).**
+     A `normal` attribute with `stratify: true` (the default) is drawn by **stratified quantiles**: the `u` unfixed
+     members of a stratum, ordered by the per-attribute word, take the quantiles `(2·slot + 1) / 2u`. The share of
+     positive scores in a stratum therefore differs from its target by less than one person, plus the
+     quantile table's interpolation error (`normal_table.rs`, steps of 1/1 000). For 1 000 adults the tolerance is
+     **0.5 pp** pooled and **≤ 1 person per stratum**. With `stratify: false` each member takes an independent
+     draw, and the tolerance would be 3σ ≈ 4.7 pp at n = 1 000. `us-adults-mbti` uses the default. The normal form is
+     the existing `{ mean, p5, p95 }` with `clip_sd` 1 … 3; MT-1 writes `p5`/`p95 = μ ∓ 1.645σ` and `clip_sd: 3`,
+     and clamps to the declared `min`/`max`. No sampler change is made for it.
    - **Not from MatrAIx.** MatrAIx's MBTI prior is uniform (F-MT-4), and its coreset cannot be committed (F-MT-5).
+   - **Trademark (red team N2).** MBTI and Myers-Briggs are trademarks of The Myers-Briggs Company. `traits-mbti`'s
+     README and NOTICE state that the name is used descriptively: MineWorld does not administer, reproduce or
+     score the instrument, and the four scores are a model of its four preference axes.
 4. **A world may also use the Big Five or MatrAIx instead.** Only the trait binding (§5.3) changes.
 5. **Profiles compose (MT-1, Q-MT-4).** `configure/attributes.yaml`'s `profile:` accepts a list. Profiles must cover
    disjoint attributes (`ProfileOverlap` otherwise), so a world samples appearance from `san-diego-county` and traits
@@ -396,10 +467,10 @@ declared mapping:
 ```yaml
 # configure/motivation.yaml (excerpt)
 traits:
-  social.alone_half_life:   { attribute: traits-mbti.ei, map: { quantity: { exponent_per_unit: -1000 } } }
-  social.contact_half_life: { attribute: traits-mbti.ei, map: { quantity: { exponent_per_unit: 1000 } } }
+  social.alone.half_life:   { attribute: traits-mbti.ei, map: { quantity: { exponent_per_unit: -1000 } } }
+  social.contact.half_life: { attribute: traits-mbti.ei, map: { quantity: { exponent_per_unit: 1000 } } }
 # a Big Five world instead:
-#  social.alone_half_life:  { attribute: core.extraversion,
+#  social.alone.half_life:  { attribute: core.extraversion,
 #                             map: { level: { very-low: 1000, low: 500, moderate: 0, high: -500, very-high: -1000 } } }
 # a MatrAIx world: attribute: attributes-matraix.big5_gregariousness, same level map
 ```
@@ -419,7 +490,7 @@ governance  provision-enacted { lateness-fines }                                
         ├► economy     money-transferred                                             (owner of money)
         ├► affect      stressor: wage-deduction-due → Bob's stress + load                 (AF-1; kind iii)
         │     └► motivation reads affect's published stress:                         (M: MT-4)
-        │           social.alone_half_life ×  2^(−k_stress · stress)   (Schachter 1959: anxiety → affiliation)
+        │           social.alone.half_life ×  2^(−k_stress · stress)   (Schachter 1959: anxiety → affiliation)
         │           sleep urge input unchanged; needs' own AF-3 entry slows recovery     (owner: needs)
         └► motivation  commitment: TMT value += the perceived sanction                (M: MT-4)
               (a reduction of the wage-deduction-due fact in Bob's own stream, decaying with a declared half-life)
@@ -443,7 +514,7 @@ Bob's Observation: felt { stress: stressed, social: wanting-company, commitment:
 | RP-b1 b1 `Consult::elapsed`, `PerHour`, `chance_ppm`, the Δt bound | in flight | **kept**: the `legacy` baselines need them, and `elapsed` stays the answer window |
 | RP-b1 b2 `rule`'s chances as world-time rates (`λ = p₀/900 s`) | in flight | **kept as the declared random baseline** (E-6 null model, Q-EM-6). Its rates are inputs, named in every report. **No further tuning** |
 | RP-b1 b3 `motivated`'s λ_init gate | in flight | **kept under `choice.rule: legacy` only.** Under `utility` the gate is not applied (§4.2) |
-| RP-b1 b4 reply consults at fact + 1 s | in flight | **kept and generalised** by MT-2 to every perceived fact for `drive`/`utility` seats, plus `next_change_at` consults (§4.3 (b), (c)) |
+| RP-b1 b4 reply consults at fact + 1 s | in flight | **kept and generalised** by MT-2 to every perceived fact for every seat, plus consults at the host-only scheduling channel's instants (§4.3 (b), (c); §4.5) |
 | RP-b1's invariance evidence scripts (`evidence/research-parity/invariance.sh`) | in flight | reused by MT-2 at 60/300/900 s, with the stronger claim (equal fact logs, not equal expectations) |
 | RP-b2 social λ calibrated to ATUS 0.58 h | designed, not frozen | **withdrawn.** ATUS socialising (0.58 h/person-day; 1.92 h among those who did) becomes a pre-registered **held-out evaluation** of motive-driven people (E-6), never a calibration target for dice. RP-b2's Little's-law decomposition `S = Λ·D̄` is reused as the analysis in MT-2's report |
 
@@ -452,15 +523,18 @@ Bob's Observation: felt { stress: stressed, social: wanting-company, commitment:
 | Stage | Content | Depends on | Size |
 | --- | --- | --- | --- |
 | MT-0 | this plan; operator rulings Q-MT-* | — | doc |
-| **MT-1** | `entities/traits-mbti` (four axes, US profile `verify`); profile lists in `attributes`; `systems/motivation` with the catalog, the social balance (owned), `food` and `sleep` (derived), the trait binding, the `motives` record with `felt` and `next_change_at`. LM people feel it through PS-1's reader. **No Controller change; no bundled world adopts.** Design: [`pr-mt1-traits-social.md`](pr-mt1-traits-social.md) | PS-1 merged (`felt`) | 4 commits, 1 PR |
-| MT-2 | the `drive` decision model; the choice rule as data; hosts consult on perceived facts and on `next_change_at`; cadence invariance 60/300/900 (equal logs); the pair-interval closed-form check | MT-1, RP-b1 merged | 1 PR |
+| **MT-1** | `entities/traits-mbti` (four axes, US profile `verify`); profile lists in `attributes`; `systems/motivation` with the catalog, the social balance (owned), `food` and `sleep` (derived), the trait binding, the `motives` record with `felt`, and the published pure function `next_band_change` (not disclosed). LM people feel it through PS-1's reader. **No Controller change; no bundled world adopts; the interim rhythm is unchanged.** Design: [`pr-mt1-traits-social.md`](pr-mt1-traits-social.md) | PS-1 merged (`felt`) | 4 commits, 1 PR |
+| MT-2 | the `drive` decision model; the choice rule as data; **the host-only scheduling channel** (an SDK trait; `motivation`, `needs`, `movement`'s `next_reach_change`, Commitment owners publish instants); hosts consult on E-4's three occasions for every Controller kind (in-process: consult; external: an Observation push); **the interim rhythm (`cadence_minutes`, the in-process lattice) off by default**; the adapter lint (no scheduling instant in any Observation, render, prompt, HUD or MCP tool); the owner audit of availability that changes by time (§4.3 premise 5); cadence invariance at 60/300/900 and lattice-off (equal fact logs); the pair-interval closed-form check | MT-1, RP-b1 merged | 1–2 PRs |
 | MT-3 | `motivated` under `choice.rule: utility`: motive considerations, ATUS curves off by default, no gate, no per-consult draw; V-3, V-4, V-5 removed from the utility rule; `legacy` kept as baseline | MT-2 | 1 PR |
 | MT-4 | `commitment` motive (TMT, J–P binding, perceived sanctions); stress modulators (with AF-1) | MT-2; AF-1 for stress | 1–2 PRs |
 | MT-5 | `novelty` motive (S–N binding); research worlds adopt `drive`/`utility`; pre-registered evaluation against ATUS (social share, sleep and meal hours) held out | MT-3 | 1 PR + content |
-| MT-6 | MatrAIx binding as a composition (Big Five facets → the same parameters), and an optional, local, user-supplied MatrAIx coreset import for research use under its own licence (no committed figures) | MT-1; operator ruling Q-MT-3 | 1 PR |
+| MT-6 | MatrAIx binding as a composition (Big Five facets → the same parameters), and an optional, local, user-supplied MatrAIx coreset import for research use under its own licence. Nothing derived from the coreset is committed: no figures, and no artefact of a run that used it (saves, cassettes, evidence, persona dumps, lock files), because each embeds coreset rows as a profile would (red team N4). The import refuses to write inside the repository | MT-1; operator ruling Q-MT-3 | 1 PR |
 
-**Step acceptance.** AC-MT-1 a world without `motivation` behaves identically at every stage. AC-MT-2 with `drive`
-seats, the fact log is byte-identical at lattice 60, 300 and 900 s (MT-2). AC-MT-3 social contact frequency and
+**Step acceptance.** AC-MT-1 a world without `motivation` behaves identically at every stage. AC-MT-2 with `drive` or
+`utility` (bands only) seats, the fact log is byte-identical at lattice 60, 300 and 900 s and with the lattice off
+(MT-2, MT-3); the request journal is not compared (N1). AC-MT-7 no Observation, render, prompt, HUD row or MCP tool
+carries a scheduling instant (MT-2 lint). AC-MT-8 with the interim rhythm off, LM people think on E-4's three
+occasions only, and every run report states the rhythm setting (MT-2). AC-MT-3 social contact frequency and
 episode length differ by `ei` as the closed form predicts, with no rate literal in any Controller (MT-2). AC-MT-4 an LM
 person perceives `lonely` and `had-enough-company` with no cognition edit (MT-1). AC-MT-5 swapping the trait binding
 from MBTI to `core.extraversion` changes no code (MT-1). AC-MT-6 a fine raises stress and the commitment value, and
@@ -477,21 +551,48 @@ under `drive` the fined Person sets out earlier the next day; with `affect` and 
 | G-MT-4 | MBTI population shares are `verify` until C2 reads the Manual; reference worlds wait | MT-1 C2 |
 | G-MT-5 | A rejection is not a fact (G-PS-4), so a refused act does not change `V`; covered by offers carrying availability | §4.3 proof |
 | G-MT-6 | The exponential half-life table is a second copy of `sleep`'s method | extract a shared helper only at the third user (CLAUDE.md §4 rule 11) |
+## 10. Operator questions
 
-## 10. Operator questions (recommendations first)
+**Ruled 2026-12-13: every question as recommended** ("全部照建议，审过即定稿", relayed by the coordinator). The r2 folds
+of the red team's review change only the wording of Q-MT-6 and Q-MT-8 (marked), not what was ruled.
 
-| Q | Question | Recommendation |
-| --- | --- | --- |
-| Q-MT-1 | Psychological needs (social first) owned by a new `motivation` System Pack, physiology staying in `needs`, instead of Q-EM-8's "needs catalog `social`"? | **Yes.** Q-EM-8's intent (out of the Controller, perceived by all) holds. `needs` stays a body pack without dependencies on `conversation` and `attributes` |
-| Q-MT-2 | MBTI as four continuous signed scores (`quantity ratio`, −1 … +1) in an Entity Pack `traits-mbti`, owned by `attributes`; the 16-type label derived, never stored? | **Yes** (Bess & Harvey 2002; Pittenger 2005) |
-| Q-MT-3 | Population source: the MBTI Manual 1998 national sample shares (`verify` until read) with an authored σ; **do not** vendor the MatrAIx 1M coreset (`matraix-research-only`, non-commercial) nor commit figures from it; offer an optional local import for research only (MT-6) with a DEP record of the decision | **Yes.** The coreset's terms are incompatible with MIT distribution. MatrAIx's in-tree MBTI prior is uniform and not usable as data |
-| Q-MT-4 | `configure/attributes.yaml` `profile:` accepts a list of disjoint profiles (MT-1)? | **Yes**: smallest change that lets generated towns sample traits beside appearance. Alternative: each world copies the MBTI block into its own profile (duplicated figures) |
-| Q-MT-5 | The needs-comparing rule Controller is a **new model id `drive`** beside the dice `rule`, rather than a mode of `rule`? | **Yes**: `rule` stays the declared random baseline untouched (Q-EM-6); a reader never confuses the two in a report |
-| Q-MT-6 | For `drive`/`utility` seats, hosts consult one world second after every perceived fact and at `next_change_at` (generalising RP-b1's reply consults)? | **Yes** (MT-2): it is what makes cadence invariance exact, and it is E-4's perceived change applied to every Controller kind |
-| Q-MT-7 | Withdraw RP-b2's ATUS social calibration of the dice; ATUS socialising becomes a held-out evaluation target of motive-driven people? | **Yes**, per the operator's "no more tuning effort" into dice |
-| Q-MT-8 | `motivated` under `utility`: ATUS curves off by default, no λ_init gate, no per-consult draw; today's behaviour kept as `legacy` | **Yes** (MT-3) |
-| Q-MT-9 | One signed social balance (Altman 1975), giving `company` and `solitude` urges, rather than two independent states (loneliness, social fatigue)? | **Yes**: one state, one set of facts, and conversation length and frequency both follow from it |
-| Q-MT-10 | MatrAIx ("persona 8.3b") dimensions are added later as a trait binding (Big Five facets, attachment, risk), with no change to the motivation pack? | **Yes**: the binding is designed for it (§5.3, crosswalk §2.3) |
-| Q-MT-11 | The LM prompt renders motives as `felt` words only, not intensities, as for hunger? | **Yes** (E-5; same Observation for all, rendering is interface) |
-| Q-MT-12 | MT-1 counts only talk and group activity as contact, not mere co-presence? | **Yes**; co-presence as a later parameter with a citation |
-| Q-MT-13 | Default half-lives: alone 6.3 h (lonely after ≈ 8.3 h), contact 1.5 h (had enough after ≈ 3 h), trait factor 2× at the poles (authored, to be calibrated)? | **Yes**, labelled authored where not cited |
+| Q | Question | Recommendation | Ruling |
+| --- | --- | --- | --- |
+| Q-MT-1 | Psychological needs (social first) owned by a new `motivation` System Pack, physiology staying in `needs`, instead of Q-EM-8's "needs catalog `social`"? | **Yes.** Q-EM-8's intent (out of the Controller, perceived by all) holds. `needs` stays a body pack without dependencies on `conversation` and `attributes` | as recommended |
+| Q-MT-2 | MBTI as four continuous signed scores (`quantity ratio`, −1 … +1) in an Entity Pack `traits-mbti`, owned by `attributes`; the 16-type label derived, never stored? | **Yes** (Bess & Harvey 2002; Pittenger 2005) | as recommended |
+| Q-MT-3 | Population source: the MBTI Manual 1998 national sample shares (`verify` until read) with an authored σ; **do not** vendor the MatrAIx 1M coreset (`matraix-research-only`, non-commercial) nor commit figures or run artefacts from it; offer an optional local import for research only (MT-6) with a DEP record of the decision | **Yes.** The coreset's terms are incompatible with MIT distribution. MatrAIx's in-tree MBTI prior is uniform and not usable as data | as recommended |
+| Q-MT-4 | `configure/attributes.yaml` `profile:` accepts a list of disjoint profiles (MT-1)? | **Yes**: smallest change that lets generated towns sample traits beside appearance | as recommended |
+| Q-MT-5 | The needs-comparing rule Controller is a **new model id `drive`** beside the dice `rule`, rather than a mode of `rule`? | **Yes**: `rule` stays the declared random baseline untouched (Q-EM-6) | as recommended |
+| Q-MT-6 | Hosts consult one world second after every perceived fact and at the instants the host-only scheduling channel names (generalising RP-b1's reply consults)? *(r2: "at `next_change_at`" became "the host-only channel's instants", C1)* | **Yes** (MT-2): exact cadence invariance, and E-4's occasions applied to every Controller kind | as recommended |
+| Q-MT-7 | Withdraw RP-b2's ATUS social calibration of the dice; ATUS socialising becomes a held-out evaluation target of motive-driven people? | **Yes**, per "no more tuning effort" into dice | as recommended |
+| Q-MT-8 | `motivated` under `utility`: considerations over **bands** (r2, C3), ATUS curves off by default, no λ_init gate, no per-consult draw; today's behaviour kept as `legacy` | **Yes** (MT-3) | as recommended |
+| Q-MT-9 | One signed social balance (Altman 1975), giving `company` and `solitude` urges, rather than two independent states? | **Yes** | as recommended |
+| Q-MT-10 | MatrAIx ("persona 8.3b") dimensions are added later as a trait binding, with no change to the motivation pack? | **Yes** (§5.3, crosswalk §2.3) | as recommended |
+| Q-MT-11 | The LM prompt renders motives as `felt` words only, not intensities? | **Yes** (E-5) | as recommended |
+| Q-MT-12 | MT-1 counts only talk and group activity as contact, not mere co-presence? | **Yes**; co-presence later, with a citation | as recommended |
+| Q-MT-13 | Default half-lives: alone 6.3 h, contact 1.5 h, trait factor 2× at the poles (authored, informed by the cited studies, to be calibrated)? | **Yes**, labelled authored | as recommended |
+
+**Further operator ruling, 2026-12-13 (PR #849):** "the fixed 60-minute rhythm is too rigid": a Person thinks on a
+perceived change, on an own felt state crossing a band (social need, hunger, sleepiness, stress), or when their
+current activity ends or own Commitment comes due; the 60-minute rhythm is only a declared interim, off by default
+once motivation merges. Written into §4.5, MT-1 §1.4, the MT-2 row of §8, and `ENGINEERING_RULES.md` §23 E-4 in this PR.
+"Once motivation merges" is read as **from MT-2**, the PR that delivers occasions 2 and 3 to every Controller kind;
+MT-1 changes no Controller (§4.5).
+
+## 11. Red-team review disposition (`_reviews/849-20261213.md`, PASS-WITH-NITS)
+
+| Item | Disposition |
+| --- | --- |
+| C1 `next_change_at` in the Observation is privileged foresight (E-9) | Removed from every record. `motivation` publishes `next_band_change` as a pure function; hosts read it on the host-only scheduling channel (§4.5); MT-2 lints `drive`, `utility`, `rule`, `motivated`, the LM seat and the MCP adapter. MT-1 I-MT1-6, D-MT1-5, D-MT1-6 rewritten; M-A and M-D added |
+| C2 contact roles not expressible as type ids | Role paths declared in data per fact (`persons: [speaker, listener]`, `persons: [members]`), checked at load against the owner's published fact schema (MT-1 D-MT1-3); M-B added |
+| C3 `utility` reads intensities | `utility` reads bands only (§4.2); the claim covers `drive` and `utility` |
+| C4 reach under movement | `movement` publishes `next_reach_change` on the scheduling channel (MT-2), and other owners publish their time-driven instants; an owner that cannot is an explicit, listed exception (§4.3 premise 5) |
+| C5 sampler tolerance | Audited: stratified quantiles by default; T-3 tolerance 0.5 pp pooled, ≤ 1 person per stratum (§5.2; MT-1 T-3) |
+| N1 claim scope | Facts only; request journal not compared (§4.3; AC-MT-2) |
+| N2 trademark | README and NOTICE line in `traits-mbti` (§5.2; MT-1 §1.3) |
+| N3 T–F without sex | pooled fallback 59.8 % (§5.2; MT-1 D-MT1-2) |
+| N4 MT-6 run artefacts | no artefact of a coreset run committed (§8 MT-6) |
+| N5 `act_from_band: 3` unreachable | `act_from` per motive (§4.2) |
+| N6 solitude to any residential door | `door: { home: own }` (§4.2) |
+| N7 half-lives not in the papers | labelled "authored, informed by" (§3.4; MT-1 D-MT1-3) |
+| M-A … M-D | MT-1 §4.1 (M-A, M-B, M-C); MT-2 (M-D) |
