@@ -18,6 +18,11 @@ Continuation aid only. The authority is the PR design; this file never overrides
 
 ## Current checkpoint (latest first)
 
+- 2026-12-13 final: draft PR #852 is pushed at the head that contains this note. It holds b1, b2, b2-A (ruling A),
+  b3, b3 follow-up (D-b-12-1), b4, b5 and the ledger. All local validation passes, and 4 mutants are caught (design
+  §14.2). Context CLOSED / AWAITING the red team, the primary's mutant (`target/` kept), and the merge order with
+  RP-a.
+
 - 2026-12-13 late: b1 `3e4f2fa40`, b2 `b4fb3c920`, b3 `b03643418` committed. b4 is written, compiles clean, and is
   partly validated: server lib 97, cli bin 20, `reply_consults` (4 cuts including a shared instant) and `scheduled`
   all PASS. **STOPPED** on §13's invariance stop condition (`cadence_invariance` FAILS: 86 vs 57 conversations). This
