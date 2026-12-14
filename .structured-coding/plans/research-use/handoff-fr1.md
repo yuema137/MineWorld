@@ -28,14 +28,23 @@ Continuation aid only; the authority is the PR design. Keep no more than one mil
 
 ## Current checkpoint
 
-C1 — in progress.
+C1–C4 committed (fd143ab12, 55ea1a7ce, 3883da71e, 001add723) and pushed. Mutants M1, M2 recorded red (C2).
+Next: C5 (notices request path, standing notices, employment posting terms, `announce_topic` parameter, the static
+provision label removed, world data), then C6 (offers), then build the cli (debug for the real-binary Python tests,
+release for the Gate), mutants M3–M17, Gate 1, PR.
 
 ## Exact next actions
 
-1. C1: `Wording` in contracts; optional field on `PerceivedEvent`, `Affordance`, the `result` frames; sdk
-   `SystemPack::word_*`; registry; server seam; lockstep + perceived call sites; Python model; docs.
+1. C5 notices: `Publisher` (person | organization, untagged), standing notices keyed (topic, publisher, key) with an
+   audience, `notice-requested` / `notice-withdrawal-requested` (owned by notices, emitted internal by employment),
+   `notice-withdrawn`; notices words `notice-published` / `notice-withdrawn`; delete `memory/render/notices.py`.
+2. C5 employment: `announce_topic` (named-choice parameter, default off) + `announce_at_workplace`; on
+   provision-applied group bound employees by resolved terms, one standing notice per set; on lifted withdraw + post
+   a lifted notice (valid one day); `terms-posted` fallback at the workplace.
+3. C5 cognition: drop the provision lines of `_governance`; world data (`mt-jobs-resp`, `market-town`).
 
-## Stop conditions
+## Recorded decisions so far
 
-C1–C6 + M1–M17 recorded + Gate 1 PASS/INCONCLUSIVE-handled + PR open → READY FOR OPERATOR REVIEW, DO NOT MERGE.
-Pause on any change to I-FR-*, the `Wording` shape beyond §4.1, a pack outside scope, or spend about to pass US$1.
+D-1 history reads unworded; D-2 worldpack + cli sdk dep; D-3 cross-path parity test with C4+; D-4 fingerprint = the
+sorted lines (no SHA crate); D-5 unresolved refs are not decode fallbacks, `up_to` kept; D-6 A-1 order is the
+section's newest-first; D-7 `late_by` in the deduction; D-8 tally in ballot-closed; D-9 org counterparts omitted.
