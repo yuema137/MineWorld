@@ -86,6 +86,54 @@ static func _rows(record: Dictionary, replaced: String, reserve: Dictionary) -> 
 	return out
 
 
+## Every felt state of every record about me, in record order (PS-1 D-PS1-3): `[{need, word, band, bands,
+## texts}]` with `need` the owner's state slug. Any pack's felt states, with no change here (red-team C1 on
+## #848: a future `affect` or `health` reaches the HUD with no client edit).
+static func own_felt(obs: MineWorldObservation) -> Array:
+	var out: Array = []
+	var records: Variant = obs.entity(obs.observer()).get("components", [])
+	if typeof(records) != TYPE_ARRAY:
+		return out
+	for record in records:
+		if typeof(record) != TYPE_DICTIONARY or typeof(record.get("payload")) != TYPE_DICTIONARY:
+			continue
+		var felt: Variant = record["payload"].get("felt")
+		if typeof(felt) != TYPE_ARRAY:
+			continue
+		for entry in felt:
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			if typeof(entry.get("state")) != TYPE_STRING or typeof(entry.get("word")) != TYPE_STRING:
+				continue
+			out.append({"need": String(entry["state"]), "word": String(entry["word"]),
+				"band": entry.get("band", -1), "bands": entry.get("bands", -1),
+				"texts": entry.get("texts", {}) if typeof(entry.get("texts")) == TYPE_DICTIONARY else {}})
+	return out
+
+
+## What a HUD shows of how I feel: every own felt row ([`own_felt`]), each with the `needs` record's extras
+## for the same state when it has them — its level for a bar, or the food-energy reserve. With no `felt`
+## anywhere (a recording made before PS-1), [`own_needs`] as it was.
+static func feeling_rows(obs: MineWorldObservation) -> Array:
+	var felt := own_felt(obs)
+	var needs := own_needs(obs)
+	if felt.is_empty():
+		return needs
+	var extras := {}
+	for row in needs:
+		extras[row["need"]] = row
+	var out: Array = []
+	for row in felt:
+		var extra: Dictionary = extras.get(row["need"], {})
+		if extra.has("reserve"):
+			row["reserve"] = extra["reserve"]
+			row["level"] = -1
+		else:
+			row["level"] = extra.get("level", -1)
+		out.append(row)
+	return out
+
+
 ## The server's words for each felt state of a record (PS-1 D-PS1-3): state → { locale → {state, word} }.
 ## A record without `felt` (recorded before PS-1) gives none, and its rows read as slugs.
 static func _felt_texts(record: Dictionary) -> Dictionary:

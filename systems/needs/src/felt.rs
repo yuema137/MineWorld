@@ -39,11 +39,11 @@ pub struct FeltState {
 pub const STATES: [FeltState; 3] = [
     FeltState {
         state: "hunger",
-        english: "hunger",
+        // English is the pack's declaration, in the words players read before `felt` (the former client
+        // catalog's "Hunger", "fine", …; red-team C2 on #848): the LM seat and every HUD read these same words.
+        english: "Hunger",
         words: &[
-            // English is the slug where the slug is a word, so an LM seat reads exactly what it read
-            // before `felt` (§6 F-PS1-13).
-            ("ok", "ok"),
+            ("ok", "fine"),
             ("peckish", "peckish"),
             ("hungry", "hungry"),
             ("famished", "famished"),
@@ -51,9 +51,9 @@ pub const STATES: [FeltState; 3] = [
     },
     FeltState {
         state: "tiredness",
-        english: "tiredness",
+        english: "Tiredness",
         words: &[
-            ("ok", "ok"),
+            ("ok", "fine"),
             ("sleepy", "sleepy"),
             ("tired", "tired"),
             ("exhausted", "exhausted"),
@@ -61,7 +61,7 @@ pub const STATES: [FeltState; 3] = [
     },
     FeltState {
         state: "sleepiness",
-        english: "sleepiness",
+        english: "Sleepiness",
         words: &[
             ("alert", "alert"),
             ("drowsy", "drowsy"),

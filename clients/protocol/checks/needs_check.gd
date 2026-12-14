@@ -30,6 +30,7 @@ func _init() -> void:
 	_food_energy()
 	_nothing_disclosed()
 	_felt()
+	_felt_any_pack()
 	print("[needs] %s — %d failure(s)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(0 if _failures == 0 else 1)
 
@@ -248,3 +249,30 @@ func _felt() -> void:
 		"hunger": 640, "tiredness": 120, "words": {"hunger": "hungry", "tiredness": "ok"}}}]))
 	_claim("a record without felt reads its slugs, never a catalog word", Needs.row_text(old[0], "zh_Hans"),
 		{"need": "hunger", "word": "hungry"})
+
+
+# Red-team C1 on #848 (T-10): the HUD's rows come from every own record's `felt` — a fake second pack
+# (`affect`) reaches them with no client edit; `needs` adds its level (a bar) to its own states; a `felt`
+# list in somebody else's record is not mine.
+func _felt_any_pack() -> void:
+	var hunger := {"state": "hunger", "word": "peckish", "band": 1, "bands": 4, "texts": {
+		"en": {"state": "Hunger", "word": "peckish"}}}
+	var tense := {"state": "stress", "word": "tense", "band": 1, "bands": 3, "texts": {
+		"en": {"state": "Stress", "word": "tense"}, "zh_Hans": {"state": "压力", "word": "紧张"}}}
+	var obs := Observation.new({"observer": ME, "at": 0, "entities": [
+		{"id": ME, "entity_type": "person", "components": [
+			{"component_type": "needs", "schema_version": 3, "payload": {"hunger_model": "unitless", "hunger": 450,
+				"tiredness": 300, "words": {"hunger": "peckish"}, "felt": [hunger]}},
+			{"component_type": "affect", "schema_version": 1, "payload": {"felt": [tense]}}]},
+		{"id": BOB, "entity_type": "person", "components": [
+			{"component_type": "affect", "schema_version": 1, "payload": {"felt": [
+				{"state": "stress", "word": "calm", "band": 0, "bands": 3, "texts": {}}]}}]},
+	], "events": []})
+	_claim("own felt: every own record's states, in record order",
+		Needs.own_felt(obs).map(func(r: Dictionary) -> Array: return [r["need"], r["word"]]),
+		[["hunger", "peckish"], ["stress", "tense"]])
+	_claim("feeling rows: needs adds its level; the other pack's state has no bar",
+		Needs.feeling_rows(obs).map(func(r: Dictionary) -> Array: return [r["need"], r["level"]]),
+		[["hunger", 450], ["stress", -1]])
+	_claim("the other pack's state in zh-Hans, the server's words",
+		Needs.row_text(Needs.feeling_rows(obs)[1], "zh-Hans"), {"need": "压力", "word": "紧张"})

@@ -626,3 +626,24 @@ Each catch is a test failure (panicking assertion) or a lint error, not a compil
 | M-13 | `felt` read from every entity's records | `test_a_felt_list_about_somebody_else_is_ignored` | CAUGHT |
 | M-15 | the overcome limit reads the felt KSS (with W) again | `a_person_woken_at_night_…`, `high_tiredness_at_genesis_…` | CAUGHT |
 | agent suite (all, 14 min) | `uv run pytest -q` in `clients/agent` | first run 2 FAIL: the golden tool list (`docs/reference/agent-tools.json`) and `test_every_string_outside_world_text_is_constrained` (felt texts were plain `str`); fixed: felt texts are `WorldText` labels, golden regenerated; `test_cli.py`, `test_world_text.py`, `test_needs_view.py` **PASS**, ruff and pyright clean |
+
+### 6.10 Red-team review of #848 (PASS-WITH-NITS, `_reviews/848-20261213.md`) and its fixes
+
+- **C1 (HUD generic):** `MineWorldNeeds.own_felt(obs)` walks every own record's `felt`; `feeling_rows(obs)` gives those
+  rows with `needs`' extras (a level for a bar, the food-energy reserve) for its own states, and falls back to
+  `own_needs` for recordings without `felt`. The 3D HUD shows `feeling_rows` once, at the first record carrying `felt`
+  (or the needs record); the 2D panel lists any other own record's `felt` states in that record's panel. T-10:
+  `needs_check.gd` `_felt_any_pack` (a fake `affect` pack's state reaches the rows, with no bar, and a `felt` in Bob's
+  record is not mine). Mutant M-16: `own_felt` reads only the `needs` record.
+- **C2 (English words):** the label-pack rule refuses an `en` file (English is the owner's declaration, ARC-129), so the
+  natural wording is restored **in the declaration itself** (`felt.rs`): "Hunger", "Tiredness", "Sleepiness", `ok` →
+  "fine", the other words as the former catalog had them. The LM seat and every HUD now read the same owner words
+  (F-PS1-13 withdrawn). Linear-world prompts change from slugs to these words: no scripted cassette pins a needs
+  prompt (searched every non-code test asset for `tiredness`: only the needs observation fixtures and row oracles),
+  so the hand-written prompt tests are updated instead. The needs fixtures are re-recorded through their recorder
+  (F-PS1-14 closed) and the slug row oracles are reverted.
+- **ARC-395** records "C" = C and its 12-hour harmonic U.
+- **N1:** `mineworld-needs` now links `mineworld-schedule` and `mineworld-home` (read-only: `Routine`, `home_of`, for
+  the genesis waking). Neither depends back on `needs`: `systems/schedule/Cargo.toml` and `systems/home/Cargo.toml`
+  name no needs crate in `[dependencies]` or `[dev-dependencies]`; cargo would refuse a cycle anyway.
+- **N2:** PS-1 keeps ARC-395; #847 (initial relationships) takes ARC-396 (coordinator, 2026-12-13).
