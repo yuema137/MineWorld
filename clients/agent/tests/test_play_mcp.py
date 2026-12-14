@@ -335,7 +335,12 @@ async def say_in_reach(
     refusal, or the adapter's `refused { not_offered }` for the same walk (`_someone_may_have_moved`), re-picks, and
     only when a fresh view shows that someone moved: the person is no longer offered, or
     the person or the speaker stands elsewhere. A refusal while the same person is still offered from the same
-    places is an offer the dispatch disagrees with (ARC-34: offer = dispatch), and fails with both."""
+    places is an offer the dispatch disagrees with (ARC-34: offer = dispatch), and fails with both.
+
+    A line takes speaking time (CC-d, ARC-393): a resident, or Alice herself, may start a line between the look and
+    the say. The answer is then `still_speaking { speaker, until }`, and the line is tried again from a fresh view, as
+    a human would once talking is offered again; it is not an offer the dispatch disagrees with, because the floor
+    changed in between."""
     answered: list[dict[str, Any]] = []
 
     async def spoke() -> bool:
@@ -347,6 +352,8 @@ async def say_in_reach(
         said = await say(target)
         answered[:] = [said]
         outcome = said["outcome"]
+        if outcome["kind"] == "still_speaking":
+            return False
         if not _someone_may_have_moved(outcome):
             return True
         after, still = await look()
