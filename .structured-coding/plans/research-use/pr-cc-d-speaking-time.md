@@ -757,3 +757,76 @@ regardless" for other unavailability stands; (2) one held line per person, the n
 no events table, hence the optional renderer yaml; (4) the player's own 3D caption keeps the old length (echoed from
 the result, which carries no `until`); (5) the new tests live in existing CI targets so `ci_godot.py` is unchanged; (6)
 `app.gd` grew 15 lines (814 → 829, existing debt; the logic went to `held_talk.gd`).
+
+**Base update (2026-12-13/14).** RP-b1 (#852) merged; `origin/main @ 8131701a0` merged into this branch with no
+conflict. RP-b1 exposed the seams as designed (`reply_instant`, `reply_lookback`), so the trait differences from RP
+design §5.2 are none beyond those two planned changes (ARC-392 note).
+
+**c3 — hosts reply at `until`** (`2042f8346`). Implementation [x]: `DecisionModel::addressed` and
+`SeatModel::addressed` return `Option<WorldTime>` (rule's `read::addresses`: `spoke.until` for a line to me, the
+fact's instant for an invitation; motivated and the price reporter delegate); `reply_instant` = `max(h + 1, until)`;
+`reply_lookback(longest_line)` = `max(1 s, longest_line)`, and `run`'s resume (`run/schedule.rs`) passes
+`mineworld_conversation::max_line_duration` of the world; hosted seat docs; ARC-392 dated note; `--pace` help.
+Validation [x] (logs `_evidence/cc-d/c3-cognition.log`, `c3-cli.log`): decision, rule-controller, motivated,
+price-reporter, installed-models, scheduled all pass; `mineworld` bin unit tests incl. the new
+`the_look_back_reaches_every_line_whose_reply_is_still_owed`; `reply_consults.rs` (every quoted reply at its line's
+end; some answered line lasts > 1 s; the save cut at every revision from the longest answered line to just after its
+reply, each resumed to the uninterrupted history byte for byte); `hosted_replies.rs` at 60× and 300×; RP-b1's
+`cadence_invariance.rs` PASS; `run_restart.rs` PASS. **Bounded deviation:** the hosted check runs at 60× and 300× (RP-b1's
+rationale in that file: scale 1 cannot tell a lattice consult from a reply consult, and 12× is the same rule at a
+slower clock), not "1 and 12".
+Mutants (`_evidence/cc-d/mutants-c3.txt`): M-4 (reply at `h + 1`) caught by `reply_consults.rs`; **M-4 against
+`hosted_replies.rs` survived** — the two-hour hosted samples quote only 2–3 replies, none to a line longer than a
+second, so that file cannot see it; M-4 is caught by the `run` test, which is the design's named catcher. M-6(b)
+(host scales `until − h` by the time scale) caught by `hosted_replies.rs` (every reply late at 60× and 300×). M-6(a)
+(duration × 12) caught by `speaking.rs` (7 of 9). M-12 (look-back a constant 31 s) caught by the bin unit test.
+
+**c6 — goldens and migrations** (`2cd2fc306`). Full `cargo test -p mineworld-cli` on this branch
+(`_evidence/cc-d/c6-cli-full-1.log`) failed 24 tests; a baseline run of the suspicious ones on `origin/main @ f68fe44c6`
+(`_evidence/cc-d/baseline-main.log`) fails six of them there too, so they are **pre-existing on main, not CC-d's**:
+`ac3_reconnect` (hold), `advance` (Market Town night: RP-b1's consult-period refusal at 3 600×), `facts`
+(observation accounting), `interaction_runs` (lifetime), `place_names` (server refuses `--cadence 5` at 3 600×),
+`walking_pace`. Re-recorded (reasons in each file): decisions 30-day summary, lakeside doorways-only, posture_life
+×3 (writer), pre-n2 run summary (+ SOURCE.md sha256), guide pages 04, 07, 09, 10, 13, compare/{a-forbidden-action,
+relationship-decay, weather} and their zh-CN mirrors (run outputs and the prose numbers), the guide fixture page,
+`docs/reference/cli.md`. Migrated with meaning kept: support `talk_accepted` (a line refused `Busy` said again when
+talk is re-offered, Q-CCd-6), `restart` (wait for the lines to be said before the kill), `ac5` (journal past the head
+holds only the players' requests; wakes are `Advance` entries), `social_sections` (offer read after the line ends),
+`social_composition` naming (asserted up to the first reply whose length the substitution changed — a line's length
+is world time now), conversation v8 in `inspect`/`social_composition`. After these: the targeted re-run
+(`c6-cli-2.log`, `c6-ac5.log`) passes every migrated and re-recorded test, `guide` and `reference` included; clippy
+`-D warnings` over cli, the cognition crates, conversation and sleep is clean (`clippy-c6.log`).
+
+**Open item — escalated, not changed: `shop_hours.rs`
+`residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it` fails (N1-I7).** Reproduced
+(`worlds/market-town` copy with the café closed 12:00–14:00, seed 7, 2 days): Carol's routine puts her at the café at
+12:00; she enters it closed (12:02), leaves for food elsewhere, buys and eats, and at 13:30 her agenda heading walks
+her back into the still-closed café — a second entry in one closed interval, which N1-I7 forbids
+(`pr-nightlife.md` §N1-I7). No refused `buy` (that half of N1-I7 holds). The behaviour is `rule`'s agenda heading,
+latent before and exposed by CC-d's timing; the honest fix is in the rule controller (or N1-I7's wording for an
+agenda place), which is outside CC-d's frozen scope and touches the "behaviour emerges" ruling
+(ENGINEERING_RULES §23). Left failing for the coordinator's decision.
+
+**c6 measurements** (`evidence/cc-d/measure.sh`, `summarize.py`, result `evidence/cc-d/measurements-20261214.txt`;
+Market Town, seeds 1–5, 7 days, pace 60 and 900, this branch's binary, raw runs `_evidence/cc-d/measure/`):
+
+| Model | Pace | Lines | Line duration mean / p50 / p90 / max (s) | Conversations | Length mean / p50 / p90 (s) | Lines per conversation mean / p50 | Talk share | `Busy` per 1 000 lines |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| rule | 60 | 6 619 | 8.1 / 10 / 14 / 14 | 1 986 | 36.5 / 20 / 68 | 3.33 / 3 | 0.44 % | 0 |
+| rule | 900 | 6 330 | 8.6 / 10 / 14 / 14 | 1 804 | 30.0 / 12 / 84 | 3.51 / 2 | 0.33 % | 0 |
+| motivated | 60 | 916 | 5.7 / 5 / 12 / 14 | 446 | 11.6 / 2 / 35 | 2.05 / 1 | 0.03 % | 0 |
+| motivated | 900 | 1 257 | 7.0 / 10 / 10 / 14 | 424 | 20.7 / 2 / 39 | 2.96 / 1 | 0.05 % | 0 |
+
+- **Durations match the formula exactly**: every `spoke.until − at` is the pack's integer function (pinned by
+  `units_golden.rs` and `speaking.rs` (i)); the distribution is discrete, 1–14 s.
+- **RP-b1's 60/900 relation holds** for conversations: rule 1 986 vs 1 804 (−9 %, inside the 25 % rule tolerance),
+  motivated 446 vs 424 (−5 %).
+- **In-process seats get zero `Busy`** (their reply consult is at `until`), in all 20 runs.
+- **Against §4.5 and the reference:** rule lines are longer than §4.5 guessed (mean 8–9 s, not 1–3 s: rule's replies
+  quote the line they answer, "I remember you. You said …"), but conversations are short, about 3.4 lines and 30–37 s
+  on average, median 12–20 s; motivated has about 2–3 lines and medians of 2 s (one-line exchanges). Both are far
+  below Mastroianni et al. (2021) Study 1 (minutes to tens of minutes; p99 53 min), as §0 and Q-CCd-5 predicted: CC-d
+  makes length honest, not long. These lines-per-conversation numbers are the input to Q-CCd-5 at RP-b2's design.
+- **The LM lockstep session from a cassette: NOT RUN.** No committed Market Town cassette exists; recording one needs
+  a live model, which this PR may not spend on. The LM lane's real-binary lockstep record → replay test (c4) runs on a
+  scripted model.
