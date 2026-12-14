@@ -84,6 +84,7 @@ fn a_motivated_seat_votes_by_its_stance_and_only_with_one() {
             settings,
             7,
             pace,
+            pace,
             SimDuration::from_seconds(30),
             observation,
         )

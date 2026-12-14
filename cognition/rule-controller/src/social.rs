@@ -21,7 +21,7 @@
 //! and this check agree; the controller keeps its own check so it does not depend on what is listed.
 
 use mineworld_contracts::{ActionRequest, EntityId, Observation};
-use mineworld_decision::Draw;
+use mineworld_decision::{Draw, PerHour};
 use mineworld_group_activity::{
     AcceptInvitation, ActivityKind, DeclineInvitation, Invitations, Invite, JoinGroupActivity,
     LeaveGroupActivity,
@@ -32,21 +32,25 @@ use crate::act::request;
 use crate::needs::sleeping;
 use crate::read::{available, disclosed, people_offering};
 
-/// Out of 100: how often an invitation the controller may accept is accepted; otherwise declined.
+/// Out of 100: how often an invitation the controller may accept is accepted; otherwise declined. *Reactive*:
+/// a chance per invitation, never converted (`ARC-392`).
 const ACCEPTS: u64 = 70;
-/// Out of 100, at a consult while part of an activity: how often the person leaves it.
-const LEAVES_ACTIVITY: u64 = 10;
-/// Out of 100, at a consult while part of nothing: invite somebody below this, join somebody below the
-/// next. The rest falls through to the walking-and-talking scheme, unchanged.
-const INVITES_BELOW: u64 = 10;
-const JOINS_BELOW: u64 = 18;
+/// While part of an activity: how often the person leaves it, an *initiative* (`ARC-392`): 10 in 100 per 900 s
+/// consult, read as a rate.
+pub(crate) const LEAVES_ACTIVITY: PerHour = PerHour::per_consult(10, 900);
+/// While part of nothing: how often the person invites somebody, and joins somebody, *initiatives* sharing one
+/// draw (`ARC-392`): 10 and 8 in 100 per 900 s consult, read as rates. The rest falls through to the
+/// walking-and-talking scheme. RP-b2 replaces these social rates by a calibration to ATUS 2025, after CC-d.
+pub(crate) const INVITES: PerHour = PerHour::per_consult(10, 900);
+pub(crate) const JOINS: PerHour = PerHour::per_consult(8, 900);
 /// What a rule proposes doing. A fixed set, because a rule does not invent pastimes.
 const KINDS: [&str; 3] = ["coffee", "chat", "walk"];
 
 /// The draw indices this module uses: new ones, independent of the walking scheme's 0–6, so an
 /// observation with no group-activity in it decides exactly what it decided before.
 const ANSWER_DRAW: u64 = 8;
-const INITIATIVE_DRAW: u64 = 9;
+// 9 was the social roll's own draw; since ARC-392 ruling (A) whether to invite, join or leave is the joint
+// initiative roll's (`initiative.rs`), and 9 is unused.
 const INVITEE_DRAW: u64 = 10;
 const KIND_DRAW: u64 = 11;
 const JOINED_DRAW: u64 = 12;
@@ -75,34 +79,30 @@ pub(crate) fn answer_invitation(
     }
 }
 
-/// Leaving one's activity, sometimes — or nothing, and the walking scheme carries on.
-pub(crate) fn maybe_leave(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
-    (draw.below(100, INITIATIVE_DRAW) < LEAVES_ACTIVITY
-        && available::<LeaveGroupActivity>(observation, None))
-    .then(|| request(observation.observer(), &LeaveGroupActivity {}))
+/// Leaving one's activity, when the server offers it: what the band would do if the joint roll hits it.
+pub(crate) fn leave(observation: &Observation<Value>) -> Option<ActionRequest> {
+    available::<LeaveGroupActivity>(observation, None)
+        .then(|| request(observation.observer(), &LeaveGroupActivity {}))
 }
 
-/// Inviting somebody, or joining what somebody here is doing — or nothing.
-pub(crate) fn initiative(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
-    let me = observation.observer();
-    let roll = draw.below(100, INITIATIVE_DRAW);
-    if roll < INVITES_BELOW {
-        // Nobody invites a sleeper; with nobody asleep the list is unchanged (SD-Nc-6).
-        let invitable: Vec<EntityId> = people_offering::<Invite>(observation)
-            .into_iter()
-            .filter(|person| !sleeping(observation, *person))
-            .collect();
-        let invitee = *pick(&invitable, draw, INVITEE_DRAW)?;
-        let kind = KINDS[usize::try_from(draw.below(KINDS.len() as u64, KIND_DRAW)).ok()?];
-        let kind = ActivityKind::new(kind).ok()?;
-        return Some(request(me, &Invite::new(kind)).with_target(invitee));
-    }
-    if roll < JOINS_BELOW {
-        let joinable = people_offering::<JoinGroupActivity>(observation);
-        let member = *pick(&joinable, draw, JOINED_DRAW)?;
-        return Some(request(me, &JoinGroupActivity {}).with_target(member));
-    }
-    None
+/// Inviting somebody the server says I may invite, chosen by its own draws: what the band would do if hit.
+pub(crate) fn invite(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
+    // Nobody invites a sleeper; with nobody asleep the list is unchanged (SD-Nc-6).
+    let invitable: Vec<EntityId> = people_offering::<Invite>(observation)
+        .into_iter()
+        .filter(|person| !sleeping(observation, *person))
+        .collect();
+    let invitee = *pick(&invitable, draw, INVITEE_DRAW)?;
+    let kind = KINDS[usize::try_from(draw.below(KINDS.len() as u64, KIND_DRAW)).ok()?];
+    let kind = ActivityKind::new(kind).ok()?;
+    Some(request(observation.observer(), &Invite::new(kind)).with_target(invitee))
+}
+
+/// Joining what somebody here is doing, through the server's offer: what the band would do if hit.
+pub(crate) fn join(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
+    let joinable = people_offering::<JoinGroupActivity>(observation);
+    let member = *pick(&joinable, draw, JOINED_DRAW)?;
+    Some(request(observation.observer(), &JoinGroupActivity {}).with_target(member))
 }
 
 fn pick<'a>(choices: &'a [EntityId], draw: &Draw, n: u64) -> Option<&'a EntityId> {

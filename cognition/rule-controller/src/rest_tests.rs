@@ -102,7 +102,14 @@ fn decisions(
     observation: &Observation<Value>,
 ) -> Vec<Option<Option<mineworld_contracts::ActionRequest>>> {
     (0..SEEDS)
-        .map(|seed| rest::band(observation, &Draw::new(seed, observation), true))
+        .map(|seed| {
+            rest::band(
+                observation,
+                &Draw::new(seed, observation),
+                true,
+                SimDuration::from_seconds(900),
+            )
+        })
         .collect()
 }
 
@@ -211,7 +218,12 @@ fn walking_or_away_from_my_day_rests_nowhere() {
     let standing = view(&points, vec![sit("a", None)], false);
     for seed in 0..SEEDS {
         assert_eq!(
-            rest::band(&standing, &Draw::new(seed, &standing), false),
+            rest::band(
+                &standing,
+                &Draw::new(seed, &standing),
+                false,
+                SimDuration::from_seconds(PACE)
+            ),
             None
         );
     }
@@ -278,7 +290,15 @@ fn seated_and_staying_holds_the_consult_on_the_same_draw_and_seeks_no_seat() {
     );
     // Not staying (away from my day): the band leaves the consult to the other bands.
     for seed in 0..SEEDS {
-        assert_eq!(rest::band(&seated, &Draw::new(seed, &seated), false), None);
+        assert_eq!(
+            rest::band(
+                &seated,
+                &Draw::new(seed, &seated),
+                false,
+                SimDuration::from_seconds(PACE)
+            ),
+            None
+        );
     }
 }
 

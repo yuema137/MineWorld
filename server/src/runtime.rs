@@ -517,18 +517,23 @@ impl WorldRuntime {
 
     /// Consults every in-server controller due by `now`, in instant order then seat order, each at
     /// its own instant (or the world's, if a request already moved the world past it), through the
-    /// same perception call and the same authority path a session's request takes.
+    /// same perception call and the same authority path a session's request takes. The earliest due
+    /// consult is read again after each one, so a reply consult a fact asked for during this tick
+    /// (`HostedController::heard`, `ARC-392`) runs at its own instant, in time order with the rest.
     fn consult(&mut self, now: WorldTime) {
-        for (due, seat) in self.table.due(now) {
+        while let Some((due, seat)) = self.table.first_due(now) {
             if self.stopped.is_some() {
                 return;
             }
             let at = due.max(self.world.world().now());
             if let Err(failure) = self.advance(at) {
                 let _ = self.refusal(failure);
+                self.table.pass(&seat, now);
                 continue;
             }
             let Ok(observer) = self.observer_of(&seat) else {
+                // Never asked, but no longer due: the loop reads the earliest due consult again.
+                self.table.pass(&seat, now);
                 continue;
             };
             let context = PerceptionContext::new(self.world.world(), observer, at, &self.recent);

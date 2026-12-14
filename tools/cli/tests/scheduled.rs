@@ -282,7 +282,7 @@ fn a_refused_act_is_final_across_a_resume() {
 #[test]
 fn a_pace_longer_than_a_window_is_refused() {
     let decisions = "scheduled:\n  - seat: hana\n    acts:\n      - { day: 0, at: \"09:00\", act: publish-notice, \
-                     topic: rail, text: hi, valid_for_minutes: 240, window_minutes: 30 }\n";
+                     topic: rail, text: hi, valid_for_minutes: 240, window_minutes: 15 }\n";
     let town = Town::new("scheduled-pace", decisions);
     let world = town.world();
     let file = town.decisions();
@@ -301,16 +301,18 @@ fn a_pace_longer_than_a_window_is_refused() {
             &file,
         ])
     };
-    let output = refused("3600");
+    // A 15-minute window, so that the pace equal to it is one every seat model allows (rule: at most 1 000 s,
+    // ARC-392); the window rule is checked first, so a longer pace is refused for the window.
+    let output = refused("1800");
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains(
-            "--pace 3600: longer than the 30-minute window of hana's scheduled act at day 0 09:00"
+            "--pace 1800: longer than the 15-minute window of hana's scheduled act at day 0 09:00"
         ),
         "{}",
         stderr(&output)
     );
-    let output = refused("1800");
+    let output = refused("900");
     assert!(
         output.status.success(),
         "a pace equal to the window: {}",
