@@ -137,3 +137,75 @@ def test_bobs_fine_is_remembered_in_words_with_no_someone_or_somewhere() -> None
         assert "someone" not in line and "somewhere" not in line
     for generic in ("wage-deduction-due", "late-for-shift", "money-transferred"):
         assert generic not in text
+
+
+def test_a4_the_buy_offer_says_which_kind_and_for_how_much() -> None:
+    """A-4 (G-28): at Station Hall's newsstand the `buy` offer reads `buy one newspaper for $2.00 here`, the kind
+    named from the place's `item-catalogue` and the amount from economy's `units` record (both disclosed)."""
+    from mineworld_sdk.wire.contract import Observation
+
+    from mineworld_cognition.controller.situation import Situation
+
+    newspaper = {"entity": "60", "entity_type": "item"}
+    observation = Observation.model_validate(
+        {
+            "observer": str(BOB),
+            "at": 49_201,
+            "self_location": None,
+            "entities": [
+                {
+                    "id": str(BOB),
+                    "entity_type": "person",
+                    "location": None,
+                    "tags": [],
+                    "components": [
+                        {
+                            "component_type": "units",
+                            "schema_version": 1,
+                            "entity": str(BOB),
+                            "payload": {"units": [{"unit": "money", "symbol": "$", "scale": 2}]},
+                        }
+                    ],
+                },
+                {
+                    "id": str(STATION_HALL),
+                    "entity_type": "place",
+                    "location": None,
+                    "tags": [],
+                    "components": [
+                        {
+                            "component_type": "item-catalogue",
+                            "schema_version": 1,
+                            "entity": str(STATION_HALL),
+                            "payload": {"kinds": [{"item": newspaper, "name": "newspaper"}]},
+                        }
+                    ],
+                },
+            ],
+            "relations": [],
+            "events": [],
+            "affordances": [
+                {
+                    "action_type": "buy",
+                    "target": None,
+                    "available": True,
+                    "unavailable_reason": None,
+                    "requirement": {
+                        "place": "any",
+                        "within_range": None,
+                        "requires_line_of_access": False,
+                        "requires_target_available": False,
+                    },
+                    "payload": {"item": newspaper, "price": 200},
+                    "wording": {
+                        "text": "buy one {0} for {1} here",
+                        "refs": [{"kind": "60"}, {"amount": {"value": 200, "unit": "money"}}],
+                    },
+                }
+            ],
+        }
+    )
+    identity = StoreIdentity(world_instance=INSTANCE, seat=EntityKey("bob"), self_entity=BOB)
+    with seat_view(identity) as store:
+        situation = Situation.of(observation, NameBook.load(store))
+    assert [offer.wording for offer in situation.offers] == ["buy one newspaper for $2.00 here"]

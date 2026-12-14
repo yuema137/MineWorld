@@ -186,3 +186,36 @@ fn sample<E: mineworld_contracts::Event + serde::Serialize>(
         perspectives_differ: true,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use mineworld_contracts::{
+        Affordance, EntityId, EntityType, ItemId, SpatialRequirement, WordingRef,
+    };
+
+    use crate::action::Buy;
+
+    /// A-4 / M9 (G-28): a `buy` offer names the kind it buys and its price, by reference; the shop is "here".
+    #[test]
+    fn a_buy_offer_names_the_kind_and_the_price() {
+        let newspaper = ItemId::new(EntityId::from_raw(60), EntityType::Item).expect("an item");
+        let offer = Affordance::available(
+            mineworld_contracts::ActionTypeId::from_static("buy"),
+            None,
+            SpatialRequirement::NONE,
+        )
+        .with_payload(serde_json::to_value(Buy::new(newspaper, 200)).expect("encodes"));
+        let wording = super::offer(&offer).expect("worded");
+        assert_eq!(wording.text(), "buy one {0} for {1} here");
+        assert_eq!(
+            wording.refs(),
+            &[
+                WordingRef::Kind("60".to_owned()),
+                WordingRef::Amount {
+                    value: 200,
+                    unit: "money".to_owned()
+                }
+            ]
+        );
+    }
+}

@@ -1040,3 +1040,79 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   `wage-deduction-due`, `late-for-shift` in that order), so the three lines appear transfer, deduction, lateness.
   Changing retrieval order is outside FR-1; the golden asserts adjacency and the section's own order, and the
   acceptance's substance (each stated, in words, with its rule, no `someone`/`somewhere`) holds.
+
+### 15.5 C5 — The rule is posted; the static label goes
+
+- [x] **Implementation.**
+  - **Deviation D-10 (ownership of the request types — flagged for the operator).** §6.2 says notices *owns*
+    `notice-requested` / `notice-withdrawal-requested` and other packs emit them. *Audit:* `ARC-26`
+    (`kernel/src/registry.rs::check_emitted_vocabularies`) makes a system that emits another's vocabulary declare a
+    dependency on that owner, and installation then requires the owner. Employment emitting notices-owned kinds would
+    make `notices` mandatory in every world with `employment`, contradicting §6.2's own "without notices…" and E-7.
+    *Resolution, by repository precedent (`ARC-28`: economy answers employment's `wage-due`; `ARC-389`: economy
+    answers messages' `postage-requested`):* employment **owns** its two request kinds (`systems/employment/src/
+    terms.rs`, stated `SystemInternal`, declared internal) and notices answers them through the published types (a
+    types-only crate link, no system dependency). Notices still reads only topic, employer, key, audience and text —
+    nothing of provisions. This changes who owns two event types relative to §6.2; it is recorded here and raised in
+    the report.
+  - notices: `Publisher` (a person, or an Organization; untagged, so a person's notice encodes as before); standing
+    notices on the board keyed (topic, publisher, key) beside `latest`, valid from issue until withdrawn, each with its
+    `audience`; `NoticeBody::Worded` (text with typed references, checked as a `Wording`); answering a request posts
+    the notice on the board **when the request is answered**, so several requests in one cascade take consecutive
+    numbers (found by the integration test: answering at the `notice-published` reduction refused the second
+    request); `notice-withdrawn` (worded) takes it down; the board disclosure shows a requested notice to its audience
+    only; topics may name **no** person publisher (a topic only requested notices use). Notices words
+    `notice-published` and `notice-withdrawn` (`src/wording.rs`); `memory/render/notices.py` is deleted and its
+    registry entry removed. `NoticeId::first`. Notices `VERSION` 1 → 2.
+  - employment: `announce_topic` in the parameters (a named-choice parameter, empty by default — **Deviation D-11:**
+    §6.5's `announce: { topic }` shape becomes a parameter, since the section's keys are the sdk's and parameters are
+    where a pack's declared knobs live; it may be scoped like any parameter); a section that names one requires
+    `notices` (`requires`). On `provision-applied`, `terms::posted` groups each employer's non-manager employees whose
+    resolved terms differ with and without the provision by their terms (enabled, grace, rate, cap) and requests one
+    standing notice per group (`<provision>.<n>`, n in employee-id order) worded from those resolved terms; on
+    `provision-lifted`, it requests the withdrawal of each key it posted (kept in `ProvisionsState.posted`) and one
+    ordinary notice, valid a day, that the rule no longer applies.
+  - **Not done in FR-1 (recorded, raised in the report): the `announce_at_workplace` fallback** (`terms-posted` at the
+    employee's next workplace arrival when `notices` is absent). It is off by default and used by no world here; it
+    needs an arrival hook and pending state in employment, which did not fit this PR's budget. Without notices, the
+    person learns the rule through the worded deduction (§6.5's "both off" row).
+  - **Known limitation L-1:** a notice states the terms resolved when its provision is applied. When another
+    provision later changes the same terms (in the test: `strict-grace` posted while `lateness-fines` was in force),
+    its notice keeps the earlier numbers after the first provision is repealed.
+  - cognition: `_governance` keeps the ballot lines and drops every provision line (A-3, M8).
+  - world data: `worlds/market-town` enables neither governance nor notices, so it is unchanged. The Gate's treatment
+    world is a copy of the evidence world, `_evidence/fact-rendering/worlds/mt-jobs-resp-fr1` (the preserved
+    `_evidence/exp-social-2/worlds/mt-jobs-resp` is not modified): `notices` enabled, `configure/notices.yaml` with a
+    publisher-less `staff.rules` and `defaults.by_tag: { resident: [staff.rules] }`, and `announce_topic: staff.rules`
+    on employment's base entry.
+  - `cognition/rule-controller/src/price/mod.rs`: reads a person's price notice only (an employer's requested notice
+    carries no prices); its decisions are unchanged (I-FR-4).
+- [x] **Validation.**
+  - `employment/tests/provisions.rs::an_employer_posts_each_groups_terms_and_withdraws_them_on_repeal` (A-2, C2, C3,
+    M11, M14, M15): two provisions enacted by ballot; `lateness-fines.1` to the café's three employees and
+    `lateness-fines.2` to Carol alone (her workplace region resolves 9 a minute), each worded with that group's own
+    numbers (hand-written: `9`, `300`, `5 minutes`); `strict-grace.1/.2` stand beside them; repealing
+    `lateness-fines` withdraws exactly its two keys and posts one lifted notice; four days later only the
+    `strict-grace` notices stand (past the topic's 48 h); the publisher is the employer. PASS.
+  - `cargo test -p mineworld-notices` / `-p mineworld-employment` / `-p mineworld-economy` /
+    `-p mineworld-rule-controller` / `-p mineworld-governance` / `-p mineworld-kernel`: green
+    (`notices/tests/configuration.rs` now refuses 17 publishers, not 0). The gate: green with `notices
+    notice-published` off the pending list and the fingerprint regenerated.
+  - Python: `test_governance.py` (A-3: no provision line; worded vote offers), `test_memory_render.py` (a notice is
+    remembered in notices' words; an unworded one now renders generically, the plug-in being gone): green.
+- [x] **Review.** Who perceives a notice and when: the topic's subscribers at the request instant who are in its
+  audience (the bound employees); the employer entity is in the fact's audience set and perceives nothing. The board's
+  size bound: standing notices are at most (employers × provisions × term sets) and are withdrawn on repeal.
+
+### 15.6 C6 — Offers say what they are (G-28)
+
+- [x] **Implementation.** economy `buy` (`buy one {0} for {1} here` / `… from {2}`, landed with C4's module);
+  consumption `eat one {0}` / `drink one {0}`; item-transfer `give one {0} to {1}`, `put down one {0}`, `pick up one
+  {0}` — each kind a `kind` reference named from the observation's `item-catalogue`. Inventory provides no offer of
+  these (pick-up and put-down are item-transfer's). Offers are not facts, so the pending list does not change.
+- [x] **Validation.** `economy/src/wording.rs::tests::a_buy_offer_names_the_kind_and_the_price` (M9's owner);
+  `test_fr1_bob.py::test_a4_the_buy_offer_says_which_kind_and_for_how_much` (A-4: `buy one newspaper for $2.00
+  here`, from a worded affordance, Station Hall's catalogue and economy's `units`). The scripted LDL normal-life
+  scenario (`no_meal` = 0 for Erin and Ivan) runs with the real binary: §15.7.
+- [x] **Review.** No offer wording reveals what the observer may not see: each reads only the offer's own payload and
+  target, and the kind's name comes from the catalogue the observer was shown.
