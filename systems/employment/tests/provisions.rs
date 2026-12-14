@@ -16,8 +16,8 @@ use mineworld_authoring::{
     Attached, AuthoredSection, ConfigurationContext, EntityClasses, Seeding,
 };
 use mineworld_contracts::{
-    ActionId, ActionIntent, ActionRecord, ActionResult, Causation, EntityRole, EventEnvelope,
-    Visibility, WordingRef,
+    ActionId, ActionIntent, ActionRecord, ActionResult, Causation, EntityId, EntityRole,
+    EventEnvelope, Visibility, WordingRef,
 };
 use mineworld_employment::{
     EmploymentSystem, LateForShift, ProvisionApplied, ProvisionLifted, WHILE_UNDECLARED,
@@ -490,4 +490,235 @@ fn a_schema_one_deduction_payload_decodes_with_no_rule() {
     });
     let due: WageDeductionDue = serde_json::from_value(v1).expect("decodes");
     assert_eq!((due.rule(), due.late_by(), due.amount()), (None, 0, 165));
+}
+
+// ── FR-1 C5: an employer posts the terms of a provision (`ARC-396` §6) ─────────────────────────────────────────
+
+const NOTICES: &str = "topics:
+  staff.rules:
+    body: text
+    publishers: []
+    valid_for: { min: \"1h\", max: \"48h\" }
+    per_day: 4
+";
+
+/// Two provisions, each enacted by a ballot at 09:00 / 09:30 and the first repealed at 12:30.
+const TWO_PROVISIONS: &str = "provisions:
+  lateness-fines: { title: Fines for lateness, quorum: 1, pass_permille: 501, voting_minutes: 15 }
+  strict-grace: { title: Strict grace, quorum: 1, pass_permille: 501, voting_minutes: 15 }
+ballots:
+  - { provision: lateness-fines, change: enact, day: 0, at: \"09:00\" }
+  - { provision: strict-grace, change: enact, day: 0, at: \"09:30\" }
+  - { provision: lateness-fines, change: repeal, day: 0, at: \"12:30\" }
+";
+
+/// Terms posted on staff.rules; fines at 5 a started minute (cap 300) while `lateness-fines` holds — 9 at the
+/// street, where Carol works (a region: two term sets, C2) — and no grace while `strict-grace` holds.
+const ANNOUNCED: &str = r#"{ "parameters": [
+    { "deduction_enabled": false, "grace_minutes": 5, "announce_topic": "staff.rules" },
+    { "while": "lateness-fines", "deduction_enabled": true, "per_late_minute": 5, "cap_per_shift": 300 },
+    { "while": "strict-grace", "grace_minutes": 0 } ],
+  "regions": { "street": { "parameters": [ { "per_late_minute": 9 } ] } } }"#;
+
+/// The support café with governance and notices; Carol works at the street; everybody subscribes to staff.rules.
+fn announcing_town() -> Town {
+    use mineworld_notices::{NoticesSystem, Subscribe, TopicId};
+
+    let mut world = compose(true);
+    world
+        .install(GovernanceSystem)
+        .expect("governance installs");
+    world
+        .install(NoticesSystem::default())
+        .expect("notices installs");
+    let (mut world, keys, mut facts): (World, _, _) = Town::assemble(world, false);
+    let carol_job = support::JOB.replace("workplace: cafe", "workplace: street");
+    {
+        let read = world.read();
+        let seeding = Seeding::new(&read, &keys);
+        for (person, _) in PLACED {
+            let job = if person == "carol" {
+                &carol_job
+            } else {
+                support::JOB
+            };
+            facts.extend(
+                EmploymentSystem::seed(&seeding, keys[&key(person)], &job_of(job)).expect("seeded"),
+            );
+        }
+        let (classes, attached) = (EntityClasses::default(), Attached::none());
+        let context = ConfigurationContext::new(&classes, &attached);
+        let governance = serde_saphyr::with_deserializer_from_str(TWO_PROVISIONS, |file| {
+            GovernanceSystem::decode_configuration(file)
+        })
+        .expect("governance decodes");
+        facts.extend(governance.seed(&seeding, &context).expect("seeds"));
+        let notices = serde_saphyr::with_deserializer_from_str(NOTICES, |file| {
+            NoticesSystem::decode_configuration(file)
+        })
+        .expect("notices decodes");
+        facts.extend(notices.seed(&seeding, &context).expect("seeds"));
+    }
+    facts.push(section_fact(ANNOUNCED));
+    let genesis = world.genesis(GENESIS, facts).expect("begins");
+    let mut town = Town {
+        world,
+        keys,
+        genesis,
+    };
+    for (n, (person, _)) in PLACED.iter().enumerate() {
+        let intent = ActionIntent::new(
+            ActionId::from_raw(100 + n as u64),
+            town.id(person),
+            ActionRecord::new::<Subscribe>(
+                serde_json::to_vec(&Subscribe::new(
+                    TopicId::new("staff.rules").expect("a topic"),
+                ))
+                .expect("encodes"),
+            ),
+            t(60),
+        );
+        let done = town
+            .world
+            .dispatch(&intent, t(60))
+            .expect("dispatch answers");
+        assert!(
+            matches!(done.result(), ActionResult::Accepted { .. }),
+            "{:?}",
+            done.result()
+        );
+    }
+    town
+}
+
+fn job_of(yaml: &str) -> mineworld_employment::AuthoredJob {
+    job(yaml).expect("a job")
+}
+
+/// A-2, C2, C3 and M11: each bound employee perceives one standing notice with their own resolved numbers; a
+/// second provision stands beside the first; repealing the first withdraws only its notices, and the standing
+/// notice outlives the topic's `valid_for`.
+#[test]
+fn an_employer_posts_each_groups_terms_and_withdraws_them_on_repeal() {
+    use mineworld_notices::{NoticePublished, NoticeWithdrawn, Publisher, board};
+
+    let mut town = announcing_town();
+    let mut facts = vote(&mut town, 1, 9 * HOUR + 1, 3);
+    facts.extend(vote(&mut town, 2, 9 * HOUR + 31 * 60, 4));
+    facts.extend(town.advance(10 * HOUR));
+    let posted: Vec<(NoticePublished, EventEnvelope)> = of::<NoticePublished>(&facts);
+    let standing: Vec<_> = posted
+        .iter()
+        .filter(|(published, _)| published.notice().standing().is_some())
+        .collect();
+    let keys: Vec<&str> = standing
+        .iter()
+        .map(|(published, _)| published.notice().standing().expect("standing"))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "lateness-fines.1",
+            "lateness-fines.2",
+            "strict-grace.1",
+            "strict-grace.2"
+        ],
+        "one notice per term set (the café's, the street's), for each provision"
+    );
+    // The notice's audience (the fact also lists its publisher, the employer, who is nobody's perceiver).
+    let audience = |index: usize| -> Vec<EntityId> {
+        let (published, envelope) = standing[index];
+        let mut people: Vec<EntityId> = published
+            .notice()
+            .audience()
+            .iter()
+            .map(|person| person.entity_id())
+            .collect();
+        people.sort();
+        if let Visibility::Entities(set) = envelope.visibility() {
+            assert!(people.iter().all(|person| set.contains(person)));
+        }
+        people
+    };
+    let mut cafe = vec![town.id("alice"), town.id("bob"), town.id("dave")];
+    cafe.sort();
+    assert_eq!(audience(0), cafe, "the café's term set");
+    assert_eq!(
+        audience(1),
+        vec![town.id("carol")],
+        "Carol's own numbers, and only hers"
+    );
+    let worded = |index: usize, observer: &str| {
+        mineworld_notices::NoticesSystem::default()
+            .word_fact(&standing[index].1, town.id(observer), &town.world.read())
+            .expect("worded")
+    };
+    let carol = worded(1, "carol");
+    assert_eq!(
+        carol.text(),
+        "Posted on staff.rules: My employer's rule: while \"Fines for lateness\" is in force, a shift started late \
+         by more than {2} costs {0} for each started minute, at most {1} a shift."
+    );
+    assert_eq!(
+        carol.refs(),
+        &[
+            WordingRef::Amount {
+                value: 9,
+                unit: "money".to_owned()
+            },
+            WordingRef::Amount {
+                value: 300,
+                unit: "money".to_owned()
+            },
+            WordingRef::Duration(5 * 60),
+        ],
+        "her resolved terms: 9 a minute at the street, the 300 cap, 5 minutes' grace"
+    );
+    assert_eq!(
+        worded(0, "alice").refs()[0],
+        WordingRef::Amount {
+            value: 5,
+            unit: "money".to_owned()
+        }
+    );
+
+    // Both provisions' notices stand at once, past the topic's 48 h; repealing the first withdraws only its own.
+    facts = vote(&mut town, 3, 12 * HOUR + 31 * 60, 5);
+    facts.extend(town.advance(13 * HOUR));
+    let withdrawn: Vec<String> = of::<NoticeWithdrawn>(&facts)
+        .into_iter()
+        .filter_map(|(gone, _)| gone.notice().standing().map(str::to_owned))
+        .collect();
+    assert_eq!(withdrawn, ["lateness-fines.1", "lateness-fines.2"]);
+    let lifted: Vec<_> = of::<NoticePublished>(&facts)
+        .into_iter()
+        .filter(|(published, _)| published.notice().standing().is_none())
+        .collect();
+    assert_eq!(
+        lifted.len(),
+        1,
+        "one notice that the rule no longer applies"
+    );
+    town.advance(4 * DAY);
+    let read = town.world.read();
+    let state = board(&read).expect("a board");
+    let still: Vec<&str> = state
+        .current(read.at())
+        .filter_map(|notice| notice.standing())
+        .collect();
+    assert_eq!(
+        still,
+        ["strict-grace.1", "strict-grace.2"],
+        "M11: standing past valid_for, until withdrawn"
+    );
+    let employer = match state
+        .current(read.at())
+        .next()
+        .expect("a notice")
+        .publisher()
+    {
+        Publisher::Organization(employer) => employer,
+        Publisher::Person(_) => panic!("an employer's notice"),
+    };
+    assert_eq!(employer.entity_id(), town.id("cafe-company"));
 }

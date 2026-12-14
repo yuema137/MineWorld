@@ -53,7 +53,6 @@ UNITS_COMPONENT = "units"
 ASLEEP_COMPONENT = "asleep"
 EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
-PROVISIONS_COMPONENT = "provisions"
 BALLOTS_COMPONENT = "ballots"
 SLEEP = ActionTypeId("sleep")
 TALK = ActionTypeId("talk")
@@ -277,7 +276,7 @@ class Situation(CognitionModel):
             sleep_offered=any(
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
-            governance=_governance(observation, ballots),
+            governance=_governance(ballots),
             home=home,
             now_part=now_part,
         )
@@ -315,17 +314,13 @@ def _sleep_until_detail(action: ActionTypeId, payload: JsonValue) -> str | None:
     return f"until {clock(at)}" if isinstance(at, int) and not isinstance(at, bool) else None
 
 
-def _governance(observation: Observation, ballots: list[dict[str, Any]]) -> tuple[str, ...]:
-    """One line per provision and per open ballot of mine, as `governance` discloses them (ARC-380)."""
+def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
+    """One line per open ballot of mine, as `governance` discloses them (ARC-380): what my `vote` offers ask.
+
+    No provision line (FR-1 §6.3, Q-FR-5): a static `Provision … in force` shown to everybody from genesis was a rule
+    shown to people who never perceived it. What a person knows of a provision is what they perceived — the
+    enactment, a posted notice, a worded deduction — and memory keeps it."""
     lines: list[str] = []
-    provisions = _component(observation, PROVISIONS_COMPONENT)
-    for entry in provisions if isinstance(provisions, list) else []:
-        if not isinstance(entry, dict):
-            continue
-        title = entry.get("title")
-        named = f"{title} ({entry.get('provision')})" if title else str(entry.get("provision"))
-        state = "in force" if entry.get("in_force") else "not in force"
-        lines.append(f"Provision {named}: {state}")
     for ballot in ballots:
         closes = ballot.get("closes_at")
         until = f" until {clock(closes)}" if isinstance(closes, int) else ""

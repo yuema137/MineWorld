@@ -5,7 +5,7 @@
 //! log, in inboxes and in memory, never here, so the state stays bounded: at most 32 × 16 notices, and
 //! at most `per_day` issue times per (topic, publisher), pruned to the last 24 hours at each post.
 
-use mineworld_contracts::{PersonId, ProcessTypeId, WorldTime};
+use mineworld_contracts::{EntityId, OrganizationId, PersonId, ProcessTypeId, WorldTime};
 use mineworld_kernel::{Process, ProcessKind, WorldRead};
 use serde::{Deserialize, Serialize};
 
@@ -31,21 +31,55 @@ impl ProcessKind for NoticesProcess {
 pub struct NoticeId(u64);
 
 impl NoticeId {
+    /// The first notice's number.
+    pub(crate) const fn first() -> Self {
+        Self(1)
+    }
+
     /// The number.
     pub const fn get(self) -> u64 {
         self.0
     }
 }
 
+/// Who posted a notice: a named publisher of the topic, or — for a notice another pack requested — an
+/// Organization (FR-1, `ARC-396`). Written as the typed reference it holds, so a person publisher's encoding is
+/// unchanged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Publisher {
+    /// A person the topic names.
+    Person(PersonId),
+    /// An organization, through another pack's `notice-requested`.
+    Organization(OrganizationId),
+}
+
+impl Publisher {
+    /// The publisher's entity.
+    pub const fn entity_id(self) -> EntityId {
+        match self {
+            Self::Person(person) => person.entity_id(),
+            Self::Organization(organization) => organization.entity_id(),
+        }
+    }
+}
+
 /// One notice: what was posted, on what, by whom, when, and until when it is valid.
+///
+/// A **standing** notice (`standing` is its key; FR-1, `ARC-396`) was requested by another pack: it stays on the
+/// board until a withdrawal with the same key, whatever `valid_until` says, and it reaches only its `audience`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Notice {
     id: NoticeId,
     topic: TopicId,
-    publisher: PersonId,
+    publisher: Publisher,
     body: NoticeBody,
     issued_at: WorldTime,
     valid_until: WorldTime,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    standing: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    audience: Vec<PersonId>,
 }
 
 impl Notice {
@@ -60,11 +94,47 @@ impl Notice {
         Self {
             id,
             topic,
-            publisher,
+            publisher: Publisher::Person(publisher),
             body,
             issued_at,
             valid_until,
+            standing: None,
+            audience: Vec::new(),
         }
+    }
+
+    /// A notice another pack requested for `publisher` (FR-1): standing under `key` when `standing`, else valid
+    /// until `valid_until`; to `audience` only.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) const fn requested(
+        id: NoticeId,
+        topic: TopicId,
+        publisher: OrganizationId,
+        body: NoticeBody,
+        (issued_at, valid_until): (WorldTime, WorldTime),
+        standing: Option<String>,
+        audience: Vec<PersonId>,
+    ) -> Self {
+        Self {
+            id,
+            topic,
+            publisher: Publisher::Organization(publisher),
+            body,
+            issued_at,
+            valid_until,
+            standing,
+            audience,
+        }
+    }
+
+    /// Its standing key, when another pack requested it to stand until withdrawn.
+    pub fn standing(&self) -> Option<&str> {
+        self.standing.as_deref()
+    }
+
+    /// Whom a requested notice is for; empty for a person's notice, which is for the topic's subscribers.
+    pub fn audience(&self) -> &[PersonId] {
+        &self.audience
     }
 
     /// Its number.
@@ -78,7 +148,7 @@ impl Notice {
     }
 
     /// Who posted it.
-    pub const fn publisher(&self) -> PersonId {
+    pub const fn publisher(&self) -> Publisher {
         self.publisher
     }
 
@@ -97,9 +167,9 @@ impl Notice {
         self.valid_until
     }
 
-    /// Valid at `now`: `issued_at ≤ now < valid_until`.
+    /// Valid at `now`: `issued_at ≤ now < valid_until`; a standing notice from its issue on, until withdrawn.
     pub fn valid_at(&self, now: WorldTime) -> bool {
-        self.issued_at <= now && now < self.valid_until
+        self.issued_at <= now && (self.standing.is_some() || now < self.valid_until)
     }
 }
 
@@ -122,6 +192,10 @@ pub struct BoardState {
     next: u64,
     latest: Vec<Notice>,
     issued: Vec<Issued>,
+    /// Standing notices, by (topic, publisher, key) (FR-1, C3): a second key from one publisher on one topic never
+    /// replaces the first. Absent from the encoding when empty, so a board without one keeps its bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    standing: Vec<Notice>,
 }
 
 impl BoardState {
@@ -131,6 +205,7 @@ impl BoardState {
             next: 1,
             latest: Vec::new(),
             issued: Vec::new(),
+            standing: Vec::new(),
         }
     }
 
@@ -169,15 +244,65 @@ impl BoardState {
     pub fn current(&self, now: WorldTime) -> impl Iterator<Item = &Notice> {
         self.latest
             .iter()
+            .chain(&self.standing)
             .filter(move |notice| notice.valid_at(now))
+    }
+
+    /// The standing notice under (topic, publisher, key), if it stands.
+    pub fn standing_notice(
+        &self,
+        topic: &TopicId,
+        publisher: Publisher,
+        key: &str,
+    ) -> Option<&Notice> {
+        self.standing.iter().find(|notice| {
+            notice.topic == *topic
+                && notice.publisher == publisher
+                && notice.standing.as_deref() == Some(key)
+        })
+    }
+
+    /// The board without the standing notice under (topic, publisher, key).
+    pub(crate) fn withdrawn(mut self, topic: &TopicId, publisher: Publisher, key: &str) -> Self {
+        self.standing.retain(|notice| {
+            !(notice.topic == *topic
+                && notice.publisher == publisher
+                && notice.standing.as_deref() == Some(key))
+        });
+        self
     }
 
     /// The board after `notice` is posted: the counter past it, it the newest of its pair, and its
     /// issue time counted, with times older than the window dropped.
     pub(crate) fn posted(mut self, notice: Notice) -> Self {
-        let key = (notice.topic.clone(), notice.publisher);
-        let at = notice.issued_at;
         self.next = notice.id.0 + 1;
+        if notice.standing.is_some() {
+            let key = |held: &Notice| (held.topic.clone(), held.publisher, held.standing.clone());
+            let wanted = key(&notice);
+            match self
+                .standing
+                .binary_search_by(|held| key(held).cmp(&wanted))
+            {
+                Ok(index) => self.standing[index] = notice,
+                Err(index) => self.standing.insert(index, notice),
+            }
+            return self;
+        }
+        let Publisher::Person(person) = notice.publisher else {
+            // A requested notice that does not stand: the newest of its (topic, publisher), with no issue limit.
+            let key = (notice.topic.clone(), notice.publisher);
+            match self
+                .latest
+                .binary_search_by(|held| (held.topic.clone(), held.publisher).cmp(&key))
+            {
+                Ok(index) => self.latest[index] = notice,
+                Err(index) => self.latest.insert(index, notice),
+            }
+            return self;
+        };
+        let key = (notice.topic.clone(), notice.publisher);
+        let issued_key = (notice.topic.clone(), person);
+        let at = notice.issued_at;
         match self
             .latest
             .binary_search_by(|held| (held.topic.clone(), held.publisher).cmp(&key))
@@ -188,15 +313,15 @@ impl BoardState {
         let since = at.seconds() - WINDOW_SECONDS;
         let index = match self
             .issued
-            .binary_search_by(|row| (row.topic.clone(), row.publisher).cmp(&key))
+            .binary_search_by(|row| (row.topic.clone(), row.publisher).cmp(&issued_key))
         {
             Ok(index) => index,
             Err(index) => {
                 self.issued.insert(
                     index,
                     Issued {
-                        topic: key.0,
-                        publisher: key.1,
+                        topic: issued_key.0,
+                        publisher: issued_key.1,
                         times: Vec::new(),
                     },
                 );

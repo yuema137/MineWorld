@@ -127,7 +127,6 @@ def _registry() -> dict[str, Renderer]:
         economy,
         movement,
         naming,
-        notices,
         presence,
         relationships,
     )
@@ -143,7 +142,6 @@ def _registry() -> dict[str, Renderer]:
         "named": naming.named,
         "walk-started": movement.walk_started,
         "walk-ended": movement.walk_ended,
-        "notice-published": notices.notice_published,
         "sold": economy.sold,
         "listed": economy.listed,
         "price-set": economy.price_set,

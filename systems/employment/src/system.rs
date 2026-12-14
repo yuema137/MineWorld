@@ -197,6 +197,8 @@ impl System for EmploymentSystem {
                 .emitting::<ItemsProduced>()
                 .emitting_internal::<ProvisionApplied>()
                 .emitting_internal::<ProvisionLifted>()
+                .emitting_internal::<crate::terms::NoticeRequested>()
+                .emitting_internal::<crate::terms::NoticeWithdrawalRequested>()
                 .subscribing_to::<Hired>()
                 .subscribing_to::<ShiftStarted>()
                 .subscribing_to::<ShiftEnded>()

@@ -5,7 +5,7 @@
 //! topics:                              # 1 … 32 topics, keyed by dotted id
 //!   prices.ingredients:
 //!     body: prices                     # prices | text
-//!     publishers: [carol]              # 1 … 16 person keys
+//!     publishers: [carol]              # 0 … 16 person keys; none for a topic only requested notices use
 //!     valid_for: { min: "1h", max: "48h" }
 //!     per_day: 4                       # in any 24 h of world time
 //! defaults:                            # optional
