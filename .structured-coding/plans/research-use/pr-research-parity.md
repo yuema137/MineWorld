@@ -691,9 +691,26 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   facts (the counter is `Walking` state): INCONCLUSIVE; stalled walks overall fell. The 06:00 rush and café door are
   not split out yet. The gave-way shift from walkers to idle people follows from walks 30× shorter: most people are
   idle at any instant.
-- **Not done (open):** the §4.10 golden re-recordings (decision summaries, Lakeside doorways-only, posture life,
-  pre-N2 summary, protocol evidence, trial-a "Example at" blocks) and the behavioural CLI tests that read them;
-  free trial-a checks 1–9, 11.
+- **Merge with main after RP-b1 (#852) and LDL (#850), `74a1ff9ad` (resume session, 2026-12-13).** Resolution keeps
+  RP-b1's `Consult::elapsed`/`period`, `busiest_draw`, `addressed`, reply consults and `check_period`, and RP-a's removal
+  of every walking path: no `Consult::stride`, no `DecisionModel`/`SeatModel::step`; `run` (RP-b1's
+  `run/{schedule,consult}.rs`) runs rounds of the pace when every seat is in-process and of `--step` with a lockstep
+  seat, consulting between lattice instants only a reply consult or an external step (no `Kind::Stride`, no walker
+  consults); caps `pace − 1` / `step − 1`; `PacedSeat` keeps the lattice and reply consults with no walking state. LDL's
+  `reached` stays on the disclosed `walking` record (§9: LDL landed first, so RP-a carried the change): an accepted
+  `walk-to` arms it, and the hosted seat's reflection guard is `_reflects_last` (the pacer and `_walking` are gone).
+- **Goldens (§4.10), re-recorded once on that merge, each naming both reasons** (`848fee662`): decision summary
+  (consults 102 943 → 45 784, the 58 179 `walk-step` consults leaving; walks 13 489 → 13 670), Lakeside doorways-only
+  (consults 73 206 → 44 330; walks 12 372 → 12 336), posture life ×3 (the test's writer), pre-N2 summary (consults
+  6 768 → 2 520; walks 602 → 607; new sha256). The bodies scan (`tests/bodies/mod.rs`) checks after each request or
+  stride-clock wake (`Cause::Wake`).
+- **Discovery (RP-b1 × RP-a, bounded):** `walk_parity.rs` and `walking_pace.rs` assumed the walker's first walk is asked
+  at every host's first consult; under RP-b1 a non-punctual part's walk is the agenda *rate's* draw, which at the hosted
+  5 s lattice (scale 1) almost never fires in the test's minute. The walker's part is now punctual and begins a minute
+  after genesis, so the commute rung (condition class, no draw) asks the same `walk-to` at genesis in every host.
+  INV-RP-1 is about the same requests; it holds: run, 1× and 12× give the identical walk (PASS).
+- **Still open:** protocol evidence regeneration (`clients/protocol/run.sh evidence` and the S34-f sit recordings, which
+  `ac13_semantic_parity.rs` replays), trial-a "Example at" blocks and free checks 1–9, 11 (after merge, §8).
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).
