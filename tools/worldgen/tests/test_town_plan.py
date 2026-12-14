@@ -49,6 +49,17 @@ def test_employment_is_the_bls_ratio_and_every_shop_is_staffed(residents: int) -
         assert job.shift[0] < job.shift[1]
 
 
+@pytest.mark.parametrize("residents", [30, 100, 300])
+def test_same_sex_couples_are_allocated_at_the_acs_share(residents: int) -> None:
+    town = _plan(residents)
+    couples = [h for h in town.households if h.kind == "couple"]
+    same = sum(1 for h in couples if h.same_sex)
+    assert all(h.kind == "couple" for h in town.households if h.same_sex)
+    target = town.targets["couples"]["same-sex"]
+    assert target == pytest.approx(0.020417 * len(couples))
+    assert abs(same - target) <= 0.5  # largest remainder over two cells
+
+
 def test_every_household_has_a_home_of_its_own() -> None:
     town = _plan(100)
     homes = [h.home for h in town.households]

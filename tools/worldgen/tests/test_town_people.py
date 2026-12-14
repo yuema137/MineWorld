@@ -57,7 +57,8 @@ def test_households_names_and_jobs(n: int) -> None:
         members = [p for p in people if p.household.home == household.home]
         if household.kind == "couple":
             assert len({p.name.split(" ", 1)[1] for p in members}) == 1, members
-            assert members[0].sampled.sex != members[1].sampled.sex, members
+            same = members[0].sampled.sex == members[1].sampled.sex
+            assert same == household.same_sex, members
 
 
 def test_older_adults_are_employed_less_often_than_prime_age_adults() -> None:
@@ -67,7 +68,31 @@ def test_older_adults_are_employed_less_often_than_prime_age_adults() -> None:
         group = [p for p in people if lo <= p.sampled.age < hi]
         return sum(1 for p in group if p.job) / len(group)
 
-    assert rate(65, 120) < rate(25, 55)
+    # BLS 2024: 18.9 % of people 65 and over are employed, about 80 % of those 25-54. Drawn by those weights,
+    # the old are employed at well under half the prime-age rate; drawn uniformly, at about the same rate.
+    assert rate(65, 120) < 0.5 * rate(25, 55), (rate(65, 120), rate(25, 55))
+
+
+@pytest.mark.parametrize("ancestry", ["asian", "hispanic-or-latino", "black"])
+def test_surnames_follow_the_sampled_ancestry(ancestry: str) -> None:
+    town = plan(load_spec(SPEC), TABLES, 100, 1, frontages(read_base(BASE)))
+    cast_ = [Sampled(s.sex, s.age, ancestry) for s in _cast(100)]
+    rows = cast(list[dict[str, object]], TABLES["names-surname"].section("surnames")["rows"])
+    share = {str(r["name"]): cast(dict[str, float], r["percent"])[ancestry] for r in rows}
+    drawn = [share[p.name.split(" ", 1)[1]] for p in residents(town, TABLES, cast_)]
+    # Drawn by count alone, a surname's mean share of this ancestry would be the count-weighted mean over the
+    # table; drawn by ancestry (Census 2010's shares), it is well above that.
+    counts = {str(r["name"]): float(cast(float, r["count"])) for r in rows}
+    baseline = sum(counts[n] * share[n] for n in share) / sum(counts.values())
+    mean = sum(drawn) / len(drawn)
+    assert mean > 1.5 * baseline, (ancestry, mean, baseline)
+
+
+def test_an_age_below_the_labour_table_is_refused_by_name() -> None:
+    town = plan(load_spec(SPEC), TABLES, 30, 1, frontages(read_base(BASE)))
+    young = [Sampled("female", 17, "white"), *_cast(29)]
+    with pytest.raises(TownRefused, match="age 17"):
+        residents(town, TABLES, young)
 
 
 def test_a_duplicate_full_name_is_redrawn() -> None:
@@ -94,7 +119,7 @@ def test_every_routine_keeps_schedule_s_rules_and_work_is_punctual(n: int) -> No
     rng = random.Random(1)
     places = {w.key for w in town.workplaces} | {h.key for h in town.homes}
     for person in people:
-        day = routine(person, person.household.home, TABLES, ["cafe", "store"], ["park"], rng)
+        day = routine(person, person.household.home, TABLES, ["cafe", "store"], rng)
         assert 2 <= len(day) <= 24
         times = [str(s["from"]) for s in day]
         assert times == sorted(times) and len(set(times)) == len(times)
@@ -106,16 +131,20 @@ def test_every_routine_keeps_schedule_s_rules_and_work_is_punctual(n: int) -> No
         else:
             assert not work
         assert day[-1]["place"] == person.household.home
+        # R1 (operator, 2026-12-13): lunch and leisure are at home; going out is the person's decision.
+        for part in day:
+            if part["label"] in ("lunch", "leisure", "home"):
+                assert part["place"] == person.household.home, (person.key, part)
 
 
 def test_meal_and_errand_hours_come_from_the_atus_rows() -> None:
     _, people = _town(100)
     idle = next(p for p in people if p.job is None)
-    hours = Counter(
-        str(routine(idle, "home", TABLES, ["cafe"], ["park"], random.Random(s))[1]["from"])
-        for s in range(50)
-    )
+    days = [routine(idle, "home", TABLES, ["cafe"], random.Random(s)) for s in range(50)]
+    hours = Counter(str(day[1]["from"]) for day in days)
     assert hours == Counter({"12:00": 50})  # lunch: the eating row's midday peak, ATUS A-3 2025
+    errands = Counter(str(day[0]["from"]) for day in days)
+    assert set(errands) <= {"08:00", "09:00", "10:00", "11:00"}  # purchasing, breakfast to lunch
 
 
 def test_personas_hold_only_the_person_s_own_facts() -> None:

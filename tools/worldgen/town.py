@@ -134,13 +134,12 @@ def generate(
         for w in town_plan.workplaces
         if any(economy.kcal.get(k, 0) > 0 for _, ks in w.shop for k in ks)
     ]
-    leisure = [w.key for w in town_plan.workplaces if {"park", "plaza", "library"} & set(w.tags)]
     names = {w.key: w.name for w in town_plan.workplaces}
     rng = random.Random(f"larkfield-routines:{seed}:{residents_count}")
     person_docs: dict[str, Doc] = {}
     for person in people:
         home = person.household.home
-        day = routine(person, home, tables, food, leisure, rng)
+        day = routine(person, home, tables, food, rng)
         phrase = _home_phrase(town_plan, home, docs)
         person_docs[person.key] = _person(person, day, persona(person, names, phrase), produces)
     _place_people(person_docs, docs)
@@ -284,6 +283,15 @@ def _report(
             {
                 s: sum(1 for h in town_plan.homes if h.structure == s)
                 for s in ("detached", "attached", "flat")
+            },
+        ),
+        (
+            "couples",
+            {
+                "same-sex": sum(1 for h in town_plan.households if h.same_sex),
+                "opposite-sex": sum(
+                    1 for h in town_plan.households if h.kind == "couple" and not h.same_sex
+                ),
             },
         ),
         ("employed", {"employed": len(town_plan.jobs)}),

@@ -21,6 +21,14 @@ sources:
     read: '2026-12-13'
     status: read
     note: "Census Reporter republishes the Bureau's tables; publisher table https://data.census.gov/table/ACSDT1Y2024.B25024?g=050XX00US06073. The API's response bytes may differ on a later fetch if Census Reporter reformats them; the cells may not."
+  acs-2024-1y-sd-b09019:
+    cite: "U.S. Census Bureau, American Community Survey 2024 1-year estimates, table B09019 (household type including living alone by relationship), San Diego County, CA (05000US06073): B09019010 opposite-sex spouse, B09019011 same-sex spouse"
+    url: https://api.censusreporter.org/1.0/data/show/acs2024_1yr?table_ids=B09019&geo_ids=05000US06073
+    file: acs-b09019.json
+    sha256: a07213f0f8b7b534b55f8ce1edb609ac7b57b4f51d09f5ffd8dc4f242dd21709
+    read: '2026-12-13'
+    status: read
+    note: "B11009 (coupled households by type), the table the ruling named, is not served by Census Reporter and the Census API needs a key; B09019 carries the same split as people: one spouse per married-couple household. Publisher table https://data.census.gov/table/ACSDT1Y2024.B09019?g=050XX00US06073"
   census-1990-first-names:
     cite: "U.S. Census Bureau, Frequently Occurring First Names and Surnames from the 1990 Census, dist.female.first and dist.male.first"
     url: https://www2.census.gov/topics/genealogy/1990surnames/
@@ -41,10 +49,13 @@ sources:
     cite: "U.S. Bureau of Labor Statistics, Occupational Employment and Wage Statistics, May 2025, San Diego-Chula Vista-Carlsbad, CA MSA (41740), median hourly wage by occupation (series OEUM0041740000000<SOC>08)"
     url: https://api.bls.gov/publicAPI/v2/timeseries/data/
     file: oews-41740.json
-    sha256: 2a8afd4e94f517c5d3c5d5b334f6c9f3c28211b78f5b877caa89c49ef4899c92
+    # The response's `responseTime` differs on every call, so the hash is over the response without it, with
+    # sorted keys (derive.py `_identity`).
+    volatile: [responseTime]
+    sha256: a3cb95ea82bc0fd580a250bb46380a0953a62dc130bf5c94a9c22c06dd584824
     read: '2026-12-13'
     status: read
-    note: "One POST of the series list in wages.yaml's `occupations`; the response carries the latest annual value (May 2025)."
+    note: "One POST of derive.py's OCCUPATIONS series, in that order (derive.py --fetch); the response carries the latest annual value (May 2025)."
   atus-a3-2025:
     cite: "U.S. Bureau of Labor Statistics, American Time Use Survey, Table A-3, 2025 annual averages, as transcribed in cognition/motivated/data/atus-a3-2025.tsv (see its NOTICE)"
     url: https://www.bls.gov/tus/tables/a3-2025.htm

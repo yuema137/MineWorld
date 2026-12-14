@@ -1460,16 +1460,58 @@ impact-selected `python` layer runs `pytest tools/worldgen` on all three), and L
 - **F-LT-4:** the tiler is broken against the town rule (Q-LT-9).
 - **G-LT-5 (LT-c):** given names are not weighted by birth year: the SSA yob files refused automated download
   (HTTP 403), so names come from the Census 1990 first-name frequencies by sex (D-LTc-1).
-- **G-LT-6 (LT-c):** same-sex couples are not modelled: a couple is the nearest in age of the other sex where the cast
-  has one. No table of the same-sex share was read.
+- **G-LT-6 (LT-c): closed** by the operator's ruling of 2026-12-13. Same-sex couples are allocated at the ACS 2024
+  San Diego share of married couples:
+  - B09019011 same-sex spouses 11 818, against all spouses (B09019010 + B09019011) 578 845, a share of 0.020417 (`households.yaml`).
+  - Allocated by largest remainder, like the other cells. It yields 0 of 7 couples at 30 residents (target 0.14)
+    and 1 of 25 at 100 (target 0.51).
+  - The ruling named B11009. Census Reporter does not serve it, and the Census API needs a key. B09019 carries the
+    same split counted by person, one spouse per married-couple household.
+  - The split between male and female couples is not modelled: a partner has the first member's sex.
 - **G-LT-7 (LT-c):** no `appearance:` look for generated people (C0 audit); a presentation PR or the `attributes`
-  system is the owner.
+  system is the owner. Until then Larkfield is **research-only**: in a client, its people draw the fallback
+  figure, below `npc-same-standard` (red team #844).
 - **G-LT-8 (LT-c):** personas carry a summary of the person's own facts only, no traits or speech: no sourced
   personality data was read. Owner: the person-model work.
-- **G-LT-9 (LT-c):** no authorable initial familiarity between housemates (C0 audit). Owner: the `relationships`
-  pack, by an operator decision.
+- **G-LT-9 (LT-c):** no authorable initial familiarity between housemates (C0 audit). The operator ruled on
+  2026-12-13 (R2) that `relationships` gets an authorable section. Its design is PR RI, #847
+  (`pr-relationships-initial.md`, DRAFT), owned by `relationships`, with ARC-395 proposed; it is not part of LT-c.
+  T1's prereg states the starting condition (red team #844).
 - **G-LT-10 (LT-c):** mobile homes and boats/RVs (ACS B25024 010, 011) are not modelled; the structure shares are
   renormalised over one-unit and multi-unit structures.
+
+#### LT-c review round (red team `_reviews/844-20261213.md`, PASS-WITH-NITS; operator rulings 2026-12-13)
+
+| Item | Disposition |
+| --- | --- |
+| **R1** (an authored daily lunch and leisure outing) | **Ruled:** lunch and leisure default to home. Going out is the person's decision (needs, controllers). `town_people.routine` writes `lunch` and `leisure` at the home Place. The non-employed keep one errand at a food shop (the purchasing row's hours), and the employed keep one after the shift. The test asserts every `lunch`, `leisure` and `home` part is at home |
+| **R2** (couples start as strangers) | **Ruled:** a separate design, PR RI (#847), not folded in (G-LT-9 above) |
+| **G-LT-6** | **Ruled:** same-sex couples at the ACS share (above) |
+| **N1** (the reproduction check runs only where the raw files are) | `derive.py --fetch --sources DIR --check` downloads every raw source and checks it. A fresh fetch on 2026-12-13 matched every recorded hash. The BLS response's per-call `responseTime` is excluded from its hash (`volatile` in `sources.yaml`). DEP-169 records that Census Reporter's bytes may change without a cell changing. **Not done here: a scheduled job.** Any change under `.github/` is a global CI prefix (`scripts/ci_impact.py` `GLOBAL_PREFIXES`), which would make this PR run the full matrix. Scheduling the command (weekly or nightly) is the CI owner's one-line change, offered to the coordinator |
+| **N2** (`ratio(age)` raises `ValueError` below 20) | `town_people.employment_ratio` refuses by name (`TownRefused("age 17", "below the labour table's first band (20)")`), tested |
+| National households (D-LTc-4) | A **modelling choice**: CPS ASEC's adults-per-household distribution is national. San Diego's higher housing cost likely means more multi-adult households. A San Diego check against ACS B11016 (household size, persons not adults) is left to LT-d's report |
+| Work-at-home reading | `all-work-at-home-share` is ATUS Table 6's per day worked share of the employed who did not work at their workplace ("elsewhere", mostly home), used as a per-person "works from home". Shifts are daily (G-LT-3), so the per-day and per-person readings coincide here. Table 6 has no "only at home" row |
+| SSA by birth year (D-LTc-1) | The operator may fetch `names.zip` once by hand. With its SHA-256 and read date recorded, `derive.py` can weight given names by birth year as designed |
+
+**Extra mutants (each applied, caught, reverted):**
+- Surnames drawn by count alone, ignoring ancestry: caught by `test_surnames_follow_the_sampled_ancestry[asian]`.
+- Employment uniform by age: it survived the first version of the test, which compared only that the old are employed
+  less often. The test now requires the 65+ rate to be under half the 25–54 rate (BLS 18.9 % against ≈ 80 %), and the
+  mutant is caught by `test_older_adults_are_employed_less_often_than_prime_age_adults`.
+- The work-at-home share forced to 0: caught by `test_employment_is_the_bls_ratio_and_every_shop_is_staffed[30]`.
+- The work-at-home share forced to 1: caught; with no jobs left on site, the plan refuses "cannot staff every shop".
+- R1, lunch at a food place: caught by `test_every_routine_keeps_schedule_s_rules_and_work_is_punctual[30]`.
+
+**Local validation of the review round (macOS, through `with-slot.sh`):**
+
+| Check | Result |
+| --- | --- |
+| ruff, format, pyright | PASS |
+| `TOWN_SOURCES=… pytest tools/worldgen` (unit, real binary, `derive.py` reproduction; no skips) | PASS: 82 passed. The new tests are the same-sex allocation ×3, surnames by ancestry ×3 and the age refusal |
+| `derive.py --sources … --check` | PASS |
+| `derive.py --fetch --check` into an empty directory | PASS |
+| Plan reports | couples: same-sex 0 / opposite-sex 7 at 30; 1 / 24 at 100 |
+
 
 ### 15.3 Deviations
 Bounded, LT-c (recorded as they were made; none touches §14.1 or a frozen decision's substance):

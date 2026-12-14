@@ -7,8 +7,8 @@ households    couples are the nearest in age; housemates take the plan's househo
 names         a given name by sex (Census 1990 first-name frequencies), a surname by ancestry (Census 2010
               surname shares); a couple and their relatives share one; full names unique (redrawn)
 jobs          the plan's jobs to adults drawn by the BLS employment ratio of their age
-routines      the shift, then one hour of errands at a food shop; or, without a job, errands, lunch, leisure,
-              home at hours drawn from ATUS Table A-3's rows (D-LT-6)
+routines      the shift, then one hour of errands at a food shop; or, without a job, errands at a food shop,
+              then lunch, leisure and the evening at home (R1), at hours drawn from ATUS Table A-3's rows (D-LT-6)
 persona       a summary of the person's own facts only (I-LT-4), refused if it holds a pre-registered phrase
 money         Market Town's savings (USD 10 000 employed, 25 000 not), checked against 300 days of the
               dearest food per kcal the town sells (FE-b §5), refused if short
@@ -138,16 +138,15 @@ class Resident:
     job: Job | None
 
 
-def residents(
-    plan: TownPlan, tables: Mapping[str, Table], sampled: Sequence[Sampled]
-) -> list[Resident]:
-    """Who lives in each household, their names and their jobs: deterministic in (plan, tables, sampled)."""
-    rng = random.Random(f"larkfield-people:{plan.seed}:{plan.residents}")
+def _households(plan: TownPlan, sampled: Sequence[Sampled], rng: random.Random) -> list[list[int]]:
+    """The cast's indices for each household, in the plan's order.
+
+    Couples are formed first, so that a partner of the wanted sex is still in the pool: each the nearest in age
+    of the other sex, or of the same sex for a same-sex couple (ACS B09019's share, allocated in the plan),
+    where the cast has one."""
     pool = list(range(len(sampled)))
     rng.shuffle(pool)
     groups: dict[int, list[int]] = {}
-    # Couples first, so that a partner of the other sex is still in the pool: each the nearest in age of the
-    # other sex where the cast has one. Same-sex couples are not modelled (gap G-LT-6, design §15.2).
     for household in sorted(plan.households, key=lambda h: (h.kind != "couple", h.index)):
         first = pool.pop(0)
         group = [first]
@@ -155,7 +154,7 @@ def residents(
             partner = min(
                 pool,
                 key=lambda i: (
-                    sampled[i].sex == sampled[first].sex,
+                    (sampled[i].sex == sampled[first].sex) != household.same_sex,
                     abs(sampled[i].age - sampled[first].age),
                     i,
                 ),
@@ -165,8 +164,18 @@ def residents(
         while len(group) < household.adults:
             group.append(pool.pop(0))
         groups[household.index] = group
-    members = [groups[household.index] for household in plan.households]
+    return [groups[household.index] for household in plan.households]
 
+
+def _names(
+    plan: TownPlan,
+    tables: Mapping[str, Table],
+    sampled: Sequence[Sampled],
+    members: Sequence[Sequence[int]],
+    rng: random.Random,
+) -> dict[int, str]:
+    """A unique full name per person: a couple and their relatives share a surname drawn by the first member's
+    ancestry; everyone else draws their own."""
     given = {sex: tables["names-given"].distribution(sex) for sex in ("female", "male")}
     surnames = _surname_weights(tables["names-surname"])
     used: set[str] = set()
@@ -187,43 +196,39 @@ def residents(
                 )
             used.add(full)
             names[person] = full
+    return names
 
+
+def employment_ratio(tables: Mapping[str, Table], age: int) -> float:
+    """The BLS employment-population ratio of the band `age` falls in; refused by name below the first band."""
+    section = cast(Node, tables["labour"].section("by_age")["employment-population-ratio"])
+    bands = cast(list[Node], section["bands"])
+    below = [b for b in bands if int(cast(int, b["from"])) <= age]
+    if not below:
+        lowest = min(int(cast(int, b["from"])) for b in bands)
+        raise TownRefused(f"age {age}", f"below the labour table's first band ({lowest})")
+    return float(cast(float, max(below, key=lambda b: int(cast(int, b["from"])))["value"]))
+
+
+def residents(
+    plan: TownPlan, tables: Mapping[str, Table], sampled: Sequence[Sampled]
+) -> list[Resident]:
+    """Who lives in each household, their names and their jobs: deterministic in (plan, tables, sampled)."""
+    rng = random.Random(f"larkfield-people:{plan.seed}:{plan.residents}")
+    members = _households(plan, sampled, rng)
+    names = _names(plan, tables, sampled, members, rng)
     # Who is employed: weighted by the BLS ratio of their age, without replacement (Efraimidis-Spirakis keys).
-    bands = cast(
-        list[Node],
-        cast(Node, tables["labour"].section("by_age")["employment-population-ratio"])["bands"],
-    )
-
-    def ratio(age: int) -> float:
-        return float(
-            cast(
-                float,
-                max(
-                    (b for b in bands if int(cast(int, b["from"])) <= age),
-                    key=lambda b: int(cast(int, b["from"])),
-                )["value"],
-            )
-        )
-
-    keys = {i: rng.random() ** (1 / ratio(sampled[i].age)) for i in range(len(sampled))}
+    ratio = {i: employment_ratio(tables, s.age) for i, s in enumerate(sampled)}
+    keys = {i: rng.random() ** (1 / ratio[i]) for i in range(len(sampled))}
     employed = sorted(keys, key=lambda i: (-keys[i], i))[: len(plan.jobs)]
     jobs = list(plan.jobs)
     rng.shuffle(jobs)
     job_of = dict(zip(sorted(employed), jobs, strict=True))
-
-    found: list[Resident] = []
-    for household, group in zip(plan.households, members, strict=True):
-        for person in group:
-            found.append(
-                Resident(
-                    slug(names[person]),
-                    names[person],
-                    sampled[person],
-                    household,
-                    job_of.get(person),
-                )
-            )
-    return found
+    return [
+        Resident(slug(names[p]), names[p], sampled[p], household, job_of.get(p))
+        for household, group in zip(plan.households, members, strict=True)
+        for p in group
+    ]
 
 
 def _hours(row: Sequence[int], window: range) -> dict[str, float]:
@@ -253,7 +258,6 @@ def routine(
     home: str,
     tables: Mapping[str, Table],
     food: Sequence[str],
-    leisure: Sequence[str],
     rng: random.Random,
 ) -> list[Doc]:
     """The person's day (schedule's `routine`, ARC-32), from their job and ATUS's hours (D-LT-6)."""
@@ -277,10 +281,12 @@ def routine(
         return segments
     errand = int(_draw(rng, _hours(buying, range(breakfast, lunch))))
     outing = int(_draw(rng, _hours(resting, range(lunch + 1, dinner))))
+    # Lunch and leisure are at home (operator ruling R1, 2026-12-13): ATUS A-3 says when people eat and rest,
+    # not where, and whether to go out is the person's decision (needs, controllers), never authored here.
     return [
         {"from": _clock(errand * 60), "place": rng.choice(food), "label": "errands"},
-        {"from": _clock(lunch * 60), "place": rng.choice(food), "label": "lunch"},
-        {"from": _clock(outing * 60), "place": rng.choice(leisure), "label": "leisure"},
+        {"from": _clock(lunch * 60), "place": home, "label": "lunch"},
+        {"from": _clock(outing * 60), "place": home, "label": "leisure"},
         {"from": _clock(dinner * 60), "place": home, "label": "home"},
     ]
 

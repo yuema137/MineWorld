@@ -1,6 +1,8 @@
 """Reduce the town generator's large raw sources to the cited tables beside this file (pr-large-towns.md §6.2 C1).
 
-    uv run --locked python tools/worldgen/data/derive.py --sources DIR [--out DIR]
+    uv run --locked python tools/worldgen/data/derive.py --sources DIR [--out DIR] [--check] [--fetch]
+
+`--fetch` downloads the raw files into DIR first; with `--check`, that is the drift check (red team #844 N1).
 
 DIR holds the raw files `sources.yaml` names. Each is refused unless its SHA-256 equals the recorded one, so a
 table can only come from the bytes it cites. The output is deterministic (sorted keys, LF, fixed float format):
@@ -18,6 +20,7 @@ import hashlib
 import io
 import json
 import sys
+import urllib.request
 import zipfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -94,15 +97,24 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _raw(sources_dir: Path, name: str, expected: str) -> bytes:
+def _identity(data: bytes, volatile: Sequence[str]) -> bytes:
+    """The bytes a source's SHA-256 is taken over: the file itself, or, for a JSON response with `volatile`
+    top-level fields (the BLS API's `responseTime`, which differs on every call), the response without them,
+    re-serialised with sorted keys."""
+    if not volatile:
+        return data
+    document = {k: v for k, v in json.loads(data).items() if k not in volatile}
+    return json.dumps(document, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _raw(sources_dir: Path, name: str, expected: str, volatile: Sequence[str] = ()) -> bytes:
     path = sources_dir / name
     if not path.is_file():
         raise DeriveRefused(f"derive: {path}: missing; fetch it from the url in sources.yaml")
     data = path.read_bytes()
-    if _sha256(data) != expected:
-        raise DeriveRefused(
-            f"derive: {path}: SHA-256 {_sha256(data)} is not the recorded {expected}"
-        )
+    found = _sha256(_identity(data, volatile))
+    if found != expected:
+        raise DeriveRefused(f"derive: {path}: SHA-256 {found} is not the recorded {expected}")
     return data
 
 
@@ -151,10 +163,17 @@ def households(
         if adults == 2 and kind in (1, 2):
             married_two += weight
     source = "cps-asec-2025"
+    spouses_meta = manifest["acs-2024-1y-sd-b09019"]
+    spouses = json.loads(_raw(sources_dir, str(spouses_meta["file"]), str(spouses_meta["sha256"])))
+    cells = spouses["data"]["05000US06073"]["B09019"]["estimate"]
+    opposite, same = float(cells["B09019010"]), float(cells["B09019011"])
     return {
         "format": 1,
         "table": "households",
-        "sources": {source: _source_entry(meta)},
+        "sources": {
+            source: _source_entry(meta),
+            "acs-2024-1y-sd-b09019": _source_entry(spouses_meta),
+        },
         "distributions": {
             "adults-per-household": {
                 "source": source,
@@ -168,6 +187,12 @@ def households(
                 "source": source,
                 "note": "two-adult households whose type is a married-couple primary family (HRHTYPE 1, 2)",
                 "value": round(married_two / by_adults["2"], 6),
+            },
+            "same-sex-share-of-married-couples": {
+                "source": "acs-2024-1y-sd-b09019",
+                "note": f"same-sex spouses B09019011 ({int(same)}) over all spouses B09019010 + B09019011 "
+                f"({int(opposite + same)}): one spouse per married-couple household",
+                "value": round(same / (opposite + same), 6),
             },
             "mean-adults-per-household": {
                 "source": source,
@@ -299,7 +324,9 @@ def atus_timing(
 
 def wages(manifest: Mapping[str, Mapping[str, object]], sources_dir: Path) -> dict[str, object]:
     meta = manifest["bls-oews-2025-sd"]
-    document = json.loads(_raw(sources_dir, str(meta["file"]), str(meta["sha256"])))
+    volatile = cast(list[str], meta.get("volatile", []))
+    raw = _raw(sources_dir, str(meta["file"]), str(meta["sha256"]), volatile)
+    document = json.loads(raw)
     found: dict[str, dict[str, object]] = {}
     for series in document["Results"]["series"]:
         soc = series["seriesID"][-8:-2]
@@ -348,6 +375,36 @@ def derive(sources_dir: Path) -> dict[str, str]:
     return {f"{name}.yaml": render(build(manifest, sources_dir)) for name, build in DERIVED.items()}
 
 
+def _download(url: str, body: bytes | None = None) -> bytes:
+    headers = {"User-Agent": "mineworld-worldgen-derive"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=body, headers=headers)
+    with urllib.request.urlopen(request, timeout=600) as response:
+        return cast(bytes, response.read())
+
+
+def fetch(sources_dir: Path) -> None:
+    """Download every raw source `sources.yaml` names into `sources_dir` (red team #844 N1).
+
+    A file whose bytes are not the recorded ones is then refused by `derive`, by name: the publisher changed the
+    file (or, for Census Reporter's API, only its formatting), and the tables must be re-read, not trusted."""
+    manifest = yaml.safe_load((HERE / "sources.yaml").read_text(encoding="utf-8"))["sources"]
+    sources_dir.mkdir(parents=True, exist_ok=True)
+    for key, meta in manifest.items():
+        if "repository" in meta:
+            continue  # a file of this repository, read in place
+        if key == "bls-oews-2025-sd":
+            series = [f"OEUM0041740000000{soc}08" for soc in OCCUPATIONS]
+            data = _download(str(meta["url"]), json.dumps({"seriesid": series}).encode())
+            (sources_dir / str(meta["file"])).write_bytes(data)
+        elif "files" in meta:
+            for name in meta["files"]:
+                (sources_dir / name).write_bytes(_download(f"{meta['url']}{name}"))
+        else:
+            (sources_dir / str(meta["file"])).write_bytes(_download(str(meta["url"])))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Reduce the town generator's raw sources to tables."
@@ -361,8 +418,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="compare with --out instead of writing"
     )
+    parser.add_argument(
+        "--fetch", action="store_true", help="download the raw sources into --sources first"
+    )
     args = parser.parse_args(argv)
     try:
+        if args.fetch:
+            fetch(args.sources)
         files = derive(args.sources)
     except DeriveRefused as refusal:
         print(refusal, file=sys.stderr)

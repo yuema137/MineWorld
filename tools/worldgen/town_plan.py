@@ -49,6 +49,8 @@ class Household:
     kind: str
     """`single`, `couple` (the first two adults; any others are their adult relatives) or `roommates`."""
     home: str
+    same_sex: bool = False
+    """A couple of two people of the same sex (ACS B09019's share of married couples, allocated)."""
 
 
 @dataclass(frozen=True)
@@ -440,12 +442,17 @@ def plan(
         tables["households"].value("married-share-of-two-adult-households") * len(multi)
     )
     couples = set(rng.sample(multi, couple_count))
+    same_sex_share = tables["households"].value("same-sex-share-of-married-couples")
+    couple_shares = {"same-sex": same_sex_share, "opposite-sex": 1 - same_sex_share}
+    same_sex_count = largest_remainder(couple_count, couple_shares)["same-sex"]
+    same_sex = set(rng.sample(sorted(couples), same_sex_count))
     households = tuple(
         Household(
             index=i,
             adults=size,
             kind="single" if size == 1 else ("couple" if i in couples else "roommates"),
             home=homes[order[i]].key,
+            same_sex=i in same_sex,
         )
         for i, size in enumerate(sizes)
     )
@@ -467,6 +474,7 @@ def plan(
         targets={
             "adults-per-household": household_targets,
             "structure": {k: count * p for k, p in structure_shares.items()},
+            "couples": {k: couple_count * p for k, p in couple_shares.items()},
             "employed": {
                 "employed": tables["labour"].value("employment-population-ratio") * residents,
             },
