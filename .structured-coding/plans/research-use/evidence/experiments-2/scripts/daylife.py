@@ -142,7 +142,7 @@ def person_days(path, days, scope):
 def consults_by_day(session):
     """{(person id, day): Counter of consult controllers} over the session's decision logs (drivers.py)."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from drivers import Drivers, consult_at, controller_of_record
+    from drivers import UNKNOWN, Drivers, consult_at, controller_of_record
 
     drivers = Drivers(session)
     out = defaultdict(Counter)
@@ -150,6 +150,10 @@ def consults_by_day(session):
         at, person = consult_at(row), drivers.person_of_seat.get(row["seat"])
         if at is not None and person is not None:
             out[(person, (at - BEGIN) // DAY)][controller_of_record(row)] += 1
+    # A person-day up to the first record its rotated logs kept is (partly) unknown: marked, never counted as lm.
+    for person, at in drivers.covered_from.items():
+        for day in range((at - BEGIN) // DAY + 1):
+            out[(person, day)][UNKNOWN] = 1
     return out
 
 

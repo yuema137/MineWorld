@@ -49,7 +49,7 @@ def main(argv):
             if said is not None and " ".join(unit["text"].split()) in said:
                 by_cassette += 1
     tail = f"; cassette rule {by_cassette}" if said is not None else ""
-    print(f"kept {kept} of {total} (source {drivers.source}){tail}")
+    print(f"kept {kept} of {total} ({drivers.summary()}){tail}")
 
 
 if __name__ == "__main__":

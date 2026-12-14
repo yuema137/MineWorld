@@ -11,6 +11,7 @@ fell back on content, and the one at 3000 was the model's. Checked:
   tables    decisions.py's total counts 3 consults, 1 budget refusal; voting.py prints the controller column and
             the split per controller, and an open ballot's yes/no from its votes
 """
+import ast
 import contextlib
 import gzip
 import io
@@ -22,7 +23,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decisions  # noqa: E402
 import voting  # noqa: E402
-from drivers import Drivers  # noqa: E402
+from drivers import CLASS, UNKNOWN, Drivers  # noqa: E402
+
+LOCKSTEP = "cognition/lm-controller/src/mineworld_cognition/controller/lockstep.py"
 
 SEATS = {"format": 4, "seats": [
     {"seat": "alice", "model": {"id": "rule", "assigned": "lm", "chain": ["lm", "rule"]}},
@@ -99,6 +102,33 @@ def main():
         got = [drivers.of("10", at, fid) for fid, at in ((101, 1000), (102, 2000), (103, 3000))]
         check(got == ["lm", "lm", "fallback:stale"], f"the journal decides by request id {got}")
         check(drivers.of("10", 3000) == "fallback:stale", "without a fact id, the journal row at the instant")
+        check("lm_by_absence=2" in drivers.summary(), f"journal holes are counted: {drivers.summary()}")
+        # A later invocation without --cognition (an `opened` row with no seats from request 10 on): Alice's request
+        # 11 was not hosted, so it is her seat's model's, never `lm`.
+        with open(folder / "save" / "drivers.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"kind": "opened", "next_action": "10", "seats": []}) + "\n")
+        with gzip.open(folder / "all.jsonl.gz", "at", encoding="utf-8") as handle:
+            handle.write(json.dumps(vote(105, 4000, "10", 11, "no"), separators=(",", ":")) + "\n")
+        drivers = Drivers(folder)
+        check(drivers.of("10", 4000, 105) == "unhosted:rule", "an unhosted invocation's act is the seat's model's")
+
+        # M8: a seat whose rotated logs lost consults 1-4 is covered only from consult 5's instant.
+        rotated = Path(scratch) / "rotated"
+        session(rotated)
+        logs = rotated / "cognition-state"
+        (logs / "alice.decisions.jsonl.1").unlink()
+        (logs / "alice.decisions.jsonl").write_text(json.dumps(record(5, 2000, "acted", None)) + "\n")
+        drivers = Drivers(rotated)
+        check(drivers.of("10", 1000, 101) == UNKNOWN, "an act before the covered interval is unknown, not lm")
+        check(drivers.of("10", 2000, 102) == "lm", "an act inside it is labelled")
+        check("unknown_rotated=1" in drivers.summary(), f"unknown labels are counted: {drivers.summary()}")
+
+    # N3: the cause classes here are the lm-controller's, read from its source so they cannot drift.
+    source = Path(__file__).resolve().parents[6] / LOCKSTEP
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    table = next(node.value for node in ast.walk(tree)
+                 if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", None) == "FALLBACK_CLASS")
+    check(ast.literal_eval(table) == CLASS, "drivers.CLASS equals lockstep.FALLBACK_CLASS")
     print("all checks passed")
 
 

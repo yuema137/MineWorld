@@ -80,6 +80,7 @@ def main(argv):
         for b, who in sorted({(b, who) for b, *_, who in votes}):
             print(f"controllers\t{b}\t{who}\t{split[(b, who, 'yes')] + split[(b, who, 'no')]}\t"
                   f"{split[(b, who, 'yes')]}\t{split[(b, who, 'no')]}\t{drivers.source}")
+        print(f"drivers\t{drivers.summary()}")
     # blocs: tie class read at the end of the history (a coarse but consistent reading for exploration)
     for b in sorted(ballots):
         choice = {v: c for bb, v, c, *_ in votes if bb == b}

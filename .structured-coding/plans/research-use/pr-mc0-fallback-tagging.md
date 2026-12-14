@@ -237,5 +237,43 @@ check of C2's Rust side. The design's checklists are kept per concern below.
 
 ### Limits
 - Walk strides the cognition process submits after a fallback `go` are the child's (`lm`); inferred labels at a
-  handed-back instant also cover a child stride made before the consult (drivers.py docstring).
-- The hosted (server) runner's handbacks are not journaled (§2 Out).
+  handed-back instant also cover a child stride made before the consult (drivers.py docstring). RP-a (#845) removes
+  `walk-step` (a walk becomes one Process started by its `go`), which removes this limit (red team N5).
+- The hosted (server) runner's handbacks are not journaled (§2 Out); `research-plan-social-sim.md` level-4 item 2
+  now requires the hosted follow-up or "fallback attribution: decision log only" (red team N4).
+
+### Red-team round 1 (`_reviews/855-20261213.md`, PASS-WITH-NITS): conditions and nits
+- **C3, merge.** `origin/main @ f68fe44c6` (RP-b1 #852, LDL r5 #850) merged. RP-b1 moved the loop into
+  `run/schedule.rs` and `Consult` into `run/consult.rs`; `run.rs` was taken from main and MC-0's hunks re-applied:
+  `open_hosting` names each hosted seat's fallback model; `ConsultSchedule::round_consult` keeps the handback and
+  passes a `Fallback` to `Consult` (reply consults pass none); `Consult::run(self)` journals before dispatch. The
+  `daylife.py` add/add was resolved to MC-0's version (main's equals #770's).
+- **C1.** `journal::reconcile` runs on every `run` of a save holding `drivers.jsonl`, with or without
+  `--cognition`, before anything is appended: a `fallback` row is kept only when the save holds request `action`
+  and its actor is the row's `entity`; an `opened` row only when not past the save's next action. An invocation
+  hosting no seat appends an `opened` row with no seats, and `drivers.py` labels a hosted person's request made
+  there `unhosted:<model>`. Test `the_journal_is_reconciled_across_a_kill_and_a_resume_without_cognition`: hosted
+  day 1; forge a row naming another seat's request and one naming the next (never dispatched) request; resume
+  without cognition (both rows gone, an `opened` row with no seats appended); resume with cognition to day 3; the
+  journal agrees with the save over the hosted invocations.
+- **C2.** Inferred path: a seat whose lowest kept consult number is above 1 lost records to rotation; acts before
+  its first kept record are `unknown (log rotated)` and counted (`unknown_rotated`). Journal path: hosted acts
+  labelled `lm` because no row names their request id (`lm_by_absence`), or because the fact carries no request id
+  (`no_request_id`), and `unhosted` labels are counted. Every script prints the counts beside its table
+  (`voting.py` `drivers` row, `loop_share.py` `# drivers` line, `model_lines.py` summary; `daylife.py` marks
+  person-days up to the covered interval). On today's evidence every seat keeps consult 1: `unknown_rotated=0`, the
+  numbers above are unchanged.
+- **N1.** Each row is `sync_data()`ed before its dispatch.
+- **N2.** No tool hashes or copies a save directory as a whole: `Fingerprint::of_save` streams the save's facts
+  through `SqliteBackend`; persistence opens `world.sqlite` by name; the launcher reads no save folder (only its
+  `logs/` and the bundle's client folder) and `--fresh` deletes the folder. `drivers.jsonl` needs no exclusion.
+- **N3.** `test_drivers.py` reads `FALLBACK_CLASS` from `lockstep.py` (AST, no import needed) and checks it equals
+  `drivers.CLASS`.
+- **M7** (reconcile without the actor check): killed by the journal unit test (request 6 under Dev's id kept);
+  the C1 integration test forges the same row. **M8** (`covered_from` ignored): killed by `test_drivers.py` ("an act
+  before the covered interval is unknown, not lm"). **M9** (row after dispatch): not run. A crash-injection hook
+  would be test-only code in `run`; the write-before-dispatch order is reviewed (`Consult::run`), and its failure
+  consequence (a row whose request never reached the save) is what the C1 test forges and reconciliation drops.
+- **Pre-existing failure, not MC-0.** `a_broken_child_stops_the_run_by_name_and_the_save_resumes` fails on
+  `origin/main @ f68fe44c6` unchanged (a detached probe worktree built from main: "2880 steps, 0 submits": the
+  stub's `five` mode never finds a `talk` offer since #852/#850), and identically here.

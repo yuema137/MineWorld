@@ -165,6 +165,7 @@ def main(argv):
     if not items:
         raise SystemExit(__doc__)
     scope = "lm" if speakers is not None else "reference"
+    notes = []
     rows = [HEADER]
     for label, path in items:
         lines, rep, norm_share, exact_share, distinct, top, longest, ack = measure(path, speakers)
@@ -180,8 +181,11 @@ def main(argv):
             lines, rep, norm_share, exact_share, distinct, top, longest, ack = model
             rows.append(f"{label}:model\tlm-model\t{lines}\t{rep}\t{norm_share:.3f}\t{exact_share:.3f}\t"
                         f"{distinct:.3f}\t{top:.3f}\t{longest}\t{ack:.3f}\t{bound:.2f}\tn/a")
+            notes.append(f"# drivers {label}: {drivers.summary()}")
     text = "\n".join(rows) + "\n"
     sys.stdout.write(text)
+    for note in notes:
+        print(note)
     if out:
         with open(out, "w", encoding="utf-8") as handle:
             handle.write(text)
