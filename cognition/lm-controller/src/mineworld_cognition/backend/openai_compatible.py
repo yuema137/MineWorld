@@ -29,6 +29,7 @@ import httpx2
 from mineworld_sdk.wire.ids import JsonValue
 
 from mineworld_cognition.backend.model import (
+    SENT_EVENT,
     BackendFailure,
     Completion,
     CompletionRequest,
@@ -120,8 +121,6 @@ def _parse(payload: JsonValue, request: CompletionRequest) -> Completion | Backe
 SCHEMA_DROPPED_NOTICE = "[cognition] structured output dropped: the server refused the output schema, so this session asks without it"
 """Printed once per backend when the schema is dropped (red team 565-g6 §2b): an unconstrained session must be
 visible, and the live gate fails on it (`correction_memory.rs`)."""
-SENT_EVENT = "send_request_body.complete"
-"""httpcore's trace event (`http11.` or `http2.` prefixed) once a request's body is written: a request sent."""
 SCHEMA_REFUSED_STATUS = frozenset({400, 501})
 SCHEMA_WORDS = ("structured output", "response_format", "json_schema")
 """What a refusal must name to count as "this server cannot constrain output" (§11.13 item 4): Ollama answers 501

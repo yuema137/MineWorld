@@ -15,6 +15,10 @@ Sections **13–22** are a deliberately short pre-implementation checklist over 
 complete statement lives in [`ENGINEERING_STANDARDS.md`](ENGINEERING_STANDARDS.md). Where the two
 differ in detail, that document governs; nothing here relaxes it.
 
+Section **23** (behaviour emerges from explicit world rules and perception; no behavioural patches; operator
+ruling of 2026-12-13) is authoritative like §§1–12, is stated only here, and binds every Controller, every System
+Pack whose rules shape what a Person does, and every experiment configuration.
+
 Before modifying production code, read and follow:
 
 - `docs/VISION.md`
@@ -688,3 +692,208 @@ And for world-facing features:
 If either answer is no, reconsider the design.
 
 MineWorld should grow through independently composable capability, not increasing global coupling.
+
+---
+
+## 23. Behaviour Emerges; It Is Not Patched In
+
+**Status:** authoritative, like §§1–12. **Recorded from the operator on 2026-12-13** (original in Chinese):
+
+> 我们不应该试图加入外在机制来打补丁，而应该让这些行为和思考都涌现出来。
+>
+> (We should not try to add external mechanisms as patches; these behaviours and thoughts should emerge.)
+
+and, earlier the same day, the companion principle: *every mechanism's effect on a person reaches that person as
+perceivable plain feedback, and every rule is explicit*; and the addition: *every mechanism is pluggable and
+tunable, and there are two families of mechanism, a person's own motivation and behaviour, and objective
+social institutions, which interact and act on the world's physics and physiology.*
+
+The rulings on PR #840 (operator, 2026-12-13, "全部照建议，审过即定稿", relayed by the coordinator) approved this
+section's rules and the audit's recommendations Q-EM-1 … Q-EM-11 and Q-EM-14, with two amendments written into
+E-6 and E-9 below; Q-EM-12 and Q-EM-13 are pending.
+
+This section states those rulings as rules. It binds every Controller (rule, `motivated`, LM, scheduled, agent
+adapters), every System Pack whose rules shape what a Person does, and every experiment configuration. It
+builds on `VISION.md` §1.2, `CORE_CONCEPTS.md` INV-4, INV-6 and INV-15, and on the agreed directions in
+`.structured-coding/plans/research-use/person-model.md` (§§4–6), `social-framework.md` (§§4, 6, 9) and
+`health-affect.md` (§4). The audit that applied it first is
+`.structured-coding/plans/research-use/audit-emergence.md`.
+
+### 23.1 Why
+
+A behaviour that the framework produces by a hidden trigger, an injected instruction or a suppression is a
+behaviour of the framework, not of the Person. It cannot be studied (a researcher would measure the patch), it
+cannot be replaced (another Controller kind does not inherit it, so baselines diverge for reasons nobody
+declared), and it hides the defect it covers (a loop that a suppressor stops is still a loop the world gives no
+way to end). Behaviour that arises from explicit rules and from what a Person perceives is reproducible from
+facts, comparable across Controllers, and tunable by changing the rule or the perception, not the outcome.
+
+### 23.2 The four classes
+
+Every mechanism that shapes what a Person thinks about, when they think, or what they do belongs to exactly one
+of four classes. A mechanism that seems to belong to two is split until each part belongs to one.
+
+**(a) World rule.** An explicit rule owned by one System Pack, evaluated by the server for every Person whatever
+drives them, whose outcomes are facts (INV-15). A world rule constrains or causes; it never chooses for a Person.
+It is declared in the owner's contract or configuration with its parameters and their defaults' sources.
+Examples: walking speed and travel time; that a spoken line takes speaking time (CC-d); place occupancy and
+seats; body states and their consequences (hunger rises, a sleeping Person perceives nothing, malnutrition
+degrades faculties); a fine for lateness; a wage paid at a shift's end; a conversation's farewell and parting
+(`ARC-390`). A world rule may be physical or bodily (the world's physics and physiology) or social (an
+Institution's rules-in-use, `social-framework.md` §6).
+
+**(b) Perceivable information.** Content of a Person's Observation, or of the Controller's memory of past
+Observations, that the Person could perceive through an in-world channel: their senses (who and what is here,
+what was said in earshot), their own body (felt words for needs, health and mood), their own possessions and
+home, their own Commitments and today's agenda, and the messages, notices and feedback that owners send (a wage
+received, a fine deducted with its reason, a refusal and its code). It is stated as plain description of what is,
+in the Person's own perspective, never as an instruction. It is disclosed by the owner under the visibility rules
+of `CORE_CONCEPTS.md` §4 (`perceivable`, `learnable`), never assembled by a Controller from world truth the Person
+could not perceive.
+
+**(c) Behavioural patch.** Any mechanism, in a Controller, in a prompt, in a harness or in a System, that decides
+for a Person when to think, what to think about, or what to do, other than as the consequence of a world rule or
+of perceived information. A patch is a defect. Typical forms:
+
+1. a **clock trigger for a behaviour**: a consult fired at a named time-of-day because a behaviour is expected
+   then (a meal hour, "night", a bedtime), rather than by a uniform rhythm or a perceived change;
+2. a **special-purpose trigger**: a consult kind that exists for one expected behaviour (a "part" trigger to make
+   people leave, an "idle" trigger to make them do something);
+3. **suppression or rewriting** of a decision the Person made: dropping a repeated line, replacing an act with a
+   default, filtering an option out of the menu for one Controller kind only;
+4. an **instructing prompt line**: text that tells the model what to do or prefer ("go home at night", "do not
+   repeat yourself", "say goodbye when the conversation is over") rather than what is;
+5. a **hard-coded outcome**: a fixed probability, rate or clock time that states how often or when a behaviour
+   happens ("30 % of consults chat", "lunch at 12:00") rather than a property of the world, the body or the
+   Person from which that frequency would follow;
+6. **privileged knowledge**: a Controller reading world truth the Person could not perceive to decide.
+
+**Attention policy is family M, and bounded.** Which perceived changes a Person attends to (a cooldown on
+repeated arrivals of one person, attending only to people one remembers) is family-M policy. It is allowed only
+when it is declared in data, names no act, treats every change of its kind alike, and its filtered count is
+reported. A filter keyed on an act (whether `talk` is offered, whether a greeting is possible) or on an expected
+behaviour is a special-purpose trigger, form 2.
+
+**A content guard is a declared temporary patch.** A check that refuses one kind of content in a Person's
+decision (an unsupported number in spoken words) is form 3, whatever its motive. It is kept only under E-1: as a
+declared confound, switched by configuration, counted per seat and world day, and named beside every finding it
+could touch. Whether research-integrity guards become a class of their own is pending (audit Q-EM-12).
+
+**(d) Cost control.** A bound on what an experiment spends on cognition: calls, tokens or money per seat-day,
+per wall hour or per call (`ARCHITECTURE.md` §9.1). A cost control is not a world rule and claims nothing about
+the Person. It is declared in experiment or operator configuration, never in a World Pack. When it triggers, the
+trigger is recorded as a controller-side record per seat and per world day, and every report on a run states how
+often each cost control triggered and for which seats; a finding drawn from a run in which a cost control
+triggered names that fact beside the finding. A cost control that triggers on most seat-days of a run is a
+measured confound, not a background detail.
+
+**Not a class: interface mechanics.** The output format, the decision schema, validation of a reply against
+the offers listed, transport retries, a re-ask for an unusable reply, the ordering of a pending queue and the
+seeding of sampling are interface. They shape no behaviour as long as they are **neutral among acts**: a re-ask
+states why the reply could not be used and lists the same offers; a queue keeps the newest perceived change.
+A reviewer records each as interface and checks that neutrality. Interface that is not neutral (a validator
+that refuses one kind of act, a re-ask text that suggests an act) is a patch.
+
+### 23.3 The two families of mechanism
+
+Every social world rule of class (a) and every part of a Controller's decision policy belongs to one of two
+families of mechanism; the two interact only through facts and Observations, and both act on the world's physics
+and physiology (below):
+
+| Family | What it is | Where it lives | Examples |
+| --- | --- | --- | --- |
+| **M — a person's own motivation and behaviour** | how a Person comes to want and choose: needs, drives, traits, dispositions, mood, habits, memory, a decision policy | needs and affect System Packs (fast states); `attributes` and `persona` (traits, dispositions); a Controller's policy **data** (considerations, curves, weights, precedence) or a Controller Pack | the needs catalog (`person-model.md` §5); `motivated` considerations; prepotency as a Controller parameter; `health`/`affect` packs |
+| **I — objective social institutions** | rules that apply to actors whatever they want: rules-in-use, Offices, Provisions, owners' sanctions and payments | System Packs and their Interaction List sections (`social-framework.md` §6, ADICO) | employment shifts, wages and fines; conversation closings and parting; prices; a governance pack's Provisions |
+
+The world's physics and physiology (movement, speaking time, occupancy, body processes) are world rules that
+belong to neither family; they are the stage both families act on. A body state is physiology; what a Person does
+about it is family M.
+
+The families interact as Coleman's macro → micro → macro: an institution's fact reaches a Person as perceivable
+information (b); the Person's motivation (M) chooses an act; the act is judged by rules (a) and becomes a fact an
+institution (I) may answer. Neither family reaches into the other's state.
+
+### 23.4 Rules
+
+1. **E-1 No patches.** A new behavioural patch (§23.2 (c)) is not merged. An existing one is recorded in the
+   emergence audit with its replacement and the measurement that proves the replacement, and is removed when the
+   replacement has been measured. A temporary patch needed to run an experiment before its replacement exists is
+   declared in the experiment's pre-registration as a confound, switched by configuration, and reported with how
+   often it acted; it is never on by default in a reference world.
+2. **E-2 Explicit rules.** Every world rule is declared by its owner, with its parameters, their defaults and
+   the defaults' sources. A rule that exists only as code in a Controller is not a world rule; it is a patch or
+   a Controller policy and is classified as such.
+3. **E-3 Plain perceivable feedback.** Every effect of a mechanism on a Person reaches that Person as perceivable
+   information: the fact, in plain words, through an in-world channel the Person has (a refusal with its reason,
+   a deduction with its cause, a felt need word, a notice). A mechanism whose effect a Person cannot perceive is
+   either a world rule they will perceive through its consequence, or a defect. The same disclosure reaches every
+   Controller kind.
+4. **E-4 One thinking rhythm.** An LM Controller is consulted on one uniform world-time rhythm, the same for every
+   Person and every hour, plus **perceived change**: a new fact in the Person's Observation that the Person could
+   notice (someone arrives or speaks, a need word or health grade changes, a message or notice arrives, an act is
+   refused, a Process ends). No consult kind is fired by a clock time chosen for a behaviour, and no consult kind
+   exists for one expected behaviour. The rhythm's period is a Controller parameter in data; a consult's prompt
+   states the change that prompted it as perceived information, not as a cue for a behaviour.
+5. **E-5 Describe, do not instruct.** A prompt states the Person's perspective, persona, perceived situation,
+   memory and the acts the world offers with their declared requirements. It never tells the model which act to
+   prefer, when to stop, or what not to say. The output format and the decision schema are interface, not
+   instruction, and stay neutral among acts.
+6. **E-6 Outcomes emerge from properties.** A fixed number in a Controller or pack is a property of the world
+   (travel speed), the body (a need's rise per hour), the Person (a trait, a preference weight, a habit's
+   strength) or an institution (a shift time, a fine). It is never the frequency or time of a behaviour that
+   should follow from those properties. Randomness is allowed as a seeded model of individual variation or of
+   unmodelled causes, with its distribution declared as a property and its source cited; a draw that directly
+   decides "does this Person do X now" with a fixed rate is family M policy and must at least live in pluggable
+   data with a cited source (E-7), and is a candidate for replacement by a need, trait or habit from which X
+   follows. **Calibration** of a property against an observed aggregate (pattern-oriented modelling: choosing a
+   need's weight so that the population's eating hours match a time-use survey) is allowed and recorded with the
+   target and the fit; the calibrated value stays a property, and the aggregate used for calibration is never then
+   cited as evidence that the behaviour emerged. The calibration targets and the evaluation targets of a study are
+   **disjoint and pre-registered** before the run (operator, Q-EM-9, 2026-12-13): an evaluation is a held-out
+   comparison. Feeding an aggregate in as an input (a population's hourly
+   share of an activity used as each Person's hourly propensity) is not calibration: it is a hard-coded outcome.
+   A deliberately simple baseline Controller (`rule`, `ARC-23` rule 2) may keep declared literal rates as a null
+   model, provided they live in its policy data and every report names them as inputs, not results (Q-EM-6,
+   approved). `rule` is also the fallback that drives an LM seat's Person after a handback; every act it takes
+   there is likewise an input, not a result, of the LM arm, and is reported as such.
+7. **E-7 Pluggable and tunable.** Every mechanism of family M or I lives in an installable pack or in a
+   Controller's policy data, never as an unparameterised constant in Controller code. Its parameters are
+   declared with defaults, bounds and sources; it can be removed or replaced without editing another mechanism;
+   and a world with it removed remains valid (`VISION.md` §2.4). Prepotency, precedence and weights are
+   Controller parameters (`person-model.md` §5), not code order.
+8. **E-8 Same rules for every Controller.** A world rule applies to players, agents, rule, `motivated` and LM
+   Controllers alike; the server does not know who drives a Person (`ARC-390`). A Controller kind may lack a policy
+   for an act (a baseline that never draws the farewell), but no Controller kind is exempted from a rule or given
+   a rule of its own.
+9. **E-9 Information, not privilege.** A Controller decides only from the Person's Observations and its own memory
+   of them (INV-4). It does not read world truth, other seats' memory, or the clock as a cue the Person does not
+   perceive. Knowing the time of day is perceivable (a clock or daylight) where the world discloses it; using it
+   to fire a behaviour is a patch under E-4. Knowledge of other places, such as what a shop has in stock, is held
+   only as the Person saw it there or heard or read of it; every Controller kind, `rule` included, keeps the memory
+   this needs (operator, Q-EM-10, 2026-12-13: `rule` gains a memory of the shops it has visited; this reverses
+   `pr-s35-nh-hands-and-errands.md` Q-Nh-4 and `ARC-364` N1-I6, which disclosed every shop's stock everywhere so a
+   memoryless controller could skip an empty shop).
+
+### 23.5 How a reviewer judges a mechanism
+
+Answer, in order, with evidence (file and line):
+
+1. **Who decides?** If the server decides for every Person by a declared rule, it is (a). If it only changes what
+   the Person perceives, as plain description of what is (E-5), it is (b). If it decides for the Person, or changes when they are asked, it is a
+   candidate patch: continue.
+2. **Counterfactual perception test.** Hold everything the Person perceives fixed and change only the mechanism.
+   If the Person's behaviour changes, the mechanism acts on behaviour directly and is a patch unless it is the
+   uniform rhythm of E-4.
+3. **Controller-swap test.** Replace the Controller with another kind. If the behaviour the mechanism produces
+   disappears although the world and the Person's perception are unchanged, it lived in the Controller: it is
+   family M policy (allowed only as pluggable, declared data, E-7) or a patch (if it names one behaviour, E-4 to
+   E-6).
+4. **Names a behaviour?** A trigger, prompt line, rate or suppressor whose definition names a specific behaviour
+   (eat, sleep, leave, stop repeating, go home) is a patch, unless it is a world rule about that act (a farewell is
+   an act the world offers; refusing a repeated line is not).
+5. **Spending?** A bound whose purpose is money or compute is (d) and is checked for E-1's reporting duty.
+6. **Plugging.** For (a) and family M policy: is it in a pack or policy data, with declared parameters, defaults and
+   sources, removable without editing another mechanism? A "no" is a finding under E-7.
+
+A finding records the class, the family, the evidence, and, for a patch, the replacement and the measurement that
+will show the replacement works without the patch.

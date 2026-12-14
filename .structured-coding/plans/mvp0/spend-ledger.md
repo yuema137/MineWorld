@@ -94,6 +94,7 @@ rate (claude-api reference, cached 2026-11-03). Design: `research-use/pr-haiku-b
 | Date | Lane / PR | Provider · model | Calls | Cost (USD) | Haiku running total (USD) | Detail |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | Haiku backend design smoke check (docs/pr-design-haiku-backend) | Anthropic · `claude-haiku-5-5` | 14 (10 structured-output and thinking checks, 2 of them an accidental repeat; 4 prompt-caching checks) | 0.0024 (0.002394) | 0.0024 | `research-use/evidence/haiku-smoke-20261212/results.md`; token counts and cost per call measured from each response's usage |
+| 2026-12-13 | HB-a C4: the §6 live dialogue gate on Haiku at `ba9765670` (#829; machine checks PASS) | Anthropic · `claude-haiku-5-5` | 9 (warm-up 1 + ledger 8: 6 recorded with usage, 2 sent without a recorded answer) | 0.0031 (upper bound; the 6 recorded calls measure US$0.001987 with cache reads and writes priced, the warm-up is priced uncached at 1 160 + 33 tokens, and each unrecorded call at the run's largest call) | 0.0055 | `dialogue-memory-evidence/live-gate-20261213-haiku/` |
 
-**Haiku running total: US$0.0024 of the US$190.00 hard stop** (US$200.00 credit). Last updated 2026-12-12 by the
-Haiku backend design.
+**Haiku running total: US$0.0055 of the US$190.00 hard stop** (US$200.00 credit). Last updated 2026-12-13 by HB-a
+(#829, C4).

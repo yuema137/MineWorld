@@ -32,8 +32,10 @@ from pydantic import (
 from mineworld_cognition.backend.model import ModelBackend
 from mineworld_cognition.backend.providers import (
     PRESETS,
+    Effort,
     OutputLimit,
     PresetName,
+    PromptCache,
     Reasoning,
     StructuredOutput,
     TemperatureMode,
@@ -167,7 +169,28 @@ class BackendConfig(ConfigModel):
         default="unset",
         description=(
             "The reasoning effort the server should use: `off`, `low`, `medium` or `high`. `unset` "
-            'sends no reasoning setting. Not allowed with `kind = "anthropic"`.'
+            'sends no reasoning setting. With `kind = "anthropic"`, `off` disables thinking, and '
+            "`low`, `medium` or `high` send that effort with the model's adaptive thinking (then "
+            "`effort` must stay `unset`); older Claude models refuse these settings."
+        ),
+    )
+    effort: Effort = Field(
+        default="unset",
+        description=(
+            "How much effort a Claude model spends, set apart from whether it thinks: `low`, `medium` "
+            'or `high`. `unset` sends none, leaving the model\'s default. Only with `kind = "anthropic"`, '
+            "and not together with `reasoning` set to `low`, `medium` or `high`. Pin the model's "
+            'documented default with `reasoning = "off"` for a run that must not drift if the server\'s '
+            "default changes."
+        ),
+    )
+    prompt_cache: PromptCache = Field(
+        default="off",
+        description=(
+            "`system` asks the server to cache each request's system prompt for 5 minutes, which "
+            "lowers the cost of later requests that repeat it; it never changes an answer. Token "
+            "ceilings still count the cached tokens in full. `off` sends no cache setting. `system` "
+            'is allowed only with `kind = "anthropic"`.'
         ),
     )
     temperature: TemperatureMode = Field(
@@ -269,10 +292,19 @@ class BackendConfig(ConfigModel):
                 raise ValueError(
                     'structured_output: kind = "anthropic" supports "json_schema" or "none"'
                 )
-            if self.reasoning != "unset":
-                raise ValueError('reasoning: kind = "anthropic" does not map a reasoning setting')
             if self.output_limit != "max_tokens":
                 raise ValueError('output_limit: kind = "anthropic" always sends max_tokens')
+            if self.effort != "unset" and self.reasoning not in ("unset", "off"):
+                raise ValueError(
+                    f'effort: reasoning = "{self.reasoning}" already sets the effort; set one of them'
+                )
+        elif self.effort != "unset":
+            raise ValueError('effort: only kind = "anthropic" maps an effort setting')
+        elif self.prompt_cache != "off":
+            raise ValueError(
+                'prompt_cache: only kind = "anthropic" maps a cache setting; an OpenAI-compatible '
+                "server caches on its own"
+            )
         return self
 
 

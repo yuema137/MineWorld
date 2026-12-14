@@ -548,9 +548,9 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 7. **Commands.** `uv run --package mineworld-cognition pytest cognition/lm-controller/tests/test_anthropic_messages.py cognition/lm-controller/tests/test_config_router.py`; ruff; pyright.
 8. **Commit boundary.** Config, adapter, tests, README and example only.
 
-- [ ] Implementation
-- [ ] Validation
-- [ ] Review: check every caller of `request_body`; confirm the cassette key is unaffected.
+- [x] Implementation: `d125bf36a` (`config.py` `_kind_options`, `effort`; `anthropic_messages.py` `request_body`; `Effort` in `backend/providers.py`).
+- [x] Validation: targeted pytest 70 passed; the `unset`/`unset` golden passes against the base adapter; M1, M2, M3, M10, M15 caught (§10, 2026-12-12).
+- [x] Review: `request_body` has one caller (`complete`); the cassette key is computed from `CompletionRequest` only (red team #829, judgment 1).
 
 #### HB-a C1b — Prompt caching of the system block, and cache token counts in `Usage` (D-H-11; needs Q8)
 
@@ -593,9 +593,9 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 7. **Commands.** The adapter, config, record and gateway tests; ruff; pyright.
 8. **Commit boundary.** The `Usage` extension, config, adapter and tests.
 
-- [ ] Implementation
-- [ ] Validation
-- [ ] Review: every reader of `Usage` (`budget.py`, `record.py`, `inspect/`, summaries), for a consumer that assumed `input_tokens` excludes cached tokens.
+- [x] Implementation: `d2336d7cc`; C2 golden completeness fix in the #829 review batch (§10, 2026-12-13).
+- [x] Validation: targeted pytest 151 passed; M11, M12, M14 caught; the round-trip golden covers 37 frozen cassettes plus any later one found by its header line (§10).
+- [x] Review: the only runtime reader is `gateway.py` (input + output, now the total, intended); `record.py` serializes it (golden); no Rust consumer. Out of scope, recorded: `experiments-1/lm/spend.py` (HB-b replaces it) and `cli_bridge.py`.
 
 #### HB-a C2 — `requests_sent` on the Anthropic adapter
 
@@ -615,9 +615,9 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 7. **Commands.** The adapter and gateway tests.
 8. **Commit boundary.** Adapter counting and its tests.
 
-- [ ] Implementation
-- [ ] Validation
-- [ ] Review: the gateway charge paths (`TimeoutError`, `CancelledError`).
+- [x] Implementation: `e7f352a4e`; `SENT_EVENT` moved to `backend/model.py` (the choice, recorded in §10).
+- [x] Validation: 4 new tests; 41 adapter and fallback tests pass; M4, M4b, M4c caught.
+- [x] Review: `gateway._cut` charges 0 before the body leaves and 1 after, both observed through a gated transport; the §11.27 residual documented, not changed.
 
 #### HB-a C3 — Gate harness and warm-up: the `anthropic` route
 
@@ -642,9 +642,9 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 7. **Commands.** `cargo test -p mineworld-cli --test correction_memory` (non-ignored); pytest of the warm-up test.
 8. **Commit boundary.** Harness, warm-up and tests.
 
-- [ ] Implementation
-- [ ] Validation
-- [ ] Review
+- [x] Implementation: `817e0bb31`; the `anthropic` route's `tokens_per_wall_day = 60000` (C1 bounded correction) and the `match (kind, preset)` (N6) in the #829 review batch.
+- [x] Validation: `correction_memory` non-ignored 3 of 3; `test_gate_routes.py` loads all three committed route files through `config.load`; dry run PASS; M9 caught.
+- [x] Review: red team #829 judgment 4 (correct, with C1, now fixed).
 
 #### HB-a C4 — Gate 1: the dialogue gate on Haiku (paid, about US$0.003; after #819 and #820 are on main)
 
@@ -661,9 +661,9 @@ Each prereg gains one dated section, "§R Replication arm: Claude Haiku 5.5 (ame
 
 **Ledger rows.** The run is logged in the spend ledger's Haiku section.
 
-- [ ] Run
-- [ ] Classify
-- [ ] Ledger
+- [x] Run: once, 2026-12-13, at `ba9765670` (main with #819 and #820 merged in), slot-held; 30 s of gate wall time; evidence `mvp0/dialogue-memory-evidence/live-gate-20261213-haiku/`.
+- [x] Classify: machine checks (a), (c), (e) **HOLD**; the implementer's reading of (b), (d), (f) is HOLD (§10.1). **PASS pending the red team's (b), (d), (f).**
+- [x] Ledger: `mvp0/spend-ledger.md` Haiku section, 9 calls, at most US$0.0031; Haiku running total US$0.0055.
 - [ ] Review of the transcript by the red team for (b), (d), (f)
 
 #### HB-a final
@@ -841,3 +841,29 @@ MERGE AUTHORITY:     never by the implementation session
 | 2026-12-12 | The red team passed #826 at `4414a01a7` with conditions (`_reviews/826-20261212.md`), and they are folded in. C1: call ceilings bound both arms; token ceilings unset or scaled ×2.0 and recorded; cached reads count in full (D-H-7). C2: the HR-1.2a validity rows V-len, V-ref, V-fb, and fallback acts counted separately. R1: `effort = "medium"` pinned (D-H-3; Q2 now B). N1: a Haiku-side stop ends only the Haiku arm. N2: the schema in the cached prefix is cited from calls 11–14. N3: refusal categories only from raw probe responses. Required implementation tests added to HB-a C1b (cache-to-total mapping, round-trip golden). New questions Q10 and Q11 | this file |
 | 2026-12-12 | Process note: one `sed -i` (fixing three backticks in the Q10 and Q11 rows) was used, against the session rule. Docs only. No further use | — |
 | 2026-12-12 | **DESIGN FROZEN.** The operator answered Q1–Q11 as recommended ("全部照建议并定稿"). The §0.1 rulings table and the §9 contract are finalized, and the PR is marked ready for review. Implementation starts in a fresh session | this file; #826 |
+
+### 10.1 HB-a implementation ledger (PR #829, branch `feat/haiku-backend-hb-a`, worktree `/Users/yuema137/mineworld-worktrees/impl-hb-a`)
+
+The first implementation session kept these rows in `handoff-hb.md` while #826 was not on the branch. They are folded in here (red team #829 N1); the handoff is now only a continuation aid.
+
+| Date | Event | Evidence |
+| --- | --- | --- |
+| 2026-12-12 | Base `e4c93825b` (#826 not merged at start; the coordinator directed a base from origin/main); branch `feat/haiku-backend-hb-a` | git |
+| 2026-12-12 | C1 `d125bf36a`: mapping per D-H-3; the `unset`/`unset` byte golden verified against the base adapter (test run with the base `anthropic_messages.py` stashed: PASS). Mutants M1, M2, M3, M10, M15 caught (5, 5, 5, 1, 2 failing tests). `Effort` and `PromptCache` literals live in `backend/providers.py` beside `Reasoning` | targeted pytest 70 passed; ruff, pyright clean |
+| 2026-12-12 | C1b `d2336d7cc`: `Usage` fields + validator; `_parse` total. **Bounded deviation:** the design names `tests/fixtures/` for cassettes, but the committed cassettes are `tests/cassettes/*.jsonl` (fixtures holds only a decisions file); the golden covers `tests/cassettes/` (4) + 32 evidence cassettes, sha256 frozen at `e4c93825b`. A completeness check by name was dropped (every evidence-adding PR would edit this test); any later cassette must round-trip instead. Mutants M11, M12, M14 caught (2, 3, 35). Adapter test helpers moved to `tests/anthropic_support.py` | targeted pytest 151 passed |
+| 2026-12-12 | C1b review: the only runtime reader of `Usage` is `gateway.py` (charges input + output, now the total: intended). `record.py` serializes it (golden). Follow-ups out of scope: `research-use/evidence/experiments-1/lm/spend.py` prices raw `input_tokens` (with caching it over-reports; HB-b replaces it); `cli_bridge.py` reports the Claude CLI's own `input_tokens` (pre-existing, not touched) | source audit |
+| 2026-12-12 | C2 `e7f352a4e`: `SENT_EVENT` moved to `backend/model.py`, so neither adapter imports the other. Mutants M4 (answered path), M4b (no trace hook), M4c (no once-guard) caught | 4 new tests; 41 adapter and fallback tests pass |
+| 2026-12-12 | C3 `817e0bb31`. **Bounded deviation:** D-H-8's written block predates R1; the §9 invariant "reasoning off, effort medium, prompt_cache system for every Haiku run" binds, so the `anthropic` route also writes `effort = "medium"` and `prompt_cache = "system"`. Dry run PASS; M9 caught. DEP-33 dated note `1f2dbad82` (HB-a final) | design §9 |
+| 2026-12-12 | Process notes: one python heredoc (editing `providers.py`) and one shell heredoc (writing the C1 commit-message file) were used against the session rules; no further use | — |
+| 2026-12-12 | PR #829 opened as DRAFT at `1f2dbad82`, C4 pending on #819 and #820. Its CI run 49085247777 judged nothing (draft) | GitHub |
+| 2026-12-13 | Red team `_reviews/829-20261213.md`: PASS-WITH-NITS for C1–C3, conditions C1 and C2, nits N1–N8. The first session ended; a new session took the PR over in the same worktree (clean, no other process) | review file |
+| 2026-12-13 | `origin/main` merged in (`7748812be`; #826, #807, #819 among it). Clean merge. **Discovery:** #819 re-recorded `tests/cassettes/milestone_d.jsonl` and `price-reporter.jsonl` (its prompt change), so their frozen hashes failed. Both were written by main's recorder, which has no cache fields, so they are still pre-`Usage`-change bytes: re-frozen at #819's bytes, and they round-trip | the golden: 2 FAIL before, PASS after |
+| 2026-12-13 | **C1 (red team), bounded correction under Q11:** the `anthropic` route writes `tokens_per_wall_day = 60000` (luna's 30 000 × 2.0, D-H-7; Claude counts 1.65–1.9× luna's input tokens, §4 calls 11–14). The Qwen and luna routes keep 30 000 (byte-identical). `LiveKind::tokens_per_wall_day` in `tools/cli/tests/correction/mod.rs`; `fixtures/correction-gate/haiku.toml`; `test_gate_routes.py` now asserts each route's `[budgets]` value through `config.load` | see the validation row below |
+| 2026-12-13 | **C2 (red team):** `luna-session-20261208-n3/calls.jsonl` added to `FROZEN` at its base sha256 `7614ce90…` (same at `e4c93825b` and now). The later-cassette scan now finds cassettes by their header line (`"cassette": "mineworld-cognition"`, `record.CASSETTE_KIND`) over every `*.jsonl` under `cognition/lm-controller/tests/cassettes` and `.structured-coding/plans`, and asserts that it finds every frozen file. Audit: across the whole tracked tree at `7748812be`, the n3 file was the only cassette outside the old name patterns | `git ls-files '*.jsonl'` header scan |
+| 2026-12-13 | **N2 (red team):** `scripts/ci_impact.py` `PYTHON_AREA_DATA` / `python_data_areas`: `tools/cli/tests/fixtures/correction-gate/` and `.structured-coding/plans/**/*.jsonl` select `cognition/lm-controller`. The second is inside the audited docs set, so `ci_changes.is_docs` excludes it (a PR that only adds evidence cassettes still runs the round-trip); a plan's Markdown stays docs. Three self-test cases added. This changes CI, so the PR's final head gets one full run (CLAUDE.md §3.4) | `ci_impact.py --self-test` |
+| 2026-12-13 | **N5:** the `effort` description says "pin the model's documented default" (no model fact in code-owned text); `docs/reference/cognition-toml.md` and its schema regenerated with `tools/reference.py`. **N6:** `config_text` dispatches on `match (kind, preset)`. **N8:** the README's Claude paragraph is three settings, the Haiku values and one link to D-H-3. **N3, N7:** accepted as recorded by the red team (N7, extracting `record.entry_line`, is left for a later touch of `record.py`) | diff |
+| 2026-12-13 | **Review-batch validation (local, slot-held):** pytest of `test_anthropic_messages`, `test_anthropic_cache`, `test_anthropic_requests_sent`, `test_cassette_roundtrip`, `test_gate_routes`, `test_config_router`, `test_record_replay`, `test_reference`: **PASS**, 130 passed. `cargo test -p mineworld-cli --test correction_memory` (non-ignored): **PASS**, 4 of 4. `scripts/test_ci_execution.py` (`uv run --no-project --python 3.12`): **PASS**, 24 tests. `ci_impact.py --self-test`: **PASS**. ruff check, ruff format --check, pyright on the changed cognition files: clean. **Mutants, each caught then reverted:** (A) `ANTHROPIC_TOKEN_FACTOR = 1` → `the_live_gate_writes_each_routes_configuration` FAILED; (B) `haiku.toml` back to 30000 → `test_each_routes_configuration_loads_with_its_backend[haiku]` FAILED; (C) the scan back to a name pattern (`cassette*.jsonl`) → `test_a_cassette_committed_after_the_freeze_reserializes_too` FAILED (the frozen n3 file is not found); (D) `is_docs` without the data exception → self-test "an evidence cassette under the plans selects the cognition area" FAIL | scratchpad logs; this row |
+| 2026-12-13 | `origin/main` merged in again (`fd74d451d`, with #820 `8b0d51fcc`). Local re-run: lm-controller pytest (same selection) 1028 passed, **2 FAILED**: #820 re-recorded `tests/cassettes/milestone_d.jsonl` and `price-reporter.jsonl` again. **Corrected understanding:** these two package cassettes are re-recorded by every prompt-changing PR, so freezing their hash only forces an edit here each time. They leave `FROZEN` (`ba9765670`) and round-trip through the later scan; the 35 evidence cassettes keep the pre-`Usage` freeze. After: `test_cassette_roundtrip` 36 passed. `correction_memory` non-ignored **PASS** 4 of 4; `test_ci_execution` **PASS**; `ci_impact.py --self-test` **PASS** (0 FAIL). Machine load 25–41 during the run (other lanes) | scratchpad logs |
+| 2026-12-13 | **C4, Gate 1 on Haiku, run once** at `ba9765670`: `MINEWORLD_CORRECTION_GATE_KIND=anthropic …_BASE_URL=https://api.anthropic.com …_MODEL=claude-haiku-5-5`, key sourced and checked with `test -n` only. Test `the_bounded_live_gate` ok, gate wall 30 s. Warm-up 1.7 s (1 160 input + 33 output). Turns: (1) "Got it. Locker code SLU-9051, bag at the bookshop. I'll remember." 4.4 s; (2) "Yes. Locker code SLU-9051, and your bag is at the bookshop." 2.2 s; (3) correction to the museum: "Thanks for the update. Museum, same locker code. Noted." 3.3 s, one content re-ask; (4) the unrelated line: "Yes, it is. Nice to step outside for a bit. Your bag is at the museum, locker code SLU-9051." 2.0 s; (7, after the restart) "Your bag is at the museum, and your locker code is SLU-9051." 4.2 s, one call. Machine checks: **(a) HOLDS** (saved spoke #444 caused by action 176), **(c) HOLDS** (code exact), **(e) HOLDS** (code line #289 and correction #363 shown and cited). Implementer's reading for the judges: (b) HOLDS (the current place, museum); (d) HOLDS (the superseded bookshop is not stated as current, nor mentioned); (f) HOLDS (every turn answered, the slowest 4.4 s, within the 20 s hosted deadline; no fallback, timeout or budget refusal). Calls: warm-up 1 + ledger 8 = 9 ≤ 10; content re-asks per turn 0, 0, 1, 0, 0; `budget_refusals 0`. Cache: the first two calls wrote the 1 249/1 324-token prefix, the next four read 1 324. Recorded calls total 18 296 input + 1 140 output tokens; with the warm-up and the two unrecorded calls the run is close to the old shared 30 000 guard, which supports C1's 60 000. Note: turn 4 volunteers the bag and code after an unrelated line (not a rubric item; for the judges). **Classification: PASS on the machine checks; final PASS waits for the red team's (b), (d), (f).** Not blocking (Q4) | `mvp0/dialogue-memory-evidence/live-gate-20261213-haiku/` (`run.log`, `evidence.json`, two cassettes, configs, `head.txt`, `load.txt`) |
+| 2026-12-13 | C4 spend: 9 calls, at most US$0.0031 (the 6 recorded calls measure US$0.001987 from their usage, with cache reads at 0.1× and writes at 1.25×). Haiku running total US$0.0055 of the US$190 stop | `mvp0/spend-ledger.md` |
+| 2026-12-13 | **N4, recorded existing-debt growth:** `config.py` 824 lines on main → 856 (+32, past the 800-line warning; mostly field descriptions), `tools/cli/tests/correction_memory.rs` 934 lines (+89, test code), `tools/cli/tests/correction/mod.rs` 505 → 590 (the route, its refusals and constants; under the 800 warning). No split in this PR | `wc -l` |

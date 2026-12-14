@@ -733,6 +733,14 @@ rule. Each row is its own design session and PR.
 | FR-4 | Refusals: `SystemDeclaration::refusing(code)` for every pack, each refusal worded and rule-named where a rule caused it, the gate test extended to refusals; letters as a rule channel (Q-FR-4 C) | every refusal says why and by which rule |
 | FR-5 | messages, notices' remaining kinds, schedule, group-activity, relationships, naming, calendar, happenings, weather; pending list empty; plug-in registry deleted (D-P4-6 retired) | principle 1 complete |
 
+**Cross-reference (PS-1, [`pr-ps1-sleep-pressure.md`](pr-ps1-sleep-pressure.md) D-PS1-6, 2026-12-13; a recorded
+sequencing note, not a scope change to FR-1).** PS-1 adds the kind `overcome-by-sleep` (owner `needs`), the field
+`how` on `fell-asleep` (owner `sleep`) and a `wake` refusal while overcome. If FR-1 C1–C2 are on main when PS-1 is
+implemented, PS-1 words all of them through `word_fact` / `word_refusal` and removes `fell-asleep` and `woke` from the
+pending list. If PS-1 lands first, FR-1 C2's implementer adds `overcome-by-sleep` to the frozen pending list under the
+FR-2 consumption/needs row, and `fell-asleep`/`woke` stay on `sleep`'s FR-2 row. PS-1's `felt` state words follow the
+same ARC-129 rules as `Wording` (states versus facts; one localisation route).
+
 ## 12. Decisions (ruled with Q-FR-1 … Q-FR-10, 2026-12-13)
 
 | # | Decision | Rationale |
