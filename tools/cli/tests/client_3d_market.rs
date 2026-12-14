@@ -291,9 +291,9 @@ fn transcript(lines: &[String]) -> Vec<(Value, ActionRequest<WirePayload>)> {
 }
 
 /// The requests that walk: the 3D client walks with `move` (its own embodied stride), the 2D client asks
-/// movement's `walk-to` and then its `walk-step`s (the server plans the route). The two clients walk to Bob
-/// differently by design; P-1 compares what they do once there.
-const WALKING: [&str; 3] = ["move", "walk-to", "walk-step"];
+/// movement's `walk-to`, which the world then walks (the server plans the route; `ARC-391`). The two clients
+/// walk to Bob differently by design; P-1 compares what they do once there.
+const WALKING: [&str; 2] = ["move", "walk-to"];
 
 /// The requests of a run that are not walking, by the server's own reading.
 fn interactions(lines: &[String]) -> Vec<(Value, ActionRequest<WirePayload>)> {

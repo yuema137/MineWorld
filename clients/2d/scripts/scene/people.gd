@@ -86,10 +86,16 @@ func reconcile(observation: MineWorldObservation) -> void:
 		if not _people.has(id):
 			_people[id] = _make(id, plan, observation.look(id))
 		var person: Dictionary = _people[id]
+		var moved: bool = person["target"] != plan
 		person["target"] = plan
-		# Walking: drawn at the world's speed for them × the time scale (`ARC-391`); otherwise smoothed.
+		# Walking: drawn at the world's speed for them × the time scale (`ARC-391`); otherwise smoothed. The
+		# stride that ends a walk arrives with the record already gone: it is drawn at the walk's speed too.
 		var walking: Variant = observation.component_value(id, "walking")
-		person["speed"] = float(walking.get("speed_mm_s", 0)) / 1000.0 if typeof(walking) == TYPE_DICTIONARY else 0.0
+		var speed := float(walking.get("speed_mm_s", 0)) / 1000.0 if typeof(walking) == TYPE_DICTIONARY else 0.0
+		if speed <= 0.0 and moved and person.get("on_walk", false):
+			speed = float(person.get("speed", 0.0))
+		person["on_walk"] = typeof(walking) == TYPE_DICTIONARY
+		person["speed"] = speed
 		var name := observation.display_name(id)
 		person["label"].text = name if name != "" else id
 		# The participation marker: drawn from the disclosure about this person, never from what this

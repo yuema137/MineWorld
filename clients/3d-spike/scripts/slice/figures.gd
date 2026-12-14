@@ -194,11 +194,14 @@ func observe(seen: Dictionary) -> Dictionary:
 		var speed: float = g["speed"]
 		var changed: float = g["changed"]
 		if moved > 0.0005:
-			speed = minf(moved / clampf(now - changed, STEP_GAP_SHORTEST, STEP_GAP_LONGEST), Player.JOG_SPEED)
+			# The stride that ends a walk arrives with the `walking` record already gone: it is drawn at the
+			# walk's speed, not at an observed one capped at a jog (`ARC-391`).
+			if not (drawn <= 0.0 and g.get("on_walk", false)):
+				speed = minf(moved / clampf(now - changed, STEP_GAP_SHORTEST, STEP_GAP_LONGEST), Player.JOG_SPEED)
 			changed = now
 		if drawn > 0.0:
 			speed = drawn
-		_goal[id] = {"at": at, "yaw": s["yaw"], "speed": speed, "changed": changed}
+		_goal[id] = {"at": at, "yaw": s["yaw"], "speed": speed, "changed": changed, "on_walk": drawn > 0.0}
 	var left := []
 	for id in nodes.keys():
 		if not seen.has(id):

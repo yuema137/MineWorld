@@ -537,7 +537,7 @@ fn a_home_ahead_of_the_save_is_refused_by_name() {
     );
 }
 
-/// A child that stops after a submit, before its step is done (a model that failed after a stride's `walk-step`): the
+/// A child that stops after a submit, before its step is done (a model that failed after its `walk-to`): the
 /// resumed run steps that seat's instant again, so the cognition process can finish it there (red team 751 Q1).
 #[test]
 #[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]

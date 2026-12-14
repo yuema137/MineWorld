@@ -166,8 +166,8 @@ fn discloses_private(observation: &WireObservation, holder: EntityId) -> Vec<Str
 /// Walks `client` from where it stands into the café, through the pack's doorways, every stride
 /// accepted. Since 12d the town has walls and furniture (step-11 §19) and a straight line between
 /// doorways meets them, so the world routes the walk (`walk-to` the café: movement plans the passage
-/// chain, bodies the way round the solids) and the client paces it, one `walk-step` per stride; the
-/// start is the observer's own position — no coordinate is copied into the test.
+/// chain, bodies the way round the solids) and the world walks it, a stride a world second (`ARC-391`);
+/// the start is the observer's own position — no coordinate is copied into the test.
 async fn walk_into_the_cafe(client: &mut Client, town: &Town, seen: &WireObservation) {
     let me = client.observer.expect("seated");
     let location = seen

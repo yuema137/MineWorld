@@ -290,7 +290,7 @@ async fn shove_the_player(
             return tries;
         }
         last = format!("{shoved:?}");
-        client.submit(request("walk-step", None, json!({}))).await;
+        // The world walks the walk, a stride a world second (`ARC-391`): try again a second later.
         tokio::time::sleep(Duration::from_millis(1_000)).await;
     }
     panic!("{seat} never shoved {player}: {last}; walks {walks:?}");

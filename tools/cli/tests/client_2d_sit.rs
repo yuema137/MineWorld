@@ -139,7 +139,7 @@ async fn click_walk_sit_and_requested_stand_in_both_worlds() {
                 let entry: JournalEntry = format::decode(bytes, "journal entry").unwrap();
                 if let WorldInput::Dispatch { intent, .. } = entry.input {
                     let action = intent.action_type().as_str();
-                    if intent.actor().raw().to_string() == actor && action != "walk-step" {
+                    if intent.actor().raw().to_string() == actor {
                         return Some(action.to_owned());
                     }
                 }

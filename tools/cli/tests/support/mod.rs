@@ -893,8 +893,8 @@ pub fn stride(actor: EntityId, place: EntityId, x: i32, y: i32) -> Value {
 }
 
 /// One `walk-to` request (`ARC-75`): to a point of `place`, or, with [`None`], into `place` through
-/// the doorway its passage names. The server plans the route; the client then paces it with
-/// [`walk_step`]s.
+/// the doorway its passage names. The server plans the route and walks it, a stride a world second
+/// (`ARC-391`).
 pub fn walk_to(actor: EntityId, place: EntityId, to: Option<(i32, i32)>) -> Value {
     let local = to.map(|(x, y)| json!({ "x": x, "y": y, "z": 0 }));
     json!({
@@ -906,17 +906,6 @@ pub fn walk_to(actor: EntityId, place: EntityId, to: Option<(i32, i32)>) -> Valu
             "local": local,
             "facing": null,
         } } } },
-        "actor_location": null,
-    })
-}
-
-/// One `walk-step` request: the next stride of the actor's walk (`ARC-75`).
-pub fn walk_step(actor: EntityId) -> Value {
-    json!({
-        "actor": actor,
-        "action_type": "walk-step",
-        "target": null,
-        "payload": { "action_type": "walk-step", "payload": {} },
         "actor_location": null,
     })
 }
