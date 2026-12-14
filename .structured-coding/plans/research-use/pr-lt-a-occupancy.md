@@ -952,6 +952,17 @@ MERGE AUTHORITY:         never without explicit authorization
   `faults 0`, no `walk-to` refused, walks, buys, sleeps and shifts as `_check_day` requires); ruff, ruff format and
   pyright clean. The pr-large-towns §15.3 row records it for LT-c's content.
 
+- 2026-12-13, **C1 of review #851 (circulation landings) — pre-registration, written before any measurement.**
+  Claim: occupancy limits on Larkfield's stair landings (DEV-a-8) do not strand residents. Instrument: the
+  Larkfield-30 and -100 one-day runs with bodies that `test_town_real.py` already makes (seed 1, the test's stride),
+  read back with `mineworld perceived --json` per resident. Definitions: a **landing turn-away** is a `walk-ended
+  { turned-away }` of a resident whose walk's destination is in their own home — a resident's own flat always admits
+  them and streets have no limit, so on a walk home the only refusing place is a landing; a resident is **stranded**
+  when they had a landing turn-away that day and their last recorded place is not their home. **Bound, fixed now:
+  0 stranded residents in each run (a gate).** Reported, not gated: landing turn-aways in total and per resident,
+  and residents not home at the end for any reason. If the bound fails, this PR stops and the circulation rule goes
+  to the operator (coordinator, 2026-12-13).
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
