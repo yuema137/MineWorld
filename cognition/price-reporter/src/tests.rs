@@ -266,7 +266,8 @@ fn decide(
         parameters,
         &Consult {
             seed: Seed::new(7),
-            pace: SimDuration::from_seconds(PACE),
+            elapsed: SimDuration::from_seconds(PACE),
+            period: SimDuration::from_seconds(PACE),
             stride: SimDuration::from_seconds(30),
             observation,
         },
@@ -278,7 +279,8 @@ fn rule(observation: &Observation<Value>) -> Option<ActionRequest> {
         &RuleParameters::default(),
         &Consult {
             seed: Seed::new(7),
-            pace: SimDuration::from_seconds(PACE),
+            elapsed: SimDuration::from_seconds(PACE),
+            period: SimDuration::from_seconds(PACE),
             stride: SimDuration::from_seconds(30),
             observation,
         },

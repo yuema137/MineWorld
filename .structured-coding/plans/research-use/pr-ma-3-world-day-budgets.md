@@ -458,6 +458,11 @@ The two lists are separate so that MA-3a can freeze first (red team: MA-3a sound
 | Q-MA3b-9 | Accept the reversal of QS24-12 under `--cognition`, recorded by name in the new ARC? | **Yes.** Without the flag QS24-12 stands, and Check 9 is unchanged. |
 | Q-MA3b-10 | Under `--lockstep`, refuse `embellish` and give `lm-summarise` the retry-then-stop rule instead of its fallback? | **Yes** (M1). Both otherwise let wall-time outcomes reach the memory home and so the prompts. |
 
+**Note on Q-MA3b-1, 2026-12-13 (RP-b1, `ARC-392`).** The ruling stands for **external** lockstep seats: they are
+stepped at every step instant (`--step`, default 30 world seconds, after `ARC-391`), trigger on lines themselves and get
+no reply consults. **In-process** seats no longer wait for their next lattice consult to reply: a seat addressed by a
+line is consulted one world second after it, in `run` and in the server (`pr-research-parity.md` §5.2).
+
 ## 10. Execution contract (to be filled at freeze)
 
 ```text

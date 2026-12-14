@@ -158,6 +158,11 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// `conversation-ended` gains its `how`, so only the history fingerprint moves (bf821ce783ed582a →
 /// a8571c7716f760ff, 125 180 facts both); every day, facts, consult, request and activity line is unchanged
 /// (V4); from this build's own `run`.
+/// Re-captured by RP-b1 (`pr-research-parity.md` §14.2, `ARC-392`) on `impl/rp-b1-cadence` a3012f456. Rule's
+/// initiatives are world-time rates on one joint roll (operator ruling A, whose 900 s outcome distribution matches the
+/// base's: `evidence/research-parity/distribution-20261213.txt`), and an addressed seat answers one second after the
+/// line. Consults go from 85 343 to 102 943, the reply consults. Conversations are fewer and longer: 5 597 → 3 503
+/// started, 8 541 → 13 581 lines. Walks rise from 11 337 to 13 489. From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =
