@@ -1,6 +1,6 @@
 [package]
 name = "mineworld-needs"
-description = "MineWorld's NeedsSystem: a person's hunger and tiredness, integer deficits stored as a level, an instant and whether the person was awake, read lazily at world time; restored by meals (inventory's items-consumed) and sleep (sleep's fell-asleep and woke). States facts only at genesis."
+description = "MineWorld's NeedsSystem: a person's hunger and tiredness, integer deficits stored as a level, an instant and whether the person was awake, read lazily at world time; restored by meals (inventory's items-consumed) and sleep (sleep's fell-asleep and woke); tiredness linear or the three-process model with felt sleepiness. States facts at genesis and, where a world sets an overcome limit, overcome-by-sleep."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,6 +18,8 @@ mineworld-inventory = { path = "../inventory" }
 mineworld-presence = { workspace = true }
 # Types only: sleep's `fell-asleep` and `woke`.
 mineworld-sleep = { path = "../sleep" }
+# This pack's own `overcome-by-sleep`, published apart so sleep can react without a cycle (PS-1).
+mineworld-needs-facts = { workspace = true }
 # What the build needs to know about this pack, said by the pack (DECISIONS.md ARC-33), and the
 # Interaction List section (ARC-63).
 mineworld-sdk = { workspace = true }

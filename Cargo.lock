@@ -1067,6 +1067,7 @@ dependencies = [
  "mineworld-kernel",
  "mineworld-movement",
  "mineworld-needs",
+ "mineworld-needs-facts",
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-rule-controller",
@@ -1456,12 +1457,21 @@ dependencies = [
  "mineworld-contracts",
  "mineworld-inventory",
  "mineworld-kernel",
+ "mineworld-needs-facts",
  "mineworld-presence",
  "mineworld-sdk",
  "mineworld-sleep",
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mineworld-needs-facts"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "serde",
 ]
 
 [[package]]
@@ -1704,6 +1714,7 @@ dependencies = [
  "mineworld-conversation",
  "mineworld-kernel",
  "mineworld-movement",
+ "mineworld-needs-facts",
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-sdk",

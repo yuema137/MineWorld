@@ -14,12 +14,34 @@ use serde::{Deserialize, Serialize};
 
 use crate::system::SleepSystem;
 
-/// `person` fell asleep at `place`. Perceived by the place unless the world's list narrows it to the
-/// participants. Not biographical unless the list says so.
+/// How a sleep began (PS-1 D-PS1-5): asked for, or overcome by sleep where one was.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum How {
+    /// The sleeper asked: `sleep` or `sleep-until`.
+    #[default]
+    Chosen,
+    /// needs' `overcome-by-sleep`: the person could not keep awake.
+    Overcome,
+}
+
+impl How {
+    /// Whether the sleep was asked for: the form written as no field at all, so a chosen sleep's facts
+    /// and state are the bytes they were before PS-1 (I-PS1-1).
+    pub const fn is_chosen(&self) -> bool {
+        matches!(self, Self::Chosen)
+    }
+}
+
+/// `person` fell asleep at `place`, `how`. Perceived by the place unless the world's list narrows it to
+/// the participants (`how` too: one can see somebody collapse onto a bench). Not biographical unless
+/// the list says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FellAsleep {
     person: PersonId,
     place: PlaceId,
+    #[serde(default, skip_serializing_if = "How::is_chosen")]
+    how: How,
 }
 
 impl Event for FellAsleep {
@@ -29,8 +51,13 @@ impl Event for FellAsleep {
 }
 
 impl FellAsleep {
-    pub(crate) const fn new(person: PersonId, place: PlaceId) -> Self {
-        Self { person, place }
+    pub(crate) const fn new(person: PersonId, place: PlaceId, how: How) -> Self {
+        Self { person, place, how }
+    }
+
+    /// How the sleep began.
+    pub const fn how(&self) -> How {
+        self.how
     }
 
     /// Who.
@@ -51,6 +78,9 @@ impl FellAsleep {
 pub struct AlarmSet {
     person: PersonId,
     alarm: WorldTime,
+    /// How the sleep began, so that replay rebuilds it into [`Asleep`](crate::Asleep) (PS-1).
+    #[serde(default, skip_serializing_if = "How::is_chosen")]
+    how: How,
 }
 
 impl Event for AlarmSet {
@@ -60,8 +90,13 @@ impl Event for AlarmSet {
 }
 
 impl AlarmSet {
-    pub(crate) const fn new(person: PersonId, alarm: WorldTime) -> Self {
-        Self { person, alarm }
+    pub(crate) const fn new(person: PersonId, alarm: WorldTime, how: How) -> Self {
+        Self { person, alarm, how }
+    }
+
+    /// How the sleep began.
+    pub const fn how(&self) -> How {
+        self.how
     }
 
     /// Whose.
