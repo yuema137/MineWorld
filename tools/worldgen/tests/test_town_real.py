@@ -15,9 +15,11 @@ can reach it (`ARC-340`, F-LT-1), so a connected town of 30 or 100 fails genesis
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
 import yaml
@@ -96,6 +98,73 @@ def _check_day(out: str, people: int) -> None:
     assert re.search(r"^facts\s+shift-started (\d+)", out, re.MULTILINE)
 
 
+def _ids(binary: Path, pack: Path) -> dict[str, str]:
+    """Each authoring key's entity id, from `mineworld validate`'s allocation table."""
+    done = subprocess.run(
+        [
+            str(binary),
+            "validate",
+            str(pack),
+            "--packs",
+            str(REPOSITORY / "entities"),
+            "--packs",
+            str(REPOSITORY / "presentation"),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    found = re.findall(r"^\s+(\d+)\s+(\S+)$", done.stdout, re.MULTILINE)
+    return {key: entity for entity, key in found}
+
+
+def _landing_strandings(binary: Path, pack: Path, save: Path) -> dict[str, int]:
+    """Review #851 C1 (pre-registered in pr-lt-a-occupancy.md §11.1): for every resident, the walks home that
+    ended `turned-away` — on a walk home only a landing can refuse a resident — and whether, after one, the
+    resident's last recorded place is not their home (stranded)."""
+    ids = _ids(binary, pack)
+    counts = {"landing_turn_aways": 0, "residents_turned_away": 0, "stranded": 0, "not_home": 0}
+    for path in sorted((pack / "people").glob("*.yaml")):
+        doc = cast(dict[str, object], yaml.safe_load(path.read_text(encoding="utf-8")))
+        home_section = cast(dict[str, str] | None, doc.get("home"))
+        if home_section is None:
+            continue
+        home_key = home_section["place"]
+        me, home = ids[path.stem], ids[home_key]
+        done = subprocess.run(
+            [
+                str(binary),
+                "perceived",
+                str(pack),
+                "--save",
+                str(save),
+                "--person",
+                path.stem,
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        turned, last = 0, None
+        for line in done.stdout.splitlines():
+            fact = json.loads(line)
+            body = fact["payload"]["payload"]
+            if body.get("person", {}).get("entity") != me:
+                continue
+            if fact["event_type"] == "arrived":
+                last = body["location"]["place"]["entity"]
+            elif fact["event_type"] == "walk-ended" and body.get("outcome") == "turned-away":
+                to = body.get("destination", {}).get("place")
+                if to is not None and to["place"]["entity"] == home:
+                    turned += 1
+        counts["landing_turn_aways"] += turned
+        counts["residents_turned_away"] += int(turned > 0)
+        counts["not_home"] += int(last != home)
+        counts["stranded"] += int(turned > 0 and last != home)
+    return counts
+
+
 def test_a_small_town_loads_with_bodies_and_lives_a_day(binary: Path, tmp_path: Path) -> None:
     pack = _write(binary, tmp_path, 10)
     validate(binary, pack)
@@ -139,6 +208,12 @@ def test_with_bodies_the_full_size_town_loads_with_ibc_occupancy_and_lives_a_day
     )
     validate(binary, pack)
     _check_day(_run_a_day(binary, pack, tmp_path / "save", residents), residents)
+    c1 = _landing_strandings(binary, pack, tmp_path / "save")
+    print(f"C1 larkfield-{residents} {json.dumps(c1, sort_keys=True)}")
+    if c1["stranded"]:
+        # Review #851 C1, pre-registered bound 0, FAILED on 2026-12-14 (30: 1 stranded; 100: 7): the
+        # circulation rule is with the operator. Until it lands this is an expected failure, strictly.
+        pytest.xfail(f"review #851 C1: residents stranded by a landing's limit: {c1}")
     without = _write(binary, tmp_path / "absent", residents, "absent")
     with pytest.raises(TownRefused) as refused:
         validate(binary, without)

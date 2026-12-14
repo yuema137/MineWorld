@@ -616,6 +616,13 @@ MERGE AUTHORITY:         never without explicit authorization
 ---
 
 ## 10. Fit with the other LT designs
+
+- **RP-a (`pr-research-parity.md` §9, recorded on review #851, 2026-12-13).** RP-a removes `walk-step` and strides
+  walkers in its stride clock (`systems/movement/src/clock.rs`). **Whichever of RP-a and LT-a lands second moves
+  `turned_away` into `clock::stride`** — after `reachable`, before `arrived`; a refusal ends the walk and moves
+  nobody — and moves M-a1, M-a2 and M-a6 with it; on the clock M-a6 becomes a named test (two walkers at a door
+  holding limit − 1 in one instant: exactly one admitted, the higher-ranked by `ARC-333`). Both bump
+  `MovementSystem`; the baselines are re-recorded once, after both (DEV-a-6).
 - **LT-s** (`pr-lt-s-sleep-home.md`) uses the same read of `home` (`home_of`, `residents_of`) from `sleep`. An invited
   guest is still subject to the home's occupancy: an invitation is permission to sleep, not admission past a full
   door. `home` is a hard, read-only crate dependency of both `bodies` (here) and `sleep` (LT-s); neither writes it.
@@ -963,6 +970,26 @@ MERGE AUTHORITY:         never without explicit authorization
   and residents not home at the end for any reason. If the bound fails, this PR stops and the circulation rule goes
   to the operator (coordinator, 2026-12-13).
 
+- 2026-12-14, **C1 of review #851 — measured: the pre-registered bound FAILS.** Command: `uv run --locked pytest
+  tools/worldgen/tests/test_town_real.py -k loads_with_ibc -s` on the working tree of `d95a6282c` (debug binary,
+  `with-slot.sh`, 60 s). Both towns validate and live the day with bodies (`_check_day` passes), and then:
+
+  | Run | landing turn-aways | residents turned away | **stranded** (bound 0) | not home at day's end (any reason) |
+  | --- | --- | --- | --- | --- |
+  | Larkfield-30 | 7 | 2 | **1** | 11 |
+  | Larkfield-100 | 14 | 8 | **7** | 36 |
+
+  **FAIL** in both runs. Interpretation: a landing is circulation; a resident walking home through a landing that
+  holds its 1–2-person limit is turned away there, and the rule controller does not always get them home before the
+  day ends. As agreed, this stops here: the circulation rule (for example passage-through admission, or a capacity
+  rule for circulation spaces) goes to the operator through the coordinator. The measurement stays in the test,
+  which reports the counts and is an expected failure (`pytest.xfail`) while stranded > 0, so it turns into a pass
+  — not silently — once a rule lands. Recorded as **DEV-a-9**.
+- 2026-12-14, review #851 nits: **N1** — issue #858 (2D client: stop re-asking a refused crossing every answer while
+  the keys are held). **DEV-a-2** — it had no issue; opened #857 (3D client: hold the body at a doorway until the
+  crossing is accepted). **RP-a interaction** — recorded in this design's §10 and in `pr-research-parity.md` §9:
+  whichever of RP-a and LT-a lands second moves `turned_away`, M-a1, M-a2 and M-a6 into `clock.rs`.
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
@@ -1021,13 +1048,17 @@ Deviations from this design found in implementation:
   capped as bodies caps (`min(code, floor)`), citing the gross-area rule; bodies' tag table stays tag-only.
   **B.** bodies maps the tag `landing` to the residential row — wrong for a landing in an office or a station.
   **C.** LT-c tags landings `residential` as well — but `sleep` reads `residential` as a sleeping place.
+- **DEV-a-9 (material, open, raised 2026-12-14): stair-landing limits strand residents (review #851 C1).**
+  Evidence: §11.1 "C1 … FAILS". The mechanism of this PR is unaffected (the review's verdict); Larkfield's packs
+  (LT-d) wait on the operator's circulation rule.
 - **DEV-a-5 (bounded): C1's Market Town base-build parity run is combined with C4's.** C1 changes no world's
   journal by construction (no resolver overrides `admits` in any bundled world until C3, and C3 adds limits only
   where `occupancy` is authored, which no bundled world does); one journal-row parity run of every bundled world at
   the final head (C4) covers both commits and stays inside the validation budget.
 
 ### 11.2a Status
-- 2026-12-13: **LT-a READY FOR OPERATOR REVIEW — DO NOT MERGE.** C0–C4 and the rulings on DEV-a-1, DEV-a-7 and DEV-a-8
+- 2026-12-13: **LT-a READY FOR OPERATOR REVIEW — DO NOT MERGE.** (2026-12-14: review #851 PASS-WITH-NITS; C1
+  measured and FAILED, DEV-a-9 with the operator.) C0–C4 and the rulings on DEV-a-1, DEV-a-7 and DEV-a-8
   are implemented and validated (§11.1). Follow-ups recorded, not done here: DEV-a-2 (the 3D client's door hold, a
   separate small PR); DEV-a-6 (`scripts/baselines.txt`, after the RP-a/LT-a merge order is set); the 2D door-hold
   footprint measure (INCONCLUSIVE, §11.1 C4); a phrase for `turned-away` in the LM memory text (C0-4). Merge
