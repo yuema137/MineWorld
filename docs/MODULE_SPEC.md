@@ -2639,7 +2639,7 @@ refused.
   record is labelled with its component's schema. Saves from earlier builds are refused as above.
 
 - **Sleep pressure as the three-process model, and overcome by sleep** (*added 2026-12-13*, PS-1;
-  `.structured-coding/plans/research-use/pr-ps1-sleep-pressure.md`; DEP-169). More parameters, all base only
+  `.structured-coding/plans/research-use/pr-ps1-sleep-pressure.md`; DEP-170). More parameters, all base only
   except `circadian_peak_minute`:
 
   | Field | Bound | Default | Meaning and source |

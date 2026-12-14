@@ -24,7 +24,7 @@ A continuation aid only. The authority is the PR design,
 - [x] C1 three-process model + felt sleepiness words (`ceb2c24af`; validated alone)
 - [ ] C2 `felt` list on ARC-129's route — **STOPPED** (ledger F-PS1-5), awaiting the operator's ruling on the loader
 - [x] C3 overcome by sleep (`423972d4d`, test-world fix `04fc3358c`)
-- [~] C4 docs: MODULE_SPEC, reference, DEP-169 done; ARC record, READMEs, health-affect amendments, goldens wait for C2
+- [~] C4 docs: MODULE_SPEC, reference, DEP-170 done; ARC record, READMEs, health-affect amendments, goldens wait for C2
 - Draft PR opened (see `gh pr list --head impl/ps1-sleep-pressure`); lifecycle stays FROZEN / not ready
 
 Scratch (not in the repository): `/Users/yuema137/mineworld-worktrees/_scratch/ps1/` (FIPS source clone, R library,
