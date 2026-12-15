@@ -655,8 +655,17 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   ac13_semantic_parity.rs}` (Godot headless, on the CI matrix for macOS, Linux and Windows per *all platforms*). A probe
   check asserts drawn speed = disclosed speed × scale (±5 %) at scales 1 and 12, and gait playback rate = drawn speed /
   clip speed. Evidence for the progress page: two short captures of one walk at scale 1 and 12 (no paid generation).
-- [ ] Review: no client computes where a person is beyond interpolating disclosed positions (§8 of
-  `ENGINEERING_RULES.md`).
+- [x] Review: no client computes where a person is beyond interpolating disclosed positions (§8 of
+  `ENGINEERING_RULES.md`). Audited 2026-12-14 on the a5 diff: `walker.gd` follows the own walk only to positions an
+  observation reflecting the `walk-to` discloses (`_follow_walk`, jump beyond `max(3 m, half a second of drawing)`);
+  `people.gd` and `figures.gd` move a body only toward the newest disclosed position, at `speed_mm_s × scale` (the
+  last stride of a walk at the walk's own speed, the record being gone by then); the 3D seat walk (`player_seat.gd`)
+  follows the world's walk. Speed and scale are read from disclosures (`walking`, `gait`, welcome, `clock`); no client
+  plans a route, strides, or holds a walking rule. The keys stay client physics reporting `move` (`ARC-26` L-1), now at
+  the drawn speed with the N2 report spacing. `git grep walk_step -- clients` (scripts, protocol module) is empty.
+  Captures for the visual review: `~/mineworld-demos/progress/visual/evidence-20261214/rp-a/` (2D 1×/12× from the real
+  client against a hosted Market Town; 3D 1×, 12× as is (jog clip), 12× time-lapse variant (walk clip × rate), from
+  `slice/walk_clip.gd`, a scripted street drawn by the client's `SliceFigures`; the default is unchanged).
 - **Acceptance:** `git grep walk_step -- clients` is empty; the probe check passes on all three platforms.
 
 #### a6 — content, goldens, measurements
@@ -722,6 +731,28 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
 - **Pre-existing on main (reproduced at `origin/main @ ed429d7a5` without RP-a; not RP-a's):** `interaction_runs`
   (invitation lifetime 60 s no longer lapses an invitation under reply consults) and `test_lockstep_run` record (iv)
   (nobody speaks to Alice in two days). Brought to the coordinator.
+- **Red-team conditions on #845 (2026-12-14).** C1: second merge with main (`52c3fc6ad`: PS-1, 3D-UP-1, MC-0, MT-1);
+  MC-0's lockstep version 2 keeps `hello.step`; #854's layout recorder asks `walk-to` and waits for the world's walk
+  (on a 24× server). C2: each one-line encounter of the polite loop is attributed to the superseded trigger of its own
+  opening line, and their number is bounded (≤ 1, seed 7). **C4 (LT-a #851 open):** whichever of RP-a and LT-a lands
+  second wires `turned_away` into `clock::stride`'s door crossing (a walker refused at a full place's door ends the walk
+  as LT-a's `walk-step` path did), with a `systems/movement/tests/clock.rs` test, and takes `movement` VERSION 5. N2: the
+  Q-RP-2 (C) follow-up is issue #864. N3: the MVP-0B checklist says to fast-forward wherever a check waits on the clock.
+  - **C1 evidence on the merged head:** `reply_consults`, `run_restart`, `hosted_replies`, `cadence_invariance`,
+    `decisions`, `sleep_until`, `lakeside_bodies`, `posture_life`, `walk_parity`, `layout_coverage` (+ the 3D layout
+    audit), `lockstep_run`, `run`, `walking_pace`, `routines`, `give_way_restart`, `social_composition`, `inspect`, bin
+    units: PASS. #854's shell probes (`client_3d_undrawn` 3/3) PASS after re-recording the visitor-in-flats saves
+    (Social Café refused as movement v3; Market Town already refused on main by PS-1's `needs` drift). Posture life:
+    only Market Town's fingerprint moved with PS-1/MT-1 (re-written). The layout recorder's port re-recorded the same
+    place counts (2, 10, 9, 9, 6); its output was discarded. `test_lockstep_closings` 4/4 with C2.
+  - **C3 captures** (`~/mineworld-demos/progress/visual/evidence-20261214/rp-a/`): `2d-walk-1x.mp4`, `2d-walk-12x.mp4`
+    (the real 2D client, carol's walk out to the street with the town's residents, against a hosted Market Town),
+    `3d-walk-1x-jog.mp4`, `3d-walk-12x-jog.mp4` (as is: the jog clip above the walk/jog midpoint),
+    `3d-walk-12x-timelapse.mp4` (variant: the walk clip at drawn speed / walk-clip speed) and
+    `3d-walk-12x-jog-vs-timelapse.mp4` (side by side), each with a still. The 3D clips come from
+    `clients/3d-spike/scripts/slice/walk_clip.gd`, a scripted street drawn by the client's own `SliceFigures`; frames
+    are written with their wall time and assembled at real spacing (the 12× time-lapse at about 11 frames a second on a
+    loaded machine). The default gait is unchanged; the choice is the operator's.
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).

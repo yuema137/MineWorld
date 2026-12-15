@@ -17,7 +17,7 @@ extends Node
 ## drive complete: PASS|FAIL
 ## ```
 ##
-## Scenarios: `seated` (default), `walk`, `street`, `keys`, `strides`, `idle`, `click`, `home`, and 13b's
+## Scenarios: `seated` (default), `walk`, `street`, `keys`, `clip` (with `--capture`), `strides`, `idle`, `click`, `home`, and 13b's
 ## `steps` and `panels` (`harness/interact.gd`, which adds `MENU`, `PANELS`, `TOAST`, `STEP` lines), and
 ## S20's `settings` and `display` (`harness/settings.gd`; `--marker` adds the marker-catalog walk,
 ## `--apply=<language>,<clock>,<W>x<H>` applies through the menu), and RL-e0's `farfield`
@@ -169,6 +169,8 @@ func _run() -> void:
 			await _street(int(app.options.get("strides", "12")))
 		"keys":
 			await _key_walk(float(app.options.get("hold", "3")))
+		"clip":
+			await _clip(float(app.options.get("hold", "12")))
 		"idle":
 			await _seconds(float(app.options.get("hold", "6")))
 			_report_self()
@@ -436,6 +438,19 @@ func _key_walk(hold: float) -> void:
 		Input.action_release(action)
 	await _seconds(SETTLE_S)
 	_report_self()
+
+
+## A clip of the player's walk out onto the street and along it, with whoever else walks there (`--capture`, windowed;
+## `pr-research-parity.md` §4.6): `hold` wall seconds recorded from the first `walk-to`, at the host's time scale.
+func _clip(hold: float) -> void:
+	await _seconds(SETTLE_S)
+	if _capture == null:
+		_check(false, "clip", "needs --capture")
+		return
+	var name := "walk_%dx" % app.walker.time_scale
+	_capture.record(name, hold)
+	await _street(int(app.options.get("strides", "20")))
+	await _seconds(hold)
 
 
 ## The click path (AC-W10): clicking where a point is drawn asks to walk to that point.

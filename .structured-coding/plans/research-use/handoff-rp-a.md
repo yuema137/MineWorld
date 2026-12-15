@@ -72,3 +72,18 @@ Continuation aid only. The authority is `pr-research-parity.md` (§4, §13); thi
   two days, so the scripted model never acts). Brought to the coordinator; RP-b1's / LDL's scope.
 - Base worktree `/Users/yuema137/mineworld-worktrees/impl-rp-a-base` now sits on detached `ed429d7a5` (main) with a
   debug build; remove after RP-a.
+
+## Red-team conditions on #845 (`_reviews/845-20261214.md`), 2026-12-14
+
+- C1: merged origin/main again (PS-1 #848, 3D-UP-1 #854, MC-0 #855, MT-1 #860): `52c3fc6ad`; #854's layout recorder
+  ported off `walk-step`.
+- C2: `test_lockstep_closings` attributes each one-line encounter to its own opening line's superseded trigger; at most
+  one for seed 7.
+- C3: captures under `~/mineworld-demos/progress/visual/evidence-20261214/rp-a/` (see the design's a5 ledger).
+- **C4 (LT-a #851, still open): whichever of RP-a and LT-a lands second wires LT-a's `turned_away` (made
+  `pub(crate)` for this) into `clock::stride`'s door crossing — a walker refused at a full place's door ends the walk
+  the way LT-a's `walk-step` path did — with a test in `systems/movement/tests/clock.rs` (a walk into a full place
+  stops at the door, by the stride clock), and takes `movement` VERSION 5.**
+- N2: the Q-RP-2 (C) follow-up is issue #864.
+- N3: the MVP-0B checklist (`mvp-trial-checklist.md` and its mirror) says to use the fast-forward for every check that
+  waits on the world clock, and check 14 says walking speeds up on screen with the day length.

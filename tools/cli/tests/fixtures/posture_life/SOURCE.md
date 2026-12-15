@@ -98,3 +98,7 @@ RP-b1's rates and reply consults, a walk is movement's world-time Process (a str
 Café 9 960 → 4 551; walks 1 174 → 1 151, 871 → 913, 1 395 → 1 425. Re-written by the test's writer
 (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not
 repeated.
+
+**Re-written 2026-12-14 (RP-a's merge with main `92ea967a3`: PS-1 #848, MT-1 #860).** Only Market Town's `history`
+fingerprint moved (`d21a24ac…` → `94474c9c…`, 11 503 facts both); every day, consult, request, fact and activity line is
+unchanged. Re-written by the test's writer.

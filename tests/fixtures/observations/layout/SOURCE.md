@@ -33,7 +33,7 @@ The recorder reported 2 places for bodies-yard, 10 for lakeside, 9 for market-to
 commute-town.
 
 **Ported off `walk-step`** (red team N4 on #854) by RP-a (#845), which removes the action: the recorder asks `walk-to`
-and waits for the world's walk (`Client::walk_ended`). The files above are not re-recorded by the port (see the PR's
-evidence for the recorder's verification run).
+and waits for the world's walk (`Client::walk_ended`). The files above are not re-recorded by the port. Its verification run (2026-12-14, RP-a after its merge with
+main `92ea967a3`) recorded the same place counts as above: 2, 10, 9, 9 and 6; its output was discarded.
 
 **Hand edits: none.** A re-recording that changes these files is a reviewed change; say why in the commit.
