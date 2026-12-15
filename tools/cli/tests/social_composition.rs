@@ -401,18 +401,57 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         full_names > 0,
         "located: in the full world a reply names the earlier speaker in full"
     );
-    if parted_at.is_none() {
-        assert_eq!(
-            others.len(),
-            bare.len(),
-            "the same number of every other fact"
-        );
-        for prefix in ["requests ", "activity ", "consults "] {
+    match parted_at {
+        None => {
             assert_eq!(
-                lines(&full, prefix),
-                lines(&printed, prefix),
-                "{prefix}lines"
+                others.len(),
+                bare.len(),
+                "the same number of every other fact"
             );
+            for prefix in ["requests ", "activity ", "consults "] {
+                assert_eq!(
+                    lines(&full, prefix),
+                    lines(&printed, prefix),
+                    "{prefix}lines"
+                );
+            }
+        }
+        Some(row) => {
+            // Red-team C2 of #862, fixed bounds: the worlds stay identical through at least MIN_COMPARED facts
+            // and MIN_SUBSTITUTED substituted replies — the first day's conversations, where replies first
+            // name somebody — and after they part, every request kind, the consults and the fact total stay
+            // within TOLERANCE_PERCENT of the full world's.
+            assert!(
+                row >= MIN_COMPARED && substituted >= MIN_SUBSTITUTED,
+                "too few facts compared before the worlds part: {row} facts, {substituted} replies \
+                 (at least {MIN_COMPARED} and {MIN_SUBSTITUTED})"
+            );
+            let within = |a: u64, b: u64| a.abs_diff(b) * 100 <= TOLERANCE_PERCENT * a.max(1);
+            let counted = |text: &str| -> std::collections::BTreeMap<String, u64> {
+                ["requests ", "consults "]
+                    .iter()
+                    .flat_map(|prefix| lines(text, prefix))
+                    .filter_map(|line| {
+                        let (kind, count) = line.rsplit_once(' ')?;
+                        Some((kind.trim().to_owned(), count.parse().ok()?))
+                    })
+                    .collect()
+            };
+            let (full_counts, bare_counts) = (counted(&full), counted(&printed));
+            assert_eq!(
+                full_counts.keys().collect::<Vec<_>>(),
+                bare_counts.keys().collect::<Vec<_>>(),
+                "the same request kinds"
+            );
+            for (kind, count) in &full_counts {
+                assert!(
+                    within(*count, bare_counts[kind]),
+                    "{kind}: {count} with naming, {} without (tolerance {TOLERANCE_PERCENT} %)",
+                    bare_counts[kind]
+                );
+            }
+            let (a, b) = (others.len() as u64, bare.len() as u64);
+            assert!(within(a, b), "facts: {a} with naming, {b} without");
         }
     }
     eprintln!(
@@ -421,6 +460,14 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         parted_at.unwrap_or(others.len())
     );
 }
+
+/// C2 of #862's red team: the fewest facts, and substituted replies, the naming comparison must cover before a reply
+/// of another length parts the two worlds (CC-d), and how far, in percent, the request and consult counts may
+/// stray after. Fixed here, with margin, below what this branch's run reaches (parted after 8 394 facts and 254
+/// substituted replies, about the first day and a half); a change that parts the worlds sooner fails by name.
+const MIN_COMPARED: usize = 4_000;
+const MIN_SUBSTITUTED: usize = 100;
+const TOLERANCE_PERCENT: u64 = 10;
 
 /// How every reply the rule controllers make begins.
 const REPLY: &str = "I remember you. You said ";
