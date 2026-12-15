@@ -465,6 +465,8 @@ pub struct StubLog {
     /// Every frame the client sent to [`stub`], in arrival order, exactly as received (S20 SET-a,
     /// AC-SET-5: the oracle for "settings never reach the server").
     pub frames: Vec<Value>,
+    /// When the interaction stub first sent a frame of [`StubWorld::offers_from`]'s offers (PR CC-d).
+    pub offers_from_sent: Option<Instant>,
 }
 
 /// A revision-1 server that seats one client in a bare room and answers by script, so a test can
@@ -611,10 +613,20 @@ pub struct StubWorld {
     /// Per frame (by its `seq`): component records added to the place's, and the observation's
     /// `events` — a world that moves and unlists things on a schedule (PR 13d).
     pub frames: Option<FrameSchedule>,
+    /// From this frame `seq` on, these offers replace `offers` (unless `later_offers` applies): a world whose
+    /// offer changes with no request from the client (PR CC-d: talk re-offered when a line ends).
+    pub offers_from: Option<(u64, Vec<Value>)>,
+    /// Per frame (by its `seq`): component records disclosed about the listed people (PR CC-d: `speaking`).
+    pub about_people: Option<PeopleSchedule>,
+    /// Per frame (by its `seq`): the observation's `at`, world seconds (`None`: 0 in every frame).
+    pub at_of: Option<fn(u64) -> i64>,
 }
 
 /// A stub frame's scheduled place components and events, by the frame's `seq`.
 pub type FrameSchedule = fn(u64) -> (Vec<Value>, Vec<Value>);
+
+/// A stub frame's component records about people, by the frame's `seq`: (person id, record).
+pub type PeopleSchedule = fn(u64) -> Vec<(&'static str, Value)>;
 
 /// The observer's id in every stub, and where it stands (millimetres).
 pub const STUB_OBSERVER: &str = "9";
@@ -667,6 +679,9 @@ async fn serve(
                     seq += 1;
                     let submits = log.lock().expect("log").submitted.len();
                     let frame = offering_observation(world, seq, submits, acted);
+                    if world.offers_from.as_ref().is_some_and(|(from, _)| *from == seq) {
+                        log.lock().expect("log").offers_from_sent.get_or_insert_with(Instant::now);
+                    }
                     if socket.send(Message::Text(frame.to_string().into())).await.is_err() {
                         return false;
                     }
@@ -739,19 +754,31 @@ fn offering_observation(
         json!({ "id": "1", "entity_type": "place", "location": null, "tags": ["room"], "components": place_components }),
         json!({ "id": STUB_OBSERVER, "entity_type": "person", "location": at(STUB_AT), "tags": [], "components": own }),
     ];
+    let about = world.about_people.map_or_else(Vec::new, |of| of(seq));
     for (id, name, position) in &world.people {
+        let mut components = vec![record(id, "display-name", json!({ "name": name }))];
+        components.extend(
+            about
+                .iter()
+                .filter(|(who, _)| who == id)
+                .map(|(_, component)| component.clone()),
+        );
         entities.push(
             json!({ "id": id, "entity_type": "person", "location": at(*position), "tags": [],
-            "components": [record(id, "display-name", json!({ "name": name }))] }),
+            "components": components }),
         );
     }
     let offers = match &world.later_offers {
         Some((after, later)) if submits >= *after => later,
-        _ => &world.offers,
+        _ => match &world.offers_from {
+            Some((from, changed)) if seq >= *from => changed,
+            _ => &world.offers,
+        },
     };
     let acted = acted.map(|n| n.to_string());
+    let now = world.at_of.map_or(0, |of| of(seq));
     json!({ "t": "observation", "seq": seq, "revision": null, "acted_through": acted, "observation": {
-        "observer": STUB_OBSERVER, "at": 0, "self_location": at(STUB_AT), "entities": entities,
+        "observer": STUB_OBSERVER, "at": now, "self_location": at(STUB_AT), "entities": entities,
         "relations": [], "events": events, "affordances": offers } })
 }
 

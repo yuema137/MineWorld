@@ -691,3 +691,75 @@ async fn an_object_menu_aims_a_throw() {
         "toward the clicked point: {toward}, clicked {AIM_AT:?}"
     );
 }
+
+/// PR CC-d §5 c5 (Q-CCd-6 (A), ARC-393) — a line typed while the world offers talking `busy` is held, shown as
+/// waiting, and sent exactly as typed only once an observation re-offers talking. The stub lies on purpose so a
+/// client that compared a time would be seen: from frame 15 the observation's `at` is past Pia's disclosed
+/// `speaking { until }` (105), the record stays until frame 50, and talking is offered `busy` until frame 80.
+/// The one `talk` must arrive after the stub sent the first frame that re-offers it.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_interact_stub -- --ignored"]
+async fn a_line_waits_until_talk_is_offered_again() {
+    const REOFFERED_AT_FRAME: u64 = 80;
+    let world = StubWorld {
+        people: two_people(),
+        offers: vec![offer("talk", Some(P), None, Err(json!("busy")))],
+        offers_from: Some((
+            REOFFERED_AT_FRAME,
+            vec![offer("talk", Some(P), None, Ok(()))],
+        )),
+        about_people: Some(|seq| {
+            if seq < 50 {
+                vec![(P, record(P, "speaking", json!({ "until": 105 })))]
+            } else {
+                Vec::new()
+            }
+        }),
+        at_of: Some(|seq| 90 + seq as i64),
+        ..StubWorld::default()
+    };
+    let (address, log) = offering(world).await;
+    let lines = play_steps(
+        address,
+        "2d-held-line",
+        &json!([
+            { "open": P }, { "choose": { "action_type": "talk" }, "input": "  hello, as typed  " },
+            { "sleep": 10 }
+        ]),
+    )
+    .await;
+    let waiting: Vec<Value> = tagged(&lines, "TOAST ")
+        .into_iter()
+        .filter(|t| t["kind"] == "waiting")
+        .collect();
+    assert!(
+        waiting.iter().any(|t| t["target"] == P
+            && t["text"]
+                .as_str()
+                .is_some_and(|s| s.contains("still speaking until"))),
+        "the held line is shown as waiting, with who is still speaking until when: {waiting:?}"
+    );
+    let log = log.lock().expect("log");
+    assert_eq!(
+        log.submitted.len(),
+        1,
+        "the held line is sent once: {:?}",
+        log.submitted
+    );
+    let (arrived, sent) = &log.submitted[0];
+    assert_eq!(sent["action_type"], "talk");
+    assert_eq!(sent["target"], P);
+    assert_eq!(
+        sent["payload"]["payload"],
+        json!({ "utterance": "  hello, as typed  " }),
+        "exactly as typed"
+    );
+    let reoffered = log
+        .offers_from_sent
+        .expect("the stub re-offered talk within the run");
+    assert!(
+        *arrived >= reoffered,
+        "sent only after the observation that re-offers talk (sent {:?} before the re-offer)",
+        reoffered.saturating_duration_since(*arrived)
+    );
+}

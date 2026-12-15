@@ -50,3 +50,9 @@ The question is how the two kinds of time relate without the kernel learning wha
 calendar time by this decision's rule; making them configurable content is QTW-15 (IL-b). FX-24
 (step-19 §9.2) measures whether agendas remain feasible at 24×; its remedies are content, never a
 controller that reads the scale.
+
+**Note, 2026-12-13 (`ARC-393`, CC-d).** Item 2's "a spoken line" is withdrawn, as `ARC-391` withdrew walking: a line
+now takes speaking time in world time, owned by the conversation pack (`d = max(1 s, ceil(units ÷ rate))`, a pure
+function of the utterance and the world's rates, never of the scale). *Typing* a line stays embodied: a human composes
+at human speed and a model thinks in wall time; *saying* it is what becomes world time. Items 1, 3 and 4 are unchanged,
+and no rule reads the time scale.

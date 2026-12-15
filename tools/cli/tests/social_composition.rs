@@ -305,6 +305,12 @@ fn without_appearance_every_other_system_is_unchanged() {
 /// a reply which named somebody now says "someone else", because the controller is told no name. The
 /// controller is not a system; what it says is the one thing that may move, and only by that one
 /// substitution.
+///
+/// Since CC-d (`ARC-393`) a line takes speaking time that depends on its words, so a substituted reply of
+/// another length ends at another instant, and the two worlds part from there by the world's own rule. The
+/// claim is therefore asserted up to the first reply whose length the substitution changed: every fact before
+/// it, and that reply's own fact but for its words and end, is the same; the two runs are fault-free and the
+/// bare one names nobody throughout.
 #[test]
 fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say() {
     let full_save = fresh("composition-full-for-naming");
@@ -329,13 +335,9 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         .iter()
         .filter(|fact| !naming_fact(fact))
         .collect();
-    assert_eq!(
-        others.len(),
-        bare.len(),
-        "the same number of every other fact"
-    );
     assert!(others.len() > 10_000, "a busy month: {}", others.len());
     let mut substituted = 0;
+    let mut parted_at = None;
     for (row, (full, bare)) in others.iter().zip(&bare).enumerate() {
         let (mut a, mut b) = (said(full), said(bare));
         if a.0 == "spoke" {
@@ -358,6 +360,16 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
                     "row {row}: a name in a world that names nobody: {bare_words:?}"
                 );
                 substituted += 1;
+                let ends = |fact: &EventEnvelope| {
+                    social::decoded::<mineworld_conversation::Spoke>(fact)
+                        .expect("a spoke")
+                        .until()
+                };
+                if ends(full) != ends(bare) {
+                    // A reply of another length ends at another instant (CC-d): the worlds part here.
+                    parted_at = Some(row);
+                    break;
+                }
             }
             // Compared above, by the words; everything else about the fact is compared below.
             a.5.clear();
@@ -389,19 +401,82 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         full_names > 0,
         "located: in the full world a reply names the earlier speaker in full"
     );
-    for prefix in ["requests ", "activity ", "consults "] {
-        assert_eq!(
-            lines(&full, prefix),
-            lines(&printed, prefix),
-            "{prefix}lines"
-        );
+    match parted_at {
+        None => {
+            assert_eq!(
+                others.len(),
+                bare.len(),
+                "the same number of every other fact"
+            );
+            for prefix in ["requests ", "activity ", "consults "] {
+                assert_eq!(
+                    lines(&full, prefix),
+                    lines(&printed, prefix),
+                    "{prefix}lines"
+                );
+            }
+        }
+        Some(row) => {
+            // Red-team C2 of #862, fixed bounds: the worlds stay identical through at least MIN_COMPARED facts
+            // and MIN_SUBSTITUTED substituted replies — the first day's conversations, where replies first
+            // name somebody — and after they part, the day-level counts (each day's facts), the requests and
+            // the consults stay within TOLERANCE_PERCENT of the full world's.
+            assert!(
+                row >= MIN_COMPARED && substituted >= MIN_SUBSTITUTED,
+                "too few facts compared before the worlds part: {row} facts, {substituted} replies \
+                 (at least {MIN_COMPARED} and {MIN_SUBSTITUTED})"
+            );
+            let within = |a: u64, b: u64| a.abs_diff(b) * 100 <= TOLERANCE_PERCENT * a.max(1);
+            // (what, count): each `day N … facts F` line, the sum of every `requests … N` line, `consults N`.
+            let counted = |text: &str| -> Vec<(String, u64)> {
+                let last = |line: &str| {
+                    line.rsplit_once(' ')
+                        .and_then(|(_, n)| n.parse::<u64>().ok())
+                };
+                let mut counts: Vec<(String, u64)> = lines(text, "day ")
+                    .iter()
+                    .filter_map(|line| {
+                        Some((
+                            line.split("revision").next()?.trim().to_owned(),
+                            last(line)?,
+                        ))
+                    })
+                    .collect();
+                let requests = lines(text, "requests ")
+                    .iter()
+                    .filter_map(|line| last(line))
+                    .sum();
+                counts.push(("requests".to_owned(), requests));
+                for line in lines(text, "consults ") {
+                    counts.push(("consults".to_owned(), last(line).unwrap_or(0)));
+                }
+                counts
+            };
+            let (full_counts, bare_counts) = (counted(&full), counted(&printed));
+            assert_eq!(full_counts.len(), bare_counts.len(), "the same days");
+            for ((what, a), (other, b)) in full_counts.iter().zip(&bare_counts) {
+                assert_eq!(what, other);
+                assert!(
+                    within(*a, *b),
+                    "{what}: {a} with naming, {b} without (tolerance {TOLERANCE_PERCENT} %)"
+                );
+            }
+        }
     }
     eprintln!(
-        "without naming: {} facts compared; {substituted} replies differ, the bare ones naming \
-         nobody; {full_names} full-world replies say a full name",
-        others.len()
+        "without naming: {} facts compared (parted at {parted_at:?}); {substituted} replies \
+         differ, the bare ones naming nobody; {full_names} full-world replies say a full name",
+        parted_at.unwrap_or(others.len())
     );
 }
+
+/// C2 of #862's red team: the fewest facts, and substituted replies, the naming comparison must cover before a reply
+/// of another length parts the two worlds (CC-d), and how far, in percent, the day-level fact counts, the requests
+/// and the consults may stray after. Fixed here, with margin, below what this branch's run reaches (parted after 8 394 facts and 254
+/// substituted replies, about the first day and a half); a change that parts the worlds sooner fails by name.
+const MIN_COMPARED: usize = 4_000;
+const MIN_SUBSTITUTED: usize = 100;
+const TOLERANCE_PERCENT: u64 = 10;
 
 /// How every reply the rule controllers make begins.
 const REPLY: &str = "I remember you. You said ";
@@ -461,7 +536,7 @@ fn without_schedule_the_world_runs_and_nobody_keeps_a_day() {
     assert_eq!(
         lines(&stdout(&inspected), "systems "),
         [
-            "systems    presence v3, movement v3, conversation v7, group-activity v3, \
+            "systems    presence v3, movement v3, conversation v8, group-activity v3, \
              relationships v3, naming v1, bodies v12, persona v1, appearance v1, calendar v1, posture v2, \
              home v1"
         ],
@@ -502,7 +577,7 @@ fn without_group_activity_relationships_stays_and_the_world_runs() {
     assert_eq!(
         systems,
         [
-            "systems    presence v3, movement v3, conversation v7, relationships v3, naming v1, \
+            "systems    presence v3, movement v3, conversation v8, relationships v3, naming v1, \
              schedule v1, bodies v12, persona v1, appearance v1, calendar v1, posture v2, home v1"
         ],
         "relationships is installed and enabled, group-activity is not there"

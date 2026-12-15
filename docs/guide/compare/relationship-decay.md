@@ -105,9 +105,9 @@ Then run thirty days:
 ```console
 $ mineworld run compare-decay/corner-shop --headless --seed 1 --days 30
 ...
-facts      relationship-changed 18
+facts      relationship-changed 24
 ...
-activity   days 1-30  ana move 1490 talk 681  ben move 1450 talk 944  cai move 1602 talk 876
+activity   days 1-30  ana move 1852 talk 960  ben move 2058 talk 1005  cai move 1770 talk 1109
 ...
 ```
 
@@ -198,9 +198,9 @@ Then run the same thirty days with the same seed, and keep them in a save:
 ```console
 $ mineworld run compare-decay/corner-shop --headless --seed 1 --days 30 --save compare-decay/saves/after
 ...
-facts      relationship-changed 34
+facts      relationship-changed 30
 ...
-activity   days 1-30  ana move 1490 talk 681  ben move 1450 talk 944  cai move 1602 talk 876
+activity   days 1-30  ana move 1852 talk 960  ben move 2058 talk 1005  cai move 1770 talk 1109
 ...
 ```
 
@@ -223,7 +223,7 @@ $ mineworld perceived compare-decay/corner-shop --save compare-decay/saves/after
 
 | | Step 1.2, nothing fades | Step 1.4, regard fades |
 | --- | --- | --- |
-| `relationship-changed` | 18 | 34 |
+| `relationship-changed` | 24 | 30 |
 | `activity` | the same | the same |
 | a tie going down | never | yes, as in step 1.5 |
 

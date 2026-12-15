@@ -10,6 +10,10 @@
 //!                                                                   Process ends with no fact
 //! ```
 //!
+//! Since CC-d (`ARC-393`) every rule above is anchored on a line's *end*: silence is counted from it,
+//! a farewell with words, or a wordless one taken mid-line, takes effect at the end of the leaver's
+//! line, and the length closing waits for a line of this conversation still being said — once.
+//!
 //! Real conversations end through a closing section, not by simply stopping (Schegloff & Sacks
 //! 1973): the farewell is that terminal exchange, and silence stays a valid end because most real
 //! conversations end without a "bye" (Whittaker et al. 1994). The length closing is an
@@ -29,8 +33,9 @@ use mineworld_sdk::interactions;
 
 use crate::action::EndConversation;
 use crate::codec;
-use crate::component::ConversationHistory;
+use crate::component::{ConversationHistory, Speaking};
 use crate::event::{Closing, ConversationEnded};
+use crate::floor;
 use crate::interactions::{ConversationParameters, owner_default};
 use crate::process::{self, Conversation, ConversationState, Phase, ends_after};
 use crate::system::{ConversationSystem, Exchange, pair};
@@ -41,17 +46,33 @@ use crate::system::{ConversationSystem, Exchange, pair};
 pub(crate) const CONVERSATION_CLOSED: RejectionCode =
     RejectionCode::from_static("conversation-closed");
 
-/// The next instant the Process must be woken: while talking, the earlier of the silence passing the
-/// gap and `closes_at`; while parted, the gap passing since the closing.
+/// The next instant the Process must be woken.
+///
+/// ```text
+/// talking   the earliest of: the floor clearing at the latest line's end; a pending farewell;
+///           the silence passing the gap after that end; closes_at — deferred to the line's end
+///           while a line of this conversation is still being said (once: the floor then clears)
+/// parted    the floor clearing, if a line is still being said; otherwise the gap passing since
+///           the closing
+/// ```
 pub(crate) fn wake_at(state: &ConversationState) -> WorldTime {
+    let line_end = state.floor().map(|_| state.last_line_at());
     match state.phase() {
         Phase::Talking => {
             let silent = ends_after(state.last_line_at(), state.gap());
-            state
+            let closes = state
                 .closes_at()
-                .map_or(silent, |closes| silent.min(closes))
+                .map(|closes| line_end.map_or(closes, |end| closes.max(end)));
+            [
+                line_end,
+                state.pending_leave().map(|leave| leave.at),
+                closes,
+            ]
+            .into_iter()
+            .flatten()
+            .fold(silent, WorldTime::min)
         }
-        Phase::Parted { since, .. } => ends_after(since, state.gap()),
+        Phase::Parted { since, .. } => line_end.unwrap_or_else(|| ends_after(since, state.gap())),
     }
 }
 
@@ -105,10 +126,14 @@ pub(crate) fn talking(
 /// A parted pair never reaches here: `talk_terms` refuses the line first. A conversation that begins
 /// fixes its `closes_at` and `part_after_length` from `parameters`, looked up with the starter as
 /// actor, the listener as target, and the place (D-CC-4).
+///
+/// The line ends at `until` (`ARC-393`): it is the conversation's `last_line_at`, the speaker holds
+/// the floor until then, and the silence is measured from it.
 pub(crate) fn keep_or_begin(
     world: &mut WorldView<'_, ConversationSystem>,
     exchange: &Exchange,
     parameters: &ConversationParameters,
+    until: WorldTime,
 ) -> Result<(Option<Emission>, bool), KernelError> {
     let now = world.at();
     let gap = SimDuration::from_seconds(i64::from(parameters.gap));
@@ -118,7 +143,7 @@ pub(crate) fn keep_or_begin(
     let mut closed = None;
     if let Some((id, state)) = process::between(&world.read(), speaker, listener) {
         if continues {
-            let kept = state.with_line_at(now, parameters.gap);
+            let kept = state.with_line(exchange.speaker, until, parameters.gap);
             world.set_process_state::<Conversation>(id, codec::encode(&kept))?;
             world.reschedule_process::<Conversation>(id, Some(wake_at(&kept)))?;
             return Ok((None, false));
@@ -139,6 +164,7 @@ pub(crate) fn keep_or_begin(
         exchange.speaker,
         exchange.listener,
         now,
+        until,
         parameters.gap,
         closes_at,
         parameters.part_after_length,
@@ -152,16 +178,25 @@ pub(crate) fn keep_or_begin(
     Ok((closed, true))
 }
 
-/// `exchange.speaker` takes leave of `exchange.listener`, with a last line if `said`: the
-/// conversation ends `farewell { by }` now, and the pair is parted for `gap_s`, the gap the list
-/// gives them where the farewell is taken. Returns the end fact; the line's own `spoke`, if any, is
-/// the caller's, stated before it.
+/// `exchange.speaker` takes leave of `exchange.listener`, for `gap_s`, the gap the list gives them
+/// where the farewell is taken. Returns the end fact when the farewell takes effect now; the line's
+/// own `spoke`, if any, is the caller's, stated before it.
+///
+/// ```text
+/// with a last line ending at `line_until`   the line is the conversation's latest; the farewell is
+///                                           pending until it ends
+/// without words, the leaver mid-line        pending until the leaver's own line ends (R6)
+/// without words, otherwise                  conversation-ended { farewell { by } } now, and parted
+/// ```
+///
+/// A pending farewell is Process state (`leaving`), never a deferred fact, so a conversation that has
+/// already ended or parted by then states nothing at its instant (N-r2-6).
 pub(crate) fn take_leave(
     world: &mut WorldView<'_, ConversationSystem>,
     exchange: &Exchange,
     gap_s: u32,
-    said: bool,
-) -> Result<Emission, KernelError> {
+    line_until: Option<WorldTime>,
+) -> Result<Option<Emission>, KernelError> {
     let now = world.at();
     let (speaker, listener) = (exchange.speaker.entity_id(), exchange.listener.entity_id());
     // `validate` refused a farewell with no running, unparted conversation; dispatch validates first.
@@ -171,31 +206,47 @@ pub(crate) fn take_leave(
             action_type: EndConversation::ACTION_TYPE,
         },
     )?;
-    let state = if said {
-        state.with_line_at(now, gap_s)
-    } else {
-        state
+    let (state, effective) = match line_until {
+        Some(until) => (state.with_line(exchange.speaker, until, gap_s), until),
+        None => (state, floor::leaves_at(&world.read(), speaker, now)),
     };
-    let how = Closing::Farewell {
-        by: exchange.speaker,
-    };
+    if effective > now {
+        let pending = state.leaving(exchange.speaker, effective, gap_s);
+        world.set_process_state::<Conversation>(id, codec::encode(&pending))?;
+        world.reschedule_process::<Conversation>(id, Some(wake_at(&pending)))?;
+        return Ok(None);
+    }
     let place = world
         .read()
         .process(id)
         .and_then(Process::place)
         .unwrap_or(exchange.place);
+    let how = Closing::Farewell {
+        by: exchange.speaker,
+    };
     let ending = ended(&world.read(), &state, place, how);
     let parted = state.parted(how, now, gap_s);
     world.set_process_state::<Conversation>(id, codec::encode(&parted))?;
     world.reschedule_process::<Conversation>(id, Some(wake_at(&parted)))?;
-    Ok(ending)
+    Ok(Some(ending))
 }
 
-/// The Process has reached its expected end: the silence passed the gap, the conversation reached
-/// `closes_at`, or a parted pair's gap has passed.
+/// The Process has reached its expected end ([`wake_at`]): a line's end, a pending farewell, the
+/// silence passing the gap, `closes_at`, or a parted pair's gap passing. Everything due at this
+/// instant is handled in one wake, in this order:
+///
+/// ```text
+/// 1  the latest line has ended          its speaker's Speaking is removed: the floor is free
+/// 2  parted                             the Process ends with no fact once the gap has passed
+/// 3  a farewell pending until now       conversation-ended { farewell { by } }, parted from now
+/// 4  closes_at reached, floor free      conversation-ended { length }; parted or ended
+/// 5  the silence passed the gap         conversation-ended { silence }
+/// otherwise                             the Process sleeps until its next instant
+/// ```
 ///
 /// The kernel wakes a process only at its current expected end, and every line moves that end
-/// (`reschedule_process`), so a wake that arrives is a wake with no newer line.
+/// (`reschedule_process`), so a wake that arrives is a wake with no newer line. A wake left behind by
+/// a Process that has ended is ignored by the kernel, which is why a pending farewell needs no guard.
 pub(crate) fn wake(
     world: &mut WorldView<'_, ConversationSystem>,
     process: &Process,
@@ -203,33 +254,70 @@ pub(crate) fn wake(
     let missing = || KernelError::ProcessNotRunning {
         process: process.id(),
     };
-    let state = process::state_of(process).ok_or_else(missing)?;
+    let mut state = process::state_of(process).ok_or_else(missing)?;
     let place = process.place().ok_or_else(missing)?;
     let now = world.at();
+    if let Some(by) = state.floor().filter(|_| now >= state.last_line_at()) {
+        clear_floor(world, by, state.other(by))?;
+        state = state.floor_cleared();
+    }
+    let keep = |world: &mut WorldView<'_, ConversationSystem>, state: &ConversationState| {
+        world.set_process_state::<Conversation>(process.id(), codec::encode(state))?;
+        world.reschedule_process::<Conversation>(process.id(), Some(wake_at(state)))
+    };
     match state.phase() {
         // The end was stated when they parted; by now neither history holds a line from the other
         // within the gap, so the next line begins a new conversation under the one start rule.
-        Phase::Parted { .. } => {
-            world.end_process::<Conversation>(process.id())?;
+        Phase::Parted { since, .. } => {
+            if state.floor().is_none() && now >= ends_after(since, state.gap()) {
+                world.end_process::<Conversation>(process.id())?;
+            } else {
+                keep(world, &state)?;
+            }
             Ok(Vec::new())
         }
-        Phase::Talking if state.closes_at().is_some_and(|closes| now >= closes) => {
-            let ending = ended(&world.read(), &state, place, Closing::Length);
-            if state.parts_after_length() {
-                let parted = state.parted(Closing::Length, now, state.gap_s());
-                world.set_process_state::<Conversation>(process.id(), codec::encode(&parted))?;
-                world.reschedule_process::<Conversation>(process.id(), Some(wake_at(&parted)))?;
-            } else {
-                world.end_process::<Conversation>(process.id())?;
-            }
-            Ok(vec![ending])
-        }
         Phase::Talking => {
-            let ending = ended(&world.read(), &state, place, Closing::Silence);
-            world.end_process::<Conversation>(process.id())?;
-            Ok(vec![ending])
+            if let Some(leave) = state.pending_leave().filter(|leave| now >= leave.at) {
+                let how = Closing::Farewell { by: leave.by };
+                let ending = ended(&world.read(), &state, place, how);
+                keep(world, &state.parted(how, now, state.gap_s()))?;
+                return Ok(vec![ending]);
+            }
+            let closes = state.closes_at().is_some_and(|closes| now >= closes);
+            if closes && state.floor().is_none() {
+                let ending = ended(&world.read(), &state, place, Closing::Length);
+                if state.parts_after_length() {
+                    keep(world, &state.parted(Closing::Length, now, state.gap_s()))?;
+                } else {
+                    world.end_process::<Conversation>(process.id())?;
+                }
+                return Ok(vec![ending]);
+            }
+            if now >= ends_after(state.last_line_at(), state.gap()) {
+                let ending = ended(&world.read(), &state, place, Closing::Silence);
+                world.end_process::<Conversation>(process.id())?;
+                return Ok(vec![ending]);
+            }
+            keep(world, &state)?;
+            Ok(Vec::new())
         }
     }
+}
+
+/// Removes `by`'s [`Speaking`] for their line to `to`, whose end has come. A record for a line to
+/// somebody else is another conversation's to clear, and is left alone.
+fn clear_floor(
+    world: &mut WorldView<'_, ConversationSystem>,
+    by: PersonId,
+    to: PersonId,
+) -> Result<(), KernelError> {
+    let now = world.at();
+    let ours = floor::speaking(&world.read(), by.entity_id())
+        .is_some_and(|line| line.listener() == to && line.until() <= now);
+    if ours {
+        world.remove::<Speaking>(by.entity_id())?;
+    }
+    Ok(())
 }
 
 /// `conversation-ended` for the conversation `state` describes, ended `how`, stated where it began,
@@ -274,9 +362,9 @@ fn continues_a_conversation(
             world
                 .component::<ConversationHistory>(holder.entity_id())
                 .and_then(|history| history.last_heard_from(other))
+                // Silence is measured from the line's end, and is never negative (N2).
                 .is_some_and(|heard| {
-                    now.duration_since(heard.at())
-                        .is_some_and(|elapsed| elapsed <= gap)
+                    now.seconds().saturating_sub(heard.until().seconds()) <= gap.seconds()
                 })
         })
 }

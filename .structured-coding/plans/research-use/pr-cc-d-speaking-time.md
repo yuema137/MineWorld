@@ -611,3 +611,289 @@ from it and are small.
 - [x] Operator answers to §10 (2026-12-13; header).
 - [x] `DESIGN FROZEN` (2026-12-13).
 - [ ] CC-d implementation (fresh session, after RP-b1 merges, §11).
+
+### 12.1 Implementation ledger (live)
+
+**Session:** fresh implementation session, 2026-12-13, worktree `/Users/yuema137/mineworld-worktrees/impl-cc-d`, branch
+`impl/cc-d-speaking-time`, base `origin/main @ aae810f1e`. Operator speed instruction (relayed): start the commits
+independent of RP-b1 at once; c3 (`addressed` and the resume window) last, on RP-b1's branch.
+
+| Commit | Implementation | Validation | Review |
+| --- | --- | --- | --- |
+| c1 records | [x] `docs/decisions/ARC-393.md`, `DEP-168.md`, `INDEX.md`; dated notes on `ARC-67` item 2, `pr-conversation-closings.md` Q-CC-1, `action-duration/overall.md` §3.3 | [ ] link check (with the PR) | [x] terminology fixed; rates and pages as §4.1.2 |
+| c2 pack + sleep | [x] see below | [x] `cargo test -p mineworld-conversation -p mineworld-sleep`: 93 passed, 0 failed (`_evidence/cc-d/test-c2-5.log`); `cargo clippy … --all-targets -D warnings` (conversation, sleep, rule-controller, motivated) clean | [x] see below |
+
+**c2, what was built.**
+- `utterance.rs`: `units` (the §4.1.1 rule over `split_word_bounds` and `script_extension`), `Units`, `SpeakingRates`
+  (`duration`, `duration_of`, `max_line_duration`). `interactions.rs`: `words_per_minute`, `han_per_minute`,
+  `morae_per_minute` (bounds §4.1.3), each in `FIELD_ROLES` with no role, so an entry scoped by a role or a region is
+  refused at load; `speaking_rates(world)`, `max_line_duration(world)`.
+- `component.rs`: `Heard` gains `until` (history schema 2); `Speaking { until, listener }` (component `speaking`,
+  schema 1). `event.rs`: `Spoke` gains `until` (schema 2).
+- `floor.rs` (new): `is_speaking`, `speaking`, `may_say` (Busy), `leaves_at`.
+- `process.rs`: state gains `floor` (who is saying the latest line, until `last_line_at`) and `leaving` (a pending
+  farewell); `with_line(by, until, gap)`, `leaving`, `floor_cleared`.
+- `closing.rs`: `wake_at` (earliest of the floor clearing, a pending farewell, silence after the line's end,
+  `closes_at` deferred to a line of this conversation in flight); `keep_or_begin(…, until)`; `take_leave(…,
+  line_until)` (pending farewell as Process state); `wake` handles every reason due at the instant in a fixed order;
+  `clear_floor`; continuation `now − last.until ≤ gap`, saturating.
+- `system.rs`: VERSION 8; declares and installs `Speaking`; validate's floor check after the list/parting and before
+  space; resolve computes `until`, writes `Speaking` and states `spoke { until }` (`line`); react writes `until` into
+  history; offers refuse `talk` `Busy` while either party speaks; discloses `speaking { until }` about a perceived
+  speaker (no listener).
+- `systems/sleep`: `may_sleep` step 7, `Busy` while `is_speaking`, after the place (6); the offer likewise. No system
+  dependency added. `tests/without_conversation.rs` (support gains `compose_with`/`assemble_with`).
+- Tests: `tests/units_golden.rs` (all §5 c2 vectors, both crates' `UNICODE_VERSION`, worst cases, the maximum),
+  `tests/speaking.rs` ((i)–(viii), (x)). CC-a and older tests migrated (below).
+
+**Bounded discoveries and deviations (c2).**
+1. *`Rejection::Busy` has no detail.* Audit §1 said `Busy { detail: Option<String> }`; the contract
+   (`contracts/src/action.rs:217`) has a unit `Busy`. The contracts are not changed (§4.6), so the refusal is plain
+   `Busy`. Nothing parsed the detail anyway (R7); clients read `until` from the disclosed `speaking`. No behaviour
+   changes.
+2. *The talk offer is `refused(Busy)`, not `with_target_available(false)`.* §4.2 names the availability flag; with it,
+   perception would report `TargetUnavailable` while dispatch answers `Busy`, breaking offer/dispatch agreement
+   (the CC-a `refused_alike` invariant). `refused(Busy)` is reported before space, exactly where `validate` asks the
+   floor. The offer is unavailable either way, which is all a client greys on (C1).
+3. *`max_line_duration` covers the alternating shape.* §4.1.3's "max over unit classes" under-counts when Han is slow
+   relative to words: `"a中"×120` (120 words + 120 Han, 480 bytes) needs no separators, and at `wpm 90, han 60` takes
+   200 s against 160 s for either class alone. The function takes the maximum over three shapes (one-letter words;
+   three-byte units of the slowest class; the two alternating). Defaults and the §5 (x) values are unchanged (75 s,
+   240 s). Pinned by `units_golden.rs` `the_exported_maximum_bounds_every_line`.
+4. *`Common`/`Inherited` characters carry every script in `unicode-script`.* `contains_script` is then true for kana
+   and Han, so a digit would count as a mora. `units` classifies a `Common`/`Inherited` first letter as a word before
+   asking (DEP-168 states it). Pinned by the digit vectors.
+5. *Order at one instant:* a pending farewell due at the same instant as the deferred length closing ends the
+   conversation as a farewell (the person's act); "the length closing then applies regardless" holds when no
+   farewell is due.
+6. *A parted Process whose floor is still held* (the listener left wordlessly mid-line) ends only after the floor
+   clears, so a line's `Speaking` always has a Process to clear it, even with `gap: 1` and a 75 s line.
+7. *LT-s cross-design note* (coordinator, 2026-12-13; `pr-lt-s-sleep-home.md` §7.1): sleep's place permission
+   (`PermissionDenied`) is checked before CC-d's `Busy`, in validate and in the offer; `home` hard, `conversation`
+   optional. Built that way; `without_conversation.rs` `the_place_is_refused_before_the_floor` is the order test.
+   Whichever of LT-s and CC-d lands second keeps the order and the test.
+
+**Test migrations (meaning kept, reference instant moved to `until`).**
+- `conversation_closings.rs` V1/V8: a farewell with words lands at its line's end (31), caused by the Process; the
+  parting counts from 31.
+- `conversation_process.rs`: silence, last-line and restart instants move by each line's 1 s.
+- `conversation_and_presence.rs`: same-instant alternating lines (no longer possible) are a second apart; the
+  history's last entry carries `until`; `speaking` is conversation's third component declaration; the harness
+  advances the clock before a request.
+- `forgetting.rs`, `provisions.rs`: a second line by the same speaker waits for the first to end; an offer read right
+  after a line waits for it to end.
+- `cognition/{rule-controller,motivated}` tests: `Heard::new` takes `until` (`at + 1`, the old reply instant; c3
+  revisits).
+
+**c2 mutants** (planted one at a time, the named test binary run, the file restored; script and logs
+`_evidence/cc-d/mut-c2/`, summary `_evidence/cc-d/mutants-c2*.txt`):
+
+| Mutant | Planted | Caught by |
+| --- | --- | --- |
+| M-1 | `until = t` for `talk` | `speaking.rs`: all 9 fail |
+| M-2 | continuation from `heard.at()` | (iv) `silence_counts_from_the_end_of_the_last_line` |
+| M-3 | `may_say` ignores the listener | (iii) and three others |
+| M-7 | a Han segment counted as one word | `units_golden.rs` (Chinese, mixed, worst case) |
+| M-8 | the floor clears at `until + 1` | (ii), (iii), (v), (v-d), (v-e) |
+| M-9 | a wordless farewell refused mid-line | (v), (v-c) |
+| M-10 | a worded farewell not subject to the floor | (v-b) |
+| M-11 | the 1 s minimum dropped; `floor` for `ceil` | `units_golden.rs` emoji/punctuation; every rounding vector |
+| M-13 | kana by `Script` not `Script_Extensions`; Thai per code point; a Katakana run as one unit | `units_golden.rs` `each_script_class_counts_its_own_unit` (sugoi, Thai, katakana) |
+| M-14 | the clear wake does not remove `Speaking` | (v-e) and six others |
+| M-15 | a pending farewell as `WorldView::defer` | (v-c) `a_pending_farewell_after_the_end_is_a_no_op` |
+| M-16 | `is_speaking` panics without the `speaking` table | `sleep/tests/without_conversation.rs` |
+| M-17 (extra) | `wake` closes by length although the floor is held | **survived: equivalent.** `wake_at` already defers `closes_at` to the line's end, and the floor clears first in that same wake; the guard is defensive |
+| M-17b (extra) | `wake_at` does not defer `closes_at` | (v-d) `the_length_closing_defers_once_to_a_line_in_flight` |
+| M-18 (extra) | sleep checks the floor before the place | `without_conversation.rs` `the_place_is_refused_before_the_floor` (LT-s order) |
+
+M-4, M-5, M-6, M-12 belong to c3/c4/c5 and are recorded there.
+
+**Lanes (2026-12-13).** c4 (LM controller) and c5 (2D/3D clients; `clients/agent`) are delegated to three Claude
+Opus 5.5 implementer subagents, each in its own worktree branched at `d3e5772a9` (`impl-cc-d-lm`, `impl-cc-d-clients`,
+`impl-cc-d-agent`); RP-b1 touches none of their files. Their commits are merged into this branch with their evidence.
+c3 waits for RP-b1 (`impl/rp-b1-cadence`, which already exposes `reply_instant` and `reply_lookback` as the one place
+CC-d changes).
+
+**c4 — LM controller** (lane `impl/cc-d-lm`, `df518f64d`, merged here). Implementation [x]: new
+`controller/hold.py` (`hold_until`, `released`, `waits`, `MovedOn`, `stale`), `seat.py` (`_hold`: a decided `say` or
+worded `end` to a speaker, or while I speak, waits on `seat.changed()` until an observation's `at` reaches the line's
+end; held wall time added back to the consult deadline), `lockstep.py` (`_waiting_due`: a line in flight is consulted
+at the first step whose `at` reaches its `until`; stale held lines dropped without a consult; `SeatState` gains
+`moved_on`, `holding`, defaulting to `None`), `consult.py` (`ConsultDeps.hold`; `dropped`/`stale-hold`),
+`situation.py` (`SpeakingNow`, `talk_after`), `prompt.py` ("Bob is still speaking (until HH:MM:SS)."),
+`triggers.py` (`Trigger.until` from `spoke.until`), `validate.py`, `consult_inputs.py`, `log.py` (`held_replies`,
+`dropped_held`). Validation [x], all through `with-slot.sh`, logs `_evidence/cc-d/lm/`: existing controller units
+237 passed (`unit-existing.log`); `tests/test_speaking_hold.py` 6 passed; real-binary lockstep
+(`test_lockstep_run.py`, `_closings`, `_scheduled`) 12 passed against this branch's c2 build, including record → replay
+of a lockstep day giving the same history twice; ruff clean; pyright 0 new errors. M-5 (hold on wall time,
+`sleep((until − at) / scale)`) caught by the scale-12 fake-clock test and the conversation-ended test
+(`mutant-m5.log`). Review [x] (primary, on the diff): no scale read; no wall-time decision; spend $0, no cassette
+re-recorded. Bounded discoveries: (1) lockstep holds the *trigger* (consulted at the first step ≥ `until`), the hosted
+seat holds the decided reply — same world-visible behaviour; (2) while Bob speaks his `talk` offer is refused `busy`,
+so the hosted seat lists him in `talk_after`, which `say` validation accepts, and builds the request only after the
+hold against the re-offer; (3) schema-1 `spoke` holds nothing (fixtures and the milestone-D stub still emit it); (4)
+the moved-on (`go`/sleep) rule is implemented and contract-tested but unreachable end to end today (nothing can decide
+a move while a reply is held) — reachable with LDL (#825); (5) a hosted hold has no wall-time bound by design (it ends
+on release, staleness, pre-emption or the seat ending).
+
+**c5a — 2D client and 3D slice** (lane `impl/cc-d-clients`, `9259ea273`, `9d6ff5157`, merged here). Implementation
+[x]: shared `clients/shared/hud/line_time.gd` (`max(bubble_min_seconds, (until − at) ÷ time_scale)`, default 2.5) and
+`held_line.gd` (a typed line is held while the offer says `busy`, worded "still speaking until T" from the disclosure,
+sent once as typed at the first observation that no longer says `busy`); 2D `scene/speech.gd`, `held_talk.gd`,
+`menu.gd`, `intents.gd`, `app.gd`; 3D `slice_link.gd` (spoke signal carries `at`/`until` from the heard entry),
+`slice_main.gd`, `slice/caption_time.gd`, `slice/talk_line.gd`; catalog keys `ui.talk.waiting*`, `ui.talk.not-sent`;
+`presentation/mineworld-default/3D/renderer/godot.yaml` (`events.bubble_min_seconds`); docs `clients/2d/PRESENTATION.md`
+§4.1, `clients/3d-spike/PRESENTATION.md` §11, `clients/2d/CLIENT.md` §4, `clients/protocol/ADOPTION.md` §3.3.
+Validation [x] on macOS through `with-slot.sh` (logs `_evidence/cc-d/clients/`): 2D `speech_check.gd` 24/24, 3D
+`caption_check.gd` 17/17 (bubble within one 60 Hz frame at scales 1 and 12, fallback without `until`; held line sent
+only on re-offer; an observation past `until` still offering `busy` sends nothing); `client_2d_interact_stub` 6/6
+(new `a_line_waits_until_talk_is_offered_again`; AC-I5 still passes); `client_sit_checks … lasts_its_line` 2/2;
+`check_client_rules.py` (new R9: no clock comparison in the held line, no other client script names `speaking`) PASS
+plus self-test 32 and packs; `mineworld-acceptance` `client_text`, `client_rules` 13 + 6. Linux and Windows: CI only.
+M-6(c) (bubble not divided by the scale) caught by both checks on every scale-12 case; an extra mutant (release on the
+disclosure disappearing instead of the offer) caught. Review [x] (primary): no floor rule and no clock decision in a
+client (CLAUDE.md §4 rules 3, 15). Bounded discoveries: (1) the hold is on `busy` only, so AC-I5's "submitted
+regardless" for other unavailability stands; (2) one held line per person, the newer replaces it; (3) the 3D pack had
+no events table, hence the optional renderer yaml; (4) the player's own 3D caption keeps the old length (echoed from
+the result, which carries no `until`); (5) the new tests live in existing CI targets so `ci_godot.py` is unchanged; (6)
+`app.gd` grew 15 lines (814 → 829, existing debt; the logic went to `held_talk.gd`).
+
+**Base update (2026-12-13/14).** RP-b1 (#852) merged; `origin/main @ 8131701a0` merged into this branch with no
+conflict. RP-b1 exposed the seams as designed (`reply_instant`, `reply_lookback`), so the trait differences from RP
+design §5.2 are none beyond those two planned changes (ARC-392 note).
+
+**c3 — hosts reply at `until`** (`2042f8346`). Implementation [x]: `DecisionModel::addressed` and
+`SeatModel::addressed` return `Option<WorldTime>` (rule's `read::addresses`: `spoke.until` for a line to me, the
+fact's instant for an invitation; motivated and the price reporter delegate); `reply_instant` = `max(h + 1, until)`;
+`reply_lookback(longest_line)` = `max(1 s, longest_line)`, and `run`'s resume (`run/schedule.rs`) passes
+`mineworld_conversation::max_line_duration` of the world; hosted seat docs; ARC-392 dated note; `--pace` help.
+Validation [x] (logs `_evidence/cc-d/c3-cognition.log`, `c3-cli.log`): decision, rule-controller, motivated,
+price-reporter, installed-models, scheduled all pass; `mineworld` bin unit tests incl. the new
+`the_look_back_reaches_every_line_whose_reply_is_still_owed`; `reply_consults.rs` (every quoted reply at its line's
+end; some answered line lasts > 1 s; the save cut at every revision from the longest answered line to just after its
+reply, each resumed to the uninterrupted history byte for byte); `hosted_replies.rs` at 60× and 300×; RP-b1's
+`cadence_invariance.rs` PASS; `run_restart.rs` PASS. **Bounded deviation:** the hosted check runs at 60× and 300× (RP-b1's
+rationale in that file: scale 1 cannot tell a lattice consult from a reply consult, and 12× is the same rule at a
+slower clock), not "1 and 12".
+Mutants (`_evidence/cc-d/mutants-c3.txt`): M-4 (reply at `h + 1`) caught by `reply_consults.rs`; **M-4 against
+`hosted_replies.rs` survived** — the two-hour hosted samples quote only 2–3 replies, none to a line longer than a
+second, so that file cannot see it; M-4 is caught by the `run` test, which is the design's named catcher. M-6(b)
+(host scales `until − h` by the time scale) caught by `hosted_replies.rs` (every reply late at 60× and 300×). M-6(a)
+(duration × 12) caught by `speaking.rs` (7 of 9). M-12 (look-back a constant 31 s) caught by the bin unit test.
+
+**c6 — goldens and migrations** (`2cd2fc306`). Full `cargo test -p mineworld-cli` on this branch
+(`_evidence/cc-d/c6-cli-full-1.log`) failed 24 tests; a baseline run of the suspicious ones on `origin/main @ f68fe44c6`
+(`_evidence/cc-d/baseline-main.log`) fails six of them there too, so they are **pre-existing on main, not CC-d's**:
+`ac3_reconnect` (hold), `advance` (Market Town night: RP-b1's consult-period refusal at 3 600×), `facts`
+(observation accounting), `interaction_runs` (lifetime), `place_names` (server refuses `--cadence 5` at 3 600×),
+`walking_pace`. Re-recorded (reasons in each file): decisions 30-day summary, lakeside doorways-only, posture_life
+×3 (writer), pre-n2 run summary (+ SOURCE.md sha256), guide pages 04, 07, 09, 10, 13, compare/{a-forbidden-action,
+relationship-decay, weather} and their zh-CN mirrors (run outputs and the prose numbers), the guide fixture page,
+`docs/reference/cli.md`. Migrated with meaning kept: support `talk_accepted` (a line refused `Busy` said again when
+talk is re-offered, Q-CCd-6), `restart` (wait for the lines to be said before the kill), `ac5` (journal past the head
+holds only the players' requests; wakes are `Advance` entries), `social_sections` (offer read after the line ends),
+`social_composition` naming (asserted up to the first reply whose length the substitution changed — a line's length
+is world time now), conversation v8 in `inspect`/`social_composition`. After these: the targeted re-run
+(`c6-cli-2.log`, `c6-ac5.log`) passes every migrated and re-recorded test, `guide` and `reference` included; clippy
+`-D warnings` over cli, the cognition crates, conversation and sleep is clean (`clippy-c6.log`).
+
+**Open item — escalated, not changed: `shop_hours.rs`
+`residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it` fails (N1-I7).** Reproduced
+(`worlds/market-town` copy with the café closed 12:00–14:00, seed 7, 2 days): Carol's routine puts her at the café at
+12:00; she enters it closed (12:02), leaves for food elsewhere, buys and eats, and at 13:30 her agenda heading walks
+her back into the still-closed café — a second entry in one closed interval, which N1-I7 forbids
+(`pr-nightlife.md` §N1-I7). No refused `buy` (that half of N1-I7 holds). The behaviour is `rule`'s agenda heading,
+latent before and exposed by CC-d's timing; the honest fix is in the rule controller (or N1-I7's wording for an
+agenda place), which is outside CC-d's frozen scope and touches the "behaviour emerges" ruling
+(ENGINEERING_RULES §23). Left failing for the coordinator's decision.
+
+**c6 measurements** (`evidence/cc-d/measure.sh`, `summarize.py`, result `evidence/cc-d/measurements-20261214.txt`;
+Market Town, seeds 1–5, 7 days, pace 60 and 900, this branch's binary, raw runs `_evidence/cc-d/measure/`):
+
+| Model | Pace | Lines | Line duration mean / p50 / p90 / max (s) | Conversations | Length mean / p50 / p90 (s) | Lines per conversation mean / p50 | Talk share | `Busy` per 1 000 lines |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| rule | 60 | 6 619 | 8.1 / 10 / 14 / 14 | 1 986 | 36.5 / 20 / 68 | 3.33 / 3 | 0.44 % | 0 |
+| rule | 900 | 6 330 | 8.6 / 10 / 14 / 14 | 1 804 | 30.0 / 12 / 84 | 3.51 / 2 | 0.33 % | 0 |
+| motivated | 60 | 916 | 5.7 / 5 / 12 / 14 | 446 | 11.6 / 2 / 35 | 2.05 / 1 | 0.03 % | 0 |
+| motivated | 900 | 1 257 | 7.0 / 10 / 10 / 14 | 424 | 20.7 / 2 / 39 | 2.96 / 1 | 0.05 % | 0 |
+
+- **Durations match the formula exactly**: every `spoke.until − at` is the pack's integer function (pinned by
+  `units_golden.rs` and `speaking.rs` (i)); the distribution is discrete, 1–14 s.
+- **RP-b1's 60/900 relation holds** for conversations: rule 1 986 vs 1 804 (−9 %, inside the 25 % rule tolerance),
+  motivated 446 vs 424 (−5 %).
+- **In-process seats get zero `Busy`** (their reply consult is at `until`), in all 20 runs.
+- **Against §4.5 and the reference:** rule lines are longer than §4.5 guessed (mean 8–9 s, not 1–3 s: rule's replies
+  quote the line they answer, "I remember you. You said …"), but conversations are short, about 3.4 lines and 30–37 s
+  on average, median 12–20 s; motivated has about 2–3 lines and medians of 2 s (one-line exchanges). Both are far
+  below Mastroianni et al. (2021) Study 1 (minutes to tens of minutes; p99 53 min), as §0 and Q-CCd-5 predicted: CC-d
+  makes length honest, not long. These lines-per-conversation numbers are the input to Q-CCd-5 at RP-b2's design.
+- **The LM lockstep session from a cassette: NOT RUN.** No committed Market Town cassette exists; recording one needs
+  a live model, which this PR may not spend on. The LM lane's real-binary lockstep record → replay test (c4) runs on a
+  scripted model.
+
+**c5b — `clients/agent`** (lane `impl/cc-d-agent`; its subagent stopped on the usage limit twice and was taken over
+by this session; `bb0f5c05b`, `10006fc91`). Implementation [x]: `say` returns at once; a world `busy`, or a `talk`
+offer unavailable for `busy`, becomes `still_speaking { speaker, until }` when the newest observation discloses the
+person spoken to, or me, as `speaking { until }` (`player._still_speaking`, `disclosed.speaking_until`,
+`models.StillSpeaking`); no floor rule, no clock comparison, nothing queued; tool reference regenerated
+(`docs/reference/agent-tools.*`); new `tests/test_say_floor.py` (units) and `tests/test_play_say_floor.py` (real
+server). Discovery while taking over: the lane's runs hung in `test_play_mcp.py`/`test_play_http.py`. Cause: two
+plain-client helpers looped on `SeatSession.changed()` without `since`, which answers the newest frame at once; with
+`talk` unavailable for a few world seconds they spun on one frame (no await suspended) and never let the next arrive.
+Fixed to wait for a newer frame each turn; the play tests now wait for talk to Alice to be offered before the socket
+cut, and Alice answers a line once talk to its speaker is offered again. Validation [x] (`_evidence/cc-d/agent2/`):
+`uv run --locked pytest` 369 passed, 1 skipped, 3 failed — `test_idle`, `test_restart`, `test_two_handles`, each the
+server refusing `--cadence 600 at time scale 12` (RP-b1's consult-period bound, pre-existing on main, not CC-d's);
+ruff and format clean; pyright `src tests` 0 errors. Mutant (`_still_speaking` never words a busy) caught by both
+floor test files (5 tests).
+
+**After merging main `f1b9fb7a0`** (LDL r5, PS-1, 3D-UP-1, MC-0; LM-controller conflicts resolved by keeping both
+sides, `a0a0ac250`): conversation, sleep and the six cognition crates PASS (`final-crates.log`); cli bin + reply
+consults, hosted replies, cadence invariance, reference, guide, decisions, sleep_until, posture_life (Market Town
+fingerprint re-written after PS-1, `2f0ca655a`), lakeside_bodies, ac5, ac15, restart, social_composition,
+social_sections, inspect, run_restart PASS (`final-cli.log`); clippy `-D warnings` and `cargo fmt --check` clean;
+LM controller units 1 079 passed (three scale modules ignored: `yaml` is not in the environment, pre-existing;
+pyright's two errors are main's `scale_harness.py` import and PS-1's `test_needs_prompt.py`, not CC-d's).
+Godot client checks were not re-run after the merge (no client file changed in it).
+
+**Open items for the coordinator.** (1) `shop_hours` N1-I7 (above) fails on this branch. (2) Pre-existing on main and
+not addressed here: the RP-b1 consult-period refusals (`advance`, `place_names`, agent `test_idle`/`test_restart`/
+`test_two_handles`), `ac3_reconnect`, `facts`, `interaction_runs`, `walking_pace`.
+
+**Red-team review of #862 (`_reviews/862-20261214.md`): PASS-WITH-NITS; conditions addressed (2026-12-14).**
+- **C1 (M-4 on the hosted path).** `tools/cli/src/hosted.rs`
+  `a_hosted_seat_is_consulted_at_the_end_of_a_long_line_said_to_it`: a rule `PacedSeat`, told of a 12 s `spoke` to
+  its Person said at 930, asks for its reply consult at 942 (not 931), at scales 1, 12 and 60; a 1 s line gives 931;
+  a line to someone else gives none. Deterministic (no chance draw: the forwarding, not the reply's words). The
+  server's `HostedSlot` holds whatever instant the controller names (its own unit tests). M-4 planted in the hosted
+  forwarding (`PacedSeat::heard` answering `h + 1`) — see `_evidence/cc-d/mutants-redteam.txt`.
+- **C2 (`social_composition` naming oracle).** When the worlds part (a substituted reply of another length), they
+  must have stayed identical through at least `MIN_COMPARED` = 4 000 facts and `MIN_SUBSTITUTED` = 100 substituted
+  replies, and after parting every request kind, the consults and the fact total must stay within
+  `TOLERANCE_PERCENT` = 10 % of the full world's; the full comparison still runs when they never part. Bounds fixed
+  with margin below this branch's run (parted after 8 394 facts and 254 substituted replies). The "too few facts
+  compared" mutant (part at the first substitution) is in `mutants-redteam.txt`.
+- **C3 (`shop_hours` N1-I7).** The legacy `rule` baseline stays untuned (operator ruling, relayed 2026-12-14). The
+  test is `#[ignore]`d with its reason, and #863 (owner: the motivation lane) carries N1-I7 to MT-2's `drive`
+  controller, with the red team's options (a) and (b). The legacy controller is unchanged.
+- **N1 (main baseline for the three agent tests).** `test_idle`, `test_restart`, `test_two_handles` fail on main
+  itself (`_evidence/cc-d/agent-baseline-main.log`, main `92ea967a3`'s binary): the server refuses
+  `--cadence 600 at time scale 12` under RP-b1's consult-period bound. Main's reds are the fix lane's (#859).
+- **N2 (`system.rs` size).** `systems/conversation/src/system.rs` is 651 lines. Planned follow-up, before MT-2c's MC-1
+  adds `unanswered` and `departed` to the same file: move the `PerceptionProvider` impl (offers and disclosure) and the
+  `Exchange`/`line` helpers out of `system.rs` into `perception.rs` and `exchange.rs`, behaviour-neutral, its own PR.
+
+**Exact-head run (2026-12-14)** (`_evidence/cc-d/exact/`, head recorded in `head.txt` = `802292e22`, then the
+two fixes below re-run): conversation, sleep, six cognition crates and the server crate 508 passed; the CLI set 151
+passed, 3 ignored (incl. `shop_hours`, C3), 2 failed:
+- `social_composition` naming: the first C2 version compared each request kind within 10 %, and failed on rare
+  kinds (`kick` 3 vs 1, then `throw` 2 vs 9). Replaced by the review's own wording: day-level counts (each day's
+  facts), total requests and consults within 10 % after the worlds part; the 4 000-fact / 100-reply minimum
+  unchanged. Re-run PASS (`social_composition-3.log`); the "too few facts compared" mutant still caught
+  (`mutants-redteam-2.txt`, 886 facts, 1 reply). Disclosed here because the first bound was revised after a run.
+- `reference.rs` `every_printed_example_decodes_and_an_unlisted_key_is_refused_as_predicted`: `entities/traits-mbti/
+  tools is not a directory this pack may have` — MT-1's pack layout (#860), on main; not CC-d's.
+LM controller 1 081 passed. `clients/agent` 369 passed, 1 skipped; failed `test_idle`, `test_restart`,
+`test_two_handles` (main-baseline evidence N1) and `test_reference_pages` (`agent-tools.md` lacked PS-1's
+`FeltLine`; regenerated here with `mineworld-agent schema`, re-run PASS). clippy `-D warnings` and `cargo fmt --check`
+clean. Godot client checks not re-run (no client file changed since their PASS).

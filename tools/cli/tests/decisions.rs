@@ -163,6 +163,10 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// base's: `evidence/research-parity/distribution-20261213.txt`), and an addressed seat answers one second after the
 /// line. Consults go from 85 343 to 102 943, the reply consults. Conversations are fewer and longer: 5 597 → 3 503
 /// started, 8 541 → 13 581 lines. Walks rise from 11 337 to 13 489. From this build's own `run`.
+/// Re-captured by CC-d (`pr-cc-d-speaking-time.md` c6, `ARC-393`): a line takes speaking time, its speaker holds
+/// the floor, silence counts from its end, and an addressed seat's reply consult falls at the line's end. Lines
+/// 13 581 → 12 255, conversations 3 503 → 3 552 started, consults 102 943 → 102 440, walks 13 489 → 13 441; no
+/// `talk` is refused `Busy` (in-process seats reply at `until`). From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

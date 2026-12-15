@@ -161,27 +161,43 @@ impl ConversationEnded {
 /// silently. The typed payload cannot be misread that way, and
 /// [`PersonId`] carries the entity type through serialization, so a place cannot be read back as a
 /// speaker.
+///
+/// Schema 2 (CC-d, `ARC-393`) added `until`: a line takes speaking time. The fact is stated at the
+/// instant the line begins, and is heard then, whole (Q-CCd-1); `until` is when it ends, which is
+/// where silence is measured from and when the speaker's floor clears.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spoke {
     speaker: PersonId,
     listener: PersonId,
     utterance: Utterance,
+    until: WorldTime,
 }
 
 impl Event for Spoke {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("spoke");
     const OWNER: SystemId = ConversationSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
 impl Spoke {
-    /// States that `speaker` said `utterance` to `listener`.
-    pub const fn new(speaker: PersonId, listener: PersonId, utterance: Utterance) -> Self {
+    /// States that `speaker` said `utterance` to `listener`, the line ending at `until`.
+    pub const fn new(
+        speaker: PersonId,
+        listener: PersonId,
+        utterance: Utterance,
+        until: WorldTime,
+    ) -> Self {
         Self {
             speaker,
             listener,
             utterance,
+            until,
         }
+    }
+
+    /// When the line ends: its start plus its speaking time.
+    pub const fn until(&self) -> WorldTime {
+        self.until
     }
 
     /// Who spoke.

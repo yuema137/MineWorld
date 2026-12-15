@@ -12,6 +12,11 @@ seat's stride cadence (`mineworld_sdk.ways`; one `walk-step` per wall second is 
 states facts only and gives no advice about when to leave. `places` are the places a `go` may name: those in
 `ways`, then the next part's place if it is not among them, labelled from the name book and made unique.
 
+`speaking` (CC-d §4.2, ARC-393) passes on conversation's `speaking { until }` disclosure: who still holds the
+floor, so the prompt can say "Bob is still speaking". `talk_after`, for a seat that holds a decided line (the
+hosted seat), lists those whose `talk` the world refuses `busy` for a line in flight; it reads the offer and the
+disclosure only.
+
 `home` and `now_part` (`pr-lm-daily-life.md` D-LDL-1, D-LDL-2): my own `home` record names the place that is my
 home, labelled `my home`, or `<name> (my home)` once the name book holds its name (pr-home-pack §7: no second route
 for a name); it is always among `places`. `now_part` is the part of my day in force now, as schedule discloses my
@@ -127,6 +132,16 @@ class NextPart(CognitionModel):
     """About how many world minutes the way takes at the seat's cadence; `None` when it is not in `ways`."""
 
 
+class SpeakingNow(CognitionModel):
+    """A person conversation discloses as speaking (`speaking { until }`, CC-d §4.2, ARC-393): their line ends at
+    `until`, in world seconds. `mine` when it is my own line. The world clears the record at `until`; the
+    instant is used for wording only, never to decide."""
+
+    label: str
+    until: int
+    mine: bool = Field(default=False, exclude_if=lambda value: not value)
+
+
 class CurrentPart(CognitionModel):
     """The part of my day in force now, as schedule discloses my agenda to me (D-LDL-2), and whether I am at its
     place. A habit I may ignore (CORE_CONCEPTS §14.1), never an order."""
@@ -168,6 +183,13 @@ class Situation(CognitionModel):
     governance: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The provisions and my open ballots, as `governance` discloses them to me (ARC-380), one line each;
     empty, and left out of the log, in a world without governance."""
+    speaking: tuple[SpeakingNow, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """Who is still speaking, me included, as conversation discloses it (`speaking`, CC-d §4.2): the floor is
+    theirs until their line ends. Empty, and left out of the log, when nobody is."""
+    talk_after: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """With `holding` only (the hosted seat, CC-d §4.4): the people the world refuses me `talk` with as `busy`
+    while they or I are disclosed speaking. A line to them is held until the line in flight ends, then sent
+    on the world's re-offer (`hold`). Empty, and left out of the log, otherwise."""
     home: Place | None = Field(default=None, exclude_if=lambda value: value is None)
     """My home as my own `home` record names it, with the label it has under `places` (D-LDL-1); `None`, and left
     out of the log, without the record."""
@@ -176,11 +198,18 @@ class Situation(CognitionModel):
 
     @staticmethod
     def of(
-        observation: Observation, names: NameBook, *, stride_s: int = 1, locale: str = "en"
+        observation: Observation,
+        names: NameBook,
+        *,
+        stride_s: int = 1,
+        locale: str = "en",
+        holding: bool = False,
     ) -> Situation:
         """`stride_s` is the world seconds between two strides of this seat's walk: `time_scale` for a seat
         whose walk is paced at one `walk-step` per wall second. `locale` is the seat's language for the
-        people's descriptions (S30-k): the world's offered locale of it, else English."""
+        people's descriptions (S30-k): the world's offered locale of it, else English. `holding` is whether the
+        seat can hold a decided line until the floor is free (the hosted seat; a lockstep consult is made at one
+        instant and cannot): then a person whose `talk` is refused only for a line in flight is in `talk_after`."""
         _learn(observation, names)
         people = _people(observation)
         labels = _labels(people, names)
@@ -213,6 +242,8 @@ class Situation(CognitionModel):
             label = None if affordance.target is None else labels.get(affordance.target)
             if label is not None and label not in end_with:
                 end_with.append(label)
+        speaking = _speaking(observation, labels)
+        talk_after = _talk_after(observation, labels, speaking) if holding else ()
         ballots = _ballots(observation)
         offers = tuple(
             Offer(
@@ -271,9 +302,65 @@ class Situation(CognitionModel):
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
             governance=_governance(observation, ballots),
+            speaking=speaking,
+            talk_after=talk_after,
             home=home,
             now_part=now_part,
         )
+
+
+SPEAKING_COMPONENT = "speaking"
+BUSY = "busy"
+
+
+def _speaking(observation: Observation, labels: dict[EntityId, str]) -> tuple[SpeakingNow, ...]:
+    """Every perceived person conversation discloses as speaking, in observation order (CC-d §4.2)."""
+    found: list[SpeakingNow] = []
+    for entity in observation.entities:
+        until = speaking_until(observation, entity.id)
+        label = labels.get(entity.id)
+        if until is not None and label is not None:
+            found.append(
+                SpeakingNow(label=label, until=until, mine=entity.id == observation.observer)
+            )
+    return tuple(found)
+
+
+def speaking_until(observation: Observation, entity: EntityId) -> int | None:
+    """When `entity`'s line in flight ends, from its disclosed `speaking { until }`; `None` when not speaking."""
+    for perceived in observation.entities:
+        if perceived.id != entity:
+            continue
+        for record in perceived.components:
+            payload = record.payload
+            if record.component_type == SPEAKING_COMPONENT and isinstance(payload, dict):
+                return _whole(payload.get("until"))
+    return None
+
+
+def _talk_after(
+    observation: Observation, labels: dict[EntityId, str], speaking: tuple[SpeakingNow, ...]
+) -> tuple[str, ...]:
+    """The people whose `talk` the world refuses `busy` while they or I are disclosed speaking: the floor, which
+    the world frees at the line's end (CC-d §4.3). Read from the offers and the disclosure; no rule is applied."""
+    if not speaking:
+        return ()
+    me_speaking = any(line.mine for line in speaking)
+    found: list[str] = []
+    for affordance in observation.affordances:
+        target = affordance.target
+        if (
+            affordance.action_type != TALK
+            or target is None
+            or affordance.unavailable_reason != BUSY
+        ):
+            continue
+        label = labels.get(target)
+        if label is None or label in found:
+            continue
+        if me_speaking or speaking_until(observation, target) is not None:
+            found.append(label)
+    return tuple(found)
 
 
 def _payload_person(payload: JsonValue, labels: dict[EntityId, str], names: NameBook) -> str | None:

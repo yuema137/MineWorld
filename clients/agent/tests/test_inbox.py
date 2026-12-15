@@ -21,7 +21,9 @@ def person(entity: str) -> JsonValue:
     return {"entity": entity, "entity_type": "person"}
 
 
-def fact(n: int, kind: str, payload: JsonValue, *, action: str | None = None) -> PerceivedEvent:
+def fact(
+    n: int, kind: str, payload: JsonValue, *, action: str | None = None, schema: int = 1
+) -> PerceivedEvent:
     value: JsonValue = {
         "id": str(100 + n),
         "at": n,
@@ -30,7 +32,7 @@ def fact(n: int, kind: str, payload: JsonValue, *, action: str | None = None) ->
         "participants": [ALICE, ME],
         "place": {"entity": CAFE, "entity_type": "place"},
         "caused_by": {"action": action} if action else "world_genesis",
-        "payload": {"event_type": kind, "schema_version": 1, "payload": payload},
+        "payload": {"event_type": kind, "schema_version": schema, "payload": payload},
         "visibility": "public",
         "provenance": {"emitted_by": "conversation", "controller_decision": action},
     }
@@ -40,8 +42,14 @@ def fact(n: int, kind: str, payload: JsonValue, *, action: str | None = None) ->
 def spoke(
     n: int, speaker: str, listener: str, words: str, action: str | None = None
 ) -> PerceivedEvent:
-    payload = {"speaker": person(speaker), "listener": person(listener), "utterance": words}
-    return fact(n, "spoke", payload, action=action)
+    # conversation's `spoke`, schema 2 since CC-d (ARC-393): stated at the line's start, `until` its end.
+    payload = {
+        "speaker": person(speaker),
+        "listener": person(listener),
+        "utterance": words,
+        "until": n + 1,
+    }
+    return fact(n, "spoke", payload, action=action, schema=2)
 
 
 def walk_ended(n: int, who: str) -> PerceivedEvent:
@@ -85,6 +93,7 @@ def test_a_spoke_fact_carries_its_words_as_speech_by_the_speaker() -> None:
     assert line.subjects == [refs.ref(EntityId(ALICE)), refs.ref(EntityId(ME))]
     assert line.place == refs.ref(EntityId(CAFE))
     assert line.detail is not None and line.detail.truncated is False
+    assert isinstance(line.detail.payload, dict) and line.detail.payload["until"] == 2, "schema 2"
 
 
 def test_other_facts_show_type_and_participants_only_and_detail_is_capped() -> None:

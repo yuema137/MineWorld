@@ -1,56 +1,56 @@
-day 1  revision 2394  facts 3753
-day 2  revision 4620  facts 7094
-day 3  revision 6908  facts 10555
-consults   7514
-requests   accept-invitation accepted 122
-requests   decline-invitation accepted 53
+day 1  revision 2737  facts 3714
+day 2  revision 5280  facts 6974
+day 3  revision 8002  facts 10393
+consults   7440
+requests   accept-invitation accepted 118
+requests   decline-invitation accepted 57
 requests   drink accepted 9
-requests   eat accepted 44
-requests   fish accepted 41
-requests   give accepted 134
-requests   invite accepted 176
-requests   join-group-activity accepted 39
-requests   leave-group-activity accepted 78
-requests   shove accepted 78
-requests   talk accepted 1342
-requests   walk-step accepted 3219
-requests   walk-to accepted 1174
+requests   eat accepted 43
+requests   fish accepted 45
+requests   give accepted 108
+requests   invite accepted 177
+requests   join-group-activity accepted 35
+requests   leave-group-activity accepted 69
+requests   shove accepted 80
+requests   talk accepted 1230
+requests   walk-step accepted 3252
+requests   walk-to accepted 1189
 facts      agenda-changed 130
 facts      appeared 10
-facts      arrived 3749
-facts      became-acquainted 66
-facts      conversation-ended 350
-facts      conversation-started 350
-facts      fishing-ended 40
+facts      arrived 3747
+facts      became-acquainted 64
+facts      conversation-ended 357
+facts      conversation-started 357
+facts      fishing-ended 44
 facts      fishing-spot 2
-facts      fishing-started 41
-facts      gave-way 467
-facts      group-activity-ended 120
-facts      group-activity-started 122
+facts      fishing-started 45
+facts      gave-way 428
+facts      group-activity-ended 117
+facts      group-activity-started 118
 facts      housed 10
-facts      invitation-accepted 122
-facts      invitation-declined 53
-facts      invited 176
+facts      invitation-accepted 118
+facts      invitation-declined 57
+facts      invited 177
 facts      item-kind-declared 13
-facts      items-consumed 53
+facts      items-consumed 52
 facts      items-produced 34
-facts      items-transferred 134
-facts      joined-group-activity 39
-facts      left-group-activity 96
-facts      meal-ended 51
+facts      items-transferred 108
+facts      joined-group-activity 35
+facts      left-group-activity 85
+facts      meal-ended 50
 facts      named 10
 facts      passage-opened 9
 facts      person-entered-place 254
-facts      person-shoved 78
+facts      person-shoved 80
 facts      place-named 10
 facts      place-shaped 10
-facts      relationship-changed 92
+facts      relationship-changed 83
 facts      routine-assigned 10
-facts      spoke 1342
+facts      spoke 1230
 facts      stocked 21
-facts      stopped-short 143
-facts      walk-ended 1174
-facts      walk-started 1174
-activity   days 1-3  alba move 314 talk 120  bruno move 326 talk 170  celia move 389 talk 146  dario move 304 talk 126  elin move 343 talk 170  finn move 302 talk 128  greta move 327 talk 131  hugo move 320 talk 91  ines move 321 talk 137  nils move 273 talk 123
+facts      stopped-short 140
+facts      walk-ended 1189
+facts      walk-started 1189
+activity   days 1-3  alba move 298 talk 119  bruno move 325 talk 119  celia move 405 talk 96  dario move 298 talk 147  elin move 353 talk 145  finn move 311 talk 118  greta move 331 talk 109  hugo move 324 talk 121  ines move 326 talk 144  nils move 281 talk 112
 faults     0
-history    10555 facts, fingerprint 54771b1387ceba2b (FNV-1a 64, for reading; not evidence)
+history    10393 facts, fingerprint 86eaa583dc4f6cb3 (FNV-1a 64, for reading; not evidence)

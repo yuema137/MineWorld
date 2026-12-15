@@ -225,6 +225,11 @@ fn a_provision_forbids_talk_in_the_cafe_only_while_it_is_in_force() {
         accepted(&town.talk(2, 3, 3 * HOUR + MINUTE)),
         "the park is unaffected"
     );
+    // Once the line has been said (1 s, CC-d), talk is offered again.
+    let _ = town
+        .world
+        .advance_to(t(3 * HOUR + MINUTE + 1))
+        .expect("advances");
     assert!(town.offered(2, 3));
     town.vote(2, 4 * HOUR + MINUTE);
     let (_, facts) = town.act(
@@ -238,6 +243,7 @@ fn a_provision_forbids_talk_in_the_cafe_only_while_it_is_in_force() {
         accepted(&town.talk(0, 1, 5 * HOUR)),
         "repealed: café talk again"
     );
+    let _ = town.world.advance_to(t(5 * HOUR + 1)).expect("advances");
     assert!(town.offered(0, 1));
 }
 

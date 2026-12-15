@@ -273,7 +273,7 @@ fn refused_alike(cafe: &mut Cafe, speaker: EntityId, listener: EntityId, at: Wor
     assert!(step.events.is_empty());
 }
 
-/// V1, V8: a farewell ends the conversation at once, parts the pair until the gap has passed, and the
+/// V1, V8: a farewell ends the conversation (at its last line's end, since CC-d), parts the pair until the gap has passed, and the
 /// clients' two fields say so.
 #[test]
 fn a_farewell_ends_the_conversation_and_parts_the_pair_until_the_gap_passes() {
@@ -304,35 +304,40 @@ fn a_farewell_ends_the_conversation_and_parts_the_pair_until_the_gap_passes() {
         "only to the partner"
     );
 
+    // CC-d (ARC-393): the last line takes its speaking time ("Bye, Bob", 1 s) and the farewell lands
+    // at its end, 31, caused by the conversation's Process rather than the request.
     let bye = cafe.farewell(alice, bob, Some("Bye, Bob"), t(30));
     assert!(accepted(&bye), "{:?}", bye.result);
-    assert_eq!(types(&bye.events), ["spoke", "conversation-ended"]);
-    let end = ended(&bye.events[1]);
+    assert_eq!(types(&bye.events), ["spoke"]);
+    let landed = cafe.advance(t(31));
+    assert_eq!(types(&landed), ["conversation-ended"]);
+    let end = ended(&landed[0]);
     assert_eq!(end.how(), Closing::Farewell { by: person(alice) });
     assert_eq!(
         (end.first_line_at(), end.last_line_at(), end.lines()),
-        (t(10), t(30), 3)
+        (t(10), t(31), 3)
     );
-    assert!(matches!(bye.events[1].caused_by(), Causation::Action(_)));
-    assert_eq!(*bye.events[1].visibility(), Visibility::Participants);
+    assert!(matches!(landed[0].caused_by(), Causation::Process(_)));
+    assert_eq!(*landed[0].visibility(), Visibility::Participants);
 
-    // Parted: both directions, offer and dispatch alike; a farewell is no longer offered or accepted.
+    // Parted from 31: both directions, offer and dispatch alike; a farewell is no longer offered or
+    // accepted.
     refused_alike(&mut cafe, bob, alice, t(40));
-    refused_alike(&mut cafe, alice, bob, t(30 + GAP));
+    refused_alike(&mut cafe, alice, bob, t(31 + GAP));
     assert!(
         cafe.affordance(bob, &EndConversation::ACTION_TYPE, alice)
             .is_none()
     );
-    let again = cafe.farewell(bob, alice, None, t(30 + GAP));
+    let again = cafe.farewell(bob, alice, None, t(31 + GAP));
     assert_eq!(
         again.result,
         ActionResult::Rejected(Rejection::PreconditionFailed)
     );
     // A third party is unaffected.
-    assert!(accepted(&cafe.talk(carol, alice, t(30 + GAP))));
+    assert!(accepted(&cafe.talk(carol, alice, t(31 + GAP))));
 
     // The parted wake ends the Process with no fact; the next line begins a new conversation.
-    let after = cafe.talk(bob, alice, t(30 + GAP + 1));
+    let after = cafe.talk(bob, alice, t(31 + GAP + 1));
     assert!(
         types(&after.due)
             .iter()
@@ -342,6 +347,8 @@ fn a_farewell_ends_the_conversation_and_parts_the_pair_until_the_gap_passes() {
     );
     assert!(accepted(&after), "{:?}", after.result);
     assert_eq!(types(&after.events), ["conversation-started", "spoke"]);
+    // Once Bob's line has been said (1 s), talk is offered again.
+    let _ = cafe.advance(t(31 + GAP + 2));
     assert!(
         cafe.affordance(bob, &Talk::ACTION_TYPE, alice)
             .expect("offered")
