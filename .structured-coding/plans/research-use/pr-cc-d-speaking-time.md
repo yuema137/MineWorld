@@ -859,3 +859,26 @@ Godot client checks were not re-run after the merge (no client file changed in i
 **Open items for the coordinator.** (1) `shop_hours` N1-I7 (above) fails on this branch. (2) Pre-existing on main and
 not addressed here: the RP-b1 consult-period refusals (`advance`, `place_names`, agent `test_idle`/`test_restart`/
 `test_two_handles`), `ac3_reconnect`, `facts`, `interaction_runs`, `walking_pace`.
+
+**Red-team review of #862 (`_reviews/862-20261214.md`): PASS-WITH-NITS; conditions addressed (2026-12-14).**
+- **C1 (M-4 on the hosted path).** `tools/cli/src/hosted.rs`
+  `a_hosted_seat_is_consulted_at_the_end_of_a_long_line_said_to_it`: a rule `PacedSeat`, told of a 12 s `spoke` to
+  its Person said at 930, asks for its reply consult at 942 (not 931), at scales 1, 12 and 60; a 1 s line gives 931;
+  a line to someone else gives none. Deterministic (no chance draw: the forwarding, not the reply's words). The
+  server's `HostedSlot` holds whatever instant the controller names (its own unit tests). M-4 planted in the hosted
+  forwarding (`PacedSeat::heard` answering `h + 1`) — see `_evidence/cc-d/mutants-redteam.txt`.
+- **C2 (`social_composition` naming oracle).** When the worlds part (a substituted reply of another length), they
+  must have stayed identical through at least `MIN_COMPARED` = 4 000 facts and `MIN_SUBSTITUTED` = 100 substituted
+  replies, and after parting every request kind, the consults and the fact total must stay within
+  `TOLERANCE_PERCENT` = 10 % of the full world's; the full comparison still runs when they never part. Bounds fixed
+  with margin below this branch's run (parted after 8 394 facts and 254 substituted replies). The "too few facts
+  compared" mutant (part at the first substitution) is in `mutants-redteam.txt`.
+- **C3 (`shop_hours` N1-I7).** The legacy `rule` baseline stays untuned (operator ruling, relayed 2026-12-14). The
+  test is `#[ignore]`d with its reason, and #863 (owner: the motivation lane) carries N1-I7 to MT-2's `drive`
+  controller, with the red team's options (a) and (b). The legacy controller is unchanged.
+- **N1 (main baseline for the three agent tests).** `test_idle`, `test_restart`, `test_two_handles` fail on main
+  itself (`_evidence/cc-d/agent-baseline-main.log`, main `92ea967a3`'s binary): the server refuses
+  `--cadence 600 at time scale 12` under RP-b1's consult-period bound. Main's reds are the fix lane's (#859).
+- **N2 (`system.rs` size).** `systems/conversation/src/system.rs` is 651 lines. Planned follow-up, before MT-2c's MC-1
+  adds `unanswered` and `departed` to the same file: move the `PerceptionProvider` impl (offers and disclosure) and the
+  `Exchange`/`line` helpers out of `system.rs` into `perception.rs` and `exchange.rs`, behaviour-neutral, its own PR.
