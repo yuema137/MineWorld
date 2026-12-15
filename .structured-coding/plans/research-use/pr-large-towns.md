@@ -1545,3 +1545,8 @@ Bounded, LT-a (recorded by the LT-a implementation session, PR #851; the coordin
   `test_with_bodies_the_full_size_town_loads_with_ibc_occupancy_and_lives_a_day`: Larkfield-30 and -100 validate
   with bodies and live a day (10 passed with `test_town_occupancy.py`). Mutants M-py1 (no cap) and M-py2
   (landings `ibc`) caught. No spec, table or frozen decision changed.
+- **D-LTa-2 (rule, LT-a DEV-a-9; operator ruling (a), 2026-12-14, "路过的人可以穿过"):** occupancy limits govern only
+  people who stop in a place; a walker passing through (their walk continues beyond it) is admitted when the next
+  place admits them and while the floor has room (`ARC-394` note, `pr-lt-a-occupancy.md` §3.3a). Measured by review
+  #851's C1 on the Larkfield-30 and -100 day runs with bodies: residents stranded by a landing 1 and 7 before, 0 and
+  0 after (pre-registered bound 0, PASS).

@@ -318,6 +318,27 @@ body:
 Everyone present counts toward `present`, residents included (D-LT-4 rule 3: "a place that holds `occupancy`
 people"). Guests can therefore fill a home while its residents are out, and the residents still get in (rule 2).
 
+### 3.3a Delta: passing through (DEV-a-9, operator ruling (a), 2026-12-14: "路过的人可以穿过")
+
+Review #851 C1 measured residents stranded at Larkfield's stair landings (§11.1). The operator ruled that **people
+passing through may cross**: an occupancy limit governs only people who stop in a place. Step 3 of §3.3 becomes:
+
+3. *(stopping)* The walker stops in `to.place` — they have no walk, or their walk's remaining places (movement's
+   `Walking::legs`, read by type, as `bodies` already reads `Walking` for rank) do not continue beyond it — and
+   `present ≥ limit(to.place)` → refused `place-full` "… holds its occupancy of L", as before.
+3a. *(passing through)* The walker's walk enters `to.place` as its next place (`legs[0] == to.place`) and continues
+   to `legs[1]`: they are admitted **when the next place admits them**, by these same rules applied to `legs[1]`
+   with the rest of the route (so a chain of landings is decided by the first place on it where the walker would
+   stop, or by a place with no limit, which admits), and while the floor of `to.place` still has room for them and
+   for every absent resident: `present + residents absent < floor holds` (`⌊(capacity − 1) / 4⌋ + 1`, `ARC-340`'s
+   rule). Otherwise refused `place-full`, naming the place that refused ("… holds as many as its floor holds", or
+   the next place's own refusal). The floor guard keeps E3's guarantee (I-a-4): an admitted walker always has a free
+   point, because nobody — stopping, passing or resident — is admitted beyond what the floor holds.
+
+Unchanged: a place without a limit admits everyone (step 1); a resident is always admitted home (step 2); a `move`
+(no walk, or a walk that does not enter `to.place` next) is stopping. `admits` stays pure and reads only `PlaceShape`,
+presence's `Presence`, movement's `Walking` (by type) and home's `home_of` / `residents_of`.
+
 ### 3.4 The genesis capacity count (bodies)
 
 For a place with a limit, the population its floor must hold becomes
@@ -990,6 +1011,32 @@ MERGE AUTHORITY:         never without explicit authorization
   crossing is accepted). **RP-a interaction** — recorded in this design's §10 and in `pr-research-parity.md` §9:
   whichever of RP-a and LT-a lands second moves `turned_away`, M-a1, M-a2 and M-a6 into `clock.rs`.
 
+- 2026-12-14, **DEV-a-9 implementation — people passing through may cross (§3.3a, `ARC-394` note).**
+  `systems/bodies/src/occupancy.rs`: `admits` reads the walker's route from movement's `Walking::legs` (by type, as
+  bodies already reads `Walking`); when the walk enters the place next and goes on, `admits_along` admits the walker
+  when the next place admits them (recursively along the route) and while `present + residents absent < floor
+  holds`; otherwise, or for a `move` or a walk ending there, the stopping rule applies as before. Tests:
+  `systems/bodies/tests/passing_through.rs` (5): a resident passes a full landing to her flat; a chain of two full
+  landings is crossed on the way home; when the next place (a full attic) refuses, the walker is turned away at the
+  first door and stays in the street; someone stopping on a full landing is still refused; nobody passes a floor
+  already holding all it can ("… as many as its floor holds, 1"). Mutants (planted with a helper of this lane's own,
+  `scratchpad/lta/apply_mutant.py`, because the shared `scratchpad/mutate.py` was replaced by another session):
+  M-p1 (next place not asked) — the next-refuses test red; M-p2 (no passing through) — 3 tests red; M-p3 (the next
+  place asked as a stopping place) — the chain test red; M-p4 (floor guard off) — the floor test red.
+  Validation: `cargo test -p mineworld-bodies --no-fail-fast` every binary PASS (passing_through 5, occupancy 6, and
+  the rest unchanged); clippy PASS; `mineworld-cli --test occupancy` PASS.
+  **C1 re-measured, the pre-registered bound PASSES:**
+
+  | Run | landing turn-aways | residents turned away | **stranded** (bound 0) | not home at day's end (any reason) |
+  | --- | --- | --- | --- | --- |
+  | Larkfield-30 | 0 | 0 | **0** | 11 |
+  | Larkfield-100 | 0 | 0 | **0** | 37 |
+
+  `uv run --locked pytest tools/worldgen/tests/test_town_real.py tools/worldgen/tests/test_town_occupancy.py`: 10
+  passed (the gate is a plain assertion again). "Not home at day's end" is unchanged by occupancy (11 and 36–37
+  before and after) — residents still out at the end of a one-day run for routine reasons — and is reported, not
+  gated, as pre-registered.
+
 ### 11.2 Deviations from the parent
 - D-LT-4 rule 3–4 ("movement asks no new question"): amended by the operator's ruling of Q-LTa-1 (A), 2026-12-13.
 - D-LT-4 rule 1/5 (derived by default; derived ≥ reach in every existing world): measured false; amended by the
@@ -1048,7 +1095,8 @@ Deviations from this design found in implementation:
   capped as bodies caps (`min(code, floor)`), citing the gross-area rule; bodies' tag table stays tag-only.
   **B.** bodies maps the tag `landing` to the residential row — wrong for a landing in an office or a station.
   **C.** LT-c tags landings `residential` as well — but `sleep` reads `residential` as a sleeping place.
-- **DEV-a-9 (material, open, raised 2026-12-14): stair-landing limits strand residents (review #851 C1).**
+- **DEV-a-9 (material; RULED 2026-12-14, option (a), "路过的人可以穿过"; delta §3.3a; implemented, §11.1
+  "DEV-a-9"): stair-landing limits strand residents (review #851 C1).**
   Evidence: §11.1 "C1 … FAILS". The mechanism of this PR is unaffected (the review's verdict); Larkfield's packs
   (LT-d) wait on the operator's circulation rule.
 - **DEV-a-5 (bounded): C1's Market Town base-build parity run is combined with C4's.** C1 changes no world's
@@ -1058,7 +1106,7 @@ Deviations from this design found in implementation:
 
 ### 11.2a Status
 - 2026-12-13: **LT-a READY FOR OPERATOR REVIEW — DO NOT MERGE.** (2026-12-14: review #851 PASS-WITH-NITS; C1
-  measured and FAILED, DEV-a-9 with the operator.) C0–C4 and the rulings on DEV-a-1, DEV-a-7 and DEV-a-8
+  measured and FAILED, DEV-a-9 ruled (a) and implemented; C1 re-measured and PASSES.) C0–C4 and the rulings on DEV-a-1, DEV-a-7 and DEV-a-8
   are implemented and validated (§11.1). Follow-ups recorded, not done here: DEV-a-2 (the 3D client's door hold, a
   separate small PR); DEV-a-6 (`scripts/baselines.txt`, after the RP-a/LT-a merge order is set); the 2D door-hold
   footprint measure (INCONCLUSIVE, §11.1 C4); a phrase for `turned-away` in the LM memory text (C0-4). Merge

@@ -210,10 +210,7 @@ def test_with_bodies_the_full_size_town_loads_with_ibc_occupancy_and_lives_a_day
     _check_day(_run_a_day(binary, pack, tmp_path / "save", residents), residents)
     c1 = _landing_strandings(binary, pack, tmp_path / "save")
     print(f"C1 larkfield-{residents} {json.dumps(c1, sort_keys=True)}")
-    if c1["stranded"]:
-        # Review #851 C1, pre-registered bound 0, FAILED on 2026-12-14 (30: 1 stranded; 100: 7): the
-        # circulation rule is with the operator. Until it lands this is an expected failure, strictly.
-        pytest.xfail(f"review #851 C1: residents stranded by a landing's limit: {c1}")
+    assert c1["stranded"] == 0, f"residents stranded by a landing's limit (review #851 C1): {c1}"
     without = _write(binary, tmp_path / "absent", residents, "absent")
     with pytest.raises(TownRefused) as refused:
         validate(binary, without)

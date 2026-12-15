@@ -288,32 +288,74 @@ fn limit(world: &WorldRead<'_>, place: PlaceId, occupancy: Occupancy) -> usize {
     usize::try_from(occupancy.load()).unwrap_or(usize::MAX) + residents_of(world, place).len()
 }
 
-/// Whether `place` admits `arriving` (design §3.3): admitted where the place has no limit; a resident
-/// always admitted to their own home (M2); otherwise refused `place-full` once the people present —
-/// residents included — reach the effective limit. Reads only this pack's [`PlaceShape`], presence's
-/// published [`Presence`] and `home`'s `home_of` / `residents_of`; writes nothing.
+/// Whether `place` admits `arriving` (design §3.3, §3.3a): admitted where the place has no limit; a resident
+/// always admitted to their own home (M2); a walker passing through — their walk enters the place next and goes
+/// on — admitted when the next place admits them and while the floor has room (DEV-a-9); anyone stopping refused
+/// `place-full` once the people present, residents included, reach the effective limit. Reads only this pack's
+/// [`PlaceShape`], presence's published [`Presence`], movement's `Walking` (by type) and `home`'s `home_of` /
+/// `residents_of`; writes nothing.
 pub(crate) fn admits(world: &WorldRead<'_>, arriving: &Arriving) -> Result<(), Rejection> {
+    let person = arriving.person();
     let place = arriving.to().place();
-    let Some(occupancy) = world
-        .component::<PlaceShape>(place.entity_id())
-        .and_then(PlaceShape::occupancy)
-    else {
+    let walking = world.component::<mineworld_movement::Walking>(person.entity_id());
+    let route = walking
+        .map(mineworld_movement::Walking::legs)
+        .filter(|legs| legs.first() == Some(&place))
+        .map_or(&[][..], |legs| &legs[1..]);
+    admits_along(world, person, place, route)
+}
+
+/// [`admits`] for `person` entering `place` with `onward` the places their walk goes on to after it, in order.
+fn admits_along(
+    world: &WorldRead<'_>,
+    person: PersonId,
+    place: PlaceId,
+    onward: &[PlaceId],
+) -> Result<(), Rejection> {
+    let Some(shape) = world.component::<PlaceShape>(place.entity_id()) else {
         return Ok(());
     };
-    if home_of(world, arriving.person()) == Some(place) {
+    let Some(occupancy) = shape.occupancy() else {
         return Ok(());
+    };
+    if home_of(world, person) == Some(place) {
+        return Ok(());
+    }
+    let full = |detail: String| Rejection::System {
+        code: PLACE_FULL,
+        detail: Some(detail),
+    };
+    if let Some((next, rest)) = onward.split_first() {
+        // Passing through (§3.3a): the place's limit is for people who stop; its floor is for everyone.
+        let floor = usize::try_from(floor_holds(shape)).unwrap_or(usize::MAX);
+        if present(world, place) + residents_absent(world, place) >= floor {
+            return Err(full(format!(
+                "{} holds as many as its floor holds, {floor}",
+                name(world, place.entity_id())
+            )));
+        }
+        return admits_along(world, person, *next, rest);
     }
     let limit = limit(world, place, occupancy);
     if present(world, place) >= limit {
-        return Err(Rejection::System {
-            code: PLACE_FULL,
-            detail: Some(format!(
-                "{} holds its occupancy of {limit}",
-                name(world, place.entity_id())
-            )),
-        });
+        return Err(full(format!(
+            "{} holds its occupancy of {limit}",
+            name(world, place.entity_id())
+        )));
     }
     Ok(())
+}
+
+/// The residents of `place` whose presence is elsewhere: each may still arrive (§3.4).
+fn residents_absent(world: &WorldRead<'_>, place: PlaceId) -> usize {
+    residents_of(world, place)
+        .into_iter()
+        .filter(|resident| {
+            world
+                .component::<Presence>(resident.entity_id())
+                .is_none_or(|presence| presence.location().place() != place)
+        })
+        .count()
 }
 
 /// The most people `place` can ever hold, which its floor must have room for (design §3.4,
