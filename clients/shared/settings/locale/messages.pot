@@ -1176,6 +1176,10 @@ msgstr ""
 msgid "reason.conversation-closed"
 msgstr ""
 
+#. it is full in there
+msgid "reason.place-full"
+msgstr ""
+
 #. malformed frame
 msgid "reason.malformed_frame"
 msgstr ""

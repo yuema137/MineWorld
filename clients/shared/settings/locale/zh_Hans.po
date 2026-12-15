@@ -889,6 +889,9 @@ msgstr "世界没有理解这个请求"
 msgid "reason.conversation-closed"
 msgstr "对话已结束"
 
+msgid "reason.place-full"
+msgstr "里面已经满了"
+
 msgid "reason.malformed_frame"
 msgstr "消息格式有误"
 

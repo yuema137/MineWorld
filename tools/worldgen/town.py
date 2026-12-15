@@ -8,9 +8,10 @@ Stages, each a pure function of the one before (design §5.3): `town_plan.plan` 
 file's bytes) → `write` → `mineworld validate` on the result. The same spec, residents and seed give byte-identical
 files on every OS. An infeasible spec is refused by name (`TownRefused`, exit 2) and nothing is written.
 
-The occupancy seam (LT-a, pr-lt-a-occupancy.md, not yet merged): `--occupancy ibc` writes `body.occupancy: ibc`
-on every generated place, the form LT-a's draft recommends (Q-LTa-2 A); `absent` (the default until LT-a merges)
-writes nothing, which is D-LT-4's own text ("when absent it is derived") and what today's `bodies` accepts.
+The occupancy seam (LT-a, `ARC-394`): `--occupancy ibc` writes `body.occupancy: ibc` on every generated place
+(Q-LTa-2 A) except the stair landings, which IBC 2021 has no row for: each gets a stated number, the residential
+gross row over its floor capped at what the floor holds (`town_occupancy.py`, LT-a DEV-a-8). `absent` writes
+nothing (no limit).
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ from town_geometry import (
     start_points,
     walk_lengths,
 )
+from town_occupancy import landing_limit
 from town_people import (
     Resident,
     organizations,
@@ -146,7 +148,11 @@ def generate(
 
     if occupancy == "ibc":
         for doc in docs.values():
-            cast(dict[str, object], doc["body"])["occupancy"] = "ibc"
+            body = cast(dict[str, object], doc["body"])
+            # A stair landing has no IBC row; it is the flats' circulation, stated with the residential
+            # gross row and bodies' floor cap (LT-a DEV-a-8, town_occupancy.py).
+            landing = "landing" in cast(list[str], doc.get("tags", []))
+            body["occupancy"] = landing_limit(body) if landing else "ibc"
 
     files: dict[PurePosixPath, bytes] = {}
     header = _header(
