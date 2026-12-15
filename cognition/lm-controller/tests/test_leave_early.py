@@ -3,7 +3,7 @@
 The world discloses facts — schedule's `agenda.next`, movement's `ways`, employment's `late-for-shift` — and the seat
 turns them into prompt lines, an `upcoming` or `complaint` trigger, and the `go` and `amount` choices. Every value
 here is a literal; the walking minutes are worked by hand from the shared formula (`ceil(length / 1340) + doors + 1`
-strides at the seat's time scale), never read from the module under test.
+strides, one a world second at the default walking speed, `ARC-391`), never read from the module under test.
 """
 
 from __future__ import annotations
@@ -35,11 +35,10 @@ EMPLOYER = EntityId("6000000001")
 SEAT = EntityKey("alice")
 FROM = 5 * 3600 + 30 * 60
 """05:30 on day 0: the punctual part begins."""
-SCALE = 12
-"""A hosted seat at 12x: one stride per wall second is 12 world seconds."""
-# 52 000 mm and three doorways: ceil(52 000 / 1 340) = 39, + 3 + 1 = 43 strides; at 12 s = 516 s → 9 minutes.
+# 52 000 mm and three doorways: ceil(52 000 / 1 340) = 39, + 3 + 1 = 43 strides, a world second each (`ARC-391`):
+# 43 s → 1 minute, whatever the time scale.
 CAFE_WAY = {"place": {"entity": CAFE, "entity_type": "place"}, "doors": 3, "length": 52_000}
-CAFE_MINUTES = 9
+CAFE_MINUTES = 1
 PARK_WAY = {"place": {"entity": PARK, "entity_type": "place"}, "doors": 1, "length": 1_340}
 
 
@@ -136,7 +135,7 @@ def _walkable(at: int) -> Observation:
 
 
 def _situation(observation: Observation) -> Situation:
-    return Situation.of(observation, NameBook.load(open_view()), stride_s=SCALE)
+    return Situation.of(observation, NameBook.load(open_view()))
 
 
 def _answer(text: str) -> Completion:
@@ -296,7 +295,9 @@ def test_go_to_an_unlisted_place_is_a_content_failure() -> None:
 
 def test_a_script_that_goes_when_the_prompt_says_it_is_time_goes_before_it_would_be_late() -> None:
     """AC-LE2-5's script, offline: the seat is asked every reask from the horizon; the script reads only the
-    prompt ("takes about N minutes", "Now", "starts at") and says `go` once now >= start - 1.5 N - 5 min."""
+    prompt ("takes about N minutes", "Now", "starts at") and says `go` once waiting for the next ask (one reask
+    later) would pass start - 1.5 N - 5 min. Since `ARC-391` the walk is a minute, so the leave-by falls between the
+    last two asks; a script that waited for now >= leave-by would never be asked again in time."""
     horizon, reask = 3600, 900
     asked: Asked | None = None
     went: int | None = None
@@ -310,7 +311,7 @@ def test_a_script_that_goes_when_the_prompt_says_it_is_time_goes_before_it_would
         minutes = int(user.split("takes about ")[1].split(" ")[0])
         now = user.split("Now: ")[1][:5]
         now_s = int(now[:2]) * 3600 + int(now[3:]) * 60
-        if now_s >= FROM - (minutes * 60 * 3) // 2 - 300:
+        if now_s + reask >= FROM - (minutes * 60 * 3) // 2 - 300:
             went = at
             break
     assert went is not None, "the script went"
@@ -363,7 +364,7 @@ def test_a_bounded_offer_lists_its_bound_and_an_amount_inside_it_is_sent() -> No
     employee = {"entity": ALICE, "entity_type": "person"}
     penalize = _offer("penalize", None, {"employee": employee, "amount": 600})
     observation = _observation(FROM + 900, affordances=[penalize])
-    situation = Situation.of(observation, NameBook.load(open_view()), stride_s=SCALE)
+    situation = Situation.of(observation, NameBook.load(open_view()))
     assert situation.offers[0].up_to == 600
     system, user = _prompt(situation, "complaint", "Alice was late.")
     assert "1. penalize with Alice (up to 600)" in user

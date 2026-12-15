@@ -517,9 +517,9 @@ def agenda(refs: RefTable, me: PerceivedEntity | None) -> AgendaLine | None:
     )
 
 
-def plans(refs: RefTable, me: PerceivedEntity | None, stride_s: int) -> PlansLine | None:
-    """The next part of my day (`agenda.next`) and, from `ways`, about how long walking there takes when
-    one stride is `stride_s` world seconds."""
+def plans(refs: RefTable, me: PerceivedEntity | None) -> PlansLine | None:
+    """The next part of my day (`agenda.next`) and, from `ways` and my `gait`, about how long walking there
+    takes: a stride a world second at my walking speed (`ARC-391`)."""
     found = _obj(payload(me, "agenda"))
     following = None if found is None else _obj(found.get("next"))
     if following is None:
@@ -538,7 +538,7 @@ def plans(refs: RefTable, me: PerceivedEntity | None, stride_s: int) -> PlansLin
         place=refs.ref(place),
         from_at=begins,
         punctual=following.get("punctual") is True,
-        walk_minutes=None if way is None else ways.minutes(ways.estimate(way, stride_s)),
+        walk_minutes=None if way is None else ways.minutes(ways.estimate(way, _speed(me))),
     )
 
 
@@ -856,3 +856,10 @@ def weather(place: PerceivedEntity | None, time_of_day_s: int | None) -> Weather
         wind_dms=None if this is None else _int(this.get("wind_dms")),
         wind_from_deg=None if this is None else _int(this.get("wind_from_deg")),
     )
+
+
+def _speed(me: PerceivedEntity | None) -> int:
+    """My walking speed as movement tells me (`gait`), in mm per world second; movement's default otherwise."""
+    found = _obj(payload(me, ways.GAIT))
+    value = None if found is None else _int(found.get("speed_mm_s"))
+    return value if value is not None and value > 0 else ways.WALKING_SPEED_MM_S

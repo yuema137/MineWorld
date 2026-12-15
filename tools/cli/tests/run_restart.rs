@@ -167,9 +167,11 @@ fn open_walks(tables: &Tables) -> usize {
     open_walks_until(tables, None)
 }
 
-/// A street with a shop whose door is 78 m from where the walker stands, and a walker whose day says
-/// "the shop" from 23:45: the walk there — 59 strides, one per `RUN_STEP` of 30 s, about half an hour
-/// — is still under way at midnight, where a run to day 1 stops.
+/// A field whose gate opens onto a street 1.4 km from the street's shop door, and a walker who idles in the
+/// field until its day says "the shop" from 23:45: the walk there — 1 044 strides along the street, one a world
+/// second (`ARC-391`), 17 minutes from the 23:45:01 consult — is still under way at midnight, where a run to
+/// day 1 stops. At its agenda's place the rule controller takes no doorway (`agenda.rs`), so the walker is still
+/// in the field at 23:45.
 fn late_walk_world(directory: &Path) -> std::path::PathBuf {
     let pack = directory.join("late-walk");
     for sub in ["places", "people"] {
@@ -179,10 +181,16 @@ fn late_walk_world(directory: &Path) -> std::path::PathBuf {
         pack.join("world.yaml"),
         "world:\n  id: late-walk\n  name: Late Walk\n  version: 0.1.0\n  license: MIT\n\
          mineworld: \"^0.1\"\nsystems:\n  - presence\n  - movement\n  - schedule\nplaces:\n  \
-         - shop\n  - street\npopulation:\n  - idler\n  - walker\nseats:\n  - idler\n  - walker\n",
+         - field\n  - shop\n  - street\npopulation:\n  - idler\n  - walker\nseats:\n  - idler\n  - walker\n",
     )
     .expect("world.yaml");
     std::fs::write(pack.join("places/street.yaml"), "tags:\n  - street\n").expect("street");
+    std::fs::write(
+        pack.join("places/field.yaml"),
+        "tags:\n  - field\npassages:\n  - to: street\n    here: { x: 1000, y: 1000 }\n    \
+         there: { x: 1400000, y: 3000 }\n",
+    )
+    .expect("field");
     std::fs::write(
         pack.join("places/shop.yaml"),
         "tags:\n  - shop\npassages:\n  - to: street\n    here: { x: 1500, y: 200 }\n    \
@@ -191,9 +199,9 @@ fn late_walk_world(directory: &Path) -> std::path::PathBuf {
     .expect("shop");
     std::fs::write(
         pack.join("people/walker.yaml"),
-        "routine:\n  - { from: \"00:00\", place: street, label: idle }\n  \
-         - { from: \"23:45\", place: shop, label: late }\nlocation:\n  place: street\n  \
-         position:\n    x: 80000\n    y: 3000\n",
+        "routine:\n  - { from: \"00:00\", place: field, label: idle }\n  \
+         - { from: \"23:45\", place: shop, label: late }\nlocation:\n  place: field\n  \
+         position:\n    x: 3000\n    y: 3000\n",
     )
     .expect("walker");
     std::fs::write(

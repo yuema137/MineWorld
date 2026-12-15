@@ -434,9 +434,20 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   option (a)), ARC-281, ARC-341, step-19 §4 (a pointer note under QTW-13 and option D), and step-09 L-12 (closed).
   `CORE_CONCEPTS.md` §17: walking is calendar time. `server/PROTOCOL.md` §6.2: no `walk-step`; `walking.speed_mm_s`.
   `MODULE_SPEC.md` where it names `--pace`/`--stride`.
-- [ ] Implementation: the records above.
-- [ ] Validation: `scripts/check_docs` (or the repository's link checker) is clean; every amended record links ARC-391.
-- [ ] Review: terminology (`Process`, `Event`, `World Pack`) per `CORE_CONCEPTS.md`; no requirement relaxed silently.
+- [x] Implementation: the records above. `docs/decisions/ARC-391.md` (new) and its index row; dated notes on
+  `ARC-67` (`## ARC-67 note`), `ARC-75` (Amendment 2), `ARC-281`, `ARC-341`; step-19 §4.2 (option D stays rejected)
+  and §4.4 (under QTW-13); step-09 L-12 (CLOSED); `CORE_CONCEPTS.md` §17 (calendar time includes walking; rule 5);
+  `server/PROTOCOL.md` §6.2 (walking somewhere; key report spacing, N2); `MODULE_SPEC.md` (the walk paragraph,
+  `WAITS_MAX` in seconds, `Consult::stride`/`step` removed, the LM pacer, `server --town` and `run` rows, the
+  `run` consult paragraph, the activity column); D-LDL-7 note in `pr-lm-daily-life.md`.
+- [x] Validation: the repository has no Markdown link checker; `python3 scripts/check_decision_ids.py` → "292
+  decision ids, all distinct; index current" (PASS); `python3 scripts/check_doc_headings.py` → "274 numbered
+  sections across 381 documents, none duplicated" (PASS); `git grep -n "walk-step\|RUN_STEP\|--stride" docs/*.md
+  server/PROTOCOL.md` leaves only `docs/guide/13-when-something-is-refused*.md`'s sample `run` output (re-recorded
+  in a6 from a real run) and `MVP_STATUS.md`'s history rows (PASS). Every amended record names `ARC-391`.
+- [x] Review: terms checked against `CORE_CONCEPTS.md` (`Process`, `Event`, `System Pack`, `World Pack`); the
+  amendments state what is reversed and what stays (option D, `ARC-67` item 3, QTW-13's rule, `ARC-26` L-1); the
+  three bounded deviations of a2 (§4.12) are recorded in ARC-391 rather than hidden. No requirement relaxed.
 - **Acceptance:** each record in §1.5 carries a dated note pointing to ARC-391; no spec still says walking takes no
   calendar time.
 
@@ -449,8 +460,18 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   `systems/posture/tests/{seated_routing.rs, shipped.rs}`, `systems/sleep/tests/support/mod.rs` and
   `tests/acceptance/tests/client_rules.rs` move from sending `WalkStep` to advancing world time. Non-goals: bodies'
   resolution, `move`, wayfinders, the `walking` disclosure's other fields.
-- [ ] Implementation: as §4.1–4.4.
-- [ ] Validation:
+- [x] Implementation: as §4.1–4.4, with D-a-1 … D-a-3 (§4.12). New `src/clock.rs` (`StrideClock`, `wind`, `unwind`,
+  `wake`, `stride`) and `src/gait.rs` (`WalkingSpeed` 300 … 2 000, `WALKING_SPEED` 1 340, `Gait`, `MovementConfiguration`,
+  `MovementConfigured`, `GaitDeclared`, the `movement-settings` Process, `walking_speed`, the `PackConfiguration` and
+  `AuthoredSection` impls); `system.rs` (VERSION 4, declaration, `wake`, wind on a new walk, unwind on `move` and on
+  arrival, `walking.speed_mm_s`, self-disclosed `gait`, `walk-step` removed); `walk.rs` (`step` takes the stride
+  length); `component.rs` (`Walking.strode`, schema 3); `action.rs` (`WalkStep`, `WALK_STRIDE` removed; counters in
+  seconds). Tests migrated from `walk-step` requests to world seconds: movement `walk.rs`, `wayfinder.rs`, support;
+  bodies `walkers.rs` (D-a-4), `scenarios.rs`, support (`tick`, `walking`); posture `seated_routing.rs`,
+  `shipped.rs`, support (`advance`); sleep support; `worldpack/tests/social_cafe.rs`; `worldpack/tests/configuration.rs`
+  (presence as the unconfigurable example; a new movement configuration/gait test). `tests/acceptance/tests/client_rules.rs`
+  moves with the clients (a5).
+- [x] Validation:
   - Integration: `systems/movement/tests/clock.rs` (new):
     - (i) an open-place walk of length *L* ends `arrived` at `started + ceil(L/1340)`, with every stride 1 340 mm except
       the last;
@@ -466,9 +487,20 @@ Each commit tracks implementation, deterministic validation and LLM logic review
     `walk-step` request is refused as an action no system provides; a pre-RP save is refused `PersistedSystemOutdated`.
   - Commands: `cargo test -p mineworld-movement -p mineworld-bodies -p mineworld-posture -p mineworld-sleep`; `cargo
     clippy -p mineworld-movement -- -D warnings`.
-- [ ] Review: ownership (movement writes only `Walking`, `Gait`, and its own Process); no host or scale read
-  (grep `time_scale` in `systems/` stays empty); `system.rs` stays ≤ 800 lines (556 today; the clock goes into its own
-  file).
+  - **Evidence (2026-12-13, working tree on `1f4fad955`):** `cargo test -p mineworld-movement -p mineworld-bodies -p
+    mineworld-posture -p mineworld-sleep -p mineworld-worldpack` — every suite `ok`, none failed, 2 min 40 s (PASS);
+    `tests/clock.rs` 6/6 (i)–(vi) plus the range refusal; `cargo clippy` of the same five crates `--all-targets -D
+    warnings` clean (PASS). Negative cases: `walk-step` answered `Unavailable` (`walk.rs`
+    `every_refusal_is_the_one_its_rule_names`); speeds 0, −5, 2 001, 2 500, 1.5 and a string refused when read
+    (`clock.rs`), 2 600 and 0 refused through the real loader naming file, line 1 and the bound, a `gait` of 100
+    refused naming line 4 (`worldpack/tests/configuration.rs`) (PASS). The pre-RP save refusal
+    (`PersistedSystemOutdated`) is exercised by `tools/cli` resume tests in a3, where the CLI builds again. Mutants
+    M-a1 … M-a4 killed (§4.12).
+  - The CLI, cognition and clients do not build against this commit alone (`WalkStep`, `Consult::stride`); a3 … a5
+    follow on the same branch.
+- [x] Review: ownership — movement writes only `Walking`, `Gait`, `Passages` and its own Processes (`stride-clock`,
+  `movement-settings`); `git grep time_scale -- systems/` is empty; `system.rs` 573 lines (≤ 800), `clock.rs` 194,
+  `gait.rs` 300. No kernel, contract or `Person` change. Bodies' version is unchanged (no bodies source change).
 - **Acceptance:** the six clock cases and every migrated test pass; `git grep WalkStep -- systems` is empty.
 
 #### a3 — hosts and in-process models stop stepping walks
@@ -483,14 +515,44 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   - `cognition/rule-controller/src/{act.rs, commute.rs, paced.rs}` and `cognition/motivated/src/model.rs`: the commute
     estimate reads the disclosed speed.
   - Test fixtures that use `--stride`.
-- [ ] Implementation.
-- [ ] Validation:
+- [x] Implementation. `cognition/decision` (`Consult::stride`, `DecisionModel::step`, `SeatModel::step` removed);
+  `rule-controller` (`commute.rs`: `strides`/`estimate`/`lead` take the walker's `WalkingSpeed`, read from the
+  self-disclosed `gait` by `commute::speed`; `due`/`holds`/`errand_fits`/`leave_by` lose their stride argument;
+  `paced.rs` `commuting(commute)`, `step` and `WalkStep` removed; `act::step` removed; `needs.rs`);
+  `motivated` (`decide` loses `stride`; `step` removed; `options.rs`); `scheduled` band (no step between lattice
+  instants); `price-reporter`; `tools/cli/src/run.rs` (a time-ordered `(instant, seat)` schedule: in-process seats
+  on their lattice only, external seats every `--step`; caps `pace − 1` and, with external seats, `step − 1`;
+  `first_due` for resume; `LOCKSTEP_STEP`; activity `move` = `move` + `walk-to`); `main.rs` (`--step`);
+  `hosted.rs` (`PacedSeat` lattice only; `EMBODIED_STEP` gone); lockstep `hello.step`. The estimate table
+  (`cognition/rule-controller/tests/estimate-table.json`) is re-cut by hand for speeds. CLI tests migrated:
+  `run.rs` (the cap test), `run_restart.rs` (the late walk 1.4 km), `walking.rs`, `walking_pace.rs` (NW-9 reversed:
+  world-time speed at every scale), `item_names.rs`, `ac7_many_players.rs`, `support` (`walk_there` waits for the
+  world's walk; `walk_ended`), `walk_parity.rs` (new).
+- [x] Validation (2026-12-13, working tree on `91930dd2d`):
+  - `cargo test --no-fail-fast` of `mineworld-decision`, `-rule-controller`, `-motivated`, `-scheduled`,
+    `-price-reporter`, `-installed-models`: all `ok` after two literals re-derived by hand (commute window 12 + 318 s;
+    the sleep cut 354 min) (PASS).
+  - Through `with-slot.sh`: `cargo test -p mineworld-cli --bin mineworld --test run --test run_restart --test
+    walk_parity --test walking --test walking_pace --test ac7_many_players --test item_names`. First pass: bin 18 ok,
+    run 4 ok (the 300-day determinism included), run_restart 2/3 (the late walk was over by 23:45:37: the walker
+    had wandered next to the door — fixed by idling it in a field 1.4 km away), walk_parity 1 ok (65 s), walking 7/9,
+    walking_pace 1/2, ac7 ok, item_names ok. Fixed: walking's world-time case used a route the hall's slot wall bends
+    (now a clear north leg) and counted the genesis placement; NV-4's uninterrupted run now advances at the same
+    instants as the killed one (each advance is a journal row); walking_pace's duration tolerance is the 10 Hz
+    frames' sampling (2 + s/5 s). Re-run: walking 9/9, walking_pace 2/2, run_restart 3/3 (PASS).
+  - Measured by walking_pace: median 1 340 mm per world second at 1×, 6×, 12× and 24×; 1 346, 8 075, 15 821 and
+    32 433 mm per wall second (PASS: INV-RP-1 across scales).
+  - `walk_parity.rs`: run, server 1× and server 12× give the identical first walk (PASS). (d) `run --cognition` is
+    not part of this test: the lockstep path is exercised by `cognition/lm-controller/tests/test_lockstep_run.py`.
   - `tools/cli/tests/walk_parity.rs` (new, the parity test, §7.1).
   - `cargo test -p mineworld-cli --test run --test run_restart --test demo_a`.
   - The commute tests (`commute_tests.rs`, motivated `commute_tests.rs`) assert lead times from the disclosed speed.
   - Negative: `run --stride 30` fails with clap's unknown-argument message, and the release note names `--step`.
-- [ ] Review: no rule moved into a host; the lockstep resume arithmetic (`run.rs:195-210`) is still correct with
-  external-only rounds; `run.rs` stays ≤ 808 lines or shrinks.
+- [x] Review: no rule moved into a host (hosts lost their walking logic); the lockstep head-actor adjustment
+  (`begun.start -= 1`) is unchanged and `first_due` resumes each seat at its first instant ≥ start (unit-tested);
+  `run.rs` 810 lines (808 before; the two tests that replace the stride-round test add the growth). M-a5 as written ("PacedSeat multiplies a walking parameter by the scale") has no
+  site: `PacedSeat` holds no walking parameter any more; `walk_parity.rs` (c) and `walking_pace.rs` hold any
+  host-side speed to 1 340 mm per world second. RP-b1 shares `run.rs`/`hosted.rs`: whichever merges second rebases.
 - **Acceptance:** `git grep -E "walk-step|WalkStep|EMBODIED_STEP|RUN_STEP" -- tools cognition/decision
   cognition/rule-controller cognition/motivated` is empty; the parity test passes.
 
@@ -502,12 +564,41 @@ Each commit tracks implementation, deterministic validation and LLM logic review
   how long a way takes, from the disclosed speed, in minutes. If LDL's implementation (#825's design) is on `main` by
   then, its `reached` trigger is re-anchored on the disclosed `walking` record (§9), and LDL's resume-equality test (M7)
   and C3 scripted count are re-run.
-- [ ] Implementation.
-- [ ] Validation: `pytest cognition/lm-controller/tests/test_lockstep_seat.py
+- [x] Implementation. SDK: `ways.py` (speed-based `strides`/`estimate`, `speed()` from `gait`,
+  `WALKING_SPEED_MM_S`), `pacer.py` and `test_pacer.py` removed, `wire/lockstep.py` `Hello.step` (with a3). LM
+  controller: `lockstep.py` (`_stride`, `_walking`, `_stride_taken`, `SeatState.walking`, `stride_s` removed),
+  `seat.py` (the pacer, `_walking`, `_step`, `_time_scale` removed), `situation.py`/`consult_inputs.py` (minutes
+  from the seat's `gait`), `lockstep_host.py`, comments in `intent.py`, `validate.py`, `deadline.py`. Agent client:
+  `player.py`, `handle.py` (no pacer), `view.py`/`disclosed.py` (`plans` from `gait`), `models.py`;
+  `docs/reference/agent-tools.{json,md}` regenerated (`mineworld-agent schema [--markdown]`). Tests: `test_ways.py`,
+  `test_lockstep_seat.py` (a walking instant submits no stride), `test_leave_early.py`, `test_controller_resilience.py`,
+  `scale_harness.py`, `test_info.py`, `test_play_market_town.py`/`test_play_mcp.py` (no `walk-step` frame at all);
+  the fixture recorders no longer send `walk-step`, and `clients/agent/tests/fixtures/SOURCE.md` notes that the
+  recordings predate RP-a (kept as recorded; the renderer ignores the action). LDL (#825) has not landed, so its
+  `reached` re-anchoring is LDL's (D-LDL-7 note, a1).
+- [~] Validation: `pytest cognition/lm-controller/tests/test_lockstep_seat.py
   cognition/lm-controller/tests/test_controller_resilience.py sdk/python/tests clients/agent/tests` (ruff and pyright
   per `.structured-coding/standards.md`); a recorded-cassette lockstep run (no paid call) of one world day completes
   with the same fact log twice.
-- [ ] Review: no wall-clock pacing left in any walking path.
+  - **Evidence (2026-12-13):** `ruff check`, `ruff format --check`, `pyright` over `sdk/python
+    cognition/lm-controller clients/agent`: clean (PASS). `pytest sdk/python/tests`: 172 passed (PASS).
+    `pytest clients/agent/tests`: 357 passed, 7 failed on first run — the regenerated tool reference and the two
+    play tests' pacing assertions — then the 15 re-run all passed (PASS). Through `with-slot.sh`, `pytest
+    test_lockstep_seat test_leave_early test_place_labels test_lockstep_closings test_controller_resilience
+    test_lockstep_run`: 46 passed, 2 failed. `test_leave_early`'s script rule waited for now ≥ leave-by, which a
+    one-minute walk puts between two asks; it now goes when the next ask would be late (10/10 PASS).
+    **Was open (FAIL), diagnosed 2026-12-13 (resume session, `ad3788603`):**
+    `test_lockstep_closings::test_a_fixed_polite_loop_…` — 6 encounters, 5 suppressed repeats. Five encounters
+    are the 5-line thank-you loop, each closed by one suppressed repeat. The sixth (10:00:30, seed 7) is **one
+    line**: Alice greets Bob while person 16 (a rule seat) spoke to him at 10:00:06; Bob's step at 10:00:31
+    answers 16, Alice's line is a superseded trigger (`superseded_triggers` 2), and silence closes a
+    conversation that never looped. World-time walking brought the third person there; the repeat guard (CC-b
+    G5) is correct. The relation now counts loops (encounters of ≥ 2 lines) against suppressed repeats and
+    requires every one-line encounter to show as a superseded trigger; no bound widened. `pytest
+    test_lockstep_closings.py` 4/4 (PASS, 143 s, through `with-slot.sh`).
+  - The recorded-cassette lockstep run is `test_lockstep_run.py` (passed in the set above).
+- [x] Review: no wall-clock pacing left in any walking path (`git grep -n "pacer\|walk-step\|WALK_STEP" --
+  sdk/python/src cognition/lm-controller/src clients/agent/src` is empty).
 - **Acceptance:** no Python sender of `walk-step`; cassette replay is deterministic.
 
 #### a5 — clients draw the world's speed
@@ -515,13 +606,66 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 - **Scope:** `clients/2d/scripts/{walker.gd, intents.gd, scene/objects.gd}`; `clients/3d-spike/scripts/slice/{figures.gd,
   player_seat.gd, intents.gd, slice_probe.gd}`; `clients/3d-spike/scripts/player.gd` per Q-RP-2;
   `clients/protocol/{checks/rev2_check.gd, demo/demo.gd, run.sh}`; locale strings that name pacing.
-- [ ] Implementation: §4.6.
-- [ ] Validation: `tools/cli/tests/{client_2d.rs, client_2d_bodies.rs, client_2d_sit.rs, client_3d_market.rs,
+- [x] Implementation: §4.6. 2D: `walker.gd` (no `walk-step`: the walk is followed while the own `walking` record is
+  disclosed; drawn speed = disclosed `speed_mm_s` (or `gait`) × time scale; keys at that speed; report distance
+  `min(1.9 m, max(0.5 m, drawn / 8))`; jump threshold scales), `scene/people.gd` (walkers drawn at their
+  `speed_mm_s` × scale with `move_toward`; others smoothed as before), `app.gd` (time scale from welcome and
+  `clock`), `intents.gd` (`walk_step` removed), `scene/objects.gd`. 3D: `slice/figures.gd` (drawn speed from
+  `walking.speed_mm_s` × scale, place-gap and cap scale with it), `slice/slice_link.gd` (time scale, own `gait`,
+  report distance as 2D), `player.gd` (keys at `world_speed × time_scale`, ceiling `KEY_CEILING` 19 m/s =
+  1.9 m × 10 reports/s, §4.6 N2), `slice/player_seat.gd` (walk to a seat followed, not paced), `slice/intents.gd`.
+  Protocol module: `checks/rev2_check.gd`, `demo/demo.gd`, `ADOPTION.md` §4.2. `tests/acceptance/tests/client_rules.rs`:
+  the two `walk-step` literals removed (44 → 42).
+- [~] Validation: `python3 scripts/ci_gdparse.py` through `with-slot.sh`: clients/2d PASS (75 scripts),
+  clients/3d-spike PASS (170), clients/protocol PASS (19). **Not yet run / not yet migrated (open):** the
+  stub-driven 2D tests (`tools/cli/tests/client_2d.rs` and its stub `godot2d/mod.rs`, which still answers
+  `walk-step`s and asserts pacing), `client_2d_bodies.rs`, `client_2d_sit.rs`, `client_3d_market.rs`,
+  `ac13_semantic_parity.rs`, `request_rate_2d.rs` at scales 1 and 12, the protocol evidence (`clients/protocol/run.sh`),
+  the drawn-speed probe check (`slice_probe.gd` "walking speed") and the 12× captures; M-a6 not yet run.
+  - **Resume session (2026-12-13, `f3d469dbb` and after):**
+    - The 2D stub (`godot2d/mod.rs`) walks a walk itself, a 1.34 m stride per world second at its time scale (told
+      in the welcome), disclosing `walking.speed_mm_s`; `walk-step` is no action there. `StubScript` scripts
+      strides (`resolve`, `teleport_after`, `stall_after`). `client_2d.rs`: a walk is one `walk-to`; a refused walk
+      and a world-stalled walk both end the walk here; the café walk's strides are `Causation::Process` arrivals,
+      none a request's; the relaunch oracle reads where the world put carol (her walk goes on without the client
+      until the `move` ends it, and bodies may stop it short: 15 mm off the asked point); the reconnect run waits
+      for the third `walk-to`. `client_2d` 12/12 (PASS).
+    - **The probe check (§4.6 "Checks").** Rather than a constant row in `slice_probe.gd` (whose
+      `Player.WALK_SPEED` row stays: it is the clip's authored speed), the check measures what is drawn:
+      `client_2d.rs` `a_walk_is_drawn_at_the_worlds_speed_times_the_scale` (2D walker, stub at 1× and 12×, median
+      drawn speed against the wall clock) and `drawn_speed_3d.rs` + `slice/drawn_speed_check.gd` (a real
+      `SliceFigures` figure walked by a scripted world at 1× and 12×; drawn speed and gait speed = clip speed ×
+      playback rate). Measured: 3D 1.327 m/s at 1× (want 1.340), 15.84–15.95 at 12× (want 16.08); 2D within 5 %
+      at both (PASS).
+    - **Found by the probe (fixed):** the stride that ends a walk arrives with the `walking` record already gone,
+      so `figures.gd` drew it at an observed speed capped at a jog: median 3.9 m/s at 12×. `figures.gd` and the
+      2D `people.gd` now draw that stride at the walk's speed.
+    - **Discovery for the visual review:** at 12×, `Human.set_gait` plays the *jog* clip at rate 16.08/jog speed
+      (its band switches clip above the walk/jog midpoint), not the walk clip at 12×. Gait speed equals drawn speed
+      either way (no skating); the clip choice is presentation, unchanged here, and scale 1 is the default (Q-RP-1).
+    - `ac13_semantic_parity.rs` waits for the world's walk after the replayed `walk-to` (the recordings are
+      regenerated with the protocol evidence); `request_rate_2d.rs` asserts the click path is `walk-to` only and
+      drives a new `--drive=keys` scenario at 1× and 12× under `--request-budget 10/80` (each `move` ≤ 1.9 m, no
+      `rate_limited`, p99 ≤ 10 a second). `walk-step` left `LOCOMOTION`/`WALKING`, `client_2d_bodies`,
+      `client_2d_sit`, the support helpers and the protocol `run.sh`/evidence README.
+    - `ac13_clients` 3/3 (PASS). `client_2d_bodies` had a scratch-name collision already on `main`
+      (`a_yard_without_bodies_in_2d` named its save and its client directory alike); renamed.
+    - `ci_gdparse.py`: clients/2d 75 scripts, clients/3d-spike 171 (PASS).
+  Original text: `tools/cli/tests/{client_2d.rs, client_2d_bodies.rs, client_2d_sit.rs, client_3d_market.rs,
   ac13_semantic_parity.rs}` (Godot headless, on the CI matrix for macOS, Linux and Windows per *all platforms*). A probe
   check asserts drawn speed = disclosed speed × scale (±5 %) at scales 1 and 12, and gait playback rate = drawn speed /
   clip speed. Evidence for the progress page: two short captures of one walk at scale 1 and 12 (no paid generation).
-- [ ] Review: no client computes where a person is beyond interpolating disclosed positions (§8 of
-  `ENGINEERING_RULES.md`).
+- [x] Review: no client computes where a person is beyond interpolating disclosed positions (§8 of
+  `ENGINEERING_RULES.md`). Audited 2026-12-14 on the a5 diff: `walker.gd` follows the own walk only to positions an
+  observation reflecting the `walk-to` discloses (`_follow_walk`, jump beyond `max(3 m, half a second of drawing)`);
+  `people.gd` and `figures.gd` move a body only toward the newest disclosed position, at `speed_mm_s × scale` (the
+  last stride of a walk at the walk's own speed, the record being gone by then); the 3D seat walk (`player_seat.gd`)
+  follows the world's walk. Speed and scale are read from disclosures (`walking`, `gait`, welcome, `clock`); no client
+  plans a route, strides, or holds a walking rule. The keys stay client physics reporting `move` (`ARC-26` L-1), now at
+  the drawn speed with the N2 report spacing. `git grep walk_step -- clients` (scripts, protocol module) is empty.
+  Captures for the visual review: `~/mineworld-demos/progress/visual/evidence-20261214/rp-a/` (2D 1×/12× from the real
+  client against a hosted Market Town; 3D 1×, 12× as is (jog clip), 12× time-lapse variant (walk clip × rate), from
+  `slice/walk_clip.gd`, a scripted street drawn by the client's `SliceFigures`; the default is unchanged).
 - **Acceptance:** `git grep walk_step -- clients` is empty; the probe check passes on all three platforms.
 
 #### a6 — content, goldens, measurements
@@ -529,6 +673,86 @@ Each commit tracks implementation, deterministic validation and LLM logic review
 - **Scope:** person-file comments about walking time (`worlds/*/people/*.yaml`); `hosting.time_scale` 12 → 1 in `worlds/market-town/world.yaml` and `worlds/social-cafe/world.yaml` (Q-RP-1 B), with
 the launcher's fast-forward still offering 6/12/24, and the trial-a step that assumes 12×; the
   §4.10 re-recordings; measurements.
+- **Done (2026-12-13):** `hosting.time_scale` 12 → 1 in `worlds/market-town` and `worlds/social-cafe` (comments
+  name ARC-391 and Q-RP-1 B; 6/12/24 remain the host's fast-forward); the two `alice.yaml` walking-time comments;
+  trial-a's "let it run for ten minutes" step. Measurements below (`evidence/research-parity/rp-a/`, scripts
+  `run_arm.sh`, `walkstats.py`, with the experiments lane's `extract.py`/`daylife.py`; base build of `ce6b9dec0` in
+  `/Users/yuema137/mineworld-worktrees/impl-rp-a-base`, RP-a release build of `75429dee4`'s Rust).
+
+  | Market Town, rule only, 30 days | before s7 | after s7 | before s201 | after s201 |
+  | --- | --- | --- | --- | --- |
+  | walks | 7 777 | 7 897 | 7 641 | 7 768 |
+  | walk duration mean / p50 / p90 / max (s) | 238.6 / 60 / 870 / 2 070 | 7.6 / 2 / 28 / 70 | 241.2 / 60 / 870 / 2 340 | 7.7 / 2 / 27 / 71 |
+  | ended: arrived / stalled / no-route / replaced | 7 717 / 15 / 11 / 34 | 7 876 / 10 / 11 / 0 | 7 580 / 4 / 9 / 48 | 7 756 / 2 / 10 / 0 |
+  | stalled per 1 000 walks | 1.9 | 1.3 | 0.5 | 0.3 |
+  | gave-way per 1 000: by a walker / by an idle person | 109.3 / 307.8 | 29.1 / 431.8 | 101.2 / 321.7 | 26.6 / 402.5 |
+  | stopped-short per 1 000: by a person / by a solid | 124.5 / 25.2 | 48.1 / 18.6 | 103.8 / 22.2 | 41.1 / 16.7 |
+  | person-shoved per 1 000 | 40.4 | 40.1 | 38.9 | 41.1 |
+  | late-for-shift | 0 | 0 | 0 | 0 |
+  | travel h / person-day (daylife) | 1.48 | 0.31 | 1.47 | 0.30 |
+  | interpenetration pairs (< 500 mm after an instant) | 1 | 0 | 0 | 0 |
+  | `run` wall time (s) | 20 | 9 | 19 | 9 |
+
+  Acceptance read: stalled walks per 1 000 fell (≤ 2× holds) (PASS); no interpenetration at any stride instant
+  (PASS; the base had one pair); `run` wall time halved (PASS, < 2×). The "mean walk duration = route length /
+  1.34 m/s within 10 %" relation is **INCONCLUSIVE**: the facts do not carry the planned route's length;
+  `walk_parity.rs` pins `ceil(L / speed)` on an open leg instead. WAITS_MAX-ended walks are not observable from the
+  facts (the counter is `Walking` state): INCONCLUSIVE; stalled walks overall fell. The 06:00 rush and café door are
+  not split out yet. The gave-way shift from walkers to idle people follows from walks 30× shorter: most people are
+  idle at any instant.
+- **Merge with main after RP-b1 (#852) and LDL (#850), `74a1ff9ad` (resume session, 2026-12-13).** Resolution keeps
+  RP-b1's `Consult::elapsed`/`period`, `busiest_draw`, `addressed`, reply consults and `check_period`, and RP-a's removal
+  of every walking path: no `Consult::stride`, no `DecisionModel`/`SeatModel::step`; `run` (RP-b1's
+  `run/{schedule,consult}.rs`) runs rounds of the pace when every seat is in-process and of `--step` with a lockstep
+  seat, consulting between lattice instants only a reply consult or an external step (no `Kind::Stride`, no walker
+  consults); caps `pace − 1` / `step − 1`; `PacedSeat` keeps the lattice and reply consults with no walking state. LDL's
+  `reached` stays on the disclosed `walking` record (§9: LDL landed first, so RP-a carried the change): an accepted
+  `walk-to` arms it, and the hosted seat's reflection guard is `_reflects_last` (the pacer and `_walking` are gone).
+- **Goldens (§4.10), re-recorded once on that merge, each naming both reasons** (`848fee662`): decision summary
+  (consults 102 943 → 45 784, the 58 179 `walk-step` consults leaving; walks 13 489 → 13 670), Lakeside doorways-only
+  (consults 73 206 → 44 330; walks 12 372 → 12 336), posture life ×3 (the test's writer), pre-N2 summary (consults
+  6 768 → 2 520; walks 602 → 607; new sha256). The bodies scan (`tests/bodies/mod.rs`) checks after each request or
+  stride-clock wake (`Cause::Wake`).
+- **Discovery (RP-b1 × RP-a, bounded):** `walk_parity.rs` and `walking_pace.rs` assumed the walker's first walk is asked
+  at every host's first consult; under RP-b1 a non-punctual part's walk is the agenda *rate's* draw, which at the hosted
+  5 s lattice (scale 1) almost never fires in the test's minute. The walker's part is now punctual and begins a minute
+  after genesis, so the commute rung (condition class, no draw) asks the same `walk-to` at genesis in every host.
+  INV-RP-1 is about the same requests; it holds: run, 1× and 12× give the identical walk (PASS).
+- **Protocol evidence** regenerated (`1acd64d99`): `run.sh evidence` and the S34-f sit pair; every walk is one
+  `walk-to`. `ac13_semantic_parity` 3/3 (both flavours walked 6 959 mm, answered identically).
+- **Trial-a free checks 1–9 on the merged branch (pre-merge run; §8 re-runs them on the merge commit):** all PASS on
+  their relations. C1 valid, 11 seats `rule; memory: default`; C2 `(11 rule)`, 3 day lines, sold 47, items-consumed 30,
+  portion-used 87, wage-due 7, money-transferred 54 = 47 + 7, fell-asleep 20:30–23:45, every seat moves (73–78),
+  no `NEVER`, faults 0; C3 SAME, replay byte for byte (11 785 facts = history); C4 different, faults 0; C5 digests
+  differ, spread 06:02–08:45 vs all 06:00 (the 05:00 wake is an asked one in both); C6 `(1 motivated, 10 rule)` and
+  `(11 motivated)` with sold 113, items-consumed 107, wage-due 7, faults 0; C7 AC-9 line present, 120 recalled
+  utterances; C8 resumed, both history lines 19 462 / `4f7bcf85…`, replay byte for byte; C9 the `lm → rule` clause.
+  Check 11 (qwen) is not run here: NOT RUN — the session has no pinned local model running.
+- **Pre-existing on main (reproduced at `origin/main @ ed429d7a5` without RP-a; not RP-a's):** `interaction_runs`
+  (invitation lifetime 60 s no longer lapses an invitation under reply consults) and `test_lockstep_run` record (iv)
+  (nobody speaks to Alice in two days). Brought to the coordinator.
+- **Red-team conditions on #845 (2026-12-14).** C1: second merge with main (`52c3fc6ad`: PS-1, 3D-UP-1, MC-0, MT-1);
+  MC-0's lockstep version 2 keeps `hello.step`; #854's layout recorder asks `walk-to` and waits for the world's walk
+  (on a 24× server). C2: each one-line encounter of the polite loop is attributed to the superseded trigger of its own
+  opening line, and their number is bounded (≤ 1, seed 7). **C4 (LT-a #851 open):** whichever of RP-a and LT-a lands
+  second wires `turned_away` into `clock::stride`'s door crossing (a walker refused at a full place's door ends the walk
+  as LT-a's `walk-step` path did), with a `systems/movement/tests/clock.rs` test, and takes `movement` VERSION 5. N2: the
+  Q-RP-2 (C) follow-up is issue #864. N3: the MVP-0B checklist says to fast-forward wherever a check waits on the clock.
+  - **C1 evidence on the merged head:** `reply_consults`, `run_restart`, `hosted_replies`, `cadence_invariance`,
+    `decisions`, `sleep_until`, `lakeside_bodies`, `posture_life`, `walk_parity`, `layout_coverage` (+ the 3D layout
+    audit), `lockstep_run`, `run`, `walking_pace`, `routines`, `give_way_restart`, `social_composition`, `inspect`, bin
+    units: PASS. #854's shell probes (`client_3d_undrawn` 3/3) PASS after re-recording the visitor-in-flats saves
+    (Social Café refused as movement v3; Market Town already refused on main by PS-1's `needs` drift). Posture life:
+    only Market Town's fingerprint moved with PS-1/MT-1 (re-written). The layout recorder's port re-recorded the same
+    place counts (2, 10, 9, 9, 6); its output was discarded. `test_lockstep_closings` 4/4 with C2.
+  - **C3 captures** (`~/mineworld-demos/progress/visual/evidence-20261214/rp-a/`): `2d-walk-1x.mp4`, `2d-walk-12x.mp4`
+    (the real 2D client, carol's walk out to the street with the town's residents, against a hosted Market Town),
+    `3d-walk-1x-jog.mp4`, `3d-walk-12x-jog.mp4` (as is: the jog clip above the walk/jog midpoint),
+    `3d-walk-12x-timelapse.mp4` (variant: the walk clip at drawn speed / walk-clip speed) and
+    `3d-walk-12x-jog-vs-timelapse.mp4` (side by side), each with a still. The 3D clips come from
+    `clients/3d-spike/scripts/slice/walk_clip.gd`, a scripted street drawn by the client's own `SliceFigures`; frames
+    are written with their wall time and assembled at real spacing (the 12× time-lapse at about 11 frames a second on a
+    loaded machine). The default gait is unchanged; the choice is the operator's.
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).
@@ -552,6 +776,64 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
     place closer than twice `PERSON_RADIUS` after the facts of any instant (the no-interpenetration rule). The check is
     a small evidence script committed with a6.
   - Every re-recorded golden names its reason.
+
+### 4.12 RP-a implementation ledger (live; implementation session, 2026-12-13)
+
+Base `origin/main @ ce6b9dec0`; worktree `/Users/yuema137/mineworld-worktrees/impl-rp-a`, branch
+`impl/rp-a-walking-speed`. Handoff: `handoff-rp-a.md`.
+
+**Bounded deviations** (each within the frozen invariants; recorded in `ARC-391`):
+
+- **D-a-1 · One stride-clock tick per walker, not one world-level Process (§4.2).**
+  - *Previous assumption:* one Process wakes once a second and strides every walker in rank order in one wake.
+  - *Audit evidence:* a wake's emissions are recorded and reduced only after the wake returns
+    (`kernel/src/dispatch.rs` `fire_wake` → `call` → `reduce`), so walker *k + 1*'s stride, resolved by presence's
+    `arrivals()` against `Presence`, would not see walker *k*'s `arrived`. Reductions chained through facts are
+    bounded by `CASCADE_DEPTH_LIMIT` (16) generations, too few for a town. The kernel fully reduces each wake before
+    the next wake at the same instant (`kernel/src/advance.rs` `fire_instant`), and neither `reschedule_process`
+    nor `defer` accepts the current instant.
+  - *Corrected understanding:* rank order with each stride seeing the strides above it needs one wake per stride.
+  - *Implementation consequence:* `systems/movement/src/clock.rs`: anonymous `stride-clock` ticks, exactly as many
+    as walkers; each wake strides the highest-ranked walker not yet strided at its instant (`Walking.strode <
+    now`), so the order is `ARC-333`'s rank whatever the kernel's sequence numbers. `walk-to` by a person not
+    walking winds a tick (due now + 1); a walk ending outside a tick's own wake (arrived in `react`, `move`)
+    unwinds one, preferring a tick due at now + 1; a tick with nobody to stride reschedules, or ends when surplus.
+  - *Validation consequence:* `clock.rs` (iii) asserts the rank order at a shared instant; (iv) asserts one tick
+    per walker at every second.
+- **D-a-2 · Speed bound 300 … 2 000 mm/s, not 300 … 2 500 (§4.1).** Two strides a second for one walker would need
+  two ticks for that walker and a per-instant stride budget per walker. Weidmann's mean + 2.5 SD is 1.99 m/s, and
+  no shipped world asks for more. The bound equals `MAX_STRIDE` (a compile-time assertion in `gait.rs`).
+- **D-a-3 · The walker's own speed is disclosed as `gait { speed_mm_s }`, not inside `ways` (§4.4).** `ways` is a
+  bare list that every consumer builds as `Ways(vec![…])` and reads (rule controller, motivated, SDK, 2D HUD);
+  a separate self-disclosed record keeps its shape. `walking` gains `speed_mm_s` as designed.
+- **D-a-4 · `walkers.rs` queue case reformulated (§4.11 a2 validation).** The old case kept a higher-ranked walker
+  standing still with a walk in progress — a sender that stopped stepping. With the stride clock that state does
+  not exist: every walk strides each second. The case is now five people single-file through one door
+  (`a_queue_at_a_single_file_door_waits_and_clears`), all arriving; the longest consecutive wait of the last of
+  the queue was 1 s. The "queue never clears → `stalled` by `WAITS_MAX`" path is reachable only when a jam's head
+  is itself stopped each second, which a6's N3 breakdown measures; it is no longer pinned by a unit scenario.
+
+**Discoveries.**
+
+- An ended tick leaves its already-queued wake in the schedule; it fires as stale (`Firing::Stale`) one second
+  later and does nothing. `World::next_instant` therefore names that second once after the last walk ends.
+- `World::restore` of an in-memory snapshot carries no schedule, so movement's old in-memory "restored world
+  continues the walk" test became the persisted `clock.rs` (v)/(vi) test, through `PersistentWorld::resume`.
+- `worldpack/tests/configuration.rs`'s "an enabled system that takes no configuration is refused" used `movement`
+  as its example; movement now takes `configure/movement.yaml`, so the example is `presence`.
+- `systems/bodies/tests/isolation.rs` refuses the word "bodies" in movement's source; the clock's comments name
+  "the registered resolvers" instead.
+- Mutation tooling: restoring a mutated file from a copy keeps the copy's older mtime, so cargo keeps the mutant
+  build; the mutation script rewrites the original content in place instead (a fresh mtime).
+
+**Mutants (M-a1 … M-a4, run 2026-12-13 on the a2 working tree, `cargo test -p mineworld-movement --test clock`):**
+
+| Mutant | Change | Result |
+| --- | --- | --- |
+| M-a1 | the tick reschedules at now + 2 | killed: `clock.rs` (i) `an_open_walk…`, (ii) `a_gait…`, (iii) `walkers_stride…` |
+| M-a2 | stride length the default 1 340 mm, ignoring `Gait` and the configured default | killed: (ii) `a_gait_and_a_configured_default_set_the_speed` |
+| M-a3 | walkers chosen in entity-id order, not rank | killed: (iii) `walkers_stride_in_rank_order_at_a_shared_instant`; `bodies/tests/walkers.rs` head-on survives it, because both walks start at one instant, where id order is rank order (equivalent there) |
+| M-a4 | no tick unwound when a walk ends by arrival | killed: (iv) `the_clock_exists_while_somebody_walks` (one tick per walker at every second) |
 
 ---
 

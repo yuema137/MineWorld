@@ -1,9 +1,10 @@
 //! When `mineworld run` consults each seat (`ARC-27`, `ARC-341`, `ARC-392`), and the loop that does it.
 //!
 //! ```text
-//! rounds        seat k at genesis + k + n·stride; every pace / stride-th round is the lattice
-//! the lattice   a deciding consult; between lattice instants only a walker (its next stride) or an
-//!               external lockstep seat (its step) is consulted
+//! rounds        seat k at genesis + k + n·period: the period is the pace, or the lockstep step when the
+//!               cognition process hosts a seat; every pace / period-th round is the lattice
+//! the lattice   a deciding consult; between lattice instants only an external lockstep seat (its step) is
+//!               consulted — movement strides every walk itself (ARC-391)
 //! replies       a reply consult one world second after a fact addressed the seat (run/replies.rs), run in
 //!               (instant, roster) order between the rounds, and merged into a round's consult at the same
 //!               (instant, seat)
@@ -15,14 +16,14 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, PersonId, SimDuration, WorldTime};
+use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, SimDuration, WorldTime};
 use mineworld_decision::{SeatModel, Seed};
 use mineworld_persistence::{Durability, PersistenceBackend, SqliteBackend, format};
 
 use super::consult::{Consult, Fallback, Kind};
 use super::host::RunHost;
 use super::replies::{Position, Replies};
-use super::{BUCKET_DAYS, Begun, DAY, Tally, instant, stopped, walking};
+use super::{BUCKET_DAYS, Begun, DAY, Tally, instant, stopped};
 use crate::lockstep::Hosting;
 use crate::scheduled::SeatSchedule;
 
@@ -30,7 +31,6 @@ use crate::scheduled::SeatSchedule;
 pub(super) struct ConsultSchedule<'a> {
     pub(super) seats: &'a [EntityKey],
     pub(super) observers: &'a [EntityId],
-    pub(super) persons: &'a [Option<PersonId>],
     pub(super) models: &'a [Option<Arc<dyn SeatModel>>],
     /// The seats the cognition process steps in lockstep, when it hosts any (`ARC-383`).
     pub(super) external: &'a [usize],
@@ -39,7 +39,8 @@ pub(super) struct ConsultSchedule<'a> {
     pub(super) days: i64,
     pub(super) seed: Seed,
     pub(super) pace: SimDuration,
-    pub(super) stride: SimDuration,
+    /// The rounds' period: the pace, or the lockstep step with an external seat (`run::rounds`).
+    pub(super) round: SimDuration,
     /// Where this invocation's first consult falls ([`ConsultSchedule::begin`]).
     pub(super) start: Position,
 }
@@ -89,18 +90,18 @@ impl ConsultSchedule<'_> {
         next_day: &mut i64,
     ) -> Result<(), String> {
         let seat_count = i64::try_from(self.seats.len()).unwrap_or(i64::MAX);
-        let per_pace = self.pace.seconds() / self.stride.seconds();
+        let per_pace = self.pace.seconds() / self.round.seconds();
         let first_round =
-            ((self.start.0 - self.genesis - seat_count) / self.stride.seconds()).max(0);
+            ((self.start.0 - self.genesis - seat_count) / self.round.seconds()).max(0);
         for round in first_round.. {
-            // Rounds of the stride: every pace / stride-th round is the lattice (ARC-27 note, 2026-10-09).
+            // Every pace / period-th round is the lattice (ARC-27 note, 2026-10-09; ARC-391).
             let lattice = round % per_pace == 0;
             for k in 0..self.seats.len() {
                 let at = instant(
                     self.genesis,
                     i64::try_from(k).unwrap_or(0),
                     round,
-                    self.stride.seconds(),
+                    self.round.seconds(),
                 );
                 // The reply consults ordered before this one go first, in time order, ties by roster (ARC-392).
                 self.replies_before((at.min(self.end), k), begun, tally, schedules, next_day)?;
@@ -113,8 +114,8 @@ impl ConsultSchedule<'_> {
         Ok(())
     }
 
-    /// Seat `k`'s round instant `at`: its lattice consult, a reply consult owed there, its next stride while it
-    /// walks, or an external seat's step — or nothing.
+    /// Seat `k`'s round instant `at`: its lattice consult, a reply consult owed there, or an external seat's step —
+    /// or nothing.
     #[allow(clippy::too_many_arguments)]
     fn round_consult(
         &self,
@@ -134,11 +135,9 @@ impl ConsultSchedule<'_> {
         }
         // A reply consult owed at this very consult is this consult (ARC-392).
         let reply = !hosted && begun.replies.take((at, k));
-        // Between lattice instants only a walker is consulted, or a seat owed a reply. A Walking is created only by
-        // a request, so a seat not walking now is not walking at `at`, and its clock need not move. An external
-        // seat in lockstep is stepped at every stride instant (Q-MA3b-1).
-        let walks = |begun: &Begun| walking(&begun.driven, self.persons[k]);
-        if (at, k) < self.start || (!lattice && !reply && !hosted && !walks(begun)) {
+        // Between lattice instants only a seat owed a reply is consulted, or an external seat in lockstep, which is
+        // stepped at every step instant (Q-MA3b-1). Nobody is asked for a stride (ARC-391).
+        if (at, k) < self.start || (!lattice && !reply && !hosted) {
             return Ok(());
         }
         self.days_to(at, begun, tally, next_day);
@@ -157,8 +156,8 @@ impl ConsultSchedule<'_> {
                 schedule: schedules[k].as_mut(),
             };
             let handback = hosting.step(&mut host, (k, seat, self.observers[k]), at)?;
-            // A handback runs the fallback at this same instant, exactly as for a rule seat (§4.3).
-            if handback.is_none() || !(lattice || walks(begun)) {
+            // A handback runs the fallback at this same instant, exactly as for a rule seat (§4.3): on the lattice.
+            if handback.is_none() || !lattice {
                 return Ok(());
             }
             handed = handback;
@@ -169,9 +168,7 @@ impl ConsultSchedule<'_> {
         let kind = match (lattice, reply) {
             (true, _) => Kind::Lattice,
             (false, true) => Kind::Reply,
-            // A reaction during the advance may have ended the walk.
-            (false, false) if !walks(begun) => return Ok(()),
-            (false, false) => Kind::Stride,
+            (false, false) => return Ok(()),
         };
         // An external seat's fallback is told one pace: the cognition process, not this loop, tracks it.
         let elapsed = if hosted {
@@ -213,7 +210,6 @@ impl ConsultSchedule<'_> {
             kind,
             elapsed,
             bucket,
-            stride: self.stride,
             fallback,
         }
     }

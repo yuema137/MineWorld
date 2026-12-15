@@ -3199,6 +3199,8 @@ L-12 (10c, MEASURED, E-C8) People walk at about 8 m an hour in a headless run: o
      so a routine's parts of the day must be at least 4 h long to be lived. That is a living-world
      gap, not a schedule defect. Its remedies are a later step's: travel as a Process (ARC-26's room
      for travel), or a pace that consults a walker more often.
+     CLOSED 2026-12-13 by RP-a (`ARC-391`): a walk is movement's Process at 1 340 mm per world second,
+     the same in every host, so crossing Market Town takes minutes (`pr-research-parity.md` §4).
 ```
 
 ---

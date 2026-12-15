@@ -82,7 +82,7 @@ def hello(version: int = 2, seat: str = "alice") -> dict[str, Any]:
         "t": "hello",
         "version": version,
         "world_instance": INSTANCE,
-        "stride": 30,
+        "step": 30,
         "seats": [{"seat": seat, "entity": OBSERVER}],
         "since": {seat: None},
     }
@@ -495,16 +495,14 @@ def walking_step(at: int, *facts: dict[str, Any]) -> dict[str, Any]:
     return frame
 
 
-def test_a_stop_before_a_consult_on_a_walking_instant_takes_the_stride_once(tmp_path: Path) -> None:
-    """Red team 751 Q1: the checkpoint is written after the instant's stride, whose `walk-step` is journaled. Stepping
-    that instant again after the stop consults the waiting trigger and does not stride a second time."""
+def test_a_walking_instant_asks_no_stride_and_a_stop_before_its_consult_resumes_it(
+    tmp_path: Path,
+) -> None:
+    """Red team 751 Q1, as `ARC-391` leaves it: the world walks a walk, so a step whose observation discloses my own
+    walk submits no `walk-step`. A model that fails at that instant stops the run before anything is submitted, and
+    stepping the instant again after the stop consults the waiting trigger once."""
     working = ScriptedBackend(answering(NOTHING))
     serve(tmp_path, [hello(), step(70, spoke("1", speaker="5", at=70)), {"t": "bye"}], working)
-    state = _state_file(tmp_path)
-    state.write_text(
-        json.dumps({**json.loads(state.read_text(encoding="utf-8")), "walking": True}),
-        encoding="utf-8",
-    )
     failing = ScriptedBackend(lambda _: BackendFailure(reason="timeout"))
     status, fake = serve(
         tmp_path,
@@ -512,10 +510,9 @@ def test_a_stop_before_a_consult_on_a_walking_instant_takes_the_stride_once(tmp_
         failing,
         accept=True,
     )
-    assert (status, fake.kinds()) == (1, ["ready", "submit", "fatal"])
-    assert fake.received[1]["request"]["action_type"] == "walk-step"
+    assert (status, fake.kinds()) == (1, ["ready", "fatal"]), "no stride submitted"
     status, fake = serve(tmp_path, [hello(), walking_step(100), {"t": "bye"}], working, accept=True)
     assert status == 0, fake.received
-    assert fake.kinds() == ["ready", "done"], "no second walk-step at the same instant"
+    assert fake.kinds() == ["ready", "done"], "and none at the same instant again"
     decisions = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     assert [d.input.trigger.event for d in decisions] == ["1", "3"]

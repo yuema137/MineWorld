@@ -6,6 +6,38 @@ This reference describes the packs installed in this build of mineworld; a build
 
 Each section a System Pack of this build owns: the key it is written under in a content file, which files may carry it, and every field it may set.
 
+<a id="section-gait"></a>
+
+## `gait`
+
+Written under the key `gait` in `people/<key>.yaml`.
+Read by the `movement` system (package `mineworld-movement`), which a world enables in `systems:`. A file whose world does not enable it is refused.
+
+The `gait:` section of a person file: how fast this person walks.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `speed_mm_s` | [WalkingSpeed](#section-gait-walkingspeed) | yes | — | — | Millimetres per world second, 300 … 2000. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+gait:
+  speed_mm_s: 1100
+```
+
+### Types used above
+
+<a id="section-gait-walkingspeed"></a>
+
+#### `WalkingSpeed`
+
+Millimetres per world second.
+
+**Type:** whole number. **Bounds:** 300 to 2000.
+
 <a id="section-name"></a>
 
 ## `name`

@@ -368,7 +368,7 @@ The 3D reference client does exactly this in `clients/3d-spike/scripts/slice/cor
 that collides locally with people also reports the stride its player *wished* for when pressing into
 someone, so the server can nudge them — otherwise nobody is ever nudged by a body that stops itself.
 
-### 4.2 Walking somewhere: submit `walk-to`, then step once a wall second
+### 4.2 Walking somewhere: submit `walk-to`; the world walks it
 
 To send a person somewhere — a click on the floor, "Walk to <name>" — do not plan a route and do not
 split it into strides. Ask the server, which plans it round the world's walls, furniture and objects
@@ -381,21 +381,22 @@ world.submit("walk-to", null, { "to": { "person": person_ref } })
 
 A refusal is the server's answer: `too_far_away` for a person in another place, and the code `no-route`
 for a destination no way leads to. Once accepted, the walk is the player's own `walking` record in the
-next observation — its destination and the next waypoints — and it moves nobody by itself. While that
-record is disclosed, send one `walk-step` (no payload) per wall second:
+next observation — its destination, the next waypoints and `speed_mm_s` — and **the world walks it**:
+one stride a world second, at most the walker's speed (1 340 mm/s unless the world or the person says
+otherwise), the same in every host (`DECISIONS.md` `ARC-391`). There is nothing to send: `walk-step`
+was removed, and a client that sends it is answered `unavailable`.
 
 ```text
-while your own `walking` record is disclosed: one walk-step every 1 s of wall time
+while your own `walking` record is disclosed: draw the body walking to each position the world gives,
+at speed_mm_s × time_scale per wall second (time_scale from the welcome and the clock frame)
 ```
 
-Each step carries the person at most 1 340 mm along the route — 1.34 m/s, a person's walking pace — and
-the server answers it like a `move`. The timer is pacing, the same kind of rule as the `move` reporting
-rule above: it is never a rule about the world, and the server does not check how often you step. It
-does bound how many requests each seat sends — a per-seat request budget, the same for every
-connection, refusing a flood `rate_limited` with `retry_after_ms` (`PROTOCOL.md` §§5.5, 8) — far above
-this cadence; walking speed is still the sender's to keep. Stop when the record is gone (the walk ended: arrived, stalled, no route, replaced or stopped). A
-`move` of your own — WASD — ends the walk. Draw the record if you like (a route line, a heading); never
-compute one.
+Everybody else's walk is drawn the same way, from their disclosed `walking`. At time scale 12 that is
+16 m/s on screen: the honest picture of a fast-forwarded world, not a defect. The walk is over when the
+record is gone (arrived, stalled, no route, replaced or stopped). A `move` of your own — WASD — ends
+it. Keys move the body at `own speed × time_scale` and report a `move` every `max(0.5 m, an eighth of a
+second of travel)`, at most 1.9 m apart (`PROTOCOL.md` §6.2). Draw the record if you like (a route line,
+a heading); never compute one.
 
 ## 5. The shape of a client, as this module expects it
 

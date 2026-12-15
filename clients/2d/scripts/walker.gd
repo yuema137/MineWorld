@@ -5,17 +5,19 @@ extends Node
 ##
 ## Acquisition, not rule (`ARC-47`). Going somewhere — a click on the floor or on a doorway, "Walk to
 ## <name>" — is one `walk-to` request: the server plans the route round the place's walls, furniture and
-## loose objects and keeps it as the player's own `walking` record (`ARC-75`, step-11 SD-N12). This
-## client plans no route and splits nothing. While that record is disclosed it sends one `walk-step` (no
-## payload) per wall second, the pacing `clients/protocol/ADOPTION.md` §4.2 states, and stops when the
-## record is gone (arrived, stalled, no route, replaced). Each answer is the server's: a refused step or
-## walk ends the walk, and the next observation puts the body where the world says (step-11 §7.1 rule
-## 4). Nothing is retried; nothing is argued with.
+## loose objects and keeps it as the player's own `walking` record (`ARC-75`, step-11 SD-N12), and the
+## world walks it, a stride a world second at the player's speed (`ARC-391`). This client plans no route,
+## splits nothing and asks for no stride: while that record is disclosed it draws the body walking to each
+## position the world gives, at the disclosed `speed_mm_s` × the time scale, and the walk is over when the
+## record is gone (arrived, stalled, no route, replaced). A refused walk ends the walk, and the next
+## observation puts the body where the world says (step-11 §7.1 rule 4). Nothing is retried.
 ##
-## The keys are embodied input, not a walk: the body moves continuously and reports a `move` every
-## REPORT_M or REPORT_TURN_DEG, never running more than a stride ahead of the last accepted position. A
-## `move` of the player's own ends any walk on the server, so the keys end the paced walk here too.
-## On key release the body reports once.
+## The keys are embodied input, not a walk: the body moves continuously at the player's own speed × the
+## time scale (`pr-research-parity.md` Q-RP-2 A) and reports a `move` every report distance — 0.5 m, or
+## an eighth of a second of travel when that is longer, at most STRIDE_M (`PROTOCOL.md` §6.2) — or
+## REPORT_TURN_DEG, never running more than a stride ahead of the last accepted position. A `move` of the
+## player's own ends any walk on the server, so the keys end the followed walk here too. On key release the
+## body reports once.
 ##
 ## Positions are plan metres (`projection.gd`); requests are built in the place's own millimetres by
 ## `town.local_in` and sent by `intents.gd`, the only script that submits.
@@ -30,11 +32,13 @@ signal reconciled(place: String, plan: Vector2)
 ## The longest stride the keys run ahead of the last accepted position, in metres: under the server's
 ## MAX_STRIDE of 2 m (`PROTOCOL.md` §6.2).
 const STRIDE_M := 1.9
-## How fast the body is drawn walking, metres per second: above the 1.34 m a paced walk-step carries,
-## so the drawn body reaches each confirmed position before the next one arrives.
-const WALK_SPEED := 1.6
-## With the keys: report after this much travel or this much turn (the 3D slice's cadence).
+## The world's walking speed when nothing discloses the player's own, metres per world second (movement's
+## default, Weidmann 1993; `ARC-391`). Never a rule here: what the world walks is the world's.
+const DEFAULT_SPEED := 1.34
+## With the keys: report after at least this much travel or this much turn (the 3D slice's cadence); faster
+## than REPORTS_PER_S reports a second, the distance grows with the drawn speed (PROTOCOL.md §6.2).
 const REPORT_M := 0.5
+const REPORTS_PER_S := 8.0
 const REPORT_TURN_DEG := 20.0
 ## Less than this travel since the last accepted position is no movement: nothing to report on release.
 const MOVED_M := 0.002
@@ -51,13 +55,12 @@ const DOOR_PICK_M := 0.8
 ## is DOOR_REARM_M from where it last crossed, so arriving through one does not bounce back.
 const DOOR_STEP_M := 0.6
 const DOOR_REARM_M := 1.0
-## One `walk-step` per this many wall milliseconds (ADOPTION.md §4.2): pacing, never a world rule.
-const STEP_INTERVAL_MS := 1000
-## A paced walk whose observations stop reflecting its last request is not walked blind: after this
-## many wall milliseconds without one, the walk ends here (the SDK pacer's UNSEEN_PATIENCE).
+## A walk whose observations stop reflecting its `walk-to` is not followed blind: after this many wall
+## milliseconds without one, the walk ends here.
 const UNSEEN_PATIENCE_MS := 5000
-## A position the world gives during a paced walk farther than this from the drawn body is jumped to,
-## not walked to: the world put the body there some other way (two strides and more).
+## A position the world gives during a walk farther than this from the drawn body — or than half a second
+## of drawn walking, when that is longer — is jumped to, not walked to: the world put the body there some
+## other way.
 const JUMP_M := 3.0
 
 var town
@@ -72,19 +75,20 @@ var accepted_plan := Vector2.ZERO
 var accepted_place := ""
 var facing := Vector2(0, 1)
 var placed := false
+## World seconds per wall second, from the welcome and the `clock` frames (`ARC-69`): the app sets it.
+var time_scale := 1
 
 ## The request in flight, if any (one at a time), and what it was: `{kind, place?, plan?, crossing?}`,
-## kind "walk" (the walk asked for), "pace" (one paced step of it) or "stride" (a key-driven move).
+## kind "walk" (the walk asked for) or "stride" (a key-driven move).
 var _token := ""
 var _step: Dictionary = {}
 ## A walk asked for while a request was in flight: its `walk-to` destination, sent once that is answered.
 var _wanted: Dictionary = {}
-## Whether a `walk-to` was accepted and the walk is being paced.
+## Whether a `walk-to` was accepted and the world's walk is being followed.
 var _pacing := false
-## The action of the walk's last accepted request: an observation reflects it once its
-## `acted_through` has reached it (`PROTOCOL.md` §5).
+## The action of the walk's `walk-to`: an observation reflects it once its `acted_through` has reached it
+## (`PROTOCOL.md` §5).
 var _awaited_action := ""
-var _next_step_ms := 0
 var _unseen_since_ms := -1
 ## Where the body is drawn walking to: the position the world last gave, or the keys' own point.
 var _goal := Vector2.ZERO
@@ -142,8 +146,8 @@ func observe(observation: MineWorldObservation) -> void:
 			reconciled.emit(place, plan)
 
 
-## During a paced walk every position the world gives is where the walk has taken the body: it is drawn
-## walking there. Frames computed before the walk's last request say nothing new and are skipped.
+## During a walk every position the world gives is where the walk has taken the body: it is drawn walking
+## there. Frames computed before the walk's `walk-to` say nothing new and are skipped.
 func _follow_walk(observation: MineWorldObservation, place: String, plan: Vector2) -> void:
 	if not _reflects_last(observation):
 		stale_ignored += 1
@@ -152,7 +156,7 @@ func _follow_walk(observation: MineWorldObservation, place: String, plan: Vector
 	accepted_place = place
 	body_place = place
 	_goal = plan
-	if body_plan.distance_to(plan) > JUMP_M:
+	if body_plan.distance_to(plan) > maxf(JUMP_M, drawn_speed() * 0.5):
 		body_plan = plan
 		reconciled.emit(place, plan)
 
@@ -207,8 +211,8 @@ func is_walking() -> bool:
 		or body_plan.distance_to(_goal) > ARRIVED_M
 
 
-## Stops after the request in flight, if any. The world is not asked to undo anything: the walk is
-## no longer paced, and the server's record of it lapses unwalked.
+## Stops following the walk after the request in flight, if any. The world is not asked to undo anything:
+## its walk goes on; a `move` (the keys, or `stop` in the menu) is what ends it there.
 func stop() -> void:
 	_wanted = {}
 	_end_walk(true)
@@ -238,14 +242,8 @@ func resolved(token: String, result: Dictionary, action_id: String = "") -> void
 			if accepted and _wanted.is_empty():
 				_pacing = true
 				_awaited_action = action_id
-				_next_step_ms = Time.get_ticks_msec()
 				_unseen_since_ms = -1
 			elif not accepted:
-				_refused_walk()
-		"pace":
-			if accepted:
-				_awaited_action = action_id
-			else:
 				_refused_walk()
 		_:
 			if accepted:
@@ -268,7 +266,7 @@ func refused(token: String) -> void:
 		_token = ""
 		var kind := String(_step.get("kind", ""))
 		_step = {}
-		if kind == "walk" or kind == "pace":
+		if kind == "walk":
 			_refused_walk()
 		else:
 			_reconcile_next = true
@@ -296,7 +294,7 @@ func _process(delta: float) -> void:
 	if keys != Vector2.ZERO:
 		if not _keys_held:
 			keys_pressed.emit()
-		# A move of my own ends the walk on the server; the keys end its pacing here.
+		# A move of my own ends the walk on the server; the keys stop following it here.
 		_wanted = {}
 		_end_walk(true)
 		_keys_held = true
@@ -317,19 +315,19 @@ func _process(delta: float) -> void:
 			_wanted = {}
 			_send({"kind": "walk"}, intents.walk_to(destination))
 		elif _pacing:
-			_pace()
-	var next := body_plan.move_toward(_goal, WALK_SPEED * dt)
+			_follow()
+	var next := body_plan.move_toward(_goal, drawn_speed() * dt)
 	if next != body_plan:
 		facing = (next - body_plan).normalized()
 	body_plan = next
 
 
-## One `walk-step` per wall second while my own `walking` record is disclosed in an observation that
-## reflects the walk's last request; the walk ends when that record is gone.
-func _pace() -> void:
-	var now := Time.get_ticks_msec()
-	if now < _next_step_ms or _latest == null:
+## The world walks the walk (`ARC-391`); it is over when my own `walking` record is gone from an
+## observation that reflects the `walk-to`.
+func _follow() -> void:
+	if _latest == null:
 		return
+	var now := Time.get_ticks_msec()
 	if not _reflects_last(_latest):
 		if _unseen_since_ms < 0:
 			_unseen_since_ms = now
@@ -339,9 +337,29 @@ func _pace() -> void:
 	_unseen_since_ms = -1
 	if _latest.own_component("walking").is_empty():
 		_end_walk(true)
-		return
-	_next_step_ms = now + STEP_INTERVAL_MS
-	_send({"kind": "pace"}, intents.walk_step())
+
+
+## The player's walking speed, metres per world second: the disclosed `speed_mm_s` of my own walk, else my
+## `gait`, else the world default. Drawing only.
+func world_speed() -> float:
+	if _latest != null:
+		for kind in ["walking", "gait"]:
+			var record: Dictionary = _latest.own_component(kind)
+			if record.has("speed_mm_s"):
+				return float(record["speed_mm_s"]) / 1000.0
+	return DEFAULT_SPEED
+
+
+## How fast the body is drawn walking, metres per wall second: the world's speed × the time scale — the
+## honest picture of a fast-forwarded world (`ARC-391`; `PROTOCOL.md` §6.2).
+func drawn_speed() -> float:
+	return world_speed() * float(maxi(1, time_scale))
+
+
+## With the keys, the travel after which a `move` is reported: REPORT_M, or an eighth of a second of
+## drawn travel when that is longer, never more than STRIDE_M (`PROTOCOL.md` §6.2).
+func report_m() -> float:
+	return minf(STRIDE_M, maxf(REPORT_M, drawn_speed() / REPORTS_PER_S))
 
 
 func _send(step: Dictionary, token: String) -> void:
@@ -370,7 +388,7 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	var direction: Vector2 = projection.screen_dir_to_plan(screen_dir)
 	facing = direction
 	_asked_facing = direction
-	var next := body_plan + direction * WALK_SPEED * dt
+	var next := body_plan + direction * drawn_speed() * dt
 	if not _doors_armed and body_plan.distance_to(_crossed_at) > DOOR_REARM_M:
 		_doors_armed = true
 	if _doors_armed and _token == "":
@@ -393,7 +411,7 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	if _token == "":
 		var travelled := body_plan.distance_to(accepted_plan)
 		var turned := rad_to_deg(absf(facing.angle_to(_reported_facing)))
-		if travelled >= REPORT_M or turned >= REPORT_TURN_DEG:
+		if travelled >= report_m() or turned >= REPORT_TURN_DEG:
 			_reported_facing = facing
 			_send_move({"place": body_place, "plan": body_plan, "crossing": false})
 

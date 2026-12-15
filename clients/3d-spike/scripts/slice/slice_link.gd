@@ -28,8 +28,12 @@ const MOVE_ACTION := "move"
 ## body is reported every REPORT_DIST of travel, a quarter of that bound: at the
 ## controller's 3.10 m/s jog that is every ~0.16 s, against the rule's ~0.65 s.
 ## It is a request cadence, not a rule this client enforces -- the server decides
-## every stride.
+## every stride. A faster body (the keys at the time scale, `ARC-391`) reports
+## every eighth of a second of travel instead, never more than REPORT_MOST apart
+## (`PROTOCOL.md` sec.6.2): about 8.5 reports a second at 12x.
 const REPORT_DIST := 0.50
+const REPORT_MOST := 1.90
+const REPORTS_PER_S := 8.0
 const REPORT_TURN := deg_to_rad(20.0)
 ## The shortest gap between two reports, so a body standing still and turning
 ## does not flood the connection.
@@ -191,6 +195,7 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	add_child(client)
 	client.submitted_request.connect(_on_submitted)
 	client.welcomed.connect(_on_welcomed)
+	client.clock_changed.connect(func(_at: int, scale: int, _paused: bool) -> void: _scaled(scale))
 	client.observed.connect(_on_observed)
 	client.resolved.connect(_on_resolved)
 	client.refused.connect(_on_refused)
@@ -222,6 +227,7 @@ func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
 		shells.forget()
 		shell_doors.forget()
 	_instance = instance
+	_scaled(int(world.get("time_scale", 1)))
 	_say("seated as %s" % seat, "link.seated", {"seat": seat}, true,
 		"observer %s, world %s" % [observer, world.get("instance", "?")])
 
@@ -351,8 +357,24 @@ static func _role(tags: Variant) -> String:
 
 ## Reconcile the scene with the newest view. An observation is exhaustive, so a
 ## person no longer listed is no longer perceived and their figure goes.
+## The time scale everyone is drawn at (`ARC-391`): the world walks 1.34 m per world second, so at scale s a walk
+## is drawn s times faster, the player's keys included. Drawing only.
+var time_scale := 1
+
+
+func _scaled(scale: int) -> void:
+	time_scale = maxi(1, scale)
+	if player != null:
+		player.time_scale = time_scale
+
+
 func _on_observed(obs: MineWorldObservation) -> void:
 	observed.emit(obs)
+	if player != null:
+		var gait: Dictionary = obs.own_component("gait")
+		if gait.has("speed_mm_s"):
+			player.world_speed = float(gait["speed_mm_s"]) / 1000.0
+		player.time_scale = time_scale
 	var place := obs.place()
 	if place == "":
 		return
@@ -445,6 +467,10 @@ func _on_observed(obs: MineWorldObservation) -> void:
 			"yaw": MineWorldSpace.yaw_to_3d_radians(loc.get("facing")) + PI, "label": shown_text(id)}
 		seen[id]["look"] = obs.look(id)
 		seen[id]["name"] = obs.display_name(id)
+		# Walking: drawn at the world's speed for them × the time scale (`ARC-391`, `PROTOCOL.md` sec.6.2).
+		var walking: Variant = obs.component_value(id, "walking")
+		if typeof(walking) == TYPE_DICTIONARY and walking.has("speed_mm_s"):
+			seen[id]["drawn_speed"] = float(walking["speed_mm_s"]) / 1000.0 * float(time_scale)
 	var gone := {}
 	for id in figures:
 		if not seen.has(id):
@@ -653,7 +679,8 @@ func _physics_process(delta: float) -> void:
 	if _since >= REPORT_GAP and _rests_unreported(at):
 		report_position(at)
 		return
-	if _since < REPORT_GAP or (flat < REPORT_DIST and turned < REPORT_TURN):
+	var report_at := minf(REPORT_MOST, maxf(REPORT_DIST, Vector2(player.velocity.x, player.velocity.z).length() / REPORTS_PER_S))
+	if _since < REPORT_GAP or (flat < report_at and turned < REPORT_TURN):
 		return
 	report_position(at)
 
