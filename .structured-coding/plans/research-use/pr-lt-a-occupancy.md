@@ -335,6 +335,15 @@ passing through may cross**: an occupancy limit governs only people who stop in 
    the next place's own refusal). The floor guard keeps E3's guarantee (I-a-4): an admitted walker always has a free
    point, because nobody — stopping, passing or resident — is admitted beyond what the floor holds.
 
+**Known property (review N-d1, 2026-12-14): passing through, then stopping.** A walker admitted as a passer whose walk
+then ends in the place — replaced by a new `walk-to` or `move`, stalled after `WAITS_MAX`, or turned away at a next door
+that filled meanwhile — is now stopping there, possibly above its limit; a controller could even do it on purpose. The
+floor guard still holds, so nobody is beyond what the floor holds and E3's guarantee stands; only the occupancy limit,
+the code-load approximation for people who stop, can be exceeded, by people already inside, and every later entrant is
+checked against it. The Larkfield day runs report it (`walk_endings_over_limit`, `landings_over_limit`), not gated.
+A deliberate exploit (N-d2) would show as repeated walk replacements on full landings; its remedy, a rule on the
+ending walk, would be a separate ruling.
+
 Unchanged: a place without a limit admits everyone (step 1); a resident is always admitted home (step 2); a `move`
 (no walk, or a walk that does not enter `to.place` next) is stopping. `admits` stays pure and reads only `PlaceShape`,
 presence's `Presence`, movement's `Walking` (by type) and home's `home_of` / `residents_of`.

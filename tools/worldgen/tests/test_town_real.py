@@ -118,50 +118,74 @@ def _ids(binary: Path, pack: Path) -> dict[str, str]:
     return {key: entity for entity, key in found}
 
 
+def _perceived(binary: Path, pack: Path, save: Path, person: str) -> list[dict[str, object]]:
+    done = subprocess.run(
+        [str(binary), "perceived", str(pack), "--save", str(save), "--person", person, "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return [json.loads(line) for line in done.stdout.splitlines()]
+
+
 def _landing_strandings(binary: Path, pack: Path, save: Path) -> dict[str, int]:
     """Review #851 C1 (pre-registered in pr-lt-a-occupancy.md §11.1): for every resident, the walks home that
     ended `turned-away` — on a walk home only a landing can refuse a resident — and whether, after one, the
-    resident's last recorded place is not their home (stranded)."""
+    resident's last recorded place is not their home (stranded). Also N-d1 (§3.3a's known property), reported,
+    not gated: walks that ended on a landing while it held more than its stated limit (somebody admitted as a
+    passer who stopped there), and on how many landings that happened."""
     ids = _ids(binary, pack)
+    limits: dict[str, int] = {}
+    for path in (pack / "places").glob("*.yaml"):
+        doc = cast(dict[str, object], yaml.safe_load(path.read_text(encoding="utf-8")))
+        occupancy = cast(dict[str, object], doc.get("body") or {}).get("occupancy")
+        if isinstance(occupancy, int):
+            limits[ids[path.stem]] = occupancy
     counts = {"landing_turn_aways": 0, "residents_turned_away": 0, "stranded": 0, "not_home": 0}
+    timeline: dict[int, tuple[str, str, str]] = {}
     for path in sorted((pack / "people").glob("*.yaml")):
         doc = cast(dict[str, object], yaml.safe_load(path.read_text(encoding="utf-8")))
+        me = ids[path.stem]
         home_section = cast(dict[str, str] | None, doc.get("home"))
-        if home_section is None:
-            continue
-        home_key = home_section["place"]
-        me, home = ids[path.stem], ids[home_key]
-        done = subprocess.run(
-            [
-                str(binary),
-                "perceived",
-                str(pack),
-                "--save",
-                str(save),
-                "--person",
-                path.stem,
-                "--json",
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        home = ids[home_section["place"]] if home_section is not None else None
         turned, last = 0, None
-        for line in done.stdout.splitlines():
-            fact = json.loads(line)
-            body = fact["payload"]["payload"]
-            if body.get("person", {}).get("entity") != me:
+        for fact in _perceived(binary, pack, save, path.stem):
+            body = cast(dict[str, object], cast(dict[str, object], fact["payload"])["payload"])
+            if cast(dict[str, str], body.get("person", {})).get("entity") != me:
                 continue
-            if fact["event_type"] == "arrived":
-                last = body["location"]["place"]["entity"]
-            elif fact["event_type"] == "walk-ended" and body.get("outcome") == "turned-away":
-                to = body.get("destination", {}).get("place")
-                if to is not None and to["place"]["entity"] == home:
+            kind = cast(str, fact["event_type"])
+            if kind == "arrived":
+                location = cast(dict[str, dict[str, str]], body["location"])
+                last = location["place"]["entity"]
+                timeline[int(cast(str, fact["id"]))] = ("arrived", me, last)
+            elif kind == "walk-ended":
+                at = cast(dict[str, str], fact["place"])["entity"]
+                timeline[int(cast(str, fact["id"]))] = ("ended", me, at)
+                to = cast(dict[str, dict[str, dict[str, str]]], body.get("destination", {})).get(
+                    "place"
+                )
+                if (
+                    body.get("outcome") == "turned-away"
+                    and to is not None
+                    and to["place"]["entity"] == home
+                ):
                     turned += 1
+        if home is None:
+            continue
         counts["landing_turn_aways"] += turned
         counts["residents_turned_away"] += int(turned > 0)
         counts["not_home"] += int(last != home)
         counts["stranded"] += int(turned > 0 and last != home)
+    where: dict[str, str] = {}
+    over, over_places = 0, set[str]()
+    for _, (kind, person, place) in sorted(timeline.items()):
+        if kind == "arrived":
+            where[person] = place
+        elif place in limits and sum(1 for p in where.values() if p == place) > limits[place]:
+            over += 1
+            over_places.add(place)
+    counts["walk_endings_over_limit"] = over
+    counts["landings_over_limit"] = len(over_places)
     return counts
 
 
