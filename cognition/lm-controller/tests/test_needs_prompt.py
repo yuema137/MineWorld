@@ -45,8 +45,15 @@ def user_text(raw: dict[str, Any]) -> str:
 
 
 def feel_line(raw: dict[str, Any]) -> str:
-    words = component(raw, raw["observer"], "needs")["words"]
-    return "How I feel: " + "; ".join(f"{need}: {word}" for need, word in words.items())
+    """The line from the file: the `felt` list's English words where the recording has one (PS-1), else the
+    `words` map (a recording made before PS-1)."""
+    record = component(raw, raw["observer"], "needs")
+    felt = record.get("felt")
+    if isinstance(felt, list) and felt:
+        pairs = [f"{entry['texts']['en']['state']}: {entry['texts']['en']['word']}" for entry in felt]
+    else:
+        pairs = [f"{need}: {word}" for need, word in record["words"].items()]
+    return "How I feel: " + "; ".join(pairs)
 
 
 def test_a_sleeper_at_night_feels_and_says_when_she_fell_asleep_and_when_the_alarm_rings() -> None:

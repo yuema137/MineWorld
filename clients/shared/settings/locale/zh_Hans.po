@@ -1067,37 +1067,8 @@ msgstr "30"
 msgid "suggest.sleep.night"
 msgstr "480"
 
-# The words the packs disclose for needs and lateness (F-Ne-2): a key built from a word, `word.<word>`.
-# A need's name is a word too (`word.hunger` names the need in a row). The list holds every word that
-# systems/needs/src/level.rs (HungerWord, TirednessWord) and systems/employment/src/component.rs (Level)
-# can disclose, and the two need names.
-msgid "word.hunger"
-msgstr "饥饿"
-
-msgid "word.tiredness"
-msgstr "疲倦"
-
-msgid "word.ok"
-msgstr "还好"
-
-msgid "word.peckish"
-msgstr "有点饿"
-
-msgid "word.hungry"
-msgstr "饿了"
-
-msgid "word.famished"
-msgstr "饿极了"
-
-msgid "word.sleepy"
-msgstr "困了"
-
-msgid "word.tired"
-msgstr "累了"
-
-msgid "word.exhausted"
-msgstr "筋疲力尽"
-
+# The words employment discloses for a lateness level (F-Ne-2): a key built from a word, `word.<word>`.
+# A need's name and words are the server's, rendered per locale in needs' `felt` list (PS-1 D-PS1-3).
 msgid "word.notice"
 msgstr "提醒"
 

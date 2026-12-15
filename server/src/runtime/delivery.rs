@@ -136,8 +136,21 @@ impl WorldRuntime {
         }
     }
 
+    /// Tells each hosted seat's controller of `fact` when its Person perceives it, judged right after it was
+    /// recorded, exactly as a subscriber's stream is judged (`ARC-392`: reply consults).
+    fn hear(&mut self, fact: &EventEnvelope) {
+        let world = self.world.world().read();
+        let audience = &self.audience;
+        self.table.hear(
+            fact,
+            |seat| world.resolve_key(seat).ok(),
+            |observer| audience.admits(fact, observer),
+        );
+    }
+
     fn learn_one(&mut self, fact: &EventEnvelope) {
         self.audience.record(fact);
+        self.hear(fact);
         self.head = Some(fact.id());
         let mut rendered: Option<WireFact> = None;
         let mut lagged = Vec::new();

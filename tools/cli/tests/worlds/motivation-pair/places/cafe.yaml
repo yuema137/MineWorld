@@ -1,0 +1,7 @@
+tags: [cafe, public]
+note: A café with room to talk.
+
+passages:
+  - to: park
+    here: { x: 1000, y: 0 }
+    there: { x: 0, y: 1000 }

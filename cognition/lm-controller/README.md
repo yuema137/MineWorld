@@ -175,6 +175,14 @@ MINEWORLD_INVITE=<the server's invite> python -m mineworld_cognition --config co
   15). The model may answer `go` with a listed place; the seat then walks there one step a wall second. Nothing
   walks it otherwise, so a model that never says `go` is late, and the complaint reaches its next prompt
   ([`pr-le-leave-early.md`](../../.structured-coding/plans/mvp0/pr-le-leave-early.md) §0.4).
+- A seat's day: its prompt names its home (`my home`, or `The Flats (my home)` once it knows the name), the part
+  of its routine in force now and whether it is there, and when a `sleep-until` ends. Nothing reminds it to eat or
+  sleep: it thinks when it is spoken to or someone comes in, when a word of how it feels changes (or it wakes), when a
+  walk it chose ends, and when a part of its own agenda begins; plus, for now, an interim rhythm
+  (`think_every_minutes`, default 60, `0` off). Never while asleep, and it is not consulted about arrivals while
+  asleep. `[controller] daily_life = false` turns the walk, agenda and rhythm consults off. The rules, defaults
+  and their sources:
+  [`pr-lm-daily-life.md`](../../.structured-coding/plans/research-use/pr-lm-daily-life.md).
 - A seat whose memory policy is assisted (`lm-summarise`) asks the `summarize` tier; with `summarize = "none"`
   its fallback, `consolidate`, decides alone (`D-P6b-36`).
 - Each retention pass is one `pass` line in the seat's decision log.

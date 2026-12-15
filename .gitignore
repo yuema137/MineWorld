@@ -34,6 +34,9 @@ node_modules/
 # refuse by configuration drift on needs (pr-fe-a-food-energy-engine.md §3.7; tools/cli/tests/fixtures/
 # pre-fe-save/SOURCE.md). Tests copy it to scratch before opening it.
 !tools/cli/tests/fixtures/pre-fe-save/world.sqlite
+# 3D-UP T-1's saves: the seat `visitor` standing in The Flats (tools/cli/tests/fixtures/visitor-in-flats/
+# SOURCE.md). Tests copy them to scratch before opening them.
+!tools/cli/tests/fixtures/visitor-in-flats/*/world.sqlite
 /saves/
 /artifacts/
 

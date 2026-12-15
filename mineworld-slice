@@ -71,6 +71,9 @@
 #                                              sit-point depictions holds every body within 20 mm
 #                                              of the drawn seat (S33-f AC-f-2). A bare --seat is
 #                                              refused: --seat NAME is the seat to join as (SJ)
+#   ./mineworld-slice --world=market-town --shell-door   headless: in through every closed drawn door a
+#                                              place is bound behind as a shell, and out again; the
+#                                              door a passage, the shell where the plan puts it (3D-UP)
 #   ./mineworld-slice --world --geometry       headless: the scene's walls against the server's
 #                                              disclosed ones, both directions, 150 mm (S15 12e)
 #   ./mineworld-slice --world --props          headless: every drawn prop of the café, the street and
@@ -263,6 +266,8 @@ while [ $# -gt 0 ]; do
     # the hosted server's walks and answers run on (a client faster than real time would cut its waits on them short)
     --fixed-fps=*)                         fixed_fps="${a#--fixed-fps=}"; continue ;;
     --geometry)                            args+=("--slice-geometry"); scripted=1; headless=1; continue ;;
+    # 3D-UP T-2/T-3: into every place behind a closed drawn door, drawn as a shell, and out again
+    --shell-door)                          args+=("--slice-shell-door"); scripted=1; headless=1; continue ;;
     # S34-f session 14: headless. The seat contact and the no-clipping gate skin the bodies' vertices on the CPU and
     # read every pose in the skeleton's update, after every modifier (Godot 4.7 `Skeleton3D.skeleton_updated`), so
     # nothing needs a drawn frame; a window the OS stopped drawing left item 4 unmeasured. Stills

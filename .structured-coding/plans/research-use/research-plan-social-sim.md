@@ -159,6 +159,10 @@ only by pre-registered evidence: hypotheses written before the runs, with seeds 
    - The session counts only if `mineworld replay` of its save succeeds with no model, from the cassette, byte for
      byte.
    - Without #751 on `main`, no level-4 claim is made.
+   - **Fallback attribution (MC-0, #855).** Acts a fallback took on an LM seat are attributed from the host journal
+     `<save>/drivers.jsonl` (`drivers.py`, the `controller` column), which only lockstep runs write. A study that
+     runs hosted LM seats (`mineworld serve` with `SeatRunner`) must first have MC-0's hosted follow-up, or must
+     report "fallback attribution: decision log only" beside every finding.
 3. **Rule/motivated baseline in the identical setting.**
    - The same world copy, the same seeds, and the same duration.
    - The LM seats are replaced by `rule` (30 seeds) and by `motivated` after #689 (30 seeds).

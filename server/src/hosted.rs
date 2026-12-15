@@ -21,9 +21,10 @@
 //!
 //! The server names no controller crate: this trait is all it knows of one.
 
+use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
-use mineworld_contracts::{ActionRequest, WorldTime};
+use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope, WorldTime};
 
 use crate::host::Submitted;
 use crate::protocol::{RefusalCode, WireObservation};
@@ -47,6 +48,19 @@ pub trait HostedController: 'static {
     /// the server has moved this controller's pending consult to; from it on, [`next_consult`](Self::next_consult)
     /// answers at `scale`. Required: a controller that ignored a rescale would keep its old cadence silently.
     fn rescaled(&mut self, pending: WorldTime, scale: NonZeroU32);
+
+    /// A fact the seat's Person, `observer`, perceives, told as it is recorded: judged by the same event
+    /// perception the `perceived` stream uses (`ARC-43`). `Some(at)` asks for an extra consult at `at`, a
+    /// world instant after the fact's: a *reply consult* (`ARC-392`). Whether a fact calls for one is the
+    /// controller's to say, so the server learns no conversation vocabulary. Default: never.
+    fn heard(&mut self, _observer: EntityId, _fact: &EventEnvelope) -> Option<WorldTime> {
+        None
+    }
+
+    /// The consult the server is about to ask for is a reply consult it holds for this controller (`heard`). The
+    /// slot is the one owner of owed replies (`ARC-392`), so a controller learns of one only here, just before its
+    /// `decide`. Default: nothing to do.
+    fn replying(&mut self) {}
 }
 
 /// What a controller is bound with: the instant it is bound at, and the time scale in force then. A
@@ -77,7 +91,11 @@ pub type HostedFactory = Box<dyn Fn(HostedBinding) -> Box<dyn HostedController>>
 /// A seat's bound controller and the instant it is next due.
 pub(crate) struct HostedSlot {
     controller: Box<dyn HostedController>,
+    /// The controller's own next consult, from [`HostedController::next_consult`].
     next: WorldTime,
+    /// The reply consults the controller asked for when told facts ([`HostedController::heard`]), not yet held
+    /// (`ARC-392`).
+    replies: BTreeSet<WorldTime>,
 }
 
 impl HostedSlot {
@@ -85,30 +103,59 @@ impl HostedSlot {
     pub(crate) fn bind(factory: &HostedFactory, at: WorldTime, scale: NonZeroU32) -> Self {
         let controller = factory(HostedBinding { at, scale });
         let next = controller.next_consult(at);
-        Self { controller, next }
+        Self {
+            controller,
+            next,
+            replies: BTreeSet::new(),
+        }
     }
 
-    /// When this controller is next due.
-    pub(crate) const fn next(&self) -> WorldTime {
-        self.next
+    /// When this controller is next due: its own next consult, or an earlier reply consult.
+    pub(crate) fn next(&self) -> WorldTime {
+        self.replies
+            .first()
+            .map_or(self.next, |reply| (*reply).min(self.next))
     }
 
-    /// Asks the controller, and moves its next consult past `now`. The chain starts from the instant
-    /// this consult was **due**, never from the tick's reading (`ARC-69` item 3): in-server instants
-    /// do not follow tick jitter. A consult that was missed — the clock moved faster than the ticks —
-    /// is skipped, never queued.
+    /// Asks the controller. A reply consult is spent; the controller's own chain moves past `now` only when
+    /// this consult was that chain's. The chain starts from the instant this consult was **due**, never from
+    /// the tick's reading (`ARC-69` item 3): in-server instants do not follow tick jitter. A consult that was
+    /// missed — the clock moved faster than the ticks — is skipped, never queued.
     pub(crate) fn decide(
         &mut self,
         observation: &WireObservation,
         now: WorldTime,
     ) -> Option<ActionRequest> {
-        let request = self.controller.decide(observation);
-        let mut next = self.strictly_after(self.next);
-        while next <= now {
-            next = self.strictly_after(next);
+        let due = self.next();
+        if self.replies.first().is_some_and(|reply| *reply <= due) {
+            self.controller.replying();
         }
-        self.next = next;
+        let request = self.controller.decide(observation);
+        self.pass(now);
         request
+    }
+
+    /// Spends the consult that is due, as [`decide`](Self::decide) does after asking.
+    pub(crate) fn pass(&mut self, now: WorldTime) {
+        let due = self.next();
+        self.replies.retain(|reply| *reply > due);
+        if self.next <= due {
+            let mut next = self.strictly_after(self.next);
+            while next <= now {
+                next = self.strictly_after(next);
+            }
+            self.next = next;
+        }
+    }
+
+    /// Tells the controller of a fact its Person perceives. A reply consult it asks for is held unless the
+    /// controller's own next consult is at that very instant, which is then the reply consult too. One held behind an earlier consult of the chain stays held past it.
+    pub(crate) fn heard(&mut self, observer: EntityId, fact: &EventEnvelope) {
+        if let Some(at) = self.controller.heard(observer, fact)
+            && at != self.next
+        {
+            self.replies.insert(at);
+        }
     }
 
     /// The controller's [`next_consult`](HostedController::next_consult) after `after`. A controller that
@@ -174,6 +221,7 @@ mod tests {
         HostedSlot {
             controller: Box::new(Every { period }),
             next: WorldTime::from_seconds(next),
+            replies: BTreeSet::new(),
         }
     }
 
@@ -238,8 +286,162 @@ mod tests {
         let mut stuck = HostedSlot {
             controller: Box::new(Stuck),
             next: WorldTime::from_seconds(100),
+            replies: BTreeSet::new(),
         };
         stuck.decide(&alone(), WorldTime::from_seconds(117));
+    }
+
+    /// A lattice of `period` that asks for a reply consult one second after every fact it is told of.
+    struct Replying {
+        period: i64,
+    }
+
+    impl HostedController for Replying {
+        fn next_consult(&self, after: WorldTime) -> WorldTime {
+            WorldTime::from_seconds((after.seconds() / self.period + 1) * self.period)
+        }
+        fn decide(&mut self, _observation: &WireObservation) -> Option<ActionRequest> {
+            None
+        }
+        fn rescaled(&mut self, _pending: WorldTime, _scale: NonZeroU32) {}
+        fn heard(&mut self, _observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
+            Some(WorldTime::from_seconds(fact.at().seconds() + 1))
+        }
+    }
+
+    fn replying(next: i64) -> HostedSlot {
+        HostedSlot {
+            controller: Box::new(Replying { period: 60 }),
+            next: WorldTime::from_seconds(next),
+            replies: BTreeSet::new(),
+        }
+    }
+
+    fn fact(at: i64) -> EventEnvelope {
+        use mineworld_contracts::{
+            Causation, Event, EventId, EventRecord, EventSchemaVersion, EventTypeId, Provenance,
+            SystemId, Visibility,
+        };
+        #[derive(serde::Serialize, serde::Deserialize)]
+        struct Said;
+        impl Event for Said {
+            const EVENT_TYPE: EventTypeId = EventTypeId::from_static("said");
+            const OWNER: SystemId = SystemId::from_static("talkers");
+            const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+        }
+        EventEnvelope::new(
+            EventId::from_raw(1),
+            WorldTime::from_seconds(at),
+            EventRecord::new::<Said>(b"{}".to_vec()),
+            Causation::WorldGenesis,
+            Visibility::Public,
+            Provenance::new(SystemId::from_static("talkers")),
+        )
+    }
+
+    fn at(seconds: i64) -> WorldTime {
+        WorldTime::from_seconds(seconds)
+    }
+
+    /// ARC-392: a reply consult runs one second after the fact and is spent; the lattice is not moved by it.
+    #[test]
+    fn a_reply_consult_is_held_spent_and_leaves_the_lattice_alone() {
+        let mut slot = replying(960);
+        slot.heard(EntityId::from_raw(3), &fact(930));
+        assert_eq!(
+            slot.next(),
+            at(931),
+            "the reply consult, before the lattice"
+        );
+        slot.decide(&alone(), at(931));
+        assert_eq!(
+            slot.next(),
+            at(960),
+            "spent; the lattice instant is still owed"
+        );
+        slot.decide(&alone(), at(960));
+        assert_eq!(slot.next(), at(1_020));
+    }
+
+    /// ARC-392: a reply owed at the lattice's own instant is that consult; one owed after a lattice consult that
+    /// is still due stays held past it; of two, the earlier is held.
+    #[test]
+    fn a_reply_merges_with_the_lattice_at_one_instant_and_waits_behind_an_earlier_one() {
+        let mut merged = replying(960);
+        merged.heard(EntityId::from_raw(3), &fact(959));
+        assert_eq!(merged.next(), at(960));
+        merged.decide(&alone(), at(960));
+        assert_eq!(
+            merged.next(),
+            at(1_020),
+            "one consult at 960, nothing left owed"
+        );
+
+        let mut behind = replying(960);
+        behind.heard(EntityId::from_raw(3), &fact(960));
+        assert_eq!(
+            behind.next(),
+            at(960),
+            "the lattice consult due at the fact's instant first"
+        );
+        behind.decide(&alone(), at(960));
+        assert_eq!(behind.next(), at(961), "then the reply consult");
+
+        let mut two = replying(960);
+        two.heard(EntityId::from_raw(3), &fact(940));
+        two.heard(EntityId::from_raw(3), &fact(930));
+        assert_eq!(two.next(), at(931));
+        two.decide(&alone(), at(931));
+        assert_eq!(two.next(), at(941), "and the later one after it");
+    }
+
+    /// N5: the slot, the one owner of owed replies, tells the controller that a consult is a reply consult just
+    /// before it, and only then: never at a lattice consult, and never for a reply it passed without asking.
+    #[test]
+    fn the_slot_tells_the_controller_of_a_reply_consult_and_only_of_one() {
+        use std::cell::Cell;
+        use std::rc::Rc;
+
+        struct Told {
+            told: Rc<Cell<u32>>,
+        }
+        impl HostedController for Told {
+            fn next_consult(&self, after: WorldTime) -> WorldTime {
+                WorldTime::from_seconds((after.seconds() / 60 + 1) * 60)
+            }
+            fn decide(&mut self, _observation: &WireObservation) -> Option<ActionRequest> {
+                None
+            }
+            fn rescaled(&mut self, _pending: WorldTime, _scale: NonZeroU32) {}
+            fn heard(&mut self, _observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
+                Some(WorldTime::from_seconds(fact.at().seconds() + 1))
+            }
+            fn replying(&mut self) {
+                self.told.set(self.told.get() + 1);
+            }
+        }
+
+        let told = Rc::new(Cell::new(0));
+        let mut slot = HostedSlot {
+            controller: Box::new(Told {
+                told: Rc::clone(&told),
+            }),
+            next: at(960),
+            replies: BTreeSet::new(),
+        };
+        slot.heard(EntityId::from_raw(3), &fact(930));
+        slot.decide(&alone(), at(931));
+        assert_eq!(told.get(), 1, "the reply consult at 931");
+        slot.decide(&alone(), at(960));
+        assert_eq!(told.get(), 1, "the lattice consult at 960 is no reply");
+        slot.heard(EntityId::from_raw(3), &fact(990));
+        slot.pass(at(991));
+        slot.decide(&alone(), at(1_020));
+        assert_eq!(
+            told.get(),
+            1,
+            "a reply passed without asking is never told later"
+        );
     }
 
     fn alone() -> WireObservation {

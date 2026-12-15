@@ -271,6 +271,12 @@
           "title": "Consult Minutes",
           "type": "integer"
         },
+        "daily_life": {
+          "default": true,
+          "description": "Whether the seat is consulted on its own life's turns (pr-lm-daily-life r5): when a walk it chose ends (`reached`), when a part of its own agenda begins (`agenda`), and on the interim rhythm (`think_every_minutes`). `false` pins all three off, as a bounded live check or a counterfactual does; the home and day lines of the prompt stay, since they only state disclosed facts.",
+          "title": "Daily Life",
+          "type": "boolean"
+        },
         "feeling": {
           "default": true,
           "description": "Whether a change of the seat's need words, or waking, asks the model to think (the `feeling` trigger, S35 N-e). `false` pins it off, as a bounded live check does (DM-20261128-4 A3).",
@@ -344,6 +350,14 @@
           "description": "Whether the prompt shows `People here` and `I can talk to` in an order drawn per consult from the seat, the trigger and the world instant (G-13), so that a person's place in a list carries no information; `false` keeps the world's order. The draw is seeded, so a recording replays.",
           "title": "Shuffle People",
           "type": "boolean"
+        },
+        "think_every_minutes": {
+          "default": 60,
+          "description": "INTERIM until the motivation pack, then off by default (operator, 2026-12-13: a fixed rhythm is too rigid; people think when they perceive a change, when a felt state crosses a band, and when their own activity ends or commitment comes). The period of the seat's thinking rhythm in world minutes: 0 is off, else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult restarts it, and each seat's first tick has a seeded phase. The default, 60, and the sweep 30/60/120 are the ruling on the emergence audit (2026-12-13, audit-emergence.md \u00a77.1, Q-EM-1); the period is reported with every run, and its effect is a measured finding.",
+          "maximum": 240,
+          "minimum": 0,
+          "title": "Think Every Minutes",
+          "type": "integer"
         }
       },
       "title": "ControllerConfig",
@@ -367,6 +381,19 @@
           "default": null,
           "description": "Overrides `[controller]` consult_deadline_s for this seat.",
           "title": "Consult Deadline S"
+        },
+        "daily_life": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` daily_life for this seat.",
+          "title": "Daily Life"
         },
         "greet_cooldown_s": {
           "anyOf": [
@@ -498,6 +525,21 @@
           "default": null,
           "description": "Overrides `[controller]` shuffle_people for this seat.",
           "title": "Shuffle People"
+        },
+        "think_every_minutes": {
+          "anyOf": [
+            {
+              "maximum": 240,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` think_every_minutes for this seat.",
+          "title": "Think Every Minutes"
         }
       },
       "title": "ControllerOverrides",

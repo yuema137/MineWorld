@@ -4,7 +4,12 @@
 //! 0  asleep: `wake` when a punctual part's commute is due, else nothing (ARC-286; no draw)
 //! 1  invitation: an open one I may accept  → accept or decline, by a scored yes/no (draw 2)
 //! 2  reply: an in-window line I may answer → reply or not, by a scored yes/no with the floor (draw 1)
-//! 3  score every offered choice; choose by a seeded draw in the top band; a door by its window
+//!
+//! Classes of chance (`ARC-392`): the hard rungs and `score::select`'s choice of *which* are conditions; the
+//! invitation and reply yes/no are reactive, per stimulus; the gate is the one initiative, a rate.
+//! 3  score every offered choice; the initiative gate (draw 6, p = min(1, λ·Δt), λ one per 900 s, ARC-392): open,
+//!    choose among every choice, as before the gate; closed, stay; by a seeded draw in the top band;
+//!    a door by its window
 //! 4  the chosen choice's request, built by `options::request` from the draws it needs
 //! ```
 //!
@@ -18,12 +23,14 @@
 //! and wandering carry `wakeful` (`1 000 − pressure`, #686). Without it no consideration is added and every
 //! score is as before.
 //!
-//! `decide` is a function of `(settings, seed, pace, stride, observation)`: no state is kept between consults (ARC-27),
+//! `decide` is a function of `(settings, seed, elapsed, pace, stride, observation)`: no state is kept between consults (ARC-27),
 //! and every draw is `Draw::salted` with this model's own salt, so it is independent of `rule`'s.
 
-use mineworld_contracts::{ActionRequest, Observation, PersonId, SimDuration};
+use mineworld_contracts::{
+    ActionRequest, EntityId, EventEnvelope, Observation, PersonId, SimDuration,
+};
 use mineworld_conversation::Talk;
-use mineworld_decision::{Consult, DecisionModel, Draw, mix};
+use mineworld_decision::{Consult, DecisionModel, Draw, PerHour, chance_ppm, mix};
 use mineworld_group_activity::{AcceptInvitation, DeclineInvitation, Invitations};
 use mineworld_rule_controller::{act, commute, price, read};
 use serde_json::Value;
@@ -57,10 +64,17 @@ const WANDER_DRAWS: (u64, u64) = (4, 5);
 /// The draw index of the invitation's kind (`rule`'s `KIND_DRAW`, which this model reuses).
 const KIND_DRAW: u64 = 11;
 
+/// The draw index of the initiative gate (`ARC-392`, `pr-research-parity.md` §5.3): unused before it.
+const INITIATIVE_DRAW: u64 = 6;
+
 /// Decides one consult. `None` when the model submits nothing: it chose to stay, or the world offers nothing.
+///
+/// `elapsed` is the world time since the previous consult: the reply window `[t − elapsed, t)` and the initiative
+/// gate's exposure. `pace` is the host's lattice period, the look-ahead of the commute and sleep rungs (`ARC-392`).
 pub fn decide(
     settings: &Settings,
     seed: u64,
+    elapsed: SimDuration,
     pace: SimDuration,
     stride: SimDuration,
     observation: &Observation<Value>,
@@ -86,12 +100,12 @@ pub fn decide(
     if let Some(answer) = invitation(&context, settings, &draw) {
         return answer;
     }
-    if let Some(answer) = reply(&context, settings, &draw, pace) {
+    if let Some(answer) = reply(&context, settings, &draw, elapsed) {
         return answer;
     }
     // A seller prices one ask per slot of its pricing period, with no draw (`ARC-117`). The default block
     // holds every price, so nothing here changes.
-    if let Some(priced) = price::seller_band(observation, pace, &settings.pricing) {
+    if let Some(priced) = price::seller_band(observation, elapsed, &settings.pricing) {
         return Some(priced);
     }
     let scored = score::score_all(&context, settings);
@@ -100,7 +114,9 @@ pub fn decide(
         mix(seed ^ MOTIVATED_SALT ^ DOOR_TAG, context.me.raw()),
         window.cast_unsigned(),
     );
-    let choice = score::select(&scored, settings.top_band, &draw, door_key)?.clone();
+    // Whether this consult takes initiative is the rate's; which initiative, the scores' (§5.3).
+    let initiative = draw.ppm(INITIATIVE_DRAW) < chance_ppm(settings.initiative, elapsed);
+    let choice = score::gated(&scored, initiative, settings.top_band, &draw, door_key)?;
     let greeting = greeting(&draw);
     let kind = KINDS[usize::try_from(draw.below(KINDS.len() as u64, KIND_DRAW)).ok()?];
     let wander = (
@@ -182,16 +198,18 @@ fn reply(
     context: &Context<'_>,
     settings: &Settings,
     draw: &Draw,
-    pace: SimDuration,
+    elapsed: SimDuration,
 ) -> Option<Option<ActionRequest>> {
     let observation = context.observation;
     let history = read::disclosed_history(observation.entity(context.me)?)?;
     let newest = read::newest_per_speaker(&history, context.me);
     let now = context.now;
-    let opened = now.checked_sub(pace.seconds())?;
+    let opened = now.checked_sub(elapsed.seconds())?;
     let (speaker, heard) = newest.iter().find(|(speaker, heard)| {
         let at = heard.at().seconds();
-        opened < at && at <= now && read::may_talk_to(observation, **speaker)
+        // `[now − elapsed, now)`, `rule`'s window (`ARC-27` note 2026-11-27): consecutive consults' windows tile
+        // time, so a line said at a shared instant after my consult there is my next consult's (`ARC-392`).
+        opened <= at && at < now && read::may_talk_to(observation, **speaker)
     })?;
     let person = heard.speaker();
     let threshold = unhurried(
@@ -225,7 +243,8 @@ impl DecisionModel for Motivated {
         decide(
             parameters.settings(),
             consult.seed.raw(),
-            consult.pace,
+            consult.elapsed,
+            consult.period,
             consult.stride,
             consult.observation,
         )
@@ -237,5 +256,20 @@ impl DecisionModel for Motivated {
         consult: &Consult<'_>,
     ) -> Option<ActionRequest> {
         step(consult.observation)
+    }
+
+    /// The initiative gate, the one draw converted to a rate (§5.3).
+    fn busiest_draw(&self, parameters: &MotivatedParameters) -> PerHour {
+        parameters.settings().initiative
+    }
+
+    /// The stimuli of its reactive rungs, the invitation and the reply: `rule`'s.
+    fn addressed(
+        &self,
+        _parameters: &MotivatedParameters,
+        observer: EntityId,
+        fact: &EventEnvelope,
+    ) -> bool {
+        read::addresses(observer, fact)
     }
 }

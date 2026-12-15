@@ -11,7 +11,7 @@ use crate::codec;
 use crate::component::{Asleep, SleepTerms};
 use crate::interactions::{SleepParameters, terms};
 use crate::place::allowed;
-use crate::system::{Asked, alarm_within, living_person, located};
+use crate::system::{Asked, alarm_within, living_person, located, may_wake};
 
 /// The `asleep` record as disclosed: whether, and since when; the alarm only to the sleeper. The
 /// sleep's Process is never disclosed.
@@ -79,8 +79,14 @@ pub(crate) fn offered(
     let sleep = Offer::new::<Sleep>(SpatialRequirement::NONE);
     let until = Offer::new::<SleepUntil>(SpatialRequirement::NONE);
     if world.has_component::<Asleep>(observer) {
+        // The same verdict dispatch gives (I-PS1-7): refused `Unavailable` while overcome by sleep.
+        let wake = Offer::complete(&Wake {}, SpatialRequirement::NONE).expect("wake encodes");
+        let wake = match may_wake(world, observer, target) {
+            Ok(_) => wake,
+            Err(refusal) => wake.refused(refusal),
+        };
         return vec![
-            Offer::complete(&Wake {}, SpatialRequirement::NONE).expect("wake encodes"),
+            wake,
             sleep.refused(Rejection::Busy),
             until.refused(Rejection::Busy),
         ];

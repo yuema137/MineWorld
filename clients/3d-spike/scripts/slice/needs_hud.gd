@@ -80,23 +80,29 @@ static func entries(obs: MineWorldObservation, place_of: Callable) -> Array:
 	var records: Variant = obs.entity(me).get("components", [])
 	if typeof(records) != TYPE_ARRAY:
 		return out
+	var felt_shown := false
 	for record in records:
 		if typeof(record) != TYPE_DICTIONARY or typeof(record.get("payload")) != TYPE_DICTIONARY:
 			continue
+		# How I feel: every own record's `felt` (any pack's), shown once where the first such record is —
+		# or the needs record of a recording made before PS-1 (red-team C1 on #848).
+		var feels: bool = typeof(record["payload"].get("felt")) == TYPE_ARRAY \
+				or String(record.get("component_type", "")) == "needs"
+		if feels and not felt_shown:
+			felt_shown = true
+			for need in MineWorldNeeds.feeling_rows(obs):
+				# The server's words for the reader's language (PS-1 D-PS1-3): never translated here.
+				var words := MineWorldNeeds.row_text(need, MineWorldText.language())
+				if need.has("reserve"):
+					# The owner's reserve (`ARC-370`): its kcal and its bar, shown as disclosed.
+					var reserve: Dictionary = need["reserve"]
+					words.merge({"available": reserve["available_kcal"], "capacity": reserve["capacity_kcal"],
+						"use": reserve["use_kcal_per_world_day"]})
+					out.append({"text": MineWorldText.text("ui.row.reserve", words), "level": reserve["bar"],
+						"maximum": reserve["maximum"]})
+				else:
+					out.append({"text": MineWorldText.text("ui.row.need", words), "level": need["level"]})
 		match String(record.get("component_type", "")):
-			"needs":
-				for need in MineWorldNeeds.own_needs(obs):
-					var words := {"need": MineWorldText.code("word", need["need"]),
-						"word": MineWorldText.code("word", need["word"])}
-					if need.has("reserve"):
-						# The owner's reserve (`ARC-370`): its kcal and its bar, shown as disclosed.
-						var reserve: Dictionary = need["reserve"]
-						words.merge({"available": reserve["available_kcal"], "capacity": reserve["capacity_kcal"],
-							"use": reserve["use_kcal_per_world_day"]})
-						out.append({"text": MineWorldText.text("ui.row.reserve", words), "level": reserve["bar"],
-							"maximum": reserve["maximum"]})
-					else:
-						out.append({"text": MineWorldText.text("ui.row.need", words), "level": need["level"]})
 			"asleep":
 				var asleep := MineWorldNeeds.asleep_of(obs, me)
 				if asleep.is_empty():

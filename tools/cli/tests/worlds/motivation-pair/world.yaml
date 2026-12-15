@@ -1,0 +1,40 @@
+# Motivation Pair — a test-only World Pack (`pr-mt1-traits-social.md` §1.2, AC-MT1-1): not a reference world.
+#
+# `motivation` with its default catalog (no trait binding: the binding and the traits are pinned in-process by
+# `systems/motivation/tests`). Ivy and Ed are seats (the rule controller) in one café all day; Bo stands in the
+# park. Nothing in any crate names this world; `tools/cli/tests/motivation.rs` reads it by path.
+
+world:
+  id: motivation-pair
+  name: Motivation Pair
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  - conversation
+  - motivation
+
+configure:
+  - motivation
+
+places:
+  - cafe
+  - park
+
+population:
+  - ivy
+  - ed
+  - bo
+
+seats:
+  - ivy
+  - ed
+
+begins: "07:00"

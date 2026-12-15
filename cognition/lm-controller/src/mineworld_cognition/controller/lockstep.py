@@ -11,7 +11,8 @@ frames, so every memory pass is a function of the facts (§4.4 rule 4).
 ```text
 step     absorb the perceived facts → the scheduled act due now, if any (`controller.scheduled`) → detect →
          offer the observation's triggers → the walk's next stride → one
-         consult on the waiting trigger → done{handback: the consult fell back or was refused a world-day budget}
+         consult on the waiting trigger → done{handback: null, or {cause, consult} when the consult fell back or
+         was refused a world-day budget: its fallback class and its decision record's number (MC-0)}
 submit   the frame round trip: `submit`, then the run's `answer` (dispatched at the step's instant)
 ```
 
@@ -19,7 +20,7 @@ Wall time never changes a decision: no consult deadline (`NEVER`); the wall ceil
 again below the consult (`gateway.Lockstep`); a model that stays unavailable stops the run (`fatal`), never a
 fallback. No breaker is kept: its cooldown is wall time. A `go` walks one `walk-step` per step, the walk pacer's rule
 at the run's cadence. What the seat holds between steps beyond its home — the waiting trigger, the greetings, how it
-last felt, its last `upcoming` ask, whether it walks — is written to `<store>/<seat>.lockstep.json` before each consult and after
+last felt, its last `upcoming` ask, its daily-life triggers' state (`controller.daily`), whether it walks — is written to `<store>/<seat>.lockstep.json` before each consult and after
 every step, so a resumed run continues exactly where the stopped one was (A-8); a home whose file does not match its
 cursor is refused by name, never resumed into a different history.
 """
@@ -40,13 +41,14 @@ from mineworld_sdk.wire.contract import (
     PerceivedEvent,
 )
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EventId, EventIdField, WorldInstanceId
-from mineworld_sdk.wire.lockstep import ActionAnswer, Answer, Step
+from mineworld_sdk.wire.lockstep import ActionAnswer, Answer, FallbackCause, Handback, Step
 
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
 from mineworld_cognition.config import CognitionConfig, ControllerConfig, controller_for
-from mineworld_cognition.controller import fill
+from mineworld_cognition.controller import daily, fill
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.consult import (
+    Cause,
     ConsultDeps,
     ConsultLimits,
     ConsultRecord,
@@ -55,6 +57,7 @@ from mineworld_cognition.controller.consult import (
     consult,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
+from mineworld_cognition.controller.daily import DailyState
 from mineworld_cognition.controller.deadline import NEVER, Expired
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
@@ -74,7 +77,7 @@ from mineworld_cognition.controller.scheduled import (
     submitted_from_logs,
 )
 from mineworld_cognition.controller.seat import layer_policies
-from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation
+from mineworld_cognition.controller.situation import WALKING_COMPONENT, Situation, observer_asleep
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
@@ -103,6 +106,20 @@ from mineworld_cognition.summary_boundary import SummaryBoundaryGateway
 
 HANDBACK_OUTCOMES = frozenset({"fell_back", "budget", "disconnected"})
 """The consult outcomes after which the run consults the seat's fallback at the same instant (§4.3)."""
+FALLBACK_CLASS: dict[Cause, FallbackCause] = {
+    "budget": "budget",
+    "content": "content",
+    "semantic": "content",
+    "cap": "content",
+    "disconnected": "disconnected",
+    "transport": "disconnected",
+    "frame": "disconnected",
+    "deadline": "stale",
+    "stale-streak": "stale",
+}
+"""The class a handback's cause is journaled under by the run (`mt-conversation.md` §8.2; MC-0 §2): the model was
+asked and no usable act came of it (`content`), a cost control refused the call (`budget`), a link failed
+(`disconnected`), the trigger aged out (`stale`). The precise cause stays in the decision record."""
 SPOKE = "spoke"
 WALK_TO = ActionTypeId("walk-to")
 WALK_STEP = ActionTypeId("walk-step")
@@ -127,6 +144,9 @@ class SeatState(CognitionModel):
     asked: tuple[int, int] | None
     last_line: dict[str, EventIdField]
     checkpoint_at: int | None = None
+    daily: DailyState | None = None
+    """The daily-life triggers' state (pr-lm-daily-life D-LDL-7); `None` in a file written before them, and the
+    first observation then sets the baseline."""
     served_through: int | None = None
     """The instant of the last step served whole."""
     """The instant of a step stopped before its consult (the checkpoint), which a resumed run must step again."""
@@ -183,6 +203,8 @@ class LockstepSeat:
         self._last_line: dict[EntityId, EventId] = {}
         self._felt: Felt | None = None
         self._asked: Asked | None = None
+        self._daily: DailyState | None = None
+        self._asleep_dropped = 0
         self._walking = False
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
@@ -231,11 +253,11 @@ class LockstepSeat:
 
     # ── One step ─────────────────────────────────────────────────────────────────────────────────
 
-    async def step(self, frame: Step, submit: Submit) -> bool:
-        """Serves one instant; returns whether the run should consult the seat's fallback now."""
+    async def step(self, frame: Step, submit: Submit) -> Handback | None:
+        """Serves one instant; returns the handback when the run should consult the seat's fallback now."""
         store = self._store_or_raise()
         if self._already_served(frame, store):
-            return False
+            return None
         observation = frame.observation
         held = store.cursor()
         fresh = tuple(
@@ -269,13 +291,28 @@ class LockstepSeat:
             self._controller.greet_cooldown_s,
         )
         found = detect(*arguments, due_events=due) if due else detect(*arguments)
+        asleep = observer_asleep(observation)
         for trigger in found:
-            if trigger.kind == "arrived":
+            if trigger.kind == "arrived" and asleep:
+                self._asleep_dropped += 1  # D-LDL-6: an interim measure until G-29
+            elif trigger.kind == "arrived":
                 self._greetings.arrived(trigger, heard_at[trigger.event])
             elif self._guard.admits(trigger, store, observation):
                 self._pending.offer(trigger, heard_at[trigger.event], 0.0)
         self._offer_upcoming(store, observation)
         self._offer_feeling(store, observation)
+        self._daily = daily.offer(
+            self._daily,
+            self._situation(store, observation),
+            observation,
+            self._controller,
+            self._pending,
+            seat=self._key,
+            event=store.cursor() or EventId("0"),
+            received_at=0.0,
+        )
+        if asleep:
+            self._asleep_dropped += self._greetings.drop_waiting()
         self._greetings.offer(observation, self._pending, 0.0)
 
         if self._stride_taken:
@@ -285,12 +322,13 @@ class LockstepSeat:
         # A checkpoint before the consult, while its trigger still waits: a model that stays unavailable stops the
         # run here (`fatal`), and the resumed run, which steps this instant again, consults the same trigger.
         self._save_state(store.cursor(), at=frame.at, checkpoint_at=frame.at)
-        handback = False
+        handback: Handback | None = None
         waiting = self._pending.take_waiting()
         if waiting is not None:
             record = await self._consult(observation, waiting.trigger, waiting.heard_at, answered)
-            handback = record.outcome in HANDBACK_OUTCOMES
-            self._handbacks += handback
+            if record.outcome in HANDBACK_OUTCOMES:
+                handback = Handback(cause=fallback_class(record), consult=self._consult_count)
+            self._handbacks += handback is not None
         self._save_state(store.cursor(), at=frame.at)
         return handback
 
@@ -434,6 +472,7 @@ class LockstepSeat:
                 said.extend(answer.result.accepted.events)
             if walk and _accepted(answer):
                 self._walking = True
+                self._daily = daily.armed(self._daily, request)
             return answer
 
         world_at = prepared.world_at
@@ -470,6 +509,7 @@ class LockstepSeat:
                 ),
             ),
         )
+        self._daily = daily.consulted(self._daily, observation.at)
         self._account(prepared.decision, record, tuple(answers), tuple(said))
         return record
 
@@ -504,7 +544,9 @@ class LockstepSeat:
 
     def _counters(self) -> Counters:
         return counters_from(self._records).model_copy(
-            update={"handbacks": self._handbacks} | self._pending.counts() | self._guard.counts()
+            update={"handbacks": self._handbacks, "asleep_dropped": self._asleep_dropped}
+            | self._pending.counts()
+            | self._guard.counts()
         )
 
     def _store_or_raise(self) -> SeatView:
@@ -551,6 +593,7 @@ class LockstepSeat:
             greetings=self._greetings.snapshot(),
             felt=None if self._felt is None else (self._felt.pairs, self._felt.asleep),
             asked=None if self._asked is None else (self._asked.from_at, self._asked.at),
+            daily=self._daily,
             last_line={str(speaker): line for speaker, line in self._last_line.items()},
             checkpoint_at=checkpoint_at,
             served_through=None if checkpoint_at is not None else at,
@@ -584,8 +627,19 @@ class LockstepSeat:
             None if state.asked is None else Asked(from_at=state.asked[0], at=state.asked[1])
         )
         self._last_line = {EntityId(speaker): line for speaker, line in state.last_line.items()}
+        self._daily = state.daily
         self._resume_at = state.checkpoint_at
         self._served_through = state.served_through
+
+
+def fallback_class(record: ConsultRecord) -> FallbackCause:
+    """The class of a handed-back consult's cause (`FALLBACK_CLASS`). A record without a cause takes its outcome's
+    class; any other handback without one is a defect of the consult engine and stops the process, never a guess."""
+    if record.cause is not None:
+        return FALLBACK_CLASS[record.cause]
+    if record.outcome == "budget" or record.outcome == "disconnected":
+        return record.outcome
+    raise ValueError(f"a handed-back consult with outcome {record.outcome!r} names no cause")
 
 
 def _accepted(answer: Answered | RefusedRequest) -> bool:
