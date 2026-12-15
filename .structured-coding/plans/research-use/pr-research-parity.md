@@ -1222,6 +1222,63 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
   instant.
 - **D-b-11 rule's tests that assert a per-consult share at `PACE = 600`** (the street-crossing share) now consult
   with `since(900)`, the cadence the band was set at. No assertion is loosened.
+- **D-b-16 two lockstep tests rested on a resident's chance initiative landing at a fixed point (post-merge red on
+  main, found at `f68fe44c6`, fixed in `fix/lockstep-regressions`).** Bisected with a worktree at each merge:
+  `4496950d7` (before #852) passes both, `8131701a0` (#852) fails both; #850 changes no Rust and does not affect
+  either cause. The joint initiative roll (ruling A) and reply consults move which residents meet and talk on seed 7,
+  as designed; neither test was wrong about the code, both were wrong about the world.
+  - `lockstep_run.rs` `a_broken_child_stops_the_run_by_name_and_the_save_resumes` (`five`): the stub submitted only
+    at every 200th step, and with Alice standing still (`quiet` and `five` submit nothing until then) a `talk` offer
+    is up on steps 96–302 before #852 and on 1–2, 273–332, 334–392, 456–483, 849–872, 1053–1083, 1116–1142 and
+    1266–1382 after: no multiple of 200. `five` now submits on the first step that offers `talk`; the run still
+    refuses the fifth by name, and the save still resumes.
+  - `test_lockstep_run.py` (iv) A-5: the scripted model `replies` speaks only when spoken to. Before #852 Bob
+    addressed Alice once on day 2 (consult 11, `spoken_to`); after, no line in the two days names Alice (listener
+    10) among 76 she perceived. The record run now uses `lockstep_cognition.py --greet` (`greets`: `replies`, plus a
+    hello to the first person I can talk to on an `arrived`), so a consult of hers chooses a `talk` whatever the
+    residents do. Her greeting is now the first line between strangers, so her accepted talk also returns
+    `became-acquainted`, caused by her `spoke` fact rather than by an action. The old check ran "caused by an action"
+    over every returned fact, which held only because Bob's line had made them acquainted first. It now checks that
+    every `spoke` fact is caused by an action, as (iv) states, and that every other returned fact is caused by an
+    action or by one of the returned facts.
+- **D-b-17 the rest of main's reds after #852 (same branch).** The whole `mineworld-cli` package was run on
+  `5656b97ee`: ten tests red. A worktree at `4496950d7`, `8131701a0` (#852) and `ed429d7a5` (#848) placed each one.
+  - *Hosted towns are calm, as ARC-392 says ("hosted towns at a 60 s lattice become as calm as research runs per
+    world hour").* `ac3_reconnect` waited 7 wall seconds at 12x (84 world s) for the town to act: now `--time-scale
+    24` and a 20 s hold (408 world s). `facts::observation_events_are_exact_or_accounted_on_a_hosted_town` perceived
+    nothing in 13 wall seconds at 12x: now `--solo --time-scale 900 --cadence 1` (a 900 s period, `run`'s pace).
+  - *A consult period over the busiest draw is refused at start (INV-RP-6, D-b-9).* `--town` at 3 600x with
+    `--cadence 5` is an 18 000 s period. `advance` now starts at 12x and fast-forwards with `/admin/clock` to 3 600x,
+    which D-b-9 allows as a live rescale. `place_names` runs at `--time-scale 900 --cadence 1`, its three moments 6
+    world hours apart instead of 12. `clients/agent`'s `--cadence 600` at 12x (7 200 s) is now `CALM`, `--cadence
+    75` (900 s).
+  - *Replies one second after an invitation (D-RP-9).* `interaction_runs` IB-3 (b) asserted that a 60 s
+    invitation lifetime lowers the count accepted. Since every invitation is answered at its reply consult one
+    world second later, inside any lifetime the section may state (1 s or more, open until inclusive), it no
+    longer does (seed 7: 1 092 unconfigured, 1 101 at 60 s). This is a real behaviour change by design, not a defect:
+    `invitation_lifetime` no longer changes what rule people do in `run`. The count comparison is removed with
+    that reason; "no acceptance is refused" stays. M-IB3 (the controller judging by 1 800 s) moved to
+    rule-controller: `a_configured_lifetime_closes_an_invitation_at_its_own_until` gives a world's 60 s invitation
+    and checks both sides of its own `until`.
+  - *Recorded output moved.* The guide's console blocks and the numbers its prose quotes, re-measured on the head
+    (04, 07, 09, 10, 13, compare/a-forbidden-action, compare/relationship-decay, compare/weather, each with its
+    mirror), plus the fixture page. Write mode (§11.2) wrote wrong lines under `...` anchors, so the blocks were
+    edited by hand. The downgrades the pages show moved: chapter 10 now shows `close` → `friend` (no
+    `friendly` → `acquaintance` remains), and compare/relationship-decay shows `friend` → `friendly`.
+  - *`posture_life::a_world_without_posture_decides_as_before`* is #848's, not #852's: PS-1 bumped
+    `needs-interactions-configured` to schema 4, so Market Town's fingerprint line moved. Re-written by the writer
+    (fixtures SOURCE.md).
+  - *`walking_pace`* (hosted walker never starts its walk at 1x within 180 s: the agenda band is a rate now) is
+    rewritten by RP-a (#845), which replaces the hosted stride. It is left red here: fixed by #845.
+  - *`price_reporter::clerk_publishes_and_keepers_follow` is a real product regression, not fixed here.* Carol
+    publishes at the first consult after each slot (08, 12, 16, 20 h), so on her lattice at `:00:02`, exactly 24 h
+    apart. On day 9 a line addressed to her at 20:00:00 gave her a reply consult at 20:00:01, which saw the 20:00 slot
+    and published one second early. That is 86 399 s after the previous day's 20:00:02 notice. The notices board's
+    limit is "4 in any 24 hours", a rolling window (`board.rs` `issued_within`), so the publish is refused
+    `over-daily-limit`. The clerk cannot see the limit: `publish-notice` is offered incomplete and available
+    whatever the count. Fixing it changes either the notices offer (price the limit as unavailable, or disclose
+    the publisher's own issue times) or the price-reporter policy (S31-d §5.2). Both are frozen designs, so the
+    question goes to the operator.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
 - [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**

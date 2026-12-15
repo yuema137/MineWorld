@@ -573,7 +573,7 @@ fn a_broken_child_stops_the_run_by_name_and_the_save_resumes() {
         ),
         (
             "five",
-            &["--mode", "five", "--every", "200"],
+            &["--mode", "five"],
             "seat alice submitted more than 4 requests in one step",
         ),
         (

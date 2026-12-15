@@ -7,7 +7,9 @@ the pack, the seed and this script, whatever the wall time:
     --mode quiet        every step is done at once, nothing submitted
     --mode talk         every --every-th step, `talk` to the first person the observation offers it to (if any)
     --mode twice        as talk, and a second `talk` in the same step (two submits at one instant)
-    --mode five         five submits in one step (the run refuses the fifth)
+    --mode five         five submits in the first step that offers `talk` (the run refuses the fifth); --every is
+                        not read: a fixed step would hit an offer only while the residents' behaviour happens to
+                        bring someone into reach then (RP-b1 moved it, ARC-392)
     --mode impostor     as talk, but the request names the other person as its actor
     --mode talk-then-fatal  as talk, then `fatal` in the step that submitted
     --mode die-at N     exits 3 on reading the N-th step, answering nothing
@@ -111,7 +113,9 @@ def main() -> int:
             )
             return 1
         submits = 0
-        if steps % arguments.every == 0 and mode in (
+        # `five` looks at every step: the run stops at its first submitting step, so any step that offers `talk`
+        # serves, and which steps do is the world's (residents' initiatives), not a property of this script.
+        if (mode == "five" or steps % arguments.every == 0) and mode in (
             "talk",
             "twice",
             "five",

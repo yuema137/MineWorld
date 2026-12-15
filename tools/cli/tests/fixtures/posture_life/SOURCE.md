@@ -91,3 +91,9 @@ writer. Nothing posture-related changed, so the posture-withheld independence ch
 rates on one joint roll (operator ruling A), and replies come at reply consults one world second after the line. Every
 resident's day moves in all three worlds. The files were re-written by the test's writer. Nothing posture-related
 changed, so the posture-withheld independence check was not repeated.
+
+**PS-1 #848, 2026-12-14 (fixed on `fix/lockstep-regressions`, red on main after the merge).** `needs-interactions-configured`
+goes from schema 3 to 4, so Market Town's genesis fact 27 and its `history` fingerprint line moved (11 276 facts,
+`e5db3443…` → `5d81ca40…`). Every other line, facts and counts included, is unchanged, and the writer left Lakeside
+and Social Café unchanged. Re-written by the test's writer. Nothing posture-related changed, so the
+posture-withheld independence check was not repeated.

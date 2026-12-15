@@ -33,13 +33,13 @@ Then run it for three days:
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 324
+requests   talk accepted 360
 ...
-activity   days 1-3  ana move 150 talk 99  ben move 156 talk 116  cai move 152 talk 109
+activity   days 1-3  ana move 213 talk 113  ben move 247 talk 121  cai move 202 talk 126
 ...
 ```
 
-**You should see** these numbers: everyone talked, 324 times in all.
+**You should see** these numbers: everyone talked, 360 times in all.
 
 ### Step 1.2 — Tell the world it has configuration
 
@@ -165,9 +165,9 @@ section  conversation:
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 273
+requests   talk accepted 315
 ...
-activity   days 1-3  ana move 161 talk 72  ben move 165 talk 104  cai move 170 talk 97
+activity   days 1-3  ana move 201 talk 90  ben move 245 talk 111  cai move 205 talk 114
 ...
 ```
 
@@ -177,10 +177,10 @@ activity   days 1-3  ana move 161 talk 72  ben move 165 talk 104  cai move 170 t
 
 | | Step 1.1 | Step 1.4 |
 | --- | --- | --- |
-| `talk accepted`, everyone | 324 | 273 |
-| Ana's `talk` | 99 | 72 |
-| Ben's `talk` | 116 | 104 |
-| Cai's `talk` | 109 | 97 |
+| `talk accepted`, everyone | 360 | 315 |
+| Ana's `talk` | 113 | 90 |
+| Ben's `talk` | 121 | 111 |
+| Cai's `talk` | 126 | 114 |
 
 Ana works in the shop all day, so she loses the most talk. Ben and Cai only visit the shop, so they lose
 a little. Nobody tried to talk in the shop and was refused: the world never offers a forbidden action,

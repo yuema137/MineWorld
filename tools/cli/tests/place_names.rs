@@ -1,9 +1,9 @@
 //! AC-PDN-2 (`pr-pdn-place-display-names.md` §5, `DECISIONS.md` `ARC-363`): a place's name reaches exactly
 //! the observers its tags reach, in the shipped worlds that name their places, over a hosted day.
 //!
-//! The real server hosts Market Town and Social Café with every seat driven in-server (`--town`) at 3 600
-//! world seconds per wall second. At three moments across one world day every seat is joined (taking it
-//! over for one observation) and its observation is checked:
+//! The real server hosts Market Town and Social Café with every seat driven in-server (`--town`) at 900
+//! world seconds per wall second, `--cadence 1`. At three moments six world hours apart, across the waking day,
+//! every seat is joined (taking it over for one observation) and its observation is checked:
 //!
 //! - it carries a place's `display-name` iff it lists that place's entity record with tags (route 1);
 //! - the `door-names` record is about the observer's place only, and names exactly the destinations of
@@ -120,8 +120,13 @@ async fn a_place_name_reaches_exactly_the_observers_its_tags_reach_over_a_hosted
             "server",
             &pack,
             "--town",
+            // 900 world seconds per wall second, consulted every wall second: a 900 s consult period, `run`'s own
+            // pace and the longest the rule model allows (ARC-392, INV-RP-6; 3 600x at the default cadence is
+            // refused).
             "--time-scale",
-            "3600",
+            "900",
+            "--cadence",
+            "1",
             "--solo",
             "--hold",
             "0",
@@ -137,8 +142,8 @@ async fn a_place_name_reaches_exactly_the_observers_its_tags_reach_over_a_hosted
         let mut checked = 0;
         for moment in 0..3 {
             if moment > 0 {
-                // 12 wall seconds: 12 world hours apart.
-                tokio::time::sleep(Duration::from_secs(12)).await;
+                // 24 wall seconds: 6 world hours apart.
+                tokio::time::sleep(Duration::from_secs(24)).await;
             }
             for seat in &seats {
                 let mut client = Client::connect(server.address).await;

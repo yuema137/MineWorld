@@ -260,12 +260,24 @@ async fn a_market_town_night_runs_to_morning_within_a_minute() {
             "--invite",
             support::INVITE,
             "--time-scale",
-            "3600",
+            "12",
         ],
         None,
     )
     .await;
-    // Fast-forward the day (a solo world may), then the ordinary 12x for the night.
+    // Fast-forward the day (a solo world may), then the ordinary 12x for the night. The town cannot start at
+    // 3 600x: `--cadence 5` there is an 18 000 s consult period, which `run`'s bound refuses (ARC-392, INV-RP-6);
+    // a live rescale is not refused and saturates each initiative chance at one (RP-b1 D-b-9), which a day passed
+    // over on the way to the night may do.
+    let hurried = admin(
+        server.address,
+        "POST",
+        "/admin/clock",
+        Some(TOKEN),
+        r#"{"time_scale": 3600}"#,
+    )
+    .await;
+    assert_eq!(hurried.status, 200, "{:?}", hurried.body);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while server.status().await["at"].as_i64().expect("at") < ELEVEN_PM {
         assert!(std::time::Instant::now() < deadline, "the day did not pass");

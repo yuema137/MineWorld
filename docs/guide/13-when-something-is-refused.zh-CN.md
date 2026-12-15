@@ -493,10 +493,10 @@ passages:
 ```console
 $ mineworld run fix-me --headless --seed 1 --days 1
 ...
-requests   walk-step accepted 52
-requests   walk-to accepted 35
+requests   walk-step accepted 47
+requests   walk-to accepted 33
 ...
-activity   days 1-1  ana move 52 talk 0
+activity   days 1-1  ana move 47 talk 0
 faults     0
 ...
 ```

@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 from conftest import Start
 from mineworld_sdk.wire.frames import Invite, WorldSummary
-from realserver import INVITE, PATIENCE, Server, Wire, market_town, seated
+from realserver import CALM, INVITE, PATIENCE, Server, Wire, market_town, seated
 from support import run
 
 from mineworld_agent import (
@@ -86,7 +86,7 @@ def test_an_idle_handle_holds_up_nothing(mineworld: Start, tmp_path: Path) -> No
 
 
 def test_a_handle_without_calls_gives_its_seat_back(mineworld: Start) -> None:
-    server = mineworld("market-town", *market_town("--cadence", "600"))
+    server = mineworld("market-town", *market_town(*CALM))
 
     async def play() -> None:
         config = PlayerConfig(server=server.url, idle_release_s=2)

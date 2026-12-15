@@ -33,13 +33,13 @@ Copy-Item -Recurse "$HOME\MineWorld\docs\guide\examples\corner-shop" compare-rul
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 324
+requests   talk accepted 360
 ...
-activity   days 1-3  ana move 150 talk 99  ben move 156 talk 116  cai move 152 talk 109
+activity   days 1-3  ana move 213 talk 113  ben move 247 talk 121  cai move 202 talk 126
 ...
 ```
 
-**你应该看到**这几个数字：每个人都说了话，加起来 324 次。
+**你应该看到**这几个数字：每个人都说了话，加起来 360 次。
 
 ### Step 1.2 — 告诉世界它有配置文件
 
@@ -164,9 +164,9 @@ section  conversation:
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 273
+requests   talk accepted 315
 ...
-activity   days 1-3  ana move 161 talk 72  ben move 165 talk 104  cai move 170 talk 97
+activity   days 1-3  ana move 201 talk 90  ben move 245 talk 111  cai move 205 talk 114
 ...
 ```
 
@@ -176,10 +176,10 @@ activity   days 1-3  ana move 161 talk 72  ben move 165 talk 104  cai move 170 t
 
 | | Step 1.1 | Step 1.4 |
 | --- | --- | --- |
-| 所有人的 `talk accepted` | 324 | 273 |
-| Ana 的 `talk` | 99 | 72 |
-| Ben 的 `talk` | 116 | 104 |
-| Cai 的 `talk` | 109 | 97 |
+| 所有人的 `talk accepted` | 360 | 315 |
+| Ana 的 `talk` | 113 | 90 |
+| Ben 的 `talk` | 121 | 111 |
+| Cai 的 `talk` | 126 | 114 |
 
 Ana 一整天都在小店里干活，所以她少说的话最多。Ben 和 Cai 只是去店里逛逛，所以只少了一点。
 没有谁在店里想说话然后被拒绝：世界根本不会把不许做的动作摆出来，人也就不会去挑它。

@@ -11,8 +11,10 @@
 //! IB-3  (a) gap 3 600: fewer conversations start than unconfigured, every seat still talks in every
 //!           10-day bucket, no fault
 //!       (b) invitation lifetime 60: no acceptance is refused (the controller never answers an expired
-//!           invitation), fewer invitations are accepted, no fault    M-IB3 (the controller judges
-//!                                                                   by 1 800 s again) fails (b)
+//!           invitation), no fault. Since ARC-392 an invitee answers one second after the invitation, so
+//!           no invitation lapses before its answer and the count accepted no longer falls (measured on
+//!           seed 7: 1 092 unconfigured, 1 101 at 60 s); M-IB3 (the controller judges by 1 800 s again)
+//!           is caught by rule-controller's `a_configured_lifetime_closes_an_invitation_at_its_own_until`
 //! IB-8  a save, then its section edited, its referenced class edited, an unreferenced class edited,
 //!       its licence policy edited: the first two are refused at resume and at replay as drift, by
 //!       name; the last two are not drift                             M-IB8 (the resolved fact
@@ -273,9 +275,8 @@ fn a_longer_gap_and_a_shorter_lifetime_change_the_world_as_configured() {
         count(&lifetime_facts, "invitation-accepted"),
         lines(&lifetime_printed, "requests   accept-invitation"),
     );
-    assert!(
-        count(&lifetime_facts, "invitation-accepted") < count(&plain_facts, "invitation-accepted")
-    );
+    // No "fewer accepted": a reply consult answers each invitation one world second after it (ARC-392), inside
+    // any lifetime the section may state (1 s or more, open until inclusive), so the count is the world's chance.
     assert_eq!(faults(&plain_printed), 0);
 }
 
