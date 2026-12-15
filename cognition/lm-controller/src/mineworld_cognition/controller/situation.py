@@ -21,7 +21,7 @@ agenda to me, and whether I am at its place. A world without the records renders
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from mineworld_sdk import door_names, ways
 from mineworld_sdk.wire.contract import Observation, PlaceId
@@ -259,7 +259,7 @@ class Situation(CognitionModel):
             places=places,
             next=next_part,
             walking=_component(observation, WALKING_COMPONENT) is not None,
-            feelings=_feelings(observation),
+            feelings=_feelings(observation, locale),
             food_energy=_food_energy(observation),
             opened=_opened(observation),
             asleep_since=None if my_sleep is None else my_sleep.since,
@@ -390,9 +390,45 @@ def _whole(value: JsonValue) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _feelings(observation: Observation) -> tuple[Feeling, ...]:
-    """My needs, in the order the `needs` record's `words` map gives them. Nothing is named here: the pack's
-    own need names and words are passed on as they are."""
+def _felt_text(entry: dict[str, Any], locale: str) -> Feeling | None:
+    """One `felt` entry in `locale`'s server-rendered words, else English, else its slugs (PS-1 D-PS1-3)."""
+    texts: object = entry.get("texts")
+    chosen: object = None
+    if isinstance(texts, dict):
+        table = cast(dict[str, object], texts)
+        chosen = table.get(locale.replace("-", "_")) or table.get("en")
+    if isinstance(chosen, dict):
+        said = cast(dict[str, object], chosen)
+        said_state, said_word = said.get("state"), said.get("word")
+        if isinstance(said_state, str) and isinstance(said_word, str):
+            return Feeling(need=said_state, word=said_word)
+    state, word = entry.get("state"), entry.get("word")
+    if isinstance(state, str) and isinstance(word, str):
+        return Feeling(need=state, word=word)
+    return None
+
+
+def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ...]:
+    """What I feel: every `felt` list of every record about me, in record order, in the owners' own words
+    for `locale` (PS-1 D-PS1-3) — so a new pack's felt states reach the prompt and the `feeling` trigger
+    with no change here. A record about anybody else is never read. With no `felt` anywhere (a world
+    recorded before PS-1), the `needs` record's `words` map as it was. Nothing is named or worded here."""
+    felt: list[Feeling] = []
+    for entity in observation.entities:
+        if entity.id != observation.observer:
+            continue
+        for record in entity.components:
+            payload = record.payload
+            entries: object = payload.get("felt") if isinstance(payload, dict) else None
+            if not isinstance(entries, list):
+                continue
+            for entry in cast(list[object], entries):
+                if not isinstance(entry, dict):
+                    continue
+                if (feeling := _felt_text(cast(dict[str, Any], entry), locale)) is not None:
+                    felt.append(feeling)
+    if felt:
+        return tuple(felt)
     needs = _component(observation, NEEDS_COMPONENT)
     words = needs.get("words") if isinstance(needs, dict) else None
     if not isinstance(words, dict):

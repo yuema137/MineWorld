@@ -562,6 +562,68 @@
             ],
             "type": "object"
           },
+          "FeltLine": {
+            "additionalProperties": false,
+            "description": "One state I feel, from any of my own records' `felt` lists (PS-1 D-PS1-3): the owner's slugs, the\nband among the state's bands, and the owner's words per locale. Passed on; never translated here.",
+            "properties": {
+              "band": {
+                "description": "Its band, `0 … bands - 1`: severity without knowing the words.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "bands": {
+                "description": "How many bands the state has.",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "state": {
+                "description": "The state's slug (`hunger`, `sleepiness`, …).",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "texts": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/FeltText"
+                },
+                "description": "The owner's words per locale (`en` always).",
+                "type": "object"
+              },
+              "word": {
+                "description": "The word's slug (`peckish`, `drowsy`, …).",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "word",
+              "band",
+              "bands",
+              "texts"
+            ],
+            "type": "object"
+          },
+          "FeltText": {
+            "additionalProperties": false,
+            "description": "One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3).",
+            "properties": {
+              "state": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The state's name in that locale: the owning pack's label."
+              },
+              "word": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The word in that locale: the owning pack's label."
+              }
+            },
+            "required": [
+              "state",
+              "word"
+            ],
+            "type": "object"
+          },
           "FoodEnergyLine": {
             "additionalProperties": false,
             "description": "My food-energy reserve in kcal, as `needs` computed it for me now.",
@@ -1044,6 +1106,13 @@
             "additionalProperties": false,
             "description": "needs' `Needs`, disclosed to me only: how I feel, in the pack's own words.",
             "properties": {
+              "felt": {
+                "description": "What I feel, from every `felt` list of my own records, in record order.",
+                "items": {
+                  "$ref": "#/$defs/FeltLine"
+                },
+                "type": "array"
+              },
               "food_energy": {
                 "anyOf": [
                   {
@@ -2771,6 +2840,68 @@
             ],
             "type": "object"
           },
+          "FeltLine": {
+            "additionalProperties": false,
+            "description": "One state I feel, from any of my own records' `felt` lists (PS-1 D-PS1-3): the owner's slugs, the\nband among the state's bands, and the owner's words per locale. Passed on; never translated here.",
+            "properties": {
+              "band": {
+                "description": "Its band, `0 … bands - 1`: severity without knowing the words.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "bands": {
+                "description": "How many bands the state has.",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "state": {
+                "description": "The state's slug (`hunger`, `sleepiness`, …).",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "texts": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/FeltText"
+                },
+                "description": "The owner's words per locale (`en` always).",
+                "type": "object"
+              },
+              "word": {
+                "description": "The word's slug (`peckish`, `drowsy`, …).",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "word",
+              "band",
+              "bands",
+              "texts"
+            ],
+            "type": "object"
+          },
+          "FeltText": {
+            "additionalProperties": false,
+            "description": "One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3).",
+            "properties": {
+              "state": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The state's name in that locale: the owning pack's label."
+              },
+              "word": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The word in that locale: the owning pack's label."
+              }
+            },
+            "required": [
+              "state",
+              "word"
+            ],
+            "type": "object"
+          },
           "FoodEnergyLine": {
             "additionalProperties": false,
             "description": "My food-energy reserve in kcal, as `needs` computed it for me now.",
@@ -3253,6 +3384,13 @@
             "additionalProperties": false,
             "description": "needs' `Needs`, disclosed to me only: how I feel, in the pack's own words.",
             "properties": {
+              "felt": {
+                "description": "What I feel, from every `felt` list of my own records, in record order.",
+                "items": {
+                  "$ref": "#/$defs/FeltLine"
+                },
+                "type": "array"
+              },
               "food_energy": {
                 "anyOf": [
                   {
@@ -7596,6 +7734,68 @@
             ],
             "type": "object"
           },
+          "FeltLine": {
+            "additionalProperties": false,
+            "description": "One state I feel, from any of my own records' `felt` lists (PS-1 D-PS1-3): the owner's slugs, the\nband among the state's bands, and the owner's words per locale. Passed on; never translated here.",
+            "properties": {
+              "band": {
+                "description": "Its band, `0 … bands - 1`: severity without knowing the words.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "bands": {
+                "description": "How many bands the state has.",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "state": {
+                "description": "The state's slug (`hunger`, `sleepiness`, …).",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "texts": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/FeltText"
+                },
+                "description": "The owner's words per locale (`en` always).",
+                "type": "object"
+              },
+              "word": {
+                "description": "The word's slug (`peckish`, `drowsy`, …).",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "word",
+              "band",
+              "bands",
+              "texts"
+            ],
+            "type": "object"
+          },
+          "FeltText": {
+            "additionalProperties": false,
+            "description": "One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3).",
+            "properties": {
+              "state": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The state's name in that locale: the owning pack's label."
+              },
+              "word": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The word in that locale: the owning pack's label."
+              }
+            },
+            "required": [
+              "state",
+              "word"
+            ],
+            "type": "object"
+          },
           "FoodEnergyLine": {
             "additionalProperties": false,
             "description": "My food-energy reserve in kcal, as `needs` computed it for me now.",
@@ -8109,6 +8309,13 @@
             "additionalProperties": false,
             "description": "needs' `Needs`, disclosed to me only: how I feel, in the pack's own words.",
             "properties": {
+              "felt": {
+                "description": "What I feel, from every `felt` list of my own records, in record order.",
+                "items": {
+                  "$ref": "#/$defs/FeltLine"
+                },
+                "type": "array"
+              },
               "food_energy": {
                 "anyOf": [
                   {

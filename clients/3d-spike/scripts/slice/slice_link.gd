@@ -110,6 +110,8 @@ var furnishings: SliceFurnishings = null
 var seating: SliceSeating = null
 ## Every place no depiction draws, drawn plainly from its disclosure, styled by the pack (16f-b, ARC-52).
 var shells: SliceShells = null
+## Every closed drawn door a shell is bound behind, made passable (3D-UP R-1, C1).
+var shell_doors := SliceShellDoors.new()
 ## The world instance the layout was learned in; a new one drops it (`ARC-45` point 2).
 var _instance := ""
 ## The drawn place's loose objects (SD-E7).
@@ -223,19 +225,28 @@ func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
 	if _instance != "" and instance != _instance:
 		layout.forget()
 		shells.forget()
+		shell_doors.forget()
 	_instance = instance
 	_scaled(int(world.get("time_scale", 1)))
 	_say("seated as %s" % seat, "link.seated", {"seat": seat}, true,
 		"observer %s, world %s" % [observer, world.get("instance", "?")])
 
 
-## Whether the link is seated and has drawn its first view: the world has named the
-## place the body is in, the body stands where the first observation put it, and an
-## observation is at hand. Probes wait on this before they act, through this one
-## predicate rather than each re-reading the link's fields.
-func has_first_view() -> bool:
-	return client != null and client.is_seated() and client.latest != null \
-		and here != "" and not _reconcile
+## Whether the link knows where the seat is (3D-UP C2): seated, the world has named the
+## place the body is in, and an observation of it is at hand. The player's loading layer
+## waits on this: in a place this client cannot draw it ends on the worded state
+## (`link.in_place_undrawn`) with input and Quit working, and the body is placed by the
+## first observation of a drawn place, whenever that comes (`_reconcile` stays set).
+func is_known() -> bool:
+	return client != null and client.is_seated() and client.latest != null and here != ""
+
+
+## Whether the body is placed: known, and standing where the first observation of a drawn
+## place put it. Probes wait on this before they act, through this one predicate rather
+## than each re-reading the link's fields, so a scripted run in an undrawn place still
+## fails by name.
+func is_placed() -> bool:
+	return is_known() and not _reconcile
 
 
 ## THE ONE PLACE an entity is named for the player: every figure label, every
@@ -370,6 +381,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 	var misses_before := layout.misses.size()
 	layout.learn(obs)
 	shells.observe(obs, layout, world_root)
+	shell_doors.observe(layout, shells, world_root)
 	things.learn(obs)
 	# The station's fixtures show what the world disclosed in their places (S29-e §5.6, ARC-108).
 	StationFixtures.learn(obs)

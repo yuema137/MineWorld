@@ -234,6 +234,40 @@ def longest_talk(lane: Lane) -> int:
     return longest
 
 
+UNANSWERED_AT_MOST = 1
+"""One-line encounters of the fixed-seed day (seed 7): measured one on the RP-a head (10:00:30, person 16 at 10:00:06);
+a bound, so a change that leaves more opening lines unanswered fails here."""
+
+
+def opening_line(lane: Lane, encounter: Encounter) -> tuple[str, str, dict[str, Any]]:
+    """The encounter's first `spoke` between the pair: its speaker (the opener), its listener, and the fact."""
+    pair = {entity_of(lane, seat) for seat in SEATS}
+    for fact in lane.facts():
+        body = fact["payload"]["payload"]
+        if (
+            fact["event_type"] == "spoke"
+            and fact["at"] == encounter.first
+            and {body["speaker"]["entity"], body["listener"]["entity"]} == pair
+        ):
+            return body["speaker"]["entity"], body["listener"]["entity"], fact
+    raise AssertionError(f"no opening line at {encounter.first}")
+
+
+def superseded_at_its_step(lane: Lane, listener: str, opener: str, line: dict[str, Any]) -> bool:
+    """Whether the listener's seat superseded this very opening line: it was never consulted on it, and at its first step
+    after the line (within one `--step`) it was consulted on another speaker's line instead (one trigger per step)."""
+    seat = next(seat for seat in SEATS if entity_of(lane, seat) == listener)
+    decisions = lane.decisions(seat)
+    if any(d["input"]["trigger"].get("event") == line["id"] for d in decisions):
+        return False
+    return any(
+        d["input"]["trigger"]["kind"] == "spoken_to"
+        and d["input"]["trigger"]["speaker"] != opener
+        and line["at"] <= d["input"]["observation"]["at"] <= line["at"] + STRIDE_S
+        for d in decisions
+    )
+
+
 BASELINE = 5580
 """The two seats' consults in the fixed-loop day at CC-a's head `60542ebe5`, without CC-b (2 790 each; measured once,
 2026-12-11, ledger §14.4): one conversation of 723 lines, 07:00 to 10:00, then the loop again until the day ended."""
@@ -256,16 +290,17 @@ def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it
     # A loop needs both seats to speak. Since RP-a (world-time walking, ARC-391) a third person can reach Bob first:
     # Alice's greeting then shares Bob's step with that person's line, Bob answers the other (one trigger per step),
     # Alice's line is superseded, and the encounter is a single unanswered line that silence closes with no repeat
-    # to suppress (seed 7: 10:00:30, person 16 at 10:00:06). Such an encounter must show as a superseded trigger.
+    # to suppress (seed 7: 10:00:30, person 16 at 10:00:06). Each such encounter is attributed to the superseded
+    # trigger of its own opening line, and their number is bounded for the fixed seed.
     loops = [encounter for encounter in met if encounter.lines >= 2]
-    unanswered = len(met) - len(loops)
+    single = [encounter for encounter in met if encounter.lines < 2]
     assert loops, "Alice and Bob looped at least once"
+    assert len(single) <= UNANSWERED_AT_MOST, (single, "seed 7 measured one")
     repeats = sum(lane.counters(seat)["suppressed_repeat"] for seat in SEATS)
     assert repeats >= len(loops), "each loop ended because a repeated line was not consulted"
-    superseded = sum(lane.counters(seat)["superseded_triggers"] for seat in SEATS)
-    assert superseded >= unanswered, (
-        "an unanswered encounter is a line superseded by another speaker's"
-    )
+    for encounter in single:
+        opener, listener, line = opening_line(lane, encounter)
+        assert superseded_at_its_step(lane, listener, opener, line), (encounter, opener, line)
     spent = sum(lane.counters(seat)["consults"] for seat in SEATS)
     assert spent < BASELINE // 10, (spent, BASELINE)
     total = sum(len(heard_consults(lane, e)) for e in met)

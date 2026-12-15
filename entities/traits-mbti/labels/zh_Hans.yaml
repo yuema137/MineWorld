@@ -1,0 +1,21 @@
+# traits-mbti's attribute words in Simplified Chinese (ARC-129; pr-mt1-traits-social.md §1.3). English is the
+# declaration itself (attributes/mbti.yaml). MineWorld's own short words; no text of the instrument is used.
+format: 1
+locale: zh_Hans
+labels:
+  traits-mbti.ei:
+    label: 外向–内向
+    phrase: "外向程度 {value}（−1 内向 … +1 外向）"
+    perceived_as: [沉静寡言, 与人相处随和, 外向健谈]
+  traits-mbti.sn:
+    label: 实感–直觉
+    phrase: "直觉程度 {value}（−1 实感 … +1 直觉）"
+    perceived_as: [务实, 踏实又好奇, 富于想象]
+  traits-mbti.tf:
+    label: 思考–情感
+    phrase: "情感程度 {value}（−1 思考 … +1 情感）"
+    perceived_as: [就事论事, 不偏不倚, 温和体贴]
+  traits-mbti.jp:
+    label: 判断–感知
+    phrase: "感知程度 {value}（−1 判断 … +1 感知）"
+    perceived_as: [有条理, 有分寸地灵活, 随性]

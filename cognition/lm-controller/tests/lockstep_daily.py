@@ -50,8 +50,8 @@ PUNCTUAL = re.compile(
 )
 OFFER = re.compile(r"^(\d+)\. (\S+)(.*)$", re.MULTILINE)
 UNTIL = re.compile(r"\(until (\d\d):(\d\d)\)")
-HUNGER = re.compile(r"hunger: (\w+)")
-TIRED = re.compile(r"tiredness: (tired|exhausted)")
+HUNGER = re.compile(r"hunger: (\w+)", re.IGNORECASE)
+TIRED = re.compile(r"tiredness: (tired|exhausted)", re.IGNORECASE)
 UPCOMING = "I think about what comes next in my day."
 ARRIVED = "I have arrived at "
 
@@ -132,7 +132,7 @@ def daily(request: CompletionRequest) -> Completion:
             return slept
     hunger = HUNGER.search(user)
     word = None if hunger is None else hunger.group(1)
-    if word in ("hungry", "famished") or (ARRIVED in heard and word not in (None, "ok")):
+    if word in ("hungry", "famished") or (ARRIVED in heard and word not in (None, "ok", "fine")):
         eaten = _eat(user)
         if eaten is not None:
             return eaten

@@ -1,0 +1,7 @@
+# Ann is no seat: she never acts, so she never asks to sleep. Her tiredness at 07:00 is a steady
+# 23:00-07:00 sleeper's on waking (FIPS fixture `crossings-after-day-8-wake.csv`, T = 40.35).
+location:
+  place: park
+  position: { x: 3000, y: 3000 }
+
+needs: { tiredness: 40 }

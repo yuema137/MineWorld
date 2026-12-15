@@ -59,7 +59,7 @@ func _join_check() -> void:
 	# Wall time: a join waits on the network, not on physics ticks or drawn frames.
 	var began := Time.get_ticks_msec()
 	var elapsed := 0.0
-	while elapsed < wait and not link.has_first_view() and _join_refusal(link) == "" \
+	while elapsed < wait and not link.is_placed() and _join_refusal(link) == "" \
 			and link.client.state != MineWorldClient.State.CLOSED:
 		await get_tree().process_frame
 		elapsed = (Time.get_ticks_msec() - began) / 1000.0
@@ -71,7 +71,7 @@ func _join_check() -> void:
 		slice._refuse("[mineworld-slice] JOIN_REFUSED: %s: the server refused the join as %s"
 			% [refusal, link.client.seat])
 		return
-	if not link.has_first_view():
+	if not link.is_placed():
 		var why := "seated, but no place disclosed" if link.client.is_seated() else "not seated"
 		if link.client.state == MineWorldClient.State.CLOSED:
 			why += "; the connection ended"

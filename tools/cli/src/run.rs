@@ -150,8 +150,12 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let observers = resolve_seats(&begun, &seats)?;
     rebuild_schedules(request.save.as_deref(), &begun, &observers, &mut schedules)?;
     let mut tally = Tally::new(&begun.began);
+    // The host journal of fallback acts agrees with the save before anything is appended (MC-0, red team C1).
+    if let Some(save) = request.save.as_deref() {
+        lockstep::journal::reconcile(save, begun.next_action, external.is_empty())?;
+    }
     let (mut hosting, restep_head) =
-        open_hosting(request, &mut begun, &seats, &observers, &external)?;
+        open_hosting(request, &mut begun, &seats, &observers, &models, &external)?;
     let mut schedule = ConsultSchedule {
         seats: &seats,
         observers: &observers,
@@ -303,6 +307,7 @@ fn open_hosting(
     begun: &mut Begun,
     seats: &[EntityKey],
     observers: &[EntityId],
+    models: &[Option<Arc<dyn SeatModel>>],
     external: &[usize],
 ) -> Result<(Option<lockstep::Hosting>, bool), String> {
     let (Some(command), Some(save)) = (&request.cognition, &request.save) else {
@@ -317,7 +322,20 @@ fn open_hosting(
         begun.newest_fact()?,
         external
             .iter()
-            .map(|&k| (k, seats[k].clone(), observers[k])),
+            .map(|&k| {
+                // The model `run` drives the seat with after a handback, named in the host journal (MC-0).
+                let fallback = models[k]
+                    .as_ref()
+                    .map_or_else(|| "none".to_owned(), |model| model.id().to_string());
+                let seat = lockstep::journal::HostedSeat {
+                    seat: seats[k].clone(),
+                    entity: observers[k],
+                    fallback,
+                };
+                (k, seat)
+            })
+            .collect(),
+        begun.next_action,
         request.step,
     )?;
     begun.hearing = Some(hearing);

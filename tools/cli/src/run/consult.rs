@@ -5,6 +5,7 @@ use mineworld_decision::{SeatModel, Seed};
 use mineworld_presence::{PerceptionProvider, observe};
 
 use super::{Begun, Tally};
+use crate::lockstep::{Hosting, frames::Handback};
 use crate::scheduled::SeatSchedule;
 
 /// Which consult this is.
@@ -28,11 +29,20 @@ pub(super) struct Consult<'a> {
     /// The world time since the seat's last deciding consult (`Consult::elapsed`, `ARC-392`).
     pub(super) elapsed: SimDuration,
     pub(super) bucket: i64,
+    /// After a handback of a hosted seat: where its fallback's requests are journaled, and why (MC-0).
+    pub(super) fallback: Option<Fallback<'a>>,
+}
+
+/// A hosted seat's handback, for the journal row each request of its fallback gets before dispatch (MC-0).
+pub(super) struct Fallback<'a> {
+    pub(super) hosting: &'a mut Hosting,
+    pub(super) k: usize,
+    pub(super) handback: Handback,
 }
 
 impl Consult<'_> {
     pub(super) fn run(
-        &self,
+        self,
         model: &dyn SeatModel,
         schedule: Option<&mut SeatSchedule>,
         seed: Seed,
@@ -55,20 +65,28 @@ impl Consult<'_> {
         };
         begun.replies.decided(self.k, self.at);
         // On the lattice a seat with scheduled acts runs its band first (§4.2); a walk is movement's (ARC-391).
-        let decided = match (&schedule, self.kind) {
+        // The band's index when a scheduled act, not the model, made the request.
+        let (decided, scheduled) = match (&schedule, self.kind) {
             (Some(schedule), Kind::Lattice) => {
                 schedule
                     .band
                     .consult(model, &asked, true, &schedule.submitted)
-                    .0
             }
-            (_, Kind::Lattice | Kind::Reply) => model.decide(&asked),
+            (_, Kind::Lattice | Kind::Reply) => (model.decide(&asked), None),
         };
         let Some(decided) = decided else {
             return Ok(());
         };
         let action = decided.payload().action_type().as_str().to_owned();
-        let intent = ActionIntent::allocate(decided, ActionId::from_raw(begun.next_action), at);
+        let id = ActionId::from_raw(begun.next_action);
+        // A hosted seat's fallback request is journaled before it is dispatched, so the journal never misses one.
+        if let Some(fallback) = self.fallback {
+            let by = scheduled.map(|_| "scheduled");
+            fallback
+                .hosting
+                .journal_fallback(fallback.k, id, self.at, fallback.handback, by)?;
+        }
+        let intent = ActionIntent::allocate(decided, id, at);
         begun.next_action += 1;
         let dispatched = begun.dispatch(&intent, at)?;
         // Journaled whatever the world answered, so submitted as the journal will say on resume (D-SA-1).
