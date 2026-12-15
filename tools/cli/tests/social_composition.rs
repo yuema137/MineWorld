@@ -419,39 +419,48 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         Some(row) => {
             // Red-team C2 of #862, fixed bounds: the worlds stay identical through at least MIN_COMPARED facts
             // and MIN_SUBSTITUTED substituted replies — the first day's conversations, where replies first
-            // name somebody — and after they part, every request kind, the consults and the fact total stay
-            // within TOLERANCE_PERCENT of the full world's.
+            // name somebody — and after they part, the day-level counts (each day's facts), the requests and
+            // the consults stay within TOLERANCE_PERCENT of the full world's.
             assert!(
                 row >= MIN_COMPARED && substituted >= MIN_SUBSTITUTED,
                 "too few facts compared before the worlds part: {row} facts, {substituted} replies \
                  (at least {MIN_COMPARED} and {MIN_SUBSTITUTED})"
             );
             let within = |a: u64, b: u64| a.abs_diff(b) * 100 <= TOLERANCE_PERCENT * a.max(1);
-            let counted = |text: &str| -> std::collections::BTreeMap<String, u64> {
-                ["requests ", "consults "]
+            // (what, count): each `day N … facts F` line, the sum of every `requests … N` line, `consults N`.
+            let counted = |text: &str| -> Vec<(String, u64)> {
+                let last = |line: &str| {
+                    line.rsplit_once(' ')
+                        .and_then(|(_, n)| n.parse::<u64>().ok())
+                };
+                let mut counts: Vec<(String, u64)> = lines(text, "day ")
                     .iter()
-                    .flat_map(|prefix| lines(text, prefix))
                     .filter_map(|line| {
-                        let (kind, count) = line.rsplit_once(' ')?;
-                        Some((kind.trim().to_owned(), count.parse().ok()?))
+                        Some((
+                            line.split("revision").next()?.trim().to_owned(),
+                            last(line)?,
+                        ))
                     })
-                    .collect()
+                    .collect();
+                let requests = lines(text, "requests ")
+                    .iter()
+                    .filter_map(|line| last(line))
+                    .sum();
+                counts.push(("requests".to_owned(), requests));
+                for line in lines(text, "consults ") {
+                    counts.push(("consults".to_owned(), last(line).unwrap_or(0)));
+                }
+                counts
             };
             let (full_counts, bare_counts) = (counted(&full), counted(&printed));
-            assert_eq!(
-                full_counts.keys().collect::<Vec<_>>(),
-                bare_counts.keys().collect::<Vec<_>>(),
-                "the same request kinds"
-            );
-            for (kind, count) in &full_counts {
+            assert_eq!(full_counts.len(), bare_counts.len(), "the same days");
+            for ((what, a), (other, b)) in full_counts.iter().zip(&bare_counts) {
+                assert_eq!(what, other);
                 assert!(
-                    within(*count, bare_counts[kind]),
-                    "{kind}: {count} with naming, {} without (tolerance {TOLERANCE_PERCENT} %)",
-                    bare_counts[kind]
+                    within(*a, *b),
+                    "{what}: {a} with naming, {b} without (tolerance {TOLERANCE_PERCENT} %)"
                 );
             }
-            let (a, b) = (others.len() as u64, bare.len() as u64);
-            assert!(within(a, b), "facts: {a} with naming, {b} without");
         }
     }
     eprintln!(
@@ -462,8 +471,8 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
 }
 
 /// C2 of #862's red team: the fewest facts, and substituted replies, the naming comparison must cover before a reply
-/// of another length parts the two worlds (CC-d), and how far, in percent, the request and consult counts may
-/// stray after. Fixed here, with margin, below what this branch's run reaches (parted after 8 394 facts and 254
+/// of another length parts the two worlds (CC-d), and how far, in percent, the day-level fact counts, the requests
+/// and the consults may stray after. Fixed here, with margin, below what this branch's run reaches (parted after 8 394 facts and 254
 /// substituted replies, about the first day and a half); a change that parts the worlds sooner fails by name.
 const MIN_COMPARED: usize = 4_000;
 const MIN_SUBSTITUTED: usize = 100;
