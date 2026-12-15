@@ -882,3 +882,18 @@ not addressed here: the RP-b1 consult-period refusals (`advance`, `place_names`,
 - **N2 (`system.rs` size).** `systems/conversation/src/system.rs` is 651 lines. Planned follow-up, before MT-2c's MC-1
   adds `unanswered` and `departed` to the same file: move the `PerceptionProvider` impl (offers and disclosure) and the
   `Exchange`/`line` helpers out of `system.rs` into `perception.rs` and `exchange.rs`, behaviour-neutral, its own PR.
+
+**Exact-head run (2026-12-14)** (`_evidence/cc-d/exact/`, head recorded in `head.txt` = `802292e22`, then the
+two fixes below re-run): conversation, sleep, six cognition crates and the server crate 508 passed; the CLI set 151
+passed, 3 ignored (incl. `shop_hours`, C3), 2 failed:
+- `social_composition` naming: the first C2 version compared each request kind within 10 %, and failed on rare
+  kinds (`kick` 3 vs 1, then `throw` 2 vs 9). Replaced by the review's own wording: day-level counts (each day's
+  facts), total requests and consults within 10 % after the worlds part; the 4 000-fact / 100-reply minimum
+  unchanged. Re-run PASS (`social_composition-3.log`); the "too few facts compared" mutant still caught
+  (`mutants-redteam-2.txt`, 886 facts, 1 reply). Disclosed here because the first bound was revised after a run.
+- `reference.rs` `every_printed_example_decodes_and_an_unlisted_key_is_refused_as_predicted`: `entities/traits-mbti/
+  tools is not a directory this pack may have` — MT-1's pack layout (#860), on main; not CC-d's.
+LM controller 1 081 passed. `clients/agent` 369 passed, 1 skipped; failed `test_idle`, `test_restart`,
+`test_two_handles` (main-baseline evidence N1) and `test_reference_pages` (`agent-tools.md` lacked PS-1's
+`FeltLine`; regenerated here with `mineworld-agent schema`, re-run PASS). clippy `-D warnings` and `cargo fmt --check`
+clean. Godot client checks not re-run (no client file changed since their PASS).

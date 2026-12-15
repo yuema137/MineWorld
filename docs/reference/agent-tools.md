@@ -616,6 +616,27 @@ A way out of my place: movement's `passages` disclosure.
 | `door` | [`Point`](#model-point) or null | yes |  | The doorway, in my place's frame, when the world models it. |
 | `leads_to` | [`PlaceLine`](#model-placeline) | yes |  | — |
 
+### Model FeltLine
+
+One state I feel, from any of my own records' `felt` lists (PS-1 D-PS1-3): the owner's slugs, the band among the state's bands, and the owner's words per locale. Passed on; never translated here.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `band` | integer | yes | ≥ 0 | Its band, `0 … bands - 1`: severity without knowing the words. |
+| `bands` | integer | yes | ≥ 1 | How many bands the state has. |
+| `state` | string | yes | length ≤ 64; matches `^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$` | The state's slug (`hunger`, `sleepiness`, …). |
+| `texts` | object of [`FeltText`](#model-felttext) | yes |  | The owner's words per locale (`en` always). |
+| `word` | string | yes | length ≤ 64; matches `^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$` | The word's slug (`peckish`, `drowsy`, …). |
+
+### Model FeltText
+
+One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3).
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `state` | [`WorldText`](#model-worldtext) | yes |  | The state's name in that locale: the owning pack's label. |
+| `word` | [`WorldText`](#model-worldtext) | yes |  | The word in that locale: the owning pack's label. |
+
 ### Model FoodEnergyLine
 
 My food-energy reserve in kcal, as `needs` computed it for me now.
@@ -755,6 +776,7 @@ needs' `Needs`, disclosed to me only: how I feel, in the pack's own words.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
+| `felt` | array of [`FeltLine`](#model-feltline) | no |  | What I feel, from every `felt` list of my own records, in record order. |
 | `food_energy` | [`FoodEnergyLine`](#model-foodenergyline) or null | no | default `null` | My food-energy reserve in kcal, only in a world whose hunger is a reserve (ARC-370). |
 | `needs` | array of [`NeedLine`](#model-needline) | yes |  | Each need of my `words` map, in the record's order. |
 
