@@ -493,6 +493,42 @@ macro_rules! installed {
                 }
             }
 
+            /// This capability as an answerer of "how is this fact, offer or refusal worded for that
+            /// observer" (`ARC-396`), built from the composition's owner `contexts` exactly as
+            /// [`Capability::provider`] is, so the wording reads the same presentation data.
+            pub fn wording(
+                self,
+                contexts: &$crate::__private::ProviderContexts<'_>,
+            ) -> ::std::boxed::Box<dyn $crate::wording::Words> {
+                match self {
+                    $(
+                        Self::$Variant => ::std::boxed::Box::new(
+                            <$System as $crate::SystemPack>::provider_in(contexts),
+                        ),
+                    )+
+                }
+            }
+
+            /// Its system's declaration (`CORE_CONCEPTS.md` §13), read off a fresh value of the system: for the
+            /// installed set's tests, which judge what each pack emits without composing a world.
+            pub fn declaration(self) -> $crate::__private::SystemDeclaration {
+                match self {
+                    $(
+                        Self::$Variant => <$System as $crate::__private::System>::declaration(
+                            &<$System as ::core::default::Default>::default(),
+                        ),
+                    )+
+                }
+            }
+
+            /// One sample per kind of fact this capability's pack words, for the installed set's wording gate
+            /// (`ARC-396`, I-FR-6).
+            pub fn wording_samples(self) -> ::std::vec::Vec<$crate::wording::WordingSample> {
+                match self {
+                    $( Self::$Variant => <$System as $crate::SystemPack>::wording_samples(), )+
+                }
+            }
+
             /// The Rust path of this capability's system type, for the installed set's own
             /// consistency guard. Not an identity: [`Capability::id`] is.
             pub fn type_name(self) -> &'static str {

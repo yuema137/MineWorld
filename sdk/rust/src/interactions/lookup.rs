@@ -70,7 +70,9 @@ impl<S: InteractionSection> Interactions<S> {
 pub fn declare<S: InteractionSection>(declaration: SystemDeclaration) -> SystemDeclaration {
     declaration
         .owning::<Interactions<S>>()
-        .emitting::<SectionConfigured<S>>()
+        // Stated once at genesis, SystemInternal: nobody perceives a world's configuration (`ARC-61` item 8,
+        // `ARC-396`).
+        .emitting_internal::<SectionConfigured<S>>()
         .subscribing_to::<SectionConfigured<S>>()
 }
 

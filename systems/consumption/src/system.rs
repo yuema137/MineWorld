@@ -29,6 +29,33 @@ impl SystemIdentity for ConsumptionSystem {
 /// biography (step-10 QS-49).
 impl SystemPack for ConsumptionSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
+
+    /// `eat` and `drink`, worded by the item kind (FR-1 C6, G-28, `ARC-396`): `eat one {0}`, `drink one {0}`.
+    fn word_offer(
+        &self,
+        offer: &mineworld_contracts::Affordance<serde_json::Value>,
+        _observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        use mineworld_contracts::WordingRef;
+        use mineworld_sdk::wording::words;
+
+        let payload = offer.payload()?.clone();
+        let kind = |item: mineworld_contracts::ItemId| {
+            WordingRef::Kind(item.entity_id().raw().to_string())
+        };
+        match offer.action_type().as_str() {
+            "eat" => {
+                let eat: crate::action::Eat = serde_json::from_value(payload).ok()?;
+                words("eat one {0}", vec![kind(eat.item())])
+            }
+            "drink" => {
+                let drink: crate::action::Drink = serde_json::from_value(payload).ok()?;
+                words("drink one {0}", vec![kind(drink.item())])
+            }
+            _ => None,
+        }
+    }
 }
 
 /// A refusal of inventory's, reached at resolve. Validation asked the same rule a moment earlier, so

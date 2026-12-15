@@ -92,6 +92,7 @@ pub fn open(
     hosted: Vec<(usize, HostedSeat)>,
     next_action: u64,
     stride: SimDuration,
+    live: Option<(&mineworld_kernel::World, &dyn mineworld_server::Perception)>,
 ) -> Result<(Hosting, Hearing), String> {
     let seats: Vec<(usize, EntityKey, EntityId)> = hosted
         .iter()
@@ -145,8 +146,8 @@ pub fn open(
         by_index.insert(*k, cursor);
     }
     let mut hearing = Hearing::new(seats.iter().map(|(k, _, entity)| (*k, *entity)));
-    crate::history::with_saved_facts(save, |facts| hearing.catch_up(facts, &by_index))
-        .map_err(damaged)?;
+    crate::history::with_saved_facts(save, |facts| hearing.catch_up(facts, &by_index, live))
+        .map_err(damaged)??;
     Ok((
         Hosting {
             cognition,
@@ -367,6 +368,7 @@ mod tests {
             Ok(Answered::Result {
                 action_id: ActionId::from_raw(1),
                 result: ActionResult::Unavailable,
+                wording: None,
             })
         }
 

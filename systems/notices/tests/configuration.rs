@@ -37,7 +37,14 @@ fn each_bound_is_refused_naming_its_key() {
             "a topic is",
         ),
         (topic(&GOOD.replace("text", "poem")), "unknown variant"),
-        (topic(&GOOD.replace("[pia]", "[]")), "publishers lists 1 to 16"),
+        // Empty is allowed since FR-1 (a topic only requested notices use); past sixteen is not.
+        (
+            topic(&GOOD.replace(
+                "[pia]",
+                "[p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17]",
+            )),
+            "publishers lists 0 to 16",
+        ),
         (topic(&GOOD.replace("[pia]", "[pia, pia]")), "listed twice"),
         (topic(&GOOD.replace("\"1h\"", "\"30s\"")), "a duration is"),
         (topic(&GOOD.replace("\"7d\"", "\"31d\"")), "a duration is"),

@@ -382,9 +382,25 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             raise MineWorldError(f"logged answer {answer} is not one the log writes")
         return Answered(action_id=ActionId("1"), result=result)
 
+    # The re-ask notes the consult logged, in order (FR-1 §4.6): the replayed rejection is a placeholder, so the
+    # note is replayed from the log rather than recomputed from it.
+    notes = iter(
+        attempt.failure.note
+        for attempt in logged.record.attempts
+        if attempt.layer == "semantic" and attempt.failure is not None
+    )
+
+    def refusal(answer: Answered) -> str:
+        # A log written before the relay logged no note; its re-ask said `rejected` or `unavailable`.
+        logged_note = next(notes, None)
+        if logged_note is not None:
+            return logged_note
+        return "unavailable" if answer.result == "unavailable" else "rejected"
+
     deps = ConsultDeps(
         ask=ask,
         newest=lambda: NewestState(situation=inputs.situation, observation=inputs.observation),
+        refusal=refusal,
         # The pre-submit check read live state the log does not hold; its verdict is the logged outcome: a
         # consult logged `dropped` was superseded at submit time (S10 P7 F-P7-6).
         current=lambda: logged.record.outcome != "dropped",

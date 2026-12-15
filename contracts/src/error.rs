@@ -290,4 +290,20 @@ pub enum ContractError {
         /// The rejected range, in millimetres.
         millimetres: i32,
     },
+
+    /// A wording's text was longer than [`crate::wording::MAX_WORDING_BYTES`].
+    #[error("a wording must be at most {max} bytes long, but this one is {length}")]
+    WordingTooLong {
+        /// The rejected length, in bytes.
+        length: usize,
+        /// The permitted maximum, in bytes.
+        max: usize,
+    },
+
+    /// A wording's text or references did not agree with its `{n}` placeholders, or were empty.
+    #[error("a wording is malformed: {reason}")]
+    WordingMalformed {
+        /// What was wrong.
+        reason: String,
+    },
 }

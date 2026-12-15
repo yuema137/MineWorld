@@ -20,6 +20,7 @@ use mineworld_contracts::{
     ActionIntent, EntityId, EntityType, OrganizationId, PersonId, Rejection, RejectionCode,
     Visibility, WorldTime,
 };
+use mineworld_governance::ProvisionId;
 use mineworld_kernel::{Emission, KernelError, WorldRead};
 use mineworld_presence::Offer;
 
@@ -108,23 +109,65 @@ pub(crate) fn consequences(
         );
         return Ok((Some(open), None));
     }
+    let rule = rule_for(world, who, job, late.late_by())?;
     Ok((
         None,
-        Some(deduction(late.employee(), employment, amount, late.shift())),
+        Some(deduction(
+            late.employee(),
+            employment,
+            amount,
+            (late.shift(), late.late_by()),
+            rule,
+        )),
     ))
 }
 
-/// `wage-deduction-due`, heard by the employee and the employer (economy answers it).
+/// The provision that makes `late_by` cost money for `employee`'s `job` now (principle 2, `ARC-396`): the first
+/// condition in force, in id order, without which the deduction would be off or different. `None` when the cost
+/// comes from the author's unconditional entries alone.
+///
+/// # Errors
+///
+/// The in-force set's, when its record cannot be read (`provisions::in_force`).
+pub(crate) fn rule_for(
+    world: &WorldRead<'_>,
+    employee: EntityId,
+    job: &crate::component::Job,
+    late_by: u64,
+) -> Result<Option<ProvisionId>, KernelError> {
+    let held = crate::provisions::in_force(world)?;
+    let costs = |held: &std::collections::BTreeSet<_>| {
+        let parameters = crate::interactions::parameters_held(world, employee, job, held);
+        parameters
+            .deduction_enabled
+            .then(|| parameters.deduction(late_by))
+    };
+    let now = costs(&held);
+    Ok(held
+        .iter()
+        .find(|condition| {
+            let mut without = held.clone();
+            without.remove(*condition);
+            costs(&without) != now
+        })
+        .and_then(|condition| ProvisionId::new(condition.as_str()).ok()))
+}
+
+/// `wage-deduction-due`, heard by the employee and the employer (economy answers it), naming the provision that
+/// made the lateness cost money, when one did.
 pub(crate) fn deduction(
     employee: PersonId,
     employment: &Employment,
     amount: u64,
-    shift: WorldTime,
+    lateness: (WorldTime, u64),
+    rule: Option<ProvisionId>,
 ) -> Emission {
     let employer = employment.job().employer();
     let who = employee.entity_id();
     Emission::new::<WageDeductionDue>(
-        codec::encode(&WageDeductionDue::new(employee, employer, amount, shift)),
+        codec::encode(&WageDeductionDue::new(
+            employee, employer, amount, lateness, rule,
+        )),
         Visibility::Participants,
     )
     .about(vec![who, employer.entity_id()])

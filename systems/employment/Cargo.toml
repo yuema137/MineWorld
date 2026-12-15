@@ -45,3 +45,5 @@ mineworld-movement = { workspace = true }
 mineworld-persistence = { workspace = true }
 serde-saphyr = { workspace = true }
 mineworld-test-support = { workspace = true }
+# tests/provisions.rs: an employer's posted terms answered by the real notices pack (FR-1 C5).
+mineworld-notices = { path = "../notices" }

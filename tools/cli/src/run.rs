@@ -42,12 +42,12 @@ use mineworld_persistence::{
     Creation, Durability, JournalEntry, PersistError, PersistenceBackend, PersistentWorld,
     SqliteBackend, WorldInput, WorldRevision, format,
 };
-use mineworld_presence::PerceptionProvider;
 use mineworld_server::WorldInstanceId;
 use mineworld_worldpack::{PackRoots, WorldPack};
 
 use crate::decisions::{self, DecisionArgs};
 use crate::lockstep::{self, hearing::Hearing};
+use crate::perceive::PackPerception;
 use crate::scheduled::{self, SeatSchedule};
 use crate::{described, saved_genesis};
 
@@ -324,6 +324,15 @@ fn open_hosting(
             .collect(),
         begun.next_action,
         request.stride,
+        // ARC-396's history rule: a fact is worded only when its reader learns it with the world as it was at the
+        // fact. A run that just began the world hands the cognition process the genesis it recorded, with the world
+        // right after it; a resumed run's catch-up is history, unworded, as the server's backfill and `perceived` are.
+        (!begun.began.is_empty()).then(|| {
+            (
+                begun.driven.world(),
+                &begun.perception as &dyn mineworld_server::Perception,
+            )
+        }),
     )?;
     begun.hearing = Some(hearing);
     let restep_head = begun
@@ -352,7 +361,8 @@ fn walking(driven: &Driven, person: Option<PersonId>) -> bool {
 /// The world as it stands before the first consult of this invocation, and where to begin.
 struct Begun {
     driven: Driven,
-    providers: Vec<Box<dyn PerceptionProvider>>,
+    /// What its observers perceive and how its packs word it (`ARC-396`): one value for every consult path.
+    perception: PackPerception,
     /// The world's genesis instant, in seconds: the origin of the pace schedule and of days.
     genesis: i64,
     /// The first instant this invocation may consult at (step-08 HD-7).
@@ -375,7 +385,7 @@ impl Begun {
     fn advance_to(&mut self, at: WorldTime) -> Result<Vec<EventEnvelope>, String> {
         let fired = self.driven.advance_to(at)?;
         if let Some(hearing) = &mut self.hearing {
-            hearing.record(&fired);
+            hearing.record(&fired, self.driven.world(), &self.perception)?;
         }
         self.replies.hear(&fired);
         Ok(fired)
@@ -389,7 +399,7 @@ impl Begun {
     ) -> Result<Option<Dispatched>, String> {
         let dispatched = self.driven.dispatch(intent, at)?;
         if let (Some(hearing), Some(dispatched)) = (&mut self.hearing, &dispatched) {
-            hearing.record(dispatched.events());
+            hearing.record(dispatched.events(), self.driven.world(), &self.perception)?;
         }
         if let Some(dispatched) = &dispatched {
             self.replies.hear(dispatched.events());
@@ -420,7 +430,7 @@ impl Begun {
             let running = loaded.into_running();
             return Ok(Self {
                 driven: Driven::Memory(running.world),
-                providers: running.providers,
+                perception: PackPerception::new(running.providers, running.wordings),
                 genesis: at.seconds(),
                 start: at.seconds(),
                 next_action: 1,
@@ -451,7 +461,7 @@ impl Begun {
             .map_err(stopped)?;
             return Ok(Self {
                 driven: Driven::Saved(world),
-                providers: assembled.providers,
+                perception: PackPerception::new(assembled.providers, assembled.wordings),
                 genesis: at.seconds(),
                 start: at.seconds(),
                 next_action: 1,
@@ -479,7 +489,7 @@ impl Begun {
             .map_or(1, |highest| highest + 1);
         Ok(Self {
             driven: Driven::Saved(world),
-            providers: composed.providers,
+            perception: PackPerception::new(composed.providers, composed.wordings),
             genesis,
             // A request at the head was that consult's; anything else leaves the head's instant to
             // be consulted (step-08 HD-7).

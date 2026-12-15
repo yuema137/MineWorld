@@ -11,6 +11,8 @@ use mineworld_contracts::{
 use mineworld_kernel::SystemIdentity;
 use serde::{Deserialize, Serialize};
 
+use mineworld_governance::ProvisionId;
+
 use crate::component::{Job, Level};
 use crate::system::EmploymentSystem;
 
@@ -241,18 +243,27 @@ impl LateForShift {
 /// causation names the `late-for-shift` or the `penalize` it follows.
 ///
 /// The fact `economy` answers, as it answers `wage-due` (`ARC-28`). Stating it moves no money.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// Schema 2 (FR-1, `ARC-396`, principle 2): `rule` names the provision whose `while:` entry made lateness cost
+/// money, when one did; absent for an author's unconditional entry, and absent from the encoding then, so a
+/// schema-1-shaped payload decodes with no rule. `late_by` is the lateness's seconds, so the deduction can be
+/// stated with its cause (0 when a schema-1-shaped payload is read).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WageDeductionDue {
     employee: PersonId,
     employer: OrganizationId,
     amount: u64,
     shift: WorldTime,
+    #[serde(default)]
+    late_by: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rule: Option<ProvisionId>,
 }
 
 impl Event for WageDeductionDue {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("wage-deduction-due");
     const OWNER: SystemId = EmploymentSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
 impl WageDeductionDue {
@@ -260,14 +271,27 @@ impl WageDeductionDue {
         employee: PersonId,
         employer: OrganizationId,
         amount: u64,
-        shift: WorldTime,
+        (shift, late_by): (WorldTime, u64),
+        rule: Option<ProvisionId>,
     ) -> Self {
         Self {
             employee,
             employer,
             amount,
             shift,
+            late_by,
+            rule,
         }
+    }
+
+    /// Seconds late for the shift; 0 when read from a schema-1-shaped payload.
+    pub const fn late_by(&self) -> u64 {
+        self.late_by
+    }
+
+    /// The provision that made this lateness cost money, when one did.
+    pub const fn rule(&self) -> Option<&ProvisionId> {
+        self.rule.as_ref()
     }
 
     /// Who owes.

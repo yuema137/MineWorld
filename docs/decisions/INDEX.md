@@ -308,5 +308,6 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-167](DEP-167.md) | unicode-normalization for a letter's NFC body |
 | [ARC-392](ARC-392.md) | Initiative is a world-time rate; an addressed seat is consulted one world second after the line |
 | [DEP-169](DEP-169.md) | A small town generator of our own over cited federal tables; no city, name or synthetic-population tool |
+| [ARC-396](ARC-396.md) | The owning pack words its facts, offers and refusals for each observer; readers substitute references |
 | [DEP-170](DEP-170.md) | FIPS as an offline oracle for the three-process tiredness model |
 | [DEP-171](DEP-171.md) | Motivation models adopted, runtimes not: MicroPsi2, Concordia, Humanoid Agents, AgentSociety compared |

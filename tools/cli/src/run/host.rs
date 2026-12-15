@@ -1,9 +1,12 @@
 //! `run`'s world as the lockstep host sees it (`lockstep::Host`, `ARC-383`): one external seat's instant goes through
 //! the same advance, perception, allocation and dispatch as a rule seat's consult in `run.rs`.
 
-use mineworld_contracts::{ActionId, ActionIntent, ActionRequest, EntityId, EntityKey, WorldTime};
-use mineworld_presence::{PerceptionProvider, observe};
-use mineworld_server::{RefusalCode, WireObservation, WirePayload};
+use mineworld_contracts::{
+    ActionId, ActionIntent, ActionRequest, ActionResult, EntityId, EntityKey, WorldTime,
+};
+use mineworld_server::{
+    Perception, PerceptionContext, RefusalCode, RefusedRequest, WireObservation, WirePayload,
+};
 
 use super::{Begun, Tally};
 use crate::lockstep::{Host, PerceivedSlice, frames::Answered};
@@ -29,9 +32,8 @@ impl Host for RunHost<'_> {
     }
 
     fn observe(&self, observer: EntityId, at: WorldTime) -> WireObservation {
-        let borrowed: Vec<&dyn PerceptionProvider> =
-            self.begun.providers.iter().map(AsRef::as_ref).collect();
-        observe(self.begun.driven.world(), observer, at, &borrowed)
+        let context = PerceptionContext::new(self.begun.driven.world(), observer, at, &[]);
+        self.begun.perception.observe(&context)
     }
 
     fn submit(
@@ -56,6 +58,12 @@ impl Host for RunHost<'_> {
             ));
         }
         let action = request.action_type().as_str().to_owned();
+        // What a refusal's wording needs of the request, kept before the intent takes it (`ARC-396`).
+        let asked = (
+            request.action_type().clone(),
+            request.target(),
+            serde_json::from_slice::<serde_json::Value>(request.payload().payload()).ok(),
+        );
         let action_id = ActionId::from_raw(self.begun.next_action);
         let intent = ActionIntent::allocate(request, action_id, at);
         self.begun.next_action += 1;
@@ -68,7 +76,26 @@ impl Host for RunHost<'_> {
                 let result = dispatched.result().clone();
                 self.tally
                     .answered(self.seat, self.bucket, &action, &dispatched);
-                Ok(Answered::Result { action_id, result })
+                let wording = match &result {
+                    ActionResult::Rejected(rejection) => {
+                        let context =
+                            PerceptionContext::new(self.begun.driven.world(), observer, at, &[]);
+                        let request = RefusedRequest {
+                            action_type: &asked.0,
+                            target: asked.1,
+                            payload: asked.2.as_ref(),
+                        };
+                        self.begun
+                            .perception
+                            .word_refusal(&context, rejection, request)
+                    }
+                    ActionResult::Accepted { .. } | ActionResult::Unavailable => None,
+                };
+                Ok(Answered::Result {
+                    action_id,
+                    result,
+                    wording,
+                })
             }
             None => {
                 self.tally.faults += 1;
@@ -81,9 +108,10 @@ impl Host for RunHost<'_> {
     }
 
     fn perceived(&mut self, k: usize) -> Result<PerceivedSlice, String> {
-        self.begun
+        Ok(self
+            .begun
             .hearing
             .as_mut()
-            .map_or(Ok((Vec::new(), None)), |hearing| hearing.take(k))
+            .map_or((Vec::new(), None), |hearing| hearing.take(k)))
     }
 }

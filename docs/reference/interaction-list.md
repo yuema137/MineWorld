@@ -223,7 +223,7 @@ Example:
 
 ```yaml
 parameters:
-  - cap_per_shift: 600
+  - announce_topic: ""
 ```
 
 ### Actions of `configure/employment.yaml`
@@ -237,6 +237,7 @@ A parameter entry may name `actor`, `target`, `place`.
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
+| `announce_topic` | [AnnounceTopic](#configure-employment-block-announcetopic) | no | `""` | — | The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`. |
 | `cap_per_shift` | whole number | no | `600` | 0 to 1000000 | The most minor units deducted for one shift. |
 | `deduction_enabled` | true or false | no | `false` | — | Whether lateness costs the employee money. Off, it is a complaint only and no money moves. |
 | `final_at` | whole number | no | `3` | 1 to 20 | How many make one final; read as at least `warning_at`. |
@@ -244,6 +245,16 @@ A parameter entry may name `actor`, `target`, `place`.
 | `per_late_minute` | whole number | no | `10` | 0 to 10000 | Minor units deducted per started minute late. |
 | `warning_at` | whole number | no | `2` | 1 to 20 | How many latenesses within the window make one a warning. |
 | `window_days` | whole number | no | `7` | 1 to 60 | Days a lateness counts towards the level of the next one. |
+
+### Types used above
+
+<a id="configure-employment-block-announcetopic"></a>
+
+#### `AnnounceTopic`
+
+A notices topic id, such as staff.rules, or empty for none.
+
+**Type:** text.
 
 **Reference lists** a section may `extends`: `default`.
 

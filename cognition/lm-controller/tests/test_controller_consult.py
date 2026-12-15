@@ -393,7 +393,8 @@ def test_a_replan_is_built_with_the_refusal_as_feedback() -> None:
 
     _go(_deps(FakeClock(), _answer_ask(ANSWER_SAY, seen), submit=refuse_then_accept))
     assert len(seen) == 2
-    assert seen[1].messages[-1].text.startswith("The world refused your choice: rejected.")
+    # FR-1 §4.6 (N3): the re-ask relays the wire's own refusal, the kernel kind's snake-case name here.
+    assert seen[1].messages[-1].text.startswith("The world refused your choice: busy.")
 
 
 def test_breaker_counts_success_and_failure_and_nothing_else() -> None:
