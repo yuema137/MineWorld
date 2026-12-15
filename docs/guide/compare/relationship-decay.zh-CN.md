@@ -104,9 +104,9 @@ settlement:
 ```console
 $ mineworld run compare-decay/corner-shop --headless --seed 1 --days 30
 ...
-facts      relationship-changed 18
+facts      relationship-changed 24
 ...
-activity   days 1-30  ana move 1490 talk 681  ben move 1450 talk 944  cai move 1602 talk 876
+activity   days 1-30  ana move 1830 talk 1118  ben move 2002 talk 1342  cai move 1728 talk 1335
 ...
 ```
 
@@ -195,9 +195,9 @@ parameters:
 ```console
 $ mineworld run compare-decay/corner-shop --headless --seed 1 --days 30 --save compare-decay/saves/after
 ...
-facts      relationship-changed 34
+facts      relationship-changed 30
 ...
-activity   days 1-30  ana move 1490 talk 681  ben move 1450 talk 944  cai move 1602 talk 876
+activity   days 1-30  ana move 1830 talk 1118  ben move 2002 talk 1342  cai move 1728 talk 1335
 ...
 ```
 
@@ -210,17 +210,17 @@ activity   days 1-30  ana move 1490 talk 681  ben move 1450 talk 944  cai move 1
 ```console
 $ mineworld perceived compare-decay/corner-shop --save compare-decay/saves/after --person ben --json
 ...
-{"id":"[..]","at":[..],"event_type":"relationship-changed",[..]"from":"close"[..]"to":"friend"}}[..]
+{"id":"[..]","at":[..],"event_type":"relationship-changed",[..]"from":"friend"[..]"to":"friendly"}}[..]
 ...
 ```
 
-**你应该看到**，在很多行里，有一段关系从 `close` 降到了 `friend`。
+**你应该看到**，在很多行里，有一段关系从 `friend` 降到了 `friendly`。
 
 ### 世界这样变了
 
 | | Step 1.2，什么都不变淡 | Step 1.4，regard 会变淡 |
 | --- | --- | --- |
-| `relationship-changed` | 18 | 34 |
+| `relationship-changed` | 24 | 30 |
 | `activity` | 一样 | 一样 |
 | 有没有关系往下降 | 从来没有 | 有，就像 Step 1.5 里那样 |
 
