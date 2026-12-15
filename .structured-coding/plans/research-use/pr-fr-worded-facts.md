@@ -1208,3 +1208,28 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   client tests, `docs/reference` regeneration (the employment parameter schema gained `announce_topic`).
 - **Lifecycle:** implementation complete except the recorded gaps (workplace fallback, cross-path parity test,
   `docs/reference` regeneration). **READY FOR OPERATOR REVIEW — DO NOT MERGE.**
+
+### 15.10 Red-team round 1 (`_reviews/861-20261214.md`: FAIL, four bounded blockers) — repairs
+
+- **B3 merge.** `origin/main` `92ea967a3` (PS-1 #848, 3D-UP-1 #854, MC-0 #855, MT-1 #860) merged with no textual
+  conflict. PS-1's `overcome-by-sleep` (owner `needs`) goes on the pending list under FR-2 (D-PS1-6: PS-1 landed
+  first); MT-1 added no person-perceivable kind the gate counts. The fingerprint did not change (no FR-1 wording moved),
+  so the Gate's treatment is unaffected.
+- **B1(a) one history rule (D-14, replaces D-1 and D-13):** a fact is worded only when its reader learns it with the
+  world as it was at that fact. The server's backfill, `mineworld perceived` and a resumed lockstep run's catch-up are
+  history and leave every fact unworded; a lockstep run that has just begun the world words the genesis it recorded,
+  its world being the world right after it (`run.rs::open_hosting` passes the world only when `begun.began` is
+  non-empty). Stated in `ARC-396`.
+- **B2:** settled by the coordinator: `test_record_then_replay` part (iv) fails on `main` @ `ed429d7a5` without FR-1 —
+  pre-existing; #859 (`fix/lockstep-regressions`) carries the test fix. Not re-run against #859 here (see the report).
+- **N2 — tried and reverted.** Raising `memory/retrieve.py::LINE_BYTES` 160 → 320 (so a ≤ 280-byte wording with its
+  prefix and citation is never cut) fails `test_home_golden.py::test_plain_ingest_renders_the_golden_sections`: the
+  frozen s28a render oracle (`tests/golden/s28a_renders.json`, captured once from schema-3 code) contains lines cut at
+  160 bytes. Re-capturing a frozen oracle, or shortening the notice wording instead (a treatment change, §9.4), is a
+  decision for the coordinator; reverted, and no re-Gate was run.
+- **N4:** `rule-controller/src/price_tests.rs::an_employers_notice_never_moves_a_price` — a newer employer notice that
+  even carries price lines leaves the person's suggestion (320, basis 3). PASS.
+- **Operator-acknowledged items (relayed by the coordinator, 2026-12-14):** the `announce_at_workplace` fallback is
+  not in FR-1; L-1 (a notice keeps the terms resolved when its provision applied).
+- **Not done in this round (raised in the report):** B1(b), the cross-path parity test with M6 and M13; B4, re-recording
+  #854's `visitor-in-flats` saves and re-checking the legacy-refusal fixtures; N2 and the re-Gate after it.

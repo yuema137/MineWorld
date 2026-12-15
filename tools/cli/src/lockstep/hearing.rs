@@ -63,10 +63,11 @@ impl Hearing {
     }
 
     /// Folds the save's log from its first fact, keeping for each seat the facts after its home's cursor (`None`:
-    /// every fact it perceived). Called once, before the first step. With `live` — the run's world and perception,
-    /// as they stand when the seat is told — each fact is worded for its seat as the run's own facts are (the seat
-    /// learns of it now; on a fresh run that is the world right after genesis, so a `hired` reads as it would have):
-    /// the PR design's §15 D-1 amendment D-13. Without it, unworded, as the server's backfill is.
+    /// every fact it perceived). Called once, before the first step. `live` is given only by a run that has just
+    /// begun the world, whose save holds nothing but the genesis it recorded and whose world is the world right after
+    /// it — the world as it was at those facts — so they are worded as live facts are (`ARC-396`'s history rule,
+    /// the PR ledger's D-14). Without it the facts are history and go unworded, as the server's backfill and
+    /// `mineworld perceived` leave them.
     ///
     /// # Errors
     ///

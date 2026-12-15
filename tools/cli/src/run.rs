@@ -324,7 +324,15 @@ fn open_hosting(
             .collect(),
         begun.next_action,
         request.stride,
-        Some((begun.driven.world(), &begun.perception)),
+        // ARC-396's history rule: a fact is worded only when its reader learns it with the world as it was at the
+        // fact. A run that just began the world hands the cognition process the genesis it recorded, with the world
+        // right after it; a resumed run's catch-up is history, unworded, as the server's backfill and `perceived` are.
+        (!begun.began.is_empty()).then(|| {
+            (
+                begun.driven.world(),
+                &begun.perception as &dyn mineworld_server::Perception,
+            )
+        }),
     )?;
     begun.hearing = Some(hearing);
     let restep_head = begun

@@ -61,6 +61,7 @@ movement	walk-ended	FR-3
 movement	walk-started	FR-3
 naming	named	FR-5
 needs	needs-assigned	FR-2
+needs	overcome-by-sleep	FR-2
 notices	subscribed	FR-5
 notices	unsubscribed	FR-5
 persona	persona-authored	FR-5
