@@ -427,13 +427,17 @@ the clerk's own recent notices, and holds a due slot while the board's limit wou
   record, band 1 is unchanged.
 - *Determinism.* The model stays a pure function of the observation. Every time it needs is disclosed: the board
   keeps the 24 h before the newest notice, which precedes the slot.
+- *No slack (red team F1 on #869).* Four slots a day against a limit of four in 24 hours leave none, so a slot
+  published late (no offer, or an empty book, at its first chance) stays that late on later days: the same slot is
+  held until the late notice leaves the window. The limit is unchanged.
 - *SD-S31d-3 is unchanged.* A refused publish is still not retried within its slot. The world now refuses none
   for this reason.
 - *Tests.*
   - `mineworld-price-reporter`: `a_reply_consult_one_second_early_waits_for_the_window_and_publishes_the_slot`. It
     covers the reply consult at 20:00:01, the publish at 20:00:02, no second publish, no catch-up when the slot had
     room, and the unchanged immediate publish.
-  - `mineworld-notices`: `a_publisher_sees_their_own_issue_times_and_nobody_elses`.
+  - `mineworld-notices`: `a_publisher_sees_their_own_issue_times_and_nobody_elses`, and
+    `two_publishers_of_one_topic_each_see_only_their_own_issue_times`.
   - `tools/cli/tests/price_reporter.rs` AC-d-8 (its day-9 case is this one) passes again, with no refusal.
 
 **Parameters** (`models: { price-reporter: { parameters: { … } } }`), decoded by hand like `MotivatedParameters`,

@@ -185,3 +185,33 @@ fn a_publisher_sees_their_own_issue_times_and_nobody_elses() {
         })
     );
 }
+
+/// Two publishers of one topic (red team T1 on #869): both have posted on it, and each sees only their own times.
+#[test]
+fn two_publishers_of_one_topic_each_see_only_their_own_issue_times() {
+    let mut cafe = Cafe::try_begin(&Recipe {
+        configuration: Some(
+            "topics:\n  news.daily:\n    body: text\n    publishers: [nat, pia]\n    \
+             valid_for: { min: \"1h\", max: \"7d\" }\n    per_day: 2\n",
+        ),
+        sections: Vec::new(),
+        tags: Vec::new(),
+    })
+    .expect("genesis");
+    for (who, at) in [("pia", 10_000), ("nat", 10_100), ("pia", 10_200)] {
+        support::accepted(
+            cafe.publish(who, "news.daily", support::text("ok"), HOUR, at),
+            who,
+        );
+    }
+    let mut issued = |who: &str| -> Vec<i64> {
+        topics_of(&mut cafe, who, 10_300).expect("a record")[0]
+            .issued
+            .iter()
+            .map(|time| time.seconds())
+            .collect()
+    };
+    assert_eq!(issued("pia"), [10_000, 10_200]);
+    assert_eq!(issued("nat"), [10_100]);
+    assert_eq!(issued("sam"), [0_i64; 0], "nobody else sees either");
+}
