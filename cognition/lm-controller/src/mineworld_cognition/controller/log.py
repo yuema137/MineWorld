@@ -127,7 +127,16 @@ class Counters(CognitionModel):
     superseded_triggers: int = Field(ge=0, default=0)
     preempted_consults: int = Field(ge=0, default=0)
     """Consults abandoned because a person's newer words superseded their trigger (`Pending.unless_preempted`)."""
-    """Triggers lost in the pending slot (`triggers.Pending.offer`): displaced, or dropped behind a person's words."""
+    """Triggers lost while waiting (`triggers.Pending.offer`): displaced by a newer one, or of another kind and
+    dropped behind a person's words. A line that lost its turn is counted below, by reason (`triggers.Unasked`)."""
+    unasked_full: int = Field(ge=0, default=0)
+    """Lines spoken to the seat never consulted because `speakers_waiting` other people's lines waited already."""
+    unasked_ended: int = Field(ge=0, default=0)
+    """Lines whose conversation had ended when their turn came."""
+    unasked_moved_on: int = Field(ge=0, default=0)
+    """Lines whose turn came after the seat had set out or fallen asleep."""
+    unasked_superseded: int = Field(ge=0, default=0)
+    """Lines whose speaker had spoken again when their turn came, so an answer would have been dropped."""
     suppressed_closed: int = Field(ge=0, default=0)
     """Lines spoken to the seat not consulted because the world parted the pair (pr-conversation-closings G4)."""
     suppressed_repeat: int = Field(ge=0, default=0)
