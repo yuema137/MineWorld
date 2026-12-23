@@ -142,3 +142,8 @@ Exact next command:
   `uv run --locked python scripts/ci_parity.py record --binary target/debug/mineworld --profile long --out <record>` then
   `baseline write`; C1 and golden binaries; push once.
 - The two untracked `.gd.uid` files are Godot's, for scripts other PRs added (#831, ARC-363); not RP-a's, left alone.
+- C1 set on `8eeb325a1`, golden binaries excluded, all PASS: cli bin units, `cadence_invariance`, `give_way_restart`,
+  `hosted_replies`, `inspect`, `layout_coverage`, `lockstep_run` (3; its 10 `#[ignore]`d not run), `occupancy`,
+  `reply_consults`, `routines`, `run`, `run_restart`, `social_composition`, `traits_mbti_only`, `walk_parity`,
+  `walking_pace`; `test_lockstep_closings` 4/4 (C2). NOT RUN: `decisions`, `lakeside_bodies`, `posture_life`,
+  `sleep_until` (goldens). All of it is re-run after the #862 merge, which changes the code under test.
