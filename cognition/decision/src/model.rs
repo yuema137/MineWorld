@@ -43,7 +43,7 @@ pub struct Consult<'a> {
     /// The run's seed.
     pub seed: Seed,
     /// The world time since this seat's previous consult, lattice or reply (`ARC-392`): both the answer
-    /// window `[t − elapsed, t)` and the exposure `Δt` every initiative chance is derived from
+    /// window `(t − elapsed, t]` and the exposure `Δt` every initiative chance is derived from
     /// ([`crate::chance_ppm`]). Consecutive consults' windows tile time, so each line lies in exactly one
     /// window and each second of initiative exposure is counted once. A seat's first consult is given one
     /// [`Consult::period`].
@@ -217,6 +217,17 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
     }
 }
 
+/// The first instant a stimulus begun at `begun` and complete at `complete` can be answered: `max(begun + 1,
+/// complete)`. A line cannot be answered while it is being said, because its speaker holds the floor (CC-d,
+/// `ARC-393`), and nothing is answered at its own instant (`ARC-392`, Q-RP-6).
+///
+/// One rule for the host, which consults the seat then ([`reply_instant`]), and for a model, which finds the lines
+/// that became answerable since its last consult by it. Were the model to go by a line's beginning instead, a consult
+/// that came while the line was being said would use the line up, and it would never be answered (issue #873).
+pub fn answerable_from(begun: WorldTime, complete: WorldTime) -> WorldTime {
+    WorldTime::from_seconds(begun.seconds().saturating_add(1)).max(complete)
+}
+
 /// The instant a host consults a seat whose Person `fact` addresses ([`SeatModel::addressed`]): when the
 /// stimulus is complete — a line's end, `until` (CC-d, `ARC-393`) — and never sooner than one world second
 /// after the fact (`ARC-392`, Q-RP-6): `max(h + 1, until)`. `None`: the fact calls for no reply consult.
@@ -229,8 +240,7 @@ pub fn reply_instant(
     fact: &EventEnvelope,
 ) -> Option<WorldTime> {
     let complete = model.addressed(observer, fact)?;
-    let after = WorldTime::from_seconds(fact.at().seconds().saturating_add(1));
-    Some(after.max(complete))
+    Some(answerable_from(fact.at(), complete))
 }
 
 /// How long before a resumed host's first instant a fact may have been recorded and still owe a reply consult

@@ -250,7 +250,7 @@ fn a_line_is_answered_in_one_window_only_and_never_again() {
     view.at = NOW + PACE;
     assert!(replies_to_bob(&view).is_empty(), "never twice");
 
-    // The boundaries: `[t - pace, t)`.
+    // The boundaries, for a line of one second: `[t - pace, t)` by its beginning.
     view.at = NOW;
     view.heard = vec![said(BOB, "the coffee is good today", NOW - PACE - 1)];
     assert!(
@@ -259,6 +259,72 @@ fn a_line_is_answered_in_one_window_only_and_never_again() {
     );
     view.heard = vec![said(BOB, "the coffee is good today", NOW - PACE)];
     assert!(!replies_to_bob(&view).is_empty(), "(t - pace) is inside");
+}
+
+/// Bob's line, said for `lasts` seconds from `from`.
+fn said_for(words: &str, from: i64, lasts: i64) -> Heard {
+    Heard::new(
+        PersonId::new(id(BOB), EntityType::Person).expect("a person"),
+        WorldTime::from_seconds(from),
+        WorldTime::from_seconds(from + lasts),
+        Utterance::new(words).expect("a legal utterance"),
+    )
+}
+
+/// Issue #873. A line that is still being said at a consult is not used up by it: whatever the lattice, and however
+/// long the line, exactly one consult can answer it, the reply consult at its end. The host is played here: consults
+/// on a lattice of `period` seconds and at the line's end, each told the time since the last, with the server's
+/// verdict on `talk` (`Busy` while Bob speaks). Mutant: the window by the line's beginning again.
+#[test]
+fn a_line_is_answerable_at_its_end_and_only_there_whatever_the_lattice() {
+    for period in [1, 7, 60, 900] {
+        for lasts in [1, 2, 3, 59, 60, 75] {
+            for offset in [0, 1, 6, 59, 450] {
+                let from = NOW + offset;
+                let until = from + lasts;
+                let mut consults: Vec<i64> = (0..=(1_000 / period) + 2)
+                    .map(|round| NOW + round * period)
+                    .collect();
+                consults.push(until);
+                consults.sort_unstable();
+                consults.dedup();
+                let mut view = View::new();
+                view.heard = vec![said_for("the coffee is good today", from, lasts)];
+                let mut last = NOW - period;
+                let mut answered = Vec::new();
+                for at in consults {
+                    view.at = at;
+                    view.people[0].2 = !(from..until).contains(&at);
+                    let heard = if at < from {
+                        Vec::new()
+                    } else {
+                        view.heard.clone()
+                    };
+                    let observation = View {
+                        heard,
+                        ..view.clone()
+                    }
+                    .build();
+                    let elapsed = SimDuration::from_seconds(at - last);
+                    last = at;
+                    if (0..SEEDS).any(|seed| {
+                        controller(seed)
+                            .since(elapsed)
+                            .decide(&observation)
+                            .and_then(|request| talk(&request))
+                            .is_some_and(|(_, words)| words.starts_with("I remember you"))
+                    }) {
+                        answered.push(at);
+                    }
+                }
+                assert_eq!(
+                    answered,
+                    [until],
+                    "period {period}, a line of {lasts} s begun at +{offset}"
+                );
+            }
+        }
+    }
 }
 
 /// The hosted case (`ARC-27` note 2026-11-27): a player's line stamped at the listener's consult

@@ -905,3 +905,13 @@ each is re-recorded with a dated reason. Conversation, sleep, six cognition crat
 CLI set: 153 passed, 3 ignored (`cold_start`, `posture_life_long`, `shop_hours` C3/#863), 0 failed; the `reference.rs`
 examples failure above is gone (#866). LM controller: 1 081 passed, 5 skipped. clippy `-D warnings` and `cargo fmt
 --check` clean. Not re-run on this head: `clients/agent`, the Godot client checks, and the CLI tests outside the set.
+
+**Bounded correction, 2026-12-22 (`fix/line-answerable-after-it-ends`; approved by the coordinator).** A defect
+found by the lane that repaired main's tests (#859):
+- **#873.** `rule` and `motivated` lost a line whenever an ordinary consult fell while it was being said, against
+  INV-CCd-2. The answer window now goes by the instant a line can be answered; `ARC-393`'s note of this date has the
+  rule, the measurement and the limit. Tests: the tiling of windows over four lattices, six line lengths and five
+  offsets (`rule`); the mid-line consult (`motivated`); a real hosted town at a 1 s and a 60 s lattice with each model,
+  and a 6 s line at scale 1 on the default cadence (`hosted_replies.rs`).
+- Goldens recorded with `rule` or `motivated` seats may move. #845 merges this branch and re-records them once for
+  both.

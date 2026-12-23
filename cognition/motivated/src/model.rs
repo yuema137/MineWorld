@@ -69,7 +69,7 @@ const INITIATIVE_DRAW: u64 = 6;
 
 /// Decides one consult. `None` when the model submits nothing: it chose to stay, or the world offers nothing.
 ///
-/// `elapsed` is the world time since the previous consult: the reply window `[t − elapsed, t)` and the initiative
+/// `elapsed` is the world time since the previous consult: the reply window `(t − elapsed, t]` and the initiative
 /// gate's exposure. `pace` is the host's lattice period, the look-ahead of the commute and sleep rungs (`ARC-392`).
 pub fn decide(
     settings: &Settings,
@@ -192,7 +192,7 @@ fn invitation(
     Some(None)
 }
 
-/// The reply to the newest line in this consult's window, from a person I may answer, by the scored yes/no.
+/// The reply to a line that became answerable in this consult's window, from a person I may answer, by the scored yes/no.
 /// `None` when there is no such line or the yes/no says no, so the consult goes on to the choice.
 fn reply(
     context: &Context<'_>,
@@ -203,13 +203,10 @@ fn reply(
     let observation = context.observation;
     let history = read::disclosed_history(observation.entity(context.me)?)?;
     let newest = read::newest_per_speaker(&history, context.me);
-    let now = context.now;
-    let opened = now.checked_sub(elapsed.seconds())?;
     let (speaker, heard) = newest.iter().find(|(speaker, heard)| {
-        let at = heard.at().seconds();
-        // `[now − elapsed, now)`, `rule`'s window (`ARC-27` note 2026-11-27): consecutive consults' windows tile
-        // time, so a line said at a shared instant after my consult there is my next consult's (`ARC-392`).
-        opened <= at && at < now && read::may_talk_to(observation, **speaker)
+        // `rule`'s window: the lines that became answerable since my previous consult.
+        read::answerable_now(heard, observation.at(), elapsed)
+            && read::may_talk_to(observation, **speaker)
     })?;
     let person = heard.speaker();
     let threshold = unhurried(

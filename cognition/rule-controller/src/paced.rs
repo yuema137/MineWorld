@@ -18,11 +18,11 @@
 //! **It is a function.** [`PacedRuleController::decide`] takes `&self`: what it attempts is a pure
 //! function of its seed, its pace, the time since its last consult and the observation, and the compiler
 //! says so. Every choice is a mix of `(seed, observer, instant)`. "Answer each line once" is kept without a
-//! record of having answered: each consult's window is `[t − elapsed, t)`, the world time since the seat's
-//! previous consult, so consecutive windows tile time and a line heard at `h` lies in exactly one of them
-//! (`ARC-27` note 2026-11-27: a line stamped at a consult's own instant reaches the listener after that
-//! consult, so it is the next window's; `ARC-392`: a host consults an addressed seat one second after the
-//! line). A controller rebuilt
+//! record of having answered: each consult's window is `(t − elapsed, t]`, the world time since the seat's
+//! previous consult, and a line belongs to the window it became **answerable** in: when it has been said, and
+//! never at its own instant (`mineworld_decision::answerable_from`; `ARC-393` note 2026-12-22). Consecutive
+//! windows tile time, so a line lies in exactly one of them, and a consult that comes while it is still being
+//! said does not use it up. A host consults an addressed seat at that very instant (`ARC-392`). A controller rebuilt
 //! after a restart therefore decides exactly as the one that died — which is what lets a killed run
 //! finish the same world (`AC-6` with controllers in the loop).
 //!
@@ -108,7 +108,8 @@ use crate::initiative::{self, Band};
 use crate::needs::{NeedsPolicy, is_asleep, sleeping};
 use crate::price::{self, Pricing};
 use crate::read::{
-    disclosed_history, distance, doorways, in_activity, may_talk_to, newest_per_speaker, others,
+    answerable_now, disclosed_history, distance, doorways, in_activity, may_talk_to,
+    newest_per_speaker, others,
 };
 use crate::{agenda, offered, rest, social};
 
@@ -506,19 +507,15 @@ impl PacedRuleController {
         crate::act::step(observation)
     }
 
-    /// The reply to the lowest-id speaker whose newest line was heard in this consult's window and
+    /// The reply to the lowest-id speaker whose newest line became answerable in this consult's window and
     /// whom the server says I may answer — sometimes.
     fn answer(&self, observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
         let me = observation.observer();
         let history = disclosed_history(observation.entity(me)?)?;
         let newest = newest_per_speaker(&history, me);
-        let now = observation.at().seconds();
-        let opened = now.checked_sub(self.elapsed.seconds())?;
         let (speaker, heard) = newest.iter().find(|(speaker, heard)| {
-            let at = heard.at().seconds();
-            // `[now − elapsed, now)`: a line stamped at a consult instant is applied after that consult
-            // (a hosted player's line, ARC-27 note 2026-11-27), so it belongs to the next window.
-            opened <= at && at < now && may_talk_to(observation, **speaker)
+            answerable_now(heard, observation.at(), self.elapsed)
+                && may_talk_to(observation, **speaker)
         })?;
         if draw.below(100, 1) >= ANSWERS {
             return None;
