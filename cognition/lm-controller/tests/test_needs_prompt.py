@@ -50,7 +50,9 @@ def feel_line(raw: dict[str, Any]) -> str:
     record = component(raw, raw["observer"], "needs")
     felt = record.get("felt")
     if isinstance(felt, list) and felt:
-        pairs = [f"{entry['texts']['en']['state']}: {entry['texts']['en']['word']}" for entry in felt]
+        pairs = [
+            f"{entry['texts']['en']['state']}: {entry['texts']['en']['word']}" for entry in felt
+        ]
     else:
         pairs = [f"{need}: {word}" for need, word in record["words"].items()]
     return "How I feel: " + "; ".join(pairs)

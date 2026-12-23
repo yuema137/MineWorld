@@ -9,6 +9,7 @@ extends Node2D
 ## furnishings the disclosed furniture (ARC-307)          objects     the loose objects, moved (ARC-342)
 ## presentation the pack, read at runtime (ARC-46)        projection  plan metres ↔ pixels
 ## menu        the offers about one subject (13b)         readers     own components, names
+## held_talk   a typed line held while the world says busy (CC-d)
 ## panels      what was disclosed to me (I, H)            toasts      the world's answers
 ## talk_line   a typed line for a request                 words       the pack's wording (ARC-70)
 ## settings_menu  the shared settings menu (S20, `res://mineworld_settings`, `clients/shared/SETTINGS.md`)
@@ -51,6 +52,7 @@ const Drive := preload("res://scripts/harness/drive.gd")
 const Daylight := preload("res://scripts/scene/daylight.gd")
 const JoinScreen := preload("res://scripts/hud/join_screen.gd")
 const Speech := preload("res://scripts/scene/speech.gd")
+const HeldTalk := preload("res://scripts/held_talk.gd")
 ## The wording of a welcome that took a Person over (PR 13e, ARC-344), by `welcome.took_over`; `held`
 ## (one's own seat coming back) and `none` say nothing.
 const TOOK_OVER_WORDING := {"hosted": "ui.seat.hosted", "connection": "ui.seat.connection"}
@@ -85,6 +87,8 @@ var panels: CanvasLayer
 var toasts: CanvasLayer
 var talk_line: MineWorldLineInput
 var menu: CanvasLayer
+## A typed line held while the world offers talking `busy`, sent when it offers it again (PR CC-d).
+var held_talk: Node
 ## The trade panel beside the menu, and the shared trade module's row builder (S31-e, `res://mineworld_trade`).
 var trade_panel: CanvasLayer
 var trade: MineWorldTrade
@@ -199,6 +203,8 @@ func _ready() -> void:
 	speech = Speech.new()
 	add_child(speech)
 	speech.setup(people, toasts, presentation, world)
+	# A bubble lasts its line's world span at the hosted clock's scale (PR CC-d, PRESENTATION.md §4.1).
+	speech.time_scale = world_time.time_scale
 	link.ended.connect(_on_link_ended)
 	link.welcomed.connect(_on_welcomed)
 	link.observed.connect(_on_observed)
@@ -317,6 +323,12 @@ func _hud() -> void:
 	menu.readers = readers
 	menu.talk_line = talk_line
 	add_child(menu)
+	held_talk = HeldTalk.new()
+	held_talk.intents = intents
+	held_talk.toasts = toasts
+	held_talk.readers = readers
+	add_child(held_talk)
+	menu.lines = held_talk
 	trade = MineWorldTrade.new(Intents.TRADE_INPUTS, func(id: String) -> String: return readers.thing(id),
 		func(reason: Variant) -> String: return Words.reason(reason))
 	trade_panel = TradePanel.new()
@@ -572,6 +584,7 @@ func _on_state_changed(state: String, _reason: String) -> void:
 			toasts.toast({"kind": "unknown", "action_type": "", "target": null}, Words.text("ui.walk-unknown"))
 		for asked in intents.drop_pending():
 			toasts.toast(_record("unknown", asked), Words.text("ui.result.unknown", {"action": _what(asked, false)}))
+		held_talk.drop()
 		menu.close()
 		_down = true
 		_shade()
@@ -618,6 +631,8 @@ func _on_observed(observation: MineWorldObservation) -> void:
 	for id in people.drawn_ids():
 		people.set_seated(id, poses.get(id))
 	menu.refresh(observation)
+	# After the menu: a held line is let go by the offer this frame makes (PR CC-d).
+	held_talk.observe(observation)
 	trade_panel.refresh(observation)
 	_show_prices(observation)
 	board_panel.refresh(observation)

@@ -2,7 +2,8 @@
 //!
 //! ```text
 //! hear(facts)          every fact the world records, as it is recorded: for each in-process seat whose model
-//!                      says the fact addresses its Person, a reply consult at reply_instant (one second after)
+//!                      says the fact addresses its Person, a reply consult at reply_instant (max(h + 1, the
+//!                      line's end), CC-d)
 //! next_before(at, k)   the pending reply consults ordered before the loop's next consult (at, k): instant first,
 //!                      then roster — time order, ties by roster (the ARC-341 amendment)
 //! take(at, k)          a reply consult due at the loop's own (at, k) is merged into it: one consult
@@ -125,9 +126,14 @@ impl Replies {
     }
 
     /// The earliest instant a fact may have been recorded at and still bear on a resume at `start`: one pace
-    /// (every seat's last lattice instant) and the reply look-back before it.
-    pub(super) fn look_back_from(start: Position, pace: SimDuration) -> i64 {
-        start.0 - pace.seconds() - reply_lookback().seconds()
+    /// (every seat's last lattice instant) and the reply look-back before it, which reads the world's longest
+    /// line (`longest_line`, the conversation pack's `max_line_duration`, CC-d) and never a constant.
+    pub(super) fn look_back_from(
+        start: Position,
+        pace: SimDuration,
+        longest_line: SimDuration,
+    ) -> i64 {
+        start.0 - pace.seconds() - reply_lookback(longest_line).seconds()
     }
 }
 
@@ -152,5 +158,25 @@ mod tests {
         assert_eq!(last_lattice_before((1_002, 1), 1_000, 2, 900), None);
         assert_eq!(last_lattice_before((1_903, 0), 1_000, 2, 900), Some(1_902));
         assert_eq!(last_lattice_before((1_902, 0), 1_000, 2, 900), Some(1_002));
+    }
+
+    /// CC-d c3 (M-12): a resume at any instant from a line's start to its end still reads the line, for every
+    /// line the world allows — up to the slowest configured rates' 240 s — at a short pace. A constant look-back
+    /// (31 s, say) loses the reply owed to a line longer than the pace plus that constant.
+    #[test]
+    fn the_look_back_reaches_every_line_whose_reply_is_still_owed() {
+        let pace = SimDuration::from_seconds(60);
+        for longest in [75, 240] {
+            let longest_line = SimDuration::from_seconds(longest);
+            for duration in 1..=longest {
+                let said_at = 10_000;
+                for start in (said_at + 1)..=(said_at + duration) {
+                    assert!(
+                        Replies::look_back_from((start, 0), pace, longest_line) <= said_at,
+                        "a {duration} s line said at {said_at}, resumed at {start}, longest {longest}"
+                    );
+                }
+            }
+        }
     }
 }

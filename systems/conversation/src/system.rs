@@ -18,11 +18,12 @@ use serde_json::Value;
 use crate::action::{EndConversation, Talk, range, talk_requirement, talk_requirement_within};
 use crate::closing;
 use crate::codec;
-use crate::component::{ConversationHistory, Heard, REMEMBERED_AT_MOST};
+use crate::component::{ConversationHistory, Heard, REMEMBERED_AT_MOST, Speaking};
 use crate::event::{ConversationEnded, ConversationStarted, Spoke};
+use crate::floor;
 use crate::interactions::{kept_for, owner_default};
 use crate::provisions::{self, ProvisionApplied, ProvisionLifted};
-use crate::utterance::Utterance;
+use crate::utterance::{SpeakingRates, Utterance};
 use mineworld_governance::{GovernanceConfigured, ProvisionEnacted, ProvisionRepealed};
 
 /// How long a silence has to be before the next exchange starts a new conversation.
@@ -78,13 +79,17 @@ impl System for ConversationSystem {
     /// 7 since CC-a: the declaration gained `end-conversation`, the section `longest_minutes` and
     /// `part_after_length`, `conversation-ended` its `how`, and the Process state its closing and
     /// phase (`pr-conversation-closings.md` D-CC-8, `ARC-390`).
-    const VERSION: SystemVersion = SystemVersion::new(7);
+    /// 8 since CC-d (`ARC-393`): a line takes speaking time — `spoke` schema 2 and history entries
+    /// carry `until`, the declaration gained `speaking`, the section the three speaking rates, and the
+    /// Process state its floor and pending farewell. A save from before is refused by name.
+    const VERSION: SystemVersion = SystemVersion::new(8);
 
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
             SystemDeclaration::of::<Self>()
                 .depending_on([PresenceSystem::ID])
                 .owning::<ConversationHistory>()
+                .owning::<Speaking>()
                 .providing::<Talk>()
                 .providing::<EndConversation>()
                 .emitting::<ConversationStarted>()
@@ -103,7 +108,8 @@ impl System for ConversationSystem {
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
         interactions::install::<Self>(tables)?;
-        tables.component::<ConversationHistory>()
+        tables.component::<ConversationHistory>()?;
+        tables.component::<Speaking>()
     }
 
     /// Decides whether this person can speak to that one, or take leave of them, reading state and
@@ -134,6 +140,10 @@ impl System for ConversationSystem {
     /// refused for the reason `talk` would be (the Interaction List, Provisions included), and an
     /// unreadable in-force record refuses any farewell as it refuses `talk` (`pr-conversation-closings.md`
     /// §13.7 D-10). A wordless farewell is never refused by the list.
+    ///
+    /// Then the floor (`floor.rs`, `ARC-393`): a line by or to somebody whose own line is still
+    /// being said is refused `Busy` — `talk`, and a farewell with words. Before space, as its offer
+    /// reports it.
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection> {
         // `Some(with_words)` for a farewell, `None` for a line.
         let farewell = if *intent.action_type() == EndConversation::ACTION_TYPE {
@@ -153,9 +163,15 @@ impl System for ConversationSystem {
                 provisions::in_force(world).map_err(|_| Rejection::PreconditionFailed)?;
                 if with_words {
                     permitted?;
+                    // A last line is a line: the floor governs it (R5). A wordless farewell is
+                    // never refused, and waits for the leaver's own line instead (R6).
+                    floor::may_say(world, speaker, listener)?;
                 }
             }
-            None => permitted?,
+            None => {
+                permitted?;
+                floor::may_say(world, speaker, listener)?;
+            }
         }
         let there = located(world, listener);
         requirement.evaluate(
@@ -190,20 +206,30 @@ impl System for ConversationSystem {
         let parameters =
             interactions::parameters_while::<Self>(&world.read(), exchange.place, &roles, &held);
 
+        let rates = SpeakingRates::of(&parameters);
+
         if *intent.action_type() == EndConversation::ACTION_TYPE {
             let farewell: EndConversation = codec::action_payload(intent.payload())?;
-            let last = farewell.into_utterance();
-            let said = last.is_some();
-            let mut emissions: Vec<Emission> = last
-                .map(|utterance| spoke(&world.read(), &exchange, &roles, utterance))
-                .into_iter()
-                .collect();
-            emissions.push(closing::take_leave(world, &exchange, parameters.gap, said)?);
+            let Some(last) = farewell.into_utterance() else {
+                return Ok(closing::take_leave(world, &exchange, parameters.gap, None)?
+                    .into_iter()
+                    .collect());
+            };
+            let until = ends(world.at(), rates.duration(&last));
+            let mut emissions = vec![line(world, &exchange, &roles, last, until)?];
+            emissions.extend(closing::take_leave(
+                world,
+                &exchange,
+                parameters.gap,
+                Some(until),
+            )?);
             return Ok(emissions);
         }
 
         let talk: Talk = codec::action_payload(intent.payload())?;
-        let (ended, starts) = closing::keep_or_begin(world, &exchange, &parameters)?;
+        let utterance = talk.into_utterance();
+        let until = ends(world.at(), rates.duration(&utterance));
+        let (ended, starts) = closing::keep_or_begin(world, &exchange, &parameters, until)?;
         let mut emissions: Vec<Emission> = ended.into_iter().collect();
         if starts {
             // Each fact's audience is its owner default unless the world's list narrows it here, for
@@ -229,12 +255,7 @@ impl System for ConversationSystem {
                 .at_place(exchange.place),
             );
         }
-        emissions.push(spoke(
-            &world.read(),
-            &exchange,
-            &roles,
-            talk.into_utterance(),
-        ));
+        emissions.push(line(world, &exchange, &roles, utterance, until)?);
         Ok(emissions)
     }
 
@@ -282,7 +303,12 @@ impl System for ConversationSystem {
                 interactions::parameters_while::<Self>(&read, place, &roles, &held).remembered,
             )
         });
-        let heard = Heard::new(spoke.speaker(), event.at(), spoke.into_utterance());
+        let heard = Heard::new(
+            spoke.speaker(),
+            event.at(),
+            spoke.until(),
+            spoke.into_utterance(),
+        );
 
         // Read, change, write back, because a history that does not exist yet has to be created and a
         // history that does must not be replaced by a fresh one. Cloning 32 small entries is not the
@@ -357,10 +383,14 @@ impl PerceptionProvider for ConversationSystem {
         };
         let (permitted, requirement) = talk_terms(world, here.place(), observer, target);
         let offer = Offer::new::<Talk>(requirement).with_target_available(available);
-        let mut offers = vec![match permitted {
-            Ok(()) => offer,
-            Err(reason) => offer.refused(reason),
-        }];
+        // The floor after the list and parting, as `validate` asks them: `Busy` while either is
+        // speaking, so a client greys `talk` from the offer alone (C1).
+        let mut offers = vec![
+            match permitted.and_then(|()| floor::may_say(world, observer, target)) {
+                Ok(()) => offer,
+                Err(reason) => offer.refused(reason),
+            },
+        ];
         if closing::talking(world, observer, target).is_some() {
             offers.push(
                 Offer::complete(&EndConversation::new(None), requirement)
@@ -387,6 +417,10 @@ impl PerceptionProvider for ConversationSystem {
     /// otherwise              nothing: what somebody else was told is not mine to read
     /// ```
     ///
+    /// And one more, about speaking rather than memory (CC-d, C1): `speaking { until }` about any
+    /// subject the observer perceives, exactly while that subject's line is being said — you can see
+    /// somebody is still talking. It names no listener.
+    ///
     /// The asymmetry is the point. Alice's controller learns that a player spoke to her three minutes
     /// ago; a player learns what Alice said *to them*, from their own history, through the same
     /// mechanism rather than a second one — because `react` writes the entry on the **listener**. And
@@ -409,31 +443,35 @@ impl PerceptionProvider for ConversationSystem {
         observer: EntityId,
         subject: EntityId,
     ) -> Vec<ComponentRecord<Value>> {
-        if subject != observer {
-            return Vec::new();
+        // Whoever perceives a speaker sees that they are speaking, exactly while the floor is held
+        // (C1): `{ "until": T }`, and not whom to, which the world's list may keep to the two.
+        let speaking = floor::speaking(world, subject).map(|line| {
+            ComponentRecord::new::<Speaking>(subject, serde_json::json!({ "until": line.until() }))
+        });
+        let mut records: Vec<_> = speaking.into_iter().collect();
+        if subject == observer {
+            records.extend(history_of(world, observer));
         }
-        let Some(history) = world.component::<ConversationHistory>(observer) else {
-            return Vec::new();
-        };
-        // A line older than the world lets this listener keep is never shown, even before the next
-        // line heard drops it from the state (`forget_after_days`, `ARC-86`).
-        // A perception cannot fail: an unreadable in-force record keeps every line in view.
-        let Some(kept) = kept_for(world, observer).ok().flatten() else {
-            return vec![ComponentRecord::new::<ConversationHistory>(
-                observer,
-                codec::to_value(history),
-            )];
-        };
-        let mut now = history.clone();
-        now.forget_older_than(before(world.at(), kept));
-        if now.is_empty() {
-            return Vec::new();
-        }
-        vec![ComponentRecord::new::<ConversationHistory>(
-            observer,
-            codec::to_value(&now),
-        )]
+        records
     }
+}
+
+/// `observer`'s own history as their observation shows it: every line the world lets them keep.
+fn history_of(world: &WorldRead<'_>, observer: EntityId) -> Option<ComponentRecord<Value>> {
+    let history = world.component::<ConversationHistory>(observer)?;
+    // A line older than the world lets this listener keep is never shown, even before the next
+    // line heard drops it from the state (`forget_after_days`, `ARC-86`).
+    // A perception cannot fail: an unreadable in-force record keeps every line in view.
+    let Some(kept) = kept_for(world, observer).ok().flatten() else {
+        return Some(ComponentRecord::new::<ConversationHistory>(
+            observer,
+            codec::to_value(history),
+        ));
+    };
+    let mut now = history.clone();
+    now.forget_older_than(before(world.at(), kept));
+    (!now.is_empty())
+        .then(|| ComponentRecord::new::<ConversationHistory>(observer, codec::to_value(&now)))
 }
 
 /// The instant `span` before `at`.
@@ -507,29 +545,46 @@ impl Exchange {
     }
 }
 
-/// `spoke` for `utterance` said in `exchange`, for the audience the world's list gives the pair here
-/// (the place unless it says otherwise): a line of `talk`, or a farewell's last line.
-fn spoke(
-    world: &WorldRead<'_>,
+/// A line `utterance` said in `exchange` from now until `until`: the speaker takes the floor (their
+/// [`Speaking`], cleared by the pair's Process at `until`), and `spoke` is stated now, for the
+/// audience the world's list gives the pair here (the place unless it says otherwise) — a line of
+/// `talk`, or a farewell's last line. A line is heard as it begins (Q-CCd-1).
+fn line(
+    world: &mut WorldView<'_, ConversationSystem>,
     exchange: &Exchange,
     roles: &Roles,
     utterance: Utterance,
-) -> Emission {
+    until: WorldTime,
+) -> Result<Emission, KernelError> {
+    world.insert(
+        exchange.speaker.entity_id(),
+        Speaking::new(until, exchange.listener),
+    )?;
     let audience = interactions::consequence::<ConversationSystem>(
-        world,
+        &world.read(),
         Some(exchange.place),
         &Spoke::EVENT_TYPE,
         roles,
         owner_default(&Spoke::EVENT_TYPE, exchange.place),
     )
     .visibility;
-    Emission::new::<Spoke>(
-        codec::encode(&Spoke::new(exchange.speaker, exchange.listener, utterance)),
+    Ok(Emission::new::<Spoke>(
+        codec::encode(&Spoke::new(
+            exchange.speaker,
+            exchange.listener,
+            utterance,
+            until,
+        )),
         audience,
     )
     .about(vec![exchange.listener.entity_id()])
     .with_participants(exchange.both())
-    .at_place(exchange.place)
+    .at_place(exchange.place))
+}
+
+/// The instant `span` after `at`: when a line begun at `at` ends.
+const fn ends(at: WorldTime, span: SimDuration) -> WorldTime {
+    WorldTime::from_seconds(at.seconds() + span.seconds())
 }
 
 /// The refusal for a case `validate` has already excluded — see [`Exchange::of`].

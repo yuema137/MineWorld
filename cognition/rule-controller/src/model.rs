@@ -125,7 +125,7 @@ impl DecisionModel for Rule {
         _parameters: &RuleParameters,
         observer: EntityId,
         fact: &EventEnvelope,
-    ) -> bool {
+    ) -> Option<mineworld_contracts::WorldTime> {
         crate::read::addresses(observer, fact)
     }
 }

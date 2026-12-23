@@ -103,7 +103,8 @@ pack. Reader-derivation is the fallback if goldens churn is unwelcome (Q-AD-1).
 
 ### 3.3 Not proposed
 
-- No per-line speech duration and no talk word-rate formula (revision 1's Q-AD-3).
+- No per-line speech duration and no talk word-rate formula (revision 1's Q-AD-3). **Reversed 2026-12-13** by
+  `ARC-393` (PR CC-d, `../research-use/pr-cc-d-speaking-time.md`): a line takes speaking time owned by conversation.
 - No sit/stand, stride, impulse, gift or haggling durations.
 - No `ARC-67` note, no envelope `duration` field, no `ActionTime` declaration.
 - No walking-speed change: travel keeps its cadence-made extent (`ARC-281`).

@@ -9,7 +9,8 @@ never submits an unvalidated proposal (`ARC-72`). It ends in exactly one termina
     fell_back    a layer ran out, a failure was not retryable, the cap or the deadline was hit (cause given)
     budget       the gateway refused the call (not retried, not counted by the breaker)
     disconnected the seat ended or was lost mid-consult (not counted by the breaker)
-    dropped      a newer line arrived before the submit, so the proposal is not sent (not counted)
+    dropped      a newer line arrived before the submit, or a held line went stale (cause `stale-hold`), so the
+                 proposal is not sent (not counted)
     stale        the deadline passed before any request reached the model: nothing was asked (not counted, no handback)
 
 The deadline is the trigger's absolute `Expiry` (`deadline.py`): no model call and no submit begins at or after it, and
@@ -20,6 +21,11 @@ by the call count: an attempt that ended in the slot queue (`queue_timeout`) or 
 so a stall between the deadline check and the send is still `stale` (#822 review R1). Once a request was sent, the
 deadline ends the consult `fell_back` with cause `deadline`. The runner hands a seat back after `STALE_STREAK`
 consecutive `stale` consults (`stale_streak_record`, cause `stale-streak`; operator, 2026-12-12).
+
+A decided line to someone who holds the floor is held first (`ConsultDeps.hold`, CC-d §4.4): the seat waits for an
+observation at or after the line in flight's end, never for wall time, and the request is then built against the
+newest observation. The wall seconds spent holding do not spend the deadline: they are added to what remains of it.
+A held line the stale-trigger rule (#821) finds stale is `dropped` with cause `stale-hold`.
 
 A frame refusal (`paused`) is `fell_back` with cause `frame`, which the breaker does not count. A `rate_limited`
 refusal is the one exception: the same request is sent again after the transport layer's wait (D-P6b-35).
@@ -92,6 +98,7 @@ Cause = Literal[
     "disconnected",
     "frame",
     "stale-streak",
+    "stale-hold",
 ]
 
 
@@ -137,6 +144,13 @@ class ConsultDeps:
     affordable: Callable[[CompletionRequest], bool] = lambda _request: True
     """The gateway's ledger precheck for one more call, made without calling (B2 §4): asked before an attribution
     re-ask, which is finished under §5 instead when the ledger would refuse it. Always true without a ledger."""
+    hold: Callable[[Proposal], Awaitable[float | None]] = lambda _proposal: _unheld()
+    """Waits, before the request is built, until a decided line may be said (CC-d §4.4): the wall seconds it held,
+    which the deadline does not count, or `None` when the held line went stale (#821). Holds nothing by default."""
+
+
+async def _unheld() -> float | None:
+    return 0.0
 
 
 @dataclass(frozen=True)
@@ -207,8 +221,11 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
         "semantic": deps.policies.semantic,
     }
 
+    # Wall seconds a decided line was held (`ConsultDeps.hold`): added back to the deadline.
+    held_s = 0.0
+
     def remaining() -> float:
-        return limits.expiry.remaining(deps.clock())
+        return limits.expiry.remaining(deps.clock()) + held_s
 
     def deadline_end() -> ConsultRecord:
         """The deadline's terminal record: `stale` while no request has reached the model (#821, #822 R1), else
@@ -346,6 +363,14 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
                 return ended
             continue
 
+        try:
+            held = await deps.hold(proposal)
+        except MineWorldError:
+            return _end("disconnected", "disconnected", attempts, proposal=proposal)
+        if held is None:
+            attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
+            return _end("dropped", "stale-hold", attempts, proposal=proposal)
+        held_s += held
         newest = deps.newest()
         built = build(proposal, newest.observation)
         if built is None:

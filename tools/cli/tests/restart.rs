@@ -90,7 +90,7 @@ async fn a_killed_server_restarts_as_the_same_world_where_it_stopped() {
         })
         .await;
     let (talked, talked_facts) = window
-        .submit_accepted(talk(visitor, alice, "before the crash"))
+        .talk_accepted(talk(visitor, alice, "before the crash"), alice)
         .await;
     assert_eq!(
         talked_facts.len(),
@@ -98,6 +98,13 @@ async fn a_killed_server_restarts_as_the_same_world_where_it_stopped() {
         "a first exchange starts a conversation and records what was said, and the two become \
          acquainted (relationships, once per direction)"
     );
+    // A line takes speaking time (CC-d): wait for the lines to be said — the visitor's and Alice's reply — so
+    // the kill leaves no floor still to clear, and the save's head is the world's last revision.
+    window
+        .observation_where("talk to alice offered again", |observation| {
+            support::may_talk_to(observation, alice)
+        })
+        .await;
     let status = first.status().await;
     let instance = status["instance"].clone();
     let revision = status["revision"].clone();
@@ -166,7 +173,7 @@ async fn a_killed_server_restarts_as_the_same_world_where_it_stopped() {
     );
 
     let (talked_again, facts) = window
-        .submit_accepted(talk(visitor, alice, "after the crash"))
+        .talk_accepted(talk(visitor, alice, "after the crash"), alice)
         .await;
     assert_eq!(
         facts.len(),
@@ -279,7 +286,7 @@ async fn a_restarted_agent_does_not_answer_again_what_it_answered_before_the_kil
         })
         .await;
     window
-        .submit_accepted(talk(visitor, alice, "one line, answered once"))
+        .talk_accepted(talk(visitor, alice, "one line, answered once"), alice)
         .await;
     let answered = window
         .observation_where("a reply from alice", |observation| {
@@ -290,6 +297,12 @@ async fn a_restarted_agent_does_not_answer_again_what_it_answered_before_the_kil
         .expect("a history")
         .heard()
         .len();
+    // Alice's reply takes speaking time (CC-d): let it be said, so the restarted world has no floor to clear.
+    window
+        .observation_where("talk to alice offered again", |observation| {
+            support::may_talk_to(observation, alice)
+        })
+        .await;
     first.kill();
     drop(window);
 
