@@ -1,0 +1,2 @@
+label	scope	person_days	abnormal	abnormal_share	verdict	mean_sleep_h	mean_meal_h	mean_work_h	mean_travel_h	mean_talk_h	mean_idle_h	mean_talk_union_h	flag_counts
+s201	all	360	30	0.08	reference	7.73	1.19	1.37	1.47	0.35	11.90	0.42	no_meal:30,sleep_low:30,still:30

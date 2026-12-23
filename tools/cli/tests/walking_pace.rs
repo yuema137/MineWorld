@@ -1,21 +1,22 @@
-//! NW-9 — **embodied pace is wall-clock, whatever the time scale** (step-11 §21.8 NW-9, SD-N14;
-//! `DECISIONS.md` `ARC-42` note of 2026-10-09, `ARC-75` item 7; step-19 §4, QTW-13).
+//! NW-9, reversed by `ARC-391` — **walking speed is a world rule, whatever the time scale**
+//! (`pr-research-parity.md` R-1, INV-RP-1; it replaces step-11 §21.8 NW-9's "embodied pace is wall-clock").
 //!
 //! ```text
 //! mineworld server <street-and-shop> --town --time-scale s      s = 1, 6, 12, 24, one after another
 //! the walker   driven in-server by the paced rule controller; its day says "the shop", whose door is
-//!              28 m along the street from where it stands: it asks walk-to, then a stride a wall second
+//!              28 m along the street from where it stands: it asks walk-to, and the world walks it
 //! the watcher  a seat this test joins and never moves; it receives the street's observations at
-//!              10 Hz and records the walker's position and the wall instant of every frame
+//!              10 Hz and records the walker's position, the world instant and the wall instant of every
+//!              frame
 //! ```
 //!
-//! Speed = straight-line displacement between consecutive changed positions ÷ the wall time between
-//! the frames that showed them; the median over the walk. PASS iff every scale's median is
-//! 1.34 m/s ± 15 % (one 1 340 mm stride per wall second, with tolerance for tick and frame jitter),
-//! the medians at 6×, 12× and 24× lie within 10 % of each other, and the world time between two
-//! strides is the scale (± 15 %) — one stride per `s` world seconds, which shows that the scale was
-//! really applied (`ARC-23`). Mutation M-N7 (the hosted step stated as one *world* second) makes the
-//! 24× walker several times faster than the 6× one, and this test fails naming the scales.
+//! World speed = straight-line displacement between consecutive changed positions ÷ the **world** seconds
+//! between the frames that showed them; the median over the walk. PASS iff every scale's median is
+//! 1 340 mm per world second ± 10 % (one stride of at most 1 340 mm a world second), the walk's world
+//! duration is the same at every scale (± 2 + s / 5 s, the 10 Hz frames' sampling at scale s), and at 1× and 6× the walker covers
+//! 1 340 × s mm per **wall** second ± 20 % over the walk — the scale speeds the picture up, by
+//! arithmetic (`ARC-391` §Consequences). Mutation M-N7's successor (a host that paces the walk in wall
+//! seconds again) makes the world speed fall with the scale, and this test fails naming the scales.
 //!
 //! The world is written by the test: a street and a shop, with presence, movement and schedule —
 //! the smallest world in which a paced person walks 20 m or more toward their day (`N-D23`).
@@ -30,9 +31,9 @@ use mineworld_movement::Walking;
 use mineworld_server::WireObservation;
 use support::{Client, Server};
 
-/// How long one scale may take, in wall time: the walk is 21 strides, about 21 wall seconds.
+/// How long one scale may take, in wall time: the walk is 21 strides, 21 wall seconds at 1×.
 const BOUND: Duration = Duration::from_secs(180);
-/// The walk's stride, millimetres per wall second: movement's `WALK_STRIDE` at one step a wall second.
+/// The walking speed, millimetres per **world** second: movement's default (`ARC-391`, Weidmann 1993).
 const EXPECTED_MM_PER_S: f64 = 1_340.0;
 
 /// Where the scale-by-scale walker starts: 28 m east of the shop's street door, a walk of 21 strides.
@@ -60,11 +61,13 @@ fn world(directory: &Path, start_x: i64) -> std::path::PathBuf {
          there: { x: 12000, y: 3000 }\n",
     )
     .expect("shop");
-    // The walker's whole day is the shop; it starts `start_x` mm along the street from x = 0.
+    // The walker's whole day is the shop; it starts `start_x` mm along the street from x = 0. The work part is
+    // punctual and begins a minute after genesis, so the commute rung (a condition, no draw) sets out at the first
+    // consult at every scale; since RP-b1 a non-punctual part's walk is a rate's draw (`ARC-392`).
     std::fs::write(
         pack.join("people/walker.yaml"),
         format!(
-            "routine:\n  - {{ from: \"00:00\", place: shop, label: work }}\n  \
+            "routine:\n  - {{ from: \"00:01\", place: shop, label: work, punctual: true }}\n  \
              - {{ from: \"12:00\", place: shop, label: stock }}\ntags:\n  - walker\n\
              location:\n  place: street\n  position:\n    x: {start_x}\n    y: 3000\n"
         ),
@@ -113,9 +116,17 @@ fn median(mut values: Vec<f64>) -> f64 {
     values[values.len() / 2]
 }
 
-/// One scale: the walker's median speed in mm per wall second, and the median world seconds between
-/// two of its strides.
-async fn walk_at(pack: &Path, scale: u32) -> (f64, f64, usize) {
+/// One scale's walk as the watcher saw it: the median speed in mm per world second, the walk's world
+/// duration (first to last position), its wall speed over the whole walk (mm per wall second), and how
+/// many positions were seen.
+struct Walked {
+    world_speed: f64,
+    world_duration: i64,
+    wall_speed: f64,
+    positions: usize,
+}
+
+async fn walk_at(pack: &Path, scale: u32) -> Walked {
     let scale_text = scale.to_string();
     let server = Server::start(&[
         "server",
@@ -151,81 +162,93 @@ async fn walk_at(pack: &Path, scale: u32) -> (f64, f64, usize) {
         }
     }
     drop(server);
-    let (mut speeds, mut world_gaps) = (Vec::new(), Vec::new());
+    let mut speeds = Vec::new();
+    let mut travelled_total = 0.0;
     for pair in seen.windows(2) {
         let (dx, dy) = (pair[1].at.0 - pair[0].at.0, pair[1].at.1 - pair[0].at.1);
         #[allow(clippy::cast_precision_loss)]
         let travelled = ((dx * dx + dy * dy) as f64).sqrt();
-        let wall = pair[1].wall.duration_since(pair[0].wall).as_secs_f64();
-        speeds.push(travelled / wall);
-        #[allow(clippy::cast_precision_loss)]
-        world_gaps.push((pair[1].world - pair[0].world) as f64);
+        travelled_total += travelled;
+        let gap = pair[1].world - pair[0].world;
+        if gap > 0 {
+            #[allow(clippy::cast_precision_loss)]
+            speeds.push(travelled / gap as f64);
+        }
     }
     assert!(
-        speeds.len() >= 10,
-        "scale {scale}: a walk of 20 m or more, not {} strides",
+        speeds.len() >= 3,
+        "scale {scale}: too few positions of a 28 m walk to judge, {}",
         speeds.len()
     );
-    (median(speeds), median(world_gaps), seen.len())
+    let (first, last) = (seen.first().expect("seen"), seen.last().expect("seen"));
+    let wall = last.wall.duration_since(first.wall).as_secs_f64();
+    Walked {
+        world_speed: median(speeds),
+        world_duration: last.world - first.world,
+        wall_speed: travelled_total / wall,
+        positions: seen.len(),
+    }
 }
 
 #[tokio::test]
-async fn a_hosted_walker_covers_the_same_ground_per_wall_second_at_every_time_scale() {
+async fn a_hosted_walker_walks_at_the_world_s_speed_at_every_time_scale() {
     let directory = mineworld_test_support::scratch!("walking-pace");
     std::fs::create_dir_all(&*directory).expect("the scratch directory");
     let pack = world(&directory, START_X);
-    let mut medians = Vec::new();
+    let mut walks = Vec::new();
     for scale in [1_u32, 6, 12, 24] {
-        let (speed, world_gap, positions) = walk_at(&pack, scale).await;
+        let walked = walk_at(&pack, scale).await;
         println!(
-            "NW-9 scale {scale}: median {speed:.0} mm per wall second, {world_gap:.1} world s \
-             between strides, {positions} positions"
+            "NW-9 (ARC-391) scale {scale}: median {:.0} mm per world second, {} world s from first to last \
+             position, {:.0} mm per wall second, {} positions",
+            walked.world_speed, walked.world_duration, walked.wall_speed, walked.positions
         );
-        medians.push((scale, speed, world_gap));
+        walks.push((scale, walked));
     }
-    for (scale, speed, world_gap) in &medians {
-        assert!(
-            (speed - EXPECTED_MM_PER_S).abs() <= EXPECTED_MM_PER_S * 0.15,
-            "scale {scale}: median {speed:.0} mm/s, not 1 340 ± 15 % — every scale: {medians:?}"
-        );
-        let expected_gap = f64::from(*scale);
-        assert!(
-            (world_gap - expected_gap).abs() <= expected_gap * 0.15,
-            "scale {scale}: {world_gap} world seconds between strides, not {expected_gap} ± 15 % — \
-             the scale was not applied: {medians:?}"
-        );
-    }
-    let scaled: Vec<f64> = medians
+    let summary: Vec<(u32, f64, i64)> = walks
         .iter()
-        .filter(|(scale, ..)| *scale > 1)
-        .map(|(_, speed, _)| *speed)
+        .map(|(scale, walked)| (*scale, walked.world_speed, walked.world_duration))
         .collect();
-    let (slowest, fastest) = (
-        scaled.iter().copied().fold(f64::INFINITY, f64::min),
-        scaled.iter().copied().fold(0.0, f64::max),
-    );
-    assert!(
-        fastest <= slowest * 1.10,
-        "the 6×, 12× and 24× medians are not within 10 % of each other: {medians:?}"
-    );
+    for (scale, walked) in &walks {
+        assert!(
+            (walked.world_speed - EXPECTED_MM_PER_S).abs() <= EXPECTED_MM_PER_S * 0.10,
+            "scale {scale}: median {:.0} mm per world second, not 1 340 ± 10 % — every scale: {summary:?}",
+            walked.world_speed
+        );
+        // Frames come at 10 Hz: at scale s each end of the walk is seen up to s / 10 world seconds late.
+        let sampled = 2 + 2 * i64::from(*scale) / 10;
+        assert!(
+            (walked.world_duration - walks[0].1.world_duration).abs() <= sampled,
+            "scale {scale}: the walk took {} world seconds, at 1× {}: {summary:?}",
+            walked.world_duration,
+            walks[0].1.world_duration
+        );
+        if *scale <= 6 {
+            let expected = EXPECTED_MM_PER_S * f64::from(*scale);
+            assert!(
+                (walked.wall_speed - expected).abs() <= expected * 0.20,
+                "scale {scale}: {:.0} mm per wall second, not {expected:.0} ± 20 %",
+                walked.wall_speed
+            );
+        }
+    }
 }
 
 /// The bearer token the live variant's admin surface opens with (never the invite).
 const LIVE_TOKEN: &str = "walking-pace-live-admin-7d2a";
-/// Where the live walker starts: 40 m east of the shop's street door, a walk of 30 strides, so that each of the
-/// three segments holds nine strides or so.
-const LIVE_START_X: i64 = 52_000;
+/// Where the live walker starts: 100 m east of the shop's street door, a walk of 75 strides, so that each of the
+/// three segments holds enough positions: 10 at 6× (about 10 strides), 10 at 24× (about 24), the rest at 12×.
+const LIVE_START_X: i64 = 112_000;
 /// The positions after which the live walker is rescaled, and the scale it is rescaled to.
 const LIVE_RESCALES: [(usize, u32); 2] = [(10, 24), (20, 12)];
 
-/// AC-TWc-7 (TW-c, operator rule 2026-10-10): embodied pace across a live rescale. One `--solo` server at 6×; the
-/// walker is rescaled to 24× after its tenth position and to 12× after its twentieth. Each segment's median stride
-/// speed is 1.34 m/s ± 15 %, the three medians are within 10 % of each other, and the world time between strides
-/// is the scale in force ± 15 %.
+/// AC-TWc-7 (TW-c), as `ARC-391` restates it: the world's walking speed across a live rescale. One `--solo` server
+/// at 6×; the walker is rescaled to 24× after its tenth position and to 12× after its twentieth. Each segment's
+/// median speed is 1 340 mm per **world** second ± 15 %, the three medians are within 10 % of each other, and the
+/// host clock runs at the scale in force.
 ///
 /// Measured on the server's clock, not on the test's: a stride's speed is its length over the world seconds between
-/// the frames that showed it, divided by the scale in force, which is the wall time the host clock maps them to
-/// (`HostClock`; the clock's own arithmetic is tested in `runtime/world.rs`). Frames arrive at 10 Hz, so a frame's
+/// the frames that showed it (`HostClock`; the clock's own arithmetic is tested in `runtime/world.rs`). Frames arrive at 10 Hz, so a frame's
 /// arrival is up to 100 ms after its stride; on a one-second stride that is the whole 10 % this test allows between
 /// segments, and the test's own wall clock made it flaky (24× at 1 218 mm/s once). Only strides of one walk count: a
 /// pair whose two frames both show the walker walking to the same destination. The paced rule controller sometimes
@@ -315,9 +338,11 @@ async fn a_walker_keeps_its_pace_across_live_rescales() {
         let travelled = ((dx * dx + dy * dy) as f64).sqrt();
         #[allow(clippy::cast_precision_loss)]
         let gap = (after.world - before.world) as f64;
-        let wall = gap / f64::from(*scale);
+        if gap <= 0.0 {
+            continue;
+        }
         let entry = segments.entry(*scale).or_default();
-        entry.0.push(travelled / wall);
+        entry.0.push(travelled / gap);
         entry.1.push(gap);
     }
     let medians: Vec<(u32, f64, f64)> = segments
@@ -337,15 +362,10 @@ async fn a_walker_keeps_its_pace_across_live_rescales() {
         3,
         "three segments: 6×, 24×, 12×: {medians:?}"
     );
-    for (scale, speed, gap) in &medians {
+    for (scale, speed, _) in &medians {
         assert!(
             (speed - EXPECTED_MM_PER_S).abs() <= EXPECTED_MM_PER_S * 0.15,
-            "{scale}×: median {speed:.0} mm/s, not 1 340 ± 15 %: {medians:?}"
-        );
-        let expected = f64::from(*scale);
-        assert!(
-            (gap - expected).abs() <= expected * 0.15,
-            "{scale}×: {gap} world seconds between strides, not {expected} ± 15 %: {medians:?}"
+            "{scale}×: median {speed:.0} mm per world second, not 1 340 ± 15 %: {medians:?}"
         );
     }
     let speeds: Vec<f64> = medians.iter().map(|(_, speed, _)| *speed).collect();

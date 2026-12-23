@@ -171,6 +171,10 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// schema 2, whose version is part of every such fact's stored bytes): only the history fingerprint moves
 /// (0d6f3dba682dadf9 → db70f94ef580656c, 137 680 facts both); every day, facts, consult, request and activity line
 /// is unchanged. From this build's own `run`.
+/// Re-captured 2026-12-22 by RP-a (`pr-research-parity.md` §4.10, `ARC-391`) on its merge with CC-d (`efd1b15a7`): a walk
+/// is movement's world-time Process at 1.34 m/s and `walk-step` is gone. Consults 102 440 → 45 247 (the 58 571
+/// `walk-step` requests leave), walks 13 441 → 13 634, lines 12 255 → 12 562, `stopped-short` 1 833 → 917; no `kick` or
+/// `throw` is drawn in these 30 days (3 and 2 before). From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

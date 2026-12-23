@@ -11,14 +11,11 @@ use crate::scheduled::SeatSchedule;
 /// Which consult this is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
-    /// On the lattice: the scheduled acts, else `decide`, and the next stride when `decide` answers nothing
-    /// for a walker (step-11 N-D13). A reply consult owed at the same instant is this one.
+    /// On the lattice: the scheduled acts, else `decide`. A reply consult owed at the same instant is this one.
     Lattice,
-    /// A reply consult one world second after a fact addressed the seat (`ARC-392`): `decide`, then the
-    /// stride, never the scheduled acts, which run on the lattice only (`pr-scheduled-acts.md` §4.2).
+    /// A reply consult one world second after a fact addressed the seat (`ARC-392`): `decide`, never the
+    /// scheduled acts, which run on the lattice only (`pr-scheduled-acts.md` §4.2).
     Reply,
-    /// Between lattice instants, for a walker: only the next stride (SD-N15, SD-N16).
-    Stride,
 }
 
 /// One consult of one seat at one instant: observe, ask the controller, dispatch what it asked.
@@ -32,8 +29,6 @@ pub(super) struct Consult<'a> {
     /// The world time since the seat's last deciding consult (`Consult::elapsed`, `ARC-392`).
     pub(super) elapsed: SimDuration,
     pub(super) bucket: i64,
-    /// The run's stride cadence (`--stride`, `ARC-341`), told to the model as `Consult::stride`.
-    pub(super) stride: SimDuration,
     /// After a handback of a hosted seat: where its fallback's requests are journaled, and why (MC-0).
     pub(super) fallback: Option<Fallback<'a>>,
 }
@@ -66,13 +61,10 @@ impl Consult<'_> {
             seed,
             elapsed: self.elapsed,
             period: pace,
-            stride: self.stride,
             observation: &seen,
         };
-        if self.kind != Kind::Stride {
-            begun.replies.decided(self.k, self.at);
-        }
-        // On the lattice a seat with scheduled acts runs its band first (§4.2); strides are the model's alone.
+        begun.replies.decided(self.k, self.at);
+        // On the lattice a seat with scheduled acts runs its band first (§4.2); a walk is movement's (ARC-391).
         // The band's index when a scheduled act, not the model, made the request.
         let (decided, scheduled) = match (&schedule, self.kind) {
             (Some(schedule), Kind::Lattice) => {
@@ -80,10 +72,7 @@ impl Consult<'_> {
                     .band
                     .consult(model, &asked, true, &schedule.submitted)
             }
-            (_, Kind::Lattice | Kind::Reply) => {
-                (model.decide(&asked).or_else(|| model.step(&asked)), None)
-            }
-            (_, Kind::Stride) => (model.step(&asked), None),
+            (_, Kind::Lattice | Kind::Reply) => (model.decide(&asked), None),
         };
         let Some(decided) = decided else {
             return Ok(());

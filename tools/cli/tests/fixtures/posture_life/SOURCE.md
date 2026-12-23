@@ -107,3 +107,10 @@ all three files' `history` fingerprint line moved (Lakeside 10 393 facts `86eaa5
 and counts included, is unchanged, so no decision moved. Re-written by the test's writer
 (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not
 repeated.
+
+**Re-written 2026-12-22 (PR RP-a, `ARC-391`, its merge with main after CC-d, `efd1b15a7`).** A walk is movement's
+world-time Process (a stride a world second at 1.34 m/s) and `walk-step` is gone, so the stride consults leave and every
+resident's day moves: consults Lakeside 7 440 → 4 214, Market Town 9 611 → 3 925, Social Café 9 876 → 4 588; walks
+1 189 → 1 177, 885 → 912, 1 384 → 1 400; `stopped-short` 140 → 68, 92 → 39, 154 → 80. Re-written by the test's writer
+(`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not
+repeated.

@@ -56,13 +56,10 @@ PACE = 900
 """`run`'s default pace, in world seconds."""
 
 
-def _stride(seats: int) -> int:
-    """The smallest divisor of the pace that a run of `seats` accepts: more than the seats (`ARC-341`)."""
-    return next(d for d in range(seats + 1, PACE + 1) if PACE % d == 0)
-
-
 def _run_a_day(binary: Path, pack: Path, save: Path, seats: int) -> str:
-    stride = ["--stride", str(_stride(seats))] if seats >= 30 else []
+    # Since ARC-391 in-process seats are consulted on their lattice only, so a run takes up to `pace - 1` of them
+    # (the `ARC-341` note of 2026-12-13): no flag is needed for a hundred residents.
+    assert seats < PACE, seats
     done = subprocess.run(
         [
             str(binary),
@@ -75,7 +72,6 @@ def _run_a_day(binary: Path, pack: Path, save: Path, seats: int) -> str:
             "1",
             "--save",
             str(save),
-            *stride,
         ],
         capture_output=True,
         text=True,

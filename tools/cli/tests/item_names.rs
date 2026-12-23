@@ -36,16 +36,15 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use mineworld_contracts::{ActionResult, EntityId, EntityType, Rejection, WorldTime};
+use mineworld_contracts::{ActionResult, EntityId, EntityType, WorldTime};
 use mineworld_worldpack::{PackRoots, WorldPack};
 use serde_json::Value;
-use support::{Client, STEP_PACE, Server, walk_step, walk_to};
+use support::{Client, Server, walk_to};
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-/// How long the crawl waits for an arrival after a walk ends.
-const ARRIVAL: Duration = Duration::from_secs(5);
-/// The most strides one walk is paced for before the crawl gives the place up.
-const STRIDES: usize = 400;
+/// How long the crawl waits for an arrival: the world walks the walk (`ARC-391`), at the server's 24× a
+/// 400-stride walk in under 20 wall seconds.
+const ARRIVAL: Duration = Duration::from_secs(60);
 
 /// Every shipped world: each directory under `worlds/` with a `world.yaml`, and the commute-town
 /// test world (the needs fixtures' world).
@@ -235,14 +234,6 @@ async fn walk_into(client: &mut Client, actor: EntityId, place: EntityId) -> Opt
         (_, ActionResult::Accepted { .. }) => {}
         _ => return None,
     }
-    for _ in 0..STRIDES {
-        tokio::time::sleep(STEP_PACE).await;
-        match client.submit(walk_step(actor)).await {
-            (_, ActionResult::Accepted { .. }) => {}
-            (_, ActionResult::Rejected(Rejection::PreconditionFailed)) => break,
-            _ => return None,
-        }
-    }
     let deadline = Instant::now() + ARRIVAL;
     let wanted = place.to_string();
     while Instant::now() < deadline {
@@ -268,6 +259,9 @@ async fn crawl(world: &Path) -> Vec<Seen> {
         &entities,
         "--packs",
         &presentation,
+        // A walk takes world time (`ARC-391`): the crawl fast-forwards so that a walk across a town is seconds.
+        "--time-scale",
+        "24",
     ])
     .await;
     let mut seen = Vec::new();

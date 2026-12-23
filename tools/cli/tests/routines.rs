@@ -25,7 +25,7 @@ mod social;
 use std::collections::BTreeMap;
 
 use headless::{PACK, Tables, fresh, run};
-use mineworld_contracts::{Causation, EntityId, EntityKey, PlaceId, WorldTime};
+use mineworld_contracts::{Causation, EntityId, EntityKey, EventEnvelope, PlaceId, WorldTime};
 use mineworld_presence::Arrived;
 use mineworld_schedule::{AgendaChanged, RoutineAssigned};
 use social::decoded;
@@ -218,16 +218,38 @@ fn every_persons_day_is_kept_by_their_routine_process_and_the_seats_follow_it() 
 
     // ── It moves nobody: otto is no seat, and stays where he was put. ────────────────────────
     // With bodies (step-11 §19.6), otto may be nudged aside by somebody walking past him: an arrival
-    // caused by another person's request, never by schedule. Otto is no seat, so he never asks.
+    // caused by another person's request, or — since `ARC-391` — by the stride of another person's walk,
+    // the stride clock's wake that also moved that walker; never by schedule. Otto is no seat, so he never asks.
     let otto = id("otto");
+    let arrived_of =
+        |fact: &EventEnvelope| decoded::<Arrived>(fact).map(|a| a.person().entity_id());
     let arrivals: Vec<&Causation> = facts
         .iter()
         .filter(|fact| fact.event_type().as_str() == "arrived")
-        .filter(|fact| {
-            decoded::<Arrived>(fact).is_some_and(|arrived| arrived.person().entity_id() == otto)
-        })
+        .filter(|fact| arrived_of(fact) == Some(otto))
         .map(|fact| fact.caused_by())
         .collect();
+    let strode_another: std::collections::BTreeSet<String> = facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "arrived")
+        .filter(|fact| arrived_of(fact).is_some_and(|person| person != otto))
+        .filter_map(|fact| match fact.caused_by() {
+            Causation::Process(process) => Some(format!("{process:?}@{}", fact.at().seconds())),
+            _ => None,
+        })
+        .collect();
+    let by_wake: Vec<String> = facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "arrived" && arrived_of(fact) == Some(otto))
+        .filter_map(|fact| match fact.caused_by() {
+            Causation::Process(process) => Some(format!("{process:?}@{}", fact.at().seconds())),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        by_wake.iter().all(|wake| strode_another.contains(wake)),
+        "every arrival of otto a Process caused is a stride's that moved another walker at that wake: {by_wake:?}"
+    );
     assert_eq!(
         arrivals
             .iter()
@@ -237,9 +259,10 @@ fn every_persons_day_is_kept_by_their_routine_process_and_the_seats_follow_it() 
         "otto arrived once at genesis"
     );
     assert!(
-        arrivals
-            .iter()
-            .all(|cause| matches!(cause, Causation::WorldGenesis | Causation::Action(_))),
+        arrivals.iter().all(|cause| matches!(
+            cause,
+            Causation::WorldGenesis | Causation::Action(_) | Causation::Process(_)
+        )),
         "every later arrival of otto is caused by another person's request, never by his agenda: \
          {arrivals:?}"
     );

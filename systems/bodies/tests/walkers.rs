@@ -12,29 +12,34 @@
 //!                the pavement end with no stop by a solid (F-Ng-4, AC-Ng-3)
 //! ```
 //!
-//! Every request is made at the same instant (`support::NOW`), so walks that start together rank by
-//! entity id: the person listed first in a plan has the lower id and ranks higher.
+//! Walks started at one instant rank by entity id: the person listed first in a plan has the lower id
+//! and ranks higher. The stride clock (`ARC-391`) strides every walker once a world second in that
+//! rank order, so a "round" below is one world second and a step is one stride.
 
 mod support;
 
 use mineworld_bodies::{Body, PlaceShape};
-use mineworld_contracts::{ActionRecord, Location};
-use mineworld_movement::{Destination, Ended, WalkEnded, WalkStep, WalkTo};
+use mineworld_contracts::{ActionRecord, EntityId, Location};
+use mineworld_movement::{Destination, Ended, WalkEnded, WalkTo};
 use support::{CLEAR, Fact, GAP, Moved, Plan, R, Yard, distance2, encode, shape, xy};
 
-/// How a walk ended, from the facts of one `walk-step`.
-fn walk_outcome(moved: &Moved) -> Option<Ended> {
-    moved.events.iter().find_map(|event| {
-        event
-            .payload()
-            .payload_for::<WalkEnded>()
-            .ok()
-            .map(|payload| {
-                let ended: WalkEnded =
-                    serde_json::from_slice(payload).expect("movement's encoding");
-                ended.outcome()
-            })
-    })
+/// Every walk that ended among the facts of one world second: whose, and how.
+fn walk_outcomes(moved: &Moved) -> Vec<(EntityId, Ended)> {
+    moved
+        .events
+        .iter()
+        .filter_map(|event| {
+            event
+                .payload()
+                .payload_for::<WalkEnded>()
+                .ok()
+                .map(|payload| {
+                    let ended: WalkEnded =
+                        serde_json::from_slice(payload).expect("movement's encoding");
+                    (ended.person().entity_id(), ended.outcome())
+                })
+        })
+        .collect()
 }
 
 /// Starts a walk for `person` to `to`.
@@ -46,9 +51,9 @@ fn walk_to(yard: &mut Yard, person: &str, to: Location) {
     assert!(walk.accepted(), "{person}'s walk-to: {:?}", walk.result);
 }
 
-/// Steps every walker in turn, in the order given, until each walk ends or `bound` rounds have run;
-/// checks the invariant in `place` after every step. Each walker's outcome and the round it ended in,
-/// and every stop by a solid (a `stopped-short` naming nobody).
+/// Lets world seconds pass until each walk ends or `bound` seconds have run; checks the invariant in
+/// `place` after every second's strides. Each walker's outcome and the second it ended in, and every
+/// stop by a solid (a `stopped-short` naming nobody).
 fn step_all(
     yard: &mut Yard,
     walkers: &[&'static str],
@@ -58,36 +63,27 @@ fn step_all(
     let mut ended: Vec<Option<(usize, Ended)>> = vec![None; walkers.len()];
     let mut by_solid = 0;
     for round in 1..=bound {
-        for (index, walker) in walkers.iter().enumerate() {
-            if ended[index].is_some() {
-                continue;
+        let moved = yard.tick();
+        for fact in moved.facts() {
+            if let Fact::StoppedShort {
+                by: None, reached, ..
+            } = fact
+            {
+                println!("second {round}: stopped by a solid at {reached:?}");
+                by_solid += 1;
             }
-            let moved = yard.submit(
-                walker,
-                ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-            );
+        }
+        if let Some((a, b, closest)) = yard.closest(place) {
             assert!(
-                moved.accepted(),
-                "{walker}, round {round}: {:?}",
-                moved.result
+                closest >= i64::from(CLEAR).pow(2),
+                "second {round}: {a} and {b} stand {} mm apart",
+                closest.isqrt()
             );
-            for fact in moved.facts() {
-                if let Fact::StoppedShort {
-                    by: None, reached, ..
-                } = fact
-                {
-                    println!("round {round}: {walker} stopped by a solid at {reached:?}");
-                    by_solid += 1;
-                }
-            }
-            if let Some((a, b, closest)) = yard.closest(place) {
-                assert!(
-                    closest >= i64::from(CLEAR).pow(2),
-                    "round {round}: {a} and {b} stand {} mm apart",
-                    closest.isqrt()
-                );
-            }
-            if let Some(outcome) = walk_outcome(&moved) {
+        }
+        for (person, outcome) in walk_outcomes(&moved) {
+            if let Some(index) = walkers.iter().position(|w| yard.people[*w] == person)
+                && ended[index].is_none()
+            {
                 ended[index] = Some((round, outcome));
             }
         }
@@ -101,7 +97,7 @@ fn step_all(
 /// AC-Ng-1 (F-Ng-1): a one-door room, 4 × 3 m, its doorway point 0.4 m inside the south wall; five
 /// walkers set off for the street in the same step, as Market Town's residents do at 06:00 — once
 /// standing in a row across the room, once queued in a cross before the door. On N-f's head one walk
-/// of each ends `stalled`; now every walk ends `arrived` within 60 `walk-step`s.
+/// of each ends `stalled`; now every walk ends `arrived` within 60 seconds.
 #[test]
 fn five_walkers_leave_a_one_door_room_together() {
     let layouts: [[(i32, i32); 5]; 2] = [
@@ -152,7 +148,7 @@ fn five_walkers_leave_a_one_door_room_together() {
 
 /// AC-Ng-2: a hall 4 × 6 m split by a wall 1 m thick with a doorway 1 m wide and 1 m deep in its
 /// middle. "first" walks from the north half to the south and "second" from the south half to the
-/// north, both through the doorway, started in the same step; "first" has the lower id, so its walk
+/// north, both through the doorway, started at the same instant; "first" has the lower id, so its walk
 /// ranks higher. Both arrive, and only "second" ever steps aside for the other farther than a nudge
 /// (which every walker may still give anyone, step-11 SD-B7). On N-f's head this geometry already
 /// passes by nudges and the head-on bias; the scenario guards that R1 keeps it so.
@@ -183,47 +179,50 @@ fn two_walkers_meeting_in_a_narrow_doorway_both_pass() {
     let nudge_max = i64::from(R + GAP);
     let mut gave_way: Vec<(&'static str, i64)> = Vec::new();
     for round in 1..=40 {
-        for (index, walker) in walkers.iter().enumerate() {
-            if ended[index].is_some() {
+        let before: Vec<Option<(i32, i32)>> =
+            walkers.iter().map(|other| yard.point(other)).collect();
+        let both_walking = ended.iter().all(Option::is_none);
+        let moved = yard.tick();
+        println!(
+            "second {round}: first {:?}, second {:?}; {:?}",
+            yard.point("first"),
+            yard.point("second"),
+            moved.facts()
+        );
+        // A person moved aside by a stride: an `arrived` naming the mover as a second participant.
+        for event in &moved.events {
+            let [person, mover] = event.participants() else {
+                continue;
+            };
+            if event.event_type().as_str() != "arrived" {
                 continue;
             }
-            let before: Vec<Option<(i32, i32)>> =
-                walkers.iter().map(|other| yard.point(other)).collect();
-            let moved = yard.submit(
-                walker,
-                ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-            );
-            assert!(
-                moved.accepted(),
-                "{walker}, round {round}: {:?}",
-                moved.result
-            );
-            println!(
-                "round {round} {walker}: first {:?}, second {:?}; {:?}",
-                yard.point("first"),
-                yard.point("second"),
-                moved.facts()
-            );
-            for (person, at) in moved.displaced() {
-                let key = yard.key_of(person);
-                let other = walkers.iter().position(|w| *w == key).expect("a walker");
-                // Only while both walks are in progress: a walker whose walk has ended is idle, and
-                // the idle give way to every walker (ARC-330 R2).
-                if let (Some(from), true) = (before[other], ended.iter().all(Option::is_none)) {
-                    let stepped = distance2(from, xy(at)).isqrt();
-                    if stepped > nudge_max {
-                        gave_way.push((key, stepped));
-                    }
+            let key = yard.key_of(*person);
+            let Some(other) = walkers.iter().position(|w| *w == key) else {
+                continue;
+            };
+            let _ = mover;
+            // Only while both walks are in progress: a walker whose walk has ended is idle, and the
+            // idle give way to every walker (ARC-330 R2).
+            if let (Some(from), true) = (before[other], both_walking) {
+                let at = yard.location(key);
+                let stepped = distance2(from, xy(at)).isqrt();
+                if stepped > nudge_max {
+                    gave_way.push((key, stepped));
                 }
             }
-            if let Some((a, b, closest)) = yard.closest("hall") {
-                assert!(
-                    closest >= i64::from(CLEAR).pow(2),
-                    "round {round}: {a} and {b} stand {} mm apart",
-                    closest.isqrt()
-                );
+        }
+        if let Some((a, b, closest)) = yard.closest("hall") {
+            assert!(
+                closest >= i64::from(CLEAR).pow(2),
+                "second {round}: {a} and {b} stand {} mm apart",
+                closest.isqrt()
+            );
+        }
+        for (person, outcome) in walk_outcomes(&moved) {
+            if let Some(index) = walkers.iter().position(|w| yard.people[*w] == person) {
+                ended[index] = Some(outcome);
             }
-            ended[index] = walk_outcome(&moved);
         }
         if ended.iter().all(Option::is_some) {
             break;
@@ -282,65 +281,81 @@ fn the_street_leg_to_the_store_meets_no_solid() {
     assert_eq!(stops, 0, "no stride on the leg is stopped by a solid");
 }
 
-/// A dead-end corridor 1 m wide and 8 m long — too narrow for two people side by side — whose one
-/// door, 1 m from its north end, leads to the street. "ahead" stands 1.6 m from that end with a walk
-/// to the street in progress; "behind", who ranks lower (same instant, higher id), walks to the
-/// corridor's far end, past "ahead". How "behind"'s walk ended, and after how many of its own steps —
-/// `None` when it is still walking after `steps`. When `ahead_goes_after` is given, "ahead" walks out
-/// through the door after that many of "behind"'s steps.
-fn queue_behind(steps: usize, ahead_goes_after: Option<usize>) -> Option<(usize, Ended)> {
-    let corridor = shape((0, 0, 1_000, 8_000), &[]);
+/// A dead-end corridor 1 m wide and 12 m long — too narrow for two people side by side — whose one
+/// door, 1 m from its north end, leads to the street. Five people queue in it, 600 mm apart, the first
+/// 600 mm from the doorway point, and all set off for the street at once: single file through the
+/// door, each behind a walker whose walk ranks higher (lower id, same instant).
+///
+/// ARC-333 R2 at world-time walking (`ARC-391`): a walker stopped short by a higher-ranked walker is
+/// waiting, not stalled, so the back of the queue is still walking after more than STALLS_MAX seconds
+/// stopped behind the people ahead, and every walk arrives. (Before RP-a this test also held a walker
+/// whose sender stopped stepping, so that a queue never cleared and the walk behind it ended `stalled`
+/// after WAITS_MAX waiting steps. With the stride clock every walk strides each second, so a higher
+/// walker that stands still while walking no longer exists; WAITS_MAX ends only a jam whose head keeps
+/// being stopped itself, which `pr-research-parity.md` a6 measures per 1 000 walks.)
+#[test]
+fn a_queue_at_a_single_file_door_waits_and_clears() {
+    let corridor = shape((0, 0, 1_000, 12_000), &[]);
+    let queue = ["q1", "q2", "q3", "q4", "q5"];
     let mut yard = Yard::new(&Plan {
         places: vec![("street", None), ("corridor", Some(corridor))],
-        people: vec![
-            ("ahead", "corridor", Some((500, 6_400))),
-            ("behind", "corridor", Some((500, 3_000))),
-        ],
-        passages: vec![(("street", (1_000, 1_000)), ("corridor", (500, 7_000)))],
+        people: queue
+            .iter()
+            .zip([10_400, 9_800, 9_200, 8_600, 8_000])
+            .map(|(who, y)| (*who, "corridor", Some((500, y))))
+            .collect(),
+        passages: vec![(("street", (1_000, 1_000)), ("corridor", (500, 11_000)))],
         ..Plan::default()
     });
     let street = Location::in_place(yard.places["street"]);
-    let far_end = yard.at("corridor", (500, 7_700));
-    walk_to(&mut yard, "ahead", street);
-    walk_to(&mut yard, "behind", far_end);
-    for step in 1..=steps {
-        if ahead_goes_after == Some(step - 1) {
-            let (ended, _) = step_all(&mut yard, &["ahead"], "corridor", 5);
-            assert_eq!(ended[0].map(|(_, outcome)| outcome), Some(Ended::Arrived));
+    for who in queue {
+        walk_to(&mut yard, who, street);
+    }
+    // The longest run of consecutive seconds in which the last of the queue was stopped short and
+    // got less than 50 mm (STALL_PROGRESS) further.
+    let last = yard.people["q5"];
+    let mut stopped_run = 0;
+    let mut longest = 0;
+    let mut ended: Vec<Option<(usize, Ended)>> = vec![None; queue.len()];
+    for second in 1..=60 {
+        let before = yard.point("q5");
+        let moved = yard.tick();
+        let stopped = moved
+            .facts()
+            .iter()
+            .any(|fact| matches!(fact, Fact::StoppedShort { person, .. } if *person == last));
+        let still = match (before, yard.location("q5").local()) {
+            (Some(from), Some(_)) if yard.location("q5").place() == yard.places["corridor"] => {
+                distance2(from, yard.point("q5").expect("placed")) < 50 * 50
+            }
+            _ => false,
+        };
+        stopped_run = if stopped && still { stopped_run + 1 } else { 0 };
+        longest = longest.max(stopped_run);
+        if let Some((a, b, closest)) = yard.closest("corridor") {
+            assert!(
+                closest >= i64::from(CLEAR).pow(2),
+                "second {second}: {a} and {b} stand {} mm apart",
+                closest.isqrt()
+            );
         }
-        let moved = yard.submit(
-            "behind",
-            ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        );
-        if let Some(outcome) = walk_outcome(&moved) {
-            return Some((step, outcome));
+        for (person, outcome) in walk_outcomes(&moved) {
+            if let Some(index) = queue.iter().position(|w| yard.people[*w] == person) {
+                ended[index] = Some((second, outcome));
+            }
+        }
+        if ended.iter().all(Option::is_some) {
+            break;
         }
     }
-    None
-}
-
-/// ARC-333 R2: a walker queued behind a walker of higher rank who does not move is waiting, not
-/// stalled — its walk is still in progress after more than STALLS_MAX stopped steps — and it walks on
-/// when the one ahead goes; a queue that never clears still ends the walk `stalled`, after WAITS_MAX
-/// waiting steps (and the few strides it took to reach the queue and settle into it).
-#[test]
-fn waiting_behind_a_higher_walker_is_not_a_stall() {
-    let waits = mineworld_movement::WAITS_MAX as usize;
-    assert_eq!(
-        queue_behind(8, None),
-        None,
-        "still waiting after 8 steps (STALLS_MAX is {})",
-        mineworld_movement::STALLS_MAX
-    );
-    let then = queue_behind(waits + 10, Some(8));
-    println!("the queue clears after 8 steps: {then:?}");
-    assert!(matches!(then, Some((_, Ended::Arrived))), "{then:?}");
-    let never = queue_behind(waits + 10, None);
-    println!("the queue never clears: {never:?}");
-    assert!(
-        matches!(never, Some((step, Ended::Stalled)) if step > waits && step <= waits + 8),
-        "{never:?}"
-    );
+    println!("queue: {ended:?}; the last waited {longest} seconds in a row at most");
+    for (who, outcome) in queue.iter().zip(&ended) {
+        assert_eq!(
+            outcome.map(|(_, outcome)| outcome),
+            Some(Ended::Arrived),
+            "{who} gets out"
+        );
+    }
 }
 
 /// A walker standing legally near a wall — within a radius and a gap of it, as a stride may leave

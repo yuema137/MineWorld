@@ -81,14 +81,6 @@ impl DecisionModel for PriceReporter {
             .or_else(|| Rule.decide(&RuleParameters::default(), consult))
     }
 
-    fn step(
-        &self,
-        _parameters: &ReporterParameters,
-        consult: &Consult<'_>,
-    ) -> Option<ActionRequest> {
-        Rule.step(&RuleParameters::default(), consult)
-    }
-
     /// Band 3 is `rule` with its default parameters, so its bound is `rule`'s; bands 1 and 2 take no draw.
     fn busiest_draw(&self, _parameters: &ReporterParameters) -> PerHour {
         Rule.busiest_draw(&RuleParameters::default())

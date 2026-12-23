@@ -32,8 +32,8 @@ pub mod ticks;
 /// How long a test waits for the server to come up, and for a frame to arrive.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-/// The wait before each `walk-step` [`Client::walk_there`] sends: just over one token of the default
-/// request budget's 10 a second (`ARC-97`), so a walk of any length stays inside it.
+/// The wait between two paced requests a test sends: just over one token of the default request budget's
+/// 10 a second (`ARC-97`).
 pub const STEP_PACE: Duration = Duration::from_millis(110);
 
 /// What the server prints, followed by its bound address, once it holds its socket
@@ -653,34 +653,84 @@ impl Client {
     }
 
     /// Asks the world to walk `actor` to `to` (a point of `place`, or with [`None`] into `place`
-    /// through its doorway) with one accepted [`walk_to`], then sends [`walk_step`]s until the server
-    /// refuses one because the walk is over (`ARC-75`: the server routes, the client paces). Returns
-    /// every accepted step's answer, one per stride.
-    ///
-    /// The steps are paced under the host's default request budget (`ARC-97`: 10 submits a second
-    /// sustained, 20 at once), one every [`STEP_PACE`], as a real client paces a walk; a town crossing
-    /// takes more strides than the burst holds, and an unpaced loop is refused `rate_limited`.
+    /// through its doorway) with one accepted [`walk_to`], then waits while the world walks it — a
+    /// stride a world second (`ARC-391`) — until `actor`'s `walking` record is no longer disclosed.
+    /// Returns one entry per position of `actor` seen on the way (the `walk-to`'s identity, no events):
+    /// the strides as the observations showed them.
     pub async fn walk_there(
         &mut self,
         actor: EntityId,
         place: EntityId,
         to: Option<(i32, i32)>,
     ) -> Vec<(ActionId, Vec<EventId>)> {
-        self.submit_accepted(walk_to(actor, place, to)).await;
-        let mut steps = Vec::new();
-        for _ in 0..200 {
-            tokio::time::sleep(STEP_PACE).await;
-            match self.submit(walk_step(actor)).await {
-                (action_id, ActionResult::Accepted { events }) => steps.push((action_id, events)),
-                (_, ActionResult::Rejected(mineworld_contracts::Rejection::PreconditionFailed)) => {
-                    return steps;
+        let (asked, _) = self.submit_accepted(walk_to(actor, place, to)).await;
+        let mut strides = Vec::new();
+        let mut last = None;
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(600);
+        loop {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "the walk did not end within ten minutes"
+            );
+            // Only frames that reflect the walk-to: an earlier frame still queued shows no walk yet.
+            let ServerFrame::Observation {
+                acted_through,
+                observation,
+                ..
+            } = self.frame().await
+            else {
+                continue;
+            };
+            if acted_through.is_none_or(|through| through < asked) {
+                continue;
+            }
+            let me = observation.entity(actor);
+            let at = me.and_then(|entity| entity.location()).copied();
+            if at.is_some() && at != last {
+                if last.is_some() {
+                    strides.push((asked, Vec::new()));
                 }
-                (_, other) => {
-                    panic!("a step is accepted, or refused once the walk is over: {other:?}")
-                }
+                last = at;
+            }
+            let walking = me.is_some_and(|entity| {
+                entity
+                    .components()
+                    .iter()
+                    .any(|record| record.component_type().as_str() == "walking")
+            });
+            if !walking {
+                return strides;
             }
         }
-        panic!("the walk did not end in 200 steps");
+    }
+
+    /// Waits until the world has walked `actor`'s walk to its end (`ARC-391`): first seen under way (within
+    /// five seconds — a walk finished before any frame showed it is over already), then no longer disclosed.
+    pub async fn walk_ended(&mut self, actor: EntityId) {
+        let walking = |observation: &WireObservation| {
+            observation.entity(actor).is_some_and(|entity| {
+                entity
+                    .components()
+                    .iter()
+                    .any(|record| record.component_type().as_str() == "walking")
+            })
+        };
+        let under_way = tokio::time::timeout(
+            Duration::from_secs(5),
+            self.observation_where("the walk under way", walking),
+        )
+        .await;
+        if under_way.is_err() {
+            return;
+        }
+        // A walk across a town at real time is a minute or two (`ARC-391`): longer than PATIENCE.
+        let deadline = Instant::now() + Duration::from_secs(600);
+        while walking(&self.observation().await) {
+            assert!(
+                Instant::now() < deadline,
+                "the walk did not end within ten minutes"
+            );
+        }
     }
 
     /// Waits until this observer's observation satisfies `ready`, or fails the test.
@@ -868,8 +918,8 @@ pub fn stride(actor: EntityId, place: EntityId, x: i32, y: i32) -> Value {
 }
 
 /// One `walk-to` request (`ARC-75`): to a point of `place`, or, with [`None`], into `place` through
-/// the doorway its passage names. The server plans the route; the client then paces it with
-/// [`walk_step`]s.
+/// the doorway its passage names. The server plans the route and walks it, a stride a world second
+/// (`ARC-391`).
 pub fn walk_to(actor: EntityId, place: EntityId, to: Option<(i32, i32)>) -> Value {
     let local = to.map(|(x, y)| json!({ "x": x, "y": y, "z": 0 }));
     json!({
@@ -881,17 +931,6 @@ pub fn walk_to(actor: EntityId, place: EntityId, to: Option<(i32, i32)>) -> Valu
             "local": local,
             "facing": null,
         } } } },
-        "actor_location": null,
-    })
-}
-
-/// One `walk-step` request: the next stride of the actor's walk (`ARC-75`).
-pub fn walk_step(actor: EntityId) -> Value {
-    json!({
-        "actor": actor,
-        "action_type": "walk-step",
-        "target": null,
-        "payload": { "action_type": "walk-step", "payload": {} },
         "actor_location": null,
     })
 }

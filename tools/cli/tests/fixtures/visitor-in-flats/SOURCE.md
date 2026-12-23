@@ -12,8 +12,8 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `9614f58fe0080b245ae84f15acf59e87a1d9b41b02ab4f40f3f92078044e1c02` | 1 912 832 |
-| `social-cafe/world.sqlite` | `5c746b38dbf0b86fa8adfdaf808167a6fb5d8e4e452767e07e3f1e3c73d9d93a` | 1 187 840 |
+| `market-town/world.sqlite` | `df0467ac84e7208d6f4b3b26e5e7efee7533022b59300198341d4f03da2a0d2a` | 1 523 712 |
+| `social-cafe/world.sqlite` | `c098e1b323e505c254136b71b6a8ffd4ce3104114165b89c4378694ff5f27080` | 745 472 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
 
@@ -30,3 +30,17 @@ entries, in both saves, are at `apartments`: `became-acquainted at apartments` a
 
 **Hand edits: none.** A later binary may refuse these saves as configuration drift. If it does, they are
 re-recorded by the steps above, and this file's hashes are updated in a reviewed change that says why.
+
+**Re-recorded 2026-12-14 by RP-a (#845) on its merge with main `92ea967a3`.** The earlier saves were refused: Social
+Café's by `movement` v3 → v4 (RP-a's save break, `ARC-391`), Market Town's already on main by configuration drift on
+`needs` (PS-1 #848's three-process sleep pressure). Same steps, with `--time-scale 12` added to step 2: since RP-a the
+bundled worlds default to real time (Q-RP-1 B), and 80 wall seconds at 12× reach the same 07:15 as before. Checked
+with `mineworld perceived … --person visitor`: in both saves the visitor's last `person-entered-place` is `apartments`
+at 07:06:11, and the head is at 07:15:25. The graceful stop left a single file. Hashes above (previous `9614f58f…`,
+`5c746b38…`).
+
+**Re-recorded 2026-12-22 by RP-a (#845) on its merge with main after LT-a and CC-d (`efd1b15a7`).** The 2026-12-14
+saves were refused: `movement` is v5 (LT-a's v4 and RP-a's stride clock) and `conversation` is v8 (CC-d). Same steps,
+with `--time-scale 12`. Checked with `mineworld perceived … --person visitor`: in both saves the visitor's last
+`person-entered-place` is `apartments` at 07:08:27. The graceful stop left a single file. Hashes above (previous
+`7a418b42…`, `4f93980b…`).

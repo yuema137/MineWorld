@@ -11,82 +11,82 @@
 # reason 2026-12-13: re-recorded by PR RP-b1 (ARC-392): rule's initiatives are world-time rates on one joint roll (operator ruling A) and an addressed seat is consulted one second after the line, so every resident's day moves; captured from this test's own output on impl/rp-b1-cadence a3012f456. No bodies or doorway change.
 # reason 2026-12-13: re-recorded by PR CC-d (ARC-393; conversation v8): a line takes speaking time, its speaker holds the floor, silence counts from its end, and an addressed seat replies at the line's end, so every resident's day moves; no talk is refused Busy; captured from this test's own output on impl/cc-d-speaking-time (merged with main 8131701a0). No bodies or doorway change.
 # reason 2026-12-22: re-recorded after merging main bf0ec80c5 (LT-a #851: per-place occupancy; movement v4, bodies v13) into the CC-d branch; captured from this test's own output on impl/cc-d-speaking-time. No CC-d doorway or bodies change of its own.
+# reason 2026-12-22: re-recorded by PR RP-a (ARC-391, pr-research-parity.md §4.10) on its merge with main after CC-d (efd1b15a7): a walk is movement's world-time Process (a stride a world second at 1.34 m/s) and walk-step is gone. Consults 72417 -> 43796 (the 29467 walk-step requests leave); walks 12309 -> 12276; lines 13446 -> 13724. Captured from this test's own output on that merge. No bodies or doorway change.
 [mineworld] run Lakeside (lakeside): seats alba, bruno, celia, dario, elin, finn, greta, hugo, ines, nils; seed 7; to day 30; pace 900s; in memory
-day 1  revision -  facts 3269
-day 2  revision -  facts 6213
-day 3  revision -  facts 9184
-day 4  revision -  facts 12112
-day 5  revision -  facts 15062
-day 6  revision -  facts 17960
-day 7  revision -  facts 20946
-day 8  revision -  facts 23870
-day 9  revision -  facts 26792
-day 10  revision -  facts 29738
-day 11  revision -  facts 32684
-day 12  revision -  facts 35614
-day 13  revision -  facts 38647
-day 14  revision -  facts 41776
-day 15  revision -  facts 44719
-day 16  revision -  facts 47675
-day 17  revision -  facts 50777
-day 18  revision -  facts 53616
-day 19  revision -  facts 56585
-day 20  revision -  facts 59450
-day 21  revision -  facts 62335
-day 22  revision -  facts 65287
-day 23  revision -  facts 68158
-day 24  revision -  facts 71106
-day 25  revision -  facts 74087
-day 26  revision -  facts 77002
-day 27  revision -  facts 79948
-day 28  revision -  facts 82865
-day 29  revision -  facts 85818
-day 30  revision -  facts 88755
-consults   72417
-requests   accept-invitation accepted 1183
-requests   decline-invitation accepted 475
+day 1  revision -  facts 3256
+day 2  revision -  facts 6237
+day 3  revision -  facts 9295
+day 4  revision -  facts 12201
+day 5  revision -  facts 15131
+day 6  revision -  facts 18007
+day 7  revision -  facts 21063
+day 8  revision -  facts 24048
+day 9  revision -  facts 27028
+day 10  revision -  facts 29974
+day 11  revision -  facts 33020
+day 12  revision -  facts 35993
+day 13  revision -  facts 39055
+day 14  revision -  facts 42159
+day 15  revision -  facts 45100
+day 16  revision -  facts 48012
+day 17  revision -  facts 51063
+day 18  revision -  facts 53948
+day 19  revision -  facts 56928
+day 20  revision -  facts 59805
+day 21  revision -  facts 62706
+day 22  revision -  facts 65717
+day 23  revision -  facts 68618
+day 24  revision -  facts 71492
+day 25  revision -  facts 74499
+day 26  revision -  facts 77453
+day 27  revision -  facts 80357
+day 28  revision -  facts 83320
+day 29  revision -  facts 86303
+day 30  revision -  facts 89164
+consults   43796
+requests   accept-invitation accepted 1164
+requests   decline-invitation accepted 469
 requests   drink accepted 9
 requests   eat accepted 429
-requests   fish accepted 498
-requests   give accepted 1036
-requests   invite accepted 1667
-requests   join-group-activity accepted 355
-requests   leave-group-activity accepted 638
-requests   talk accepted 13446
-requests   walk-step accepted 29467
-requests   walk-to accepted 12309
+requests   fish accepted 497
+requests   give accepted 1064
+requests   invite accepted 1638
+requests   join-group-activity accepted 341
+requests   leave-group-activity accepted 641
+requests   talk accepted 13724
+requests   walk-to accepted 12276
 facts      agenda-changed 1210
 facts      appeared 10
-facts      arrived 29227
-facts      became-acquainted 72
-facts      conversation-ended 3650
-facts      conversation-started 3650
-facts      fishing-ended 495
+facts      arrived 29478
+facts      became-acquainted 68
+facts      conversation-ended 3666
+facts      conversation-started 3666
+facts      fishing-ended 494
 facts      fishing-spot 2
-facts      fishing-started 498
-facts      group-activity-ended 1181
-facts      group-activity-started 1183
+facts      fishing-started 497
+facts      group-activity-ended 1163
+facts      group-activity-started 1164
 facts      housed 10
-facts      invitation-accepted 1183
-facts      invitation-declined 475
-facts      invited 1667
+facts      invitation-accepted 1164
+facts      invitation-declined 469
+facts      invited 1638
 facts      item-kind-declared 13
 facts      items-consumed 438
-facts      items-produced 417
-facts      items-transferred 1036
-facts      joined-group-activity 355
-facts      left-group-activity 814
-facts      meal-ended 433
+facts      items-produced 419
+facts      items-transferred 1064
+facts      joined-group-activity 341
+facts      left-group-activity 811
+facts      meal-ended 429
 facts      named 10
 facts      passage-opened 9
 facts      person-entered-place 2414
 facts      place-named 10
-facts      relationship-changed 198
+facts      relationship-changed 200
 facts      routine-assigned 10
-facts      spoke 13446
+facts      spoke 13724
 facts      stocked 21
-facts      walk-ended 12309
-facts      walk-started 12309
-activity   days 1-30  alba move 2999 talk 1332  bruno move 3113 talk 1366  celia move 3433 talk 1293  dario move 2771 talk 1442  elin move 2878 talk 1497  finn move 2702 talk 1477  greta move 3355 talk 1241  hugo move 3039 talk 1009  ines move 2737 talk 1434  nils move 2440 talk 1355
+facts      walk-ended 12276
+facts      walk-started 12276
+activity   days 1-30  alba move 1334 talk 1373  bruno move 1312 talk 1431  celia move 1350 talk 1307  dario move 1283 talk 1538  elin move 1156 talk 1532  finn move 1203 talk 1435  greta move 1182 talk 1345  hugo move 1261 talk 1013  ines move 1122 talk 1381  nils move 1073 talk 1369
 faults     0
-history    88755 facts, fingerprint 16d4e0cc0174bf60 (FNV-1a 64, for reading; not evidence)
+history    89164 facts, fingerprint b03704191f8a4aa5 (FNV-1a 64, for reading; not evidence)

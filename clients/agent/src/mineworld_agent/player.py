@@ -2,8 +2,8 @@
 
 One seat per connection through `mineworld-sdk`'s `ResumingSeat` (INV-S27-1); the server's own observation
 rendered compactly with short references (`view.py`); the world's own offers, sent only as the newest
-observation offers them (`offers.attempt` / `offers.request`, INV-S27-3); the walk paced as the 2D client
-paces it (`mineworld_sdk.pacer`); the world never waiting (`handle.py`'s drain). The Player adds no world rule,
+observation offers them (`offers.attempt` / `offers.request`, INV-S27-3); a walk asked once and walked by the world
+(`ARC-391`); the world never waiting (`handle.py`'s drain). The Player adds no world rule,
 evaluates no requirement, carries world-authored text only as `WorldText` (INV-S27-12) and never shows a
 credential (INV-S27-11): the invite is a constructor argument, read only by `join`.
 
@@ -29,12 +29,11 @@ from typing import Annotated, Final, cast, get_args
 from mineworld_sdk import offers
 from mineworld_sdk.attributes import parse_locale
 from mineworld_sdk.offers import NotOffered
-from mineworld_sdk.pacer import Pacer, Step, Wait, Walking
 from mineworld_sdk.perceived import CursorCell
 from mineworld_sdk.reconnect import AnswerLost, NotConnected
 from mineworld_sdk.reconnect import SeatLost as SdkSeatLost
 from mineworld_sdk.resuming import Connector, ResumingSeat, Seen
-from mineworld_sdk.session import TRANSPORT_FAILURES, Answered, RefusedRequest, open_socket
+from mineworld_sdk.session import TRANSPORT_FAILURES, Answered, open_socket
 from mineworld_sdk.wire.contract import Accepted as WireAccepted
 from mineworld_sdk.wire.contract import (
     ActionRequest,
@@ -123,7 +122,6 @@ from mineworld_agent.refs import RefTable, UnknownRef
 from mineworld_agent.state import StateDir
 from mineworld_agent.status import fetch_status
 from mineworld_agent.view import (
-    WALKING,
     Caps,
     Incomplete,
     Moment,
@@ -162,10 +160,9 @@ FACT_TO_VIEW_PATIENCE: Final = 1.0
 WAIT_EVENTS: Final = 10
 """The most facts one `wait` returns (step-27 §5.4)."""
 
-TALK, WALK_TO, WALK_STEP, MOVE = (
+TALK, WALK_TO, MOVE = (
     ActionTypeId("talk"),
     ActionTypeId("walk-to"),
-    ActionTypeId("walk-step"),
     ActionTypeId("move"),
 )
 """The actions the adapter knows by name (step-27 §4.1; pr-s27c C-8). Everything else is `attempt`."""
@@ -375,13 +372,6 @@ class Player:
             locale=self._config.locale,
             on_inbox=None if hook is None else partial(hook, name),
             on_unconfirmed_leave=self._count_unconfirmed_leave,
-        )
-        handle.pacer = Pacer(
-            walking=lambda: _walking(handle),
-            paused=lambda: _paused(handle),
-            step=lambda: self._step(handle),
-            wall=self._now,
-            sleep=self._sleep,
         )
         handle.start()
         return handle
@@ -600,23 +590,18 @@ class Player:
         return result if still is None else result.model_copy(update={"outcome": still})
 
     async def walk_to(self, args: WalkToArgs) -> ActResult:
-        """Walk to the place, person or point `to`. Once the world accepts the walk, it goes on one step a second
-        until the seat arrives or the walk is stopped."""
+        """Walk to the place, person or point `to`. Once the world accepts the walk, the world walks it, one stride a
+        world second at my walking speed, until the seat arrives or the walk is stopped."""
         handle = self._seated(args.handle)
-        await _stop_pacing(handle)
         try:
             destination = _destination(handle, args.to)
         except UnknownRef:
             return self._act_result(handle, Refused(code="unknown_ref"))
-        result = await self._request(handle, WALK_TO, None, {"to": destination})
-        if result.outcome.kind == "accepted" and handle.pacer is not None:
-            await handle.pacer.start()
-        return result
+        return await self._request(handle, WALK_TO, None, {"to": destination})
 
     async def move(self, args: MoveArgs) -> ActResult:
         """Take one stride toward the point `to`, with an optional facing in degrees. It ends any walk."""
         handle = self._seated(args.handle)
-        await _stop_pacing(handle)
         try:
             to = _location(handle, args.to, args.facing_deg)
         except UnknownRef:
@@ -627,7 +612,6 @@ class Player:
         """Lie down to sleep where I am, for `minutes` world minutes, when the newest view offers sleeping. The same
         request a player's own menu sends: the world checks the length and the place, and refuses either by reason."""
         handle = self._seated(args.handle)
-        await _stop_pacing(handle)
         return await self._request(handle, SLEEP, None, {"for": args.minutes})
 
     async def list_for_sale(self, args: ListForSaleArgs) -> ActResult:
@@ -746,7 +730,6 @@ class Player:
     async def stop(self, args: StopArgs) -> ActResult:
         """Stop where this seat is, keeping its facing. It ends any walk."""
         handle = self._seated(args.handle)
-        await _stop_pacing(handle)
         here = handle.rendered().observation.self_location
         if here is None:
             return self._act_result(handle, Refused(code="not_offered"))
@@ -779,35 +762,6 @@ class Player:
                 caused = handle.inbox.caused_by(answer.action_id)
             await handle.reflecting(CAUSED_PATIENCE)
         return outcome_of(answer, caused)
-
-    async def _step(self, handle: Handle) -> Step:
-        """The pacer's `walk-step`, under the same lock as every other request of the handle."""
-        if handle.lost is not None:
-            return "stop"
-        try:
-            request = offers.request(
-                handle.rendered().observation, WALK_STEP, target=None, payload={}
-            )
-        except NotOffered:
-            return "stop"
-        try:
-            connection, answer = await handle.send(request)
-        except (AnswerLost, NotConnected):
-            return "stepped"
-        except SdkSeatLost as lost:
-            handle.lost = handle.lost or lost.reason
-            return "stop"
-        if isinstance(answer, RefusedRequest):
-            # Paused: the pacer sees the clock and sends nothing until the resume. Rate limited
-            # (S27-a, R-S27c-a-1): the handle's next submit already waits `retry_after_ms`; the walk
-            # goes on after it. Anything else ends the walk.
-            if answer.code == "paused":
-                return "stepped"
-            if answer.code == "rate_limited":
-                return Wait(handle.backoff())
-            return "stop"
-        handle.last_action = (connection, answer.action_id)
-        return "stepped" if isinstance(answer.result, WireAccepted) else "stop"
 
     # ── Time ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -955,22 +909,6 @@ def _loose(handle: Handle, ref: str) -> tuple[str, ...]:
     return rendered.loose.get(wanted, ())
 
 
-def _walking(handle: Handle) -> Walking:
-    """My own walk in the newest observation, for the pacer: only once that observation reflects the
-    last request (`acted_through`), so a step is never decided on an older one."""
-    if handle.newest is None or not handle.reflected():
-        return "unseen"
-    observation = handle.newest.frame.observation
-    me = next((e for e in observation.entities if e.id == observation.observer), None)
-    walking = me is not None and any(c.component_type == WALKING for c in me.components)
-    return "walking" if walking else "gone"
-
-
-def _paused(handle: Handle) -> bool:
-    clock = handle.seat.clock
-    return clock.paused if clock is not None else handle.seat.welcome.world.paused
-
-
 def _woken(handle: Handle, until: WaitFor, start: int, base: Seen | None) -> bool:
     match until:
         case AnyEvent() | SpokenTo() | WalkEnded():
@@ -994,11 +932,6 @@ async def _next_observation(handle: Handle, patience: float) -> None:
                 ):
                     return
                 await signal.wait()
-
-
-async def _stop_pacing(handle: Handle) -> None:
-    if handle.pacer is not None:
-        await handle.pacer.stop()
 
 
 def _ask(item: EntityId, price: int | None, for_shop: bool) -> JsonValue:
