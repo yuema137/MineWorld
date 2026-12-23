@@ -942,3 +942,5 @@ equivalent: `presence` drops a record that is not about the subject. M-leak repl
 | `clients/agent` (376, 1 skipped); T-14 | PASS |
 | `cognition/lm-controller`, before F-MT2-39 to F-MT2-41 | 1123 passed, 12 failed. Two were F-MT2-41's. Three, `test_lockstep_closings`, fail on this branch only: F-MT2-39, F-MT2-40, F-MT2-41 |
 | the other seven | FAIL, **not from MT-2**: `test_controller_server` (a, c; b fails now and then), `_unconfirmed_leave`, `_supervised_process` and `_lockstep_daily_life` fail at `e2a54383c` too; `_controller_resilience` and `_lockstep_run` fail at RP-a `4c7ff6cfb` and pass at `e2a54383c` |
+| `client_2d_interact_stub` (6, Godot 4.7.2) | PASS |
+| The channel's cost (D-MT2-6: lattice off at most 1.5 × lattice every 900 s) | PASS: pair-town, 10 days, seed 1, three runs each: 0.33 to 0.35 s of processor time off, 0.48 to 0.50 s on |
