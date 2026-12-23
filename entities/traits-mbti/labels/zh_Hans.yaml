@@ -1,7 +1,13 @@
 # traits-mbti's attribute words in Simplified Chinese (ARC-129; pr-mt1-traits-social.md §1.3). English is the
 # declaration itself (attributes/mbti.yaml). MineWorld's own short words; no text of the instrument is used.
+#
+# The locale's joining words are given here too: a world whose only zh_Hans label file is this one must still
+# have all seven (authoring/attributes/src/labels.rs `checked`), or it is refused with BadLabelFile. A world's
+# own labels/zh_Hans.yaml words win over these. (No other shipped pack gives zh_Hans attribute labels today; two
+# packs that both gave the joining words would be DuplicateLabel, pr-s30k-localisation.md §5.2.)
 format: 1
 locale: zh_Hans
+words: { list: "、", and: "和", join: "，", more: "……", pair: "：", "yes": 是, "no": 否 }
 labels:
   traits-mbti.ei:
     label: 外向–内向
