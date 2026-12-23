@@ -482,8 +482,13 @@ def test_a_takeover_is_hosted_and_a_leave_then_rejoin_is_hosted_with_the_backfil
             backfill = again.perceived()
             fresh = await asyncio.wait_for(backfill.__anext__(), PATIENCE_S)
             after = all(event_key(event.id) > event_key(batch.through) for event in fresh.events)
+            # The visitor's line itself, not just any fact after the cursor.
+            line = any(
+                event.event_type == "spoke" and "Good morning." in str(event.payload.payload)
+                for event in fresh.events
+            )
             await again.leave()
-            return first, elapsed, again.welcome.took_over, after and bool(fresh.events)
+            return first, elapsed, again.welcome.took_over, after and line
 
         first, elapsed, rejoined, backfilled = run(scenario(), timeout_s=90)
         print(
@@ -495,7 +500,7 @@ def test_a_takeover_is_hosted_and_a_leave_then_rejoin_is_hosted_with_the_backfil
             f"A-P6-4 is false: rejoin took_over {rejoined!r} (material stop)"
         )
         assert backfilled, (
-            "A-P6-4 is false: the rejoin did not backfill from the cursor (material stop)"
+            "A-P6-4 is false: the rejoin did not backfill the visitor's line from the cursor (material stop)"
         )
     finally:
         server.stop()

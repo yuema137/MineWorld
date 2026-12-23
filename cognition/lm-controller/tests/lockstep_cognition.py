@@ -45,7 +45,7 @@ def replies(request: CompletionRequest) -> Completion | BackendFailure:
     """Say something to the person who just spoke to me, by the label the prompt gives them; else nothing."""
     user = request.messages[1].text if len(request.messages) > 1 else ""
     speaker = speaker_of(user)
-    if speaker is None or speaker not in talk_to(user):
+    if speaker is None or speaker not in talk_to(request):
         return _choice(None, "")
     return _choice(speaker, f"Good to hear from you, {speaker}.")
 
@@ -58,7 +58,7 @@ def greets(request: CompletionRequest) -> Completion | BackendFailure:
     her.
     """
     user = request.messages[1].text if len(request.messages) > 1 else ""
-    reachable = talk_to(user)
+    reachable = talk_to(request)
     if (
         speaker_of(user) is None
         and reachable
