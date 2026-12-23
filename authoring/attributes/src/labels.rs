@@ -11,7 +11,8 @@
 //! ```
 //!
 //! Every file of one composition is merged per field in collection order: the world's files win over
-//! every pack's; two packs giving one field is `DuplicateLabel`. The merged [`Labels`] are presentation
+//! every pack's; two packs giving one field is `DuplicateLabel`, except that two packs giving the same
+//! joining word agree (the words are the locale's, not one pack's). The merged [`Labels`] are presentation
 //! data: they are never stated as a fact, so no label file moves a digest (I-k-1).
 
 use std::collections::BTreeMap;
@@ -245,7 +246,7 @@ impl LabelField for Field {
 }
 
 /// A raw merged value, with where it came from.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Raw {
     Text(String),
     Bands(Vec<String>),
@@ -423,6 +424,18 @@ impl Merging {
     fn put(&mut self, field: Field, raw: Raw, origin: &DataOrigin) -> Result<(), LabelRefusal> {
         self.fields.put(field, raw, origin)
     }
+
+    /// A joining word: the locale's, not one pack's, so two packs giving the same word agree and only
+    /// different words collide (`ARC-129` note 2026-12-22).
+    fn put_joining(
+        &mut self,
+        name: &'static str,
+        word: &Word,
+        origin: &DataOrigin,
+    ) -> Result<(), LabelRefusal> {
+        self.fields
+            .put_agreeing(Field::Joining(name), Raw::Text(word.0.clone()), origin)
+    }
 }
 
 impl Labels {
@@ -442,7 +455,7 @@ impl Labels {
             let merge = merging.entry(locale).or_default();
             if let Some(words) = &file.words {
                 for (name, word) in words.fields() {
-                    merge.put(Field::Joining(name), Raw::Text(word.0.clone()), &origin)?;
+                    merge.put_joining(name, word, &origin)?;
                 }
             }
             for (id, entry) in &file.labels {
