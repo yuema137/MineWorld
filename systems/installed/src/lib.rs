@@ -39,6 +39,7 @@
 
 mineworld_sdk::installed! {
     perception: mineworld_presence::PerceptionProvider;
+    occasions: mineworld_presence::OccasionProvider => [mineworld_motivation::MotivationSystem, mineworld_needs::NeedsSystem, mineworld_economy::EconomySystem, mineworld_group_activity::GroupActivitySystem, mineworld_sleep::SleepSystem,];
     extension mineworld_presence::ArrivalResolver => mineworld_presence::register_resolvers: [mineworld_bodies::BodiesSystem,];
     extension mineworld_movement::Wayfinder => mineworld_movement::register_wayfinders: [mineworld_bodies::BodiesSystem,];
     extension mineworld_bodies::Anchoring => mineworld_bodies::register_anchorings: [mineworld_posture::PostureSystem,];

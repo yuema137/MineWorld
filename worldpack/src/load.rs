@@ -342,6 +342,23 @@ impl WorldPack {
             .collect()
     }
 
+    /// The packs this world enables that answer the host-only scheduling channel (`ARC-398`), in the
+    /// order the pack composed them: one per pack on the installed set's `occasions` line, built from the
+    /// same owner contexts as [`providers`](Self::providers). A host asks them when a Person's state next
+    /// changes with time alone and takes the minimum; what they answer is never disclosed.
+    pub fn occasion_providers(&self) -> Vec<Box<dyn mineworld_presence::OccasionProvider>> {
+        let contexts = ProviderContexts::new(
+            self.systems()
+                .iter()
+                .filter_map(|capability| self.context(*capability))
+                .map(|context| &**context),
+        );
+        self.systems()
+            .iter()
+            .filter_map(|capability| Capability::occasion_provider(*capability, &contexts))
+            .collect()
+    }
+
     /// What is true of this world as it begins, as facts the systems that own that state will reduce.
     ///
     /// One per authored location today. A pack that could state a fact of its own choosing would be a

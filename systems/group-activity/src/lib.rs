@@ -50,6 +50,7 @@ pub mod error;
 pub mod event;
 pub mod interactions;
 pub mod kind;
+pub mod occasion;
 pub mod perception;
 pub mod process;
 pub mod system;

@@ -392,6 +392,10 @@ The contract, in full:
   sees the same state, and the host asks again. Returning an instant **later** than a change is a defect. An
   owner that searches within a horizon returns the horizon itself when it finds nothing inside it; `None` means
   "never, absent new facts" and is returned only when that is true.
+- **What counts as a change.** A word, a band, a record or an offer appearing, disappearing or becoming
+  available. A continuous quantity stated as a number (a need's level, a motive's intensity, a familiarity) moves
+  almost every second and is not one: its owner publishes the crossing of its word or band. A listed pack answers for
+  everything it owns that changes this way.
 - **Strictly after.** The returned instant is `> after`.
 - **Pure.** A function of the `WorldRead` and its arguments; it writes nothing and reads no other pack's
   private state (it may call another pack's published functions, as `motivation` calls `needs`').
@@ -1216,7 +1220,8 @@ economy   economy    people,  One section, three carriers (`ARC-38`, `ARC-112`, 
                               false` — the posted hours, the sign a passer-by sees, so closed and
                               sold out differ (`ARC-398`; schema 2, an old record decodes `open:
                               true`); `next_hours_change` publishes each next boundary of any
-                              shop's hours on the occasion channel; unattended,
+                              shop's hours on the occasion channel,
+                              and `next_proposal_lapse` a haggling proposal's end; unattended,
                               keepers may still re-price. Item — { reference:
                               <amount ≥ 1> }: the kind's typical worth, never charged. A price or
                               reference is 1 … 10^12. Refused at genesis by code: a person or

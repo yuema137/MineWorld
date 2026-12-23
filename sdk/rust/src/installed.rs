@@ -34,6 +34,20 @@
 /// }
 /// ```
 ///
+/// An optional **occasions line**, directly after `perception`, lists the packs that answer the host-only
+/// scheduling channel (`DECISIONS.md` `ARC-398`): a trait and the system types implementing it, each followed
+/// by a comma. It expands into `Capability::occasion_provider` (`Some` for a listed pack, built with
+/// `SystemPack::provider_in`) and `Capability::occasion_types` for the installed set's guard.
+///
+/// ```text
+/// mineworld_sdk::installed! {
+///     perception: mineworld_presence::PerceptionProvider;
+///     occasions: mineworld_presence::OccasionProvider => [ mineworld_motivation::MotivationSystem, ];
+///     Presence => mineworld_presence::PresenceSystem,
+///     Motivation => mineworld_motivation::MotivationSystem,
+/// }
+/// ```
+///
 /// A listed type must implement that trait and `Default`; one that does not is refused by the
 /// compiler, at the list. A register function takes `Vec<Box<dyn Trait>>`. Whether each listed type is
 /// also an installed pack is the installed set's own test, because the compiler cannot see it.
@@ -62,6 +76,41 @@
 /// The macro names no trait and no pack: a new catalog is one more line in the invocation.
 #[macro_export]
 macro_rules! installed {
+    (
+        perception: $perception:path;
+        occasions: $occasions:path => [ $( $Occasion:ty , )* ];
+        $( $rest:tt )+
+    ) => {
+        $crate::installed! { @lines [$perception] [] $( $rest )+ }
+
+        impl Capability {
+            /// This capability as an answerer of "when does your state next change for this Person with
+            /// time alone" — the host-only scheduling channel (`ARC-398`) — when the `occasions` line lists
+            /// its pack; built from the composition's owner `contexts` exactly as
+            /// [`Capability::provider`] is. `None` for a pack the line does not list.
+            pub fn occasion_provider(
+                self,
+                contexts: &$crate::__private::ProviderContexts<'_>,
+            ) -> ::core::option::Option<::std::boxed::Box<dyn $occasions>> {
+                let mine = self.type_id();
+                $(
+                    if mine == ::core::any::TypeId::of::<$Occasion>() {
+                        return ::core::option::Option::Some(::std::boxed::Box::new(
+                            <$Occasion as $crate::SystemPack>::provider_in(contexts),
+                        ));
+                    }
+                )*
+                let _ = contexts;
+                ::core::option::Option::None
+            }
+
+            /// The Rust paths of the types the `occasions` line lists, in the listed order: for the
+            /// installed set's guard, which refuses one that is not an installed pack, or one listed twice.
+            pub fn occasion_types() -> ::std::vec::Vec<&'static str> {
+                ::std::vec![ $( ::core::any::type_name::<$Occasion>(), )* ]
+            }
+        }
+    };
     (
         perception: $perception:path;
         $( $rest:tt )+
@@ -439,6 +488,14 @@ macro_rules! installed {
             pub const fn package(self) -> $crate::Package {
                 match self {
                     $( Self::$Variant => <$System as $crate::SystemPack>::PACKAGE, )+
+                }
+            }
+
+            /// The type identity of this capability's system type: how the `occasions` line finds which
+            /// capabilities it lists (`ARC-398`). Not an identity of the pack: [`Capability::id`] is.
+            pub fn type_id(self) -> ::core::any::TypeId {
+                match self {
+                    $( Self::$Variant => ::core::any::TypeId::of::<$System>(), )+
                 }
             }
 

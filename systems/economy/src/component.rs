@@ -514,11 +514,13 @@ mod tests {
     }
 }
 
-/// `shop-stock`: every shop of the world, by its place, and the kinds its operator asks for, holds at
-/// least one of, **and has on sale now** — kinds only, never counts (S35 N-h R5, Q-Nh-4; `ARC-364`
-/// N1-I6). What a shop window, a "sold out" or a "closed" sign tells a passer-by, so a person can skip a
-/// shop that has nothing for them without walking in to find out, and a controller that keeps no memory
-/// needs none (F-Ng-3). A shop outside its hours is listed with nothing stocked; schema unchanged.
+/// `shop-stock`: every shop of the world, by its place, whether its posted hours say it is open now, and
+/// the kinds its operator asks for, holds at least one of, **and has on sale now** — kinds only, never
+/// counts (S35 N-h R5, Q-Nh-4; `ARC-364` N1-I6). What a shop window, a "sold out" or a "closed" sign
+/// tells a passer-by, so a person can skip a shop that has nothing for them without walking in to find
+/// out, and a controller that keeps no memory needs none (F-Ng-3). A shop outside its hours is listed
+/// with `open: false` and nothing stocked, so closed and sold out differ (schema 2, `ARC-398`: the sign
+/// adds nothing the empty list did not already imply for a closed shop; an old record decodes as open).
 ///
 /// Disclosed to each living Person about itself, wherever it stands: perception lists only the place one
 /// stands in, so a shop's own record (its [`Listing`]) is seen from inside it alone. Computed when
@@ -528,18 +530,26 @@ pub struct ShopStock {
     shops: Vec<StockedShop>,
 }
 
-/// One shop's place and the kinds it has in stock, in item order.
+/// One shop's place, its sign, and the kinds it has in stock, in item order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StockedShop {
     place: PlaceId,
+    /// Whether its posted hours say it is open now: the sign. A record from before schema 2 has none and
+    /// decodes as open.
+    #[serde(default = "open_by_default")]
+    open: bool,
     stocked: Vec<ItemId>,
+}
+
+const fn open_by_default() -> bool {
+    true
 }
 
 owned_component! {
     component = ShopStock,
     owner = EconomySystem,
     component_type = "shop-stock",
-    schema_version = 1,
+    schema_version = 2,
 }
 
 impl ShopStock {
@@ -554,13 +564,22 @@ impl ShopStock {
 }
 
 impl StockedShop {
-    pub(crate) const fn new(place: PlaceId, stocked: Vec<ItemId>) -> Self {
-        Self { place, stocked }
+    pub(crate) const fn new(place: PlaceId, open: bool, stocked: Vec<ItemId>) -> Self {
+        Self {
+            place,
+            open,
+            stocked,
+        }
     }
 
     /// The shop's place.
     pub const fn place(&self) -> PlaceId {
         self.place
+    }
+
+    /// Whether its posted hours say it is open now: the sign.
+    pub const fn open(&self) -> bool {
+        self.open
     }
 
     /// The asked kinds the operator holds at least one of, in item order.

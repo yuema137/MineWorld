@@ -14,7 +14,8 @@
 //! ```
 //!
 //! The derived motives (`food`, `sleep`) need no `motives` component: they read `needs` alone (F-MT2-2).
-//! [`next_occasion`] wraps it, answering the horizon as an instant to ask again (F-MT2-3).
+//! [`MotivationSystem`](crate::MotivationSystem)'s `OccasionProvider` wraps it, answering the horizon as
+//! an instant to ask again (F-MT2-3).
 
 use mineworld_contracts::{EntityId, WorldTime};
 use mineworld_kernel::WorldRead;
@@ -154,6 +155,18 @@ pub fn next_band_change(
         });
     }
     candidates.into_iter().flatten().min()
+}
+
+impl mineworld_presence::OccasionProvider for crate::system::MotivationSystem {
+    /// [`next_occasion`]: when one of the Person's bands could next change.
+    fn next_occasion(
+        &self,
+        world: &WorldRead<'_>,
+        person: EntityId,
+        after: WorldTime,
+    ) -> Option<WorldTime> {
+        next_occasion(world, person, after)
+    }
 }
 
 /// The occasion channel's answer (`ARC-398`): [`next_band_change`], with nothing inside the horizon
