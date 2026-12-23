@@ -34,9 +34,11 @@ from mineworld_sdk.wire.ids import EntityKey
 from realserver import DECISIONS, INVITE, REPOSITORY, Server, binary
 from support import run
 from test_controller_server import (
+    TALK,
     _alice_id,  # pyright: ignore[reportPrivateUsage]
     _connector,  # pyright: ignore[reportPrivateUsage]
     _say,  # pyright: ignore[reportPrivateUsage]
+    _speak_until,  # pyright: ignore[reportPrivateUsage]
     _talk_available,  # pyright: ignore[reportPrivateUsage]
     _visitor,  # pyright: ignore[reportPrivateUsage]
     _wait_for,  # pyright: ignore[reportPrivateUsage]
@@ -48,6 +50,8 @@ pytestmark = pytest.mark.real_binary
 MODEL = "stub-model"
 STOP_BOUND_S = 15.0
 """`shutdown.FORCE_AFTER_S`: the process is gone by then, however its stop goes."""
+HELD_S = 12.0
+"""How long the other residents are given to act, inside the consult's 20 s deadline: her request is held throughout."""
 CONFIG = """\
 nickname = "cognition"
 
@@ -218,7 +222,11 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
         instance = (store / "instance").read_text(encoding="utf-8").strip()
         assert (store / instance / "memory.sqlite").is_file(), "ready means the home is open"
 
-        async def ask_and_wait() -> tuple[int, int]:
+        def acted_since(count: int, outside: set[str]) -> set[str]:
+            """Who made a request after the save's first `count`, but those in `outside`."""
+            return {actor for _, actor in _requests_by(server.save)[count:]} - outside
+
+        async def ask_and_wait() -> tuple[set[str], int]:
             visitor = await _visitor(server.url)
             async with visitor:
                 await _walk_into_reach(visitor)
@@ -230,11 +238,22 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
                     "Alice's request on the visitor's words reached the model",
                 )
                 held_at = len(_requests_by(server.save))
-                await asyncio.sleep(6)  # the model is still thinking: the town is not
-                return held_at, model.asked
+                # The model is still thinking: the town is not. The visitor speaks to somebody else, who answers.
+                frame = (await visitor.changed()).observation
+                other = next(
+                    a.target
+                    for a in frame.affordances
+                    if a.action_type == TALK and a.target not in (None, alice)
+                )
+                assert other is not None
+                outside = {str(alice), str(frame.observer)}
+                await _speak_until(
+                    visitor, other, lambda: bool(acted_since(held_at, outside)), HELD_S
+                )
+                return acted_since(held_at, outside), model.asked
 
         try:
-            held_at, asked = run(ask_and_wait(), timeout_s=120)
+            others, asked = run(ask_and_wait(), timeout_s=120)
         except (
             Exception,
             pytest.fail.Exception,
@@ -246,9 +265,7 @@ def test_closing_stdin_stops_a_supervised_process_mid_request_and_the_town_keeps
                 f"{failed}; the model heard {model.heard} ({model.asked} requests); "
                 f"the process said: {_stopped_account(process)}"
             ) from failed
-        during = _requests_by(server.save)[held_at:]
-        others = {actor for _, actor in during}
-        assert others, f"other residents acted while Alice's request was held: {during}"
+        assert others, "a resident other than Alice acted while her request was held"
 
         stopping = time.monotonic()
         assert process.stdin is not None

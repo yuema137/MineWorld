@@ -26,6 +26,9 @@ from mineworld_cognition.backend.scripted import ScriptedBackend
 from mineworld_cognition.memory.attribution import FactWords
 
 TALK_LINE = "I can talk to: "
+AFTER_LINE = "When that line ends I can talk to: "
+"""Whom a hosted seat may answer once the line in flight ends (`prompt._floor`, CC-d §4.4): a person who has just begun
+speaking to it is listed here and not in `TALK_LINE`, and the seat holds the decided reply until then."""
 WHOLE_LINE_RULE = "If those words appear in more than one line, quote the whole line, its time and speaker included."
 """The prompt's rule for a quote whose words more than one line holds (`controller/prompt.py`); the scripted model
 follows it only when the request carries it.
@@ -91,11 +94,14 @@ def speaker_of(user: str) -> str | None:
 
 
 def talk_to(user: str) -> list[str]:
+    """Whom the request says I may speak to: now, or as soon as the line in flight ends."""
+    people: list[str] = []
     for line in user.splitlines():
-        if line.startswith(TALK_LINE):
-            listed = line.removeprefix(TALK_LINE)
-            return [] if listed == "nobody" else [label.strip() for label in listed.split(",")]
-    return []
+        for start in (TALK_LINE, AFTER_LINE):
+            listed = line.removeprefix(start)
+            if listed not in (line, "nobody"):
+                people.extend(label.strip() for label in listed.split(","))
+    return people
 
 
 def remembered(user: str) -> list[tuple[str, str, str]]:

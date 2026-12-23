@@ -1301,6 +1301,16 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
       held duplicate rows from merges (regenerated); CC-d's `caption_check.gd` quit directly instead of through
       `SliceQuit` (#609); `systems/motivation` named an optional pack (`pr-mt1-traits-social.md` ledger); `test_felt.py`
       was not formatted; `test_needs_prompt.py` had an untyped value.
+    - *Seven more tests were stale, found by reading the failures on the pushed head.* Under ARC-393: relationships'
+      eviction script (its two contacts at one instant are now two people speaking to the holder), messages' `privacy`
+      (the harness runs a line's scheduled end first), and the 100-day test's scripted model (it now reads whom it may
+      answer once the line ends). Under ARC-392: `test_supervised_process`, `test_controller_unconfirmed_leave`, and
+      `test_controller_server`'s takeover and kill tests waited seconds for a resident to act unasked; a visitor now
+      speaks to that resident. The kill test runs at 12x and keeps AP6-8's 6 s bound.
+    - *Two defects of CC-d found on the way, not fixed here.* #873: a line is never answered when an ordinary consult
+      falls while it is being said (measured at a 1 s cadence: two-second lines 0 of 24, one-second lines 18 of 24).
+      #874: the hosted prompt's rules forbid answering a person who is still speaking. The launcher's living probe is
+      #875.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
 - [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**

@@ -297,10 +297,12 @@ fn a_crowd_of_300_never_exceeds_the_cap_and_forgets_its_oldest_ties() {
 }
 
 /// FA-3 (d): the eviction order, with `known_at_most: 5` and values set by the script. Holder `h`
-/// (p000) and seven counterparts p1 … p7, all hellos from `h`:
+/// (p000) and seven counterparts p1 … p7, all hellos from `h` but A's two. A contact counts both ways, and
+/// two people may speak to one listener at one instant while one speaker may not start two lines at it
+/// (`ARC-393`), so A's pair speak to `h`:
 ///
 /// ```text
-/// A  h → p1 and h → p2 at one instant                      p1 10, p2 10, both last at T_a
+/// A  p1 → h and p2 → h at one instant                      p1 10, p2 10, both last at T_a
 /// B  h → p3 ×2, h → p4 ×2, h → p5 ×3                       p3 20, p4 20, p5 30
 /// C  h → p6 (the 6th): p1 and p2 tie on familiarity and on the instant; the lower id goes → p1
 /// D  h → p2 ×2, h → p6 ×1                                  p2 30, p6 20
@@ -328,8 +330,8 @@ fn the_cap_evicts_lowest_familiarity_then_oldest_contact_then_lowest_id_and_neve
             .collect()
     };
     // A
-    assert!(forget(&crowd.talk(h, p[1])).is_empty());
-    assert!(forget(&crowd.talk_now(h, p[2])).is_empty());
+    assert!(forget(&crowd.talk(p[1], h)).is_empty());
+    assert!(forget(&crowd.talk_now(p[2], h)).is_empty());
     // B
     for (who, times) in [(3, 2), (4, 2), (5, 3)] {
         for _ in 0..times {
