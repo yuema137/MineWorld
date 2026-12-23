@@ -1,5 +1,5 @@
-day 1  revision -  facts 4046
-day 2  revision -  facts 7872
+day 1  revision 1488  facts 4046
+day 2  revision 2866  facts 7872
 consults   2542
 requests   accept-invitation accepted 38
 requests   buy accepted 30
