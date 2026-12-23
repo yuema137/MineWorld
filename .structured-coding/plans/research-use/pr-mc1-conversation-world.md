@@ -1,12 +1,13 @@
 # PR MC-1: silence and walking away become world facts with consequences (conversation, relationships, motivation)
 
-## DESIGN FROZEN r2, with revision r3 (2026-12-22) ruled and in red-team review
+## DESIGN FROZEN r2, with revision r3 (2026-12-22): ruled, and passed by the red team
 
 **Revision r3, 2026-12-22** (from [`pr-talk-regard.md`](pr-talk-regard.md) §§1.4, 3.6; red team `_reviews/870-20261222.md` C4). It repairs an inconsistency: D-MC1-1 r2 held
 at every silence, against T-1's "Bob answering → none".
 - **Part A, ruled by the operator on 2026-12-22 (relayed by the coordinator):** a line is unanswered only if its addressee said nothing in the whole conversation.
 - **Part B, ruled by the operator on 2026-12-22 (Q-MC1-4, relayed by the coordinator):** `departed` gains `walked_out`, and only a walk-out has consequences. Its passages are marked "r3-B".
-- **C1 may not start until the red team has passed r3 and this revision is merged.**
+- **Red team:** `/Users/yuema137/mineworld-worktrees/_reviews/870-r2-20261222.md`, PASS-WITH-NITS. Its F2 is folded in: `while:` scoping is dropped (D-MC1-3, T-3).
+- **C1 may not start until this revision is merged.**
 
 Everything else of r2 stays frozen. The passages changed are marked "r3".
 
@@ -153,7 +154,7 @@ during Bob's line → `departed { by: Ann, walked_out: true }` (r3-B), Bob's reg
 - **`walked_out` (r3-B).** The departure states `walked_out: true` iff the leaver was awake when last spoken to and either (a) leaves before `until` of a line addressed to them (they were being
   spoken to), or (b) had said no line in this conversation while the other had. Leaving after both have spoken and nobody is speaking is the end of an exchange that trailed off, not a breach: people often part
   without a formula. A speaker who leaves before the other has answered walks out on nobody, and the other has not ignored them.
-  *Evidence:* in eight recorded sessions 26 members left before the silence closed, 19 after both had spoken. Under r3-B 10 of the 26 are walk-outs (3 mid-line, 7 who never spoke).
+  *Evidence:* in eight recorded sessions 26 members left before the silence closed, 19 after both had spoken. Under r3-B 10 of the 26 are walk-outs (3 mid-line, 7 who never spoke) and 16 are not.
 - **A pending farewell wins.** If the leaver has a farewell in flight (CC-d: a farewell with words takes effect at
   `max(now, until)`), the conversation ends as `farewell { by }` at the departure instant: leave was taken.
 - **Not a departure:** a member starting another conversation in the same place (pairs, G-MC-4; red team C2a); a
@@ -163,14 +164,14 @@ during Bob's line → `departed { by: Ann, walked_out: true }` (r3-B), Bob's reg
 ### D-MC1-3 · `relationships`: three parameters
 
 ```yaml
-# configure/relationships.yaml (defaults shown; actor:, place:, while: scoping as today)
+# configure/relationships.yaml (defaults shown; actor:, target:, place: scoping as today; no while:, r3)
 - { unanswered_regard: -10, departed_regard: -15, farewell_regard: 0 }
 ```
 
 Bounds −1 000 … 1 000. On `conversation-ended` with `unanswered`, the speaker's regard for the addressee changes by
 `unanswered_regard` (a `relationship-changed` fact, as `declined_regard` emits one). On `departed { by }` with
 `walked_out` (r3-B), the other member's regard for `by` changes by `departed_regard`. (r3) `relationship-changed` is stated only when a level is crossed, as for `declined_regard`;
-and `relationships` answers no conditions today (`CONDITIONS` is unset), so `while:` scoping needs that added in C2 or is dropped from T-3. On `farewell { by }`, the other's by `farewell_regard`. A 0
+and `while:` scoping is **not** part of this PR: `relationships` answers no conditions (`CONDITIONS` is unset), and adding that is unrelated work. On `farewell { by }`, the other's by `farewell_regard`. A 0
 entry emits nothing. Sources in the schema: **authored default**; direction informed by Williams et al. 2000 and
 Goffman 1967 / Knapp et al. 1973 (stage plan §4.2). The sensitivity rule is written into MODULE_SPEC.
 
@@ -187,7 +188,7 @@ old situation, the contact close is applied (the conversation ended), then the s
 | --- | --- | --- |
 | T-1 | `systems/conversation/tests/unanswered.rs` (real kernel) | T-C1: silence after Ann's line → `unanswered { Ann, Bob, line }`; Bob answering → none; **(r3) Bob answering and Ann speaking last → none; three lines of Ann's and none of Bob's → stated**; **Bob asleep at the line → none**; Bob falling asleep before the gap → none; a line whose addressee was not in the audience is impossible (talk refused; asserted) |
 | T-2 | `systems/conversation/tests/departed.rs` | T-C2: Ann leaves the place → `departed { by: Ann }` at that instant; a farewell in flight → `farewell`; **Ann starting a conversation with Cal in the same place states no `departed`**; falling asleep in place states none. **(r3-B) both spoke, silence, Ann leaves before the gap → `walked_out: false`; Ann leaves during Bob's line → true; Ann, spoken to, leaves without a word → true; Ann speaks and leaves before Bob answers → false** |
-| T-3 | `systems/relationships/tests/conversation_consequences.rs` | regard −10 / −15 / 0 from the facts; entries at 0 emit nothing; `actor:`/`place:` scoping and a `while: provision` entry apply |
+| T-3 | `systems/relationships/tests/conversation_consequences.rs` | regard −10 / −15 / 0 from the facts; entries at 0 emit nothing; `actor:`/`place:` scoping applies; (r3) a `while:` entry is refused by the decoder, as today |
 | T-4 | `systems/motivation/tests/ignored.rs` | balance steps +100 / +60 after the fold; clamped; the addressee's and the leaver's balances unchanged by the step; entries at 0 change nothing |
 | T-5 | `systems/conversation/tests/restart.rs` (extended) | resume mid-gap, at the closing instant and at a departure: the uninterrupted log |
 | T-6 | `systems/conversation/tests/schema.rs` | a schema-2 `conversation-ended` decodes with `unanswered: None`; schema 3 round-trips |
@@ -278,8 +279,9 @@ Not started.
 - 2026-12-22, r3 (above). **Readers of both facts, to change together:** `relationships` (−10, −15), `motivation` (+100, +60) and MC-2's `drive`
   (`pr-mc2-drive-conversation.md` §§0, 2, which reads both; its text needs no change, but its expected counts of losses do). `mt-conversation.md` §4.1's "whose last line was addressed to a member who did not answer" is read with r3.
 - **Cost of part A:** a question ignored in mid-conversation is not recorded; 18 of 271 last lines in the eight sessions contain one.
-- **For any study that uses these facts:** in those sessions none of the 87 true non-answers was chosen (53 were host failures or a spent call budget; 34 were lines said while the addressee was asked about another line). The world
-  cannot tell, so the run must report it (`pr-talk-regard.md` §6).
+- **For any study that uses these facts:** of the 87 non-answers in those sessions, 53 were the host's failures; in 34 the person was never asked about the line, though it was in their prompt; none is recorded as chosen.
+  The 34 come from `Pending.offer` in the LM controller's `triggers.py`, which drops a second speaker's line (fix on branch `fix/second-speaker-waits`, a precondition for LM studies). The world
+  cannot tell these apart, so the run must report them (`pr-talk-regard.md` §6).
 
 | Commit | Implementation | Validation | Review | Evidence |
 | --- | --- | --- | --- | --- |

@@ -1,13 +1,13 @@
 # PR TR: talk changes regard, and time in contact, not a count of lines, builds familiarity
 
-## DRAFT r2 — not frozen
+## READY TO FREEZE (r2) — not frozen
 
-**Status:** r2 folds in the red-team review (PASS-WITH-NITS, C1–C4 and N1–N5: `/Users/yuema137/mineworld-worktrees/_reviews/870-20261222.md`)
+**Status:** r2 folds in both red-team reviews (`/Users/yuema137/mineworld-worktrees/_reviews/870-20261222.md`, and `870-r2-20261222.md`: PASS-WITH-NITS, F1–F3 and N1 folded in)
 and the operator's rulings of 2026-12-22, relayed by the coordinator (§9). Nothing here authorizes implementation.
 **Ruled:** the clock is real speaking time, slow and realistic, with no level change in three days accepted; research worlds only, with half-rate
 and off arms; "unanswered" means the addressee said nothing in the whole conversation. Then, with r2's numbers shown: the
-reference rate and its arms (Q-TR-2), no cap but limited claims (Q-TR-7), and what counts as a walk-out (Q-TR-8). Q-TR-5 and Q-TR-6 have not been asked and are outside this PR.
-The red team's re-review of r2 is outstanding, so this is not frozen.
+reference rate and its arms (Q-TR-2), no cap but limited claims (Q-TR-7), and what counts as a walk-out (Q-TR-8). Q-TR-5 and Q-TR-6 are deferred by the coordinator, not ruled by the operator, and are
+outside this PR. The coordinator checks this text before it is frozen.
 **Requested by:** the coordinator, 2026-12-22, after the v2.2 biographies: in eight Haiku sessions nobody's relationship
 ever changed level, although people talked hundreds of times.
 **Audit base:** `origin/main @ e2a54383c` (CC-d, #862, merged); the sessions predate it. Worktree
@@ -93,22 +93,24 @@ Directed ties below zero after three days, of 396 (`round2.py`), at §3.2's refe
 | --- | --- |
 | MC-1 r2 as written | 135 |
 | unanswered = the addressee never spoke; every departure a walk-out | 52 |
-| both amended (§3.6) | about 39 |
+| both amended (§3.6) | 41 |
 
 The cost of the ruled criterion: 18 of the 271 last lines contain a question, so at most that many real questions go unrecorded.
 
-**None of the 87 non-answers was a choice to stay silent.** `nonanswer.py` reads each addressee's decision log for the line that went unanswered:
+**Why the 87 did not answer: 53 were the host's failures; in 34 the person was never asked about the line, though it was in their prompt; none is recorded as chosen.** `nonanswer.py` reads
+each addressee's decision log for the line that went unanswered, and the red team reproduced the counts:
 
 | What the addressee's Controller did | Count |
 | --- | --- |
-| was asked about the line; both attempts failed the host's checks, so it fell back | 35 |
+| was asked about the line; its attempts failed the host's checks, so it fell back. Every failed attempt was a `say`: these people tried to answer | 35 |
 | was asked, and the seat's daily call budget was spent | 18 |
-| was asked at that moment about someone else's line; this line was in its input but was never put to it as something said to it | 34 |
-| considered the line and chose to do nothing | **0** |
+| **was never asked about the line:** the next consult was about another person's earlier line. This one was in its prompt, and in 33 of the 34 cases it acted on something else | 34 |
+| was asked and chose to do nothing | **0** |
 
-Across all eight sessions a consult about a line ended in a chosen silence 8 times, against 3 400 acts. So in these runs "being ignored" is an artefact of
-the host, not of people, and any regard it takes away would be too. §6 makes this a condition. This is evidence about the sessions, not a reason to look
-behind the Controller in a world rule: the world cannot know why nobody answered (I-TR-5).
+So 53 are proven not to be choices, and **34 are unknown**: those people could have turned to the speaker, and nobody asked them to. The cause of the 34 is a cognition fault. A seat has one waiting slot, and
+`Pending.offer` (`cognition/lm-controller/src/mineworld_cognition/controller/triggers.py`) drops a second speaker's line for good while another's is waiting. By the red team's count at least 80 of the
+4 330 lines were lost so. Across all eight sessions, a consult about a line ended in a chosen silence 8 times, against 3 400 acts. In these runs, then, "being ignored" cannot be read as people ignoring
+each other. §6 makes this a condition. It is not a reason to look behind the Controller in a world rule: the world cannot know why nobody answered (I-TR-5).
 
 Two smaller findings on the same document: `relationships` does not answer conditions (`CONDITIONS` is unset), so MC-1's "`while:`
 scoping as today" and T-3's `while: provision` entry cannot be written yet; and its "a `relationship-changed` fact, as
@@ -290,7 +292,9 @@ Made as a dated revision of `pr-mc1-conversation-world.md` (r3) in this PR, with
 | Events halved | 330 | halved (−5, −8, −15; +25, +10) | is it only the authored losses and gains? |
 | **Zero effect** | **0** | all 0 | regard stays 0; any "regard" finding here is an artefact |
 
-**Every study runs the five rate arms (0, 165, 330, 660, 1 400), and a conclusion counts only if it holds across them** (Q-TR-2, ruled). At 0, "holds" means that it does not come from this rule alone.
+**Every study runs the five rate arms.** 330 is the reference; 165, 660 and 1 400 are the other rates; **0 is the control.** A conclusion counts only if it holds at **165, 330, 660 and 1 400**, and the report says what
+remains at 0. *(The operator's ruling on Q-TR-2 says "in all arms". At 0, talk never raises regard, so a finding about regard gained by talking fails there by construction. Treating 0 as the control is **the coordinator's
+reading of the ruling, reported to the operator**.)*
 The two event-entry arms are this design's addition, from the red team's C3.
 
 **Conditions on any world that opts in** (also in MODULE_SPEC):
@@ -298,9 +302,11 @@ The two event-entry arms are this design's addition, from the red team's C3.
 1. MC-1 as amended is merged, or `regard_decay` is configured (§3.3).
 2. `spoke_familiarity: 0` and `activity_familiarity: 6`, so that every source of familiarity runs on one clock.
 3. No `drive` seat until its bands are set for this clock (§3.7).
-4. **The run reports why each non-answer happened** (budget spent, failed validation, asked about another line, chosen), as §1.4 does. A run in which non-answers are mostly the host's may not interpret a
+4. **The run reports why each non-answer happened** (budget spent, failed validation, **never asked**, chosen; each counted separately), as §1.4 does. A run in which non-answers are mostly the host's may not interpret a
    fall in regard or a rise in the social balance; the pre-registration names the share it accepts.
-5. Regard is not interpreted beyond 22 reciprocated minutes a pair, and time to reach a level is never a finding (§3.2). A report with long-run results says that they are an assumption of the rule.
+5. **For any LM study that reads regard or non-answers, the fix for dropped second speakers (branch `fix/second-speaker-waits`, G-TR-7) is merged first.** Otherwise whoever speaks second in a group is ignored by the machinery and
+   charges the listener regard for it.
+6. Regard is not interpreted beyond 22 reciprocated minutes a pair, and time to reach a level is never a finding (§3.2). A report with long-run results says that they are an assumption of the rule.
 
 - For people driven by an LM, the arms can be computed from **one** session's facts, but only while all of these hold: no arm crosses a level (a crossing is told to the person), no seat runs a Controller that reads
   the values (`motivated`, `drive`, the rule fallback where it does), and Q-TR-6 is not built. Otherwise each arm is its own run.
@@ -333,13 +339,39 @@ because no model behaviour is claimed.
 
 One PR, size S. If MC-1 is on `main` by then, the version rises once on top of it; if not, T-11 … T-13 move to MC-1.
 
-- **C1 `feat(relationships): talk time builds familiarity, and reciprocated talk builds regard (opt-in)`** — `interactions.rs` (three parameters, their
-  sources and "modelling choice" in the schema text), `component.rs` (the ledger, remainders), `system.rs` (`spoke`'s change, §3.5). T-1 … T-6, T-8, T-9.
-  - [ ] Implementation · [ ] Validation · [ ] Review
-- **C2 `test(cli),docs: parity, resume, MODULE_SPEC, ARC-399`** — T-7, T-10, T-11; MODULE_SPEC §4.2 with §6's arms and conditions; README; generated reference.
-  - [ ] Implementation · [ ] Validation · [ ] Review
+Order: C1 → C2.
 
-Each commit's full eight-section checklist and the execution contract are written at freeze, once §9 is ruled.
+### C1 `feat(relationships): talk time builds familiarity, and reciprocated talk builds regard (opt-in)`
+
+1. **Goal.** The rule of §3.1. First, because everything else reads it.
+2. **Scope.** `systems/relationships/src/{interactions.rs, component.rs, system.rs, codec.rs}` and its tests. **Non-goals:** `conversation`, `level.rs`, the curves, the five existing increments.
+3. **Implementation.**
+   - [ ] the three parameters with bounds; their sources, "modelling choice" and "calibration target: Hall 2019" in the schema text
+   - [ ] the `talk` ledger `{ mine_s, theirs_s, familiarity_rest, regard_rest }`, absent until a rate applies
+   - [ ] `discloses` strips the ledger explicitly
+   - [ ] `spoke`'s change in whole integers, with the diminishing factor and clamping
+   - [ ] the re-base window, for `spoke` alone (§3.5)
+   - [ ] the pack's `VERSION` rises by one from the base's
+4. **Validation.** T-1 … T-6, T-8, T-9. No Gate.
+5. **Acceptance.** Hand-computed integers match; M-1 … M-7, M-9 … M-11 and M-15 caught.
+6. **Failure cases.** An old save's entry with no ledger starts from zero totals; a rate changed between two worlds never rewrites stored values; a forgotten acquaintance loses its ledger with it.
+7. **Commands.** `cargo test -p mineworld-relationships`; `cargo clippy -p mineworld-relationships -- -D warnings`.
+8. **Boundary.** One pack.
+
+- [ ] Implementation · [ ] Validation · [ ] Review (single ownership; no level, count or target in the rule; `system.rs` stays under its size trigger)
+
+### C2 `test(cli),docs: parity, resume, MC-1 together, MODULE_SPEC, ARC-399`
+
+1. **Goal.** The integration checkpoint and the record.
+2. **Scope.** `tools/cli/tests/` (one new file); `docs/MODULE_SPEC.md` §4.2; the pack's README; generated `docs/reference`; `docs/decisions/ARC-399.md` and `INDEX.md`; the digests §4 names. **Non-goals:** switching any bundled world on.
+3. **Implementation.** [ ] T-7 against the base build; [ ] T-10; [ ] T-11 … T-13; [ ] §6's arms and all six conditions in MODULE_SPEC, with §3.2's range and its assumptions.
+4. **Validation.** T-7, T-10 … T-13.
+5. **Acceptance.** Base and head fact logs of every bundled world are equal; only composition digests move, each listed; M-8, M-12 … M-14, M-16, M-17 caught.
+6. **Failure cases.** Any other fact moves: stop (§11). MC-1 not on the base: T-11 … T-13 move to MC-1's C2 and are recorded there.
+7. **Commands.** The named tests of `mineworld-cli`; the documentation generators' `--check`.
+8. **Boundary.** No behaviour change.
+
+- [ ] Implementation · [ ] Validation · [ ] Review (English authoritative; mirrors stay mirrors)
 
 **Non-goals.** New levels or thresholds; judging a line's content or tone; co-presence without talk; changes to `conversation`, a Controller or a prompt.
 
@@ -356,7 +388,8 @@ build: no source says liking stops there, and choosing the ceiling would choose 
 - **G-TR-5. Valence, the main way this rule can be wrong.** It is blind to content: a quarrel or an insult raises regard as a kind word does. Judging the text is ruled out here (E-2, E-8, no model in a world rule).
   A later design could let a speaker *declare* an act such as an insult or an apology, as a fact. Until then a study may not read regard as "how well the talk went".
 - **G-TR-6.** `drive`'s familiarity bands need values for this clock (§3.7, MC-2).
-- **G-TR-7.** An LM person is asked about one line at a time, so a line said while someone else is speaking to them can go unanswered without being weighed (34 of 87, §1.4). That is a cognition-lane matter.
+- **G-TR-7. A second speaker's line is dropped** (§1.4): `Pending.offer` in the LM controller's `triggers.py` keeps one waiting line per seat, on hosted and lockstep seats alike. CC-d does not fix it. A cognition lane is
+  fixing it (branch `fix/second-speaker-waits`). It is a precondition for LM studies (§6, condition 5), not for this rule.
 - **G-TR-3.** Hours at work count like any others, though Hall found they count for less. A world can scope the rate by `place`.
 - **G-TR-4.** Similarity and personality match, which also drive liking, are not modelled.
 
@@ -369,11 +402,11 @@ build: no source says liking stops there, and choosing the ceiling would choose 
 | **Q-TR-1** | Count by real speaking time: familiarity slowly; regard only from two-sided talk, with diminishing gains; falls from being ignored, refused, or fading. No level change in three days is accepted |
 | **Q-TR-3** | A line is unanswered only if the addressee said nothing in the whole conversation |
 | **Q-TR-4** | Research worlds only, with half-rate and off arms |
-| **Q-TR-2** | Reference 330 regard an hour of two-sided speech; every study also runs 0, 165, 660 and 1 400; a conclusion counts only if it holds across the arms |
+| **Q-TR-2** | Reference 330 regard an hour of two-sided speech; every study also runs 0, 165, 660 and 1 400; a conclusion counts only if it holds across the arms (0 read as the control: §6) |
 | **Q-TR-7** | No cap on what talk can build. Limit the claims, and say in reports that long-run results are an assumption |
 | **Q-TR-8** | Leaving in silence after both have talked is not a slight. It counts only if someone leaves while being spoken to, or leaves without ever answering |
 
-**Open, not asked yet, and outside this PR:**
+**Deferred by the coordinator, not ruled by the operator, and outside this PR:**
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
@@ -383,7 +416,8 @@ build: no source says liking stops there, and choosing the ceiling would choose 
 ## 10. Ledger
 
 - 2026-12-22: r1 written from the audit of §1. No implementation, no model run, $0.
-- 2026-12-22: Q-TR-2, Q-TR-7 and Q-TR-8 ruled with r2's numbers shown, relayed by the coordinator. Not frozen: the red team's re-review of r2 is outstanding.
+- 2026-12-22: Q-TR-2, Q-TR-7 and Q-TR-8 ruled with r2's numbers shown, relayed by the coordinator.
+- 2026-12-22: the red team passed r2 with nits. F1 (the claim about the 87), F2 (MC-1's `while:`, dropped), F3 (rulings, contract, checklists) and N1 (the 0 arm) are folded in. **Ready to freeze.**
 - 2026-12-22: r2. Rulings recorded, without a rate. MC-1 revised (r3) in the same PR. No implementation, no model run, $0.
 
 | Red-team item | Disposition in r2 |
@@ -391,6 +425,28 @@ build: no source says liking stops there, and choosing the ceiling would choose 
 | C1 the regard rate | §3.2: re-derived on the speech clock with the anchored scale, as a range with its assumptions; arms span it. Checked in the paper: Table 2's word counts 490.5–530.7 and the anchors |
 | C2 weeks, extrapolation, valence, calibration | §3.2 (times to each threshold, the 22-minute limit, Hall as calibration target), Q-TR-7, G-TR-5 |
 | C3 losses, dominance, activities, readers | §3.3, §3.7, §6's conditions and the halved arm |
-| C4 the MC-1 amendment | §3.6 and MC-1 r3: `departed`, `motivation`, MC-2; counts corrected; the consult check was run (§1.4): 0 of 87 non-answers were chosen |
+| C4 the MC-1 amendment | §3.6 and MC-1 r3: `departed`, `motivation`, MC-2; counts corrected; the consult check was run (§1.4): 53 of the 87 were host failures, 34 were never asked, none is recorded as chosen |
 | N1 strip the ledger · N2 the window · N3 one session, many arms · N4 credit at the start · N5 `words_per_minute` | §3.1 · §3.5 and a parameter · §6 · §3.1 · I-TR-3 |
 | Added mutants | M-15, M-16, M-17 |
+
+| Commit | Implementation | Validation | Review | Evidence |
+| --- | --- | --- | --- | --- |
+| C1 | [ ] | [ ] | [ ] | |
+| C2 | [ ] | [ ] | [ ] | |
+
+## 11. Execution contract
+
+In force only once the header says DESIGN FROZEN. It specializes `.claude/skills/structured-coding/prompts/implementation-working-rules.md` and `test-ci-gate-rules.md`, which the
+implementation session reads in full.
+
+- **PR:** research-use, TR (C1 → C2). **Primary design:** this document, r2.
+- **Binding documents:** `CLAUDE.md`; `CORE_CONCEPTS.md`; `MODULE_SPEC.md` §4.2; `ENGINEERING_RULES.md` §23; `ENGINEERING_STANDARDS.md`; `ARC-28`, `ARC-86`, `ARC-393`; `pr-mc1-conversation-world.md` r3.
+- **Base:** `origin/main` at the session's start. Preferred after MC-1, so that T-11 … T-13 run here. Re-audit `systems/relationships` if MC-1 or RI-a has landed; the three share its version and `component.rs`, so they do not run at the same time.
+- **Branch and worktree:** `impl/tr-talk-regard`, `/Users/yuema137/mineworld-worktrees/impl-tr`; one session.
+- **Frozen invariants:** I-TR-1 … I-TR-6; the rule, the three parameters with their names, defaults and bounds; the reference values; §6's arms and conditions.
+- **Validation budget:** package-scoped commands through `cast-slots/with-slot.sh`; no full-workspace run; the base and head parity run once each. Real model runs: none. **Spending:** $0.
+- **Live documentation:** §8's check boxes and §10. **Handoff:** the lane's section of `research-use/handoff.md`.
+- **Endpoint authority:** implementation, local validation and semantic commits once frozen; pushing the lane's own branch and opening the PR under `CLAUDE.md` §3.4 (2026-11-27). Merge is the coordinator's, under §3.4.
+- **Post-merge owner:** the implementation session updates this document; the coordinator tells the study lanes which conditions of §6 are met.
+- **Stop and return if:** a bundled world's fact log moves; the rule needs a kernel, `conversation` or cognition change; `spoke` no longer carries `until`; any frozen name, default, bound or reference value must change.
+- **Normal stop:** ready for operator review; do not merge.
