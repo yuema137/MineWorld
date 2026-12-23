@@ -24,13 +24,19 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
 - **Evidence, audit and findings:** design §11 (ledger, §11.1 findings, §11.2 validation and mutants) and the two audit
   tables in `docs/decisions/ARC-398.md`. The owner audit is complete: 34 files, no class (iii).
 - **PR:** draft #871. The red team reviews head `9e53a0c2e` (C1–C3, C7).
-- **On top of that head, local until the coordinator sends the red-team findings (do not push before):** the merge of
-  `origin/main @ e2a54383c` (CC-d #862), then `conversation`'s provider (`systems/conversation/src/occasion.rs`), with
-  findings F-MT2-15 … 19 and its nine mutants in design §11.
+- **On top of that head, local only. Do not push** until #845 is on main (it carries RP-a's diff):
+  `mt2/m1-reviewed` (local branch) = milestone 1 + `origin/main @ e2a54383c` + `conversation`'s provider; then the
+  merges of RP-a `580b6a0db` and `4c7ff6cfb`; then C4 and C5.
+- **C4** (`tools/cli/src/run/{occasions,schedule,consult}.rs`, `cognition/decision/src/model.rs`): the occasion loop,
+  the latency rule as corrected (F-MT2-21), `--lattice`, resume, the report's `occasions` lines. Tests are in the crate
+  (`run/occasion_tests.rs`) because no installed model is `Perceived` before `drive`.
+- **C5**: the server's hosted seats (`HostedController::notices_changes`, `HostedWorld::changing`), external seats'
+  steps at channel instants, `think_every_minutes` 0, `schedule`'s provider (F-MT2-25).
+- **C3's rest**: `movement` needs no provider (F-MT2-20); T-17 is the evidence.
 
 ## Waiting on
 
-1. **RP-a #845** for C4–C6 and `movement::next_reach_change` (T-17). Poll `gh pr view 845 --json state`.
+1. **RP-a #845** on main, to push: then merge `origin/main` and check that the tree difference is only MT-2's.
 2. **The red team on #871** at `9e53a0c2e`, after #861's review; nothing is pushed before its findings arrive.
 3. **An operator decision on F-MT2-9** before C6: `invite` changes nothing its inviter sees. The coordinator is
    asking the operator; implement neither option until then.
@@ -39,10 +45,8 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
 ## Next actions (exact)
 
 1. Answer the red team on C1–C3 and C7.
-2. When #845 is on main: merge `origin/main`; expect conflicts in `sdk/rust/src/installed.rs`, `worldpack/src/load.rs`
-   and `systems/economy` if #861 is in too; add `movement`'s provider and its name to the occasions line.
-3. C4 (`tools/cli/src/run/{occasions,schedule,consult}.rs`, `cognition/decision`), then C5, then C6, as the design
-   orders. `WorldPack::occasion_providers()` and `mineworld_presence::occasion::next_occasion` are the host's entry points.
+2. Decisions wanted: F-MT2-21 (red team), F-MT2-27 and F-MT2-28 (coordinator).
+3. C6, once F-MT2-9 is ruled; then move T-1, T-2 and T-10's cases onto `drive`'s real binary runs.
 4. AC-MT2-9 last: one Haiku session, at most US$0.10. Nothing has been spent.
 
 ## Notes for whoever resumes

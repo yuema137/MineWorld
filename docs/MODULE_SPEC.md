@@ -2023,6 +2023,10 @@ roles:                                 # defaults by authored role: tags, or any
   counts by status and one line per unverified source, and nothing for a world that samples nobody. **A confirmatory arm
   whose world samples an unverified source is `INCONCLUSIVE` by rule**: its pre-registration says so, and the run is not
   refused. `mineworld attributes check <world> --strict-sources` exits 1 naming each, so a protocol can check first.
+  **Pinning verifies nothing** (red team on #871, B2): a lock entry of origin `locked` does not say whether its value was
+  drawn, so where the attribute's distribution is unverified the entry counts, is reported as "pinned, provenance
+  unknown", and is refused under `--strict-sources`. An authored value and a `ruled` entry are somebody's decision about
+  that person, and are exempt.
 - **`verify` marks** are reported by the tools and on S26's casting page and do not fail a load. A release
   (S23) refuses a reference world whose profile marks a **data** figure `verify`; a source of status
   `authored` is a convention, always shown as authored, and never refused for it (step-30 Q-S30-5).
@@ -2906,7 +2910,8 @@ one, `input` (`needs.hunger`, `needs.kss` under three-process, `needs.tiredness`
 "form": "derived", "input": "needs.hunger", "intensity": 140, "band": 0, "bands": 4, "word": "not-hungry" }`. The
 `felt` list is the **perceived words** and carries owned motives only, so hunger is felt once, as `needs`' word. An
 added field needs no version: the record is unversioned JSON and a reader ignores unknown fields. The MCP adapter's
-`inspect` shows derived entries under "urges (from needs)".
+`inspect` shows derived entries under "urges (from needs)" (**not built yet: lands with C6 of `pr-mt2-drive-occasions.md`**;
+until then `inspect` prints the record as it stands).
 
 **`next_band_change(read, person, at) -> Option<WorldTime>`** (published, host-only, `ARC-397` item 5): the first
 instant after `at` at which any of the Person's bands changes absent new facts, or `None` within 48 h — bisection to
@@ -3207,6 +3212,8 @@ pub enum Lattice   { On, Off }                // the interim uniform rhythm for 
 trait DecisionModel { …; fn occasions(&self, p: &Self::Parameters) -> Occasions; fn lattice(&self, p: &Self::Parameters) -> Lattice; }
 ```
 
+No bundled model declares `Perceived` yet: `drive`, below, is the first, and lands with C6 of `pr-mt2-drive-occasions.md`.
+
 | Occasion | `Addressed` seat (`rule`, `motivated`: fixed, `ARC-392`) | `Perceived` seat (`drive`) |
 | --- | --- | --- |
 | (b) a fact | one the model's `addressed` accepts, at `occasion_instant(fact)` | every fact the Person perceives, at `occasion_instant(fact)` |
@@ -3215,14 +3222,22 @@ trait DecisionModel { …; fn occasions(&self, p: &Self::Parameters) -> Occasion
 | lattice | on, the run's pace | off by default; `consult: { lattice: on }` turns it on and changes no fact |
 
 `occasion_instant(model, observer, fact)` (crate `mineworld-decision`) is the one place an occasion-(b) instant is
-decided: `fact.at + 1` today; a world rule that gives a line a duration changes it there (`ARC-393`).
-`occasion_lookback` is the window a resumed host re-reads facts over. **Perception latency:** a `Perceived` seat
-owed a (b) at `t + 1` for a fact recorded at `t` is not consulted at `t` by any kind of consult, so a fact enters its
-view at `t + 1` whatever the cadence. Consults of one seat at one instant merge; seats at one instant go in roster
+decided: `fact.at + 1` for a `Perceived` seat; for an `Addressed` one the later of that and the end of the line
+(`ARC-393`). A line's end reaches a `Perceived` seat as occasion (c). `occasion_lookback` is the window a resumed host
+re-reads facts over. **Perception latency:** a fact recorded at `t` owes a `Perceived` seat a consult at `t + 1`, so a
+consult at `t` that only the lattice or the channel called for is not made once its Person has perceived a fact at
+`t`; a consult an earlier fact owes at `t` is made. When a seat sees a fact therefore never depends on the cadence. A
+`Perceived` seat's scheduled acts (§4.1) are judged at every consult it has, and it is consulted when each act's window
+opens; its model is not asked there unless something else calls for it. `mineworld run --lattice on|off` overrides the
+lattice of `Perceived` seats, and is refused when there is none. An external lockstep seat is stepped at occasion (c)
+besides its `--step` instants, and is shown the new state and nothing else. A `--town` seat with a `Perceived` model gets
+the same occasions from the server, without a promise of the exact instant. Consults of one seat at one instant merge; seats at one instant go in roster
 order. A run report states, per seat, the model, lattice on or off and its period, `think_every_minutes` for LM
 seats, and occasions counted by kind — never an instant.
 
-**The bundled needs-comparing model, `drive`** (`cognition/drive`, `ARC-398`; `motivation.md` §4.2). A pure,
+**The bundled needs-comparing model, `drive`** (`cognition/drive`, `ARC-398`; `motivation.md` §4.2). **Not built yet:
+this paragraph and its list are the contract C6 of `pr-mt2-drive-occasions.md` implements; until it lands, `drive` is an
+unknown model and is refused at load.** A pure,
 stateless, integer decision list over motive **bands**. It reads economy's `shop-stock` sign, presence's places and
 passages, home's own-home disclosure, the offers with their availability, and `motivation`'s `motives` record;
 nothing else. **No dice, no clock, no rate, no continuous quantity** (E-6): its decision is a function of its
@@ -3241,7 +3256,7 @@ models:
         precedence: [sleep, food, solitude, company]                       # ties within a band (prepotency)
         keep_margin_bands: 1                                               # an engaged act is kept unless out-banded by this
         serves:
-          company:  [accept-invitation, join-group-activity, invite, { walk-to: { tags: [cafe, park], people: present, shop: open } }]
+          company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, { walk-to: { tags: [cafe, park], people: present, shop: open } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
           food:     [eat, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
           sleep:    [sleep-until, { walk-to: { home: own } }]
@@ -3256,6 +3271,10 @@ models:
   walk under way, sleep, eating) serves the motive whose `serves` list contains it (a walk: the motive its destination
   serves, recomputed from `V`). It is kept — the model returns nothing — unless the top candidate's band exceeds the
   engaged motive's band by `keep_margin_bands`.
+- **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
+  has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
+  that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
+  are tried. `drive` never invites somebody it holds an entry for, open or declined. `invite` names its `kind`.
 - **`walk-to` filters**, all read from the Observation: `home: own` (the Person's own home as `home` discloses it);
   `tags` (a destination's disclosed tags, any of them); `people: present` (an acquaintance disclosed there);
   `shop: open` (where the destination is a shop, its posted hours say open now: `shop-stock`'s `open`; a non-shop
@@ -3264,13 +3283,14 @@ models:
 - **Ties** between equal options: the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
   key is a stable id (place, activity, offer) and holds no instant.
 - **Refused at load**, with file, line and column: `act_from` beyond a motive's bands (`ActFromOutOfRange`); an unknown
-  motive (`UnknownMotive`); a `serves` act the build does not install (`UnknownAct`); a filter on an act that cannot take
+  motive (`UnknownMotive`); a `serves` act the build does not install (`UnknownAct`); an `invite` without its `kind`
+  (`KindMissing`); a filter on an act that cannot take
   it (`FilterNotApplicable`); an act whose acceptance changes nothing in the actor's own Observation
   (`UnperceivedEffect`, the act audit of `ARC-398`).
 - **Shop hours (`ARC-364` N1-I7).** A `drive` Person walks to a shop only through a `walk-to` whose filter requires
   `shop: open`, and buys only where `buy` is offered available, so it never enters a shop disclosed closed and is never
   refused `shop-closed`. A keeper's commute is the commitment motive's (MT-4).
-- **Not in MT-2:** no commitment motive (no shifts) and no conversation policy (MC-2).
+- **Not in MT-2:** no commitment motive (no shifts, and a shift starting ends no wait) and no conversation policy (MC-2).
 
 **The bundled no-LLM model, `motivated`** (`cognition/motivated`, DL-b, `DECISIONS.md` `DEP-47`, `DEP-48`).
 - **What it is.** A pure, stateless, integer utility model. It scores every option the observation offers by

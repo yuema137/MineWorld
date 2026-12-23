@@ -311,6 +311,10 @@ pub trait OccasionProvider {
 | `sleep` | `next_offer_change` if `sleep-until`'s availability moves with time (C3 decides from `offer.rs`) | exact or not needed |
 | `schedule` | `next_part_start`: the `since` of the Person's next agenda part (the Commitment's own instant, never a lead time) | exact |
 
+**Bounded correction, 2026-12-22 (F-MT2-15, §11.1; accepted by the red team on #871):** `next_floor_change` answers
+`until`, not `until + 1`, and for every speaker in the Person's place, not only the Person and their partners. The table
+row above keeps the frozen text. `movement` needs no provider (F-MT2-20).
+
 The host takes the minimum over providers. Each provider names no other pack.
 
 ### D-MT2-5 · What a model declares: occasions and the lattice
@@ -390,7 +394,7 @@ models:
         precedence: [sleep, food, solitude, company]                         # ties within a band (prepotency, data)
         keep_margin_bands: 1                                                 # PSI selection threshold
         serves:
-          company:  [accept-invitation, join-group-activity, invite, { walk-to: { tags: [cafe, park], people: present } }]
+          company:  [accept-invitation, join-group-activity, invite, { walk-to: { tags: [cafe, park], people: present } }]   # invite: { kind: coffee }, amended 2026-12-22
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
           food:     [eat, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]   # public tags; no remote stock (C1)
           sleep:    [sleep-until, { walk-to: { home: own } }]
@@ -425,6 +429,28 @@ models:
   `shop: open` knowledge every walk uses, carried in the default data (`company`'s café entry carries `shop: open`
   where the place is a shop), not a guard written for N1-I7; a world may remove it, and T-16 then measures the
   consequence. A keeper's commute is MT-4's.
+
+**Amendment, 2026-12-22 (operator's ruling on F-MT2-9: "能看到，并等答复"; the red team's four parts on #871).** It adds to
+the text above and replaces it where they differ.
+
+1. **The inviter sees their own invitations.** `group-activity` keeps, on the inviter, what they asked: to whom, what,
+   until when, and whether it was declined (`sent-invitations`, a component of its own; `invitations` stays what a Person
+   *received*). It is disclosed to the inviter, whatever controls them, until the invitation would have lapsed. A decline
+   stays visible that long; an acceptance removes the entry, for the activity it begins is then disclosed. A repeated
+   `invite` stays accepted, as before, and replaces the entry.
+2. **`drive` waits.** While an entry is open and not declined, waiting is an engaged act of the motive whose `serves` holds
+   `invite`. Its keep margin is **0**, not `keep_margin_bands`: any candidate that orders before that motive (a higher band,
+   or the same band earlier in `precedence`) takes the Person away; nothing else does. While waiting, the Person still
+   takes an entry of the same motive that stands before `invite` in its list (an invitation they receive, an activity to
+   join), and never `invite` or an entry after it.
+3. **A decline is an answer.** `drive` never invites somebody whose entry it can see, declined or open.
+4. **The entry's end is an occasion.** `next_offer_change` answers for the inviter too: the record disappears at
+   `until + 1` with no fact.
+5. **`invite` in `serves` names its `kind`:** `{ invite: { kind: coffee } }`. The offer is not complete (the kind is free
+   text), and the view holds nothing to complete it from. A bare `invite` is refused at load (`KindMissing`).
+
+**Known limit (operator informed):** a shift starting does not end the wait, nor anything else `drive` does, before MT-4's
+commitment motive (G-MT2-1).
 
 ### D-MT2-9 · `economy`: `shop-stock` says whether each shop is open
 
@@ -722,7 +748,7 @@ its evidence; an inapplicable item is `N/A` with the audited reason.
 | R-1 | Perceived-fact occasions multiply consults in busy places (every line heard) | in-process consults are cheap; C4 records wall time; LM seats are unaffected (their own triggers decide whether to call) |
 | R-2 | P3 fails for an owner not yet audited | C3's table; class (iii) stops the PR |
 | R-3 | RP-a slips | C3 (except movement), C1, C2, C7 proceed; C4–C6 wait (§9) |
-| G-MT2-1 | `drive` has no commitment motive: no shifts | MT-4 |
+| G-MT2-1 | `drive` has no commitment motive: no shifts, and a shift starting does not end a wait for an answer (nor any engaged act) | MT-4 |
 | G-MT2-2 | `drive` neither answers nor starts conversations | MC-2 |
 | G-MT2-3 | `shop-stock` disclosed everywhere (E-9 debt from N1-I6) | Q-EM-10's shop memory; `drive` then reads the remembered sign |
 | G-MT2-4 | No exactness on the server | stated; research runs use `run` |
@@ -780,7 +806,7 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | ID | Previous assumption | Evidence | Consequence |
 | --- | --- | --- | --- |
 | F-MT2-8 | T-18: a region-scoped `while:` on a half-life applies by each Person's place | the SDK refuses `while:` on a region's parameter entries (`ARC-380`, `ARC-384`), and motivation's half-lives are looked up by the person alone. A plain region entry decoded and was silently inert | every per-person field is listed in `FIELD_ROLES`, so a region entry is refused at its line. T-18 asserts both refusals; N3's town-wide leak cannot be written |
-| **F-MT2-9** | P5: `invite` changes the inviter's own `group-activity` record | the invitation is written on the invitee and disclosed to the invitee alone; `invite` stays offered. An inviting `drive` would invite again one second later, without end | **Open, for the operator, before C6** (it changes `group-activity`'s disclosed records, a public contract). Smallest revision: disclose to the inviter the open invitations they made, read from the invitees' records while `until` holds (no new state), and extend `next_offer_change` to them. Otherwise `invite` cannot be in `serves`, and T-3's gatherings cannot start |
+| **F-MT2-9** | P5: `invite` changes the inviter's own `group-activity` record | the invitation is written on the invitee and disclosed to the invitee alone; `invite` stays offered. An inviting `drive` would invite again one second later, without end | **Ruled 2026-12-22 (operator): yes, and wait for the answer.** Design: the dated amendment of D-MT2-8 (four parts, margin 0 while waiting, a declared `kind`, a repeat stays accepted). A declined entry needs state, for the answer deletes the invitee's entry, so the inviter's record is a component and not a view of the invitees' |
 | F-MT2-10 | the `schedule` provider `next_part_start` is needed | every agenda part starts with an `agenda-changed` fact at its instant | no provider; E-4's occasion 3 is occasion (b) |
 | F-MT2-11 | `sleep` publishes only if availability moves | it does: available at the morning − `longest_minutes`, moved a day at − `shortest_minutes` | `sleep::next_offer_change`, on the occasions line |
 | F-MT2-12 | `economy` changes only at shop hours | a haggling proposal lapses with no fact | `next_proposal_lapse`, a lower bound, since a listed pack answers for all it owns |
@@ -790,7 +816,19 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | **F-MT2-16** | P5: `end-conversation` changes the actor's own view from `t + 1` | since CC-d a wordless farewell by somebody mid-line is accepted, states nothing and leaves the offer standing until their line ends | none in MT-2, whose `drive` says no lines. **MC-2** must close it before `drive` talks (keep the act engaged while its own floor is held, or disclose the pending farewell to the leaver) |
 | F-MT2-17 | D-MT2-3: CC-d's line end replaces `+ 1` in `occasion_instant` for a `spoke` fact | for a `Perceived` seat that would leave the view changed from `t + 1` with no consult until `until`, against P6 | C4: the line's end applies to `Addressed` seats only (`reply_instant` as merged); a `Perceived` seat keeps `fact.at + 1`, and the line's end reaches it as occasion (c) from this provider |
 | F-MT2-18 | T-13: no serialised Observation holds a value equal to a channel instant | CC-d discloses `speaking { until }`, which is the floor's end | C6: T-13 excludes `speaking.until`, disclosed by its owner on purpose (D-CCd C1), and only that |
-| F-MT2-19 | P3: whoever sees `speaking` appear perceives a fact | where a world narrows `spoke` to `participants`, an onlooker is shown `speaking` and a `Busy` offer with no fact of theirs | the invariance claim is not stated for a view that reads `talk` offers or `speaking` in such a world. `drive` reads neither in MT-2; MC-2 decides |
+| **F-MT2-19** | P3: whoever sees a record change perceives a fact | where a world narrows a fact's audience, an onlooker sees the record change with no fact of theirs: `spoke` (`speaking`, the `Busy` offer), and, red team on #871, `group-activity`'s started, joined, left and ended (`participation`, `join`, `invite`'s availability), which `drive` reads | **Settled 2026-12-22, before C6:** the invariance claim is not stated for a world that narrows any of `group-activity`'s four membership facts below `place` (`ARC-398`, "Worlds the claim excludes", with the options not taken). No shipped world does. C6's cadence tests assert that their worlds narrow none. For `spoke` MC-2 decides, because `drive` reads neither `talk` nor `speaking` before it |
+| **F-MT2-20** | D-MT2-4, T-17: `movement` publishes `next_reach_change`, over a piecewise-linear walk | RP-a strides every walker once a world second and states each stride as an `arrived` heard in the walker's place, so no reach or view changes without a fact. Somebody left behind hears no departure, but heard the stride a second earlier and is consulted at the instant the walker is gone | no provider (as F-MT2-10). T-17 is the evidence instead: `systems/movement/tests/reach_change.rs`, 300 seeded towns, every second, every observer, with a control that fails |
+| **F-MT2-21** | D-MT2-6, P6: a seat owed a (b) at `t + 1` is not consulted at `t` by **any** kind of consult | with a stride a second, everybody watching a walker is owed a (b) at every second, so nobody watching would ever be consulted | deferred: a consult only the lattice or the channel called for. Made: one an earlier fact owes, and the first. Their instants are functions of the fact log, so I-MT2-4 stands; T-10 as designed. ARC-398 item 3, P6 and MODULE_SPEC §5.1 amended. **For the red team** |
+| F-MT2-22 | D-MT2-6: a `Perceived` seat's scheduled band runs at the window's start | an act not offered at `P` would be lost, where a legacy seat tries again at each lattice instant in the window | the band runs at `P` and at every later consult of the seat; between two occasions nothing new is offered, so the lattice still changes no fact |
+| F-MT2-23 | D-MT2-6: the channel is recomputed "after each consult of a `Perceived` seat" | a lattice consult would then move the horizon answers (`after` + 48 h) with the cadence | recomputed after facts were recorded, and for one seat after its own (c) came due |
+| F-MT2-24 | D-MT2-6: on resume (c) is recomputed "from the world at `start − 1`" | a save resumes at its head only; the state before the head's instant is gone | recomputed from the head's state, asked after `start − 1` for the seats still to be consulted at `start`. A change the facts of that instant made cannot be mistaken for one: its Person perceived them, so F-MT2-21 defers that consult in either run |
+| F-MT2-25 | F-MT2-10: `schedule` needs no provider | true of a `Perceived` seat, which hears `agenda-changed`; an external lockstep seat is shown its Person at steps only, and D-MT2-7 promises its `agenda` trigger at the part's start | `schedule` publishes `next_part_start` after all (the end of the Agenda in force, exact; `systems/schedule/tests/occasion.rs`). A `Perceived` seat gains nothing and loses nothing: the fact at that instant defers the consult to `t + 1` |
+| F-MT2-26 | D-MT2-7: the server pushes an observation frame to a session at a channel instant | the server already sends every session a fresh Observation at every sweep, once a tick | no code: the changed state is shown at the next tick, and no exactness is claimed for the server. `runtime/advance/town.rs`, named by the scope, is a test stub; the hosted seats' (c) lives in `hosted.rs`, `seats.rs` and `runtime.rs` |
+| **F-MT2-27** | I-MT2-1's second clause: a world whose LM seats set `think_every_minutes` encodes the base's facts byte for byte | D-MT2-7's extra steps move an LM seat's `feeling`, `agenda` and line triggers up to 30 s earlier, whatever the rhythm, so its facts move too | D-MT2-7 is implemented; the clause cannot hold with it. The first clause (no `drive` seat, no lockstep seat) is untouched. **For the coordinator:** accept, or gate the extra steps |
+| F-MT2-28 | T-20: the run report states `think_every_minutes` | `run` does not know it: the cognition process reads its own configuration and `ready` carries cursors only | open. It needs an optional field on the lockstep `ready` frame (a versioned contract) or stays in the cognition process's own log |
+| F-MT2-29 | D-MT2-7: configs that relied on the rhythm state 60 | no World Pack, example or gate fixture runs on it. LDL's acceptance session does | `test_lockstep_daily_life.py` states `think_every_minutes = 60`. LDL's finished gate script (`evidence/lm-daily-life/session.sh`) and archived session configs are records and are not edited: a rerun must add the line |
+| F-MT2-30 | D-MT2-6, resume: "an answer that comes due at the resumed instant is owed" | killed before anything moved the clock off the world's first instant, a resumed run took what holds from that instant on (shops opening at the 07:00 a world begins) for a change that came due there, and consulted every seat at once | nothing comes due at genesis (`Occasions::settle`). Found by T-2's kill at the first consult; mutant M-genesis |
+| F-MT2-31 | N5 (red team on #871, B2) | `attributes lock` without a value pins the drawn value as `locked`, which `--strict-sources` and the report passed over | a `locked` entry under an unverified distribution counts, worded "pinned, provenance unknown", and is refused under strict; `ruled` and `authored` are exempt. Mutants M-pinned, M-pinread |
 | D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
 | D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
 | D-3 | the run report names each sampled attribute's status | a sampled world has dozens | counts by status, and one line per unverified source; nothing for a world that samples nobody, so bundled worlds' summaries do not move |
