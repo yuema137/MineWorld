@@ -35,7 +35,7 @@ use std::time::Instant;
 use mineworld_contracts::{
     ActionIntent, ActionResult, EntityId, EntityKey, EventEnvelope, SimDuration, WorldTime,
 };
-use mineworld_decision::{SeatModel, Seed};
+use mineworld_decision::{Lattice, SeatModel, Seed};
 use mineworld_kernel::{Dispatched, KernelError, World};
 use mineworld_persistence::{
     Creation, Durability, JournalEntry, PersistError, PersistenceBackend, PersistentWorld,
@@ -53,10 +53,12 @@ use crate::{described, saved_genesis};
 
 mod consult;
 mod host;
-mod replies;
+#[cfg(test)]
+mod occasion_tests;
+mod occasions;
 mod schedule;
-use replies::Replies;
-use schedule::ConsultSchedule;
+use occasions::Occasions;
+use schedule::{Beginning, ConsultSchedule, Going};
 
 /// How often each seat is consulted: every fifteen simulated minutes. Ten in S7 (step-08 HD-2); raised
 /// when the twelve-person town made one 300-day debug run take 77 s, under the rule that the pace
@@ -92,6 +94,9 @@ pub struct RunRequest {
     /// note of 2026-12-13). A divisor of `pace`; with an external seat a run takes at most `step − 1` seats, so
     /// seat instants never meet. Never saved, like `pace`: a resume is given the same value.
     pub step: SimDuration,
+    /// `--lattice`: whether the seats consulted on what they perceive are also consulted every `pace`
+    /// (`ARC-398`), instead of what their model says. Never saved, like `pace`.
+    pub lattice: Option<Lattice>,
     /// `--decisions` and `--seat-model` (`ARC-84`). Never saved: a resume reads the list it is given.
     pub decisions: DecisionArgs,
     /// `--cognition -- CMD ARGS…`: the process that drives the external seats in lockstep (`ARC-383`). `None`:
@@ -171,15 +176,22 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         start: (genesis, 0),
     };
     let save = request.save.as_deref();
-    schedule.begin(&mut begun, save, hosting.is_some(), restep_head)?;
-    let mut next_day = schedule.first_day();
-    schedule.run(
-        &mut begun,
-        &mut tally,
-        &mut schedules,
-        &mut hosting,
-        &mut next_day,
-    )?;
+    let beginning = Beginning {
+        save,
+        lockstep: hosting.is_some(),
+        restep_head,
+        lattice: request.lattice,
+        providers: pack.occasion_providers(),
+    };
+    schedule.begin(&mut begun, &schedules, beginning)?;
+    let mut going = Going {
+        begun: &mut begun,
+        tally: &mut tally,
+        schedules: &mut schedules,
+        next_day: schedule.first_day(),
+    };
+    schedule.run(&mut going, &mut hosting)?;
+    let mut next_day = going.next_day;
     let fired = begun.advance_to(WorldTime::from_seconds(schedule.end))?;
     tally.facts(&fired);
     while next_day <= days {
@@ -193,6 +205,9 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let saved = save.map(Fingerprint::of_save).transpose()?;
     let history = saved.as_ref().unwrap_or(&tally.history);
     tally.report(&seats, days, history, begun.how.starts_with("resumed"));
+    for (k, line) in begun.occasions.lines(pace) {
+        println!("occasions  {}: {line}", seats[k]);
+    }
     for line in attributes_sources::report_lines(&attributes_sources::sampled(&pack)?) {
         println!("sources    {line}");
     }
@@ -371,8 +386,9 @@ struct Begun {
     head_actor: Option<EntityId>,
     /// What each external seat perceived, when the cognition process hosts them (`run --cognition`).
     pub(crate) hearing: Option<Hearing>,
-    /// The reply consults the recorded facts owe (`ARC-392`): told every fact as it is recorded.
-    replies: Replies,
+    /// The consults the recorded facts and passing time owe (`ARC-392`, `ARC-398`): told every fact as it is
+    /// recorded.
+    occasions: Occasions,
 }
 
 impl Begun {
@@ -382,8 +398,14 @@ impl Begun {
         if let Some(hearing) = &mut self.hearing {
             hearing.record(&fired);
         }
-        self.replies.hear(&fired);
+        self.occasions.hear(&fired);
         Ok(fired)
+    }
+
+    /// Asks the host-only channel again where its answers may no longer stand.
+    fn refresh_occasions(&mut self) -> Result<(), String> {
+        let world = self.driven.world();
+        self.occasions.refresh(&world.read(), world.now().seconds())
     }
 
     /// Dispatches, and lets the external seats hear what the request caused.
@@ -397,7 +419,7 @@ impl Begun {
             hearing.record(dispatched.events());
         }
         if let Some(dispatched) = &dispatched {
-            self.replies.hear(dispatched.events());
+            self.occasions.hear(dispatched.events());
         }
         Ok(dispatched)
     }
@@ -433,7 +455,7 @@ impl Begun {
                 how: "in memory".to_owned(),
                 head_actor: None,
                 hearing: None,
-                replies: Replies::new(Vec::new()),
+                occasions: Occasions::default(),
             });
         };
         let file = SqliteBackend::file(save).display().to_string();
@@ -464,7 +486,7 @@ impl Begun {
                 how: format!("created {file}"),
                 head_actor: None,
                 hearing: None,
-                replies: Replies::new(Vec::new()),
+                occasions: Occasions::default(),
             });
         }
 
@@ -499,7 +521,7 @@ impl Begun {
                 resumed.replayed,
             ),
             hearing: None,
-            replies: Replies::new(Vec::new()),
+            occasions: Occasions::default(),
         })
     }
 }
