@@ -1254,7 +1254,8 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   and `check_configuration` on the same real facts, with only employment's fact stated as this build states it, still
   refuses on `needs` / `needs-interactions-configured`. The claim that FE-a's change refuses this save by itself is kept.
 - **B2.** `a_broken_child_stops_the_run_by_name_and_the_save_resumes` (its `five` case) and
-  `test_record_then_replay…` are pre-existing on `main`; #859 carries both fixes and is not merged. Not changed here.
+  `test_record_then_replay…` are pre-existing on `main`; #859 carries both fixes and is not merged. Not changed here;
+  shown below.
 
 **Re-Gate, pre-registration (written before the run).**
 
@@ -1268,3 +1269,49 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   whole); G-2 all six seats saw the notice and no label line; G-3 0 generic lines; G-4 0 unnamed. G-1 as §15.7:
   **INCONCLUSIVE** if Bob is not late, A-1's golden owning it. Mentions are reported, not judged.
 - **Treatment:** N2 changes memory, not wordings, so `wordings.fingerprint` is expected unchanged from session 2.
+
+**Re-Gate, result (2026-12-22): PASS on G-2 … G-5; G-1 INCONCLUSIVE as pre-registered.** Session `fr1-gate-s201-n2`,
+status 0, 15 min wall, `build` `9a38bd8e6` (the binary was built at the merge, `e871196ec`; the commits between change
+only this ledger, `checks.py` and `food_energy.rs`), `wordings` `50afd56e…ad4afe`, unchanged from session 2.
+
+| Check | Result |
+| --- | --- |
+| G-1 | INCONCLUSIVE: 71 Bob consults, no deduction line; nobody was late, so no `late-for-shift` or `wage-deduction-due` fact exists. A-1's golden owns it. Unlike session 2, no live fine of anyone was observed |
+| G-2 | PASS: all six LM seats saw the staff notice; 0 `Provision … in force` lines |
+| G-3 | PASS: 0 generic FR-1 lines in 455 consults |
+| G-4 | PASS: 21 `buy` attempts, 0 unnamed |
+| G-5 | PASS: 21 notice lines, 21 whole, 0 cut: `… costs $0.05 for each started minute, at most $3.00 a shift.` |
+
+- **Measured:** `mentions.sh` counts 16 of 249 utterances (Bob 7 of 34). Every one matches only on "fine" (the
+  adjective: "doing fine", "otherwise fine"); none has any other word of RULE. **Rule mentions: 0**, as in the baseline
+  and session 2. RULE's `fines?` cannot tell the noun from the adjective; it was fixed before the run and is not changed.
+- 455 consults, 730 submits, 4 handbacks (session 2: 384, 866, 2), all from model answers that did not pass, none from
+  the budget or the network.
+- **Spend:** 931 335 input + 44 497 output tokens = **US$0.2397** (stop US$0.75). FR-1 in total: **US$0.4706** of
+  US$1.00. The spend ledger (`mvp0/spend-ledger.md`) has both rows; the two sessions of 2026-12-14 had not been logged.
+  This is FR-1's third session; §9.3 allowed two, and the coordinator authorized this one on 2026-12-22.
+
+**Validation on the merged head** (`e871196ec`, `origin/main` @ `cc136fb04`; later commits as above). Logs:
+`_evidence/fact-rendering/merged-e871196ec/`.
+
+- Rust, one package per command, 0 failed: contracts 78, kernel 127, sdk 35, server 177, rule-controller 114,
+  installed-systems 7 (the wording gate and fingerprint), employment 33, governance 14, economy 67, notices 31,
+  consumption 53, item-transfer 13, needs 22, bodies 169. CLI: `worded_parity` 1 (run with `--ignored`; it is skipped
+  by default), `begins_resume` 2, `market_settlement` 3, `perceived`, `notices`, `traits_mbti_only`, `food_energy`,
+  `sleep_until` and `lockstep_run`'s default cases pass. Clippy `-D warnings` clean on the changed test.
+- Python: SDK 180 (the lockstep frame goldens), cognition 1 086 passed and 5 skipped without the real binary. Ruff
+  clean. Pyright: 1 error, `tests/test_needs_prompt.py:53`, a file identical on `main` (PS-1).
+- Lockstep on the real binary: Rust 9 passed, 1 failed; Python with the release build 35 passed, 2 failed. **None of the
+  three is FR-1's:**
+  - `a_broken_child…` (`five`: 2 880 steps, 0 submits) and `test_record_then_replay…`: with #859's (`be9d89ea3`) four
+    lockstep test files applied to this head, then reverted, `five` passes and `test_lockstep_run.py` passes 6 of 6.
+    **B2 closed.**
+  - `test_six_lm_people_live_two_normal_days…`: **red on `main` since #855**, which edited `daylife.py` while the test
+    pins its frozen SHA-256; it stops before any behaviour is checked. No open PR is known to fix it. With `daylife.py`
+    and `extract.py` at their frozen bytes (from `f68fe44c6`, outside the tree) the file passes 2 of 2 on this head, so
+    the scripted normal life holds with FR-1's prompts. Re-pinning belongs to the pre-registration's owner.
+- **Not run:** `market_town` (its 300-day case was stopped unfinished on a machine at load ~100: INCONCLUSIVE), the full
+  real-binary Python suite, `slow` and `scale` cases, 2D and 3D clients on this head (T-1 passed at `eec73c528`).
+
+**Lifecycle:** B1 to B4 and N2 are done. The next step is one more merge after #859 and #845 land, with the
+`visitor-in-flats` saves and any moved golden re-recorded once. **READY FOR RED-TEAM RE-REVIEW — DO NOT MERGE.**
