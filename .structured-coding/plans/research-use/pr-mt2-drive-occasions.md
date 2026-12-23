@@ -768,12 +768,12 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | Commit | Implementation | Validation | Review | Evidence |
 | --- | --- | --- | --- | --- |
 | C1 docs | [x] `docs/decisions/ARC-398.md` (decision, premises, proof, options, amendments, N2 debt; audit tables filled in C3); notes appended to ARC-341, ARC-383, ARC-392; `MODULE_SPEC.md` §3.1 (occasion-provider contract and the `occasions:` line), `motivation` (record `form`/`input`, provider, absent component), economy `shop-stock.open`, §5.1 (when a seat is consulted; `drive`); INDEX regenerated. `cognition/README.md` row deferred to C6 (the crate does not exist yet). `docs/reference/` regenerated in C6 | [x] `scripts/check_decision_ids.py` (299 ids, index current); `scripts/check_doc_headings.py` (no duplicates); terminology: "occasion" is a host term, no CORE_CONCEPTS term redefined | [x] doc/design agreement checked against §§2–3; no instant in any specified record; E-4/E-9 wording quoted from §23 | §11.1 |
-| C2 motivation fixes | [ ] | [ ] | [ ] | |
-| C3 channel, publishers | [ ] | [ ] | [ ] | |
+| C2 motivation fixes | [x] F-MT2-2, F-MT2-3 (`next_occasion`), D7 skip-ahead, `FIELD_ROLES` (N3), `form`/`input` (N4), named tolerance (N1) | [x] `mineworld-motivation` tests, clippy; M-4, M-12, M-13, M-N3, M-skip, M-form | [x] no band value, threshold or MT-1 expectation changed; integers only | §11.2 |
+| C3 channel, publishers | [x] the trait, the `occasions:` line, `WorldPack::occasion_providers`; providers in motivation, needs, economy, group-activity, sleep; `shop-stock.open`; the owner and act audits in ARC-398. **Open:** `movement` (RP-a), `conversation` (CC-d) | [x] T-15 per provider, T-13 part 1, clippy; M-15, M-D and six more. **Open:** T-17 | [x] each provider reads its own pack's state; no instant in any `discloses`; an old `shop-stock` record decodes as open | §11.2; ARC-398 |
 | C4 run occasions | [ ] | [ ] | [ ] | |
 | C5 server, LM, default | [ ] | [ ] | [ ] | |
 | C6 drive | [ ] | [ ] | [ ] | |
-| C7 strict sources | [ ] | [ ] | [ ] | |
+| C7 strict sources | [x] `sampled_sources`, `attributes check --strict-sources`, the run report's `sources` lines, the MODULE_SPEC rule; `docs/reference/cli.md` regenerated | [x] T-21 (`strict_sources.rs`, `run_report.rs`); M-verify, M-strict | [x] authored conventions never flagged; stated as a pre-registration rule; a world that samples nobody prints nothing | §11.2 |
 
 ### 11.1 Findings and bounded deviations (C1–C3, C7)
 
@@ -790,3 +790,38 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
 | D-3 | the run report names each sampled attribute's status | a sampled world has dozens | counts by status, and one line per unverified source; nothing for a world that samples nobody, so bundled worlds' summaries do not move |
 | D-4 | `shop-stock.open` moves recorded observation fixtures | the fixtures are recorded by hand and read, never compared with a live run; an old record decodes as `open: true` | not re-recorded here |
+
+### 11.2 Validation and mutants (2026-12-22, Darwin/arm64, base `cc136fb04`, through the slot wrapper)
+
+| Package or test | Result |
+| --- | --- |
+| `mineworld-motivation`, `-presence` (27), `-needs` (22), `-economy` (72), `-group-activity` (19), `-sleep` (43), `-installed-systems` (8), `-sdk` (35), `-worldpack` (158), `-test-support` (22), `-attributes-model` (71) | PASS |
+| `mineworld-consumption` | PASS (needs' T-15 lives here; two first-draft expectations of that new test were wrong by hand and were recomputed, and only that test target was rerun) |
+| `mineworld-cli`: `run_report`, `attributes_resolve`, `attributes_builtin`, `attributes_labels`, `traits_mbti_only`, `ac5_takeover`, `shop_hours`, `cadence_invariance`, `run_restart`, `reference` | PASS |
+| `mineworld-cli --test decisions` | FAIL, one of 7: `with_no_decision_list_run_prints_what_the_base_printed`. **Pre-existing:** the base prints the same fingerprint `f06956420fd73c2b` against the golden's `cf0f0e0aca891d4e`; every count agrees. This branch moves nothing there |
+| `mineworld-cli --test price_reporter` | FAIL, one of 5: `clerk_publishes_and_keepers_follow`. **Pre-existing:** the same assertion (one refused publish, expected none) fails on the base |
+| `cargo clippy --all-targets -D warnings` on the 13 changed packages | PASS |
+| `needs_rows_parity` | NOT RUN (ignored: it needs Godot) |
+| Full workspace, GitHub CI | NOT RUN locally (R-LOAD-1); CI does not gate |
+
+| Mutant | Planted | Caught by |
+| --- | --- | --- |
+| M-4 | `next_band_change` one second late | `the_band_change_instant_is_exact` |
+| M-12 | no change in the horizon answered "never" | `nothing_within_the_horizon_answers_the_horizon` |
+| M-13 | an absent balance answers `None` | `a_person_without_a_balance_still_has_food_and_sleep_changes` |
+| M-N3 | the half-life left out of the scoped fields | `a_region_scoped_provision_on_a_half_life_is_refused_at_load` |
+| M-skip, M-kss | the KSS bound a twelfth of itself | motivation `the_band_change_instant_is_exact`; needs `awake_every_three_process_answer_is_a_word_changing` |
+| M-form | food labelled `owned` | `every_person_in_a_needs_world_has_food_and_sleep` |
+| M-15 | shop hours one second late | `a_shops_daytime_hours_are_exact_for_everybody` and one more |
+| M-lapse | only the buyer's own proposals counted | `a_full_sellers_first_lapse_…`, `a_proposals_lapse_is_exact_…` |
+| M-invite | an invitation's lapse one second late | `each_invitation_a_person_holds_…` |
+| M-morning | the morning's move forgotten | `awake_the_offer_changes_at_17_00_and_06_45` and one more |
+| M-felt | needs' word one second late | four needs tests |
+| M-D | a Controller crate names `next_band_change` | `no_controller_client_sdk_or_protocol_names_the_channel` |
+| M-list | a provider listed twice | `every_type_on_the_occasions_line_…` |
+| M-verify | the distribution's own mark ignored | `a_marked_distribution_is_unverified_…` |
+| M-strict | the flag ignored | `strict_sources_refuses_…` |
+
+16 of 16 caught. The rest of §4.1 belongs to C4–C6.
+
+All results are for the final tree of the milestone; C2 and C3 were not built as separate commits.
