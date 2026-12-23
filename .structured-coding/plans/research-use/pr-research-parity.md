@@ -1293,6 +1293,11 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
   - *Merged with CC-d (#862, main `e2a54383c`).* CC-d re-recorded the guide pages and all three `posture_life` files on
     a base that already held PS-1 and LT-a, so main's versions are taken as they are and this branch re-records
     nothing. Its earlier guide and `posture_life` numbers are superseded.
+    - *A new red from CC-d: `lockstep_run` `two_submits_at_one_instant_both_dispatch`.* The stub sent two `talk`s in
+      one step. Since ARC-393 the first line holds the floor until it ends, so the second is refused `Busy` by design.
+      The second request is now an `invite` to the same person. The claim is unchanged (two requests of one step both
+      take effect at its instant, in submit order), and every such invitation is now checked, not only matching pairs.
+    - `docs/decisions/INDEX.md` held duplicate rows from merges and is regenerated.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
 - [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**

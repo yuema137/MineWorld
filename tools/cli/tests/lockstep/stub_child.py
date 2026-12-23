@@ -6,7 +6,8 @@ the pack, the seed and this script, whatever the wall time:
 
     --mode quiet        every step is done at once, nothing submitted
     --mode talk         every --every-th step, `talk` to the first person the observation offers it to (if any)
-    --mode twice        as talk, and a second `talk` in the same step (two submits at one instant)
+    --mode twice        as talk, then an `invite` to coffee to the same person in the same step (two submits at one
+                        instant; a second `talk` would be refused, since her line holds the floor, ARC-393)
     --mode five         five submits in the first step that offers `talk` (the run refuses the fifth); --every is
                         not read: a fixed step would hit an offer only while the residents' behaviour happens to
                         bring someone into reach then (RP-b1 moved it, ARC-392)
@@ -138,7 +139,10 @@ def main() -> int:
                 "talk-then-fatal": 1,
             }[mode]
             for n in range(times if targets else 0):
-                words = f"stub line {steps}.{n}"
+                asked: dict[str, object] = {"utterance": f"stub line {steps}.{n}"}
+                action = "talk"
+                if mode == "twice" and n == 1:
+                    action, asked = "invite", {"kind": "coffee"}
                 send(
                     {
                         "t": "submit",
@@ -147,11 +151,11 @@ def main() -> int:
                             "actor": targets[0]
                             if mode == "impostor"
                             else observation["observer"],  # type: ignore[index]
-                            "action_type": "talk",
+                            "action_type": action,
                             "target": targets[0],
                             "payload": {
-                                "action_type": "talk",
-                                "payload": {"utterance": words},
+                                "action_type": action,
+                                "payload": asked,
                             },
                             "actor_location": None,
                         },
