@@ -87,3 +87,40 @@ Continuation aid only. The authority is `pr-research-parity.md` (§4, §13); thi
 - N2: the Q-RP-2 (C) follow-up is issue #864.
 - N3: the MVP-0B checklist (`mvp-trial-checklist.md` and its mirror) says to use the fast-forward for every check that
   waits on the world clock, and check 14 says walking speeds up on screen with the day length.
+
+## Checkpoint 2026-12-22 (operator restart) — LT-a landed first; RP-a carries the door into the clock
+
+Head `ecf0f43a5` + this handoff commit; **not pushed** (goldens still red).
+
+Done:
+- Merged origin/main with LT-a #851 (`ecf0f43a5`). `clock::stride` asks `turned_away` after `reachable`, before
+  `arrived` (a refused crossing ends `turned-away`, nobody moves); bodies' admission reads `Walking::legs`, so §3.3a's
+  passing-through holds on the clock. `MovementSystem` v5.
+- LT-a's walk-step tests migrated to world seconds: `systems/movement/tests/admission.rs` (M-a6 named test
+  `of_two_entrants_at_one_instant_the_higher_ranked_takes_the_last_place`), `systems/bodies/tests/passing_through.rs`,
+  `systems/consumption/tests/needs_world/mod.rs` (+ `needs_overcome.rs` walks to the other place),
+  `tools/cli/tests/client_2d_occupancy.rs`, worldgen `test_town_real.py`/`test_tile.py` (no `--stride`).
+- Crates PASS: movement (10 suites), bodies (19), presence (5), consumption (7 after the overcome fix).
+- Mutants on the clock (movement `admission` + `clock`): M-a1 (no admission in `stride`) killed by the turned-away and
+  M-a6 tests; M-a2 (refusal keeps `Walking`) killed by the turned-away test; M-a6 (lowest rank first) killed by the
+  higher-ranked test. Source restored each time.
+- Clippy `-D warnings` clean for movement, bodies, consumption, cli. CLI set: everything PASS except the three goldens
+  below (expected, DEV-a-6).
+
+Next (in order):
+1. Re-record the goldens once, naming RP-a + LT-a (DEV-a-6): `tools/cli/tests/fixtures/decisions/social-cafe-seed-7-30-days.txt`
+   (from `target/debug/mineworld run worlds/social-cafe --headless --seed 7 --days 30`, minus the `wall` line; add a
+   reason paragraph in `decisions.rs`'s doc), `fixtures/lakeside/doorways-only-30d-seed7.txt` (temporary local patch in
+   `lakeside_bodies.rs` writing `printed` to a scratch file, keep the `#` lines, add a `# reason` line, revert the patch),
+   `fixtures/posture_life/*` (`MINEWORLD_WRITE_NO_POSTURE=1 cargo test -p mineworld-cli --test posture_life
+   a_world_without_posture_decides_as_before`, note in its SOURCE.md). Check `sleep_until` too.
+2. Re-run: `cargo test --no-fail-fast -p mineworld-cli --test decisions --test lakeside_bodies --test posture_life
+   --test sleep_until` (through `cast-slots/with-slot.sh`).
+3. Larkfield with bodies, zero stranded: `uv run --locked pytest -q tools/worldgen/tests/test_town_real.py -rA`
+   (was killed mid-run by the restart; not yet measured).
+4. 3D shell probes: `cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored --test-threads=1` (the
+   visitor-in-flats saves are movement v4: re-record them by their SOURCE.md steps with `--time-scale 12` if refused).
+5. Ledger (§4.12) and this handoff; push once; report the head. The coordinator plants a mutant and merges.
+
+Exact next command:
+`cd /Users/yuema137/mineworld-worktrees/impl-rp-a && /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh target/debug/mineworld run worlds/social-cafe --headless --seed 7 --days 30`
