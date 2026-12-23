@@ -788,6 +788,19 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   2 days: 22 -> 22, 25 -> 30, 4 -> 4, 6 -> 6, 66 -> 68. These bounds too were chosen after the counts were seen. The short
   runs' other kinds are printed, not judged: at 2 days activities 26 -> 38, joins 8 -> 19, lines 347 -> 400; at 3 days
   invitations 67 -> 84, `relationship-changed` 13 -> 25; Social Café without posture `gave-way` 680 -> 805.
+- **Fewer kicks and throws: less time beside the objects, the same rate (red team R4, 2026-12-23).** Social Café, 30 days,
+  seeds 7 to 15, main `e2a54383c` against `efd1b15a7` (`evidence/research-parity/rp-a/loose_objects.py` over the saves):
+
+  | Nine seeds together | Before | After |
+  | --- | --- | --- |
+  | `kick` + `throw` accepted | 28 (5, 1, 7, 4, 0, 1, 3, 2, 5) | 12 (0, 2, 2, 3, 0, 3, 0, 2, 0) |
+  | Person-hours standing within 800 mm of a loose object | 60.4 | 25.3 |
+  | Kicks and throws per standing hour | 0.46 | 0.47 |
+  | Person-hours walking within 800 mm | 98.1 | 3.6 |
+
+  The review's inference, that people were consulted while passing the box, does not hold: 26 of the 28 before were by
+  people standing still. The standing time falls in seven seeds and rises in two. Why people stand there less
+  is **not established**. Nothing was tuned: no rate in the rule changed.
 - **The 12x gait is a time-lapse walk (operator, 2026-12-22).** The client played the jog clip at 12x. `Human.set_gait` now
   chooses walk or jog from the world's pace (drawn speed / time scale); the leg and arm turn limits and the feet's
   planting ramp, which are a real walk's rates, grow with the playback rate. One consequence, accepted by the coordinator: the player's own
