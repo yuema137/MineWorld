@@ -48,7 +48,7 @@ func _run() -> void:
 	_check_captions()
 	_check_talk_line()
 	print("caption_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
-	quit(0 if _fails == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
 func _check_captions() -> void:

@@ -388,8 +388,10 @@ impl Town {
         self.act_on(actor, None, action, at)
     }
 
-    /// `actor` says `words` to `target` at second `at` (conversation's `talk`).
+    /// `actor` says `words` to `target` at second `at` (conversation's `talk`), once everything due by then has
+    /// run: an earlier line's end is scheduled work (`ARC-393`).
     pub fn talk(&mut self, actor: &str, target: &str, words: &str, at: i64) {
+        self.advance(at);
         let talk = Talk::new(Utterance::new(words).expect("an utterance"));
         let (result, _) = self.act_on(actor, Some(target), &talk, at);
         accepted(&result, "talk");

@@ -139,7 +139,9 @@ def test_cognition_composes_no_text_for_the_overcome_facts() -> None:
 # MT-1 T-11 (pr-mt1-traits-social.md): motivation's `motives` record carries `company` and `solitude` in its
 # `felt` list, exactly as the server renders them (systems/motivation/src/felt.rs, labels/zh_Hans.yaml).
 LONELY = entry("company", "lonely", 2, 3, ("Company", "lonely"), ("陪伴", "孤单"))
-WANTING = entry("company", "wanting-company", 1, 3, ("Company", "wanting company"), ("陪伴", "想有人陪"))
+WANTING = entry(
+    "company", "wanting-company", 1, 3, ("Company", "wanting company"), ("陪伴", "想有人陪")
+)
 CONTENT = entry("solitude", "content", 0, 3, ("Solitude", "content"), ("独处", "满足"))
 
 
@@ -147,8 +149,12 @@ def test_motivations_company_word_reaches_the_prompt_and_the_trigger() -> None:
     """T-11: no cognition change; the `feeling` trigger fires at the `lonely` crossing; derived urges are
     not in `felt`, so hunger is felt once (needs' own entry), never twice (M-11)."""
     me = recorded()["observer"]
-    before = with_felt(with_felt(recorded(), me, "needs", [HUNGRY]), me, "motives", [WANTING, CONTENT])
-    after = with_felt(with_felt(recorded(), me, "needs", [HUNGRY]), me, "motives", [LONELY, CONTENT])
+    before = with_felt(
+        with_felt(recorded(), me, "needs", [HUNGRY]), me, "motives", [WANTING, CONTENT]
+    )
+    after = with_felt(
+        with_felt(recorded(), me, "needs", [HUNGRY]), me, "motives", [LONELY, CONTENT]
+    )
     feelings = situation(after).feelings
     assert feelings == (
         Feeling(need="hunger", word="famished"),

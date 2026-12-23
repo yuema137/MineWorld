@@ -195,7 +195,11 @@ def test_record_then_replay_gives_the_same_history_and_the_save_replays_alone(
     recorded, replayed = Lane(tmp_path / "record"), Lane(tmp_path / "replay")
     for lane in (recorded, replayed):
         lane.root.mkdir()
-    printed = recorded.run(2, recorded.config(mode="scripted"), "--record", str(recorded.cassette))
+    # `--greet`: Alice greets an arrival, so (iv) does not rest on a resident happening to address her (ARC-392 moved
+    # seed 7's lines away from her). The replay's cassette answers, so its model is not named.
+    printed = recorded.run(
+        2, recorded.config(mode="scripted"), "--record", str(recorded.cassette), "--greet"
+    )
     assert "; alice: lm (lockstep cognition)" in printed
     again = replayed.run(2, replayed.config(mode="replay", cassette=recorded.cassette))
     assert fingerprint(printed) == fingerprint(again)
@@ -211,9 +215,16 @@ def test_record_then_replay_gives_the_same_history_and_the_save_replays_alone(
     assert acted, "Alice acted on at least one consult"
     said = {event for decision in acted for event in decision.get("said", [])}
     facts = history(recorded.save)["facts"]
-    spoke = [json.loads(row[-1]) for row in facts if str(row[0]) in said]
-    assert any(fact["event_type"] == "spoke" for fact in spoke), "her words are a spoke fact"
+    accepted = [json.loads(row[-1]) for row in facts if str(row[0]) in said]
+    spoke = [fact for fact in accepted if fact["event_type"] == "spoke"]
+    assert spoke, "her words are a spoke fact"
     assert all(fact["caused_by"].get("action") for fact in spoke), "caused by her request"
+    # A first line between strangers also leaves `became-acquainted`, a reaction to the `spoke` fact: every other fact
+    # her accepted talk returned is caused by her request or by one of those facts.
+    assert all(
+        fact["caused_by"].get("action") or str(fact["caused_by"].get("event")) in said
+        for fact in accepted
+    ), "every fact her talk returned traces to her request"
 
     # (ii) The save replays with no cognition process at all.
     mineworld("replay", MARKET, "--save", str(recorded.save))

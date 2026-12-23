@@ -48,8 +48,8 @@ def feel_line(raw: dict[str, Any]) -> str:
     """The line from the file: the `felt` list's English words where the recording has one (PS-1), else the
     `words` map (a recording made before PS-1)."""
     record = component(raw, raw["observer"], "needs")
-    felt = record.get("felt")
-    if isinstance(felt, list) and felt:
+    felt: list[dict[str, Any]] = record.get("felt") or []
+    if felt:
         pairs = [
             f"{entry['texts']['en']['state']}: {entry['texts']['en']['word']}" for entry in felt
         ]

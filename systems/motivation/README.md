@@ -18,7 +18,7 @@ Alone, it drifts toward +1 000; in a conversation or a group activity, toward �
 while it drifts: the pack stores the level and the moment it was true, and works out the rest when read.
 
 A world chooses which trait, if any, sets how fast each drift goes — an MBTI score, a Big Five level or a
-MatrAIx facet — by naming it in its configuration. The pack names no trait itself.
+narrower facet from any trait pack — by naming it in its configuration. The pack names no trait itself.
 
 Specification: [`pr-mt1-traits-social.md`](../../.structured-coding/plans/research-use/pr-mt1-traits-social.md),
 [`docs/MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) (the `motivation` section).

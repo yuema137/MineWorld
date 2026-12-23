@@ -163,6 +163,16 @@ impl BoardState {
             })
     }
 
+    /// `publisher`'s own issue times on `topic` that the rolling limit may still count, oldest first: every
+    /// one issued within 24 hours before their newest (the row is pruned at each post). Empty when they never
+    /// posted on it.
+    pub fn issued_times(&self, topic: &TopicId, publisher: PersonId) -> &[WorldTime] {
+        self.issued
+            .iter()
+            .find(|row| row.topic == *topic && row.publisher == publisher)
+            .map_or(&[], |row| row.times.as_slice())
+    }
+
     /// The notices current at `now`, in (topic, publisher) order: the newest of each pair, while it is
     /// valid. A newest notice that has expired means the publisher has nothing current on that topic,
     /// because it superseded every older one.
