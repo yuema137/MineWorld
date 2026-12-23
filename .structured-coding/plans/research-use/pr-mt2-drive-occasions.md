@@ -911,7 +911,7 @@ four need a run that stops at any second and a watched model and channel, which 
 | `mineworld-cli` bin tests `run::` (12); `drive_cadence` (3); `cargo clippy --all-targets -D warnings` on `mineworld-cli` | PASS |
 | `mineworld-cli`: `reference`, `reply_consults`, `price_reporter`, `run_restart`, `motivated_town`, `run_report` | PASS |
 | `mineworld-cli`: `shop_hours` (3 of 4), `lockstep_run` (3 of 13) | PASS; the rest are `#[ignore]`d and were not run |
-| `mineworld-cli --test interaction_runs` | FAIL, one of 3: `a_longer_gap_and_a_shorter_lifetime_change_the_world_as_configured` (1 116 acceptances with and without a 60 s lifetime). Cause not established |
+| `mineworld-cli --test interaction_runs` | FAIL, one of 3: `a_longer_gap_and_a_shorter_lifetime_change_the_world_as_configured` (1 116 acceptances with and without a 60 s lifetime). **Pre-existing on main:** the same assertion fails at `e2a54383c` (1 091 and 1 091) and at RP-a `4c7ff6cfb` (1 116 and 1 116, this branch's counts) |
 | `mineworld-cli --test decisions` | FAIL, one of 7, expected: the 11 new `occasions` lines; the golden is re-recorded after #845 |
 
 | Mutant | Planted | Caught by |
