@@ -597,7 +597,8 @@ def _shown(start: int, cap: int, total: int) -> tuple[int, int]:
 def _fit(
     rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Window, caps: Caps
 ) -> View:
-    """Shortens the largest shown list one entry at a time until the result fits `caps.max_bytes`. When every
+    """Shortens the largest shown list one entry at a time until the result fits `caps.max_bytes`; `me.places`
+    gives way before any other, for what I can do and who is here matter more than the rest of the town. When every
     shown list holds one entry, the first of them moves to its own page (`more`); when one list's one entry is
     still too large, a notice's price lines lose their item names; only then is the view refused."""
     while True:
@@ -605,6 +606,14 @@ def _fit(
         if json_bytes(view) <= caps.max_bytes:
             return view
         windows = _windows(window)
+        first_place, places = window.places
+        if places > 0 and any(
+            shown for listed, (_, shown) in windows.items() if listed != "places"
+        ):
+            window.places = (first_place, places - 1)
+            if places == 1:
+                window.deferred.add("places")
+            continue
         name, (start, count) = max(windows.items(), key=lambda item: item[1][1])
         if count > 1:
             setattr(window, name, (start, count - 1))

@@ -278,11 +278,38 @@ def test_places_beyond_my_exits_say_what_kind_they_are_and_can_be_walked_to() ->
         {"place": typed("70002", "place"), "doors": 2, "length": 30},
     ]
     plant(value, ME, "ways", far)
-    shown, _, refs = view(value)
+    _, rendered, refs = view(value)
     assert next_door.ref == of(refs, raw_next_door)
-    cafe, plain = shown.me.places
+    cafe, plain = (
+        rendered.places
+    )  # this view is full, so they stand on a page of their own (the next test)
     assert cafe.ref == of(refs, "70001") and [tag.text for tag in cafe.labels] == ["cafe", "public"]
     assert plain.ref == of(refs, "70002") and plain.labels == []
+
+
+def test_the_places_give_way_to_everything_else_in_a_full_view_and_none_is_lost() -> None:
+    """A live world lost its `walk-to` offer from the first page when the places took its room."""
+
+    def town(places: int) -> dict[str, Any]:
+        value = sent(60)
+        far = [
+            {"place": typed(str(70000 + n), "place"), "doors": 2, "length": n, "tags": ["cafe"]}
+            for n in range(places)
+        ]
+        plant(value, ME, "ways", far)
+        return value
+
+    without, _, _ = view(town(0))
+    shown, rendered, refs = view(town(32))
+    assert shown.offers == without.offers and shown.here.people == without.here.people
+    seen = [place.ref for place in shown.me.places]
+    assert len(seen) < 32, "the view was not full"
+    pending = [page for page in shown.more if page.list == "places"]
+    while pending:
+        page = page_of(rendered, pending.pop(), MOMENT, INBOX, Caps())
+        seen += [place.ref for place in page.me.places]
+        pending += [more for more in page.more if more.list == "places"]
+    assert seen == [of(refs, str(70000 + n)) for n in range(32)], "every place exactly once"
 
 
 def test_a_change_to_the_invitations_i_made_answers_a_whole_view() -> None:
