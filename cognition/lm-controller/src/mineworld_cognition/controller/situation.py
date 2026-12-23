@@ -213,7 +213,7 @@ class Situation(CognitionModel):
         people's descriptions (S30-k): the world's offered locale of it, else English. `holding` is whether the
         seat can hold a decided line until the floor is free (the hosted seat; a lockstep consult is made at one
         instant and cannot): then a person whose `talk` is refused only for a line in flight is in `talk_after`."""
-        _learn(observation, names)
+        learn_from(observation, names)
         people = _people(observation)
         labels = _labels(people, names)
         here_id = None if observation.self_location is None else observation.self_location.place
@@ -742,12 +742,15 @@ def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, 
     )
 
 
-def _learn(observation: Observation, names: NameBook) -> None:
+def learn_from(observation: Observation, names: NameBook) -> None:
     """Teaches every disclosed display name first (R-P6-2), in observation order; then the name over each
     doorway of the observer's place (`door-names`, ARC-363); then labels each place that has no name yet by
     its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's `to_tags`. A name always
     wins over a tag label, and a tag label never replaces a name. The default name is taught, never a form
-    in another language: a seat has no language setting yet (pr-pdn OQ-3)."""
+    in another language: a seat has no language setting yet (pr-pdn OQ-3).
+
+    A host calls it before it absorbs facts perceived with the observation: a remembered line is stored as text, so a
+    fact absorbed first would keep `somewhere` and `an amount` for ever (FR-1 B5)."""
     for entity in observation.entities:
         for record in entity.components:
             if record.component_type != DISPLAY_NAME_COMPONENT:

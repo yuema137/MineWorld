@@ -471,6 +471,11 @@ class SeatRunner:
                 for fact in batch.events
                 if held is None or event_key(fact.id) > event_key(held)
             )
+            if self._newest is None and any(fact.wording is not None for fact in batch.events):
+                # A worded fact is live, and the server sends the first observation right after the backfill (whose
+                # facts are never worded). Wait for it: `_watch` learns its units and names (`Situation.of`) before it
+                # yields, and a remembered line is stored as text in what is known when it is absorbed (FR-1 B5).
+                await self._observed.wait()
             await self._absorb(store, batch.events, batch.through)
             self._note_lines(batch.events)
             here, now_at = self._here()
