@@ -64,75 +64,106 @@ fn origin(origin: &Origin) -> Value {
     serde_json::to_value(origin).unwrap_or(Value::Null)
 }
 
+/// The randomness a world's population draws from: its seed, with `salt` or the configuration's.
+fn words(context: &AttributesContext, salt: Option<u32>) -> Words {
+    let population = context.population.as_ref();
+    Words::new(
+        population.map_or("", |population| population.seed.as_str()),
+        salt.unwrap_or_else(|| population.map_or(0, |population| population.salt)),
+    )
+}
+
+/// `members` resolved as genesis resolves them, under the world's profile and `lock`.
+fn sampled(
+    context: &AttributesContext,
+    lock: Option<&Lock>,
+    salt: Option<u32>,
+    members: &[Member<'_>],
+) -> Result<Resolution, String> {
+    let profile = context
+        .population
+        .as_ref()
+        .and_then(|population| population.profile.as_ref());
+    sample(
+        &context.catalogue,
+        profile,
+        lock,
+        words(context, salt),
+        members,
+    )
+    .map_err(|refusal| format!("[mineworld] {refusal}"))
+}
+
+/// Every person the world has at genesis, resolved: those who arrive later are drawn when they do.
+/// `salt`: another than the configuration's.
+pub(crate) fn resolved_people(
+    pack: &WorldPack,
+    context: &AttributesContext,
+    salt: Option<u32>,
+) -> Result<Resolution, String> {
+    let deferred = |key: &EntityKey| {
+        context
+            .newcomers
+            .as_ref()
+            .is_some_and(|newcomers| newcomers.deferred.contains_key(key))
+    };
+    let members: Vec<Member<'_>> = pack
+        .people()
+        .iter()
+        .filter(|(key, _)| !deferred(key))
+        .map(|(key, person)| Member {
+            key: key.as_str(),
+            tags: &person.tags,
+            authored: authored(pack, key),
+        })
+        .collect();
+    let lock = context
+        .population
+        .as_ref()
+        .and_then(|population| population.lock.as_ref())
+        .map(|lock| {
+            let mut lock = lock.clone();
+            lock.people
+                .retain(|key, _| members.iter().any(|member| member.key == key));
+            lock
+        });
+    sampled(context, lock.as_ref(), salt, &members)
+}
+
+/// `n` synthetic subjects, with no tags, no section and no lock.
+fn synthetic_people(context: &AttributesContext, n: u32, salt: u32) -> Result<Resolution, String> {
+    let (empty, keys): (Tags, Vec<String>) = (
+        Tags::default(),
+        (1..=n)
+            .map(|index| format!("synthetic-{index:05}"))
+            .collect(),
+    );
+    let members: Vec<Member<'_>> = keys
+        .iter()
+        .map(|key| Member {
+            key,
+            tags: &empty,
+            authored: None,
+        })
+        .collect();
+    sampled(context, None, Some(salt), &members)
+}
+
 /// `mineworld attributes resolve`.
 pub fn resolve(request: &ResolveRequest<'_>) -> Result<(), String> {
     let (pack, context) = read(request.world, request.roots)?;
     let catalogue = &context.catalogue;
-    let population = context.population.as_ref();
-    let seed = population
-        .map(|population| population.seed.as_str())
-        .unwrap_or_default();
-    let salt = request
-        .salt
-        .unwrap_or_else(|| population.map_or(0, |population| population.salt));
-    let words = Words::new(seed, salt);
-    let profile = population.and_then(|population| population.profile.as_ref());
-    let lock = population.and_then(|population| population.lock.as_ref());
-    let empty = Tags::default();
-    let (keys, synthetic): (Vec<String>, bool) = match request.synthetic {
-        Some(n) => (
-            (1..=n)
-                .map(|index| format!("synthetic-{index:05}"))
-                .collect(),
-            true,
-        ),
-        None => (
-            pack.people()
-                .keys()
-                .filter(|key| {
-                    !context
-                        .newcomers
-                        .as_ref()
-                        .is_some_and(|newcomers| newcomers.deferred.contains_key(*key))
-                })
-                .map(|key| key.as_str().to_owned())
-                .collect(),
-            false,
-        ),
-    };
-    let members: Vec<Member<'_>> = keys
-        .iter()
-        .map(|key| {
-            let entity = EntityKey::new(key).ok();
-            let person = entity.as_ref().and_then(|entity| pack.people().get(entity));
-            Member {
-                key,
-                tags: if synthetic {
-                    &empty
-                } else {
-                    person.map_or(&empty, |person| &person.tags)
-                },
-                authored: if synthetic {
-                    None
-                } else {
-                    entity.as_ref().and_then(|entity| authored(&pack, entity))
-                },
-            }
-        })
-        .collect();
-    let lock = lock.map(|lock| {
-        let mut lock = lock.clone();
-        lock.people.retain(|key, _| keys.contains(key));
-        lock
+    let salt = request.salt.unwrap_or_else(|| {
+        context
+            .population
+            .as_ref()
+            .map_or(0, |population| population.salt)
     });
-    let resolution = sample(
-        catalogue,
-        profile,
-        if synthetic { None } else { lock.as_ref() },
-        words,
-        &members,
-    )
-    .map_err(|refusal| format!("[mineworld] {refusal}"))?;
+    let synthetic = request.synthetic.is_some();
+    let resolution = match request.synthetic {
+        Some(n) => synthetic_people(&context, n, salt)?,
+        None => resolved_people(&pack, &context, Some(salt))?,
+    };
     let document = document(
         request,
         &pack,

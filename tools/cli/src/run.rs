@@ -46,6 +46,7 @@ use mineworld_presence::PerceptionProvider;
 use mineworld_server::WorldInstanceId;
 use mineworld_worldpack::{PackRoots, WorldPack};
 
+use crate::attributes_sources;
 use crate::decisions::{self, DecisionArgs};
 use crate::lockstep::{self, hearing::Hearing};
 use crate::scheduled::{self, SeatSchedule};
@@ -196,6 +197,9 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let saved = save.map(Fingerprint::of_save).transpose()?;
     let history = saved.as_ref().unwrap_or(&tally.history);
     tally.report(&seats, days, history, begun.how.starts_with("resumed"));
+    for line in attributes_sources::report_lines(&attributes_sources::sampled(&pack)?) {
+        println!("sources    {line}");
+    }
     println!("wall       {:.1} s", started.elapsed().as_secs_f64());
     Ok(())
 }

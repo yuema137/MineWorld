@@ -380,9 +380,18 @@ fn locale_lines(catalogue: &Catalogue, labels: &Labels, locale: &Locale) -> Vec<
 
 /// `mineworld attributes check`: everything `catalogue` validates (a refusal exits 1), then restrictions
 /// no profile draws, counts per namespace, every pack's `uses:`, and for each of `locales` what its
-/// label packs lack.
-pub fn check(world: &Path, locales: &[Locale], roots: &PackRoots) -> Result<(), String> {
+/// label packs lack. With `strict_sources`, a world that samples anybody from a source still to be verified
+/// is refused first, naming each (`crate::attributes_sources`).
+pub fn check(
+    world: &Path,
+    locales: &[Locale],
+    strict_sources: bool,
+    roots: &PackRoots,
+) -> Result<(), String> {
     let (pack, context) = read_context(world, roots)?;
+    if strict_sources {
+        crate::attributes_sources::strict(&pack)?;
+    }
     let catalogue = &context.catalogue;
     for line in composition_lines(&context) {
         println!("{line}");

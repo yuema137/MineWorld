@@ -62,6 +62,7 @@
 
 mod attributes;
 mod attributes_resolve;
+mod attributes_sources;
 mod biography;
 mod closed_stdout;
 mod create;
@@ -392,6 +393,10 @@ enum AttributesCommand {
         /// Also list what the world's label packs lack in this locale; repeatable.
         #[arg(long, value_name = "LOCALE", value_parser = locale)]
         locale: Vec<mineworld_attributes_model::Locale>,
+        /// Refuse a world that samples anybody from a source whose figures are still to be verified
+        /// (`status: verify`, or a distribution's `verify` mark), naming each.
+        #[arg(long)]
+        strict_sources: bool,
         #[command(flatten)]
         packs: PackDirs,
     },
@@ -778,10 +783,11 @@ async fn main() -> ExitCode {
             AttributesCommand::Check {
                 world,
                 locale,
+                strict_sources,
                 packs,
             } => packs
                 .roots()
-                .and_then(|roots| attributes::check(&world, &locale, &roots)),
+                .and_then(|roots| attributes::check(&world, &locale, strict_sources, &roots)),
             AttributesCommand::Backends { world, packs } => packs
                 .roots()
                 .and_then(|roots| attributes::backends(&world, &roots)),
