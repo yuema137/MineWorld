@@ -26,15 +26,15 @@ Continuation aid only; the authority is the PR design. Keep no more than one mil
   CC-d (in progress). Never write in their worktrees; report shared-file conflicts to the coordinator.
 - **ARC number:** ARC-396 (391 RP-a, 393 CC-d, 394 LT-a, 395 PS-1 are taken on open branches).
 
-## Current checkpoint (2026-12-22, session 4: round 3 complete, pushed)
+## Current checkpoint (2026-12-23, session 5: red team passed, nits done)
 
-Ledger §15.12 is the authority. B3, B5, B6, B7 and N1 are done on `origin/main` @ `e2a54383c` (CC-d in). FR-1 has spent
-US$0.4706 of US$1.00 and no further model run is authorized.
+Ledger §15.13 is the authority. The red team passed `704c1f346` with nits; `main` @ `31d5ce1a8` (#859, #876) is merged,
+the decision index rebuilt and N1 written in `ARC-396`. US$0.4706 of US$1.00 spent; no further model run is authorized.
 
 ## Exact next actions
 
-1. Red-team re-review of the pushed head.
-2. If #859 or #845 reaches main first: merge, re-run what §15.12 lists, and re-record once, with a dated reason, only what
+1. The coordinator merges, or returns findings.
+2. If #845 reaches main first: merge, re-run what §15.12 lists, and re-record once, with a dated reason, only what
    that merge moves (`visitor-in-flats`, steps in its SOURCE.md, and any golden).
 3. `worded_parity` and `lockstep_run` need `-- --ignored`. For cognition use
    `-m "not live_model and not slow and not scale and not scale_probe and not real_binary"`, because `-m` replaces the

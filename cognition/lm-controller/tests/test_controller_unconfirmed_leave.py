@@ -39,6 +39,7 @@ from test_controller_server import (
     _refuses,  # pyright: ignore[reportPrivateUsage]
     _requests_by,  # pyright: ignore[reportPrivateUsage]
     _say,  # pyright: ignore[reportPrivateUsage]
+    _speak_until,  # pyright: ignore[reportPrivateUsage]
     _start,  # pyright: ignore[reportPrivateUsage]
     _stop,  # pyright: ignore[reportPrivateUsage]
     _talk_available,  # pyright: ignore[reportPrivateUsage]
@@ -254,6 +255,22 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
             def served() -> bool:
                 leaves = of("leave")
                 return len(leaves) >= periods and after(leaves[periods - 1], "welcome") is not None
+
+            if mode != "unconfirmed-twice":
+                # The seat is released by the mode's last leave. Her in-server controller then has something to answer
+                # (`_speak_until`): at 1x it would otherwise seldom act within one handback (`ARC-392`).
+                await _until(
+                    lambda: len(of("leave")) >= periods and of("leave")[periods - 1] in left_at,
+                    "the leave that releases the seat",
+                    periods * HANDBACK_S + PATIENCE_S,
+                    timeline,
+                )
+                await _speak_until(
+                    visitor,
+                    alice[0],
+                    lambda: _requests_by(server.save, alice[0], marked[0]) > 0 or served(),
+                    HANDBACK_S,
+                )
 
             # The handback: the mode's leaves, each followed by a rejoin, the last welcomed: the runner serves the seat
             # again. The visitor speaks only after that welcome. On windows-2025 a rejoin's connection once opened but was

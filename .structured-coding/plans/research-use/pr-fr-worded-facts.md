@@ -1379,4 +1379,11 @@ person's posts only, as FR-1's board already keeps them, so a notice requested b
 - The local queue was stopped there on purpose: the lane rules of 2026-12-22 leave to GitHub CI, on the pushed head, what
   it already runs. The results on the pushed head, local and remote, are in the PR description, each failure named.
 
-**READY FOR RED-TEAM RE-REVIEW — DO NOT MERGE.**
+### 15.13 Round 4: the re-review's nits and `main` (2026-12-23)
+
+The red team passed `704c1f346` with nits. **R1:** `main` @ `31d5ce1a8` (#859, #876) merged, no textual conflict;
+`docs/decisions/INDEX.md` rebuilt with `check_decision_ids.py --write-index` in that merge. **N1:** `ARC-396`, Limits, now
+says that a hosted seat learns names from the observation first only at its first observation. No code of FR-1 changed.
+Results on the pushed head are in the PR description.
+
+**RED TEAM: PASS-WITH-NITS, nits addressed — merge is the coordinator's.**

@@ -33,6 +33,8 @@ const ALICE_LM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../packaging/decisions/market-town-alice-lm.yaml"
 );
+/// Alice's entity id in Market Town, as facts write it.
+const ALICE: &str = "10";
 const NEEDS_PYTHON: &str =
     "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py";
 
@@ -250,28 +252,36 @@ fn two_submits_at_one_instant_both_dispatch() {
     let save = fresh("lockstep-twice-one-instant");
     let printed = succeeded(&hosted(&save, "1", &["--mode", "twice", "--every", "7"]));
     assert!(printed.contains("faults     0"), "{printed}");
-    // Both of a step's lines are facts at the step's instant, in submit order.
-    let spoken: Vec<(i64, String)> = Tables::read(&save)
+    // The step's line and the invitation submitted after it are both facts at the step's instant, in submit order.
+    // (Two lines cannot be: the first holds the floor until it ends, `ARC-393`.)
+    let hers: Vec<(i64, &str)> = Tables::read(&save)
         .facts
         .iter()
         .map(|(_, bytes)| serde_json::from_slice::<Value>(bytes).expect("a JSON fact"))
-        .filter(|fact| fact["event_type"] == "spoke")
         .filter_map(|fact| {
-            let words = payload(&fact)["utterance"].as_str()?.to_owned();
-            words
-                .starts_with("stub line")
-                .then(|| (fact["at"].as_i64().expect("an instant"), words))
+            let at = fact["at"].as_i64().expect("an instant");
+            let said = payload(&fact);
+            match fact["event_type"].as_str()? {
+                "spoke" => said["utterance"]
+                    .as_str()?
+                    .starts_with("stub line")
+                    .then_some((at, "spoke")),
+                "invited" => (said["inviter"]["entity"] == ALICE).then_some((at, "invited")),
+                _ => None,
+            }
         })
         .collect();
-    let pairs: Vec<_> = spoken
-        .chunks(2)
-        .filter(|pair| pair.len() == 2 && pair[0].0 == pair[1].0)
+    let invitations: Vec<usize> = (0..hers.len())
+        .filter(|&i| hers[i].1 == "invited")
         .collect();
-    assert!(!pairs.is_empty(), "two lines at one instant: {spoken:?}");
-    for pair in pairs {
+    assert!(
+        !invitations.is_empty(),
+        "two facts at one instant: {hers:?}"
+    );
+    for i in invitations {
         assert!(
-            pair[0].1.ends_with(".0") && pair[1].1.ends_with(".1"),
-            "{pair:?}"
+            i > 0 && hers[i - 1] == (hers[i].0, "spoke"),
+            "the line first, then the invitation, at one instant: {hers:?}"
         );
     }
 }
@@ -584,7 +594,7 @@ fn a_broken_child_stops_the_run_by_name_and_the_save_resumes() {
         ),
         (
             "five",
-            &["--mode", "five", "--every", "200"],
+            &["--mode", "five"],
             "seat alice submitted more than 4 requests in one step",
         ),
         (

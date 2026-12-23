@@ -163,6 +163,12 @@ class Server:
         self._process.wait()
 
 
+CALM = ("--cadence", "75")
+"""The slowest town the server starts at the pack's 12x: a 900 s consult period, `run`'s pace and the longest the
+rule model allows (ARC-392, INV-RP-6; `--cadence 600` is refused). A hosted seat's deciding consults come 75 wall
+seconds apart, so the town's controllers seldom move anybody during a short test."""
+
+
 def market_town(*flags: str) -> tuple[str, ...]:
     """The scenario's server flags (pr-s27c §8): the town lives, Alice answers."""
     return ("--town", "--agent", "alice", *flags)
