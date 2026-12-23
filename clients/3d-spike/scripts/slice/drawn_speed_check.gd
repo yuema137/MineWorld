@@ -10,7 +10,8 @@ extends SceneTree
 ## observation carrying the `drawn_speed` the link derives from `walking.speed_mm_s` × the time scale
 ## (`slice_link.gd`). The figure's drawn position is sampled every frame against the wall clock.
 ## Cases, at scales 1 and 12:
-##   drawn speed   the median drawn speed over the frames the figure walked is 1.34 × scale, ± 5 %
+##   drawn speed   the distance drawn over the wall time of the frames the figure walked is 1.34 × scale, ± 5 %
+##                 (one frame's own speed jitters on a loaded machine: the engine moves it by the frame before)
 ##   gait rate     the gait plays at the drawn speed: the clip's authored speed × its playback rate is
 ##                 the drawn speed, ± 5 % (`Human.set_gait`)
 ##   walk clip     the walk is drawn with the walk clip, never the jog: a time-lapse of a walk (a figure that has
@@ -84,7 +85,9 @@ func _walk(scale: int) -> void:
 	var next_stride := stride_s
 	var next_observe := 0.0
 	var strides := 0
-	var speeds: Array[float] = []
+	var walked_m := 0.0
+	var walked_s := 0.0
+	var walked_frames := 0
 	var rates: Array[float] = []
 	var last := figure.global_position
 	var last_us := started
@@ -106,7 +109,9 @@ func _walk(scale: int) -> void:
 		var moved := Vector2(here.x - last.x, here.z - last.z).length()
 		var short := Vector2(goal.x - here.x, goal.z - here.z).length()
 		if moved > 1e-6 and short > 1e-4 and now_us > last_us:
-			speeds.append(moved / (float(now_us - last_us) / 1e6))
+			walked_m += moved
+			walked_s += float(now_us - last_us) / 1e6
+			walked_frames += 1
 			var rate := _gait(figure)
 			if rate >= 0.0:
 				rates.append(rate)
@@ -114,13 +119,12 @@ func _walk(scale: int) -> void:
 		last_us = now_us
 		if t > end_s:
 			break
-	speeds.sort()
 	rates.sort()
-	var median: float = speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
-	print("EVIDENCE {\"scale\": %d, \"want_m_s\": %.3f, \"median_m_s\": %.3f, \"frames\": %d}"
-		% [scale, drawn, median, speeds.size()])
-	_check(speeds.size() >= 10 and absf(median - drawn) <= 0.05 * drawn, "drawn speed at %dx" % scale,
-		"median %.3f m/s over %d frames, want %.3f ± 5 %%" % [median, speeds.size(), drawn])
+	var mean := walked_m / maxf(walked_s, 1e-6)
+	print("EVIDENCE {\"scale\": %d, \"want_m_s\": %.3f, \"mean_m_s\": %.3f, \"frames\": %d}"
+		% [scale, drawn, mean, walked_frames])
+	_check(walked_frames >= 10 and absf(mean - drawn) <= 0.05 * drawn, "drawn speed at %dx" % scale,
+		"%.3f m/s over %d frames, want %.3f ± 5 %%" % [mean, walked_frames, drawn])
 	if rates.is_empty():
 		_check(false, "gait rate at %dx" % scale, "the figure's body has no gait to read")
 	else:
