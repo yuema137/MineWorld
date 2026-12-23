@@ -335,7 +335,7 @@ fn accepted_after(name: &str, keys: &[&str], files: &[(&str, &str)], after: i64)
     let (carol, grace) = (id("carol"), id("grace"));
     let mut dispatch = |n: u64, actor, target, record: ActionRecord, at: i64| {
         let at = WorldTime::from_seconds(at);
-        world.world_mut().advance_to(at).expect("advances");
+        let _ = world.world_mut().advance_to(at).expect("advances");
         let intent =
             ActionIntent::new(ActionId::from_raw(n), actor, record, at).with_target(target);
         world

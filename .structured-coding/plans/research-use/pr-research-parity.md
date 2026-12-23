@@ -1297,7 +1297,10 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
       one step. Since ARC-393 the first line holds the floor until it ends, so the second is refused `Busy` by design.
       The second request is now an `invite` to the same person. The claim is unchanged (two requests of one step both
       take effect at its instant, in submit order), and every such invitation is now checked, not only matching pairs.
-    - `docs/decisions/INDEX.md` held duplicate rows from merges and is regenerated.
+    - *`fast` was red for five reasons, each hidden by the one before.* All are fixed here: `docs/decisions/INDEX.md`
+      held duplicate rows from merges (regenerated); CC-d's `caption_check.gd` quit directly instead of through
+      `SliceQuit` (#609); `systems/motivation` named an optional pack (`pr-mt1-traits-social.md` ledger); `test_felt.py`
+      was not formatted; `test_needs_prompt.py` had an untyped value.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
 - [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**
