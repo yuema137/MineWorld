@@ -1,7 +1,14 @@
 # PR MC-1: silence and walking away become world facts with consequences (conversation, relationships, motivation)
 
-**Lifecycle:** `DRAFT` r1 (2026-12-14). **Not frozen.** Implementation needs the operator's `DESIGN FROZEN` approval, a
-fresh implementation session, the filled execution contract (§8) and the dependencies of §0.2 on `main`.
+## DESIGN FROZEN
+
+**Approved by / evidence:** the operator, 2026-12-14, relayed by the coordinator: "全部照建议，审过即定稿". Q-MC1-1 …
+Q-MC1-3 answered as recommended (§9). The red team passed r1 (head `9f90db4c8`) PASS-WITH-NITS
+(`/Users/yuema137/mineworld-worktrees/_reviews/865-20261214.md`): MC-1's perception rules and the sleep-facts crate
+(option a) were found correct, with no MC-1 condition.
+**Frozen scope:** §§0–9. Progress, evidence and bounded discoveries (§10) stay writable.
+**Lifecycle:** `DESIGN FROZEN` r2 (2026-12-14). Implementation needs a fresh session, the filled execution contract
+(§8) and the dependencies of §0.2 on `main` (CC-d for C1–C2; FR-1 for C3).
 **Step:** [`mt-conversation.md`](mt-conversation.md) (stage MT-2c, AGREED DIRECTION r2), PR MC-1 (§9); binding sections
 §4.1–4.3 (world rules), §10 (T-C1, T-C2 and their mutants), §12 (Q-MC-1 ruled as recommended).
 **Sibling designs:** [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) (MT-2),
@@ -235,6 +242,8 @@ one run on the final head.
   world; CC-d's merged state makes "silence measured from the end of the line" incompatible with the unanswered rule.
 
 ## 9. Operator questions
+
+**Ruled 2026-12-14: every question as recommended** ("全部照建议，审过即定稿", relayed by the coordinator).
 
 | Q | Question | Recommendation |
 | --- | --- | --- |

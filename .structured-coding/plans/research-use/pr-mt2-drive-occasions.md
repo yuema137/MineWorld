@@ -1,8 +1,15 @@
 # PR MT-2: the `drive` controller and thinking occasions (a Person thinks when their own world changes)
 
-**Lifecycle:** `DRAFT` r1 (2026-12-14). **Not frozen.** Implementation needs the operator's `DESIGN FROZEN` approval of
-this document, a fresh implementation session, the filled execution contract (§9), and the dependencies of §0.2 on
-`main`.
+## DESIGN FROZEN
+
+**Approved by / evidence:** the operator, 2026-12-14, relayed by the coordinator: "全部照建议，审过即定稿" ("all as
+recommended; final once reviewed"). Q-MT2-1 … Q-MT2-8 answered as recommended (§10), **including an explicit yes to
+Q-MT2-1's reversal of LDL r4's "one 60-minute rhythm" default for LM seats** (red team C2; LDL amendment dated
+2026-12-14 in `pr-lm-daily-life.md`). The red team passed r1 (head `9f90db4c8`) PASS-WITH-NITS
+(`/Users/yuema137/mineworld-worktrees/_reviews/865-20261214.md`); this revision (r2) folds C1, C2 and N1–N3 in (§0.3).
+**Frozen scope:** §§0–10. Progress, evidence and bounded discoveries (§11) stay writable.
+**Lifecycle:** `DESIGN FROZEN` r2 (2026-12-14). Implementation needs a fresh session, the filled execution contract
+(§9), and the dependencies of §0.2 on `main` (RP-a for C4–C6).
 **Step:** [`motivation.md`](motivation.md) (AGREED DIRECTION r2), stage MT-2 (§8). Binding sections: §4.2 (the choice
 rule as data), §4.3 (cadence invariance by construction), §4.5 (when a Person thinks), §7 (what RP-b1 becomes).
 **Sibling designs:** [`pr-mc1-conversation-world.md`](pr-mc1-conversation-world.md) (MC-1) and
@@ -30,6 +37,17 @@ INV-13; `ARC-27`, `ARC-341`, `ARC-383`, `ARC-392` (reply consults), `ARC-397` (m
 | CC-d review **C3** (`_reviews/862-20261214.md`; coordinator 2026-12-14): `drive` must satisfy shop hours **N1-I7** (`pr-nightlife.md` l.185: nobody enters a closed shop more than once per closed interval; at most one refused `buy shop-closed` per shop per closed interval). `legacy` `rule` violates it through its agenda heading (Lili at 13:30) and stays byte-identical (Q-MC-3) | D-MT2-8 (`drive` never walks into a shop disclosed closed, and never attempts `buy` there); economy publishes its hours' next change on the scheduling channel (D-MT2-4); `economy`'s `shop-stock` view gains `open` per shop (D-MT2-9); T-16 asserts N1-I7, and the stronger zero-entry property, for `drive` seats in Market Town; mutant M-14 |
 | v2 Haiku evidence (`_evidence/exp-v2/report-v2-20261214.html`, EXPLORATORY) | §1.4: meals 0.15–0.24 h/person-day (ATUS 1.21), 35–43 % of sleep involuntary, 23/23 model votes "yes", the interim rhythm doubling calls with no gain in sleep or meals. MT-2 acts on two of them (the rhythm default; a `drive` arm that eats and sleeps from motives) and states that it does not act on the votes (FR-1's) |
 
+### 0.3 Red-team review of r1 (`_reviews/865-20261214.md`, PASS-WITH-NITS) and where each item is folded in (r2)
+
+| Item | Disposition |
+| --- | --- |
+| **C1** remote stock is omniscience (Q-EM-10); the opening hours are a public sign | `stocks:` **dropped** from `drive`'s walk filter (D-MT2-8). The food walk goes to a shop that is **open** (the posted hours, public knowledge) and whose **public tags** say it sells food; "sold out" is learned on arrival (no `buy` offered there), and the walk goes on to the next candidate. `V` holds no remote stock (D-MT2-10). N1-I7 now depends on the sign only. The residual (no memory of a sold-out shop, so a Person may return to it later) is gap G-MT2-5, counted in AC-MT2-8's report |
+| **C2** the rhythm flip reverses an operator ruling (LDL r4 "one 60-minute rhythm") | Q-MT2-1 now says so plainly; the operator's explicit yes is recorded in the header; `pr-lm-daily-life.md` carries a dated amendment (2026-12-14); frozen experiments that used 60 state `think_every_minutes = 60` (Q-MT2-2, D-MT2-7) |
+| **N1** P5 needs every accepted `drive` act to change the actor's own `V` | C3's audit adds a table of every act `drive` can submit and the disclosed record it changes for the actor (D-MT2-10 "P5 audit"); an act with no such record is not admitted to `serves` (refused at load, `UnperceivedEffect`) |
+| **N2** a late `economy` hours provider is not planted | mutant M-15 (`next_hours_change + 1 s`), caught by T-15 and T-16 |
+| **N3** "the company walk excludes closed shops" must be knowledge of the sign, not an N1-I7 guard | D-MT2-8 rewritten: one does not go to a closed café to meet people because its sign says closed; the filter is the same `shop: open` knowledge every walk uses, documented as such |
+| P5 mutant | M-16: an act whose acceptance changes nothing the actor sees (a `serves` entry whose effect record is suppressed from the actor's disclosure), caught by T-12's induction check |
+
 ### 0.2 Dependencies (each named with its state at the audit base)
 
 | Dependency | State 2026-12-14 | Why MT-2 needs it | If it is not merged when MT-2 starts |
@@ -40,6 +58,7 @@ INV-13; `ARC-27`, `ARC-341`, `ARC-383`, `ARC-392` (reply consults), `ARC-397` (m
 | **RP-a** #845 (walking speed; the stride clock; `walk-step` removed) | open, draft | **Hard.** Today `run` steps every walk with a `walk-step` request at `--stride` (`tools/cli/src/run/schedule.rs` l.116–150, `Kind::Stride`). A walker's position, and therefore reach, arrivals and every fact a walk causes, move at instants the **host's cadence** chooses, so no fact log can be cadence-invariant. RP-a makes walks a world Process (one stride per world second) and lets `movement` publish reach changes in closed form | C3–C6 do not start. C1, C2 and C7 may (they do not touch hosts) |
 | **CC-d** #862 (a line takes speaking time; the floor) | open, in review | CC-d moves the reply instant from `h + 1` to the line's `until` in `mineworld_decision::reply_instant` (`cognition/decision/src/model.rs` l.217–230, "a world rule that gives a line a duration changes it here (CC-d)") and makes `talk` unavailable while a floor is held. MT-2's occasion (b) and the floor's clear instant must compose with it (D-MT2-3, D-MT2-4: `conversation` publishes the floor's end) | MT-2 rebases onto CC-d; if MT-2 merges first, CC-d's c3 changes `occasion_instant` instead of `reply_instant` (one function, §3 D-MT2-3) |
 | **FR-1** #861 (worded facts) | open, in review | Not needed by MT-2's mechanism. Needed by MC-2's speech content. Named here because MT-2's LM-seat push (D-MT2-7) carries no text: a consult's "what prompted it" stays the LM controller's own trigger line | none for MT-2 |
+| LT-a #851 (per-place occupancy; `place-full` at the door) | **merged** (main @ `bf0ec80c5`, merged into this branch) | `bodies::occupancy::admits` judges an entry at the arrival stride (`systems/bodies/src/occupancy.rs` l.291–330), so a full place stops a walk at the door, a world outcome stated as a fact. That is compatible with P4 (no refused `walk-to`). C3 confirms that `walk-to` to a full place is not itself refused at dispatch; if it is, its availability must be in the offer (P4) or the case is a listed exception | — |
 | **LT-e** (round-snapshot lockstep, `pr-lt-e-lockstep.md`, FROZEN r2; implementation not merged) | design frozen, code open | External LM seats in `run --cognition` are stepped by the lockstep. MT-2 adds channel instants as step instants (D-MT2-7). In LT-e's round mode they become round instants | If LT-e is merged first, C5 adds channel instants to `lockstep/round.rs`; if MT-2 is first, C5 adds them to the sequential loop and LT-e's c-commit inherits the obligation (recorded in both ledgers) |
 
 ---
@@ -305,7 +324,7 @@ trait DecisionModel { …; fn occasions(&self, p: &Self::Parameters) -> Occasion
 
 - `rule`, `motivated`: `Addressed`, `On`, **fixed** (their initiative is a Δt rate that needs exposure; their consult
   period is a declared property of the null model, named in every report, Q-EM-6). Their consults, goldens and bytes do
-  not change (I-MT2-1). Q-MT2-1 asks the operator to confirm this reading of E-4's "off by default".
+  not change (I-MT2-1). The operator confirmed this reading of E-4's "off by default" (Q-MT2-1, 2026-12-14).
 - `drive`: `Perceived`, lattice `Off` by default, `consult: { lattice: on }` in its parameters to turn it on (declared
   in the report; changes no fact, I-MT2-4).
 - **Channel instants for `Addressed` seats:** not used (they would change legacy bytes). `Perceived` seats use them.
@@ -373,7 +392,7 @@ models:
         serves:
           company:  [accept-invitation, join-group-activity, invite, { walk-to: { tags: [cafe, park], people: present } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
-          food:     [eat, { buy: { nourishes: true } }, { walk-to: { shop: open, stocks: nourishing } }]
+          food:     [eat, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]   # public tags; no remote stock (C1)
           sleep:    [sleep-until, { walk-to: { home: own } }]
       consult: { lattice: off }
 ```
@@ -389,8 +408,10 @@ models:
   still serves the top motive is kept.
 - **`walk-to` filters** (all from the Observation): `home: own` (home's disclosure to the Person, LT-s);
   `tags` (the place's disclosed tags); `people: present` (at least one acquaintance disclosed there, a later MC-2
-  refinement); **`shop: open`** (the shop's `shop-stock` entry has `open: true`, D-MT2-9); `stocks: nourishing` (an
-  item kind disclosed nourishing in its `stocked`). A destination equal to the current place is never chosen.
+  refinement); **`shop: open`** (the shop's posted hours say it is open now: `shop-stock`'s `open`, D-MT2-9; public
+  knowledge, like a local café's hours). **No filter reads another place's current stock** (red team C1: remote stock
+  is omniscience under Q-EM-10); whether a shop has food is learned on arrival, where `buy` is offered or not. A
+  destination equal to the current place is never chosen.
 - **Ties** between equal options (two open shops, two invitations): the smallest `hash(seed, person, option key)`
   (SipHash-1-3 with the run seed, as `mineworld_decision::Draw` mixes; **no instant in the key**). Option keys are
   stable ids (place id, activity id, offer id).
@@ -399,8 +420,11 @@ models:
   `FilterNotApplicable`. All with file, line and column (ARC-63).
 - **N1-I7 by construction.** A `drive` Person walks to a shop only through a `walk-to` whose filter requires
   `shop: open`; `buy` is taken only when offered available (closed shops offer none, F-MT2-6). No `serves` entry walks
-  to a shop's place unconditionally. The company `walk-to` names place tags; C6 checks that the café's tag set used in
-  `company` excludes shop places unless `shop: open` is added (the default data adds it). A keeper's commute is MT-4's.
+  to a shop's place unconditionally. **The company walk excludes closed shops as knowledge of the sign** (red team
+  N3): one does not go to a closed café to meet people, because its posted hours say it is closed. It is the same
+  `shop: open` knowledge every walk uses, carried in the default data (`company`'s café entry carries `shop: open`
+  where the place is a shop), not a guard written for N1-I7; a world may remove it, and T-16 then measures the
+  consequence. A keeper's commute is MT-4's.
 
 ### D-MT2-9 · `economy`: `shop-stock` says whether each shop is open
 
@@ -408,8 +432,9 @@ models:
 `open_at(now)`; `stocked` stays as today). This is the shop's sign ("Closed"), which N1-I6 already intends a passer-by
 to see; it adds no knowledge the empty `stocked` list did not already imply for a closed shop, and distinguishes it from
 sold out. `shop-stock` schema bump with a default (`open: true` decoded from an old record). `next_hours_change`
-publishes the boundary instants. E-9 note: `shop-stock` is still disclosed everywhere (N1-I6); Q-EM-10's memory of
-shops replaces it later, and `drive` then reads the remembered sign instead (G-MT2-3).
+publishes the boundary instants. E-9 note: `shop-stock` is still disclosed everywhere (N1-I6); `drive` reads only its
+`open` sign remotely (public hours) and the `stocked` list only of the shop it stands in (red team C1). Q-EM-10's
+memory of shops replaces the remote disclosure later (G-MT2-3).
 
 ### D-MT2-10 · The decision view and the invariance proof, restated for the code
 
@@ -419,7 +444,7 @@ shops replaces it later, and `drive` then reads the remembered sign instead (G-M
 bands       per motive id: band index                                   (motives record)
 engaged     the Person's own Processes disclosed, as (kind, stable id)   (group-activity, conversation, movement, sleep, consumption)
 offers      per offered act: (act, target id, available, complete)       (offers)
-place       the Person's place id; per disclosed place: tags, own-home flag; per shop: open, nourishing stocked
+place       the Person's place id; per disclosed place: tags, own-home flag; per shop: open (the sign); no remote stock
 present     person ids disclosed present
 ```
 
@@ -435,7 +460,23 @@ change: `V` and the decision are equal.
 | P2 | `drive`'s decision is a function of `V` (and parameters, seed, person) | I-MT2-3; T-11; the lint |
 | P3 | Every change of `V` other than bands is caused by a fact the Person perceives, or happens at an instant some provider returns | C3's audit table (§1.3), T-15 (offers and disclosures sampled every second over the pair run never change between occasions) |
 | P4 | `drive` submits only available offers; offers carry dispatch's verdict (ENGINEERING_RULES §8), so no `drive` request is refused | I-MT2-5; T-12 counts refusals = 0 |
-| P5 | An accepted `drive` request changes `V` from `t + 1` (progress) | T-12: no `drive` seat has accepted identical requests at consecutive occasions with no other fact between |
+| P5 | An accepted `drive` request changes the **actor's own** `V` from `t + 1` (progress) | the P5 audit table below (C3); T-12: no `drive` seat has accepted identical requests at consecutive occasions with no other fact between; M-16 |
+
+**P5 audit (red team N1; filled and verified against the code in C3).** Every act `drive` can submit, and the record
+its acceptance changes in the actor's own Observation. An act without such a record is refused in `serves` at load
+(`UnperceivedEffect { act }`).
+
+| Act | Record changed for the actor (expected; C3 confirms file and line) |
+| --- | --- |
+| `walk-to` | `movement`'s `walking { destination, … }` appears (then `arrived` changes the place) |
+| `buy` | `economy`'s `Wallet` (money) and the actor's held items (inventory) |
+| `eat` | `needs`' hunger record and the `motives` food band's input; the eating Process disclosed (`consumption`) |
+| `sleep-until` / `sleep` | `sleep`'s `Asleep` / the sleeping record |
+| `invite` | `group-activity`'s invitation record of the inviter (pending invitation) |
+| `accept-invitation`, `join-group-activity` | `group-activity`'s membership record |
+| `leave-group-activity` | membership removed |
+| `end-conversation` | `conversation`'s open-conversation record removed / parting |
+| `talk` (MC-2) | `conversation`'s `said` record (MC-2 D-MC2-4) and the floor (CC-d `Speaking`) |
 | P6 | Perception latency: a fact at `t` enters `V` at `t + 1` for every cadence (D-MT2-6 deferral) | T-10 (lattice instants placed on fact instants) |
 
 **Proof.** Sort the (b), (c) and first instants. Between consecutive ones `V` is constant (P1, P3, P6). The first
@@ -474,7 +515,7 @@ ignores unknown fields; C2 confirms against `codec.rs`).
 | T-3 | `cognition/drive/tests/interval.rs` (in-process, real kernel) | **Frequency emerges.** Ivy and Ed alone in the pair world (no Bo): the instants of `invited`, `joined-group-activity`, `left-group-activity` equal a committed reference table computed by an independent exact-rational generator (`tests/reference/interval.py`, as MT-1's `balance.py`) from `h_alone(ei)`, `h_contact(ei)`, the band thresholds, `act_from`, `keep_margin_bands` and the walking times; to the world second; changing `ei` changes the table and the run identically |
 | T-4 | `cognition/drive/tests/choice.rs` | Decision-list semantics on constructed Observations: highest band wins; `precedence` breaks ties; nothing below `act_from`; an engaged act is kept unless out-banded by the margin; an unavailable offer is skipped; no candidate → `nothing`; load refusals by name with positions |
 | T-5 | same | Ties by hash: the same seed and person choose the same option at any instant; a different seed may choose another; the key holds no instant (two Observations differing only in instant) |
-| T-6 | `cognition/drive/tests/door.rs` | `walk-to` filters: own home (none without a disclosed home), tags, `shop: open`, `stocks: nourishing`; never the current place |
+| T-6 | `cognition/drive/tests/door.rs` | `walk-to` filters: own home (none without a disclosed home), tags, `shop: open`; no filter reads a remote shop's `stocked` (a fixture with an open, sold-out shop: the Person walks there, finds no `buy` offered, and walks on); never the current place |
 | T-7 | `systems/motivation/tests/next_change.rs` (extended) | F-MT2-2: a Person who never had contact gets food and sleep changes; F-MT2-3: no change in 48 h returns the horizon; D7 skip-ahead returns the same instants as the full scan on 500 seeded states |
 | T-8 | `tools/cli/tests/occasions.rs` | `run`'s loop: a perceived fact gives a `Perceived` seat a consult at `+1` (CC-d: at `until`); a channel instant gives one; same-instant occasions merge; roster order at shared instants; `Addressed` seats unchanged (RP-b1's reply tests still pass unmodified) |
 | T-9 | `tools/cli/tests/goldens` (existing) and the base baselines | I-MT2-1: every bundled world's goldens and `scripts/baselines.txt` unchanged |
@@ -515,6 +556,9 @@ ignores unknown fields; C2 confirms against `codec.rs`).
 | M-N3 | region-scoped provision applied town-wide | T-18 |
 | M-N4 | `drive` computes the food urge from `needs`' hunger record (a second curve) | T-19 grep in `cognition/drive`, T-11 |
 | M-D | a decision model reads a channel instant | T-13 lint |
+| M-15 | `economy`'s `next_hours_change` one second late (red team N2) | T-15 (economy), T-16, T-1 |
+| M-16 | an act whose acceptance changes nothing the actor sees (its effect record suppressed from the actor's disclosure; red team P5 mutant) | T-12 induction check |
+| M-17 | the food walk reads a remote shop's `stocked` (red team C1) | T-6 (sold-out fixture), T-11 grep |
 
 ---
 
@@ -530,7 +574,7 @@ ignores unknown fields; C2 confirms against `codec.rs`).
 - **AC-MT2-7 (N1-I7).** T-16's `drive` arm: zero closed-shop entries by non-keepers, zero `shop-closed` refusals.
 - **AC-MT2-8 (exploratory, reported, not gated).** Market Town, all residents `drive`, seeds 1–3, 3 days, lattice off,
   free: meal hours, sleep hours, share of sleep `overcome-by-sleep`, share of sleep at home, gatherings per
-  person-day, wall time. Reported beside v2's figures with the caveats that `drive` has no commitment motive (no
+  person-day, wall time, and walks to an open shop that turned out sold out (G-MT2-5). Reported beside v2's figures with the caveats that `drive` has no commitment motive (no
   shifts) and no conversation policy (MC-2), and that ATUS is a held-out evaluation for MT-5, never a target here (E-6).
 - **AC-MT2-9 (Gate, LM, bounded).** One Haiku session (Market Town, 11 LM + 1 `drive`, seed 101, 1 world day,
   `think_every_minutes = 0`, `--lockstep`), ≤ US$0.10 under the HB route: the run report shows `feeling` and `agenda`
@@ -598,8 +642,9 @@ its evidence; an inapplicable item is `N/A` with the audited reason.
   - [ ] the trait; installed-set collection beside perception providers.
   - [ ] each provider as a pure function of `WorldRead`, named in its pack only.
   - [ ] the audit of the 34 files: verdict (i)/(ii)/(iii) per file, committed.
+  - [ ] the P5 audit (D-MT2-10): every act `drive` can submit, with the record it changes for the actor, file and line.
   - [ ] `shop-stock.open` and `next_hours_change`.
-- **Validation.** [ ] T-15 per provider; T-17 (movement, after RP-a); the occasion lint (T-13 part 1).
+- **Validation.** [ ] T-15 per provider; T-17 (movement, after RP-a); the occasion lint (T-13 part 1); mutant M-15.
 - **Acceptance.** No provider returns an instant after a change it owns (T-15); no class (iii) pack is installed in any
   bundled or test world — or C3 stops and returns to the operator with the list.
 - **Failure cases.** An owner whose next change is unbounded (e.g. weather drawn per hour): publish the next grid
@@ -654,7 +699,7 @@ its evidence; an inapplicable item is `N/A` with the audited reason.
   - [ ] `parameters.rs` (D-MT2-8, bounds, refusals), `view.rs`, `choice.rs`, `serves.rs`, `door.rs`, `hash.rs`, `model.rs`.
   - [ ] `pair-town` world and the interval reference generator.
   - [ ] AC-MT2-8 exploratory run (free) and its table.
-- **Validation.** [ ] T-1, T-3 … T-6, T-11, T-12, T-13 (part 2), T-16; mutants M-1, M-2, M-4, M-6, M-7, M-14, M-N4, M-D.
+- **Validation.** [ ] T-1, T-3 … T-6, T-11, T-12, T-13 (part 2), T-16; mutants M-1, M-2, M-4, M-6, M-7, M-14, M-16, M-17, M-N4, M-D.
 - **Acceptance.** AC-MT2-2, AC-MT2-3, AC-MT2-7.
 - **Failure cases.** A motive in `act_from` the world does not install (refused at load: `UnknownMotive`); a world
   without `motivation` (every seat `nothing`, and `mineworld decisions` warns); a Person with no disclosed home
@@ -681,6 +726,7 @@ its evidence; an inapplicable item is `N/A` with the audited reason.
 | G-MT2-2 | `drive` neither answers nor starts conversations | MC-2 |
 | G-MT2-3 | `shop-stock` disclosed everywhere (E-9 debt from N1-I6) | Q-EM-10's shop memory; `drive` then reads the remembered sign |
 | G-MT2-4 | No exactness on the server | stated; research runs use `run` |
+| G-MT2-5 | `drive` keeps no memory of a shop it found sold out, so it may walk there again later (no remote stock, red team C1) | counted in AC-MT2-8; Q-EM-10's shop memory |
 
 ## 9. Execution contract
 
@@ -699,9 +745,12 @@ its evidence; an inapplicable item is `N/A` with the audited reason.
 
 ## 10. Operator questions
 
+**Ruled 2026-12-14: every question as recommended** ("全部照建议，审过即定稿", relayed by the coordinator), with an explicit
+yes to Q-MT2-1's reversal of LDL r4's rhythm default (red team C2).
+
 | Q | Question | Recommendation |
 | --- | --- | --- |
-| Q-MT2-1 | E-4's "rhythm off by default": apply to `drive` and LM seats, while `rule` and `motivated` (`legacy`) keep their lattice and their RP-b1 reply consults unchanged as their declared baseline? | **Yes.** Their initiative is a Δt rate that needs exposure; with no lattice they would never take initiative. Keeping them byte-identical follows Q-MC-3 and keeps every golden still. Their lattice period is named in every report as a baseline input |
+| Q-MT2-1 | E-4's "rhythm off by default": apply to `drive` and LM seats — **this reverses LDL r4's operator ruling "one 60-minute rhythm" as the LM default** (`pr-lm-daily-life.md` r4; amended 2026-12-14) — while `rule` and `motivated` (`legacy`) keep their lattice and their RP-b1 reply consults unchanged as their declared baseline? | **Yes.** Their initiative is a Δt rate that needs exposure; with no lattice they would never take initiative. Keeping them byte-identical follows Q-MC-3 and keeps every golden still. Their lattice period is named in every report as a baseline input |
 | Q-MT2-2 | Keep the 30/60/120 rhythm sweep available as an explicit arm setting (`think_every_minutes`), with 0 the default? | **Yes.** v2 measured it; a frozen experiment that used 60 states it explicitly |
 | Q-MT2-3 | Make `drive`'s company acts in MT-2 gatherings and walking to company places only, leaving replies and starting conversations to MC-2? | **Yes.** Conversation content needs MC-1's facts and FR-1's Wordings; gatherings give the closed-form interval check now |
 | Q-MT2-4 | Add `open` to `economy`'s `shop-stock` entries (the sign) so that `drive` can tell closed from sold out, satisfying N1-I7 by construction? | **Yes.** The sign is what N1-I6 already intends a passer-by to see; it adds no knowledge beyond today's empty list |

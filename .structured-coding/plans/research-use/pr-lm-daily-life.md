@@ -31,6 +31,18 @@ exact commit in its handoff. It does not start before all four have merged.
 **Lifecycle:** FROZEN. Scope, invariants (§5), acceptance (§7), the Gate (§9) and the mutants (§10) are frozen.
 Progress, evidence and bounded discoveries stay writable in §14.
 
+### AMENDMENT 2026-12-14 — the rhythm's default goes off (operator ruling on #865, MT-2)
+
+The operator answered `pr-mt2-drive-occasions.md` Q-MT2-1 … Q-MT2-8 as recommended (2026-12-14, "全部照建议，审过即定稿",
+relayed by the coordinator), **including an explicit yes to reversing r4's "one 60-minute rhythm" as the default for
+LM seats** (red team #865 C2). From MT-2's implementation on: `think_every_minutes` defaults to **0 (off)**; LM people
+are consulted on E-4's three occasions, with the felt-band crossings and Commitment starts delivered at their instants
+by the host-only scheduling channel (MT-2 D-MT2-7). The rhythm stays available as a declared arm setting (Q-MT2-2):
+a frozen experiment or Gate of this design that used 60 states `think_every_minutes = 60` explicitly. Evidence: the v2
+Haiku sessions (`_evidence/exp-v2/report-v2-20261214.html`, EXPLORATORY) measured the 60-minute rhythm doubling calls
+(27.5 → 54 per person-day) with no change in sleep, meals or the invalid share. This amends r4's default and the M10
+mutant's expected value (60 → 0) when MT-2 C5 lands; r4's other rulings stand.
+
 ### OPERATOR RULINGS 2026-12-13 — scope change r4 (supersedes D-LDL-4's five triggers of r2)
 
 **Rulings** (operator, relayed by the coordinator, 2026-12-13), in order:

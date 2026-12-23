@@ -1,7 +1,15 @@
 # PR MC-2: `drive` replies, starts, leaves and stays silent from its bands, and speaks from its own memory
 
-**Lifecycle:** `DRAFT` r1 (2026-12-14). **Not frozen.** Implementation needs the operator's `DESIGN FROZEN` approval, a
-fresh implementation session, the filled execution contract (§8) and MT-2, MC-1, FR-1 and CC-d on `main`.
+## DESIGN FROZEN
+
+**Approved by / evidence:** the operator, 2026-12-14, relayed by the coordinator: "全部照建议，审过即定稿". Q-MC2-1 …
+Q-MC2-3 answered as recommended (§9). The red team passed r1 (head `9f90db4c8`) PASS-WITH-NITS
+(`/Users/yuema137/mineworld-worktrees/_reviews/865-20261214.md`): novelty, the `said` record and the deferral of own
+experience were found correct. MT-2's r2 folds (no remote stock in any walk filter, red team C1; the P5 audit including
+`talk`, N1) apply to the policies this PR adds.
+**Frozen scope:** §§0–10. Progress, evidence and bounded discoveries (§11) stay writable.
+**Lifecycle:** `DESIGN FROZEN` r2 (2026-12-14). Implementation needs a fresh session, the filled execution contract
+(§8) and MT-2, MC-1, FR-1 and CC-d on `main`.
 **Step:** [`mt-conversation.md`](mt-conversation.md) (AGREED DIRECTION r2), PR MC-2 (§9); binding sections §5 (the
 decision from bands), §6 (content from own memory; novelty as Grice's quantity), §8.1 (the handback fallback), §10
 (T-C3 … T-C5 and their mutants), §12 (Q-MC-2, Q-MC-4, Q-MC-6, Q-MC-7 ruled as recommended).
@@ -236,6 +244,8 @@ Unit: T-1, T-5, T-6. Real binary: T-2, T-3, T-4, T-7, T-8. Gate 1: none (MC-4 me
   and cannot be published; a candidate kind needs a source outside the speaker's Observation; `rule` bytes move.
 
 ## 9. Operator questions
+
+**Ruled 2026-12-14: every question as recommended** ("全部照建议，审过即定稿", relayed by the coordinator).
 
 | Q | Question | Recommendation |
 | --- | --- | --- |
