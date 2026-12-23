@@ -44,3 +44,22 @@ When the agent lane hands back: merge it, ledger. When RP-b1 merges: rebase/merg
 - Branch pushed and PR opened (see the PR for the head). `target/` kept in this worktree for the primary's mutant.
 - Open: `shop_hours` N1-I7 (ledger §12.1, "Open item"), for the coordinator; main's pre-existing failures listed there.
 - Next: red team, the primary's mutant, merge by the primary; then the after-merge updates of §11.
+
+## Checkpoint 2026-12-22 (operator restart)
+
+- Done: merged origin/main `bf0ec80c5` (LT-a #851) into the branch (`4b9dd8bd4`; conflicts in `inspect.rs`,
+  `social_composition.rs`: main's movement v4 / bodies v13 with conversation v8). Exact-head run on `4b9dd8bd4`
+  (`_evidence/cc-d/exact2/`): crates 508 PASS, LM 1 081 PASS, clippy/fmt clean; CLI 149 PASS, 4 FAIL —
+  `reference.rs` examples (main's MT-1 `traits-mbti/tools`, not CC-d's) and three goldens LT-a moved.
+- WIP commit (local, not pushed): the decisions 30-day golden and lakeside doorways-only re-recorded after the LT-a
+  merge (only the history fingerprint lines move). Still to do before pushing:
+  1. add a dated re-capture note to the doc comment above `with_no_decision_list_run_prints_what_the_base_printed`
+     in `tools/cli/tests/decisions.rs` (LT-a merge: only the fingerprint moved, 137 680 facts);
+  2. re-write posture_life with its writer:
+     `MINEWORLD_WRITE_NO_POSTURE=1 /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh cargo test -q -p mineworld-cli --test posture_life a_world_without_posture_decides_as_before`
+     then add a dated line to `tools/cli/tests/fixtures/posture_life/SOURCE.md`;
+  3. re-run the exact set: `/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh /Users/yuema137/mineworld-worktrees/_evidence/cc-d/scripts/final.sh /Users/yuema137/mineworld-worktrees/_evidence/cc-d/exact3`
+     (expected: only `reference.rs` examples failing, main's);
+  4. squash nothing; commit, push once, report the head to the coordinator (who merges at once). RP-a (#845) is
+     rebasing in parallel; whichever lands second re-records the goldens.
+- Scripts now live in `_evidence/cc-d/scripts/` (the scratchpad was cleared by the earlier restart).

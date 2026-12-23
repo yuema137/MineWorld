@@ -10,6 +10,7 @@
 # reason 2026-12-11: re-recorded by CC-a #815 (pr-conversation-closings.md, ARC-390; conversation v7) on main 3066650a (HOME-b): conversation-ended gains its how, so only the history fingerprint line moves (9aae2a17ac238ae0 -> 66c66c0f0bf82920); the fact count (78 770) and every day, facts, consult, request and activity line are unchanged; captured from this test's own output on 5a3b7b55d. No bodies or doorway change.
 # reason 2026-12-13: re-recorded by PR RP-b1 (ARC-392): rule's initiatives are world-time rates on one joint roll (operator ruling A) and an addressed seat is consulted one second after the line, so every resident's day moves; captured from this test's own output on impl/rp-b1-cadence a3012f456. No bodies or doorway change.
 # reason 2026-12-13: re-recorded by PR CC-d (ARC-393; conversation v8): a line takes speaking time, its speaker holds the floor, silence counts from its end, and an addressed seat replies at the line's end, so every resident's day moves; no talk is refused Busy; captured from this test's own output on impl/cc-d-speaking-time (merged with main 8131701a0). No bodies or doorway change.
+# reason 2026-12-22: re-recorded after merging main bf0ec80c5 (LT-a #851: per-place occupancy; movement v4, bodies v13) into the CC-d branch; captured from this test's own output on impl/cc-d-speaking-time. No CC-d doorway or bodies change of its own.
 [mineworld] run Lakeside (lakeside): seats alba, bruno, celia, dario, elin, finn, greta, hugo, ines, nils; seed 7; to day 30; pace 900s; in memory
 day 1  revision -  facts 3269
 day 2  revision -  facts 6213
@@ -88,4 +89,4 @@ facts      walk-ended 12309
 facts      walk-started 12309
 activity   days 1-30  alba move 2999 talk 1332  bruno move 3113 talk 1366  celia move 3433 talk 1293  dario move 2771 talk 1442  elin move 2878 talk 1497  finn move 2702 talk 1477  greta move 3355 talk 1241  hugo move 3039 talk 1009  ines move 2737 talk 1434  nils move 2440 talk 1355
 faults     0
-history    88755 facts, fingerprint c4a7c878b9ace731 (FNV-1a 64, for reading; not evidence)
+history    88755 facts, fingerprint 16d4e0cc0174bf60 (FNV-1a 64, for reading; not evidence)

@@ -82,4 +82,4 @@ facts      walk-ended 13441
 facts      walk-started 13441
 activity   days 1-30  alice move 4903 talk 998  bob move 7661 talk 1095  carol move 4889 talk 1222  dev move 4445 talk 1081  erin move 6219 talk 1214  felix move 4529 talk 1220  grace move 4204 talk 1293  hana move 4044 talk 1163  ivan move 7197 talk 1095  visitor move 5236 talk 1035  wanderer move 5244 talk 839
 faults     0
-history    137680 facts, fingerprint 0d6f3dba682dadf9 (FNV-1a 64, for reading; not evidence)
+history    137680 facts, fingerprint db70f94ef580656c (FNV-1a 64, for reading; not evidence)
