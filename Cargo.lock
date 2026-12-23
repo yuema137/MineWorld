@@ -1288,6 +1288,7 @@ dependencies = [
  "mineworld-schedule",
  "mineworld-sdk",
  "mineworld-sleep",
+ "mineworld-test-support",
  "mineworld-weather",
 ]
 

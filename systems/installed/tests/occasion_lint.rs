@@ -117,8 +117,7 @@ fn no_controller_client_sdk_or_protocol_names_the_channel() {
 /// The negative control: the scan finds a name where one is written.
 #[test]
 fn the_scan_finds_a_channel_name_where_one_is_written() {
-    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("occasion-lint");
-    fs::create_dir_all(&scratch).expect("a scratch directory");
+    let scratch = mineworld_test_support::scratch!(empty "occasion-lint");
     let planted = scratch.join("model.rs");
     fs::write(
         &planted,
@@ -128,6 +127,5 @@ fn the_scan_finds_a_channel_name_where_one_is_written() {
     let mut files = Vec::new();
     sources(&scratch, &mut files);
     let offences = offences(&files);
-    fs::remove_dir_all(&scratch).ok();
     assert_eq!(offences.len(), 1, "{offences:?}");
 }
