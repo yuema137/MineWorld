@@ -1018,6 +1018,13 @@
                 "default": null,
                 "description": "The sit point I sit on, when posture discloses one; left out when I stand."
               },
+              "sent_invitations": {
+                "description": "The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the\nother lists (`PageRef(list=\"sent_invitations\")`). Always empty in a `ViewDelta`'s `me`: a change to it\nanswers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentInvitationLine"
+                },
+                "type": "array"
+              },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
                 "items": {
@@ -1388,6 +1395,7 @@
                   "offers",
                   "acquaintances",
                   "invitations",
+                  "sent_invitations",
                   "attributes",
                   "asks",
                   "notices",
@@ -1861,6 +1869,41 @@
             ],
             "type": "object"
           },
+          "SentInvitationLine": {
+            "additionalProperties": false,
+            "description": "An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted.",
+            "properties": {
+              "at": {
+                "description": "When I invited them, in world seconds.",
+                "type": "integer"
+              },
+              "declined": {
+                "description": "Whether they said no. `false`: not answered yet.",
+                "type": "boolean"
+              },
+              "kind": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The activity, as I named it."
+              },
+              "to": {
+                "description": "Whom I invited.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last instant they can answer, in world seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "to",
+              "kind",
+              "at",
+              "until",
+              "declined"
+            ],
+            "type": "object"
+          },
           "SitPointLine": {
             "additionalProperties": false,
             "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
@@ -2324,6 +2367,7 @@
                   "offers",
                   "acquaintances",
                   "invitations",
+                  "sent_invitations",
                   "attributes",
                   "asks",
                   "notices",
@@ -3296,6 +3340,13 @@
                 "default": null,
                 "description": "The sit point I sit on, when posture discloses one; left out when I stand."
               },
+              "sent_invitations": {
+                "description": "The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the\nother lists (`PageRef(list=\"sent_invitations\")`). Always empty in a `ViewDelta`'s `me`: a change to it\nanswers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentInvitationLine"
+                },
+                "type": "array"
+              },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
                 "items": {
@@ -3666,6 +3717,7 @@
                   "offers",
                   "acquaintances",
                   "invitations",
+                  "sent_invitations",
                   "attributes",
                   "asks",
                   "notices",
@@ -4136,6 +4188,41 @@
               "point",
               "words",
               "since"
+            ],
+            "type": "object"
+          },
+          "SentInvitationLine": {
+            "additionalProperties": false,
+            "description": "An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted.",
+            "properties": {
+              "at": {
+                "description": "When I invited them, in world seconds.",
+                "type": "integer"
+              },
+              "declined": {
+                "description": "Whether they said no. `false`: not answered yet.",
+                "type": "boolean"
+              },
+              "kind": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The activity, as I named it."
+              },
+              "to": {
+                "description": "Whom I invited.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last instant they can answer, in world seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "to",
+              "kind",
+              "at",
+              "until",
+              "declined"
             ],
             "type": "object"
           },
@@ -8221,6 +8308,13 @@
                 "default": null,
                 "description": "The sit point I sit on, when posture discloses one; left out when I stand."
               },
+              "sent_invitations": {
+                "description": "The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the\nother lists (`PageRef(list=\"sent_invitations\")`). Always empty in a `ViewDelta`'s `me`: a change to it\nanswers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentInvitationLine"
+                },
+                "type": "array"
+              },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
                 "items": {
@@ -8681,6 +8775,7 @@
                   "offers",
                   "acquaintances",
                   "invitations",
+                  "sent_invitations",
                   "attributes",
                   "asks",
                   "notices",
@@ -9438,6 +9533,41 @@
               "point",
               "words",
               "since"
+            ],
+            "type": "object"
+          },
+          "SentInvitationLine": {
+            "additionalProperties": false,
+            "description": "An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted.",
+            "properties": {
+              "at": {
+                "description": "When I invited them, in world seconds.",
+                "type": "integer"
+              },
+              "declined": {
+                "description": "Whether they said no. `false`: not answered yet.",
+                "type": "boolean"
+              },
+              "kind": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The activity, as I named it."
+              },
+              "to": {
+                "description": "Whom I invited.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last instant they can answer, in world seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "to",
+              "kind",
+              "at",
+              "until",
+              "declined"
             ],
             "type": "object"
           },

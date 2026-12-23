@@ -745,6 +745,7 @@ The seat's own person as this agent sees it: state, wallet, holdings and commitm
 | `proposals` | [`ProposalsLine`](#model-proposalsline) or null | no | default `null` | The price proposals I may answer and the ones I made (economy's `proposals`, mine alone); left out when there are none. |
 | `ref` | string | yes | matches `^E[1-9][0-9]{0,8}$` | — |
 | `seated` | [`SeatedLine`](#model-seatedline) or null | no | default `null` | The sit point I sit on, when posture discloses one; left out when I stand. |
+| `sent_invitations` | array of [`SentInvitationLine`](#model-sentinvitationline) | no |  | The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the other lists (`PageRef(list="sent_invitations")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view. |
 | `subscriptions` | array of string | no |  | The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none. |
 | `walking` | [`WalkLine`](#model-walkline) or null | yes |  | — |
 | `wallet` | [`Amount`](#model-amount) or null | no | default `null` | My money (economy's `wallet`), when disclosed. |
@@ -871,7 +872,7 @@ Where a paged list of a view continues: pass it back as `observe(page=…)`.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
-| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `attributes`, `asks`, `notices`, `sit_points` | yes |  | — |
+| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `sent_invitations`, `attributes`, `asks`, `notices`, `sit_points` | yes |  | — |
 | `start` | integer | yes | ≥ 0 | — |
 | `view` | integer | yes | ≥ 1 | — |
 
@@ -1101,6 +1102,18 @@ posture's `posture-state`: seated on a sit point of the person's place, since `s
 | `point` | string | yes | matches `^[a-z0-9.-]{1,48}$` | The sit point's key, as `Here.sit_points` and a `sit` offer's `sit_point` name it. |
 | `since` | integer | yes |  | The world instant the person sat down, in world seconds. |
 | `words` | [`WorldText`](#model-worldtext) | yes |  | The sit point in words: its group as the world author named it (`window-stools` is "window stools"), else its key. |
+
+### Model SentInvitationLine
+
+An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `at` | integer | yes |  | When I invited them, in world seconds. |
+| `declined` | boolean | yes |  | Whether they said no. `false`: not answered yet. |
+| `kind` | [`WorldText`](#model-worldtext) | yes |  | The activity, as I named it. |
+| `to` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Whom I invited. |
+| `until` | integer | yes |  | The last instant they can answer, in world seconds. |
 
 ### Model SetPriceAct
 

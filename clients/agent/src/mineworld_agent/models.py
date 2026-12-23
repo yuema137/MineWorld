@@ -204,6 +204,7 @@ ListName = Literal[
     "offers",
     "acquaintances",
     "invitations",
+    "sent_invitations",
     "attributes",
     "asks",
     "notices",
@@ -491,6 +492,21 @@ class InvitationLine(AgentModel):
     until: int
 
 
+class SentInvitationLine(AgentModel):
+    """An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted."""
+
+    to: Ref
+    """Whom I invited."""
+    kind: WorldText
+    """The activity, as I named it."""
+    at: int
+    """When I invited them, in world seconds."""
+    until: int
+    """The last instant they can answer, in world seconds."""
+    declined: bool
+    """Whether they said no. `false`: not answered yet."""
+
+
 class DoingLine(AgentModel):
     """What a person is doing: group-activity's `Participation`, disclosed for anyone perceived."""
 
@@ -658,6 +674,12 @@ class MeLine(AgentModel):
     invitations: list[InvitationLine] = Field(default_factory=list[InvitationLine])
     """Paged like the other lists (`PageRef(list="invitations")`). Always empty in a `ViewDelta`'s `me`:
     a change to it answers a whole view."""
+    sent_invitations: list[SentInvitationLine] = Field(
+        default_factory=list[SentInvitationLine], exclude_if=lambda value: not value
+    )
+    """The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the
+    other lists (`PageRef(list="sent_invitations")`). Always empty in a `ViewDelta`'s `me`: a change to it
+    answers a whole view."""
     attributes: list[AttributeLine] = Field(
         default_factory=list[AttributeLine], exclude_if=lambda value: not value
     )

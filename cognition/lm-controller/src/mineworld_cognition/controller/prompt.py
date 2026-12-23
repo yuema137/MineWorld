@@ -312,6 +312,7 @@ def _user(
             *_floor(situation),
             *_needs(situation),
             *situation.governance,
+            *situation.invited,
             "Offers:",
             offers,
             "",

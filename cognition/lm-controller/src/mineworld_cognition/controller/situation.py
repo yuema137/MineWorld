@@ -58,6 +58,7 @@ EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
 PROVISIONS_COMPONENT = "provisions"
 BALLOTS_COMPONENT = "ballots"
+SENT_INVITATIONS_COMPONENT = "sent-invitations"
 VOTE = ActionTypeId("vote")
 PROPOSE = ActionTypeId("propose")
 SLEEP = ActionTypeId("sleep")
@@ -183,6 +184,9 @@ class Situation(CognitionModel):
     governance: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The provisions and my open ballots, as `governance` discloses them to me (ARC-380), one line each;
     empty, and left out of the log, in a world without governance."""
+    invited: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The invitations I made that still stand, as group-activity discloses them to me (operator,
+    2026-12-22), one line each; empty, and left out of the log, when none does."""
     speaking: tuple[SpeakingNow, ...] = Field(default=(), exclude_if=lambda value: not value)
     """Who is still speaking, me included, as conversation discloses it (`speaking`, CC-d §4.2): the floor is
     theirs until their line ends. Empty, and left out of the log, when nobody is."""
@@ -297,6 +301,7 @@ class Situation(CognitionModel):
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
             governance=_governance(observation, ballots),
+            invited=_invited(observation, labels, names),
             speaking=speaking,
             talk_after=talk_after,
             home=home,
@@ -424,6 +429,30 @@ def _governance(observation: Observation, ballots: list[dict[str, Any]]) -> tupl
         lines.append(
             f"Ballot {ballot.get('ballot')} open{until}: {ballot.get('change')}"
             f" {ballot.get('provision')}; {voted}"
+        )
+    return tuple(lines)
+
+
+def _invited(
+    observation: Observation, labels: dict[EntityId, str], names: NameBook
+) -> tuple[str, ...]:
+    """One line per invitation I made that still stands: to whom, to do what, and whether they declined. The
+    pack discloses none that lapsed or was accepted; nothing is judged here."""
+    record = _component(observation, SENT_INVITATIONS_COMPONENT)
+    entries = record.get("sent") if isinstance(record, dict) else None
+    lines: list[str] = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        to, kind = entry.get("to"), entry.get("kind")
+        entity, until = to.get("entity") if isinstance(to, dict) else to, _whole(entry.get("until"))
+        if not isinstance(entity, str) or not isinstance(kind, str) or until is None:
+            continue
+        label = labels.get(EntityId(entity)) or names.person(EntityId(entity))
+        lines.append(
+            f"I invited {label} ({kind}): they declined"
+            if entry.get("declined") is True
+            else f"I invited {label} ({kind}): no answer yet, open until {clock(until)}"
         )
     return tuple(lines)
 
