@@ -1,7 +1,7 @@
-[mineworld] Social Café (social-cafe) — 7 system(s), 11 seat(s)
-[world] time scale 12 (from world.yaml)
-[mineworld] listening on http://127.0.0.1:53331 (ws://127.0.0.1:53331/ws), protocol 2
-[mineworld] 18 entities, 7 system(s), seats: alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer
-[mineworld] world instance 0000000018de912ca3acb38888c60000
-[mineworld] admin surface: http://127.0.0.1:53331/admin (bearer token as given)
-[mineworld] hold 30 s, time scale 12, 1 seat(s) driven in-server
+[mineworld] Social Café (social-cafe) — 13 system(s), 11 seat(s)
+[world] time scale 1 (from world.yaml)
+[mineworld] listening on http://127.0.0.1:56287 (ws://127.0.0.1:56287/ws), protocol 2
+[mineworld] 25 entities, 13 system(s), seats: alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer
+[mineworld] world instance 0000000018f3d7e8ea9e1cd8dc890000
+[mineworld] admin surface: http://127.0.0.1:56287/admin (bearer token as given)
+[mineworld] hold 30 s, time scale 1, request budget 10/s burst 20 per seat, 1 seat(s) driven in-server
