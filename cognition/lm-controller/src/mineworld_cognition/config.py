@@ -441,6 +441,15 @@ class ControllerConfig(ConfigModel):
             " the median real conversation (Mastroianni et al. 2021, Study 1)."
         ),
     )
+    speakers_waiting: Annotated[int, Field(ge=1, le=16)] = Field(
+        default=4,
+        description=(
+            "How many people's lines to the seat may wait at once, one line per person, from 1 to 16. A line that finds"
+            " them all taken is remembered, never consulted, and counted (`unasked_full`). The default is the usual"
+            " largest conversation, four people (Dunbar, Duncan & Nettle 1995), so three of them speaking to me and"
+            " one passer-by."
+        ),
+    )
     daily_life: bool = Field(
         default=True,
         description=(
