@@ -1,5 +1,6 @@
-"""Checks of drivers.py, decisions.py and voting.py --controllers (MC-0). Run: python3 -I test_drivers.py (exit 0 =
-every check passed).
+"""Checks of drivers.py, decisions.py, voting.py --controllers and daylife_controllers.py (MC-0).
+
+Run: python3 -I test_drivers.py (exit 0 = every check passed).
 
 A scratch session: Alice (person 10) is an LM seat falling back to `rule`, Dev (13) is a `rule` seat. Alice votes three
 times; her decision logs say the consult at 1000 was refused by the budget (in the rotated `.1` file), the one at 2000
@@ -10,6 +11,8 @@ fell back on content, and the one at 3000 was the model's. Checked:
             although the decision log says the model chose, and the vote at 1000, with no row, is `lm`
   tables    decisions.py's total counts 3 consults, 1 budget refusal; voting.py prints the controller column and
             the split per controller, and an open ballot's yes/no from its votes
+  daylife   daylife_controllers.py prints what the frozen daylife.py prints, and writes the rows it writes, each with
+            one more column: Alice's three consults by controller, `-` for Dev, who has no decision record
 """
 import ast
 import contextlib
@@ -21,6 +24,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import daylife  # noqa: E402
+import daylife_controllers  # noqa: E402
 import decisions  # noqa: E402
 import voting  # noqa: E402
 from drivers import CLASS, UNKNOWN, Drivers  # noqa: E402
@@ -90,6 +95,27 @@ def main():
         check("ballot\t1\t900\tNone\topen\t2\t2\t2\tn/a" in text, "an open ballot counts yes/no from its votes")
         check("vote\t1\t10\tno\t1000\t-\tfallback:budget" in text, "a vote row carries its controller")
         check("controllers\t1\tlm\t1\t1\t0\tinferred" in text, "the split per controller names its source")
+
+        # The column beside the frozen check: its own lines and rows, each with one more field. The same three consults,
+        # moved into world day 0, which begins at 07:00.
+        lived = Path(scratch) / "lived"
+        session(lived)
+        logs = lived / "cognition-state"
+        (logs / "alice.decisions.jsonl.1").write_text(json.dumps(record(1, 26000, "budget", "budget")) + "\n")
+        (logs / "alice.decisions.jsonl").write_text(json.dumps(record(2, 27000, "fell_back", "content")) + "\n"
+                                                    + json.dumps(record(3, 28000, "acted", None)) + "\n")
+        asked = ["--days", "1", "--lm-speakers", "10,13", f"s={lived / 'facts.tsv.gz'}"]
+        said = []
+        for script, rows in ((daylife, "frozen.tsv"), (daylife_controllers, "tagged.tsv")):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                script.main([*asked, "--rows", str(lived / rows)])
+            said.append((out.getvalue().splitlines(), (lived / rows).read_text(encoding="utf-8").splitlines()))
+        (lines, rows), (tagged_lines, tagged_rows) = said
+        check([line.rsplit("\t", 1)[0] for line in tagged_lines] == lines, "the frozen summary, unchanged")
+        check([row.rsplit("\t", 1)[0] for row in tagged_rows] == rows and len(rows) > 1, "the frozen rows, unchanged")
+        columns = {row.split("\t")[1]: row.rsplit("\t", 1)[1] for row in tagged_rows[1:]}
+        check(columns == {"10": "fallback:budget=1;fallback:content=1;lm=1", "13": "-"}, f"controllers {columns}")
 
         (folder / "save").mkdir()
         (folder / "save" / "drivers.jsonl").write_text(
