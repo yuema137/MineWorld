@@ -307,10 +307,10 @@ def _talk_in(observation: Observation, alice: EntityId) -> bool:
 
 async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) -> None:
     """Follows Alice until talk to her is offered (D-P6b-43). A fallback hands her to her own rule, which may walk
-    her, even out of the cafe: her yaml start is not where she is. In the visitor's place she is followed by strides
+    her, even out of the cafe: her yaml start is not where she is. In the visitor's place she is followed by
     movement's `walk-to` her (a walk to a person, which follows her); in another place (read from the save) the
-    visitor walks there through movement's `walk-to`; one `walk-step` a frame either way. A refused request is planned again
-    from the next observation."""
+    visitor walks there through movement's `walk-to`. The world walks both (`ARC-391`). A refused request is planned
+    again from the next observation."""
     deadline = time.monotonic() + PATIENCE_S
     last = "no request was refused"
     walking_to: str | None = None
