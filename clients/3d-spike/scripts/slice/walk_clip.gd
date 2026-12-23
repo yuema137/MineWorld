@@ -59,7 +59,7 @@ func _init() -> void:
 				_seconds = float(pair[1])
 	await process_frame
 	await _run()
-	quit(0)
+	await SliceQuit.when_drained(self, 0)
 
 
 func _run() -> void:
