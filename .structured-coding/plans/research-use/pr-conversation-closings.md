@@ -1755,3 +1755,12 @@ whose stride is longer than the conversation gap (300 s) would find the talk alr
   back; no check when the turn comes; `pending_waited` not saved; `behind` not saved; only the first waiting line can
   abandon a consult; no bound; `take` forgetting that lines are left; a line heard during a consult not marked as
   waiting; a dropped line ending the step. The last one survived the first version of the test, which was tightened.
+- **Suites** (macOS arm64, code head `5caa33e22`, a debug binary built from `e2a54383c`; logs `_evidence/second-speaker/`):
+  the affected LM controller suites, 438 passed, 1 skipped, 6 failed, 2 errors. That run was stopped at
+  `test_inspect_cli`; the rest (`test_inspect_*`, `test_cassette_roundtrip`, `test_record_replay`) then passed separately,
+  81 passed, except the one real-binary `test_inspect_*` test, which was not run.
+- **The 6 failures are main's.** The same six fail on unmodified `e2a54383c` with the same binary, on the same loaded
+  machine: `test_controller_resilience` (a), `test_controller_server` (a takeover, c), `test_controller_unconfirmed_leave`
+  `[unconfirmed]`, `test_supervised_process` (stdin), and `test_lockstep_daily_life` (the frozen SHA-256 of `daylife.py`).
+- **The 2 errors were a timing race.** Both came from the shared setup of `test_milestone_d_100_days`: Alice was asked
+  about the visitor's line, and the scripted model chose nothing. The file passes on main and on a rerun of this branch.
