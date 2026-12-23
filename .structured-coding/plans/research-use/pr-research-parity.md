@@ -883,6 +883,7 @@ fast-forward", and a6 updates the checklist to say so.
 | #816 MSG-a messages | A letter is not a reply trigger (not addressed speech); `addressed` decides. Disjoint otherwise |
 | Experiments-2 lane | Saves break at RP-a; the interim cadence (12/60) stands until RP-b1; results are reported pre-RP and post-RP |
 | #826 HB (Haiku backend) | No interaction |
+| #851 LT-a occupancy (`pr-lt-a-occupancy.md`; recorded by the LT-a session on review #851, 2026-12-13) | **Conflict with RP-a in `systems/movement/src/system.rs`.** LT-a ends a walk `walk-ended { turned-away }` when its next stride enters a place that refuses the walker (`ARC-394`): `movement::system::turned_away`, `pub(crate)`, called in `walk-step`'s resolution after `reachable` and before `arrived`. RP-a removes `walk-step`, so **whichever lands second moves that call into `clock::stride` (`clock.rs`)** at the same point — after `reachable`, before `arrived`; on a refusal the tick ends the walk (`Walking` removed) and moves nobody — and moves LT-a's mutants with it: M-a1 (the arrival build not asked), M-a2 (a refused walk left recorded), and M-a6 (admissions within one instant asked against the instant's starting count), which on RP-a's clock becomes a named test: two walkers reaching a door holding limit − 1 at one instant, exactly one admitted, the higher-ranked by `ARC-333`. Both bump `MovementSystem` (the second takes the next number) and LT-a bumps `walk-ended` to schema 2. `scripts/baselines.txt` is re-recorded once, after both (LT-a DEV-a-6) |
 
 ---
 

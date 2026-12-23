@@ -249,7 +249,7 @@ fn market_town_street() -> PlaceShape {
         .expect("the street's place file")
         .body
     {
-        Body::Place(shape) => shape,
+        Body::Place(shape, _) => shape,
         Body::Object { .. } => panic!("the street's body is a place's"),
     }
 }

@@ -72,6 +72,11 @@ move people use `arrivals`; `arrival` is for placement and refuses what a resolv
 With no resolver registered, both build exactly the facts they always did
 ([`DECISIONS.md` `ARC-39`](../../docs/DECISIONS.md), [`src/resolve.rs`](src/resolve.rs)).
 
+A resolver may also refuse an arrival that **enters** a place — never a move within one — through
+`admits`. `admission` asks presence's own `admit` and then every resolver's `admits`; a deciding system's
+`validate` and every arrival build ask that one function, so they cannot disagree
+([`DECISIONS.md` `ARC-394`](../../docs/DECISIONS.md)).
+
 ```sh
 cargo test -p mineworld-presence
 cargo doc -p mineworld-presence --open      # the crate docs are the reference
