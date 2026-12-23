@@ -1762,5 +1762,25 @@ whose stride is longer than the conversation gap (300 s) would find the talk alr
 - **The 6 failures are main's.** The same six fail on unmodified `e2a54383c` with the same binary, on the same loaded
   machine: `test_controller_resilience` (a), `test_controller_server` (a takeover, c), `test_controller_unconfirmed_leave`
   `[unconfirmed]`, `test_supervised_process` (stdin), and `test_lockstep_daily_life` (the frozen SHA-256 of `daylife.py`).
-- **The 2 errors were a timing race.** Both came from the shared setup of `test_milestone_d_100_days`: Alice was asked
-  about the visitor's line, and the scripted model chose nothing. The file passes on main and on a rerun of this branch.
+- **The 2 errors were #874, not a timing race** (corrected 2026-12-23). Both came from the shared setup of
+  `test_milestone_d_100_days`: Alice was asked while the visitor still held the floor, and the scripted model followed the
+  prompt's rule to say nothing. They also occur on `e2a54383c`. #859 fixed the test's model.
+
+### 15.7 A row for every line without a decision (2026-12-23, review nit N3 of #878)
+
+The counters are totals, so a reader of the log could not tell which line was lost to what. Report v2.3 listed 44 lines
+with no recorded reason; 43 of them were `suppressed_repeat`. Now each line to the seat has a `decision` that names it as
+its trigger, or one `unasked` row: `{"kind": "unasked", "seat", "event", "reason"}` (`log.UnaskedRecord`).
+
+| Reason | Meaning | Counter it also raises |
+| --- | --- | --- |
+| `full`, `ended`, `moved-on`, `superseded` | §15.3 | `unasked_*`; `dropped_held` for a line a lockstep seat held to its end |
+| `newer` | the same speaker's newer line took its turn | `superseded_triggers`, which also counts other kinds of trigger |
+| `closed`, `repeat`, `budget` | the guard (G4, G5, D-CC-10) | `suppressed_*` |
+| `late` | hosted: the reply deadline passed before the model was asked | `stale_triggers`, likewise |
+| `preempted` | hosted: its consult was abandoned for the speaker's newer words; a started call is charged | `preempted_consults`, likewise |
+
+No row: lines still waiting when the process ends, and a hosted seat's lines from before a restart (§15.4). A lockstep
+seat resumed at an instant it had begun steps it again and may repeat a row, with the same `event`. No behaviour and no
+counter changes; logs written before this have no such rows. N2's three behaviours have tests in
+`test_second_speaker.py`.
