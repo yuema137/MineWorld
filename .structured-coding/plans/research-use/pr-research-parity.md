@@ -788,6 +788,23 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   2 days: 22 -> 22, 25 -> 30, 4 -> 4, 6 -> 6, 66 -> 68. These bounds too were chosen after the counts were seen. The short
   runs' other kinds are printed, not judged: at 2 days activities 26 -> 38, joins 8 -> 19, lines 347 -> 400; at 3 days
   invitations 67 -> 84, `relationship-changed` 13 -> 25; Social Café without posture `gave-way` 680 -> 805.
+- **Recorded again with #877 (2026-12-23, `042c23dc8`: main `3402ec52d`, RP-a and #873's fix).** `rule` now answers lines it
+  used to miss, so lines and consults rise. Each cell is main -> RP-a alone (the table above) -> both:
+
+  | Summary (seed 7) | Consults | Walks started | Lines spoken | `stopped-short` | Consults above "main minus `walk-step`", RP-a alone -> both |
+  | --- | --- | --- | --- | --- | --- |
+  | Social Café, 30 days | 102 440 -> 45 247 -> 46 041 | 13 441 -> 13 634 -> 13 642 | 12 255 -> 12 562 -> 13 319 | 1 833 -> 917 -> 1 050 | +3.1 % -> +5.0 % |
+  | Lakeside doorways only, 30 days | 72 417 -> 43 796 -> 44 324 | 12 309 -> 12 276 -> 12 291 | 13 446 -> 13 724 -> 14 262 | 0 -> 0 -> 0 | +2.0 % -> +3.2 % |
+  | Lakeside without posture, 3 days | 7 440 -> 4 214 -> 4 319 | 1 189 -> 1 177 -> 1 171 | 1 230 -> 1 205 -> 1 318 | 140 -> 68 -> 57 | +0.6 % -> +3.1 % |
+  | Market Town without posture, 3 days | 9 611 -> 3 925 -> 3 942 | 885 -> 912 -> 905 | 696 -> 696 -> 713 | 92 -> 39 -> 43 | +2.3 % -> +2.8 % |
+  | Social Café without posture, 3 days | 9 876 -> 4 588 -> 4 693 | 1 384 -> 1 400 -> 1 427 | 1 332 -> 1 322 -> 1 430 | 154 -> 80 -> 101 | +2.3 % -> +4.7 % |
+  | Market Town (pre-N2 fixture), 2 days | 6 697 -> 2 542 -> 2 570 | 587 -> 603 -> 603 | 347 -> 400 -> 425 | 80 -> 34 -> 33 | +4.2 % -> +5.4 % |
+
+  Against main every relation holds but one: **FAIL** on the two-day Market Town file, whose consults are 5.4 % above main's
+  minus the `walk-step` requests (bound 5 %). RP-a alone was at 4.2 %; #877's replies are the rest, and they raise all six.
+  The bound was set for RP-a alone and is not widened. The two-day file's `relationship-changed` 0 -> 19 (16 before
+  #877) follows accepted activities 26 -> 37: most of these facts are caused by an activity ending. Main's own
+  three-day file has 13. The per-kind and town bounds PASS wherever they are judged.
 - **Fewer kicks and throws: less time beside the objects, the same rate (red team R4, 2026-12-23).** Social Café, 30 days,
   seeds 7 to 15, main `e2a54383c` against `efd1b15a7` (`evidence/research-parity/rp-a/loose_objects.py` over the saves):
 

@@ -19,13 +19,13 @@ folder. You never change the System Pack itself.
 ```console
 $ mineworld run corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 325
+requests   talk accepted 360
 ...
-activity   days 1-3  ana move 205 talk 102  ben move 248 talk 103  cai move 203 talk 120
+activity   days 1-3  ana move 155 talk 99  ben move 165 talk 129  cai move 143 talk 132
 ...
 ```
 
-**You should see** these numbers. Ana spoke 102 times in three days. The same seed always gives the
+**You should see** these numbers. Ana spoke 99 times in three days. The same seed always gives the
 same run, so you can compare the next run with this one.
 
 ### Step 7.2 — Tell the world it has configuration
@@ -216,9 +216,9 @@ anyone. At the end, each entity's class: Ana is a `shopkeeper`, Ben and Cai are 
 ```console
 $ mineworld run corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 317
+requests   talk accepted 322
 ...
-activity   days 1-3  ana move 200 talk 89  ben move 248 talk 111  cai move 213 talk 117
+activity   days 1-3  ana move 151 talk 78  ben move 165 talk 119  cai move 146 talk 125
 ...
 ```
 
@@ -226,8 +226,8 @@ activity   days 1-3  ana move 200 talk 89  ben move 248 talk 111  cai move 213 t
 
 | | Step 7.1 | Step 7.6 |
 | --- | --- | --- |
-| `talk accepted`, everyone | 325 | 317 |
-| Ana's `talk` | 102 | 89 |
+| `talk accepted`, everyone | 360 | 322 |
+| Ana's `talk` | 99 | 78 |
 
 Ana talks less: in the shop she no longer talks at all, only at home. Ben and Cai may still talk to her
 there. The others' numbers move a little too, because everyone's day now runs a little differently.
