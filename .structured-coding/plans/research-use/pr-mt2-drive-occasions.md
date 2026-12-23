@@ -769,7 +769,7 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | --- | --- | --- | --- | --- |
 | C1 docs | [x] `docs/decisions/ARC-398.md` (decision, premises, proof, options, amendments, N2 debt; audit tables filled in C3); notes appended to ARC-341, ARC-383, ARC-392; `MODULE_SPEC.md` §3.1 (occasion-provider contract and the `occasions:` line), `motivation` (record `form`/`input`, provider, absent component), economy `shop-stock.open`, §5.1 (when a seat is consulted; `drive`); INDEX regenerated. `cognition/README.md` row deferred to C6 (the crate does not exist yet). `docs/reference/` regenerated in C6 | [x] `scripts/check_decision_ids.py` (299 ids, index current); `scripts/check_doc_headings.py` (no duplicates); terminology: "occasion" is a host term, no CORE_CONCEPTS term redefined | [x] doc/design agreement checked against §§2–3; no instant in any specified record; E-4/E-9 wording quoted from §23 | §11.1 |
 | C2 motivation fixes | [x] F-MT2-2, F-MT2-3 (`next_occasion`), D7 skip-ahead, `FIELD_ROLES` (N3), `form`/`input` (N4), named tolerance (N1) | [x] `mineworld-motivation` tests, clippy; M-4, M-12, M-13, M-N3, M-skip, M-form | [x] no band value, threshold or MT-1 expectation changed; integers only | §11.2 |
-| C3 channel, publishers | [x] the trait, the `occasions:` line, `WorldPack::occasion_providers`; providers in motivation, needs, economy, group-activity, sleep; `shop-stock.open`; the owner and act audits in ARC-398. **Open:** `movement` (RP-a), `conversation` (CC-d) | [x] T-15 per provider, T-13 part 1, clippy; M-15, M-D and six more. **Open:** T-17 | [x] each provider reads its own pack's state; no instant in any `discloses`; an old `shop-stock` record decodes as open | §11.2; ARC-398 |
+| C3 channel, publishers | [x] the trait, the `occasions:` line, `WorldPack::occasion_providers`; providers in motivation, needs, economy, group-activity, sleep, and conversation (after CC-d, in its own commit on top of the reviewed head); `shop-stock.open`; the owner and act audits in ARC-398. **Open:** `movement` (RP-a) | [x] T-15 per provider, T-13 part 1, clippy; M-15, M-D and six more; nine for conversation. **Open:** T-17 | [x] each provider reads its own pack's state; no instant in any `discloses`; an old `shop-stock` record decodes as open | §11.2; ARC-398 |
 | C4 run occasions | [ ] | [ ] | [ ] | |
 | C5 server, LM, default | [ ] | [ ] | [ ] | |
 | C6 drive | [ ] | [ ] | [ ] | |
@@ -784,8 +784,13 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | F-MT2-10 | the `schedule` provider `next_part_start` is needed | every agenda part starts with an `agenda-changed` fact at its instant | no provider; E-4's occasion 3 is occasion (b) |
 | F-MT2-11 | `sleep` publishes only if availability moves | it does: available at the morning − `longest_minutes`, moved a day at − `shortest_minutes` | `sleep::next_offer_change`, on the occasions line |
 | F-MT2-12 | `economy` changes only at shop hours | a haggling proposal lapses with no fact | `next_proposal_lapse`, a lower bound, since a listed pack answers for all it owns |
-| F-MT2-13 | a parted pair talk again after a fact | the parted Process wakes and records nothing (`closing.rs:208`) | published with `next_floor_change` after CC-d |
+| F-MT2-13 | a parted pair talk again after a fact | the parted Process wakes and records nothing (`closing.rs`, `wake`) | published by `next_floor_change` |
 | F-MT2-14 | an eating Person can be seen as engaged | no pack discloses the meal Process | C6: `drive` keeps no engagement for eating; a view of it would be an owner's change |
+| F-MT2-15 | §3 D-MT2-4: `next_floor_change` is `until + 1` of a floor held by the Person or their partners | the floor clears at `until` itself (`floor.rs`; CC-d (ii) accepts a line at exactly `until`), and `speaking` and the `Busy` offer are shown to everybody in the place | `until`, for every speaker in the Person's place. A partners-only answer is late for an onlooker (mutant M-onlooker). An occasion per line heard is R-1's cost, unchanged: the line's own `spoke` is already one. An LM seat's own triggers decide whether it calls the model |
+| **F-MT2-16** | P5: `end-conversation` changes the actor's own view from `t + 1` | since CC-d a wordless farewell by somebody mid-line is accepted, states nothing and leaves the offer standing until their line ends | none in MT-2, whose `drive` says no lines. **MC-2** must close it before `drive` talks (keep the act engaged while its own floor is held, or disclose the pending farewell to the leaver) |
+| F-MT2-17 | D-MT2-3: CC-d's line end replaces `+ 1` in `occasion_instant` for a `spoke` fact | for a `Perceived` seat that would leave the view changed from `t + 1` with no consult until `until`, against P6 | C4: the line's end applies to `Addressed` seats only (`reply_instant` as merged); a `Perceived` seat keeps `fact.at + 1`, and the line's end reaches it as occasion (c) from this provider |
+| F-MT2-18 | T-13: no serialised Observation holds a value equal to a channel instant | CC-d discloses `speaking { until }`, which is the floor's end | C6: T-13 excludes `speaking.until`, disclosed by its owner on purpose (D-CCd C1), and only that |
+| F-MT2-19 | P3: whoever sees `speaking` appear perceives a fact | where a world narrows `spoke` to `participants`, an onlooker is shown `speaking` and a `Busy` offer with no fact of theirs | the invariance claim is not stated for a view that reads `talk` offers or `speaking` in such a world. `drive` reads neither in MT-2; MC-2 decides |
 | D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
 | D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
 | D-3 | the run report names each sampled attribute's status | a sampled world has dozens | counts by status, and one line per unverified source; nothing for a world that samples nobody, so bundled worlds' summaries do not move |
@@ -824,4 +829,29 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 
 16 of 16 caught. The rest of §4.1 belongs to C4–C6.
 
-All results are for the final tree of the milestone; C2 and C3 were not built as separate commits.
+**Addendum: `conversation`'s provider, on `origin/main @ e2a54383c` (CC-d) merged into the reviewed head `9e53a0c2e`.**
+
+| Package or test | Result |
+| --- | --- |
+| `mineworld-conversation` (56, six of them T-15), `-installed-systems` (8), `-sleep` (46) | PASS |
+| `mineworld-worldpack` (158) | FAIL, one: `social_cafe::a_person_at_the_counter_can_talk_to_alice`. **Pre-existing on main:** the same assertion fails at `e2a54383c` (`Busy`, expected `TooFarAway`). The test says two lines at one instant, and since CC-d the first still holds the floor. Not fixed here |
+| `mineworld-cli`: `decisions`, `price_reporter`, `reference`, `cadence_invariance`, `reply_consults`, `run_report`, `shop_hours` | PASS (one `shop_hours` test is ignored). The two that failed at the milestone pass on the merged tree |
+| `cargo clippy --all-targets -D warnings` on conversation and installed-systems | PASS |
+| Other CLI tests, full workspace, GitHub CI | NOT RUN |
+
+| Mutant | Planted |
+| --- | --- |
+| M-floor | a line's end one second late |
+| M-onlooker | only lines by or to the Person |
+| M-anywhere | lines said in other places too |
+| M-parted | a parting's end left out |
+| M-absent | a parted partner elsewhere counted |
+| M-lift | the gap alone, a line still being said ignored |
+| M-gap | the gap one second late |
+| M-forgot | a forgotten line one second late |
+| M-history | forgetting left out |
+
+Nine of nine caught by `systems/conversation/tests/occasion.rs`. M-absent survived the first draft, whose walk stopped
+before the needless answer at 401; the test now asks for the answer directly.
+
+The results above the addendum are for the final tree of the milestone; C2 and C3 were not built as separate commits.

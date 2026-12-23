@@ -2574,6 +2574,11 @@ above: every instant they name that was "a line's instant" is now a line's **end
   still being said (a line to a third party never defers it). A parted Process ends only once its floor has cleared.
 - **Disclosure.** `speaking { until }` is disclosed about any perceived speaker exactly while the component exists
   (never the listener). Readers use `until` for wording only.
+- **The pack's `OccasionProvider`** (`ARC-398`, §3.1) is the earliest of: the end of every line being said in the
+  Person's place, by anybody (an onlooker's Observation changes too); the instant the Person and a parted partner in
+  the same place may talk again (`since + gap + 1 s`, or the end of a line still being said, if later), which states no
+  fact; and, where `forget_after_days` is set, the instant the Person's history drops a line (`at + kept + 1 s`). The
+  first two are `next_floor_change`. A conversation's end is a fact and is not on the channel.
 - **Sleep.** `sleep` and `sleep-until` are refused `Busy` while the sleeper is speaking, after the place permission,
   through `is_speaking`; sleep declares no system dependency on conversation.
 - Since this change the pack is at `SystemVersion` 8; a save composed with version 7 is refused at resume as drift.

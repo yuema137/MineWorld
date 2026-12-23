@@ -9,7 +9,7 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
 | Binding docs | `CLAUDE.md`; `docs/ENGINEERING_RULES.md` §23 (E-4 amended); `motivation.md` §§4.2–4.5, §7; `mt-conversation.md`; `pr-mt1-traits-social.md` §7 |
 | Worktree / branch | `/Users/yuema137/mineworld-worktrees/impl-mt2`, `impl/mt2-drive-occasions` |
 | Base | `origin/main @ cc136fb04` (2026-12-22; MT-1 #860, MC-0 #855, LT-a #851 merged) |
-| Approved scope | design §2.3; now: C1, C2, C3 (except `movement` and `conversation` providers, which wait on RP-a / CC-d), C7. C4–C6 wait for RP-a #845 |
+| Approved scope | design §2.3; now: C1, C2, C3 (except `movement`'s provider, which waits on RP-a), C7. C4–C6 wait for RP-a #845 |
 | Frozen invariants | I-MT2-1 … I-MT2-8 (design §2.5) |
 | Endpoint authority | implementation + local validation, semantic commits, branch push, PR create/update: authorized (coordinator dispatch 2026-12-22, operator merge/publication grant 2026-11-27 in `CLAUDE.md` §3.4). Merge: never by this session (primary merges after red team + mutant). Spending: none until AC-MT2-9 (one Haiku session ≤ US$0.10) |
 | Validation budget | package-scoped tests via `/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`, one package per command; no local full workspace (R-LOAD-1); GitHub CI does not gate |
@@ -23,15 +23,18 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
   it is never pushed.
 - **Evidence, audit and findings:** design §11 (ledger, §11.1 findings, §11.2 validation and mutants) and the two audit
   tables in `docs/decisions/ARC-398.md`. The owner audit is complete: 34 files, no class (iii).
-- **PR:** draft, opened at this milestone for the red-team review of C1–C3 and C7 (number in the PR list by branch).
+- **PR:** draft #871. The red team reviews head `9e53a0c2e` (C1–C3, C7).
+- **On top of that head, local until the coordinator sends the red-team findings (do not push before):** the merge of
+  `origin/main @ e2a54383c` (CC-d #862), then `conversation`'s provider (`systems/conversation/src/occasion.rs`), with
+  findings F-MT2-15 … 19 and its nine mutants in design §11.
 
 ## Waiting on
 
 1. **RP-a #845** for C4–C6 and `movement::next_reach_change` (T-17). Poll `gh pr view 845 --json state`.
-2. **CC-d #862** for `conversation::next_floor_change`, which must also publish the parted Process's wake
-   (F-MT2-13), and for `occasion_instant` absorbing its line end.
-3. **An operator decision on F-MT2-9** before C6: `invite` changes nothing its inviter sees.
-4. Golden order: #862, #859, #845, #861, then MT-2. C1–C3 and C7 move no golden.
+2. **The red team on #871** at `9e53a0c2e`, after #861's review; nothing is pushed before its findings arrive.
+3. **An operator decision on F-MT2-9** before C6: `invite` changes nothing its inviter sees. The coordinator is
+   asking the operator; implement neither option until then.
+4. Golden order: #862 (merged), #859, #845, #861, then MT-2. C1–C3 and C7 move no golden.
 
 ## Next actions (exact)
 
@@ -46,4 +49,6 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
 
 - Helper scripts: `/Users/yuema137/mineworld-worktrees/_scratch/mt2/` (`pkgs.sh test|clippy PKG…`, `mutants.py [ID…]`). Never run a
   cargo job in this worktree while `mutants.py` runs: it edits sources in place and restores them.
+- C4: a `Perceived` seat's occasion (b) stays `fact.at + 1` for a line too; the line's end reaches it as (c)
+  (F-MT2-17). C6: T-13 must exempt `speaking.until` (F-MT2-18).
 - C6: `drive` cannot see that its Person is eating (F-MT2-14), and may read bands only, never an intensity.
