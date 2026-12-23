@@ -1257,7 +1257,8 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   fixture is an earlier build's own bytes and is not rewritten. The test is now two: the binary refuses the save as
   drift, leaving every row as it was, and names the difference that comes first now (`employment`, `announce_topic`);
   and `check_configuration` on the same real facts, with only employment's fact stated as this build states it, still
-  refuses on `needs` / `needs-interactions-configured`. The claim that FE-a's change refuses this save by itself is kept.
+  refuses on `needs` / `needs-interactions-configured`. (Corrected in §15.12, N1: this shows that the `needs`
+  configuration still differs, not that FE-a's change alone makes it differ.)
 - **B2.** `a_broken_child_stops_the_run_by_name_and_the_save_resumes` (its `five` case) and
   `test_record_then_replay…` are pre-existing on `main`; #859 carries both fixes and is not merged. Not changed here;
   shown below.
@@ -1320,3 +1321,62 @@ only this ledger, `checks.py` and `food_energy.rs`), `wordings` `50afd56e…ad4a
 
 **Lifecycle:** B1 to B4 and N2 are done. The next step is one more merge after #859 and #845 land, with the
 `visitor-in-flats` saves and any moved golden re-recorded once. **READY FOR RED-TEAM RE-REVIEW — DO NOT MERGE.**
+
+### 15.12 Red-team round 3 — B5, B6, B7, B3 and the merge of CC-d (2026-12-22, `_reviews/861-20261222.md`)
+
+- **B7 — done** (`46bc46f97`, the coordinator's ruling). The two request types are in the types-only leaf crate
+  `mineworld-employment-notice-requests`; D-10 above and `ARC-396` have the dated amendment. `ac1_composability` passes
+  unedited, 17 of 17, and so does `check_emitted_vocabularies` (the installed-systems gate, with the same fingerprint).
+- **B5 — done** (`10c7f18f2`). `LockstepSeat._take_in` learns from the step's observation before it absorbs the step's
+  facts; a resumed run takes the same path. The *hosted* seat had the same fault in one window: a worded (live) fact
+  that arrives before the first observation. It waits for that observation now; the backfill is unworded and does not
+  wait. After the first observation the watcher has already learned from the newest one.
+  - Tests: `test_worded_order.py` (both facts on the first lockstep step; the hosted order) and `test_worded_genesis.py`
+    (real binary, the fine in force at genesis: "I was hired to work at The Daily Bean.", "… costs $0.05 for each started
+    minute, at most $3.00 a shift."). *Mutants:* the old order is red in both files; the hosted seat without its wait is
+    red. On the real binary the old order remembers "hired to work at somewhere" and "costs an amount".
+  - The two first runs of `test_worded_genesis.py` timed out at 600 s and are no evidence: without `[budgets]` the
+    default wall ceilings wait in lockstep. The test sets them out of reach, as `test_lockstep_run.py` does.
+- **B6 — done** (`71d5000b8`). `worded_parity.rs` is formatted; `scripts/ci_layer.py` runs it with `--ignored` beside
+  `lockstep_run`, and the impact selection finds it there (`ci_impact.py --self-test`: 102 cases).
+- **N1 — done** (`71d5000b8`), and corrected in §15.11.
+- **B3 — merged** `origin/main` @ `e2a54383c` (`bbcd3564e`). Conflicts in three files, both sides kept:
+  - `lockstep.py`: `wording=result.wording` and `_moved_on.acted`.
+    `test_a_lockstep_refusal_reaches_the_reask_in_the_packs_words_or_its_code[worded]` is red without the first.
+  - `seat.py`: the refusal relay and the hold. A held reply the world refuses at last relays the wording, or the wire's
+    code, never "rejected" (`test_a_held_reply_the_world_refuses_at_last_relays_why`).
+  - `situation.py`: worded offers, `_units`, `speaking`, `talk_after`. A worded `talk` refused `busy` for a line in
+    flight is still in `talk_after` (its own test; a mutant that skips worded offers is red).
+- **Saves** (`f43149c4e`): `visitor-in-flats` re-recorded, because CC-d raised `conversation`'s version.
+
+**Recorded, no change.**
+
+- *M6.* The frozen M6 is "wording on the wire only, not in in-server Observations". What §15.11 calls M6 is another
+  mutant: the server's live delivery left unworded. The frozen one has not been run.
+- *B1(b).* No parity leg reads a rule seat's in-server Observation; `server/tests/wordings.rs` covers two server
+  streams only.
+- *M4* was run by the reviewer and killed. *M7* has not been run; no line of the rule controller reads `wording`.
+- *Hosted genesis (D-14)* is stated as a limit in `ARC-396`: a hosted seat gets genesis as an unworded backfill, so it
+  never reads in words a notice standing from the start, while a lockstep run that begins the world does. The
+  experiments lane must not compare the two on such a rule.
+- *Follow-up for the FR lane:* keep a memory's wording and references and read the names when the prompt is built. Until
+  then a place not yet disclosed stays "somewhere" in that memory, and #847 cannot rely on this path to name one.
+- *Gate.* No new paid run; spend is unchanged at US$0.4706. Every Gate result (§§15.7–15.11) is for heads before CC-d
+  and before B5. The wording fingerprint is unchanged (`50afd56e…ad4afe`), but remembered genesis lines differ from
+  what those sessions' prompts held.
+
+**Then `main` moved** (#868, #869, two designs): merged as `c89543456`, no textual conflict. #869's issue times count a
+person's posts only, as FR-1's board already keeps them, so a notice requested by an Organization adds none.
+
+**Validation.** Logs: `_evidence/fact-rendering/merged-f43149c4e/`.
+
+- On `f43149c4e` (the merge of CC-d and every change above), one package per command, 0 failed: `ac1_composability` 17,
+  installed-systems 7, employment 33, notices 31, economy 67, conversation 50 (with `speaking.rs`), server 177 (with
+  `wordings.rs`), contracts 78, sdk 35, rule-controller 114, kernel 127, governance 14; CLI `food_energy` 8 (`pre-fe-save`
+  still refuses for its stated reasons), `notices` 8, `perceived` 4. `cargo fmt --check` clean.
+- Python: `test_worded_order.py` 8 and `test_worded_genesis.py` 1 pass. `ruff check` clean. `ruff format --check` and pyright
+  each name one file, `tests/test_needs_prompt.py`, identical on `main`. The CI scripts' self-tests pass.
+- The local queue was stopped there on purpose: the lane rules of 2026-12-22 leave to GitHub CI, on the pushed head, what
+  it already runs. The results on the pushed head, local and remote, are in the PR description, each failure named.
+
+**READY FOR RED-TEAM RE-REVIEW — DO NOT MERGE.**

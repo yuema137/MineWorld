@@ -26,20 +26,20 @@ Continuation aid only; the authority is the PR design. Keep no more than one mil
   CC-d (in progress). Never write in their worktrees; report shared-file conflicts to the coordinator.
 - **ARC number:** ARC-396 (391 RP-a, 393 CC-d, 394 LT-a, 395 PS-1 are taken on open branches).
 
-## Current checkpoint (2026-12-22, session 4: round 2 complete, pushed)
+## Current checkpoint (2026-12-22, session 4: round 3 complete, pushed)
 
-Ledger §15.11 is the authority. B1(b), B2, B4, N2 and the re-Gate are done on `origin/main` @ `cc136fb04`; FR-1 has spent
+Ledger §15.12 is the authority. B3, B5, B6, B7 and N1 are done on `origin/main` @ `e2a54383c` (CC-d in). FR-1 has spent
 US$0.4706 of US$1.00 and no further model run is authorized.
 
 ## Exact next actions
 
-1. When the coordinator says #859 and #845 are on main: merge `origin/main`, re-run the suites (§15.11 lists them;
-   `worded_parity` and `lockstep_run` need `-- --ignored`; for cognition use
+1. Red-team re-review of the pushed head.
+2. If #859 or #845 reaches main first: merge, re-run what §15.12 lists, and re-record once, with a dated reason, only what
+   that merge moves (`visitor-in-flats`, steps in its SOURCE.md, and any golden).
+3. `worded_parity` and `lockstep_run` need `-- --ignored`. For cognition use
    `-m "not live_model and not slow and not scale and not scale_probe and not real_binary"`, because `-m` replaces the
-   project's own expression).
-2. Re-record once, with a dated reason, only what that merge moves: the `visitor-in-flats` saves (steps in their
-   SOURCE.md) and any golden. Re-check the two legacy-refusal tests; both must still name their own system.
-3. `test_lockstep_daily_life` stays red until `daylife.py`'s pin is settled on main (#855); not FR-1's to change.
+   project's own expression.
+4. `test_lockstep_daily_life` stays red until `daylife.py`'s pin is settled on main (#855); not FR-1's to change.
 
 ## Recorded decisions so far
 
