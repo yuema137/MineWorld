@@ -1,10 +1,13 @@
-"""Means and 5th/95th percentiles of the MBTI axes in populations/ (pr-mt1-traits-social.md D-MT1-2).
+"""Means and 5th/95th percentiles of the MBTI axes in entities/traits-mbti/populations/ (pr-mt1-traits-social.md D-MT1-2).
 
 Each axis is a normal with an authored sigma of 0.400, placed so that the share of positive draws equals the
 cited share of the + pole: mean = sigma * PhiInv(share). p5 and p95 = mean -/+ 1.6449 sigma (the sampler's
 `normal { mean, p5, p95 }` form). Written at the declarations' scale, 3 decimals.
 
-Run: python3 entities/traits-mbti/tools/means.py
+Run: python3 scripts/traits_mbti_means.py
+
+It lives outside the pack: an Entity Pack may hold only the directories the pack loader knows (ARC-121 item 1),
+so a `tools/` directory inside entities/traits-mbti/ refuses every world that requires the pack.
 """
 
 from statistics import NormalDist

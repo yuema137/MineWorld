@@ -21,10 +21,12 @@ the table is read and its page written here.
 Bess & Harvey 2002 (*J Pers Assess* 78(1):176–186: MBTI preference scores are unimodal) motivates continuous
 scores; not re-read for MT-1.
 
-## Generator (`tools/means.py`)
+## Generator (`scripts/traits_mbti_means.py`)
 
-`mean = σ · Φ⁻¹(share)` with the authored σ = 0.400, `p5/p95 = mean ∓ z₀.₉₅ σ`, written at scale 3. Output of
-`python3 entities/traits-mbti/tools/means.py` (2026-12-14):
+`mean = σ · Φ⁻¹(share)` with the authored σ = 0.400, `p5/p95 = mean ∓ z₀.₉₅ σ`, written at scale 3. The generator
+lives at the repository root's `scripts/`, not in this pack: an Entity Pack may hold only the directories the pack
+loader knows (`ARC-121` item 1), so a `tools/` directory here refused every world that required the pack. Output of
+`python3 scripts/traits_mbti_means.py` (2026-12-14; unchanged when re-run from its new place, 2026-12-22):
 
 ```text
 ei (E)           share 0.493  mean -0.007  p5 -0.665  p95 +0.651

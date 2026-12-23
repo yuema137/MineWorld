@@ -1791,6 +1791,17 @@ English ones. `mineworld attributes check <world> --locale <locale>` lists every
 (`missing <locale> <id> <piece>`) and a summary line, or `<locale>: not offered`; a missing piece is not an error.
 `mineworld attributes show … --locale <locale>` prints that locale with English fallbacks marked `(en)`.
 
+*Note 2026-12-22 (#866, red-team review of #866 §3).* **Joining words and composing packs: a known hazard.** A pack
+that ships `labels/<locale>.yaml` must give the locale's seven joining `words` whenever no other file of the
+composition does: a world whose only zh_Hans file is that pack's is otherwise refused with `BadLabelFile`
+(traits-mbti was, before #866). Under the merge rule above, two non-world packs that both give a joining word for one
+locale are `DuplicateLabel`, **even when the words are identical**, and a world's own file cannot settle it: the
+refusal is raised while the packs merge, before the world's files are read. Today traits-mbti is the only shipped
+pack with attribute labels, so no shipped composition is refused. A second attribute pack that ships zh_Hans labels
+with its own joining words would make every world requiring both packs fail to compose. Planned remedies: identical
+joining words from two packs are not a conflict (red-team option (a)); later, the joining words become a property of
+the locale shipped once (option (b)), and attribute packs stop giving them.
+
 *The person file's section* (`ARC-122`, `ARC-123`). `attributes:` in `people/<key>.yaml` maps attribute ids
 (qualified, or short where unique) to either a **value** — written in the kind's own form: a slug, a number in
 the declared unit, `true`/`false`, a list of slugs, a string, or an instant — or a **restriction** the sampler
