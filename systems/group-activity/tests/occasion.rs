@@ -2,7 +2,7 @@
 //! about invitations changes with time alone only at the instant the provider answers, one second after
 //! the invitation's last.
 //!
-//! The café of `support`; an invitation is open 300 s, its `until` inclusive.
+//! The café of `support`; an invitation is open 1 800 s, its `until` inclusive.
 
 mod support;
 
@@ -51,17 +51,20 @@ fn each_invitation_a_person_holds_lapses_at_the_answered_instant() {
     assert_eq!(walked(&mut cafe, bob, 101), expected);
 }
 
-/// The inviter, and somebody with no invitation, are answered never and shown nothing new: only the
-/// invitee's offers read the clock.
+/// The inviter is shown each invitation they made until it lapses, one of them declined, and somebody with no
+/// invitation is answered never and shown nothing new.
 #[test]
-fn nobody_else_is_answered() {
-    for pick in [|cafe: &Cafe| cafe.alice, |cafe: &Cafe| cafe.carol] {
-        let mut cafe = Cafe::new();
-        let (alice, bob) = (cafe.alice, cafe.bob);
-        cafe.invite(10, alice, bob);
-        let who = pick(&cafe);
-        assert_eq!(walked(&mut cafe, who, 11), Vec::<i64>::new());
-    }
+fn the_inviter_is_answered_too_and_nobody_else() {
+    let mut cafe = Cafe::new();
+    let (alice, bob, carol) = (cafe.alice, cafe.bob, cafe.carol);
+    cafe.invite(10, alice, bob);
+    cafe.invite(100, alice, carol);
+    cafe.decline(200, bob, alice);
+    assert_eq!(walked(&mut cafe, alice, 201), vec![1_811, 1_901]);
+
+    let mut cafe = Cafe::new();
+    cafe.invite(10, alice, bob);
+    assert_eq!(walked(&mut cafe, carol, 11), Vec::<i64>::new());
     assert_eq!(t(0), GENESIS);
 }
 
