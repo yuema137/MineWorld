@@ -10,11 +10,15 @@
 //!                                                                   partial's lowest values) fails it
 //! IB-3  (a) gap 3 600: fewer conversations start than unconfigured, every seat still talks in every
 //!           10-day bucket, no fault
-//!       (b) invitation lifetime 60: no acceptance is refused (the controller never answers an expired
-//!           invitation), no fault. Since ARC-392 an invitee answers one second after the invitation, so
-//!           no invitation lapses before its answer and the count accepted no longer falls (measured on
-//!           seed 7: 1 092 unconfigured, 1 101 at 60 s); M-IB3 (the controller judges by 1 800 s again)
-//!           is caught by rule-controller's `a_configured_lifetime_closes_an_invitation_at_its_own_until`
+//!       (b) invitation lifetime 60: the 30-day run has no fault and no refused acceptance (the controller
+//!           never answers an expired invitation). The world applies the lifetime: in the configured copy
+//!           an invitee accepts 60 s after the invitation and is refused at 61 s, where the unconfigured
+//!           copy accepts at 61 s                                       M-IB3b (group-activity's
+//!                                                                     lifetime ignores the section)
+//!           fails it. The run no longer shows fewer acceptances: since ARC-392 every invitee answers one
+//!           second after the invitation, inside any lifetime (seed 7: 1 092 unconfigured, 1 101 at 60 s).
+//!           M-IB3 (the controller judges by 1 800 s again) is caught by rule-controller's
+//!           `a_configured_lifetime_closes_an_invitation_at_its_own_until`
 //! IB-8  a save, then its section edited, its referenced class edited, an unreferenced class edited,
 //!       its licence policy edited: the first two are refused at resume and at replay as drift, by
 //!       name; the last two are not drift                             M-IB8 (the resolved fact
@@ -278,6 +282,80 @@ fn a_longer_gap_and_a_shorter_lifetime_change_the_world_as_configured() {
     // No "fewer accepted": a reply consult answers each invitation one world second after it (ARC-392), inside
     // any lifetime the section may state (1 s or more, open until inclusive), so the count is the world's chance.
     assert_eq!(faults(&plain_printed), 0);
+
+    // What the world itself does with the configured lifetime, end to end through the loader: an invitee who
+    // has not answered may accept 60 s after the invitation and is refused 61 s after it, where the
+    // unconfigured world still accepts at 61 s.
+    let configured_section = &[(
+        "configure/group-activity.yaml",
+        "parameters:\n  - { invitation_lifetime: 60 }\n",
+    )];
+    assert!(accepted_after(
+        "ib3-lapse-60",
+        &["group-activity"],
+        configured_section,
+        60
+    ));
+    assert!(!accepted_after(
+        "ib3-lapse-61",
+        &["group-activity"],
+        configured_section,
+        61
+    ));
+    assert!(accepted_after("ib3-lapse-default", &[], &[], 61));
+}
+
+/// In a copy of social-cafe configured with `keys` and `files`, Carol and Grace placed 2 m apart in the café:
+/// Carol invites Grace to coffee, and Grace accepts `after` world seconds later. Whether the world accepted it.
+fn accepted_after(name: &str, keys: &[&str], files: &[(&str, &str)], after: i64) -> bool {
+    use mineworld_contracts::{
+        ActionId, ActionIntent, ActionRecord, ActionResult, EntityKey, WorldTime,
+    };
+    use mineworld_group_activity::{AcceptInvitation, Invite};
+
+    let person = |name: &str, y: i32| {
+        format!("name: {name}\nlocation:\n  place: cafe\n  position:\n    x: 3000\n    y: {y}\n")
+    };
+    let copy = configured(name, keys, files);
+    for (file, text) in [
+        ("carol", person("Carol Mensah", 3000)),
+        ("grace", person("Grace Liu", 5000)),
+    ] {
+        std::fs::write(copy.join(format!("people/{file}.yaml")), text).expect("writes");
+    }
+    let mut world = mineworld_worldpack::WorldPack::read(&copy)
+        .expect("the configured copy reads")
+        .load(WorldTime::EPOCH)
+        .expect("and loads");
+    let id = |key: &str| {
+        world
+            .id(&EntityKey::new(key).expect("a key"))
+            .expect("declared")
+    };
+    let (carol, grace) = (id("carol"), id("grace"));
+    let mut dispatch = |n: u64, actor, target, record: ActionRecord, at: i64| {
+        let at = WorldTime::from_seconds(at);
+        world.world_mut().advance_to(at).expect("advances");
+        let intent =
+            ActionIntent::new(ActionId::from_raw(n), actor, record, at).with_target(target);
+        world
+            .world_mut()
+            .dispatch(&intent, at)
+            .expect("answered")
+            .result()
+            .clone()
+    };
+    let invite = ActionRecord::new::<Invite>(
+        serde_json::to_vec(&serde_json::json!({ "kind": "coffee" })).expect("encodes"),
+    );
+    let invited = dispatch(1, carol, grace, invite, 10);
+    assert!(
+        matches!(invited, ActionResult::Accepted { .. }),
+        "{name}: the invitation is made: {invited:?}"
+    );
+    let accept = ActionRecord::new::<AcceptInvitation>(b"{}".to_vec());
+    let answered = dispatch(2, grace, carol, accept, 10 + after);
+    matches!(answered, ActionResult::Accepted { .. })
 }
 
 // ---- IB-8 ------------------------------------------------------------------------------------

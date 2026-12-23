@@ -2,8 +2,9 @@
 //! the observers its tags reach, in the shipped worlds that name their places, over a hosted day.
 //!
 //! The real server hosts Market Town and Social Café with every seat driven in-server (`--town`) at 900
-//! world seconds per wall second, `--cadence 1`. At three moments six world hours apart, across the waking day,
-//! every seat is joined (taking it over for one observation) and its observation is checked:
+//! world seconds per wall second, `--cadence 1`. At four moments six world hours apart from the 07:00 start
+//! (about 07:00, 13:00, 19:00 and 01:00, the last with people at home at night), every seat is joined (taking
+//! it over for one observation) and its observation is checked:
 //!
 //! - it carries a place's `display-name` iff it lists that place's entity record with tags (route 1);
 //! - the `door-names` record is about the observer's place only, and names exactly the destinations of
@@ -140,7 +141,7 @@ async fn a_place_name_reaches_exactly_the_observers_its_tags_reach_over_a_hosted
             .collect();
         assert!(!seats.is_empty(), "{key}: seats");
         let mut checked = 0;
-        for moment in 0..3 {
+        for moment in 0..4 {
             if moment > 0 {
                 // 24 wall seconds: 6 world hours apart.
                 tokio::time::sleep(Duration::from_secs(24)).await;
@@ -153,6 +154,6 @@ async fn a_place_name_reaches_exactly_the_observers_its_tags_reach_over_a_hosted
                 checked += 1;
             }
         }
-        assert_eq!(checked, 3 * seats.len());
+        assert_eq!(checked, 4 * seats.len());
     }
 }

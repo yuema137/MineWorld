@@ -222,7 +222,7 @@ def test_record_then_replay_gives_the_same_history_and_the_save_replays_alone(
     # A first line between strangers also leaves `became-acquainted`, a reaction to the `spoke` fact: every other fact
     # her accepted talk returned is caused by her request or by one of those facts.
     assert all(
-        fact["caused_by"].get("action") or fact["caused_by"].get("event") in said
+        fact["caused_by"].get("action") or str(fact["caused_by"].get("event")) in said
         for fact in accepted
     ), "every fact her talk returned traces to her request"
 

@@ -1280,6 +1280,16 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
     whatever the count. Fixing it changes either the notices offer (price the limit as unavailable, or disclose
     the publisher's own issue times) or the price-reporter policy (S31-d §5.2). Both are frozen designs, so the
     question goes to the operator.
+    *Ruled 2026-12-22:* a publisher sees their own issue times and the limit stays as it is; done in its own PR,
+    #869.
+  - *Red-team round (2026-12-22; C1, N1–N3).*
+    - C1: `interaction_runs` IB-3 (b) again shows the world applying the configured lifetime, end to end through the
+      loader: with `invitation_lifetime: 60` an acceptance 60 s after the invitation is accepted and one at 61 s is
+      refused, while the unconfigured copy accepts at 61 s. M-IB3b (group-activity's `lifetime()` always answers the
+      compiled default) fails it at the 61 s check. ARC-392 records that the setting no longer changes what rule
+      people do in `run`.
+    - N1: the traceability check compares event ids as strings. N2: `place_names` has a fourth moment, at night.
+    - N3: the guide's check mode passes on the head merged with main `cc136fb04`. The write-mode defect is #867.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
 - [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**
