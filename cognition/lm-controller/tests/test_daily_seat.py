@@ -129,7 +129,9 @@ def test_a_go_the_world_accepted_ends_in_one_reached_consult_and_a_refused_one_i
         _day_step(14 * H + 61 * 60),
         {"t": "bye"},
     ]
-    status, _ = serve(tmp_path, frames, ScriptedBackend(_goes_when_spoken_to), accept=accepted)
+    # The rhythm is off unless a config asks for it (ARC-398).
+    backend = ScriptedBackend(_goes_when_spoken_to)
+    status, _ = serve(tmp_path, frames, backend, accept=accepted, think=60)
     assert status == 0
     decisions = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     kinds = [decision.input.trigger.kind for decision in decisions]
