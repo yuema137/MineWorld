@@ -543,9 +543,20 @@ fn the_child_is_shown_exactly_what_its_seat_perceived() {
         .flat_map(|frame| frame["perceived"].as_array().cloned().unwrap_or_default())
         .collect();
     let exported = support::cognition::perceived(MARKET, save.to_str().expect("UTF-8"), "alice");
-    // Every fact the seat perceived up to its last step, in log order, and nothing else.
+    // Every fact the seat perceived up to its last step, in log order, and nothing else. The child learns them
+    // live and the export reads history, so the child's carry their owners' wordings and the export's none
+    // (`ARC-396` choice 3); `worded_parity.rs` owns the comparison across paths.
     assert!(!shown.is_empty());
-    assert_eq!(shown.as_slice(), &exported[..shown.len()]);
+    assert!(exported.iter().all(|fact| fact.get("wording").is_none()));
+    let unworded: Vec<Value> = shown
+        .iter()
+        .map(|fact| {
+            let mut fact = fact.clone();
+            fact.as_object_mut().expect("a fact").remove("wording");
+            fact
+        })
+        .collect();
+    assert_eq!(unworded.as_slice(), &exported[..shown.len()]);
     let last = support::cognition::id_of(&shown.last().expect("a fact")["id"]);
     assert!(
         exported[shown.len()..]
