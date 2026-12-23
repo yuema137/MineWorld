@@ -339,13 +339,16 @@ def test_a_run_stopped_inside_an_encounter_resumes_into_the_same_history(tmp_pat
 def test_a_wording_varied_loop_escapes_the_repeat_guard_and_the_budget_bounds_it(
     tmp_path: Path,
 ) -> None:
+    # The first lane's budget lies far past the 11 minutes under test, so that nothing but the loop itself decides
+    # whether the talk gets there. It has one only so that the run ends: two seats answer at each line's end
+    # (ARC-398), and a loop with no budget at all fills the day and the test's time (F-MT2-40).
     free, budgeted = Lane(tmp_path / "free"), Lane(tmp_path / "budgeted")
     for lane in (free, budgeted):
         lane.root.mkdir()
-    free.run(1, free.config(), "--varied")
+    free.run(1, free.config(consult_minutes=20), "--varied")
     budgeted.run(1, budgeted.config(consult_minutes=11), "--varied")
     assert longest_talk(free) > 11 * 60, (
-        "the known limit: without the budget the varied loop runs past 11 minutes"
+        "the known limit: where the budget allows it the varied loop runs past 11 minutes"
     )
     # The varied phrasing follows the line count G3 shows; after the day's retention pass memory no longer holds the
     # conversation's start (D-b7), G3 is gone, the phrasing repeats, and the repeat guard ends the loop then.
