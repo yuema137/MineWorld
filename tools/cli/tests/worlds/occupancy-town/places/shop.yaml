@@ -1,0 +1,13 @@
+note: A shop that admits two people besides its residents (it has none).
+
+tags:
+  - shop
+
+passages:
+  - to: street
+    here: { x: 3000, y: 400 }
+    there: { x: 3000, y: 400 }
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 6000, y: 5000 } }
+  occupancy: 2
