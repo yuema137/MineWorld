@@ -79,6 +79,7 @@ from mineworld_cognition.controller.hold import (
     reference,
     released,
     stale,
+    turn_lost,
 )
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
@@ -231,7 +232,7 @@ class SeatRunner:
         self._cursor = _StoreCursor()
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
-        self._pending = Pending()
+        self._pending = Pending(self._controller.speakers_waiting)
         self._guard = Guard(self._controller.consult_minutes * 60)
         self._stale_streak = 0
         """Consecutive `stale` consults (#821); any other consult resets it."""
@@ -753,11 +754,17 @@ class SeatRunner:
     async def _consults(self, seat: ResumingSeat) -> bool:
         """Runs one consult at a time. Returns `True` when the seat must be handed back (§5.8)."""
         while True:
-            trigger, heard_at, received = await self._pending.take()
+            waiting = await self._pending.take()
+            trigger, heard_at, received, _ = waiting
             expiry = Expiry.after(received, self._controller.consult_deadline_s)
             observed = await before(expiry, self._clock, self._observed.wait)
             if isinstance(observed, Expired) or expiry.passed(self._clock()):
                 self._runner_counts["stale_triggers"] += 1
+                continue
+            store, spoken = self._store_or_raise(), self._superseded(trigger)
+            lost = turn_lost(waiting, store, self._observation(), self._moved_on, spoken)
+            if lost is not None:
+                self._pending.unasked[lost] += 1
                 continue
             consult = self._consult_once(seat, trigger, heard_at, expiry)
             record = await self._pending.unless_preempted(consult, trigger)

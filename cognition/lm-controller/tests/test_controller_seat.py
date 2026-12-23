@@ -1148,7 +1148,9 @@ def test_a_submit_waiting_for_the_lock_past_its_expiry_is_never_sent() -> None:
 def test_a_waiting_persons_words_are_never_displaced_by_another_kind_of_trigger() -> None:
     """PR-B red-team #565: during the live gate a consult fell back while the player's line waited, and the next
     `arrived` overwrote it, so the line was never answered and no counter said so. A waiting `spoken_to` now stays;
-    the other trigger is dropped; a newer `spoken_to` still supersedes an older one; every loss is counted."""
+    the other trigger is dropped; a newer `spoken_to` of the same speaker still supersedes an older one; every loss is
+    counted. Until 2026-12-22 this test also pinned the loss of Bob's line, said while another person's waited; it now
+    waits its turn, as `unless_preempted` always said (red team, 870-r2)."""
     from mineworld_cognition.controller.triggers import Pending
 
     said = Trigger(
@@ -1174,12 +1176,11 @@ def test_a_waiting_persons_words_are_never_displaced_by_another_kind_of_trigger(
         pending.offer(said_again, 5, 4.0)
         pending.offer(bob_says, 6, 5.0)
         taken.append((await pending.take()).trigger)
-        assert pending.superseded == 4, (
-            "a displaced arrival, a superseded line and Bob's dropped line"
-        )
+        taken.append((await pending.take()).trigger)
+        assert pending.superseded == 3, "a displaced arrival and a superseded line; Bob's waited"
         return taken
 
-    assert run(scenario()) == [said, said_again]
+    assert run(scenario()) == [said, said_again, bob_says]
 
 
 def test_a_greeting_nobody_can_hear_waits_and_is_offered_when_the_person_comes_within_range() -> (
