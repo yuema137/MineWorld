@@ -19,7 +19,7 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `opened-units`   | inventory      | the holder           | `ItemCount.opened` in `MeLine.holdings` |
 | `employment`     | employment     | the employee         | `MeLine.job`                 |
 | `agenda`         | schedule       | the person           | `MeLine.agenda`, `MeLine.plans` |
-| `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`  |
+| `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`, `MeLine.places` |
 | `acquaintances`  | relationships  | the holder           | `MeLine.acquaintances`       |
 | `invitations`    | group-activity | the invitee          | `MeLine.invitations`         |
 | `sent-invitations` | group-activity | the inviter        | `MeLine.sent_invitations`    |

@@ -1,7 +1,8 @@
 """How long a disclosed way probably takes, at the walker's own speed (`ARC-281`, `ARC-282`, `ARC-391`).
 
 The movement pack discloses to a person, about themself, a `ways` record: for each place they can reach,
-the doorways the way crosses and its length in millimetres — a lower bound (`pr-le-leave-early.md` §0.3) —
+the doorways the way crosses, its length in millimetres — a lower bound (`pr-le-leave-early.md` §0.3) — and
+the place's tags, what kind of place it is (never who is there or what it has in stock; `ARC-281`),
 and a `gait` record, how fast they walk. A walk takes world time: the world strides it once a world second,
 at most the walker's speed (`ARC-391`), the same in every host and at every time scale:
 
@@ -52,6 +53,8 @@ class Way:
     place: EntityId
     doors: int
     length_mm: int
+    tags: tuple[str, ...] = ()
+    """The place's tags, as the world says them; empty when it has none or the record says none."""
 
 
 def strides(way: Way, speed_mm_s: int = WALKING_SPEED_MM_S) -> int:
@@ -100,7 +103,17 @@ def read(payload: JsonValue) -> tuple[Way, ...]:
         entity = place.get("entity") if isinstance(place, dict) else None
         if not isinstance(entity, str) or doors is None or length is None:
             continue
-        found.append(Way(place=EntityId(entity), doors=doors, length_mm=length))
+        tags = entry.get("tags")
+        found.append(
+            Way(
+                place=EntityId(entity),
+                doors=doors,
+                length_mm=length,
+                tags=tuple(tag for tag in tags if isinstance(tag, str))
+                if isinstance(tags, list)
+                else (),
+            )
+        )
     return tuple(found)
 
 

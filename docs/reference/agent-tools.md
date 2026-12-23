@@ -740,6 +740,7 @@ The seat's own person as this agent sees it: state, wallet, holdings and commitm
 | `name` | [`WorldText`](#model-worldtext) or null | yes |  | — |
 | `needs` | [`NeedsLine`](#model-needsline) or null | no | default `null` | How I feel: my needs and the pack's word for each, when needs discloses them (holder only). |
 | `place` | [`PlaceLine`](#model-placeline) or null | yes |  | — |
+| `places` | array of [`PlaceLine`](#model-placeline) | no |  | The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways first, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref` to `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list="places")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view. |
 | `plans` | [`PlansLine`](#model-plansline) or null | no | default `null` | The next part of my day and the way to it, when schedule discloses one. |
 | `position` | [`Point`](#model-point) or null | yes |  | — |
 | `proposals` | [`ProposalsLine`](#model-proposalsline) or null | no | default `null` | The price proposals I may answer and the ones I made (economy's `proposals`, mine alone); left out when there are none. |
@@ -872,7 +873,7 @@ Where a paged list of a view continues: pass it back as `observe(page=…)`.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
-| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `sent_invitations`, `attributes`, `asks`, `notices`, `sit_points` | yes |  | — |
+| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `sent_invitations`, `places`, `attributes`, `asks`, `notices`, `sit_points` | yes |  | — |
 | `start` | integer | yes | ≥ 0 | — |
 | `view` | integer | yes | ≥ 1 | — |
 

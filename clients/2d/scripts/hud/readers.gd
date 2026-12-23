@@ -258,7 +258,7 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 			return PackedStringArray([Words.text("ui.row.asleep.no-alarm", {"since": Words.clock(asleep["since"])})])
 		return PackedStringArray([Words.text("ui.row.asleep", {"since": Words.clock(asleep["since"]),
 			"alarm": Words.clock(asleep["alarm"])})])
-	# The ways out of here (`ways`: `[{place, doors, length}]`, length in millimetres), nearest first as disclosed.
+	# The ways out of here (`ways`: `[{place, doors, length, tags}]`, length in millimetres), nearest first as disclosed.
 	if kind == "ways":
 		return _list(payload, func(w: Dictionary) -> String:
 			return Words.text("ui.row.way", {"place": place(_ref(w.get("place"))),

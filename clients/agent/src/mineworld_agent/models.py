@@ -205,6 +205,7 @@ ListName = Literal[
     "acquaintances",
     "invitations",
     "sent_invitations",
+    "places",
     "attributes",
     "asks",
     "notices",
@@ -680,6 +681,13 @@ class MeLine(AgentModel):
     """The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the
     other lists (`PageRef(list="sent_invitations")`). Always empty in a `ViewDelta`'s `me`: a change to it
     answers a whole view."""
+    places: list[PlaceLine] = Field(
+        default_factory=list[PlaceLine], exclude_if=lambda value: not value
+    )
+    """The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways
+    first, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref`
+    to `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list="places")`). Always
+    empty in a `ViewDelta`'s `me`: a change to it answers a whole view."""
     attributes: list[AttributeLine] = Field(
         default_factory=list[AttributeLine], exclude_if=lambda value: not value
     )

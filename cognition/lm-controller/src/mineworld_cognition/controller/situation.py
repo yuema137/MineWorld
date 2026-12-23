@@ -783,7 +783,8 @@ def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, 
 def _learn(observation: Observation, names: NameBook) -> None:
     """Teaches every disclosed display name first (R-P6-2), in observation order; then the name over each
     doorway of the observer's place (`door-names`, ARC-363); then labels each place that has no name yet by
-    its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's `to_tags`. A name always
+    its disclosed tags (D-P6-43): a perceived place's own tags, each doorway's `to_tags`, and the tags of each
+    place I can walk to (`ways`, `ARC-281`: a person knows what kind of places their town has). A name always
     wins over a tag label, and a tag label never replaces a name. The default name is taught, never a form
     in another language: a seat has no language setting yet (pr-pdn OQ-3)."""
     for entity in observation.entities:
@@ -802,6 +803,8 @@ def _learn(observation: Observation, names: NameBook) -> None:
             if record.component_type == PASSAGES_COMPONENT:
                 for place, tags in _doorway_tags(record.payload):
                     _learn_tags(names, place, tags)
+    for way in ways.of(observation):
+        _learn_tags(names, way.place, way.tags)
 
 
 def _learn_tags(names: NameBook, place: EntityId, tags: Sequence[str]) -> None:

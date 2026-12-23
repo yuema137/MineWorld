@@ -968,6 +968,13 @@
                   }
                 ]
               },
+              "places": {
+                "description": "The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways\nfirst, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref`\nto `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list=\"places\")`). Always\nempty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/PlaceLine"
+                },
+                "type": "array"
+              },
               "plans": {
                 "anyOf": [
                   {
@@ -1396,6 +1403,7 @@
                   "acquaintances",
                   "invitations",
                   "sent_invitations",
+                  "places",
                   "attributes",
                   "asks",
                   "notices",
@@ -2368,6 +2376,7 @@
                   "acquaintances",
                   "invitations",
                   "sent_invitations",
+                  "places",
                   "attributes",
                   "asks",
                   "notices",
@@ -3290,6 +3299,13 @@
                   }
                 ]
               },
+              "places": {
+                "description": "The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways\nfirst, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref`\nto `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list=\"places\")`). Always\nempty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/PlaceLine"
+                },
+                "type": "array"
+              },
               "plans": {
                 "anyOf": [
                   {
@@ -3718,6 +3734,7 @@
                   "acquaintances",
                   "invitations",
                   "sent_invitations",
+                  "places",
                   "attributes",
                   "asks",
                   "notices",
@@ -8258,6 +8275,13 @@
                   }
                 ]
               },
+              "places": {
+                "description": "The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways\nfirst, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref`\nto `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list=\"places\")`). Always\nempty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/PlaceLine"
+                },
+                "type": "array"
+              },
               "plans": {
                 "anyOf": [
                   {
@@ -8776,6 +8800,7 @@
                   "acquaintances",
                   "invitations",
                   "sent_invitations",
+                  "places",
                   "attributes",
                   "asks",
                   "notices",
