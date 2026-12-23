@@ -836,6 +836,9 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | F-MT2-36 | D-MT2-8: the `tags` filter reads a destination's disclosed tags | only places one doorway away disclose theirs; `ways` carries none by contract (`MODULE_SPEC`, `ARC-363` item 3) | asked of the coordinator; `drive` reads what is disclosed today, and `pair-town` puts every place one doorway away |
 | F-MT2-37 | D-MT2-8: `people: present` | who is in another place is never disclosed, and the current place is never a destination: the filter never matches | asked of the coordinator |
 | F-MT2-38 | T-13: no serialised Observation holds a value equal to a channel instant | the morning a `sleep-until` offer names, and the sleeper's own `alarm` after accepting it, are 07:00, which is also when pair-town's café opens and `economy` names. `sleep`'s part of the channel names only when that offer changes | T-13 exempts those two values, besides `speaking.until` (F-MT2-18). Mutant M-ahead (a real channel instant in the `motives` record) is still caught |
+| **F-MT2-39** | D-MT2-6, resume: what came due at the resumed instant is asked of the save's state | the instant's own events may have removed it: a line's end takes the `speaking` record away and states no fact. A run stopped at that second lost the consult, for in-process and lockstep seats alike (I-MT2-6); a lockstep seat was refused as `SeatStateUnavailable` | `mineworld_persistence::world_before` (new, read-only, additive) rebuilds the world as it stood a second earlier from the newest snapshot before it, and `Occasions::settle` asks that one. It also replaces F-MT2-34's guard. Cost: one more partial re-execution at a resume, only when a seat listens to the channel. Tests: `a_run_killed_as_a_line_ends_still_consults_who_was_waiting`, `the_world_before_an_instant_is_the_twin_that_never_reached_it`; mutants M-9, M-after, M-before, M-clock |
+| **F-MT2-40** | F-MT2-15, F-MT2-27: an LM seat's own triggers decide whether it calls the model at an extra step | they fire on a line that has ended, so two LM seats answer at each line's end instead of at the next 30 s step. Scripted Market Town pair, one world day, consults other than the rhythm's: fixed thank-yous 81 (RP-a: 140), farewells 65 (RP-a: 108). The unbudgeted, never-repeating loop: 454 in 0.3 world hours when the test's 600 s ran out (RP-a: 743 in 6.2), so `test_a_wording_varied_loop_…` fails | open, with F-MT2-27. **For the coordinator:** keep the step at a line's end for LM seats, or leave it out |
+| F-MT2-41 | C7: the rhythm is off by default | `test_daily_seat.py` relied on the old default and failed on the pushed head `9e53a0c2e` too | the test asks for 60; no assertion changed. The farewell test counts a goodbye dropped from the hold (`dropped_held`) with one suppressed on arrival: a seat stepped at a line's end is holding it when the pair parts |
 | D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
 | D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
 | D-3 | the run report names each sampled attribute's status | a sampled world has dozens | counts by status, and one line per unverified source; nothing for a world that samples nobody, so bundled worlds' summaries do not move |
@@ -921,10 +924,21 @@ four need a run that stops at any second and a watched model and channel, which 
 | M-ahead (M-11's Observation half) | a channel instant in the `motives` record | T-13 part 2 |
 | M-16 | an inviter not shown their own invitations | T-12, T-10, T-13 part 2 |
 | M-3 | no perception latency | T-10 and three more |
-| M-settle | a channel instant asked for a seat told a fact at the resumed second | T-2, `drive_cadence` |
 | M-genesis, M-told, M-elapsed, M-5 | the occasion loop | the `run::` tests |
+| M-after | the resumed state asked instead of the one before it | `a_run_killed_as_a_line_ends_…`, T-2 |
+| M-before, M-clock | the world rebuilt one input too far; its clock left behind | `the_world_before_an_instant_…` |
+| M-8 | `rule` given `Perceived` occasions | `reply_consults` |
+| M-10 | the rhythm's default back at 60 | `test_a_rhythm_of_zero_is_the_default_…` |
 | M-9 | what is due at the resumed instant forgotten | `a_run_killed_between_two_seats_of_one_channel_instant_consults_the_second` |
 | M-first | a first consult put off | `only_a_consult_no_fact_and_no_beginning_owes_is_put_off` |
 
 M-9 and M-first survived until those two tests were written. M-inviter, which dropped only the subject check, is
-equivalent: `presence` drops a record that is not about the subject. M-leak replaces it. M-8 and M-10 were not planted.
+equivalent: `presence` drops a record that is not about the subject. M-leak replaces it.
+
+| Suite, 2026-12-23 | Result |
+| --- | --- |
+| `mineworld-persistence` (37); 16 of 17 further packages: motivation, needs, consumption, economy, sleep, schedule, movement, presence, installed-systems, decision, rule-controller, motivated, attributes-model, sdk, worldpack, server | PASS |
+| `mineworld-conversation --test conversation_and_presence` | FAIL, one of 14, **from RP-a**: `each_pack_writes_its_own_state_and_reads_the_others` passes at `e2a54383c` and fails at `4c7ff6cfb` |
+| `clients/agent` (376, 1 skipped); T-14 | PASS |
+| `cognition/lm-controller`, before F-MT2-39 to F-MT2-41 | 1123 passed, 12 failed. Two were F-MT2-41's. Three, `test_lockstep_closings`, fail on this branch only: F-MT2-39, F-MT2-40, F-MT2-41 |
+| the other seven | FAIL, **not from MT-2**: `test_controller_server` (a, c; b fails now and then), `_unconfirmed_leave`, `_supervised_process` and `_lockstep_daily_life` fail at `e2a54383c` too; `_controller_resilience` and `_lockstep_run` fail at RP-a `4c7ff6cfb` and pass at `e2a54383c` |

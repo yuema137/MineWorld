@@ -13,6 +13,7 @@ use mineworld_contracts::{
     Action, ActionRecord, ActionRequest, Component, EntityId, EventEnvelope, Location, Observation,
     WorldTime,
 };
+use mineworld_conversation::{Talk, Utterance};
 use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatModel, Seed};
 use mineworld_movement::{Destination, Passages, WalkTo, Walking};
 use mineworld_persistence::{Durability, PersistenceBackend, SqliteBackend, WorldRevision, format};
@@ -221,6 +222,7 @@ pub(super) fn run_to(
         lockstep: false,
         restep_head: false,
         lattice: Some(lattice),
+        pack,
         providers,
     };
     schedule.begin(&mut begun, &schedules, beginning)?;
@@ -447,5 +449,115 @@ fn a_run_killed_between_two_seats_of_one_channel_instant_consults_the_second() {
         driven(&save, &Restless::new(None), quiet, DAYTIME).expect("resumes");
         let what = format!("killed before {second:?}, consult {consult}");
         assert_same(&log(&save), &whole, &what);
+    }
+}
+
+/// A model that says something whenever it may, so that everybody waits for lines to end.
+struct Talker {
+    id: ModelId,
+    said: Mutex<Vec<(i64, usize)>>,
+    asked: Mutex<usize>,
+    dies_at: Option<usize>,
+}
+
+impl Talker {
+    fn new(dies_at: Option<usize>) -> Arc<Self> {
+        Arc::new(Self {
+            id: ModelId::new("talker").expect("an id"),
+            said: Mutex::new(Vec::new()),
+            asked: Mutex::new(0),
+            dies_at,
+        })
+    }
+}
+
+impl SeatModel for Talker {
+    fn id(&self) -> &ModelId {
+        &self.id
+    }
+
+    fn decide(&self, consult: &Consult<'_>) -> Option<ActionRequest> {
+        let seen = consult.observation;
+        let nth = {
+            let mut asked = self.asked.lock().expect("no consult panicked before");
+            *asked += 1;
+            *asked
+        };
+        assert!(self.dies_at != Some(nth), "the process dies here");
+        let to = seen
+            .affordances()
+            .iter()
+            .filter(|offer| *offer.action_type() == Talk::ACTION_TYPE && offer.is_available())
+            .find_map(|offer| offer.target())?;
+        let mut said = self.said.lock().expect("no consult panicked before");
+        said.push((seen.at().seconds(), nth));
+        let line =
+            Utterance::new("Good morning to you, and to everybody at home.").expect("a line");
+        let payload = serde_json::to_vec(&Talk::new(line)).expect("a line encodes");
+        let record = ActionRecord::new::<Talk>(payload);
+        Some(ActionRequest::new(seen.observer(), record).with_target(to))
+    }
+
+    fn busiest_draw(&self) -> PerHour {
+        PerHour::ZERO
+    }
+
+    fn addressed(&self, _observer: EntityId, _fact: &EventEnvelope) -> Option<WorldTime> {
+        None
+    }
+
+    fn occasions(&self) -> Occasions {
+        Occasions::Perceived
+    }
+
+    fn lattice(&self) -> Lattice {
+        Lattice::Off
+    }
+}
+
+/// T-2, F-MT2-39: a line's end takes away who was speaking and states no fact. A process that dies at that very
+/// instant leaves a save in which nothing shows that anything was due then, and the resumed run must still make
+/// the consult: it asks the world as it stood a second before.
+#[test]
+fn a_run_killed_as_a_line_ends_still_consults_who_was_waiting() {
+    const MINUTES: i64 = 5 * 60;
+    let talk = |save: &Path, model: &Arc<Talker>| {
+        let pack = WorldPack::read_with(Path::new(MARKET), &PackRoots::default()).expect("reads");
+        let models: Vec<_> = (0..SEATS)
+            .map(|_| Some(Arc::clone(model) as Arc<dyn SeatModel>))
+            .collect();
+        let quiet = (900, Lattice::Off);
+        run_to(
+            save,
+            &pack,
+            &models,
+            pack.occasion_providers(),
+            quiet,
+            MINUTES,
+        )
+    };
+    let save = scratch("occasions-lines-whole");
+    let model = Talker::new(None);
+    talk(&save, &model).expect("runs");
+    let whole = log(&save);
+    let told: std::collections::BTreeSet<i64> = facts(&whole)
+        .iter()
+        .map(|fact| fact.at().seconds() + 1)
+        .collect();
+    let genesis = facts(&whole)[0].at().seconds();
+    let said = model.said.lock().expect("lives").clone();
+    let at_an_end: Vec<usize> = said
+        .iter()
+        .filter(|(at, _)| *at > genesis + 60 && !told.contains(at))
+        .map(|(_, nth)| *nth)
+        .collect();
+    assert!(at_an_end.len() > 10, "lines answer lines' ends: {said:?}");
+    for nth in at_an_end.iter().step_by(at_an_end.len() / 5) {
+        let save = scratch(&format!("occasions-lines-{nth}"));
+        let dying = Talker::new(Some(*nth));
+        let died = std::panic::catch_unwind(|| talk(&save, &dying));
+        assert!(died.is_err(), "it lived past consult {nth}");
+        talk(&save, &Talker::new(None)).expect("resumes");
+        assert_same(&log(&save), &whole, &format!("killed at consult {nth}"));
     }
 }

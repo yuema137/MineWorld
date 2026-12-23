@@ -183,6 +183,7 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         lockstep: hosting.is_some(),
         restep_head,
         lattice: request.lattice,
+        pack: &pack,
         providers: pack.occasion_providers(),
     };
     schedule.begin(&mut begun, &schedules, beginning)?;

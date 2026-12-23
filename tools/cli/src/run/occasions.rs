@@ -484,12 +484,12 @@ impl Occasions {
         }
     }
 
-    /// The channel's answers of a resumed run standing at `start`, recomputed from the save's state: the ones
-    /// after it as after any instant, and one that comes due at `start`'s own instant, when the seat is still
-    /// to be consulted there. A seat told a fact at that instant is not asked: the latency puts its consult off
-    /// either way, and what it owns may have been written by that fact, so it has no state a second earlier to
-    /// ask about (F-MT2-34). At the instant the world began (`genesis`)
-    /// nothing comes due: what was so then changed for nobody, as in a run that was never interrupted.
+    /// The channel's answers of a resumed run standing at `start`, recomputed from the save: the ones after it as
+    /// after any instant, and one that comes due at `start`'s own instant, when the seat is still to be consulted
+    /// there. That one is asked of the world as it stood `before` that instant, for the instant's own events may
+    /// have removed what was due (a line's end clears who was speaking and states no fact, F-MT2-39) or written
+    /// what was not (F-MT2-34). `None` at the instant the world began: what was so then changed for nobody, as in a
+    /// run that was never interrupted.
     ///
     /// # Errors
     ///
@@ -497,18 +497,17 @@ impl Occasions {
     pub(super) fn settle(
         &mut self,
         world: &WorldRead<'_>,
+        before: Option<&WorldRead<'_>>,
         start: Position,
-        genesis: i64,
     ) -> Result<(), String> {
         let now = start.0;
         let providers: Vec<&dyn OccasionProvider> =
             self.providers.iter().map(AsRef::as_ref).collect();
         let mut due = Vec::new();
         for (k, seat) in self.noticing() {
-            if now > genesis
-                && (now, k) >= start
-                && seat.told_at != Some(now)
-                && asked(&providers, world, seat.observer, now - 1)? == Some(now)
+            if (now, k) >= start
+                && let Some(before) = before
+                && asked(&providers, before, seat.observer, now - 1)? == Some(now)
             {
                 due.push((now, k));
             }

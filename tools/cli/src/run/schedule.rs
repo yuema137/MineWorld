@@ -17,14 +17,18 @@ use std::sync::Arc;
 
 use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, SimDuration, WorldTime};
 use mineworld_decision::{Lattice, SeatModel, Seed};
-use mineworld_persistence::{Durability, PersistenceBackend, SqliteBackend, WorldRevision, format};
+use mineworld_kernel::World;
+use mineworld_persistence::{
+    Durability, PersistenceBackend, SqliteBackend, WorldRevision, format, world_before,
+};
 use mineworld_presence::audience::Whereabouts;
 use mineworld_presence::occasion::OccasionProvider;
+use mineworld_worldpack::WorldPack;
 
 use super::consult::{Consult, Fallback};
 use super::host::RunHost;
 use super::occasions::{Asks, Occasions, Owed, Position, Seat};
-use super::{BUCKET_DAYS, Begun, DAY, Tally, instant, stopped};
+use super::{BUCKET_DAYS, Begun, DAY, Tally, described, instant, stopped};
 use crate::lockstep::Hosting;
 use crate::scheduled::SeatSchedule;
 
@@ -64,6 +68,8 @@ pub(super) struct Beginning<'a> {
     pub(super) restep_head: bool,
     /// `--lattice`: for the seats consulted on what they perceive, instead of their model's own choice.
     pub(super) lattice: Option<Lattice>,
+    /// The world's pack, which composes the world a resumed one stood at before its head.
+    pub(super) pack: &'a WorldPack,
     /// The packs' host-only scheduling channel (`ARC-398`).
     pub(super) providers: Vec<Box<dyn OccasionProvider>>,
 }
@@ -82,6 +88,7 @@ impl ConsultSchedule<'_> {
             lockstep,
             restep_head,
             lattice,
+            pack,
             providers,
         } = beginning;
         self.start = start_position(begun, self.observers, restep_head);
@@ -116,14 +123,14 @@ impl ConsultSchedule<'_> {
             );
         }
         if let (Some(save), true) = (save, begun.how.starts_with("resumed")) {
-            self.recall(save, begun)?;
+            self.recall(save, pack, begun)?;
         }
         Ok(())
     }
 
     /// What a resumed run is owed, from the save's log, streamed one sealed block at a time (`ARC-89`), and then
     /// from the state it left the world in.
-    fn recall(&self, save: &Path, begun: &mut Begun) -> Result<(), String> {
+    fn recall(&self, save: &Path, pack: &WorldPack, begun: &mut Begun) -> Result<(), String> {
         // The world's own longest line (CC-d): a reply consult is due at a line's end, up to that long
         // after the line began.
         let longest_line = mineworld_conversation::max_line_duration(&begun.driven.world().read());
@@ -142,8 +149,16 @@ impl ConsultSchedule<'_> {
             let fact = decoded(&fact.map_err(stopped)?.bytes).map_err(stopped)?;
             begun.occasions.recall(&fact, self.start, from, began);
         }
+        let now = WorldTime::from_seconds(self.start.0);
+        let before = if begun.occasions.watching() && self.start.0 > self.genesis {
+            let composed = pack.compose().map_err(described)?;
+            world_before(&backend, composed.world, now).map_err(stopped)?
+        } else {
+            None
+        };
+        let before = before.as_ref().map(World::read);
         let world = begun.driven.world().read();
-        begun.occasions.settle(&world, self.start, self.genesis)
+        begun.occasions.settle(&world, before.as_ref(), self.start)
     }
 
     /// The first day whose line this invocation prints.
