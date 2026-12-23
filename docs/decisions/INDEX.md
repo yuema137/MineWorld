@@ -217,6 +217,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-394](ARC-394.md) | A place may refuse an entry: occupancy, `place-full` at the door, residents always admitted |
 | [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure |
 | [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
+| [ARC-398](ARC-398.md) | A Person is consulted on E-4's three occasions; owners publish their next time-driven change on a host-only channel; `drive` decides from banded state with no clock |
 
 ## DEP — Dependencies, and building our own instead
 

@@ -761,11 +761,13 @@ yes to Q-MT2-1's reversal of LDL r4's rhythm default (red team C2).
 
 ## 11. Ledger (live)
 
-Not started. Implementation session, base, and evidence are recorded here.
+Implementation session: worktree `/Users/yuema137/mineworld-worktrees/impl-mt2`, branch `impl/mt2-drive-occasions`,
+base `origin/main @ cc136fb04` (2026-12-22). Handoff: [`handoff-mt2.md`](handoff-mt2.md). RP-a #845 open at start:
+C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4–C6 wait.
 
 | Commit | Implementation | Validation | Review | Evidence |
 | --- | --- | --- | --- | --- |
-| C1 docs | [ ] | [ ] | [ ] | |
+| C1 docs | [x] `docs/decisions/ARC-398.md` (decision, premises, proof, options, amendments, N2 debt; audit tables filled in C3); notes appended to ARC-341, ARC-383, ARC-392; `MODULE_SPEC.md` §3.1 (occasion-provider contract and the `occasions:` line), `motivation` (record `form`/`input`, provider, absent component), economy `shop-stock.open`, §5.1 (when a seat is consulted; `drive`); INDEX regenerated. `cognition/README.md` row deferred to C6 (the crate does not exist yet). `docs/reference/` regenerated in C6 | [x] `scripts/check_decision_ids.py` (299 ids, index current); `scripts/check_doc_headings.py` (no duplicates); terminology: "occasion" is a host term, no CORE_CONCEPTS term redefined | [x] doc/design agreement checked against §§2–3; no instant in any specified record; E-4/E-9 wording quoted from §23 | §11.1 |
 | C2 motivation fixes | [ ] | [ ] | [ ] | |
 | C3 channel, publishers | [ ] | [ ] | [ ] | |
 | C4 run occasions | [ ] | [ ] | [ ] | |

@@ -372,6 +372,49 @@ The catalogs today, one line each: presence's `ArrivalResolver` (`register_resol
 stand, and which points of a place a person must fit on; `ARC-147` note of 2026-10-19), relationships'
 `DecayCurve` (`register_curves`) and happenings' `HappeningGenerator` (`register_generators`).
 
+**A pack that publishes occasions** ([`DECISIONS.md`](DECISIONS.md) `ARC-398`; `ENGINEERING_RULES.md` §23 E-4).
+A pack whose state changes **with time alone** in a way a Person could perceive or be offered — a band crossing,
+a shop opening, an invitation expiring, the start of a Commitment — implements
+`mineworld_presence::OccasionProvider`, the **host-only scheduling channel**:
+
+```rust
+pub trait OccasionProvider {
+    /// A lower bound on the next instant strictly after `after` at which something this pack owns, and that
+    /// `person` could perceive or be offered, changes with time alone (no new fact).
+    fn next_occasion(&self, world: &WorldRead<'_>, person: EntityId, after: WorldTime) -> Option<WorldTime>;
+}
+```
+
+The contract, in full:
+
+- **A lower bound.** No change the pack owns that the Person could perceive or be offered happens in
+  `(after, returned)`. Returning an instant earlier than the change is harmless: the host consults, the seat
+  sees the same state, and the host asks again. Returning an instant **later** than a change is a defect. An
+  owner that searches within a horizon returns the horizon itself when it finds nothing inside it; `None` means
+  "never, absent new facts" and is returned only when that is true.
+- **Strictly after.** The returned instant is `> after`.
+- **Pure.** A function of the `WorldRead` and its arguments; it writes nothing and reads no other pack's
+  private state (it may call another pack's published functions, as `motivation` calls `needs`').
+- **Host-only.** The instant is never put into a component record, an Observation, a disclosure, a render, a
+  label, a prompt, an MCP tool result, a journal row or a run-report line. Hosts count occasions by kind only.
+  The installed set's lint (`systems/installed/tests/occasion_lint.rs`) allows the provider names only in their
+  owners' crates and in the hosts' occasion code.
+- **Inert where its state is absent.** A Person the pack holds nothing about gets `None`.
+
+The installed set lists the build's occasion providers on one line, after `perception:` and before the
+extension lines; each listed type is also an installed pack and implements the trait:
+
+```text
+occasions: mineworld_presence::OccasionProvider => [ mineworld_<name>::<System>, … ];
+```
+
+The line expands into `Capability::occasion_provider(self, contexts) -> Option<Box<dyn OccasionProvider>>`
+(`Some` for a listed pack, built with `SystemPack::provider_in` as its perception provider is) and
+`Capability::occasion_types()` for the installed set's guard. `WorldPack::occasion_providers()` returns one value
+per listed pack the world enables, in composition order; a host takes the minimum of their answers for a Person.
+Installing an occasion-providing pack is therefore three lines in `systems/installed/`: its Cargo dependency, its
+`installed!` line, and its entry on the `occasions` line.
+
 **A configurable pack** ([`DECISIONS.md`](DECISIONS.md) `ARC-61`). A pack that accepts a world-level
 configuration (§4.1, `configure:`) implements `mineworld_authoring::PackConfiguration` — its
 `Configuration` type, the event types its configuration may seed (`FACTS`), the entity keys and systems
@@ -1169,7 +1212,11 @@ economy   economy    people,  One section, three carriers (`ARC-38`, `ARC-112`, 
                               `[]` = closed all day; an empty interval or an overlap (naming the
                               intervals' indices) or a ninth is refused as the file loads, naming the
                               file. Outside its hours every way of buying from the shop is refused
-                              `shop-closed` and its `shop-stock` entry lists nothing; unattended,
+                              `shop-closed` and its `shop-stock` entry lists nothing with `open:
+                              false` — the posted hours, the sign a passer-by sees, so closed and
+                              sold out differ (`ARC-398`; schema 2, an old record decodes `open:
+                              true`); `next_hours_change` publishes each next boundary of any
+                              shop's hours on the occasion channel; unattended,
                               keepers may still re-price. Item — { reference:
                               <amount ≥ 1> }: the kind's typical worth, never charged. A price or
                               reference is 1 … 10^12. Refused at genesis by code: a person or
@@ -2791,16 +2838,29 @@ hunger or KSS from `Needs` fields. Bands: thresholds per urge; words — `compan
 `lonely`; `solitude`: `content`, `had-enough-company`, `craving-solitude`; `food`: `not-hungry`, `peckish`, `hungry`,
 `famished`; `sleep`: `alert`, `sleepy`, `struggling-to-stay-awake`, `fighting-sleep`.
 
-**The record** `motives`, to its holder alone: `{ motives: [{ id, intensity, band, bands, word }], in_contact, felt }`.
+**The record** `motives`, to its holder alone: `{ motives: [{ id, form, input?, intensity, band, bands, word }], in_contact, felt }`.
 `felt` follows the felt-states convention above and lists only the owned motives (`company`, `solitude`, English
 from `systems/motivation/src/felt.rs`, zh_Hans from `systems/motivation/labels/zh_Hans.yaml`): `food` and `sleep` are
 urges over body states `needs` already words as felt hunger and sleepiness. No rate, threshold, other Person's
 state or instant is disclosed.
 
+The record is the **decision record** on the common scale: every motive the catalog lists, owned and derived, so
+a Controller deciding from the Observation alone (E-9) reads the urges without recomputing a curve (`ARC-398`;
+red team on #860, N4, intended and labelled). Each entry carries `form` (`owned` | `derived`) and, for a derived
+one, `input` (`needs.hunger`, `needs.kss` under three-process, `needs.tiredness` under linear): `{ "id": "food",
+"form": "derived", "input": "needs.hunger", "intensity": 140, "band": 0, "bands": 4, "word": "not-hungry" }`. The
+`felt` list is the **perceived words** and carries owned motives only, so hunger is felt once, as `needs`' word. An
+added field needs no version: the record is unversioned JSON and a reader ignores unknown fields. The MCP adapter's
+`inspect` shows derived entries under "urges (from needs)".
+
 **`next_band_change(read, person, at) -> Option<WorldTime>`** (published, host-only, `ARC-397` item 5): the first
 instant after `at` at which any of the Person's bands changes absent new facts, or `None` within 48 h — bisection to
 the second for the owned balance, `food` and linear `sleep` (each monotone between facts), a scan of grid instants for
-three-process `sleep`. Never in a record, Observation, render or label; MT-2's host-only scheduling channel calls it.
+three-process `sleep` that skips ahead by the bound D-MT1-6 states (it changes no result). A Person without a
+`motives` component (no `arrived` yet) still has the derived motives (`food`, `sleep`) where `needs` holds their
+input; only the owned balance needs the component. Never in a record, Observation, render or label.
+**The pack's `OccasionProvider`** (`ARC-398`) is `next_band_change`, with `None` inside the horizon answered as
+`Some(at + 48 h)`: a lower bound to ask again, never "never".
 
 **Configuration** `configure/motivation.yaml` (the pack's Interaction List section, `ARC-63`): `motives` (`[social,
 food, sleep]`), `start` (0, authored), `alone_target` (1 000), `alone_half_life_minutes` (378, authored, informed by
@@ -3085,6 +3145,80 @@ offered options; they cannot make an option available.
 the no-LLM utility model (step-24 DL-b). `lm` is the LM Controller (step-17 P6), which is the LLM example.
 A director is a Controller Pack seated on an Organization; it is valid only once the Organization-seat rule
 is decided and recorded before the director PR (step-24 QS24-2), and `CORE_CONCEPTS.md` §14 is amended then.
+
+**When a seat is consulted** (`ARC-398`; `ENGINEERING_RULES.md` §23 E-4). A model declares two properties,
+fixed per model or read from its parameters:
+
+```rust
+pub enum Occasions { Addressed, Perceived }   // which facts give the seat a consult one second later
+pub enum Lattice   { On, Off }                // the interim uniform rhythm for in-process seats
+trait DecisionModel { …; fn occasions(&self, p: &Self::Parameters) -> Occasions; fn lattice(&self, p: &Self::Parameters) -> Lattice; }
+```
+
+| Occasion | `Addressed` seat (`rule`, `motivated`: fixed, `ARC-392`) | `Perceived` seat (`drive`) |
+| --- | --- | --- |
+| (b) a fact | one the model's `addressed` accepts, at `occasion_instant(fact)` | every fact the Person perceives, at `occasion_instant(fact)` |
+| (c) the scheduling channel | not used (it would move legacy bytes) | the minimum over the world's `OccasionProvider`s (§3.1) |
+| first | the seat's first lattice instant | `genesis + k` |
+| lattice | on, the run's pace | off by default; `consult: { lattice: on }` turns it on and changes no fact |
+
+`occasion_instant(model, observer, fact)` (crate `mineworld-decision`) is the one place an occasion-(b) instant is
+decided: `fact.at + 1` today; a world rule that gives a line a duration changes it there (`ARC-393`).
+`occasion_lookback` is the window a resumed host re-reads facts over. **Perception latency:** a `Perceived` seat
+owed a (b) at `t + 1` for a fact recorded at `t` is not consulted at `t` by any kind of consult, so a fact enters its
+view at `t + 1` whatever the cadence. Consults of one seat at one instant merge; seats at one instant go in roster
+order. A run report states, per seat, the model, lattice on or off and its period, `think_every_minutes` for LM
+seats, and occasions counted by kind — never an instant.
+
+**The bundled needs-comparing model, `drive`** (`cognition/drive`, `ARC-398`; `motivation.md` §4.2). A pure,
+stateless, integer decision list over motive **bands**. It reads economy's `shop-stock` sign, presence's places and
+passages, home's own-home disclosure, the offers with their availability, and `motivation`'s `motives` record;
+nothing else. **No dice, no clock, no rate, no continuous quantity** (E-6): its decision is a function of its
+parameters, the run seed, the seat's Person and the decision view `V` (bands per motive; the Person's own engaged
+Processes; offers with `available` and `complete`; the Person's place; per disclosed place its tags, the own-home
+flag and, for a shop, its `open` sign; people present). It never reads `Consult::elapsed`, `period`, `stride`, the
+Observation's instant, the calendar record or a wall clock (a grep test).
+
+```yaml
+# decisions.yaml
+models:
+  drive:
+    parameters:
+      choice:
+        act_from:   { company: 1, solitude: 1, food: 2, sleep: 1 }        # 0-based band per motive
+        precedence: [sleep, food, solitude, company]                       # ties within a band (prepotency)
+        keep_margin_bands: 1                                               # an engaged act is kept unless out-banded by this
+        serves:
+          company:  [accept-invitation, join-group-activity, invite, { walk-to: { tags: [cafe, park], people: present, shop: open } }]
+          solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
+          food:     [eat, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          sleep:    [sleep-until, { walk-to: { home: own } }]
+      consult: { lattice: off }
+```
+
+- **Decision.** Candidates are the motives whose band is at least `act_from`, ordered by band descending, then by
+  `precedence`. For the first candidate, the first `serves` entry the Observation offers **available** and complete
+  (or completable from the Observation alone: a target present, a destination disclosed) is submitted; else the next
+  candidate; else nothing.
+- **Engaged act.** An own Process the Observation discloses (a group activity's membership, an open conversation, a
+  walk under way, sleep, eating) serves the motive whose `serves` list contains it (a walk: the motive its destination
+  serves, recomputed from `V`). It is kept — the model returns nothing — unless the top candidate's band exceeds the
+  engaged motive's band by `keep_margin_bands`.
+- **`walk-to` filters**, all read from the Observation: `home: own` (the Person's own home as `home` discloses it);
+  `tags` (a destination's disclosed tags, any of them); `people: present` (an acquaintance disclosed there);
+  `shop: open` (where the destination is a shop, its posted hours say open now: `shop-stock`'s `open`; a non-shop
+  destination passes). No filter reads another place's `stocked` list (E-9): whether a shop has food is learned on
+  arrival, where `buy` is offered or not. The current place is never a destination.
+- **Ties** between equal options: the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
+  key is a stable id (place, activity, offer) and holds no instant.
+- **Refused at load**, with file, line and column: `act_from` beyond a motive's bands (`ActFromOutOfRange`); an unknown
+  motive (`UnknownMotive`); a `serves` act the build does not install (`UnknownAct`); a filter on an act that cannot take
+  it (`FilterNotApplicable`); an act whose acceptance changes nothing in the actor's own Observation
+  (`UnperceivedEffect`, the act audit of `ARC-398`).
+- **Shop hours (`ARC-364` N1-I7).** A `drive` Person walks to a shop only through a `walk-to` whose filter requires
+  `shop: open`, and buys only where `buy` is offered available, so it never enters a shop disclosed closed and is never
+  refused `shop-closed`. A keeper's commute is the commitment motive's (MT-4).
+- **Not in MT-2:** no commitment motive (no shifts) and no conversation policy (MC-2).
 
 **The bundled no-LLM model, `motivated`** (`cognition/motivated`, DL-b, `DECISIONS.md` `DEP-47`, `DEP-48`).
 - **What it is.** A pure, stateless, integer utility model. It scores every option the observation offers by
