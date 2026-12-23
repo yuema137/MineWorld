@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from milestone_d_cognition import talk_to
 from mineworld_sdk import offers
 from mineworld_sdk.reconnect import SeatLost
 from mineworld_sdk.resuming import ResumingSeat
@@ -106,24 +107,20 @@ class _Cursor:
 
 
 SEEN: list[str] = []
-"""The "I can talk to" line of each prompt the scripted seat was asked, for a failure message. A prompt also names
-people in memory, so only this line says who may be addressed now."""
+"""Whom each prompt let the scripted seat speak to (`talk_to`), for a failure message. A prompt also names people in
+memory, so only its lists say who may be addressed."""
 
 
 def _speaks(request: CompletionRequest) -> Completion | BackendFailure:
-    talk = next(
-        (line for line in _text(request).splitlines() if line.startswith("I can talk to:")), ""
-    )
-    SEEN.append(talk)
-    return completion(SAY if VISITOR_LABEL in talk else NOTHING)
+    """Say hello to the visitor when the request lets me. That includes a visitor still speaking: read only from
+    "I can talk to:", a consult during their line said nothing and the reply never came, now and then."""
+    people = talk_to(request)
+    SEEN.append(f"may speak to: {', '.join(people) or 'nobody'}")
+    return completion(SAY if VISITOR_LABEL in people else NOTHING)
 
 
 def _refuses(request: CompletionRequest) -> Completion | BackendFailure:
     return REFUSED
-
-
-def _text(request: CompletionRequest) -> str:
-    return "\n".join(message.text for message in request.messages)
 
 
 def _config(handback_s: int = 10) -> CognitionConfig:
