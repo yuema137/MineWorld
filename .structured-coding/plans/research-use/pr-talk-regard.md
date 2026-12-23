@@ -1,13 +1,13 @@
 # PR TR: talk changes regard, and time in contact, not a count of lines, builds familiarity
 
-## READY TO FREEZE (r2) — not frozen
+## DESIGN FROZEN (r2, 2026-12-22)
 
 **Status:** r2 folds in both red-team reviews (`/Users/yuema137/mineworld-worktrees/_reviews/870-20261222.md`, and `870-r2-20261222.md`: PASS-WITH-NITS, F1–F3 and N1 folded in)
-and the operator's rulings of 2026-12-22, relayed by the coordinator (§9). Nothing here authorizes implementation.
+and the operator's rulings of 2026-12-22, relayed by the coordinator (§9). Frozen on those rulings after the coordinator's check; implementation follows §11, after MC-1.
 **Ruled:** the clock is real speaking time, slow and realistic, with no level change in three days accepted; research worlds only, with half-rate
 and off arms; "unanswered" means the addressee said nothing in the whole conversation. Then, with r2's numbers shown: the
 reference rate and its arms (Q-TR-2), no cap but limited claims (Q-TR-7), and what counts as a walk-out (Q-TR-8). Q-TR-5 and Q-TR-6 are deferred by the coordinator, not ruled by the operator, and are
-outside this PR. The coordinator checks this text before it is frozen.
+outside this PR. The coordinator checked this text before freezing it.
 **Requested by:** the coordinator, 2026-12-22, after the v2.2 biographies: in eight Haiku sessions nobody's relationship
 ever changed level, although people talked hundreds of times.
 **Audit base:** `origin/main @ e2a54383c` (CC-d, #862, merged); the sessions predate it. Worktree
@@ -417,7 +417,7 @@ build: no source says liking stops there, and choosing the ceiling would choose 
 
 - 2026-12-22: r1 written from the audit of §1. No implementation, no model run, $0.
 - 2026-12-22: Q-TR-2, Q-TR-7 and Q-TR-8 ruled with r2's numbers shown, relayed by the coordinator.
-- 2026-12-22: the red team passed r2 with nits. F1 (the claim about the 87), F2 (MC-1's `while:`, dropped), F3 (rulings, contract, checklists) and N1 (the 0 arm) are folded in. **Ready to freeze.**
+- 2026-12-22: the red team passed r2 with nits. F1 (the claim about the 87), F2 (MC-1's `while:`, dropped), F3 (rulings, contract, checklists) and N1 (the 0 arm) are folded in. **Frozen.**
 - 2026-12-22: r2. Rulings recorded, without a rate. MC-1 revised (r3) in the same PR. No implementation, no model run, $0.
 
 | Red-team item | Disposition in r2 |
