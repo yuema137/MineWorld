@@ -4,6 +4,7 @@
 //! `notice-board` is a declared component type that no entity carries, like calendar's records: the
 //! notices live in the board Process, and this is how the current ones are shown to one person.
 
+use mineworld_contracts::WorldTime;
 use mineworld_kernel::owned_component;
 use serde::{Deserialize, Serialize};
 
@@ -107,6 +108,12 @@ pub struct TopicLine {
     pub may_publish: bool,
     /// Whether the observer subscribes to it now.
     pub subscribed: bool,
+    /// The observer's own issue times on it that the rolling limit (`per_day` in any 24 hours) may still
+    /// count, oldest first: each within 24 hours before their newest notice. Their own history, so a
+    /// publisher can judge whether another notice is allowed before asking (operator ruling 2026-12-22).
+    /// Absent (empty) for a topic they do not publish or have not posted on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issued: Vec<WorldTime>,
 }
 
 owned_component! {
