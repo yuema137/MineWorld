@@ -121,10 +121,7 @@ fn worded(value: &Value) -> bool {
 /// `value` without its wording: the fact or offer as history (or a wordless path) carries it.
 fn unworded(value: &Value) -> Value {
     let mut value = value.clone();
-    value
-        .as_object_mut()
-        .expect("an object")
-        .remove("wording");
+    value.as_object_mut().expect("an object").remove("wording");
     value
 }
 
@@ -170,8 +167,10 @@ struct Joined {
 async fn joined(server: &Server, until: &str, after: u64, limit: Duration) -> Joined {
     let mut client = Client::connect(server.address).await;
     let welcome = client
-        .join_as(json!({ "t": "join", "protocol": 2, "invite": support::INVITE,
-                         "nickname": "parity", "seat": "alice", "perceived": { "since": null } }))
+        .join_as(
+            json!({ "t": "join", "protocol": 2, "invite": support::INVITE,
+                         "nickname": "parity", "seat": "alice", "perceived": { "since": null } }),
+        )
         .await;
     assert!(
         matches!(welcome, ServerFrame::Welcome { .. }),
@@ -195,7 +194,10 @@ async fn joined(server: &Server, until: &str, after: u64, limit: Duration) -> Jo
             _ => {}
         }
     }
-    assert!(seen, "a live `{until}` reached the joined client in {limit:?}");
+    assert!(
+        seen,
+        "a live `{until}` reached the joined client in {limit:?}"
+    );
     client.send(json!({ "t": "leave" })).await;
     Joined {
         facts,
@@ -263,7 +265,10 @@ async fn one_world_gives_one_observation_on_every_path() {
     .await;
     let joined = joined(&server, "shift-started", end, Duration::from_secs(90)).await;
     let stopped = server.interrupt();
-    assert!(stopped.success(), "the server stopped gracefully: {stopped}");
+    assert!(
+        stopped.success(),
+        "the server stopped gracefully: {stopped}"
+    );
     let (backfill, j_live): (Vec<Value>, Vec<Value>) =
         joined.facts.into_iter().partition(|fact| id(fact) <= end);
 

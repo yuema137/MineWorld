@@ -531,8 +531,8 @@ fn a_save_written_before_fe_a_is_refused_by_drift_and_left_as_it_was() {
 }
 
 /// The same real save, with employment's configuration stated as this build states it: the next difference is
-/// `needs`' configured fact, whose bytes are the earlier build's own. FE-a's change to `needs` alone refuses the
-/// save, whatever other packs have changed since.
+/// `needs`' configured fact, whose bytes are the earlier build's own. The `needs` configuration still differs, so the
+/// save is refused on it too. Which change makes it differ is not shown: PS-1 changed that fact after FE-a did.
 #[test]
 fn a_save_written_before_fe_a_drifts_on_needs_by_itself() {
     const EMPLOYMENT: &str = "employment-interactions-configured";
