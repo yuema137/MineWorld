@@ -12,8 +12,8 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `df0467ac84e7208d6f4b3b26e5e7efee7533022b59300198341d4f03da2a0d2a` | 1 523 712 |
-| `social-cafe/world.sqlite` | `c098e1b323e505c254136b71b6a8ffd4ce3104114165b89c4378694ff5f27080` | 745 472 |
+| `market-town/world.sqlite` | `d0004f45cc15fab09ec7f22e288ffe87df84b9b10383bc3459992fd503f80ef9` | 1 523 712 |
+| `social-cafe/world.sqlite` | `1b25865b821939fd1437986b4d1801029b0037c550bd440a4a49bda1cd15a3d6` | 745 472 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
 
@@ -44,3 +44,8 @@ saves were refused: `movement` is v5 (LT-a's v4 and RP-a's stride clock) and `co
 with `--time-scale 12`. Checked with `mineworld perceived … --person visitor`: in both saves the visitor's last
 `person-entered-place` is `apartments` at 07:08:27. The graceful stop left a single file. Hashes above (previous
 `7a418b42…`, `4f93980b…`).
+
+**Re-recorded 2026-12-23 by RP-a (#845) after merging main `3402ec52d` and #877 (at `042c23dc8`).** The 2026-12-22 saves were
+not refused; they were recorded again so that every recording of this PR is by one build. Same steps, with
+`--time-scale 12`. Checked with `mineworld perceived … --person visitor`: in both saves the visitor's last
+`person-entered-place` is `apartments` at 07:08:27. Hashes above (previous `df0467ac…`, `c098e1b3…`).
