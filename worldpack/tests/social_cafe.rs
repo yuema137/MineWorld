@@ -21,7 +21,7 @@ use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, Causation, EntityId, EntityKey,
     EntityType, Event, EventTypeId, LifecycleState, Location, PersonId, Rejection, Tag, WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, ConversationSystem, Talk, Utterance};
+use mineworld_conversation::{ConversationHistory, ConversationSystem, Speaking, Talk, Utterance};
 use mineworld_kernel::SystemIdentity;
 use mineworld_naming::{DisplayName, Named};
 use mineworld_presence::{PerceptionProvider, Presence, PresenceSystem, observe, present_in};
@@ -875,6 +875,18 @@ fn a_person_at_the_counter_can_talk_to_alice() {
 
     walk_to(&mut world, AT_THE_COUNTER, &mut next_action);
     let at_counter = talk(&mut world, &mut next_action);
+    // A line takes speaking time and its speaker holds the floor (`ARC-393`): the second line is said once the
+    // first has ended, so that reach alone decides it.
+    let ends = world
+        .world()
+        .components()
+        .get::<Speaking>(visitor)
+        .expect("the line at the counter is being said")
+        .until();
+    let _ = world
+        .world_mut()
+        .advance_to(ends)
+        .expect("the clock advances");
     walk_to(&mut world, IN_THE_DOORWAY, &mut next_action);
     let at_door = talk(&mut world, &mut next_action);
     println!(

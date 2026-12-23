@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `53ceac9238792f3a59ea0a32e4ddae6a1f48b43ecf07d8a904324b3804cf10e5` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `0b2022f1d6f505a212ac692b5413a275eb3fe5d75589cd310f4c3f80ebecd6f6` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
