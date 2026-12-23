@@ -979,6 +979,7 @@ version = "0.1.0"
 dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-home",
  "mineworld-item",
  "mineworld-kernel",
  "mineworld-movement",

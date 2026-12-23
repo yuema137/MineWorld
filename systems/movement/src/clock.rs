@@ -9,7 +9,9 @@
 //! walk-to (a new walker)     one more stride-clock tick, due at now + 1
 //! a tick's wake at T         the highest-ranked walker who has not strided at T strides:
 //!                              walk::step as for every stride (stall, re-plan, arrive …)
-//!                              Stride → reachable + presence's arrivals → Walking (strode = T)
+//!                              Stride → reachable + presence's arrivals → Walking (strode = T); a stride
+//!                                       into a place that does not admit the walker → walk-ended
+//!                                       { turned-away } (`ARC-394`), nobody moves
 //!                              End    → walk-ended, Walking removed, this tick ends
 //!                            otherwise the tick is due again at T + 1
 //! a walk ending elsewhere    (arrived, stopped by `move`) one tick ends: the one due at T + 1 if
@@ -36,7 +38,7 @@ use crate::codec;
 use crate::component::Walking;
 use crate::event::{Ended, walk_ended};
 use crate::gait::walking_speed;
-use crate::system::{MovementSystem, arrived, reachable};
+use crate::system::{MovementSystem, arrived, reachable, turned_away};
 use crate::walk::{self, Step};
 
 /// One tick of the stride clock: owned, as a type, by [`MovementSystem`].
@@ -187,6 +189,11 @@ fn stride(
         // Only a wayfinder that moved a doorway's end beyond a stride of the doorway can make a
         // planned stride one `move` would refuse: the walk cannot go on this way.
         let ended = walk_ended(person, walking.destination(), Ended::NoRoute, here.place());
+        return Ok((vec![ended], None));
+    }
+    // A stride through a doorway into a place that does not admit the walker (full, `ARC-394`; a passer is
+    // admitted along the rest of `Walking::legs`, §3.3a) ends the walk at the door: nobody moves.
+    if let Some(ended) = turned_away(world, person, here, walking, to) {
         return Ok((vec![ended], None));
     }
     next.strode = now;

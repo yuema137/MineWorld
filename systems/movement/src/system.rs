@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use mineworld_presence::{
-    Arrived, Offer, PerceptionProvider, PresenceSystem, StoppedShort, admit, arrivals,
+    Arrived, Offer, PerceptionProvider, PresenceSystem, StoppedShort, admission, admit, arrivals,
 };
 
 use crate::action::{Destination, Move, WalkTo, move_offer_requirement, stride_requirement};
@@ -59,9 +59,13 @@ impl System for MovementSystem {
     /// Version 2: `walk-to`, `walk-step`, the `walking` component and the two walk facts
     /// (`DECISIONS.md` `ARC-75`), so a save written by version 1 is refused by name (`ARC-25`).
     /// Version 3: walks rank, wait and are moved aside by rank (`ARC-333`; `walking` schema 2).
-    /// Version 4: walks take world time — the stride clock, `gait`, the configured speed — and
-    /// `walk-step` is gone (`ARC-391`; `walking` schema 3).
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    /// Version 4, on two branches: walks take world time — the stride clock, `gait`, the configured
+    /// speed — and `walk-step` is gone (`ARC-391`; `walking` schema 3); and `move` asks presence's
+    /// admission, a walk whose next stride enters a place that does not admit the walker ending
+    /// `turned-away` (`ARC-394`; `walk-ended` schema 2).
+    /// Version 5: both at once — the stride clock asks the admission at a door crossing (`ARC-391`,
+    /// `ARC-394`; `pr-lt-a-occupancy.md` §10, DEV-a-6).
+    const VERSION: SystemVersion = SystemVersion::new(5);
 
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
@@ -102,7 +106,8 @@ impl System for MovementSystem {
     ///                actor exists, is a person           else PreconditionFailed /
     ///                                                         NoSupportedInteraction
     ///                the actor has a Presence            else PreconditionFailed (placement is genesis)
-    /// move           presence admits the destination     else PreconditionFailed
+    /// move           presence's admission of the         else PreconditionFailed, or the
+    ///                destination                              refusing pack's own code (ARC-394)
     ///                reachable in one move               else TooFarAway (see `reachable`)
     /// walk-to        presence admits a place destination else PreconditionFailed
     ///                walk::begin                         TooFarAway, PreconditionFailed, no-route
@@ -128,7 +133,7 @@ impl System for MovementSystem {
         let person = PersonId::new(actor.id(), actor.entity_type())
             .map_err(|_| Rejection::NoSupportedInteraction)?;
         let to = requested.to();
-        admit(world, person, to)?;
+        admission(world, person, to)?;
         let from =
             walk::presence(world, person.entity_id()).ok_or(Rejection::PreconditionFailed)?;
         reachable(world, &from, &to)
@@ -359,6 +364,34 @@ pub(crate) fn arrived(
         event_type: Arrived::EVENT_TYPE,
         reason,
     })
+}
+
+/// The walk's end when its next stride enters a place that does not admit the walker (`ARC-394`):
+/// `walk-ended { turned-away }` at the place the walker stands in, and nobody moves. [`None`] for a
+/// stride within the place, for an entry presence's [`admission`] admits, and for one presence's own
+/// [`admit`] refuses (a place gone from the world), which stays the owner's refusal it always was.
+///
+/// Asked before the arrival is built, so a refused entry never surfaces as the owner refusing a fact,
+/// and the walk ends rather than staying recorded for a host to step again.
+pub(crate) fn turned_away(
+    world: &WorldRead<'_>,
+    person: PersonId,
+    here: &Location,
+    walking: &Walking,
+    to: Location,
+) -> Option<Emission> {
+    if to.place() == here.place()
+        || admit(world, person, to).is_err()
+        || admission(world, person, to).is_ok()
+    {
+        return None;
+    }
+    Some(walk_ended(
+        person,
+        walking.destination(),
+        Ended::TurnedAway,
+        here.place(),
+    ))
 }
 
 /// A request that `validate` admitted and the world no longer supports at resolution.

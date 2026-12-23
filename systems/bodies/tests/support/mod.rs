@@ -113,6 +113,9 @@ pub struct Plan {
     /// Items that are declared kinds (the `item` pack is then installed, before bodies): each one of
     /// `objects`' keys, or a plain kind of its own, created after the objects.
     pub kinds: Vec<&'static str>,
+    /// Homes (`ARC-394`): (person, place). When any, the `home` pack is installed and each is stated
+    /// `housed` after every place's `place-shaped`, as the loader seeds people's sections after places'.
+    pub homes: Vec<(&'static str, &'static str)>,
 }
 
 /// A loose object in a plan: its key, its shape, the place's key and the floor point it lies on.
@@ -172,6 +175,11 @@ impl Yard {
         }
         if plan.with_bypass {
             world.install(Bypass).expect("the bypassing pack installs");
+        }
+        if !plan.homes.is_empty() {
+            world
+                .install(mineworld_home::HomeSystem)
+                .expect("home installs");
         }
 
         let mut places = BTreeMap::new();
@@ -237,6 +245,10 @@ impl Yard {
                     facts.push(place_shaped(places[key], shape.clone()));
                 }
             }
+        }
+        for (person, place) in &plan.homes {
+            let person = PersonId::new(people[person], EntityType::Person).expect("a person");
+            facts.push(mineworld_home::Housed::new(person, places[place]).emission());
         }
         let genesis = world.genesis(NOW, facts)?;
         Ok(Self {

@@ -30,6 +30,10 @@ says otherwise — in the order their walks started (`DECISIONS.md` `ARC-391`, `
 for a stride. A stride stopped short by a walker whose walk started earlier waits rather than stalls,
 for up to 20 seconds (`WAITS_MAX`).
 
+A place may refuse an entry — a full shop, say. A `move` into it is refused with the refusing pack's own
+code (`place-full`), and a walk whose next stride enters it ends `turned-away` at the door, nobody moved;
+what to do next is the controller's decision (`DECISIONS.md` `ARC-394`).
+
 ```sh
 cargo test -p mineworld-movement
 cargo doc -p mineworld-movement --open      # the crate docs are the reference

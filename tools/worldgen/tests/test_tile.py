@@ -358,10 +358,10 @@ def test_a_tiled_world_loads_and_runs_a_day(
     )
     out = tmp_path / f"{world}-{people}"
     write(files, out)
-    # ARC-341: a run takes at most stride - 1 seats; the smallest divisor of the default pace (900 s) that is at
-    # least the default stride (30 s) and exceeds the tiled world's seats.
+    # ARC-341's note of 2026-12-13 (ARC-391): in-process seats are consulted on their lattice only, so a run takes
+    # up to pace - 1 (899) of them and needs no flag.
     seats = len(_list(_read(files, "world.yaml"), "seats"))
-    stride = next(s for s in range(30, 901) if 900 % s == 0 and s > seats)
+    assert seats < 900, seats
     result = subprocess.run(
         [
             str(binary),
@@ -374,8 +374,6 @@ def test_a_tiled_world_loads_and_runs_a_day(
             "1",
             "--pace",
             "900",
-            "--stride",
-            str(stride),
             "--save",
             str(tmp_path / "save"),
         ],
