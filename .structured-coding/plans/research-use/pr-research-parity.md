@@ -779,6 +779,19 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   counts were seen, so they describe this recording and are not a pre-registered criterion. Lines that appear or
   disappear besides `walk-step`: Social Café's 30 days have no `kick` (3 before), `throw` (2) or `object-moved` (6), and
   Market Town's 2 days gain 16 `relationship-changed`.
+  **Every kind compared (red team, 2026-12-22: the first script passed with lines, meals and sleep set to 0).** In the
+  30-day summaries each request and fact kind now moves by at most 10 % or four times the square root of its larger count:
+  PASS on both, and FAIL when lines, conversations, relationship changes or Lakeside's meals are set to 0. Neither
+  30-day file has sleep, sales, wages or shifts, so those cannot be judged there. Market Town's short recordings
+  carry them, under a loose bound (none vanishes; within twice the square root of the count), which also fails on each set to 0:
+  3 days: `fell-asleep` 37 -> 35, `sold` 41 -> 47, `wage-due` 7 -> 7, `shift-started` 9 -> 9, `meal-ended` 108 -> 107;
+  2 days: 22 -> 22, 25 -> 30, 4 -> 4, 6 -> 6, 66 -> 68. These bounds too were chosen after the counts were seen. The short
+  runs' other kinds are printed, not judged: at 2 days activities 26 -> 38, joins 8 -> 19, lines 347 -> 400; at 3 days
+  invitations 67 -> 84, `relationship-changed` 13 -> 25; Social Café without posture `gave-way` 680 -> 805.
+- **The 12x gait is a time-lapse walk (operator, 2026-12-22).** The client played the jog clip at 12x. `Human.set_gait` now
+  chooses walk or jog from the world's pace (drawn speed / time scale); the leg and arm turn limits and the feet's
+  planting ramp, which are a real walk's rates, grow with the playback rate. One consequence, accepted by the coordinator: the player's own
+  body with the jog key held at 12x shows a walk too, because `KEY_CEILING` (19 m/s) is 1.6 m a world second.
 - **`scripts/baselines.txt` is not re-recorded in the first push** (coordinator, 2026-12-22): the long record of
   `efd1b15a7` is still running. Until it is committed, the nightly's baseline check is red.
 - **Local evidence on that merge (2026-12-22).** Logs: `_scratch/rp-a/` beside the worktree.
