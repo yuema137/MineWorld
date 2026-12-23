@@ -133,6 +133,35 @@ fn two_packs_giving_the_same_joining_words_compose() {
     assert_eq!(fr.attributes[&stature].label.as_deref(), Some("Taille"));
 }
 
+/// Only joining words may agree: two packs giving any other field are refused even when the values are the same.
+#[test]
+fn two_packs_giving_one_attribute_the_same_words_are_still_refused() {
+    for (entry, field) in [
+        ("town.glasses: { label: Lunettes }", "town.glasses label"),
+        (
+            "town.glasses: { flag: a des lunettes }",
+            "town.glasses flag",
+        ),
+        (
+            "town.hair-colour: { words: { brown: bruns } }",
+            "town.hair-colour words.brown",
+        ),
+    ] {
+        let file = format!("format: 1\nlocale: fr\n{WORDS}labels:\n  {entry}\n");
+        let refused = build(vec![
+            label_file("alpha", DataSource::EntityPack, "fr", &file),
+            label_file("beta", DataSource::EntityPack, "fr", &file),
+        ])
+        .expect_err("one attribute's words belong to one pack");
+        assert_eq!(
+            refused,
+            format!(
+                "DuplicateLabel: {field} is given in alpha/labels/fr.yaml and again in beta/labels/fr.yaml"
+            )
+        );
+    }
+}
+
 /// Different joining words from two packs are still refused, naming both files: nothing is guessed.
 #[test]
 fn two_packs_giving_different_joining_words_are_refused_naming_both_files() {

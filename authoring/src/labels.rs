@@ -141,15 +141,16 @@ impl<F: LabelField, T> LabelMerge<F, T> {
         }
     }
 
-    /// As [`put`](Self::put), except that two non-world files giving `field` the **same** value agree
-    /// and the first is kept (`ARC-129` note 2026-12-22): for a field that is a property of the locale
-    /// rather than of one pack, such as attributes' joining words, so that independently installable
-    /// packs that each must give it still compose. Different values stay `DuplicateLabel`, naming both
-    /// files.
+    /// As [`put`](Self::put), except that two packs giving `field` the **same** value agree and the first is
+    /// kept (`ARC-129` note 2026-12-22): for a field that is a property of the locale rather than of one pack,
+    /// such as attributes' joining words, so that independently installable packs that each must give it still
+    /// compose. Two packs giving different values stay `DuplicateLabel`, naming both files. The world's files
+    /// keep `put`'s rules whatever the values: the world's value replaces a pack's, an equal one included (so
+    /// it is the world's from then on), and two world files giving one field is `DuplicateLabel`.
     ///
     /// # Errors
     ///
-    /// `DuplicateLabel`, naming both files, when the values differ.
+    /// `DuplicateLabel`, naming both files.
     pub fn put_agreeing(
         &mut self,
         field: F,
@@ -159,17 +160,19 @@ impl<F: LabelField, T> LabelMerge<F, T> {
     where
         T: PartialEq,
     {
-        if let Some((first, first_origin)) = self.fields.get(&field)
-            && *first == value
-            && (first_origin.source == DataSource::World) == (origin.source == DataSource::World)
-        {
-            return Ok(());
+        let two_packs = self.fields.get(&field).filter(|(_, first)| {
+            first.source != DataSource::World && origin.source != DataSource::World
+        });
+        match two_packs {
+            Some((first, _)) if *first == value => Ok(()),
+            Some(_) => self
+                .put(field, value, origin)
+                .map_err(|refusal| LabelRefusal {
+                    reason: format!("{} with a different value", refusal.reason),
+                    ..refusal
+                }),
+            None => self.put(field, value, origin),
         }
-        self.put(field, value, origin)
-            .map_err(|refusal| LabelRefusal {
-                reason: format!("{} with a different value", refusal.reason),
-                ..refusal
-            })
     }
 
     /// The merged fields, in field order, each with the file that gave it.
@@ -248,6 +251,35 @@ mod tests {
             directory: DataDirectory::from_static("labels"),
             path: PathBuf::from(file),
         }
+    }
+
+    /// `put_agreeing` relaxes only two packs giving one value. A world's value equal to a pack's becomes the
+    /// world's, so a later pack's different value neither replaces it nor is refused; two world files collide even
+    /// when they agree.
+    #[test]
+    fn agreement_is_between_packs_and_the_worlds_value_stands() {
+        let pack = |file| origin(DataSource::EntityPack, file);
+        let world = |file| origin(DataSource::World, file);
+        let mut merge = LabelMerge::default();
+        for (value, from) in [
+            ("and", pack("a/fr.yaml")),
+            ("and", pack("b/fr.yaml")),
+            ("and", world("w/fr.yaml")),
+            ("&", pack("c/fr.yaml")),
+        ] {
+            merge
+                .put_agreeing(Key("words.and"), value, &from)
+                .expect("agrees, or the world's stands");
+        }
+        let refused = merge
+            .put_agreeing(Key("words.and"), "and", &world("w2/fr.yaml"))
+            .expect_err("two world files");
+        assert_eq!(
+            refused.reason,
+            "DuplicateLabel: words.and is given in w/fr.yaml and again in w2/fr.yaml"
+        );
+        let merged: Vec<_> = merge.into_fields().collect();
+        assert_eq!(merged, [(Key("words.and"), "and", world("w/fr.yaml"))]);
     }
 
     /// The world's file wins in either order; two packs are a `DuplicateLabel` naming both files.
