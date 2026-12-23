@@ -774,3 +774,19 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | C5 server, LM, default | [ ] | [ ] | [ ] | |
 | C6 drive | [ ] | [ ] | [ ] | |
 | C7 strict sources | [ ] | [ ] | [ ] | |
+
+### 11.1 Findings and bounded deviations (C1–C3, C7)
+
+| ID | Previous assumption | Evidence | Consequence |
+| --- | --- | --- | --- |
+| F-MT2-8 | T-18: a region-scoped `while:` on a half-life applies by each Person's place | the SDK refuses `while:` on a region's parameter entries (`ARC-380`, `ARC-384`), and motivation's half-lives are looked up by the person alone. A plain region entry decoded and was silently inert | every per-person field is listed in `FIELD_ROLES`, so a region entry is refused at its line. T-18 asserts both refusals; N3's town-wide leak cannot be written |
+| **F-MT2-9** | P5: `invite` changes the inviter's own `group-activity` record | the invitation is written on the invitee and disclosed to the invitee alone; `invite` stays offered. An inviting `drive` would invite again one second later, without end | **Open, for the operator, before C6** (it changes `group-activity`'s disclosed records, a public contract). Smallest revision: disclose to the inviter the open invitations they made, read from the invitees' records while `until` holds (no new state), and extend `next_offer_change` to them. Otherwise `invite` cannot be in `serves`, and T-3's gatherings cannot start |
+| F-MT2-10 | the `schedule` provider `next_part_start` is needed | every agenda part starts with an `agenda-changed` fact at its instant | no provider; E-4's occasion 3 is occasion (b) |
+| F-MT2-11 | `sleep` publishes only if availability moves | it does: available at the morning − `longest_minutes`, moved a day at − `shortest_minutes` | `sleep::next_offer_change`, on the occasions line |
+| F-MT2-12 | `economy` changes only at shop hours | a haggling proposal lapses with no fact | `next_proposal_lapse`, a lower bound, since a listed pack answers for all it owns |
+| F-MT2-13 | a parted pair talk again after a fact | the parted Process wakes and records nothing (`closing.rs:208`) | published with `next_floor_change` after CC-d |
+| F-MT2-14 | an eating Person can be seen as engaged | no pack discloses the meal Process | C6: `drive` keeps no engagement for eating; a view of it would be an owner's change |
+| D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
+| D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
+| D-3 | the run report names each sampled attribute's status | a sampled world has dozens | counts by status, and one line per unverified source; nothing for a world that samples nobody, so bundled worlds' summaries do not move |
+| D-4 | `shop-stock.open` moves recorded observation fixtures | the fixtures are recorded by hand and read, never compared with a live run; an old record decodes as `open: true` | not re-recorded here |

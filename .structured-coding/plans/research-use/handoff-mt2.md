@@ -16,16 +16,34 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
 | Parallel lanes (do not write there) | RP-a `impl/rp-a-walking-speed` (run loop, walks); CC-d #862 (reply instant → `occasion_instant`); FR-1 #861 (wordings; touches `sdk/rust/src/installed.rs`, `worldpack/src/load.rs`, `systems/economy`, `systems/needs/src/system.rs`) |
 | Stop conditions | design §9: RP-a not merged when C4 starts; a golden moves; a class (iii) owner in a bundled/research world; exactness needs a kernel change; `drive` refusals not zero without changing an owner's offer; legacy behaviour would change |
 
-## Current checkpoint
+## Current checkpoint (2026-12-22, milestone 1: C1–C3 and C7 implemented)
 
-- C1 docs: ARC-398, MODULE_SPEC (§3.1 occasions line, `motivation` record form, `shop-stock.open`, §5.1 occasions and
-  `drive`), notes on ARC-341/383/392, INDEX regenerated. Committing.
+- **Commits** on the base: C1 `docs: occasions…`, C2 `fix(motivation)…`, C3 `feat(presence,systems)…`, C7
+  `feat(attributes,cli)…`, then the ledger commit. Local branch `backup/mt2-wip-20261222` keeps the old WIP history;
+  it is never pushed.
+- **Evidence, audit and findings:** design §11 (ledger, §11.1 findings, §11.2 validation and mutants) and the two audit
+  tables in `docs/decisions/ARC-398.md`. The owner audit is complete: 34 files, no class (iii).
+- **PR:** draft, opened at this milestone for the red-team review of C1–C3 and C7 (number in the PR list by branch).
 
-## Next actions
+## Waiting on
 
-1. C2 `motivation`: absent component keeps derived motives; provider adapter with horizon; skip-ahead; `form`/`input`;
-   T-2 tolerance constant; T-7/T-18/T-19.
-2. C3: `OccasionProvider` in presence; `occasions:` line in `installed!`; `WorldPack::occasion_providers`; providers in
-   motivation, needs, economy (+ `shop-stock.open`), group-activity, sleep (if needed), schedule; audit tables; lint.
-3. C7: strict sources.
-4. Poll `gh pr view 845 --json state`; when merged, rebase and continue with C4–C6.
+1. **RP-a #845** for C4–C6 and `movement::next_reach_change` (T-17). Poll `gh pr view 845 --json state`.
+2. **CC-d #862** for `conversation::next_floor_change`, which must also publish the parted Process's wake
+   (F-MT2-13), and for `occasion_instant` absorbing its line end.
+3. **An operator decision on F-MT2-9** before C6: `invite` changes nothing its inviter sees.
+4. Golden order: #862, #859, #845, #861, then MT-2. C1–C3 and C7 move no golden.
+
+## Next actions (exact)
+
+1. Answer the red team on C1–C3 and C7.
+2. When #845 is on main: merge `origin/main`; expect conflicts in `sdk/rust/src/installed.rs`, `worldpack/src/load.rs`
+   and `systems/economy` if #861 is in too; add `movement`'s provider and its name to the occasions line.
+3. C4 (`tools/cli/src/run/{occasions,schedule,consult}.rs`, `cognition/decision`), then C5, then C6, as the design
+   orders. `WorldPack::occasion_providers()` and `mineworld_presence::occasion::next_occasion` are the host's entry points.
+4. AC-MT2-9 last: one Haiku session, at most US$0.10. Nothing has been spent.
+
+## Notes for whoever resumes
+
+- Helper scripts: `/Users/yuema137/mineworld-worktrees/_scratch/mt2/` (`pkgs.sh test|clippy PKG…`, `mutants.py [ID…]`). Never run a
+  cargo job in this worktree while `mutants.py` runs: it edits sources in place and restores them.
+- C6: `drive` cannot see that its Person is eating (F-MT2-14), and may read bands only, never an intensity.
