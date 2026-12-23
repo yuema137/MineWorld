@@ -3,8 +3,8 @@
 #
 # The locale's joining words are given here too: a world whose only zh_Hans label file is this one must still
 # have all seven (authoring/attributes/src/labels.rs `checked`), or it is refused with BadLabelFile. A world's
-# own labels/zh_Hans.yaml words win over these. (No other shipped pack gives zh_Hans attribute labels today; two
-# packs that both gave the joining words would be DuplicateLabel, pr-s30k-localisation.md §5.2.)
+# own labels/zh_Hans.yaml words win over these. Another pack giving zh_Hans joining words must give these same
+# ones: identical words agree, different ones are refused as DuplicateLabel (ARC-129 note 2026-12-22).
 format: 1
 locale: zh_Hans
 words: { list: "、", and: "和", join: "，", more: "……", pair: "：", "yes": 是, "no": 否 }

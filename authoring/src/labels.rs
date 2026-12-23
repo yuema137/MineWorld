@@ -5,7 +5,8 @@
 //! a file        format: 1, locale: <its name's stem>, never `en` (English is the owner's declaration)
 //! keys          the owner's own: it decodes the entries with its own type and validates each key
 //! merge         per field, in collection order: the world's file wins over every pack's; two packs
-//!               giving one field is `DuplicateLabel`
+//!               giving one field is `DuplicateLabel` (`put`), or, for a field of the locale itself,
+//!               only when their values differ (`put_agreeing`)
 //! result        LabelPack<K, V>: per offered locale, the owner's merged value per key
 //! ```
 //!
@@ -138,6 +139,37 @@ impl<F: LabelField, T> LabelMerge<F, T> {
                 Ok(())
             }
         }
+    }
+
+    /// As [`put`](Self::put), except that two non-world files giving `field` the **same** value agree
+    /// and the first is kept (`ARC-129` note 2026-12-22): for a field that is a property of the locale
+    /// rather than of one pack, such as attributes' joining words, so that independently installable
+    /// packs that each must give it still compose. Different values stay `DuplicateLabel`, naming both
+    /// files.
+    ///
+    /// # Errors
+    ///
+    /// `DuplicateLabel`, naming both files, when the values differ.
+    pub fn put_agreeing(
+        &mut self,
+        field: F,
+        value: T,
+        origin: &DataOrigin,
+    ) -> Result<(), LabelRefusal>
+    where
+        T: PartialEq,
+    {
+        if let Some((first, first_origin)) = self.fields.get(&field)
+            && *first == value
+            && (first_origin.source == DataSource::World) == (origin.source == DataSource::World)
+        {
+            return Ok(());
+        }
+        self.put(field, value, origin)
+            .map_err(|refusal| LabelRefusal {
+                reason: format!("{} with a different value", refusal.reason),
+                ..refusal
+            })
     }
 
     /// The merged fields, in field order, each with the file that gave it.
