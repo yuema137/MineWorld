@@ -834,7 +834,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "`present`: somebody is disclosed there."
+                        "description": "`present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches."
                       },
                       "shop": {
                         "anyOf": [
@@ -846,6 +846,10 @@
                           }
                         ],
                         "description": "`open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop."
+                      },
+                      "stay": {
+                        "description": "`true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.",
+                        "type": "boolean"
                       },
                       "tags": {
                         "description": "The place has one of these tags.",
@@ -861,7 +865,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`."
           },
           "type": "array"
         },
@@ -927,7 +931,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "`present`: somebody is disclosed there."
+                        "description": "`present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches."
                       },
                       "shop": {
                         "anyOf": [
@@ -939,6 +943,10 @@
                           }
                         ],
                         "description": "`open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop."
+                      },
+                      "stay": {
+                        "description": "`true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.",
+                        "type": "boolean"
                       },
                       "tags": {
                         "description": "The place has one of these tags.",
@@ -954,7 +962,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`."
           },
           "type": "array"
         },
@@ -1020,7 +1028,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "`present`: somebody is disclosed there."
+                        "description": "`present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches."
                       },
                       "shop": {
                         "anyOf": [
@@ -1032,6 +1040,10 @@
                           }
                         ],
                         "description": "`open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop."
+                      },
+                      "stay": {
+                        "description": "`true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.",
+                        "type": "boolean"
                       },
                       "tags": {
                         "description": "The place has one of these tags.",
@@ -1047,7 +1059,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`."
           },
           "type": "array"
         },
@@ -1113,7 +1125,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "`present`: somebody is disclosed there."
+                        "description": "`present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches."
                       },
                       "shop": {
                         "anyOf": [
@@ -1125,6 +1137,10 @@
                           }
                         ],
                         "description": "`open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop."
+                      },
+                      "stay": {
+                        "description": "`true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.",
+                        "type": "boolean"
                       },
                       "tags": {
                         "description": "The place has one of these tags.",
@@ -1140,7 +1156,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`."
           },
           "type": "array"
         }

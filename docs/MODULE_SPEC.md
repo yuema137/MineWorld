@@ -1104,7 +1104,14 @@ destination's name and nothing else, and it is absent — not empty — when no 
 depend on `naming`. A place's own `display-name` (`{ "name": …, "forms": { … } }`, `forms` absent when
 empty) reaches whoever stands in it. A client selects the form for its language — the locale's own, else
 the only form of its language part (`zh` for `zh_Hans`), else `name` — and never translates (`ARC-70`).
-`ways` discloses no tags and no names.
+`ways` discloses no names.
+
+**What a person is told about the way to each place** (`DECISIONS.md` `ARC-281`). A person is told, about themself only,
+`ways: [ { place, doors, length, tags } ]`: every place a chain of passages reaches, by doorway count and then id, at
+most 32 and never the place they stand in. `doors` counts the doorways and `length` is a lower bound in millimetres.
+`tags` are that place's tags as they stand now, in tag order, `[]` when it has none (operator ruling, 2026-12-22, note of
+2026-12-23): a person knows what kind of places their town has. Nothing else about the place is disclosed: not its
+occupants, stock, activity or name. Every Controller receives it. `schema_version` is `1`.
 
 Passages are also what a **walk** follows (`DECISIONS.md` `ARC-75`). Besides `move`, the `movement`
 system provides `walk-to { to: { place: <Location> } | { person: <PersonId> } }` — go to a point in this
@@ -3237,7 +3244,7 @@ seats, and occasions counted by kind — never an instant.
 
 **The bundled needs-comparing model, `drive`** (`cognition/drive`, `ARC-398`; `motivation.md` §4.2). A pure,
 stateless, integer decision list over motive **bands**. It reads economy's `shop-stock` sign, presence's places and
-passages, home's own-home disclosure, the offers with their availability, and `motivation`'s `motives` record;
+passages, movement's `ways`, home's own-home disclosure, the offers with their availability, and `motivation`'s `motives` record;
 nothing else. **No dice, no clock, no rate, no continuous quantity** (E-6): its decision is a function of its
 parameters, the run seed, the seat's Person and the decision view `V` (bands per motive; the Person's own engaged
 Processes; offers with `available` and `complete`; the Person's place; per disclosed place its tags, the own-home
@@ -3254,7 +3261,7 @@ models:
         precedence: [sleep, food, solitude, company]                       # ties within a band (prepotency)
         keep_margin_bands: 1                                               # an engaged act is kept unless out-banded by this
         serves:
-          company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, { walk-to: { tags: [cafe, park], people: present, shop: open } }]
+          company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
           food:     [eat, drink, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
           sleep:    [sleep-until, { walk-to: { home: own } }]
@@ -3276,10 +3283,18 @@ models:
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
   are tried. `drive` never invites somebody it holds an entry for, open or declined. `invite` names its `kind`.
 - **`walk-to` filters**, all read from the Observation: `home: own` (the Person's own home as `home` discloses it);
-  `tags` (a destination's disclosed tags, any of them); `people: present` (an acquaintance disclosed there);
+  `tags` (a destination's disclosed tags, any of them: every place in `ways` discloses them, `ARC-281`); `people:
+  present` (somebody disclosed there; nobody is told who is in another place, so today it matches none);
   `shop: open` (where the destination is a shop, its posted hours say open now: `shop-stock`'s `open`; a non-shop
   destination passes). No filter reads another place's `stocked` list (E-9): whether a shop has food is learned on
   arrival, where `buy` is offered or not. The current place is never a destination.
+- **`stay: true` on a `walk-to`** (operator ruling, 2026-12-22): being at a place that matches the entry's filters serves
+  the motive, so the Person stays. The entries after it, and every candidate ordered after its motive, are not tried;
+  the entries before it are, so somebody lonely in the café accepts an invitation and invites whoever comes. A candidate
+  ordered before it (a higher band, or the same band earlier in `precedence`) takes the Person away, and when the place
+  stops matching, as a café that closes does, the walk goes on to another. It is no filter: alone it is refused
+  (`FilterMissing`). By default company goes to an open café or a park and stays, without knowing whether anybody is
+  there: that is learned by going.
 - **Ties** between equal options: the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
   key is a stable id (place, activity, offer) and holds no instant.
 - **Refused at load**, with file, line and column: `act_from` beyond a motive's bands (`ActFromOutOfRange`); an unknown

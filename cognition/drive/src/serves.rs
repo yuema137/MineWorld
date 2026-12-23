@@ -5,7 +5,7 @@
 //! - { buy: { nourishes: true } }
 //! - { invite: { kind: coffee } }
 //! - { walk-to: { home: own } }
-//! - { walk-to: { tags: [cafe, park], shop: open } }
+//! - { walk-to: { tags: [cafe, park], shop: open, stay: true } }
 //! ```
 
 use core::fmt;
@@ -75,13 +75,18 @@ pub struct WalkTo {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(with = "Vec<String>")]
     pub tags: Vec<Tag>,
-    /// `present`: somebody is disclosed there.
+    /// `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one
+    /// could walk to matches.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub people: Option<Present>,
     /// `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must
     /// be a shop.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shop: Option<Open>,
+    /// `true`: being at a place that matches serves the motive too, so I stay there and look no further along
+    /// the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub stay: bool,
 }
 
 /// `home`'s one value.
@@ -196,7 +201,11 @@ impl<'de> Visitor<'de> for EntryVisitor {
             }
             "walk-to" => {
                 let filters = map.next_value::<WalkTo>()?;
-                if filters == WalkTo::default() {
+                let nowhere = WalkTo {
+                    stay: filters.stay,
+                    ..WalkTo::default()
+                };
+                if filters == nowhere {
                     return Err(refused(
                         "FilterMissing: 'walk-to' does not say where",
                         "home, tags, people or shop",
@@ -259,7 +268,7 @@ impl JsonSchema for Entry {
             .collect();
         let walk = <WalkTo as JsonSchema>::json_schema(generator);
         schemars::json_schema!({
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop } }`.",
+            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`.",
             "anyOf": [
                 { "type": "string", "enum": complete },
                 { "type": "object", "properties": {

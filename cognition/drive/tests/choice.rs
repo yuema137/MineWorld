@@ -219,6 +219,11 @@ fn the_block_is_refused_by_name_where_it_is_wrong() {
         ),
         (serves("{ \"walk-to\": {} }"), "FilterMissing", 5),
         (serves("\"walk-to\""), "FilterMissing", 5),
+        (
+            serves("{ \"walk-to\": { \"stay\": true } }"),
+            "FilterMissing",
+            5,
+        ),
     ];
     for (text, name, line) in cases {
         let (message, at) = parameters(&text).expect_err("refused");

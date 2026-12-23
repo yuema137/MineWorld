@@ -23,6 +23,12 @@ impl WalkTo {
             && (self.shop.is_none() || sign.unwrap_or(!shop_only))
     }
 
+    /// Whether I am where this entry has me stay. When the place stops matching, as a café that closes does, I
+    /// no longer am.
+    pub(crate) fn keeps_me_here(&self, view: &View) -> bool {
+        self.stay && view.here.is_some_and(|here| self.matches(view, here))
+    }
+
     /// The places it could lead to from here: never the place I am in.
     pub(crate) fn destinations<'a>(&'a self, view: &'a View) -> impl Iterator<Item = PlaceId> + 'a {
         view.reachable

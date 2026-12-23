@@ -63,7 +63,7 @@ pub struct View {
     pub home: Option<PlaceId>,
     /// Every place I can walk to.
     pub reachable: BTreeSet<PlaceId>,
-    /// The tags of each place whose tags I am told.
+    /// The tags of each place whose tags I am told: where I am, and every place I can walk to.
     pub tags: BTreeMap<PlaceId, BTreeSet<Tag>>,
     /// Every shop, and whether its posted hours say it is open.
     pub shops: BTreeMap<PlaceId, bool>,
@@ -113,16 +113,17 @@ impl View {
         let me = observation.observer();
         let mine = observation.entity(me);
         let here = observation.self_location().map(|here| here.place());
-        let mut reachable: BTreeSet<PlaceId> = mine
+        let ways = mine
             .and_then(disclosed::<Ways>)
-            .map(|ways| ways.0.iter().map(|way| way.place).collect())
-            .unwrap_or_default();
-        let mut tags = BTreeMap::new();
+            .map_or_else(Vec::new, |ways| ways.0);
+        let mut reachable: BTreeSet<PlaceId> = ways.iter().map(|way| way.place).collect();
+        let mut tags: BTreeMap<PlaceId, BTreeSet<Tag>> = ways
+            .into_iter()
+            .map(|way| (way.place, way.tags.into_iter().collect()))
+            .collect();
         if let Some(here) = observation.self_location().copied() {
-            tags = destination_tags(observation, here)
-                .into_iter()
-                .map(|(place, tags)| (place, tags.into_iter().collect()))
-                .collect();
+            let signs = destination_tags(observation, here).into_iter();
+            tags.extend(signs.map(|(place, tags)| (place, tags.into_iter().collect())));
             if let Some(doors) = doorways(observation, here) {
                 reachable.extend(doors.iter().map(|passage| passage.to()));
             }

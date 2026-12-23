@@ -5,6 +5,7 @@
 //! motives at or past act_from,   band descending, then precedence
 //!   what I am doing serves m     stop unless this motive is `keep_margin_bands` stronger than m
 //!   I await an answer            stop at a motive ordered after `invite`'s; in `invite`'s, stop at `invite`
+//!   a place to `stay` in, here    stay: nothing after it in this list, and no weaker motive, is tried
 //!   the first entry offered      do it; ties by a hash of (seed, person, option), which holds no instant
 //! nothing chosen                 stop a walk into a shop that has closed; else nothing
 //! ```
@@ -80,6 +81,9 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
         }
         for entry in choice.serves.of(motive) {
             if asking && matches!(entry, Entry::Invite(_)) {
+                return None;
+            }
+            if matches!(entry, Entry::WalkTo(filters) if filters.keeps_me_here(view)) {
                 return None;
             }
             if let Some(act) = option(entry, seed, me, view) {

@@ -1,5 +1,5 @@
 //! `drive` on `cognition/drive/tests/worlds/pair-town`, stopped and resumed anywhere, and watched
-//! (`pr-mt2-drive-occasions.md` T-2, T-10, T-12, T-13 part 2; `ARC-398`).
+//! (`pr-mt2-drive-occasions.md` T-2, T-3, T-10, T-12, T-13 part 2; `ARC-398`).
 //!
 //! `tools/cli/tests/drive_cadence.rs` runs the same world through the binary, which stops only at a midnight. Here a
 //! run ends at any second or dies at any consult, and each seat's model and the scheduling channel are wrapped, so
@@ -122,8 +122,19 @@ fn driven(
     cadence: (i64, Lattice),
     until: i64,
 ) -> Result<Vec<String>, String> {
+    driven_in(Path::new(PAIR), save, watch, cadence, until)
+}
+
+/// [`driven`], in the town at `town`.
+fn driven_in(
+    town: &Path,
+    save: &Path,
+    watch: &Arc<Watch>,
+    cadence: (i64, Lattice),
+    until: i64,
+) -> Result<Vec<String>, String> {
     let roots = PackRoots::new(vec![ENTITIES.into()], None).map_err(|error| error.to_string())?;
-    let pack = WorldPack::read_with(Path::new(PAIR), &roots).map_err(|error| error.to_string())?;
+    let pack = WorldPack::read_with(town, &roots).map_err(|error| error.to_string())?;
     let resolved = resolve(&pack, &DecisionArgs::default())?;
     let models: Vec<_> = (0..pack.seats().iter().count())
         .map(|k| {
@@ -306,4 +317,106 @@ fn told_ahead(value: &Value, at: i64, named: &BTreeSet<i64>, path: &str) -> Vec<
             .collect(),
         _ => Vec::new(),
     }
+}
+
+/// When two people meet and part, by `cognition/drive/tests/reference/interval.py`, which knows nothing of this code.
+const INTERVALS: &str = include_str!("../../../../cognition/drive/tests/reference/interval.csv");
+
+/// Company and quiet, and nothing else: the two may go to the café at any hour, and stay.
+const ONLY_COMPANY: &str = r"
+models:
+  drive:
+    parameters:
+      choice:
+        serves:
+          company: [accept-invitation, join-group-activity, { invite: { kind: coffee } }, { walk-to: { tags: [cafe], stay: true } }]
+          food: []
+          sleep: []
+default: drive
+";
+
+/// Pair-town without Bo, where Ivy and Ed have these `ei` and only [`ONLY_COMPANY`] moves them.
+fn two_alone(at: &Path, ivy: &str, ed: &str) {
+    copy(Path::new(PAIR), at);
+    let edit = |file: &str, from: &str, to: &str| {
+        let text = std::fs::read_to_string(at.join(file)).expect("reads");
+        assert_eq!(text.matches(from).count(), 1, "{file}: {from}");
+        std::fs::write(at.join(file), text.replace(from, to)).expect("writes");
+    };
+    edit(
+        "world.yaml",
+        "population: [ivy, ed, bo]",
+        "population: [ivy, ed]",
+    );
+    edit("world.yaml", "seats: [ivy, ed, bo]", "seats: [ivy, ed]");
+    edit("people/ivy.yaml", "ei: -0.8", &format!("ei: {ivy}"));
+    edit("people/ed.yaml", "ei: 0.8", &format!("ei: {ed}"));
+    std::fs::remove_file(at.join("people/bo.yaml")).expect("removed");
+    std::fs::write(at.join("decisions.yaml"), ONLY_COMPANY).expect("writes");
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("a directory");
+    for entry in std::fs::read_dir(from).expect("reads") {
+        let entry = entry.expect("an entry");
+        if entry.path().is_dir() {
+            copy(&entry.path(), &to.join(entry.file_name()));
+        } else {
+            std::fs::copy(entry.path(), to.join(entry.file_name())).expect("copied");
+        }
+    }
+}
+
+/// T-3, AC-MT2-3: no parameter of `drive` says how often people meet. It follows from how fast being alone and being
+/// together change them, and that from `traits-mbti.ei`: every invitation, gathering and parting of four days is at
+/// the second the reference table says, for two reserved people, two outgoing ones, two in between, and one of each.
+/// **How long** they stay is theirs only while it is under group-activity's `activity_length` (an hour): the reserved
+/// leave before it, and the others are parted by it.
+#[test]
+fn how_often_two_people_meet_follows_from_how_they_are() {
+    let mut met = Vec::new();
+    for (case, ivy, ed) in [
+        ("reserved", "-0.8", "-0.8"),
+        ("between", "0", "0"),
+        ("outgoing", "0.8", "0.8"),
+        ("mixed", "-0.8", "0.8"),
+    ] {
+        let town = scratch(&format!("drive-interval-{case}")).within("pair-town");
+        two_alone(town.path(), ivy, ed);
+        let save = scratch(&format!("drive-interval-{case}-save"));
+        driven_in(
+            town.path(),
+            &save,
+            &Arc::new(Watch::default()),
+            OFF,
+            96 * HOUR,
+        )
+        .expect("runs");
+        let found: Vec<String> = facts(&log(&save))
+            .iter()
+            .filter(|fact| {
+                let kind = fact.event_type().as_str();
+                matches!(
+                    kind,
+                    "invited" | "group-activity-started" | "group-activity-ended"
+                )
+            })
+            .map(|fact| format!("{case},{},{}", fact.at().seconds(), fact.event_type()))
+            .collect();
+        let expected: Vec<String> = INTERVALS
+            .lines()
+            .filter(|line| line.starts_with(&format!("{case},")))
+            .map(|line| line.rsplit_once(',').expect("a row").0.to_owned())
+            .collect();
+        for (row, (found, expected)) in found.iter().zip(&expected).enumerate() {
+            assert_eq!(found, expected, "row {row}");
+        }
+        assert_eq!(found.len(), expected.len(), "{case}: how many");
+        let started = |line: &&String| line.ends_with("group-activity-started");
+        met.push(found.iter().filter(started).count());
+    }
+    assert!(
+        met[0] < met[1] && met[1] < met[2],
+        "the more outgoing, the more often: {met:?}"
+    );
 }

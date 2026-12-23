@@ -10,7 +10,7 @@ use serde::de::{Error as DeError, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::motive::{Motive, PerMotive};
-use crate::serves::{Entry, Open, Own, Present, WalkTo, refused};
+use crate::serves::{Entry, Open, Own, WalkTo, refused};
 
 /// The most entries one motive's list may hold.
 const ENTRIES_AT_MOST: usize = 16;
@@ -108,8 +108,8 @@ impl Default for Choice {
                     Entry::Invite(ActivityKind::new("coffee").expect("a default kind is one")),
                     Entry::WalkTo(WalkTo {
                         tags: tags(&["cafe", "park"]),
-                        people: Some(Present::Present),
                         shop: Some(Open::Open),
+                        stay: true,
                         ..WalkTo::default()
                     }),
                 ],

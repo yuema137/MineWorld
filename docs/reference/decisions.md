@@ -587,8 +587,9 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
-| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. |
+| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches. |
 | `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
 | `tags` | list of text | no | — | — | The place has one of these tags. |
 
 <a id="decisions-permotive2-food-buy"></a>
@@ -620,8 +621,9 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
-| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. |
+| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches. |
 | `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
 | `tags` | list of text | no | — | — | The place has one of these tags. |
 
 <a id="decisions-permotive2-sleep-buy"></a>
@@ -653,8 +655,9 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
-| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. |
+| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches. |
 | `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
 | `tags` | list of text | no | — | — | The place has one of these tags. |
 
 <a id="decisions-permotive2-solitude-buy"></a>
@@ -686,8 +689,9 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
-| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. |
+| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches. |
 | `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
 | `tags` | list of text | no | — | — | The place has one of these tags. |
 
 <a id="decisions-precedence"></a>

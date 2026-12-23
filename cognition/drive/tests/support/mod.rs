@@ -45,6 +45,10 @@ pub struct Scene {
     pub urges: Vec<(&'static str, u8, u16)>,
     /// Doorways: place, tags.
     pub doors: Vec<(u64, Vec<&'static str>)>,
+    /// Places further off than a doorway, by `ways`: place, tags.
+    pub far: Vec<(u64, Vec<&'static str>)>,
+    /// The tags of the place I am in.
+    pub tagged: &'static str,
     /// Shops: place, open, stocked kinds.
     pub shops: Vec<(u64, bool, Vec<u64>)>,
     pub people: Vec<u64>,
@@ -60,6 +64,8 @@ impl Scene {
             here,
             urges: Vec::new(),
             doors: Vec::new(),
+            far: Vec::new(),
+            tagged: "here",
             shops: Vec::new(),
             people: Vec::new(),
             offers: vec![("walk-to", None, None, None)],
@@ -74,6 +80,16 @@ impl Scene {
 
     pub fn door(mut self, to: u64, tags: &[&'static str]) -> Self {
         self.doors.push((to, tags.to_vec()));
+        self
+    }
+
+    pub fn way(mut self, to: u64, tags: &[&'static str]) -> Self {
+        self.far.push((to, tags.to_vec()));
+        self
+    }
+
+    pub fn in_a(mut self, tag: &'static str) -> Self {
+        self.tagged = tag;
         self
     }
 
@@ -147,7 +163,7 @@ impl Scene {
             })
             .collect();
         let site = PerceivedEntity::new(id(self.here), EntityType::Place)
-            .with_tags(Tags::new([Tag::new("here").expect("a tag")]))
+            .with_tags(Tags::new([Tag::new(self.tagged).expect("a tag")]))
             .with_components(vec![record(
                 self.here,
                 "passages",
@@ -189,6 +205,16 @@ impl Scene {
             ),
             record(ME, "shop-stock", 2, &json!({ "shops": shops })),
         ];
+        if !self.far.is_empty() {
+            let ways: Vec<Value> = self
+                .far
+                .iter()
+                .map(|(to, tags)| {
+                    json!({ "place": typed(*to, "place"), "doors": 2, "length": 9_000, "tags": tags })
+                })
+                .collect();
+            mine.push(record(ME, "ways", 1, &Value::from(ways)));
+        }
         mine.extend(
             self.mine
                 .iter()
