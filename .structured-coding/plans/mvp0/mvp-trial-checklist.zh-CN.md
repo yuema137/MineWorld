@@ -4,20 +4,49 @@
 
 ## 0. 试玩包怎么做
 
-一条命令就能用某一个 commit 做出新的 macOS 试玩包，里面有 2D、3D、2D + 3D 三个启动程序，还有 `START-HERE.txt`
-和 `manifest.json`（源代码版本、工具版本、每一步命令的用时和结果、每个文件的大小和 SHA-256）。
-它复用现有的 `scripts/package.py assemble`，加 `--smoke` 时再跑 `scripts/package.py smoke`：
+`scripts/trial_bundle.py` 用某一个 commit 做试玩包（设计见 [`pr-mvp0b-trial-bundle.md`](pr-mvp0b-trial-bundle.md)）。
+每个平台一个文件夹，每个文件夹里有：
+- 2D、3D、2D + 3D 三个启动程序；
+- `START-HERE.txt`；
+- `manifest.json`：源代码版本、工具版本、每一步命令的用时和结果、每个文件的大小和 SHA-256、每种模式的 smoke 结果。
+
+试玩包有两种来源。
+
+**所有平台（MVP-0B 里程碑，B-5）。** 用发布流程在里程碑版本上的一次 dispatch 试运行来做。试运行不发布任何东西；
+它的包作为 Actions artifact 保留 7 天。先启动它，等它跑完，再取它的包：
+
+```sh
+gh workflow run release.yml --ref main -f draft=false
+python3 scripts/trial_bundle.py --root ../_trial --from-run <run id> --smoke
+```
+
+下面几条只要有一条不满足，脚本就拒绝这次运行：
+- 它是 main 自己的 `release.yml` 跑完的一次试运行；
+- 它的版本是 `origin/main` 的祖先，或者就是给定的 `--rev`；
+- 各平台的构建和 smoke 任务都成功了。
+
+脚本不解压，直接核对每个包的 `.sha256` 和 `BUNDLE.toml` 里的摘要。加 `--smoke` 时，它还会在这台机器上对本机平台的包跑
+`scripts/package.py smoke`。每个平台的结果放在 `_trial/<年月日>-<sha前8位>/<平台>/`（`macos-universal`、
+`linux-x86_64`、`linux-arm64`、`windows-x86_64`），另有一个不压缩的 `MineWorld-trial-<sha前8位>-<平台>.zip`，
+方便带到那台机器上。
+
+**只做 macOS，在本机构建。** 复用 `scripts/package.py assemble`，加 `--smoke` 时再跑 `scripts/package.py smoke`：
 
 ```sh
 git fetch origin
 python3 scripts/trial_bundle.py --root ../_trial --smoke
 ```
 
-机器上有别的大任务在跑时，用共享的重任务槽来跑它。结果放在 `_trial/<年月日>-<sha前8位>/`。
-试玩包里的 `runtime/launch.toml`（`tools/launch/LAUNCHER.md` §6）让三种模式都玩 Market Town：从 #561 起，
-3D 和 2D + 3D 默认打开 Social Café，因为打包后的 3D Market Town 还没通过 Q-LS7 启动时间检查，
-所以这次试玩也是它的第一次实测（第 2 项）。`START-HERE.txt` 里三种模式共用一个存档文件夹 `trial-data/`，
-和你平时的存档分开，所以 2D 里做过的事，换到 3D 还在。`START-HERE.txt` 里的路径都相对于试玩文件夹。集成时在合并后的版本上重跑这条命令，然后你照第 2 节试玩。
+不管用哪种来源，机器上有别的大任务在跑时，都用共享的重任务槽来跑。
+
+**三种模式怎么都玩到 Market Town。** 从 #561 起，3D 和 2D + 3D 默认打开 Social Café，因为打包后的 3D Market Town
+还没通过 Q-LS7 启动时间检查；所以这次试玩也是它的第一次实测（第 2 项）。试玩不改游戏本身：用户设置
+`trial-data/cognition/profile.toml`（`tools/launch/LAUNCHER.md` §10.1）让三种模式都玩 Market Town，对话关闭。
+所以你玩的包，和构建、检查过的包一个字节都不差。
+
+**START-HERE 这一页。** `START-HERE.txt` 里三种模式共用一个存档文件夹 `trial-data/`，和你平时的存档分开，所以
+2D 里做过的事，换到 3D 还在。里面的路径都相对于这个平台的文件夹，第一步就是进入这个文件夹。如果某个平台上
+2D + 3D 的 smoke 没有通过，那一行会标成“未经验证”。集成时在合并后的版本上重跑这条命令，然后你照第 2 节试玩。
 
 ## 1. “需要”一栏的意思
 
@@ -40,7 +69,7 @@ python3 scripts/trial_bundle.py --root ../_trial --smoke
 | # | 做这个 | 应该看到 | 需要 |
 | --- | --- | --- | --- |
 | 1 | 运行 `START-HERE.txt` 里 `2D` 那一行。 | 几秒内出现加载画面，然后是从上往下看的 Market Town，时钟是第 0 天 07:00。 | main |
-| 2 | 关掉所有窗口。运行 `3D` 那一行，从按回车开始计时，到第一次看到街道为止。 | 出现加载画面，然后进入 Market Town 街上；时间接着 2D 玩到的时间，不是又从 07:00 开始。记下到第一次看到画面用了多少秒：3D Market Town 还没通过 Q-LS7 启动时间检查，这是第一次实测，不算通过或失败。 | main（通过试玩用的 `launch.toml` 打开 3D Market Town） |
+| 2 | 关掉所有窗口。运行 `3D` 那一行，从按回车开始计时，到第一次看到街道为止。 | 出现加载画面，然后进入 Market Town 街上；时间接着 2D 玩到的时间，不是又从 07:00 开始。记下到第一次看到画面用了多少秒：3D Market Town 还没通过 Q-LS7 启动时间检查，这是第一次实测，不算通过或失败。 | main（通过试玩用的用户设置 `trial-data/cognition/profile.toml` 打开 3D Market Town） |
 | 3 | 在任一客户端里看街上一分钟。 | 居民去上班、在镇上走动；没有人一动不动、和别人穿在一起，或者坐着上下晃。 | main（走路）；#551（坐下、绕开） |
 | 4 | 看自己的面板。 | 钱是 10,000 美元，有一条 kcal 条，写着今天的目标。 | FE-b |
 | 5 | 走进咖啡馆或街角小店，选中店员，选 `Buy <物品>`，买一样吃的、一样喝的。 | 钱正好少了标出的价格；身上各多一件；店里的库存少一件。 | main（购买）；FE-b（开局 10,000 美元） |

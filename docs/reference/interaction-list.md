@@ -74,10 +74,13 @@ A parameter entry may name `actor`, `target`, `place`.
 | --- | --- | --- | --- | --- | --- |
 | `forget_after_days` | whole number | no | `0` | 0 to 3650 | Days a listener keeps a line; 0 keeps it until `remembered` pushes it out (`ARC-86`). |
 | `gap` | whole number | no | `300` | 1 to 86400 | Seconds of silence after which the next exchange starts a new conversation. |
+| `han_per_minute` | whole number | no | `228` | 60 to 900 | Han characters a minute (the same table, Chinese Fisher); also the rate of a Thai, Lao, Khmer or Myanmar grapheme cluster. World-level only. |
 | `longest_minutes` | whole number | no | `0` | 0 to 1440 | World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`). |
+| `morae_per_minute` | whole number | no | `345` | 120 to 1200 | Kana morae a minute, derived: 228 × 7.84 ÷ 5.18 (Pellegrino, Coupé & Marsico 2011, Table 1). World-level only. |
 | `part_after_length` | true or false | no | `false` | — | Whether a length closing parts the pair until the gap has passed; a farewell always does. |
 | `range` | whole number | no | `3000` | 1 to 100000 | Millimetres a voice reaches: how close a listener must be. |
 | `remembered` | whole number | no | `32` | 1 to 64 | How many exchanges a listener's history keeps. |
+| `words_per_minute` | whole number | no | `193` | 60 to 600 | Words a minute a line is said at: conversational, elapsed time (Yuan, Liberman & Cieri 2006, Table 2, English Fisher). World-level only (`ARC-393`). |
 
 ### Knobs of `configure/conversation.yaml`
 

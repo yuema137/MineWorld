@@ -157,8 +157,13 @@ impl DecisionModel for Busy {
         PerHour::per_consult(90, 900)
     }
 
-    fn addressed(&self, (): &(), _: EntityId, _: &mineworld_contracts::EventEnvelope) -> bool {
-        false
+    fn addressed(
+        &self,
+        (): &(),
+        _: EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> Option<mineworld_contracts::WorldTime> {
+        None
     }
 }
 

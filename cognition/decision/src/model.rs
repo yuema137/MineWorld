@@ -121,15 +121,17 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     fn busiest_draw(&self, parameters: &Self::Parameters) -> PerHour;
 
     /// Whether `fact` addresses `observer`, this seat's Person, as a stimulus its reactive rungs answer (a
-    /// line said to them, an invitation to them): a host then gives the seat a reply consult
-    /// ([`reply_instant`]). The model's to say, so no host or server learns conversation vocabulary
-    /// (`ARC-392`). A pure function of the fact, so a resumed host recomputes it from the log.
+    /// line said to them, an invitation to them), and if so the instant the stimulus is complete: a line's
+    /// end (`spoke.until`, CC-d `ARC-393`), or the fact's own instant for one that takes no time. A host then
+    /// gives the seat a reply consult ([`reply_instant`]). The model's to say, so no host or server learns
+    /// conversation vocabulary (`ARC-392`). A pure function of the fact, so a resumed host recomputes it from
+    /// the log.
     fn addressed(
         &self,
         parameters: &Self::Parameters,
         observer: EntityId,
         fact: &EventEnvelope,
-    ) -> bool;
+    ) -> Option<WorldTime>;
 }
 
 /// The object-safe form a host holds per seat: a model with its decoded parameters.
@@ -144,7 +146,7 @@ pub trait SeatModel: Send + Sync {
     fn busiest_draw(&self) -> PerHour;
 
     /// [`DecisionModel::addressed`] with this seat's parameters.
-    fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> bool;
+    fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime>;
 }
 
 /// `SeatModel` stays object-safe: a host holds `Arc<dyn SeatModel>`, and this line stops compiling first.
@@ -198,29 +200,32 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
         self.model.busiest_draw(&self.parameters)
     }
 
-    fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> bool {
+    fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
         self.model.addressed(&self.parameters, observer, fact)
     }
 }
 
-/// The instant a host consults a seat whose Person `fact` addresses ([`SeatModel::addressed`]): one world
-/// second after the fact (`ARC-392`, Q-RP-6). `None`: the fact calls for no reply consult.
+/// The instant a host consults a seat whose Person `fact` addresses ([`SeatModel::addressed`]): when the
+/// stimulus is complete — a line's end, `until` (CC-d, `ARC-393`) — and never sooner than one world second
+/// after the fact (`ARC-392`, Q-RP-6): `max(h + 1, until)`. `None`: the fact calls for no reply consult.
 ///
-/// The one place a reply consult's instant is decided, for `run` and the server alike; a world rule that
-/// gives a line a duration changes it here (CC-d).
+/// The one place a reply consult's instant is decided, for `run` and the server alike. The time scale never
+/// enters: `until` is the world's.
 pub fn reply_instant(
     model: &dyn SeatModel,
     observer: EntityId,
     fact: &EventEnvelope,
 ) -> Option<WorldTime> {
-    model
-        .addressed(observer, fact)
-        .then(|| WorldTime::from_seconds(fact.at().seconds().saturating_add(1)))
+    let complete = model.addressed(observer, fact)?;
+    let after = WorldTime::from_seconds(fact.at().seconds().saturating_add(1));
+    Some(after.max(complete))
 }
 
 /// How long before a resumed host's first instant a fact may have been recorded and still owe a reply consult
-/// at or after that instant: the longest gap [`reply_instant`] puts between a fact and its consult (one world
-/// second, `ARC-392`). The one place a resume's look-back is decided; CC-d replaces it with the longest line.
-pub const fn reply_lookback() -> SimDuration {
-    SimDuration::from_seconds(1)
+/// at or after that instant: the longest gap [`reply_instant`] puts between a fact and its consult — one world
+/// second (`ARC-392`), or the longest line the world allows, `longest_line` (the conversation pack's
+/// `max_line_duration`, CC-d `ARC-393`), whichever is longer. The one place a resume's look-back is decided; a
+/// host passes the world's own maximum, never a constant.
+pub fn reply_lookback(longest_line: SimDuration) -> SimDuration {
+    SimDuration::from_seconds(longest_line.seconds().max(1))
 }

@@ -253,7 +253,7 @@ impl DecisionModel for Motivated {
         _parameters: &MotivatedParameters,
         observer: EntityId,
         fact: &EventEnvelope,
-    ) -> bool {
+    ) -> Option<mineworld_contracts::WorldTime> {
         read::addresses(observer, fact)
     }
 }

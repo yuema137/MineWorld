@@ -16,6 +16,9 @@ step     absorb the perceived facts → the scheduled act due now, if any (`cont
 submit   the frame round trip: `submit`, then the run's `answer` (dispatched at the step's instant)
 ```
 
+A line spoken to the seat is consulted at the first step whose `at` reaches the line's `until` (CC-d §4.4,
+`hold.waits`): until then it waits in the slot, and it is dropped unconsulted if it went stale meanwhile (#821).
+
 Wall time never changes a decision: no consult deadline (`NEVER`); the wall ceilings wait and a failed call is sent
 again below the consult (`gateway.Lockstep`); a model that stays unavailable stops the run (`fatal`), never a
 fallback. No breaker is kept: its cooldown is wall time. A `go` asks `walk-to` once; the world walks it, a stride a
@@ -59,6 +62,7 @@ from mineworld_cognition.controller.consult import (
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.daily import DailyState
 from mineworld_cognition.controller.deadline import NEVER, Expired
+from mineworld_cognition.controller.hold import MovedOn, stale, waits
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
     Counters,
@@ -85,6 +89,7 @@ from mineworld_cognition.controller.triggers import (
     GreetingsState,
     Guard,
     Pending,
+    Waiting,
     body_of,
     detect,
     feeling_due,
@@ -146,6 +151,10 @@ class SeatState(CognitionModel):
     served_through: int | None = None
     """The instant of the last step served whole."""
     """The instant of a step stopped before its consult (the checkpoint), which a resumed run must step again."""
+    moved_on: EventIdField | None = None
+    """The home's cursor when the seat last set out or fell asleep (`hold.MovedOn`); absent before CC-d."""
+    holding: EventIdField | None = None
+    """The waiting line whose consult is held to its end (CC-d §4.4, `hold.waits`); absent when none is."""
 
 
 class LockstepSeat:
@@ -204,6 +213,11 @@ class LockstepSeat:
         self._handbacks = 0
         self._resume_at: int | None = None
         self._served_through: int | None = None
+        self._moved_on = MovedOn()
+        self._holding: EventId | None = None
+        """The waiting line whose consult waits for the line's end (CC-d §4.4): its event, while it waits."""
+        self._held_replies = 0
+        self._dropped_held = 0
         self._acts = seat.scheduled
         self._band: SeatBand | None = None
         """The seat's scheduled acts (`pr-scheduled-acts.md` §4.3), with what its log says this world instance
@@ -264,7 +278,9 @@ class LockstepSeat:
             await self._take_in(store, answer.perceived, answer.through)
             result = answer.result
             if isinstance(result, ActionAnswer):
-                return Answered(action_id=result.action_id, result=result.result)
+                reply = Answered(action_id=result.action_id, result=result.result)
+                self._moved_on.acted(request, _accepted(reply), store.cursor())
+                return reply
             return RefusedRequest(code=result.code, detail=result.detail)
 
         # The scheduled band before the triggers (§4.3): the act due now, with no model.
@@ -311,7 +327,7 @@ class LockstepSeat:
         # run here (`fatal`), and the resumed run, which steps this instant again, consults the same trigger.
         self._save_state(store.cursor(), at=frame.at, checkpoint_at=frame.at)
         handback: Handback | None = None
-        waiting = self._pending.take_waiting()
+        waiting = self._waiting_due(store, observation)
         if waiting is not None:
             record = await self._consult(observation, waiting.trigger, waiting.heard_at, answered)
             if record.outcome in HANDBACK_OUTCOMES:
@@ -319,6 +335,30 @@ class LockstepSeat:
             self._handbacks += handback is not None
         self._save_state(store.cursor(), at=frame.at)
         return handback
+
+    def _waiting_due(self, store: SeatView, observation: Observation) -> Waiting | None:
+        """The waiting trigger to consult at this step, removed from the slot, or `None` (CC-d §4.4).
+
+        A line spoken to me that is still in flight at the step's instant stays in the slot: a consult is made at
+        one instant and cannot hold its reply, so it is made at the first step whose `at` reaches the line's
+        `until` — observation time, as the run's hosts schedule an in-process seat's reply. A line so held is
+        dropped there, unconsulted, when it went stale meanwhile (#821, `hold.stale`): the conversation ended, or
+        the seat set out or fell asleep (a scheduled act)."""
+        waiting = self._pending.peek()
+        if waiting is None:
+            return None
+        trigger = waiting.trigger
+        if waits(trigger, observation.at):
+            if self._holding != trigger.event:
+                self._holding = trigger.event
+                self._held_replies += 1
+            return None
+        self._pending.take_waiting()
+        held, self._holding = self._holding == trigger.event, None
+        if held and stale(trigger.event, trigger.speaker, store, observation, self._moved_on):
+            self._dropped_held += 1
+            return None
+        return waiting
 
     async def _scheduled(
         self, band: SeatBand, observation: Observation, answered: Dispatch
@@ -505,7 +545,12 @@ class LockstepSeat:
 
     def _counters(self) -> Counters:
         return counters_from(self._records).model_copy(
-            update={"handbacks": self._handbacks, "asleep_dropped": self._asleep_dropped}
+            update={
+                "handbacks": self._handbacks,
+                "asleep_dropped": self._asleep_dropped,
+                "held_replies": self._held_replies,
+                "dropped_held": self._dropped_held,
+            }
             | self._pending.counts()
             | self._guard.counts()
         )
@@ -555,6 +600,8 @@ class LockstepSeat:
             last_line={str(speaker): line for speaker, line in self._last_line.items()},
             checkpoint_at=checkpoint_at,
             served_through=None if checkpoint_at is not None else at,
+            moved_on=self._moved_on.after,
+            holding=self._holding,
         )
         partial = self._state_path.with_suffix(".json.partial")
         partial.write_text(state.model_dump_json(), encoding="utf-8")
@@ -587,6 +634,8 @@ class LockstepSeat:
         self._daily = state.daily
         self._resume_at = state.checkpoint_at
         self._served_through = state.served_through
+        self._moved_on = MovedOn(state.moved_on)
+        self._holding = state.holding
 
 
 def fallback_class(record: ConsultRecord) -> FallbackCause:
@@ -597,6 +646,10 @@ def fallback_class(record: ConsultRecord) -> FallbackCause:
     if record.outcome == "budget" or record.outcome == "disconnected":
         return record.outcome
     raise ValueError(f"a handed-back consult with outcome {record.outcome!r} names no cause")
+
+
+def _accepted(answer: Answered | RefusedRequest) -> bool:
+    return isinstance(answer, Answered) and isinstance(answer.result, Accepted)
 
 
 def _answer_kind(answer: Answered | RefusedRequest) -> str:

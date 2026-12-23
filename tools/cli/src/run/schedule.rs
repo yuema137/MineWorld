@@ -67,7 +67,14 @@ impl ConsultSchedule<'_> {
                 .collect(),
         );
         if let (Some(save), true) = (save, begun.how.starts_with("resumed")) {
-            let facts = facts_since(save, Replies::look_back_from(self.start, self.pace))?;
+            // The world's own longest line (CC-d): a reply consult is due at a line's end, up to that long
+            // after the line began.
+            let longest_line =
+                mineworld_conversation::max_line_duration(&begun.driven.world().read());
+            let facts = facts_since(
+                save,
+                Replies::look_back_from(self.start, self.pace, longest_line),
+            )?;
             begun
                 .replies
                 .resumed(facts, self.start, self.genesis, self.pace);

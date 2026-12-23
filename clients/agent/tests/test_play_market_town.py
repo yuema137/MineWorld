@@ -53,6 +53,7 @@ from mineworld_agent.models import (
     EventLine,
     EventsArgs,
     EventsResult,
+    OfferAvailable,
     OfferLine,
     SpokenTo,
     ToPerson,
@@ -234,6 +235,18 @@ def test_the_player_plays_market_town(mineworld: Start, tmp_path: Path) -> None:
             assert buy.price is not None and view.me.wallet is not None
             assert after.me.wallet is not None
             assert after.me.wallet.minor == view.me.wallet.minor - buy.price.minor
+            # A line takes speaking time (CC-d): wait until talk to Alice is offered, so the act cut below is a say
+            # the world would take, and what is tested is the cut, not the floor.
+            offered = transcript(
+                await player.wait(
+                    WaitArgs(
+                        handle=h,
+                        until=OfferAvailable(action_type="talk", target=alice),
+                        timeout_s=25,
+                    )
+                )
+            )
+            assert offered.woke == "offer_available", offered
             # 8 cut the socket: the next act is typed, then the Player resumes within the hold
             wire.open.clear()
             wire.taps[-1].abort()
@@ -283,6 +296,17 @@ def test_the_player_plays_market_town(mineworld: Start, tmp_path: Path) -> None:
             assert words.text == INJECTION and words.kind == "speech" and words.by is not None
             assert INJECTION not in render_text(told)
             assert neutralise(INJECTION) in render_text(told)
+            # The line just heard is still being said (CC-d): answer once talk to its speaker is offered again.
+            again = transcript(
+                await player.wait(
+                    WaitArgs(
+                        handle=a,
+                        until=OfferAvailable(action_type="talk", target=words.by),
+                        timeout_s=25,
+                    )
+                )
+            )
+            assert again.woke == "offer_available", again
             answered = transcript(
                 await player.say(SayArgs(handle=a, to=words.by, words="Welcome in."))
             )
@@ -354,8 +378,13 @@ async def say_as(session: SeatSession, name: str, words: str) -> None:
     """A plain client says `words` to the person whose display name starts with `name`, once the
     observation offers `talk` to them as available."""
     async with asyncio.timeout(PATIENCE):
+        # A newer observation each turn: a line still being said (CC-d) keeps `talk` unavailable for some world
+        # seconds, and `changed()` with no `since` would answer the same frame at once, for ever.
+        since = None
         while True:
-            seen = (await session.changed()).observation
+            frame = await session.changed(since)
+            since = frame.seq
+            seen = frame.observation
             target = next(
                 (
                     e.id

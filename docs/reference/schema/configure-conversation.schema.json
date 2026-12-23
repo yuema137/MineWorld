@@ -126,12 +126,28 @@
             "minimum": 1,
             "type": "integer"
           },
+          "han_per_minute": {
+            "default": 228,
+            "description": "Han characters a minute (the same table, Chinese Fisher); also the rate of a Thai, Lao, Khmer or Myanmar grapheme cluster. World-level only.",
+            "format": "uint16",
+            "maximum": 900,
+            "minimum": 60,
+            "type": "integer"
+          },
           "longest_minutes": {
             "default": 0,
             "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`).",
             "format": "uint16",
             "maximum": 1440,
             "minimum": 0,
+            "type": "integer"
+          },
+          "morae_per_minute": {
+            "default": 345,
+            "description": "Kana morae a minute, derived: 228 × 7.84 ÷ 5.18 (Pellegrino, Coupé & Marsico 2011, Table 1). World-level only.",
+            "format": "uint16",
+            "maximum": 1200,
+            "minimum": 120,
             "type": "integer"
           },
           "part_after_length": {
@@ -169,6 +185,14 @@
             "description": "A condition this pack answers: the entry applies only while it holds. Between entries of equal specificity, a held conditional entry wins over an unconditional one; an entry naming more roles still wins.",
             "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
             "type": "string"
+          },
+          "words_per_minute": {
+            "default": 193,
+            "description": "Words a minute a line is said at: conversational, elapsed time (Yuan, Liberman & Cieri 2006, Table 2, English Fisher). World-level only (`ARC-393`).",
+            "format": "uint16",
+            "maximum": 600,
+            "minimum": 60,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -271,12 +295,28 @@
                   "minimum": 1,
                   "type": "integer"
                 },
+                "han_per_minute": {
+                  "default": 228,
+                  "description": "Han characters a minute (the same table, Chinese Fisher); also the rate of a Thai, Lao, Khmer or Myanmar grapheme cluster. World-level only.",
+                  "format": "uint16",
+                  "maximum": 900,
+                  "minimum": 60,
+                  "type": "integer"
+                },
                 "longest_minutes": {
                   "default": 0,
                   "description": "World minutes from a conversation's first line until the world closes it; 0 never closes one by length. An anti-degeneracy backstop, off by default (`ARC-390`).",
                   "format": "uint16",
                   "maximum": 1440,
                   "minimum": 0,
+                  "type": "integer"
+                },
+                "morae_per_minute": {
+                  "default": 345,
+                  "description": "Kana morae a minute, derived: 228 × 7.84 ÷ 5.18 (Pellegrino, Coupé & Marsico 2011, Table 1). World-level only.",
+                  "format": "uint16",
+                  "maximum": 1200,
+                  "minimum": 120,
                   "type": "integer"
                 },
                 "part_after_length": {
@@ -309,6 +349,14 @@
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
+                },
+                "words_per_minute": {
+                  "default": 193,
+                  "description": "Words a minute a line is said at: conversational, elapsed time (Yuan, Liberman & Cieri 2006, Table 2, English Fisher). World-level only (`ARC-393`).",
+                  "format": "uint16",
+                  "maximum": 600,
+                  "minimum": 60,
+                  "type": "integer"
                 }
               },
               "type": "object"

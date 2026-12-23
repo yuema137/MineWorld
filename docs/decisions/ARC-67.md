@@ -63,3 +63,9 @@ the hosted consult lattice may stay in wall seconds because, once strides are th
 initiative chances are rates (RP-b1, `ARC-392`), a lattice period changes only granularity — not because
 walking is embodied. Item 3 (no rule reads the scale) is unchanged, and so is the rejection of
 "embodied actions take world durations divided by the scale".
+
+**Note, 2026-12-13 (`ARC-393`, CC-d).** Item 2's "a spoken line" is withdrawn, as `ARC-391` withdrew walking: a line
+now takes speaking time in world time, owned by the conversation pack (`d = max(1 s, ceil(units ÷ rate))`, a pure
+function of the utterance and the world's rates, never of the scale). *Typing* a line stays embodied: a human composes
+at human speed and a model thinks in wall time; *saying* it is what becomes world time. Items 1, 3 and 4 are unchanged,
+and no rule reads the time scale.

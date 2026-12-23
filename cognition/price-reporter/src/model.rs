@@ -92,7 +92,7 @@ impl DecisionModel for PriceReporter {
         _parameters: &ReporterParameters,
         observer: EntityId,
         fact: &EventEnvelope,
-    ) -> bool {
+    ) -> Option<mineworld_contracts::WorldTime> {
         Rule.addressed(&RuleParameters::default(), observer, fact)
     }
 }

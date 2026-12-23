@@ -362,7 +362,7 @@ async fn killed_mid_walk_and_relaunched() {
     let next_to_alice = (to.x().value() + 1_300, 6_200);
     wanderer.walk_there(me, place, Some(next_to_alice)).await;
     wanderer
-        .submit_accepted(talk(me, alice, "Busy morning?"))
+        .talk_accepted(talk(me, alice, "Busy morning?"), alice)
         .await;
 
     // And somebody moves carol: a connection to her seat, one stride, then gone. Her walk went on

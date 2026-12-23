@@ -3,9 +3,10 @@
 //! default `rule`, run until the clock passes two world hours, then interrupted and the save read back.
 //!
 //! ```text
-//! one second   every reply that quotes a line ("I remember you. You said …") comes exactly one world second
-//!              after the line, although the lattice is C × S world seconds (600 at 60×, 300 at 300×): the
-//!              seat's reply consult, held by the server's slot and run inside the tick (D-b-7)
+//! line's end   every reply that quotes a line ("I remember you. You said …") comes exactly at the line's end,
+//!              max(h + 1, until) (CC-d), although the lattice is C × S world seconds (600 at 60×, 300 at 300×):
+//!              the seat's reply consult, held by the server's slot and run inside the tick (D-b-7). The host
+//!              never scales the line's duration (M-6 (b): h + d × S would put it minutes late)
 //! some         at least one such reply happened (a run that measures nothing fails)
 //! ```
 //!
@@ -49,8 +50,8 @@ fn quoted(said: &str) -> String {
     }
 }
 
-/// Every reply that quotes a line, as `(line's instant, reply's instant)`.
-fn replies(facts: &[EventEnvelope]) -> Vec<(i64, i64)> {
+/// Every reply that quotes a line, as `(line's instant, line's end, reply's instant)`.
+fn replies(facts: &[EventEnvelope]) -> Vec<(i64, i64, i64)> {
     let lines: Vec<(i64, Spoke)> = facts
         .iter()
         .filter_map(|fact| spoke(fact).map(|line| (fact.at().seconds(), line)))
@@ -69,7 +70,7 @@ fn replies(facts: &[EventEnvelope]) -> Vec<(i64, i64)> {
             quoted(line.utterance().as_str())
         );
         if reply.utterance().as_str().starts_with(&opening) {
-            found.push((*line_at, *reply_at));
+            found.push((*line_at, line.until().seconds(), *reply_at));
         }
     }
     found
@@ -101,12 +102,12 @@ async fn hosted(scale: &str, cadence: &str, name: &str) {
     drop(server);
     let facts = social::facts_of(&Tables::read(Path::new(save.path())));
     let answered = replies(&facts);
-    let late: Vec<&(i64, i64)> = answered
+    let late: Vec<&(i64, i64, i64)> = answered
         .iter()
-        .filter(|(line, reply)| *reply != line + 1)
+        .filter(|(line, ends, reply)| *reply != (*ends).max(line + 1))
         .collect();
     println!(
-        "scale {scale}, cadence {cadence}: {} quoted replies, {} not one second after their line",
+        "scale {scale}, cadence {cadence}: {} quoted replies, {} not at their line's end",
         answered.len(),
         late.len()
     );
@@ -116,16 +117,16 @@ async fn hosted(scale: &str, cadence: &str, name: &str) {
     );
     assert!(
         late.is_empty(),
-        "scale {scale}: replies not one second after their line: {late:?}"
+        "scale {scale}: replies not at their line's end: {late:?}"
     );
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_hosted_seat_answers_a_line_one_world_second_later_at_60x() {
+async fn a_hosted_seat_answers_a_line_at_its_end_at_60x() {
     hosted("60", "10", "hosted-replies-60").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_hosted_seat_answers_a_line_one_world_second_later_at_300x() {
+async fn a_hosted_seat_answers_a_line_at_its_end_at_300x() {
     hosted("300", "1", "hosted-replies-300").await;
 }

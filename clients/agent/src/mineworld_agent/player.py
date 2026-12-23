@@ -47,7 +47,7 @@ from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EntityKey, JsonValue
 from pydantic import AfterValidator, Field
 
-from mineworld_agent.disclosed import Kind, proposal_buyer
+from mineworld_agent.disclosed import Kind, proposal_buyer, speaking_until
 from mineworld_agent.handle import Handle
 from mineworld_agent.inbox import INBOX_BOUND, Inbox, offered
 from mineworld_agent.lexicon import Lexicon
@@ -85,6 +85,7 @@ from mineworld_agent.models import (
     ProposePriceArgs,
     PublishNoticeArgs,
     Refused,
+    Rejected,
     SayArgs,
     Seated,
     SeatLost,
@@ -94,6 +95,7 @@ from mineworld_agent.models import (
     SetPriceArgs,
     SleepArgs,
     SpokenTo,
+    StillSpeaking,
     StopArgs,
     SubscribeArgs,
     TextBody,
@@ -132,6 +134,7 @@ from mineworld_agent.view import (
     entity_labels,
     entity_name,
     page_of,
+    reason_line,
     relocate,
     view_of,
 )
@@ -574,13 +577,17 @@ class Player:
 
     async def say(self, args: SayArgs) -> ActResult:
         """Say `words` to the person `to`, when the newest view offers talking to that person. The answer says
-        whether the world took it; a reply, if any, arrives as an event (see `wait`)."""
+        whether the world took it; a reply, if any, arrives as an event (see `wait`). A line takes speaking time:
+        while that person or I am still speaking, the answer is `still_speaking { speaker, until }` at once, with
+        `until` the world second that line ends. Nothing waits; say it again once talking is offered."""
         handle = self._seated(args.handle)
         try:
             to = handle.refs.resolve(args.to)
         except UnknownRef:
             return self._act_result(handle, Refused(code="unknown_ref"))
-        return await self._request(handle, TALK, to, {"utterance": args.words})
+        result = await self._request(handle, TALK, to, {"utterance": args.words})
+        still = _still_speaking(handle, to, result.outcome)
+        return result if still is None else result.model_copy(update={"outcome": still})
 
     async def walk_to(self, args: WalkToArgs) -> ActResult:
         """Walk to the place, person or point `to`. Once the world accepts the walk, the world walks it, one stride a
@@ -833,6 +840,37 @@ def _counts(handle: Handle) -> InboxCounts:
 
 def _join_code(reason: str) -> JoinRefusalCode:
     return cast(JoinRefusalCode, reason) if reason in _JOIN_CODES else "protocol_violation"
+
+
+def _still_speaking(handle: Handle, to: EntityId, outcome: Outcome) -> StillSpeaking | None:
+    """`say`'s answer while the floor is held (CC-d §4.4): the world's own `busy`, worded as who is still speaking
+    until when. The verdict is the world's alone — its `rejected { busy }`, or the newest view offering `talk` to
+    `to` unavailable for `busy` (the adapter's `not_offered`) — and the wording is what the newest observation
+    discloses (`speaking { until }` on `to` or on me). No floor rule is evaluated and no `until` is compared with a
+    clock here. A `busy` with no speaker disclosed stays the outcome it was."""
+    observation = handle.rendered().observation
+    if isinstance(outcome, Refused) and outcome.code == "not_offered":
+        busy = any(
+            a.action_type == TALK
+            and a.target == to
+            and a.unavailable_reason is not None
+            and reason_line(a.unavailable_reason).reason == "busy"
+            for a in observation.affordances
+        )
+    else:
+        busy = isinstance(outcome, Rejected) and outcome.reason == "busy"
+    if not busy:
+        return None
+    by_id = {e.id: e for e in observation.entities}
+    disclosed = [
+        (until, who)
+        for who in (to, observation.observer)
+        if (until := speaking_until(by_id.get(who))) is not None
+    ]
+    if not disclosed:
+        return None
+    until, who = max(disclosed)
+    return StillSpeaking(speaker=handle.refs.ref(who), until=until)
 
 
 def _listed(handle: Handle, ref: str) -> PerceivedEntity:

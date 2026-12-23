@@ -294,6 +294,10 @@ allowed      show a prompt when may("talk", alice) is true, and grey it out when
 allowed      show "too far away" from unavailable_reason(), in your own wording and language
 allowed      show "needs 3 m" from requirement().within_range, unevaluated
 allowed      submit a complete affordance unchanged, available or not
+allowed      hold a typed line while the server offers talking to that person unavailable `busy`, and send
+             it, exactly as typed, once an observation no longer offers it `busy` (PR CC-d, Q-CCd-6 (A),
+             ARC-393; `clients/shared/hud/held_line.gd`): reacting to the server's verdict, never computing one
+NOT allowed  compare a disclosed `speaking { until }`, or any time, with a clock to decide when to send
 NOT allowed  compare two positions and decide whether to submit
 NOT allowed  keep a list of which actions exist in this world
 NOT allowed  refuse to submit because you concluded it would fail

@@ -87,22 +87,6 @@ class Binary:
         return done.returncode, done.stdout + done.stderr
 
 
-# A headless run's default pace and stride (`mineworld run --help`): it consults at most stride - 1 seats per pace
-# step, and refuses a world with more seats unless `--stride` names a larger divisor of the pace (ARC-341).
-PACE_S = 900
-DEFAULT_STRIDE_S = 30
-
-
-def stride(validated: str) -> list[str]:
-    """`--stride N` for a world with too many seats for the default stride (a brief's 40 people, BRIEF.md §4): the
-    smallest divisor of the pace above the seat count. Nothing for a smaller world, so ON rounds run as before."""
-    seats = len(listed(validated, "seats"))
-    if seats < DEFAULT_STRIDE_S:
-        return []
-    wanted = next(n for n in range(seats + 1, PACE_S + 1) if PACE_S % n == 0)
-    return ["--stride", str(wanted)]
-
-
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
@@ -206,7 +190,6 @@ def score(world: Path, rubric: dict[str, Any], binary: Binary, live: bool = Fals
         "1",
         "--days",
         str(days),
-        *stride(validated),
         cwd=cwd,
     )
     day_lines = len(re.findall(r"^day \d+ ", ran, re.MULTILINE))
@@ -346,7 +329,6 @@ def market(
             str(days),
             "--save",
             str(save),
-            *stride(validated),
             cwd=world.parent,
         )
         if code != 0:

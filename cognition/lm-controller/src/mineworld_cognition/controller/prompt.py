@@ -67,6 +67,10 @@ class Trigger(CognitionModel):
     talking: Talking | None = Field(default=None, exclude_if=lambda value: value is None)
     """A `spoken_to` line's conversation, attached when the consult is prepared (G3); `None`, and left out of the
     log, for every other trigger and when the line is not held."""
+    until: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    """A `spoken_to` line's end in world seconds, `spoke.until` (schema 2, CC-d §4.2, ARC-393): a reply is held
+    until an observation's `at` reaches it (`hold`). `None`, and left out of the log, for every other trigger and
+    for a schema-1 `spoke` (old cassettes and fixtures), whose line is read as ending where it began."""
 
 
 class Reask(CognitionModel):
@@ -305,6 +309,7 @@ def _user(
             f"Place: {situation.place}",
             f"People here: {people}",
             f"I can talk to: {talk}",
+            *_floor(situation),
             *_needs(situation),
             *situation.governance,
             "Offers:",
@@ -319,6 +324,26 @@ def _user(
             heard,
         ]
     )
+
+
+def _floor(situation: Situation) -> list[str]:
+    """Who still holds the floor (CC-d §4.4): "Bob is still speaking (until 09:00:12)." for each line in flight,
+    and, for a seat that holds a decided line, whom I can talk to once it ends. Nothing when nobody is speaking,
+    so an older situation renders as it always did."""
+    lines = [
+        ("I am" if line.mine else f"{line.label} is")
+        + f" still speaking (until {clock_seconds(line.until)})."
+        for line in situation.speaking
+    ]
+    if situation.talk_after:
+        lines.append("When that line ends I can talk to: " + ", ".join(situation.talk_after))
+    return lines
+
+
+def clock_seconds(at: int) -> str:
+    """A world instant as the time of day with seconds, `HH:MM:SS`: a line lasts seconds."""
+    of_day = at % 86_400
+    return f"{of_day // 3600:02d}:{of_day % 3600 // 60:02d}:{of_day % 60:02d}"
 
 
 def _answering(situation: Situation) -> str:

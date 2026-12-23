@@ -276,7 +276,7 @@ async fn four_players_in_one_world_meet_the_same_alice() {
         let me = client.observer.expect("seated");
         tokio::time::sleep(PACE).await;
         client
-            .submit_accepted(talk(me, alice, &line(nickname)))
+            .talk_accepted(talk(me, alice, &line(nickname)), alice)
             .await;
         let said = line(nickname);
         let answered = client

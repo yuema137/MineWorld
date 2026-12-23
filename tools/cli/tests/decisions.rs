@@ -163,10 +163,14 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// base's: `evidence/research-parity/distribution-20261213.txt`), and an addressed seat answers one second after the
 /// line. Consults go from 85 343 to 102 943, the reply consults. Conversations are fewer and longer: 5 597 → 3 503
 /// started, 8 541 → 13 581 lines. Walks rise from 11 337 to 13 489. From this build's own `run`.
-/// Re-captured by RP-a (`pr-research-parity.md` §4.10, `ARC-391`) on its merge with main after RP-b1 (`74a1ff9ad`), so this
-/// capture carries both: walks are movement's world-time Process at 1.34 m/s and `walk-step` is gone. Consults go from
-/// 102 943 to 45 784 (the 58 179 `walk-step` consults leave; reply consults remain); walks 13 489 → 13 670, `arrived`
-/// 67 503 → 67 306, conversations 3 503 → 3 510. From this build's own `run`.
+/// Re-captured by CC-d (`pr-cc-d-speaking-time.md` c6, `ARC-393`): a line takes speaking time, its speaker holds
+/// the floor, silence counts from its end, and an addressed seat's reply consult falls at the line's end. Lines
+/// 13 581 → 12 255, conversations 3 503 → 3 552 started, consults 102 943 → 102 440, walks 13 489 → 13 441; no
+/// `talk` is refused `Busy` (in-process seats reply at `until`). From this build's own `run`.
+/// Re-captured 2026-12-22 by CC-d after merging main bf0ec80c5 (LT-a #851, `ARC-394`: movement v4, `walk-ended`
+/// schema 2, whose version is part of every such fact's stored bytes): only the history fingerprint moves
+/// (0d6f3dba682dadf9 → db70f94ef580656c, 137 680 facts both); every day, facts, consult, request and activity line
+/// is unchanged. From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

@@ -215,15 +215,17 @@ fn a_conversation_ends_when_the_silence_passes_the_gap_and_a_later_line_starts_a
         ["spoke"],
         "a reply continues it"
     );
-    // Exactly `gap` seconds of silence is not longer than the gap (B1): the same conversation.
-    assert_eq!(types(&cafe.talk(alice, bob, t(12 + GAP))), ["spoke"]);
+    // Exactly `gap` seconds of silence after the reply ends (each line here lasts 1 s, CC-d) is not
+    // longer than the gap (B1): the same conversation.
+    assert_eq!(types(&cafe.talk(alice, bob, t(13 + GAP))), ["spoke"]);
     assert_eq!(
         cafe.running(),
         1,
         "one conversation, keyed on the unordered pair"
     );
 
-    let last = 12 + GAP;
+    // The last line's end (ARC-393: silence is measured from it).
+    let last = 14 + GAP;
     assert!(
         cafe.advance(t(last + GAP)).is_empty(),
         "still going at the gap"
@@ -256,7 +258,7 @@ fn a_conversation_ends_when_the_silence_passes_the_gap_and_a_later_line_starts_a
         ["conversation-started", "spoke"],
         "a line after the end begins a new conversation"
     );
-    let due = cafe.advance(t(last + 2 * GAP + 3));
+    let due = cafe.advance(t(last + 2 * GAP + 4));
     let again = ended(&due[0]);
     assert_eq!(
         (again.speaker(), again.first_line_at(), again.lines()),
@@ -278,7 +280,7 @@ fn each_pair_has_its_own_conversation() {
         ["conversation-started", "spoke"]
     );
     assert_eq!(cafe.running(), 2);
-    let due = cafe.advance(t(10 + GAP + 1));
+    let due = cafe.advance(t(11 + GAP + 1));
     assert_eq!(types(&due), ["conversation-ended"]);
     assert_eq!(ended(&due[0]).listener(), person(bob));
     assert_eq!(ended(&due[0]).lines(), 1);
@@ -304,10 +306,10 @@ fn three_lines_then_silence(name: &str, restart_after: Option<usize>) -> (EventE
         (cafe, running_at_resume) = restarted(cafe, &scratch);
     }
     assert!(
-        cafe.advance(t(100 + GAP)).is_empty(),
-        "still going at the gap"
+        cafe.advance(t(101 + GAP)).is_empty(),
+        "still going at the gap after the last line's end"
     );
-    let due = cafe.advance(t(100 + GAP + 1));
+    let due = cafe.advance(t(101 + GAP + 1));
     assert_eq!(types(&due), ["conversation-ended"]);
     let end = due[0].clone();
     drop(cafe);
@@ -342,7 +344,7 @@ fn a_conversation_running_at_a_restart_ends_exactly_as_an_uninterrupted_one() {
     let end = ended(&uninterrupted);
     assert_eq!(
         (end.first_line_at(), end.last_line_at(), end.lines()),
-        (t(10), t(100), 3)
+        (t(10), t(101), 3)
     );
     for restart_after in 1..=3 {
         let (resumed, running) = three_lines_then_silence(
@@ -390,7 +392,7 @@ fn a_line_the_start_rule_begins_anew_ends_the_running_conversation_first() {
     let end = ended(&again[0]);
     assert_eq!(
         (end.first_line_at(), end.last_line_at(), end.lines()),
-        (t(10), t(10), 1)
+        (t(10), t(11), 1)
     );
     assert_eq!(
         end.how(),
@@ -399,7 +401,7 @@ fn a_line_the_start_rule_begins_anew_ends_the_running_conversation_first() {
     );
     assert!(matches!(again[0].caused_by(), Causation::Action(_)));
     assert_eq!(cafe.running(), 1);
-    let due = cafe.advance(t(20 + GAP + 1));
+    let due = cafe.advance(t(21 + GAP + 1));
     assert_eq!(types(&due), ["conversation-ended"]);
     assert_eq!(ended(&due[0]).first_line_at(), t(20));
 }

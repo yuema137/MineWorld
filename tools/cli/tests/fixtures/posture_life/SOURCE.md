@@ -92,13 +92,18 @@ rates on one joint roll (operator ruling A), and replies come at reply consults 
 resident's day moves in all three worlds. The files were re-written by the test's writer. Nothing posture-related
 changed, so the posture-withheld independence check was not repeated.
 
-**Re-written 2026-12-13 (PR RP-a, `ARC-391`, its merge with main after RP-b1, `74a1ff9ad`), naming both reasons.** On top of
-RP-b1's rates and reply consults, a walk is movement's world-time Process (a stride a world second at 1.34 m/s) and
-`walk-step` is gone, so the stride consults leave: consults Lakeside 7 514 → 4 347, Market Town 9 614 → 3 935, Social
-Café 9 960 → 4 551; walks 1 174 → 1 151, 871 → 913, 1 395 → 1 425. Re-written by the test's writer
+**Re-written 2026-12-13 (PR CC-d, `ARC-393`, `impl/cc-d-speaking-time` merged with main `8131701a0`).** A line takes
+speaking time, its speaker holds the floor, silence counts from its end, and an addressed seat replies at the line's
+end. Every resident's day moves in all three worlds; no `talk` is refused `Busy`. The files were re-written by the
+test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence
+check was not repeated.
+After merging main `f1b9fb7a0` (PS-1's sleep pressure, #848) into the CC-d branch, the Market Town file was re-written
+again by the writer: only its history fingerprint line moved (11 279 facts, `92205647…` → `5c3a2712…`).
+
+**Re-written 2026-12-22 (PR CC-d, after merging main `bf0ec80c5`, LT-a #851, and `cc136fb04`, #866).** LT-a's
+movement v4 raises `walk-ended` to schema 2 (`ARC-394`), and the version is part of every such fact's stored bytes, so
+all three files' `history` fingerprint line moved (Lakeside 10 393 facts `86eaa583…` → `ffa0e016…`; Market Town
+11 279 facts `5c3a2712…` → `012274f2…`; Social Café 13 423 facts `a52f1a10…` → `68bdc3b9…`); every other line, facts
+and counts included, is unchanged, so no decision moved. Re-written by the test's writer
 (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not
 repeated.
-
-**Re-written 2026-12-14 (RP-a's merge with main `92ea967a3`: PS-1 #848, MT-1 #860).** Only Market Town's `history`
-fingerprint moved (`d21a24ac…` → `94474c9c…`, 11 503 facts both); every day, consult, request, fact and activity line is
-unchanged. Re-written by the test's writer.

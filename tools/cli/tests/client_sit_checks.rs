@@ -133,3 +133,29 @@ fn a_seated_person_leaving_stands_up_before_walking() {
         "leave_rising_check: PASS",
     );
 }
+
+/// PR CC-d §5 c5 (ARC-393): the 2D bubble lasts its line's speaking time at the clock's scale, within a frame at
+/// scales 1 and 12 (M-6(c)), and a line typed while talk is offered `busy` is held and sent only when talk is
+/// re-offered (`clients/2d/scripts/harness/speech_check.gd`). Kept here, beside the other headless client checks,
+/// rather than in a new test target, which would change `scripts/ci_godot.py`.
+#[test]
+#[ignore = "starts Godot"]
+fn the_2d_bubble_lasts_its_line_and_a_held_line_waits_for_the_offer() {
+    run(
+        TWO_D,
+        "res://scripts/harness/speech_check.gd",
+        "speech_check: PASS",
+    );
+}
+
+/// PR CC-d §5 c5: the 3D caption of a heard line lasts its speaking time at the clock's scale, and the talk line
+/// holds a line while talk is offered `busy` (`clients/3d-spike/scripts/checks/caption_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
+    run(
+        THREE_D,
+        "res://scripts/checks/caption_check.gd",
+        "caption_check: PASS",
+    );
+}

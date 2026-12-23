@@ -1031,6 +1031,20 @@ class Refused(AgentModel):
     code: RefusalReason
 
 
+class StillSpeaking(AgentModel):
+    """`say` only: the line was not said, because `speaker` (the person spoken to, or I) is still speaking until
+    world second `until`. The world offers no `talk` by or to a person who is speaking, and refuses one `busy`
+    (conversation, `ARC-393`); `until` is what the world discloses about that person (its `speaking` record).
+    Nothing waits: say it again once a view offers talking to that person (`wait` for `offer_available`)."""
+
+    kind: Literal["still_speaking"] = "still_speaking"
+    """Always `still_speaking`."""
+    speaker: Ref
+    """Who is still speaking: the person spoken to, or my own person."""
+    until: int
+    """The world second the line in progress ends, as the world disclosed it."""
+
+
 class SeatLost(AgentModel):
     """The seat ended while the act was in flight; the handle is gone after this answer."""
 
@@ -1039,7 +1053,8 @@ class SeatLost(AgentModel):
 
 
 type Outcome = Annotated[
-    Accepted | Rejected | Unavailable | Refused | SeatLost, Field(discriminator="kind")
+    Accepted | Rejected | Unavailable | Refused | StillSpeaking | SeatLost,
+    Field(discriminator="kind"),
 ]
 """What one act came to (step-27 §5.1)."""
 

@@ -12,6 +12,10 @@ SeatLost(r)                   → seat_lost { reason: r }
 NotOffered (local)            → refused { not_offered }   exactly the SDK's offers check
 ```
 
+`say` alone words one case on top of this table (`player._still_speaking`, CC-d §4.4): a `rejected { busy }`, or a
+`not_offered` whose `talk` offer is unavailable for `busy`, becomes `still_speaking { speaker, until }` when the
+newest observation discloses the person spoken to, or me, as `speaking { until }`.
+
 A refusal code the library can never meet through its own requests (`malformed_frame`, `not_joined`, …)
 is a defect of this library, not a world answer, and raises `LibraryDefect`.
 """

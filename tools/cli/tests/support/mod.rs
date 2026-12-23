@@ -617,6 +617,31 @@ impl Client {
         }
     }
 
+    /// Says a line (`request`, a `talk` to `target`) and expects the world to take it, as a client does with a
+    /// line typed while the floor is held (CC-d, `pr-cc-d-speaking-time.md` Q-CCd-6 (A)): while the world answers
+    /// `Busy` — the speaker or `target` still saying a line — wait for an observation that offers `talk` to
+    /// `target` again, then say it again. The server never queues; the client does. Returns the accepted
+    /// request's facts.
+    pub async fn talk_accepted(
+        &mut self,
+        request: Value,
+        target: EntityId,
+    ) -> (ActionId, Vec<EventId>) {
+        loop {
+            let (action_id, result) = self.submit(request.clone()).await;
+            match result {
+                ActionResult::Accepted { events } => return (action_id, events),
+                ActionResult::Rejected(mineworld_contracts::Rejection::Busy) => {
+                    self.observation_where("talk offered again", |observation| {
+                        may_talk_to(observation, target)
+                    })
+                    .await;
+                }
+                other => panic!("expected the world to accept this line: {other:?}"),
+            }
+        }
+    }
+
     /// Submits each stride of a [`walk`] in order, requiring each to be accepted, and returns every
     /// answer — one per stride, so a caller can count the requests a walk took.
     pub async fn walk_accepted(&mut self, strides: Vec<Value>) -> Vec<(ActionId, Vec<EventId>)> {

@@ -145,9 +145,10 @@ impl HostedController for ReactiveSeat {
 }
 
 /// `--town`: the seat's resolved decision model (by default the paced rule controller), on `run`'s consult
-/// lattice with the server's pace, consulted again one world second after a fact that addresses its Person
-/// (a reply consult, `ARC-392`). The lattice and the reply consults are the adapter's and model-independent
-/// (SD-DLa-13); a walk is movement's to stride (`ARC-391`).
+/// lattice with the server's pace, consulted again when a fact that addresses its Person is complete: at the
+/// end of a line said to it, and at least one world second after the fact (a reply consult, `ARC-392`,
+/// `ARC-393`). The lattice and the reply consults are the adapter's and model-independent (SD-DLa-13); a walk is
+/// movement's to stride (`ARC-391`).
 pub struct PacedSeat {
     model: Arc<dyn SeatModel>,
     seed: Seed,
@@ -314,7 +315,7 @@ impl HostedController for PacedSeat {
     }
 
     /// A fact that addresses my Person asks for a reply consult, at the instant the model's reply rule names
-    /// (`mineworld_decision::reply_instant`: one world second after it).
+    /// (`mineworld_decision::reply_instant`: at the line's end, and at least one world second after it).
     fn heard(&mut self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
         reply_instant(&*self.model, observer, fact)
     }
@@ -379,6 +380,60 @@ mod tests {
             1_012,
             "from between two instants, the next one"
         );
+    }
+
+    /// `spoke` of a `seconds`-long line said at `at` by person 7 to `listener`, as conversation states it.
+    fn long_line(at: i64, seconds: i64, listener: u64) -> EventEnvelope {
+        use mineworld_contracts::{
+            Causation, EntityType, EventId, EventRecord, PersonId, Provenance, SystemId, Visibility,
+        };
+        use mineworld_conversation::{Spoke, Utterance};
+        let person =
+            |raw| PersonId::new(EntityId::from_raw(raw), EntityType::Person).expect("a person");
+        let line = Spoke::new(
+            person(7),
+            person(listener),
+            Utterance::new(
+                "I was going to tell you about the garden and the bees and the long summer we had",
+            )
+            .expect("an utterance"),
+            WorldTime::from_seconds(at + seconds),
+        );
+        EventEnvelope::new(
+            EventId::from_raw(1),
+            WorldTime::from_seconds(at),
+            EventRecord::new::<Spoke>(serde_json::to_vec(&line).expect("encodes")),
+            Causation::WorldGenesis,
+            Visibility::Public,
+            Provenance::new(SystemId::from_static("conversation")),
+        )
+    }
+
+    /// CC-d (red-team C1 of #862): the hosted seat's reply consult for a line said to its Person falls at the
+    /// line's end — a 12 s line said at 930 is answered at 942, not at 931 (M-4) — at every time scale, the
+    /// rule's `addressed` read through the hosted forwarding, never scaled (M-6 (b)). A line to someone else
+    /// asks for none.
+    #[test]
+    fn a_hosted_seat_is_consulted_at_the_end_of_a_long_line_said_to_it() {
+        let alice = EntityId::from_raw(3);
+        for scale in [1_u32, 12, 60] {
+            let mut seat = paced(0, 5, scale);
+            assert_eq!(
+                seat.heard(alice, &long_line(930, 12, 3)),
+                Some(WorldTime::from_seconds(942)),
+                "scale {scale}: at the line's end"
+            );
+            assert_eq!(
+                seat.heard(alice, &long_line(930, 1, 3)),
+                Some(WorldTime::from_seconds(931)),
+                "scale {scale}: a one-second line, one second after"
+            );
+            assert_eq!(
+                seat.heard(alice, &long_line(930, 12, 4)),
+                None,
+                "scale {scale}: a line to somebody else"
+            );
+        }
     }
 
     /// QTW-13: `--cadence` and the reactive second are wall time. At scale 60 the consults are sixty
