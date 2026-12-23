@@ -897,3 +897,11 @@ LM controller 1 081 passed. `clients/agent` 369 passed, 1 skipped; failed `test_
 `test_two_handles` (main-baseline evidence N1) and `test_reference_pages` (`agent-tools.md` lacked PS-1's
 `FeltLine`; regenerated here with `mineworld-agent schema`, re-run PASS). clippy `-D warnings` and `cargo fmt --check`
 clean. Godot client checks not re-run (no client file changed since their PASS).
+
+**Exact-head run after merging main `cc136fb04` (LT-a #851, #865, #866), 2026-12-22** (`_evidence/cc-d/exact3/`, head
+`39800500f`; only this ledger and the handoff change after it). LT-a's `walk-ended` schema 2 moved the history
+fingerprint line, and nothing else, of the decisions 30-day, Lakeside doorways-only and three posture_life goldens;
+each is re-recorded with a dated reason. Conversation, sleep, six cognition crates and the server: 508 passed, 1 ignored.
+CLI set: 153 passed, 3 ignored (`cold_start`, `posture_life_long`, `shop_hours` C3/#863), 0 failed; the `reference.rs`
+examples failure above is gone (#866). LM controller: 1 081 passed, 5 skipped. clippy `-D warnings` and `cargo fmt
+--check` clean. Not re-run on this head: `clients/agent`, the Godot client checks, and the CLI tests outside the set.

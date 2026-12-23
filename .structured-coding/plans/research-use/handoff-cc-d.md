@@ -63,3 +63,9 @@ When the agent lane hands back: merge it, ledger. When RP-b1 merges: rebase/merg
   4. squash nothing; commit, push once, report the head to the coordinator (who merges at once). RP-a (#845) is
      rebasing in parallel; whichever lands second re-records the goldens.
 - Scripts now live in `_evidence/cc-d/scripts/` (the scratchpad was cleared by the earlier restart).
+
+## Update 2026-12-22 (ready to merge)
+
+All four steps of the checkpoint above are done: main `cc136fb04` merged, goldens and notes committed (`39800500f`),
+exact set green on that head (`_evidence/cc-d/exact3/`, ledger §12.1), pushed. Next: the coordinator merges; then §11's
+after-merge updates.
