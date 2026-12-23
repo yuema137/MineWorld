@@ -27,7 +27,7 @@ use crate::codec;
 use crate::component::{
     DisclosedSubscriptions, NoticeBoardRecord, Subscriptions, TopicLine, TopicsRecord,
 };
-use mineworld_employment::{NoticeRequested, NoticeWithdrawalRequested};
+use mineworld_employment_notice_requests::{NoticeRequested, NoticeWithdrawalRequested};
 
 use crate::body::{NoticeBody, WordedText};
 use crate::event::{

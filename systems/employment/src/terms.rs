@@ -9,116 +9,25 @@
 //!                     day, to the employer's staff, saying the provision no longer applies
 //! ```
 //!
-//! The requests are this pack's own facts, stated `SystemInternal`, answered by `notices` (the requester owns its
-//! request, `ARC-28`'s pattern; the PR ledger's D-10). A world without `notices` answers nothing: the person learns
+//! The requests are this pack's own facts (types in `mineworld-employment-notice-requests`), stated `SystemInternal`,
+//! answered by `notices` (the requester owns its request, `ARC-28`'s pattern; the PR ledger's D-10). A world without `notices` answers nothing: the person learns
 //! the rule through its consequence, the worded deduction.
 
 use std::collections::BTreeSet;
 
-use mineworld_contracts::{
-    EntityType, Event, EventSchemaVersion, EventTypeId, OrganizationId, PersonId, SystemId,
-    Visibility, WordingRef,
-};
-use mineworld_kernel::{Emission, SystemIdentity, WorldRead};
+use mineworld_contracts::{EntityType, Event, OrganizationId, PersonId, Visibility, WordingRef};
+use mineworld_employment_notice_requests::{NoticeRequested, NoticeWithdrawalRequested};
+use mineworld_kernel::{Emission, WorldRead};
 use mineworld_sdk::interactions::Condition;
 use serde::{Deserialize, Serialize};
 
 use crate::codec;
 use crate::component::Employment;
 use crate::interactions::{EmploymentParameters, parameters_held};
-use crate::system::EmploymentSystem;
 use crate::wording::MONEY;
 
 /// How long the notice that a provision no longer applies stays on the board: one world day.
 const LIFTED_FOR: u64 = 86_400;
-
-/// An employer asks `notices` to post a notice on `topic` (FR-1 §6.2): standing under `standing_key` when
-/// `valid_for` is absent, to the topic's subscribers in `audience`. `text` and `refs` are the notice's words.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NoticeRequested {
-    topic: String,
-    employer: OrganizationId,
-    standing_key: String,
-    audience: Vec<PersonId>,
-    text: String,
-    refs: Vec<WordingRef>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    valid_for: Option<u64>,
-}
-
-impl Event for NoticeRequested {
-    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("notice-requested");
-    const OWNER: SystemId = EmploymentSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
-}
-
-impl NoticeRequested {
-    /// The topic id.
-    pub fn topic(&self) -> &str {
-        &self.topic
-    }
-
-    /// For whom it is posted.
-    pub const fn employer(&self) -> OrganizationId {
-        self.employer
-    }
-
-    /// Its standing key; empty for an ordinary notice.
-    pub fn standing_key(&self) -> &str {
-        &self.standing_key
-    }
-
-    /// Whom it is for.
-    pub fn audience(&self) -> &[PersonId] {
-        &self.audience
-    }
-
-    /// Its words.
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    /// What its `{n}` refer to.
-    pub fn refs(&self) -> &[WordingRef] {
-        &self.refs
-    }
-
-    /// How long an ordinary notice is valid; `None` for a standing one.
-    pub const fn valid_for(&self) -> Option<u64> {
-        self.valid_for
-    }
-}
-
-/// An employer asks `notices` to take down the standing notice under (topic, employer, `standing_key`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NoticeWithdrawalRequested {
-    topic: String,
-    employer: OrganizationId,
-    standing_key: String,
-}
-
-impl Event for NoticeWithdrawalRequested {
-    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("notice-withdrawal-requested");
-    const OWNER: SystemId = EmploymentSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
-}
-
-impl NoticeWithdrawalRequested {
-    /// The topic id.
-    pub fn topic(&self) -> &str {
-        &self.topic
-    }
-
-    /// For whom it was posted.
-    pub const fn employer(&self) -> OrganizationId {
-        self.employer
-    }
-
-    /// The standing key.
-    pub fn standing_key(&self) -> &str {
-        &self.standing_key
-    }
-}
 
 /// What employment remembers of what it posted for a provision: one employer's topic and how many standing keys.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -265,15 +174,14 @@ pub(crate) fn posted(
             }
         };
         let (text, refs) = group.terms.words(&title);
-        emissions.push(internal(&NoticeRequested {
-            topic: group.topic,
-            employer: group.employer,
-            standing_key: format!("{provision}.{n}"),
-            audience: group.audience,
+        emissions.push(internal(&NoticeRequested::standing(
+            group.topic,
+            group.employer,
+            format!("{provision}.{n}"),
+            group.audience,
             text,
             refs,
-            valid_for: None,
-        }));
+        )));
     }
     (emissions, kept)
 }
@@ -294,11 +202,11 @@ pub(crate) fn lifted(
         .filter(|posted| posted.provision == *provision)
     {
         for n in 1..=posted.keys {
-            emissions.push(internal(&NoticeWithdrawalRequested {
-                topic: posted.topic.clone(),
-                employer: posted.employer,
-                standing_key: format!("{provision}.{n}"),
-            }));
+            emissions.push(internal(&NoticeWithdrawalRequested::new(
+                posted.topic.clone(),
+                posted.employer,
+                format!("{provision}.{n}"),
+            )));
         }
         let staff: Vec<PersonId> = world
             .components::<Employment>()
@@ -307,15 +215,13 @@ pub(crate) fn lifted(
             })
             .filter_map(|(person, _)| PersonId::new(person, EntityType::Person).ok())
             .collect();
-        emissions.push(internal(&NoticeRequested {
-            topic: posted.topic.clone(),
-            employer: posted.employer,
-            standing_key: String::new(),
-            audience: staff,
-            text: format!("My employer's rule under \"{title}\" no longer applies."),
-            refs: Vec::new(),
-            valid_for: Some(LIFTED_FOR),
-        }));
+        emissions.push(internal(&NoticeRequested::ordinary(
+            posted.topic.clone(),
+            posted.employer,
+            staff,
+            format!("My employer's rule under \"{title}\" no longer applies."),
+            LIFTED_FOR,
+        )));
     }
     emissions
 }

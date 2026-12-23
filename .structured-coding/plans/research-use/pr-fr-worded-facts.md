@@ -1055,6 +1055,11 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
     types-only crate link, no system dependency). Notices still reads only topic, employer, key, audience and text —
     nothing of provisions. This changes who owns two event types relative to §6.2; it is recorded here and raised in
     the report.
+    **Amended 2026-12-22 (red-team B7; the coordinator's ruling).** The two types moved, unchanged, from `terms.rs` to a
+    types-only leaf crate, `mineworld-employment-notice-requests` (`systems/employment/notice-requests`); both packs link
+    it and `notices` no longer links `mineworld-employment`, because `mineworld-rule-controller` links `notices` and no
+    framework crate may lead to a market pack (`ARC-35` item 3; `ac1_composability`). Employment stays the owner; ids,
+    schema versions and stored bytes are the same. `ARC-396` has the dated amendment.
   - notices: `Publisher` (a person, or an Organization; untagged, so a person's notice encodes as before); standing
     notices on the board keyed (topic, publisher, key) beside `latest`, valid from issue until withdrawn, each with its
     `audience`; `NoticeBody::Worded` (text with typed references, checked as a `Wording`); answering a request posts

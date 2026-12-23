@@ -1,0 +1,12 @@
+[package]
+name = "mineworld-employment-notice-requests"
+description = "The two facts the `employment` System Pack asks `notices` with: `notice-requested` and `notice-withdrawal-requested`. A vocabulary crate of `employment`, so `notices` decodes them without linking the pack (ARC-396, amendment of 2026-12-22; ARC-35 item 3)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mineworld-contracts = { workspace = true }
+serde = { workspace = true }

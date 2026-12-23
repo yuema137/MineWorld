@@ -1156,6 +1156,7 @@ dependencies = [
  "mineworld-attributes-model",
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-employment-notice-requests",
  "mineworld-governance",
  "mineworld-inventory",
  "mineworld-item",
@@ -1172,6 +1173,14 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "mineworld-employment-notice-requests"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "serde",
 ]
 
 [[package]]
@@ -1516,7 +1525,7 @@ dependencies = [
  "mineworld-attributes-model",
  "mineworld-authoring",
  "mineworld-contracts",
- "mineworld-employment",
+ "mineworld-employment-notice-requests",
  "mineworld-kernel",
  "mineworld-presence",
  "mineworld-sdk",

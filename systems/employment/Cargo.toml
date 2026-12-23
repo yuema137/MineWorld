@@ -11,6 +11,9 @@ authors.workspace = true
 # The seam a pack owns a section of an authored file through: a person's `job:` (ARC-31).
 mineworld-authoring = { workspace = true }
 mineworld-contracts = { workspace = true }
+# notice-requested and notice-withdrawal-requested, published apart so notices decodes them without linking this
+# pack (ARC-396, ARC-35 item 3).
+mineworld-employment-notice-requests = { workspace = true }
 mineworld-kernel = { workspace = true }
 # Where people are is presence's state: attendance is read from it at a wake, and heard from its
 # person-entered-place between wakes. Also the perception trait.

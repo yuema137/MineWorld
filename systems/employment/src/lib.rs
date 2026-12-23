@@ -44,7 +44,7 @@ mod section;
 mod terms;
 mod wording;
 
-pub use terms::{NoticeRequested, NoticeWithdrawalRequested};
+pub use mineworld_employment_notice_requests::{NoticeRequested, NoticeWithdrawalRequested};
 
 pub mod provisions;
 
