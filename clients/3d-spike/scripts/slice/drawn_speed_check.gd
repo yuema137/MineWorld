@@ -13,10 +13,17 @@ extends SceneTree
 ##   drawn speed   the median drawn speed over the frames the figure walked is 1.34 × scale, ± 5 %
 ##   gait rate     the gait plays at the drawn speed: the clip's authored speed × its playback rate is
 ##                 the drawn speed, ± 5 % (`Human.set_gait`)
+##   walk clip     the walk is drawn with the walk clip, never the jog: a time-lapse of a walk (a figure that has
+##                 caught up with the newest position stands for a frame)
+##   foot contact  over the frames after the first stride, the lower foot is on the floor: neither foot sinks more
+##                 than 5 mm and the lower one floats at most 20 mm (`contact_tolerances.json`: `floor.sink.foot`,
+##                 `floor.float.walk_frame`), read after every modifier
 
 const WORLD_SPEED := 1.34
 const OBSERVE_EVERY_S := 0.1
 const STRIDES := 12
+const SINK_M := 0.005
+const FLOAT_M := 0.020
 
 var _failed := false
 
@@ -43,14 +50,35 @@ func _walk(scale: int) -> void:
 	holder.add_child(camera)
 	camera.position = Vector3(0, 1.7, 6)
 	camera.make_current()
+	Build.slab(holder, 0.0, 0.0, 60.0, 8.0, -0.4, 0.4, null, 0.0, true)
 	var figures := SliceFigures.new()
 	figures.world_root = holder
+	figures.time_scale = scale
 	holder.add_child(figures)
 	var drawn := WORLD_SPEED * scale
 	var at := Vector3.ZERO
 	figures.observe({"7": _seen(at, drawn)})
 	await process_frame
 	var figure: NPC = figures.nodes["7"]
+	var lows: Array[float] = []
+	var clips := {}
+	var read_feet := func() -> void:
+		var body := figure.body
+		var walked := figure.global_position.x
+		if walked < WORLD_SPEED or walked > WORLD_SPEED * (STRIDES - 1):
+			return
+		var by := body._ground.points_by_side()
+		var low := INF
+		for side: String in ["left", "right"]:
+			for p: Vector3 in (by[side] as PackedVector3Array):
+				low = minf(low, (body.global_transform * p).y)
+		lows.append(low)
+		var weights := body.clip_weights()
+		for clip: String in weights:
+			if float(weights[clip]) > 0.01:
+				clips[clip] = int(clips.get(clip, 0)) + 1
+	if figure.body != null and figure.body.skeleton != null:
+		figure.body.skeleton.skeleton_updated.connect(read_feet)
 	var stride_s := 1.0 / scale
 	var started := Time.get_ticks_usec()
 	var next_stride := stride_s
@@ -99,6 +127,14 @@ func _walk(scale: int) -> void:
 		var gait: float = rates[rates.size() / 2]
 		_check(absf(gait - drawn) <= 0.05 * drawn, "gait rate at %dx" % scale,
 			"clip speed × rate %.3f m/s, want %.3f ± 5 %%" % [gait, drawn])
+	_check(clips.has("Walk") and not clips.has("Jog_Fwd"), "walk clip at %dx" % scale, "frames by clip %s" % clips)
+	lows.sort()
+	var sink: float = -lows[0] if not lows.is_empty() else INF
+	var floating: float = lows[-1] if not lows.is_empty() else INF
+	print("EVIDENCE {\"scale\": %d, \"foot_frames\": %d, \"sink_mm\": %.2f, \"float_mm\": %.2f}"
+		% [scale, lows.size(), sink * 1000.0, floating * 1000.0])
+	_check(lows.size() >= 10 and sink <= SINK_M and floating <= FLOAT_M, "foot contact at %dx" % scale,
+		"%d frames, sink %.1f mm (at most 5), float %.1f mm (at most 20)" % [lows.size(), sink * 1000.0, floating * 1000.0])
 	holder.queue_free()
 	await process_frame
 

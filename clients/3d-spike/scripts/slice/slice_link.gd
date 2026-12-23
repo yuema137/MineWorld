@@ -365,6 +365,8 @@ var time_scale := 1
 
 func _scaled(scale: int) -> void:
 	time_scale = maxi(1, scale)
+	if _figures != null:
+		_figures.time_scale = time_scale
 	if player != null:
 		player.time_scale = time_scale
 

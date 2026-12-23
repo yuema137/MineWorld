@@ -787,7 +787,11 @@ func clip_weights() -> Dictionary:
 ## position is the speed expressed in the clip's own (unscaled) units, and the
 ## playback rate is then exactly 1.0. Above the fastest clip there is nothing
 ## left to blend toward, so the rate takes over.
-func set_gait(speed_mps: float) -> void:
+##
+## `time_scale` is how many world seconds pass in a wall second. Which gait it is, a walk or a jog, is the
+## world's pace (`speed_mps / time_scale`): at 12x a person walking 1.34 m a world second is a time-lapse of a
+## walk, the walk clip played faster, never a jog (operator, 2026-12-22; `ARC-391`).
+func set_gait(speed_mps: float, time_scale := 1.0) -> void:
 	if _tree == null:
 		return
 	var s := maxf(scale.y, 0.01)
@@ -805,16 +809,21 @@ func set_gait(speed_mps: float) -> void:
 	var blend := want
 	var rate := 1.0
 	if want > _walk_mps:
-		var jog := want >= (_walk_mps + _jog_mps) * 0.5
+		var jog := want / maxf(time_scale, 1.0) >= (_walk_mps + _jog_mps) * 0.5
 		blend = _jog_mps if jog else _walk_mps
 		rate = want / blend
 	_tree.set("parameters/move/Locomotion/blend_position", blend)
 	_tree.set("parameters/move/Rate/scale", rate)
+	# the joints of a time-lapse turn as many times faster as it is played: so do the limits that only stop pops
+	var lapse := clampf(rate, 1.0, maxf(time_scale, 1.0))
+	if _arms:
+		_arms.time_lapse = lapse
 	if _ground:
 		# standing and walking, a foot is always on the floor: hold it there; a jog leaves the floor on purpose
 		_ground.pin = 1.0 - smoothstep(_walk_mps, _jog_mps, blend)
 	if _feet:
 		_feet.body_speed = maxf(speed_mps, 0.0)
+		_feet.time_lapse = lapse
 	if _posture:
 		_posture.tweak_weight = clampf(blend / _walk_mps, 0.0, 1.0)
 		if _body == Body.REFERENCE:

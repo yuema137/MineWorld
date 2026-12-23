@@ -5,12 +5,7 @@ extends SceneTree
 ## street a scripted world strides at 1.34 m per world second — a stride every 1 / scale wall seconds, observed every
 ## 100 ms as a server sends frames — and the frames are written with their wall time, so they assemble at real speed.
 ##
-##   godot --path clients/3d-spike --script res://scripts/slice/walk_clip.gd -- --scale=12 --gait=jog --out=<dir>
-##
-## `--gait=jog` is the client as it is: `Human.set_gait` plays the jog clip above the walk/jog midpoint, at the rate the
-## drawn speed asks. `--gait=timelapse` is the variant offered for the operator's choice (red team C3 on #845): the
-## walk clip always, played at drawn speed / walk-clip speed, i.e. a time-lapse of a walk. Presentation only; the
-## client's default is unchanged.
+##   godot --path clients/3d-spike --script res://scripts/slice/walk_clip.gd -- --scale=12 --out=<dir>
 
 const WORLD_SPEED := 1.34
 const OBSERVE_EVERY_S := 0.1
@@ -18,29 +13,8 @@ const HALF_TRACK := 7.0
 const LANES := [-1.2, 0.0, 1.2]
 
 var _scale := 1
-var _gait := "jog"
 var _out := ""
 var _seconds := 10.0
-
-
-class TimeLapse:
-	extends Node
-	## Runs after `SliceFigures` and before the animation trees each frame: the walk clip at the drawn speed's rate.
-	var figures: SliceFigures
-
-	func _process(_delta: float) -> void:
-		for id in figures.nodes:
-			var n: NPC = figures.nodes[id]
-			var body := n.body
-			if body == null or body.get("_tree") == null:
-				continue
-			var tree: AnimationTree = body.get("_tree")
-			var walk_mps: float = body.get("_walk_mps")
-			var speed: float = float(figures._goal[id]["speed"]) / maxf(body.scale.y, 0.01)
-			if speed <= walk_mps:
-				continue
-			tree.set("parameters/move/Locomotion/blend_position", walk_mps)
-			tree.set("parameters/move/Rate/scale", speed / walk_mps)
 
 
 func _init() -> void:
@@ -51,8 +25,6 @@ func _init() -> void:
 		match pair[0]:
 			"scale":
 				_scale = int(pair[1])
-			"gait":
-				_gait = pair[1]
 			"out":
 				_out = pair[1]
 			"seconds":
@@ -69,15 +41,8 @@ func _run() -> void:
 	_stage(holder)
 	var figures := SliceFigures.new()
 	figures.world_root = holder
-	# The figures move and set the gait first, the time-lapse override next, and only then do the bodies' animation
-	# trees (priority 0) evaluate the frame.
-	figures.process_priority = -10
+	figures.time_scale = _scale
 	holder.add_child(figures)
-	if _gait == "timelapse":
-		var lapse := TimeLapse.new()
-		lapse.figures = figures
-		lapse.process_priority = -5
-		holder.add_child(lapse)
 	var drawn := WORLD_SPEED * _scale
 	var at: Array = []
 	var toward: Array = []
@@ -111,7 +76,7 @@ func _run() -> void:
 		image.resize(image.get_width() / 2, image.get_height() / 2)
 		image.save_png("%s/f_%06d.png" % [_out, int(t * 1000.0)])
 		frames += 1
-	print("CLIP %s scale %d gait %s frames %d" % [_out, _scale, _gait, frames])
+	print("CLIP %s scale %d frames %d" % [_out, _scale, frames])
 
 
 func _seen(at: Array, drawn: float) -> Dictionary:
@@ -150,7 +115,7 @@ func _stage(holder: Node3D) -> void:
 	holder.add_child(camera)
 	camera.make_current()
 	var label := Label3D.new()
-	label.text = "%d× — %s" % [_scale, "jog clip (as is)" if _gait == "jog" else "walk clip × rate (time-lapse)"]
+	label.text = "%d×" % _scale
 	label.position = Vector3(0, 3.6, 0)
 	label.font_size = 64
 	holder.add_child(label)
