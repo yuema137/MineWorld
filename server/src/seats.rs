@@ -31,7 +31,7 @@ use serde::Serialize;
 
 use crate::admission::{OfferedResume, ResumeSecret, SeatRights};
 use crate::host::{RequestBudget, SubscriptionId};
-use crate::hosted::{HostedFactory, HostedSlot};
+use crate::hosted::{HostedFactory, HostedSlot, NEVER};
 use crate::protocol::{ClosingReason, Refusal, RefusalCode, SessionId, TookOver};
 
 /// What a connection asks for when it joins: a seat, and how it means to take it.
@@ -463,6 +463,7 @@ impl SeatTable {
                 Binding::Hosted(slot) => Some(slot.next()),
                 _ => None,
             })
+            .filter(|next| *next != NEVER)
             .min()
     }
 
@@ -489,11 +490,29 @@ impl SeatTable {
         admits: impl Fn(EntityId) -> bool,
     ) {
         for (seat, binding) in &mut self.seats {
-            if let Binding::Hosted(slot) = binding
-                && let Some(person) = observer(seat)
+            let Binding::Hosted(slot) = binding else {
+                continue;
+            };
+            // Whoever perceived it, it may move the instant this seat's Person next changes at.
+            slot.touched();
+            if let Some(person) = observer(seat)
                 && admits(person)
             {
                 slot.heard(person, fact);
+            }
+        }
+    }
+
+    /// Asks `next` when each hosted seat's Person next changes with time alone, for the controllers that notice
+    /// and whose last answer may no longer stand (`ARC-398`). `now` is the world's instant.
+    pub(crate) fn refresh(
+        &mut self,
+        now: WorldTime,
+        next: impl Fn(&EntityKey) -> Option<WorldTime>,
+    ) {
+        for (seat, binding) in &mut self.seats {
+            if let Binding::Hosted(slot) = binding {
+                slot.refresh(now, || next(seat));
             }
         }
     }

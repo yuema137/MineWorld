@@ -95,7 +95,7 @@ pub use host::{
     RequestBudget, SeatRoster, Seated, Streamed, Streams, Submitted, SubscriptionId,
     TimeScaleChoice, WireFact, WorldHost,
 };
-pub use hosted::{HostedAnswer, HostedController, HostedFactory};
+pub use hosted::{HostedAnswer, HostedController, HostedFactory, NEVER, NextChange};
 pub use mineworld_persistence::WorldRevision;
 pub use parity::{RequestField, SemanticCore, differing_fields, semantic_core};
 pub use perception::{

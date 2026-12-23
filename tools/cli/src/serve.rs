@@ -22,6 +22,7 @@ use mineworld_persistence::{
     WorldRevision, format,
 };
 use mineworld_presence::PerceptionProvider;
+use mineworld_presence::occasion::next_occasion;
 use mineworld_server::{
     Access, AdminToken, Admission, HostConfig, HostError, HostedWorld, RequestBudget, SeatRoster,
     TimeScaleChoice, WorldHost, WorldInstanceId, app,
@@ -285,6 +286,7 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
     let recent = config.recent_events;
     let host = WorldHost::spawn(config, move || {
         let seats = SeatRoster::new(pack.seats().iter().cloned());
+        let channel = pack.occasion_providers();
         let hosted = match save {
             None => {
                 let running = pack.load(epoch).map_err(HostError::build)?.into_running();
@@ -328,6 +330,12 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                         )
                     }),
                 });
+        // When a Person's state next changes with time alone (`ARC-398`): asked by the server for the hosted
+        // controllers that notice it, and told to nobody.
+        let hosted = hosted.changing(move |world, person, after| {
+            let channel: Vec<_> = channel.iter().map(AsRef::as_ref).collect();
+            next_occasion(&channel, &world.read(), person, after)
+        });
         Ok(hosted.seating(seats))
     })
     .await
