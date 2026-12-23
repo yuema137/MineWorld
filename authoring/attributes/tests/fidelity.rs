@@ -41,7 +41,7 @@ fn profile(catalogue: &Catalogue) -> mineworld_attributes_model::profile::Profil
     let file: ProfileFile = serde_saphyr::from_str(&text).expect("decodes");
     let configuration = AttributesConfiguration {
         format: 1,
-        profile: Some("test-town".to_owned()),
+        profile: Some("test-town".to_owned().into()),
         seed: Some("fidelity".to_owned()),
         salt: 0,
         lock: None,

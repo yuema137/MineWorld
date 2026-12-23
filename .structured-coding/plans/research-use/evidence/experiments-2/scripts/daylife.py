@@ -24,11 +24,17 @@ Flags per person-day (thresholds pre-registered 2026-12-12, before any run; refe
   still         no person-entered-place that day (never moved between places)
 A person-day with any flag is abnormal. A session is INVALID when more than 25 % of its LM person-days are abnormal.
 
-Usage: daylife.py --days D [--lm-speakers ID,...] [--rows FILE] LABEL=FACTS ...
+Usage: daylife.py --days D [--lm-speakers ID,...] [--rows FILE] [--controllers] LABEL=FACTS ...
   Without --lm-speakers every person is in scope and the result is a reference (never INVALID/valid).
+  --controllers (MC-0): each row of --rows gains `controller`, the person-day's consults by controller
+  (`lm=N;fallback:budget=M;...`, drivers.py over every decision log, rotated files included, of the session
+  directory FACTS lies in), and each summary row gains the session's totals, so a person-day the fallback drove
+  is visible beside its flags. A person with no decision record (not an LM seat) shows `-`.
 """
 import gzip
 import sys
+from collections import Counter
+from pathlib import Path
 from collections import defaultdict
 
 BEGIN = 25200
@@ -133,14 +139,38 @@ def person_days(path, days, scope):
     return rows
 
 
+def consults_by_day(session):
+    """{(person id, day): Counter of consult controllers} over the session's decision logs (drivers.py)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from drivers import UNKNOWN, Drivers, consult_at, controller_of_record
+
+    drivers = Drivers(session)
+    out = defaultdict(Counter)
+    for row in drivers.records:
+        at, person = consult_at(row), drivers.person_of_seat.get(row["seat"])
+        if at is not None and person is not None:
+            out[(person, (at - BEGIN) // DAY)][controller_of_record(row)] += 1
+    # A person-day up to the first record its rotated logs kept is (partly) unknown: marked, never counted as lm.
+    for person, at in drivers.covered_from.items():
+        for day in range((at - BEGIN) // DAY + 1):
+            out[(person, day)][UNKNOWN] = 1
+    return out
+
+
+def listed(counts):
+    return ";".join(f"{k}={v}" for k, v in sorted(counts.items())) if counts else "-"
+
+
 def main(argv):
-    days, scope, rows_out, items = None, None, None, []
+    days, scope, rows_out, items, controllers = None, None, None, [], False
     args = iter(argv)
     for arg in args:
         if arg == "--days":
             days = int(next(args))
         elif arg == "--lm-speakers":
             scope = set(next(args).split(","))
+        elif arg == "--controllers":
+            controllers = True
         elif arg == "--rows":
             rows_out = next(args)
         elif "=" in arg:
@@ -149,11 +179,14 @@ def main(argv):
             raise SystemExit(__doc__)
     if days is None or not items:
         raise SystemExit(__doc__)
-    detail = ["label\tperson\tday\t" + "\t".join(f"{c}_h" for c in (*ORDER, "idle")) + "\ttalk_union_h\tmeals\tflags"]
+    detail = ["label\tperson\tday\t" + "\t".join(f"{c}_h" for c in (*ORDER, "idle")) + "\ttalk_union_h\tmeals\tflags"
+              + ("\tcontroller" if controllers else "")]
     print("label\tscope\tperson_days\tabnormal\tabnormal_share\tverdict\t"
-          + "\t".join(f"mean_{c}_h" for c in (*ORDER, "idle")) + "\tmean_talk_union_h\tflag_counts")
+          + "\t".join(f"mean_{c}_h" for c in (*ORDER, "idle")) + "\tmean_talk_union_h\tflag_counts"
+          + ("\tcontrollers" if controllers else ""))
     for label, path in items:
         rows = person_days(path, days, scope)
+        by_day = consults_by_day(Path(path).parent) if controllers else {}
         n = len(rows)
         abnormal = sum(1 for r in rows if r[5])
         share = abnormal / n if n else 0.0
@@ -164,11 +197,13 @@ def main(argv):
             for f in r[5]:
                 counts[f] += 1
             detail.append(f"{label}\t{r[0]}\t{r[1]}\t" + "\t".join(f"{r[2][c]:.2f}" for c in (*ORDER, "idle"))
-                          + f"\t{r[3]:.2f}\t{r[4]}\t{','.join(r[5]) or '-'}")
+                          + f"\t{r[3]:.2f}\t{r[4]}\t{','.join(r[5]) or '-'}"
+                          + (f"\t{listed(by_day.get((r[0], r[1])))}" if controllers else ""))
         talk_mean = sum(r[3] for r in rows) / n if n else 0
         print(f"{label}\t{'lm' if scope is not None else 'all'}\t{n}\t{abnormal}\t{share:.2f}\t{verdict}\t"
               + "\t".join(f"{m:.2f}" for m in means) + f"\t{talk_mean:.2f}\t"
-              + (",".join(f"{k}:{v}" for k, v in sorted(counts.items())) or "-"))
+              + (",".join(f"{k}:{v}" for k, v in sorted(counts.items())) or "-")
+              + (f"\t{listed(sum(by_day.values(), Counter()))}" if controllers else ""))
     if rows_out:
         with open(rows_out, "w", encoding="utf-8") as handle:
             handle.write("\n".join(detail) + "\n")

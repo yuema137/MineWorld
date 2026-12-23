@@ -1248,11 +1248,29 @@ body      bodies     places,  Two forms, one per kind of file; mixing them, or n
                               disclosed, `ARC-332`): two solids whose footprints share any area
                               must share a `group` or name one `furnishing`, or the place is refused
                               when decoded (`bodies-solids-overlap`, naming both by index from 0 and
-                              the overlap in mm); touching edges share no area. At genesis the pack
+                              the overlap in mm); touching edges share no area. Optional
+                              `occupancy: ibc | <1–10 000>` (`ARC-394`): the most people the place
+                              admits besides its residents. `ibc` derives it once, at seeding, as
+                              max(1, ⌊floor area ÷ factor⌋) with IBC 2021 Table 1004.5's factor for
+                              the place's first mapped role tag (residential 200 ft² gross; office,
+                              workplace, clinic 150; shop, store, bakery, pharmacy, hardware 60;
+                              cafe, diner, restaurant 15 net; station, ticket-office 15; library 50
+                              net), capped at what its furnished floor holds, ⌊(capacity − 1) / 4⌋ + 1
+                              people; `outdoor` or an unmapped tag gives no limit, and `mineworld
+                              validate` lists the place. Absent: no limit. A place someone lives in
+                              (`residents_of`) admits non-residents while fewer than load + residents
+                              people are present; a resident is always admitted to their own home;
+                              any other entry into a place that holds its limit is refused
+                              `place-full`, and a walk that meets it ends `turned-away`. Anything
+                              else is refused when decoded; an object's body may not carry it. At genesis the pack
                               refuses two people closer than 2r − 5 = 495 mm, a centre outside the
                               floor shrunk by r or within r of a solid, a floor that cannot hold the
                               people who can reach the place — those standing in a place its chain
-                              of passages joins, and anyone with no presence yet (`ARC-340`) — and a doorway point of the place (the `here` of a
+                              of passages joins, and anyone with no presence yet (`ARC-340`), or,
+                              for a place with an occupancy, min(that, limit + residents), checked
+                              again in generation 2 once every home is known (`occupancy-checked`,
+                              `ARC-394`), when more non-residents authored into the place than its
+                              limit are also refused (`bodies-over-occupancy`) — and a doorway point of the place (the `here` of a
                               passage out of it, the `there` of a passage into it) outside the floor
                               shrunk by r + 10 = 260 mm or within 260 mm of a solid
                               (`bodies-doorway`, naming both places, the point and the distance;
@@ -1770,6 +1788,17 @@ English ones. `mineworld attributes check <world> --locale <locale>` lists every
 (`missing <locale> <id> <piece>`) and a summary line, or `<locale>: not offered`; a missing piece is not an error.
 `mineworld attributes show … --locale <locale>` prints that locale with English fallbacks marked `(en)`.
 
+*Note 2026-12-22 (#866, red-team review of #866 §3).* **Joining words and composing packs: a known hazard.** A pack
+that ships `labels/<locale>.yaml` must give the locale's seven joining `words` whenever no other file of the
+composition does: a world whose only zh_Hans file is that pack's is otherwise refused with `BadLabelFile`
+(traits-mbti was, before #866). Under the merge rule above, two non-world packs that both give a joining word for one
+locale are `DuplicateLabel`, **even when the words are identical**, and a world's own file cannot settle it: the
+refusal is raised while the packs merge, before the world's files are read. Today traits-mbti is the only shipped
+pack with attribute labels, so no shipped composition is refused. A second attribute pack that ships zh_Hans labels
+with its own joining words would make every world requiring both packs fail to compose. Planned remedies: identical
+joining words from two packs are not a conflict (red-team option (a)); later, the joining words become a property of
+the locale shipped once (option (b)), and attribute packs stop giving them.
+
 *The person file's section* (`ARC-122`, `ARC-123`). `attributes:` in `people/<key>.yaml` maps attribute ids
 (qualified, or short where unique) to either a **value** — written in the kind's own form: a slug, a number in
 the declared unit, `true`/`false`, a list of slugs, a string, or an instant — or a **restriction** the sampler
@@ -1801,6 +1830,17 @@ lock: attributes.lock.yaml         # optional; the lock file, relative to the pa
 - **`salt`** changes `sampled` values only. A world resolved by a tool with a non-zero salt is not the world's
   own population until that salt is written here.
 - A profile the world's required packs do not provide is refused naming the profile (`UnknownProfile`).
+- **Profile lists** (`ARC-397`, amending `ARC-123`; `pr-mt1-traits-social.md` D-MT1-2). `profile:` is one id or a
+  list (`profile: [san-diego-county, us-adults-mbti]`). The listed profiles are sampled together with the one
+  population seed and salt, as one profile whose distributions are their union in list order. Each attribute is
+  covered by at most one listed profile (`ProfileOverlap { attribute, profiles }`); a `given:` may name an attribute
+  of the same or an earlier listed profile, never a later one (`ProfileOrder`); all listed profiles have one
+  `covers` (`ProfileCovers`); a source key two profiles share must cite the same source (`ProfileOverlap`). The
+  sampler's draw keys are per attribute and member (`sample/resolve.rs` `Words`), so listing a second profile changes
+  no value the first resolves. The composed identity is the ids joined by `+`, the first profile's version and the
+  digest of the union. One id keeps today's meaning and bytes. A member whose `given:` parent has no value is
+  skipped for that attribute (never drawn from an `otherwise:` row), so a profile given an attribute a world may not
+  sample ships a sibling profile without the parent (`traits-mbti`'s `us-adults-mbti-pooled`).
 
 *Runtime admissions* (`ARC-128`; S30-j). Optional `newcomers: { later: [nadia, omar] }`
 names predeclared Persons whose attributes are deferred until admission. Unknown/non-Person
@@ -2115,6 +2155,9 @@ never through `tr()`), `[controller] locale` with a per-seat override (cognition
 | `OverrideNotAllowed` | an override of a field the table forbids, or a widened visibility | the attribute and the field | §7.2 ("refused by name") |
 | `OwnerNotInstalled` | an attribute whose owner the world does not enable | the attribute and the owner | §4.2 item 5 ("refused at load by name") |
 | `UnknownProfile` | `profile:` names no profile the world's required packs provide | the profile | §8.1 ("resolved through the world's required packs") |
+| `ProfileOverlap` | two listed profiles cover one attribute, or cite one source key differently | the attribute (or source) and the profiles | `ARC-397` |
+| `ProfileOrder` | a listed profile's `given:` names an attribute a later listed profile covers | the attribute and the profiles | `ARC-397` |
+| `ProfileCovers` | listed profiles describe different people (`covers`) | the profile | `ARC-397` |
 | `NotCovered` | a person outside the profile's `covers:` | the profile and the person | §8.2 ("people outside it are refused by name") |
 | `DependencyCycle` | the profile's `given` lists form a cycle | the profile and the cycle `[a, b, …, a]` | §8.2 |
 | `MissingCondition` | a `prior` misses a parent combination that can occur and states no `otherwise:` | the attribute and the parents | §8.2 |
@@ -2716,6 +2759,86 @@ parameters:
 
 Together with §4.1's section refusals (`needs:` without `needs`; the item form without `consumption`;
 `needs: { nourishment: { hunger: 1001 } }`), this is the full load-refusal set of step 35's AC-S35-3.
+
+### `motivation` — the social balance and urges (`ARC-397`, `DEP-171`; `pr-mt1-traits-social.md`)
+
+`motivation` is a System Pack (`systems/motivation`, installed, inert unless a world lists it). Its vocabulary —
+*motive*, *urge*, *social balance* — is this pack's, not a `CORE_CONCEPTS` term, as `provision` is governance's.
+
+**State.** A Person's component `motives` (owner `motivation`) holds the **social balance** `b` (−1 000 had enough
+… +1 000 wanting company), the instant it was last folded, the contact episodes open (conversation partners ≤ 32,
+group activities ≤ 4; past the limits counted, never a fact) and the **rates in force** since that fold: each
+situation's target and half-life after the provisions in force and the trait binding. It is created at the Person's
+first `arrived` with `start` (default 0), alone. Between facts `b(t) = b* + (b₀ − b*)·2^(−(t − t₀)/h)`, `b* = alone_target`
+(+1 000) with `h = alone_half_life` while no episode is open, else `contact_target` (−1 000) and `contact_half_life`.
+Integer arithmetic only (`#![deny(clippy::float_arithmetic)]`): whole halvings are shifts, the remainder a 1 024-entry
+compile-time table of `2^(i/1 024)` (Q30) with linear interpolation; the deviation is truncated toward the target, so
+`b` never overshoots it. Nothing is integrated per tick, observation or consult; observing never writes.
+
+**Folds** (each brings `b` to the fact's instant under the old situation and rates first): `arrived` (first only:
+create); a `contact_from` fact (each Person its declared person fields name: open or close the episode — a fact never
+touches a Person it does not name); `traits-stated`, `trait-changed` (rates re-read with the fact's values read
+before the stored traits, so the result does not depend on whether `attributes` reduced the fact first); the pack's
+configured fact (every balance's rates re-read); governance's `provision-enacted` / `provision-repealed` for a
+provision the section names (every balance folded, the in-force set changed in the pack's `motivation-provisions`
+Process, rates re-read). The pack states no fact while running, only `motivation-interactions-configured` at genesis.
+
+**Urges** on one 0 … 1 000 scale (Cabanac 1992): `company = max(0, b)`, `solitude = max(0, −b)` (owned); `food =
+food_curve(hunger)` with hunger from `needs`' own `Needs::current` (the unitless level, or `1 000·(1 − N/C)`), `sleep
+= sleep_curve(kss_tenths)` under `three-process` (awake only; read at the grid instant `⌊t/g⌋·g` from the epoch, or
+at needs' last fold if later) or `tiredness_curve(tiredness)` under `linear` (derived). `motivation` never recomputes
+hunger or KSS from `Needs` fields. Bands: thresholds per urge; words — `company`: `content`, `wanting-company`,
+`lonely`; `solitude`: `content`, `had-enough-company`, `craving-solitude`; `food`: `not-hungry`, `peckish`, `hungry`,
+`famished`; `sleep`: `alert`, `sleepy`, `struggling-to-stay-awake`, `fighting-sleep`.
+
+**The record** `motives`, to its holder alone: `{ motives: [{ id, intensity, band, bands, word }], in_contact, felt }`.
+`felt` follows the felt-states convention above and lists only the owned motives (`company`, `solitude`, English
+from `systems/motivation/src/felt.rs`, zh_Hans from `systems/motivation/labels/zh_Hans.yaml`): `food` and `sleep` are
+urges over body states `needs` already words as felt hunger and sleepiness. No rate, threshold, other Person's
+state or instant is disclosed.
+
+**`next_band_change(read, person, at) -> Option<WorldTime>`** (published, host-only, `ARC-397` item 5): the first
+instant after `at` at which any of the Person's bands changes absent new facts, or `None` within 48 h — bisection to
+the second for the owned balance, `food` and linear `sleep` (each monotone between facts), a scan of grid instants for
+three-process `sleep`. Never in a record, Observation, render or label; MT-2's host-only scheduling channel calls it.
+
+**Configuration** `configure/motivation.yaml` (the pack's Interaction List section, `ARC-63`): `motives` (`[social,
+food, sleep]`), `start` (0, authored), `alone_target` (1 000), `alone_half_life_minutes` (378, authored, informed by
+Tomova et al. 2020), `contact_target` (−1 000), `contact_half_life_minutes` (90, authored, informed by Leikas &
+Ilmarinen 2017), `contact_from` (below), `company_thresholds` / `solitude_thresholds` ([300, 600], authored),
+`food_curve` and `food_thresholds` (anchored on needs' word thresholds), `sleep_curve`, `tiredness_curve`,
+`sleep_thresholds` (KSS anchors, PS-1 §2.3), `sleep_grid_seconds` (60), `traits` (the binding; none by default). Every
+parameter may be scoped by actor and written `while: <provision>` (`ARC-380`; requires `governance`); `motives`,
+`contact_from`, curves, thresholds and the grid are base only. Bounds are refused at line and column: half-lives
+1 … 10 080; targets ±1 000; curves 2 … 16 points, inputs strictly increasing, urges non-decreasing in 0 … 1 000;
+thresholds strictly increasing, one fewer than the words.
+
+- **`contact_from`** `{ open: [ { fact, persons: [<field>…], episode: pair | activity } ], close: [ … ] }`; default
+  `conversation-started` / `-ended` (`speaker`, `listener`, pair), `group-activity-started` / `-ended` (`members`,
+  activity) and `joined-` / `left-group-activity` (`person`, activity). An unknown fact or field is refused
+  (`motivation-unknown-fact-path`, "UnknownFactPath"). Field names are checked against the owners' own serde
+  declarations through a types-only dependency on `mineworld-conversation` and `mineworld-group-activity` (F-MT1-1:
+  no owner publishes a generated fact schema yet).
+- **`traits`** — `[ { parameter: alone_half_life | contact_half_life, attribute: <qualified id>, quantity: {
+  exponent_per_unit: k } | table: { <slug>: e } } ]`, ≤ 16 entries: the half-life becomes `h × 2^(e/1 000)`, `e = k ×
+  score` for a quantity (at its scale, truncated) or `table[slug]` for a level, category or flag (`"true"` /
+  `"false"`); absent or unlisted: 0; the entries on one parameter add, refused at load if their largest sum passes
+  ±4 000. A world binds MBTI (`traits-mbti.ei`), Big Five (`core.extraversion`) or MatrAIx
+  (`attributes-matraix.big5_gregariousness`) with no code difference.
+
+```yaml
+# configure/motivation.yaml — introverts tire of company sooner and get lonely later
+parameters:
+  - traits:
+      - { parameter: alone_half_life,   attribute: traits-mbti.ei, quantity: { exponent_per_unit: -1000 } }
+      - { parameter: contact_half_life, attribute: traits-mbti.ei, quantity: { exponent_per_unit: 1000 } }
+```
+
+**`traits-mbti`** (Entity Pack, `entities/traits-mbti`): `ei`, `sn`, `tf`, `jp`, each `quantity { ratio, scale 3,
+−1.000 … 1.000 }`, learnable, evolving (+ = E, N, F, P); profiles `us-adults-mbti` (T–F given `core.natal-sex`) and
+`us-adults-mbti-pooled`, both `verify` until the MBTI Manual's table is read. The derived 16-type label is not declared
+(D-MT1-1 option (b)). MBTI and Myers-Briggs are trademarks of The Myers-Briggs Company; the pack uses the names
+descriptively (`NOTICE`).
 
 ---
 

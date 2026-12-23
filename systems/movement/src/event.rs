@@ -50,6 +50,9 @@ pub enum Ended {
     Replaced,
     /// The walker's own `move`: direct control always wins.
     Stopped,
+    /// The next stride entered a place that did not admit the walker — a full place, say — so the walk
+    /// ended at its door and nobody moved (`ARC-394`). What to do next is the controller's decision.
+    TurnedAway,
 }
 
 /// A walk ended, and how (`DECISIONS.md` `ARC-75`).
@@ -63,7 +66,8 @@ pub struct WalkEnded {
 impl Event for WalkEnded {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("walk-ended");
     const OWNER: SystemId = MovementSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    /// Schema 2: the outcome `turned-away` (`ARC-394`).
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
 impl WalkEnded {

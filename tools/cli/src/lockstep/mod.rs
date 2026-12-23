@@ -18,19 +18,23 @@
 pub mod child;
 pub mod frames;
 pub mod hearing;
+pub mod journal;
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use mineworld_contracts::{ActionRequest, EntityId, EntityKey, EventId, SimDuration, WorldTime};
+use mineworld_contracts::{
+    ActionId, ActionRequest, EntityId, EntityKey, EventId, SimDuration, WorldTime,
+};
 use mineworld_decision::ResolvedDecisions;
 use mineworld_persistence::{Durability, Manifest, PersistenceBackend, SqliteBackend, format};
 use mineworld_server::{WireObservation, WirePayload, WorldInstanceId};
 use mineworld_worldpack::WorldPack;
 
 use child::Cognition;
-use frames::{Answered, ChildFrame, HelloSeat, HostFrame, LOCKSTEP_VERSION};
+use frames::{Answered, ChildFrame, Handback, HelloSeat, HostFrame, LOCKSTEP_VERSION};
 use hearing::Hearing;
+use journal::{DriverJournal, HostedSeat};
 
 /// What `run`'s header says of a seat the cognition process hosts (`; alice: lm (lockstep cognition)`).
 pub const HOSTED: &str = "lockstep cognition";
@@ -79,15 +83,22 @@ pub fn externals(
 /// # Errors
 ///
 /// The save's manifest cannot be read; the child does not start, does not answer `hello` in time, or answers
-/// wrongly; a memory home's cursor is ahead of the save (a home from another branch of history) — by name.
+/// wrongly; a memory home's cursor is ahead of the save (a home from another branch of history); the host journal
+/// (`journal`) cannot be opened — by name.
 pub fn open(
     command: &[String],
     save: &Path,
     since: Option<EventId>,
-    seats: impl Iterator<Item = (usize, EntityKey, EntityId)>,
+    hosted: Vec<(usize, HostedSeat)>,
+    next_action: u64,
     stride: SimDuration,
 ) -> Result<(Hosting, Hearing), String> {
-    let seats: Vec<(usize, EntityKey, EntityId)> = seats.collect();
+    let seats: Vec<(usize, EntityKey, EntityId)> = hosted
+        .iter()
+        .map(|(k, seat)| (*k, seat.seat.clone(), seat.entity))
+        .collect();
+    let listed: Vec<HostedSeat> = hosted.iter().map(|(_, seat)| seat.clone()).collect();
+    let journal = DriverJournal::open(save, next_action, &listed)?;
     let damaged = |error: mineworld_persistence::PersistError| format!("[mineworld] {error}");
     let manifest: Manifest = {
         let backend = SqliteBackend::open(save, Durability::ProcessCrash).map_err(damaged)?;
@@ -142,6 +153,8 @@ pub fn open(
             steps: 0,
             submits: 0,
             handbacks: 0,
+            journal,
+            hosted: hosted.into_iter().collect(),
         },
         hearing,
     ))
@@ -153,10 +166,14 @@ pub struct Hosting {
     steps: u64,
     submits: u64,
     handbacks: u64,
+    /// Who drove each hosted seat's Person after a handback (`journal`, MC-0).
+    journal: DriverJournal,
+    /// The hosted seats by roster index.
+    hosted: BTreeMap<usize, HostedSeat>,
 }
 
 impl Hosting {
-    /// One instant of one external seat ([`step`]); `true` when the seat was handed back for this instant.
+    /// One instant of one external seat ([`step`]); the handback, when the seat was handed back for this instant.
     ///
     /// # Errors
     ///
@@ -166,14 +183,37 @@ impl Hosting {
         host: &mut impl Host,
         seat: (usize, &EntityKey, EntityId),
         at: i64,
-    ) -> Result<bool, String> {
+    ) -> Result<Option<Handback>, String> {
         let stepped = step(&mut self.cognition, host, seat, WorldTime::from_seconds(at))?;
         self.steps += 1;
-        let (Stepped::Done { submits } | Stepped::HandBack { submits }) = stepped;
+        let (Stepped::Done { submits } | Stepped::HandBack { submits, .. }) = stepped;
         self.submits += u64::from(submits);
-        let handed_back = matches!(stepped, Stepped::HandBack { .. });
-        self.handbacks += u64::from(handed_back);
-        Ok(handed_back)
+        let handback = match stepped {
+            Stepped::HandBack { handback, .. } => Some(handback),
+            Stepped::Done { .. } => None,
+        };
+        self.handbacks += u64::from(handback.is_some());
+        Ok(handback)
+    }
+
+    /// Journals one request of hosted seat `k`'s fallback, made after `handback`, before it is dispatched (MC-0).
+    ///
+    /// # Errors
+    ///
+    /// `k` is not a hosted seat, or the row cannot be written.
+    pub fn journal_fallback(
+        &mut self,
+        k: usize,
+        action: ActionId,
+        at: i64,
+        handback: Handback,
+        by: Option<&'static str>,
+    ) -> Result<(), String> {
+        let seat = self
+            .hosted
+            .get(&k)
+            .ok_or_else(|| format!("[mineworld] seat {k} is not hosted, so it has no handback"))?;
+        self.journal.fallback(action, seat, at, handback, by)
     }
 
     /// Says `bye`, reaps the child, and prints what it was asked.
@@ -235,8 +275,8 @@ pub type PerceivedSlice = (Vec<frames::WireFact>, Option<mineworld_contracts::Ev
 pub enum Stepped {
     /// The cognition process is finished with the instant.
     Done { submits: u8 },
-    /// It handed the seat back: `run` consults the seat's fallback at this same instant.
-    HandBack { submits: u8 },
+    /// It handed the seat back: `run` consults the seat's fallback at this same instant, and journals why.
+    HandBack { submits: u8, handback: Handback },
 }
 
 /// One external seat, `seat` (roster index `k`, person `observer`), at instant `at`.
@@ -283,10 +323,9 @@ pub fn step(
                 )?;
             }
             ChildFrame::Done { handback, .. } => {
-                return Ok(if handback {
-                    Stepped::HandBack { submits }
-                } else {
-                    Stepped::Done { submits }
+                return Ok(match handback {
+                    Some(handback) => Stepped::HandBack { submits, handback },
+                    None => Stepped::Done { submits },
                 });
             }
             other => unreachable!("the turn admits only submit, done or fatal, not {other:?}"),
@@ -298,7 +337,7 @@ pub fn step(
 mod tests {
     use std::collections::VecDeque;
 
-    use mineworld_contracts::{ActionId, ActionResult};
+    use mineworld_contracts::ActionResult;
 
     use super::*;
 
@@ -358,6 +397,11 @@ mod tests {
         }
     }
 
+    const HANDED: Handback = Handback {
+        cause: frames::FallbackCause::Budget,
+        consult: 9,
+    };
+
     fn submit(seat: &EntityKey, action: &str) -> ChildFrame {
         let text = format!(
             r#"{{"t":"submit","seat":"{seat}","request":{{"actor":"7","action_type":"{action}","target":null,
@@ -378,7 +422,7 @@ mod tests {
                 submit(&seat, "walk-to"),
                 ChildFrame::Done {
                     seat: seat.clone(),
-                    handback: true,
+                    handback: Some(HANDED),
                 },
             ]),
             sent: Vec::new(),
@@ -392,7 +436,13 @@ mod tests {
             at,
         )
         .expect("steps");
-        assert_eq!(stepped, Stepped::HandBack { submits: 2 });
+        assert_eq!(
+            stepped,
+            Stepped::HandBack {
+                submits: 2,
+                handback: HANDED
+            }
+        );
         assert_eq!(
             host.calls,
             [
