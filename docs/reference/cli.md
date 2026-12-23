@@ -184,6 +184,7 @@ Everything catalogue validates, restrictions never drawn, counts, verify marks, 
 | --- | --- | --- | --- |
 | `<world>` | yes | — | The World Pack directory. |
 | `--locale LOCALE` … | no | — | Also list what the world's label packs lack in this locale; repeatable. |
+| `--strict-sources` | no | `false` | Refuse a world that samples anybody from a source whose figures are still to be verified (`status: verify`, or a distribution's `verify` mark), naming each. |
 | `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |
 
 ## `mineworld attributes backends`
