@@ -287,6 +287,11 @@ fn spoken(fact: &EventEnvelope) -> Option<Spoke> {
 /// Located by the quotation, not by "the listener said anything to the speaker": since S8 (step-09
 /// C5) the listener's next consult may answer an invitation first, and then a later greeting would
 /// be mistaken for the answer (`ARC-23` rule 3: measure the property the claim names).
+///
+/// A reply quotes only the first 80 characters, and two people who answer each other in turn soon share those. So the
+/// reply is this line's only when its speaker said nothing newer to the listener before it: only the newest line is
+/// ever answered. Without that, a line left unanswered before midnight was matched to a morning reply to another
+/// (seed 7, day 21: said at 1 813 568, matched at 1 814 449).
 fn straddling(facts: &[(i64, Spoke)], restart: i64) -> Vec<(i64, Spoke)> {
     facts
         .iter()
@@ -299,6 +304,12 @@ fn straddling(facts: &[(i64, Spoke)], restart: i64) -> Vec<(i64, Spoke)> {
                 && facts.iter().any(|(at, reply)| {
                     *at >= restart
                         && *at - *said_at < PACE
+                        && !facts.iter().any(|(newer, other)| {
+                            newer > said_at
+                                && newer < at
+                                && other.speaker() == line.speaker()
+                                && other.listener() == line.listener()
+                        })
                         && reply.speaker() == line.listener()
                         && reply.listener() == line.speaker()
                         && reply.utterance().as_str().starts_with(&opening)

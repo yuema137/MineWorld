@@ -905,3 +905,24 @@ each is re-recorded with a dated reason. Conversation, sleep, six cognition crat
 CLI set: 153 passed, 3 ignored (`cold_start`, `posture_life_long`, `shop_hours` C3/#863), 0 failed; the `reference.rs`
 examples failure above is gone (#866). LM controller: 1 081 passed, 5 skipped. clippy `-D warnings` and `cargo fmt
 --check` clean. Not re-run on this head: `clients/agent`, the Godot client checks, and the CLI tests outside the set.
+
+**Bounded correction, 2026-12-22 (`fix/line-answerable-after-it-ends`; approved by the coordinator).** A defect
+found by the lane that repaired main's tests (#859):
+- **#873.** `rule` and `motivated` lost a line whenever an ordinary consult fell while it was being said, against
+  INV-CCd-2. The answer window now goes by the instant a line can be answered; `ARC-393`'s note of this date has the
+  rule, the measurement and the limit. Tests: the tiling of windows over four lattices, six line lengths and five
+  offsets (`rule`); the mid-line consult (`motivated`); a real hosted town at a 1 s and a 60 s lattice with each model,
+  and a 6 s line at scale 1 on the default cadence (`hosted_replies.rs`).
+- **Measured at scale 1 on the default cadence** (a consult every 5 s), six-second lines to a `rule` resident: 3 of 5
+  answered with the fix, 0 of 12 with the old window planted back. The other four hosted cases: 0 of 12 each with it.
+- **Headless runs were affected too.** Accepted lines, new against old goldens: Social Café 30 days 13 315 against
+  12 255 (+8.6 %), Lakeside 30 days 13 904 against 13 446 (+3.4 %). That is more than a 900 s lattice alone would
+  lose (about 0.6 % of six-second lines): a person's reply consults to others can fall inside a line as well. Two other
+  goldens cover days, not weeks, and say less.
+- **Goldens moved, not re-recorded here** (#845 merges this branch and re-records once for both): `decisions.rs`
+  Social Café 30 days, `lakeside_bodies.rs` doorways only, `posture_life.rs` no posture (it stops at the first world,
+  Lakeside, so the other two files are unread), `sleep_until.rs` Market Town two days. Unmoved: `lateness`,
+  `motivated`, `motivated_town`, `punctuality`, `run`, `social_composition`.
+- `run_restart.rs` took a line left unanswered before midnight for one answered after it, because replies quote only 80
+  characters and those had become equal. It now asks that the speaker said nothing newer in between; the stopped and
+  the uninterrupted history were byte-identical all along.
