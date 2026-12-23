@@ -1,4 +1,4 @@
-"""FR-1 Gate 1 checks G-1 … G-4 (pr-fr-worded-facts.md §9.3, §15.7), read from a session's cassette.
+"""FR-1 Gate 1 checks G-1 … G-4 (pr-fr-worded-facts.md §9.3, §15.7) and the re-Gate's G-5 (§15.11), read from a session's cassette.
 
 Usage: python3 -I checks.py CALLS_JSONL
 
@@ -87,6 +87,10 @@ def main(path: str) -> None:
             if not line.startswith("buy one ") or "buy one an item" in line:
                 unnamed += 1
     print(f"G-4\tbuy_attempts\t{buys}\tunnamed\t{unnamed}")
+    # G-5 (N2): the staff notice is remembered whole, with its cap, never cut.
+    lines = [line for _, p, _ in rows for line in p.splitlines() if NOTICE in line]
+    whole = sum(1 for line in lines if "…" not in line and re.search(r"at most \$[\d.]+ a shift\.", line))
+    print(f"G-5\tnotice_lines\t{len(lines)}\twhole\t{whole}\tcut\t{sum(1 for line in lines if '…' in line)}")
 
 
 if __name__ == "__main__":

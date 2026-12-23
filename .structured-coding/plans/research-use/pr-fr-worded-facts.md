@@ -1233,3 +1233,38 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   not in FR-1; L-1 (a notice keeps the terms resolved when its provision applied).
 - **Not done in this round (raised in the report):** B1(b), the cross-path parity test with M6 and M13; B4, re-recording
   #854's `visitor-in-flats` saves and re-checking the legacy-refusal fixtures; N2 and the re-Gate after it.
+
+### 15.11 Red-team round 2 — B1(b), B4, N2, the merge and the re-Gate (2026-12-22)
+
+- **B1(b) cross-path parity — done** (`4ee7d3f7c`; closes D-3). `tools/cli/tests/worded_parity.rs` compares, from one
+  save, a fresh lockstep run (L1), `mineworld perceived` (P), a server with a joined client (J) and a resumed lockstep
+  run (L2). The history legs are equal and unworded; a live fact is its history form plus its wording; the wordings of
+  one fact and one offer are equal across paths. **M13** (`hearing.rs::record` reads as `FactReader::History`) is red at
+  "L1: Alice's `shift-started` is worded"; **M6** (`server/src/runtime/delivery.rs` live learn as `History`) is red at
+  "J and L2 word one fact alike". Logs: `_evidence/fact-rendering/{m13,m6,parity-run1}.log`.
+- **N2 — done** (`b823d3e7f`, on the coordinator's ruling of 2026-12-22, which replaces §15.10's revert).
+  `retrieve.LINE_BYTES` 160 → 320; the s28a oracle was re-captured (`tests/golden/SOURCE.md` has the dated reason).
+  `test_fr1_bob.py::test_a_remembered_staff_notice_keeps_its_cap` is red at 160.
+- **B4 — done, one test corrected.** The `visitor-in-flats` saves are re-recorded (`eec73c528`). The legacy-refusal
+  fixtures: `pre-n2-market-town` still refuses on `sleep` / `sleep-interactions-configured`, its own reason (PASS).
+  `pre-fe-save` did **not**: `announce_topic` (D-11) changes employment's configuration fact, employment is configured
+  before `needs`, and the drift check names the first difference only, so the test failed naming `employment`. The
+  fixture is an earlier build's own bytes and is not rewritten. The test is now two: the binary refuses the save as
+  drift, leaving every row as it was, and names the difference that comes first now (`employment`, `announce_topic`);
+  and `check_configuration` on the same real facts, with only employment's fact stated as this build states it, still
+  refuses on `needs` / `needs-interactions-configured`. The claim that FE-a's change refuses this save by itself is kept.
+- **B2.** `a_broken_child_stops_the_run_by_name_and_the_save_resumes` (its `five` case) and
+  `test_record_then_replay…` are pre-existing on `main`; #859 carries both fixes and is not merged. Not changed here.
+
+**Re-Gate, pre-registration (written before the run).**
+
+- **Claim (Gate-1 owned):** with the 320-byte line, a real model's prompt holds the remembered staff notice whole, cap
+  included (**G-5**), and G-1 … G-4 (§15.7) still hold on the merged head.
+- **Executable / command:** the release binary of the merged head; `evidence/fact-rendering/gate/run.sh
+  fr1-gate-s201-n2 luna-regate.toml` — world, seed 201, one day, seats, decisions and cadence of session 2.
+- **Budget:** one session, hard stop US$0.75 (`tokens_per_wall_day = 2 000 000`); projected about US$0.20; FR-1 has
+  spent US$0.231 of US$1.00.
+- **PASS:** `checks.py` G-5: at least one notice line, none cut, all whole (session 2 as control: 22 lines, 22 cut, 0
+  whole); G-2 all six seats saw the notice and no label line; G-3 0 generic lines; G-4 0 unnamed. G-1 as §15.7:
+  **INCONCLUSIVE** if Bob is not late, A-1's golden owning it. Mentions are reported, not judged.
+- **Treatment:** N2 changes memory, not wordings, so `wordings.fingerprint` is expected unchanged from session 2.
