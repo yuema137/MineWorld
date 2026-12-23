@@ -1661,3 +1661,106 @@ activation. The evidence in §14.6 and `_evidence/cc-b/gate1/` is kept unchanged
 - **#820 is still open,** so the `recalls`-last ordering is still left to whichever PR merges second (§14.8).
 - **Local:** `test_conversation_guard` 20, `test_lockstep_closings` 4, `test_controller_choice` and
   `test_controller_seat` all PASS (46 together with the lockstep tests); ruff, ruff format and pyright clean.
+
+## 15. Whoever speaks second is asked about too (bounded fix, 2026-12-22)
+
+**Status:** implemented on `fix/second-speaker-waits`. Origin: red-team re-review of #870 r2
+(`_reviews/870-r2-20261222.md`, "The 34 are a real cognition fault"). No model call was made for this fix ($0).
+
+### 15.1 Audit: what the code did
+
+- `triggers.Pending` had one waiting place per seat. While one person's `spoken_to` waited, a line of another speaker
+  was dropped for good and counted only in `superseded_triggers`, with greetings and body signals.
+- P-1 (PR-B red team, `mvp0/pr-playable-dialogue-memory.md`) meant to stop one speaker overwriting another. The comment
+  on `unless_preempted` ("Another speaker's line waits its turn") described what was wanted, not what happened.
+- Both seats use the class: the hosted seat (`seat.py`) and the lockstep seat (`lockstep.py`). `mineworld run`'s in-process
+  seats do not; they get a reply consult per line (`ARC-392`).
+- Under `ENGINEERING_RULES.md` §23.4 E-4, someone speaking to me is a perceived change and so an occasion to think. Dropping
+  it was an undeclared attention filter. E-7 is why the bound below is a configuration key.
+
+### 15.2 Behaviour
+
+| Point | Rule |
+| --- | --- |
+| What waits | Each speaker's newest line to me, or one trigger of another kind; never both |
+| Order | The order in which the waiting speakers were first heard |
+| Same speaker | The newer line replaces the older one and **keeps its turn**. If it went to the back, two people who talk on could push each other back for ever |
+| Other kinds | Unchanged: they never displace a person's words and do not wait behind them; `upcoming` and `feeling` are not displaced by a daily kind (#825 C3) |
+| Bound | `[controller] speakers_waiting`, default 4, 1 to 16. 1 is the old behaviour (its loss is now counted) |
+| Hosted, consult running | A newer line of the speaker being consulted about still abandons that consult (#565, gate 2; #703), wherever it stands in the queue. Whoever was heard before it is served first |
+| Line in flight (CC-d §4.4) | Lockstep consults the first waiting line once it has ended. A line behind it waits too, even if it ended sooner: the order heard is kept |
+| Asked, not obliged | No prompt text changed. The person may answer, say nothing or do something else |
+
+**Why 4.** Conversations rarely hold more than four people (Dunbar, Duncan & Nettle 1995), so at most three speak to me in
+one; the fourth place is for a passer-by. In the recorded sessions the queue reached 4 once and never more.
+
+### 15.3 What is not asked about, and how it is counted
+
+A line that **waited** (behind another person's, or while a hosted consult ran) is checked when its turn comes, before any
+call (`hold.turn_lost`). A line asked about as soon as it is heard is not checked, as before.
+
+| Counter | Reason |
+| --- | --- |
+| `unasked_full` | `speakers_waiting` other people's lines waited already. The newcomer is the one lost |
+| `unasked_ended` | The conversation ended, or the world parted us (`hold.stale`, #821, G4). A speaker who only stepped out of reach is still asked about, because I may decide to walk over (G4) |
+| `unasked_moved_on` | I set out or fell asleep after the line (`hold.MovedOn`, #825) |
+| `unasked_superseded` | The speaker has spoken since, to me or to somebody else, and that line does not wait here. The pre-submit check would drop the answer, so the call would be wasted |
+| `stale_triggers` | Unchanged. Hosted only: the line's own deadline (`consult_deadline_s`) passed while it waited |
+
+`superseded_triggers` no longer includes another speaker's line. The counters are per invocation, like the existing ones
+(D-b6). In lockstep, a line dropped this way costs nothing, so the next one is looked at in the same step.
+
+### 15.4 Restart and catch-up
+
+- **Lockstep.** The seat's state file gains two optional members: `behind`, the lines after the first, and
+  `pending_waited`. Both are left out when empty, so the file of a seat nobody else spoke to is byte for byte the old one,
+  and an old file still loads. An older build refuses a file that has them (`SeatStateUnavailable`), as with CC-d's
+  `holding`. The world's journal, the lockstep frames and the save format are unchanged.
+- **Hosted.** Unchanged: what waits lives in the process, and a line the store already held is not asked about after a
+  restart. After a reconnect in the same process, up to `speakers_waiting` missed lines are now asked about instead of
+  one; those whose talk has ended cost nothing.
+
+### 15.5 What it costs (offline replay)
+
+`_scratch/second-speaker/replay.py` replays the recorded lines, acts and other triggers of the eight Haiku sessions through
+the real `Pending`. With the old rule it gives 9 915 consults, exactly the number recorded, and 80 lost lines, the red
+team's count. It is static: what an extra reply would have caused is not simulated.
+
+| | Recorded (lines instant) | With CC-d line lengths (approximate) |
+| --- | --- | --- |
+| Lines lost to another speaker, before | 80 | 91 |
+| … of these: asked about / replaced by the speaker's newer line, which is asked about / not asked about | 68 / 6 / 6 | 64 / 17 / 10 |
+| Talks whose listener was never asked about them, before → after | 51 → 3 | 56 → 3 |
+| Lines asked about before but not now: replaced by a newer line that is / the talk ended with a farewell within a minute | 26 / 16 | 19 / 12 |
+| Consults, before → after | 9 915 → 9 937 (+22, +0.2 %) | 8 905 → 8 935 (+30, +0.3 %) |
+| Consults made after waiting | 111 | 102 |
+| Lost to the bound at 4 (at 3) | 0 (1) | 0 (not run) |
+| Wait, median and longest | 22 s, 126 s | 36 s, 182 s |
+
+**Daily budget.** The net cost is about 45 to 60 more calls over 489 seat-days, some 0.1 a day against a cap of 80. The
+ceiling, counting all 111 waited consults as new at two calls each, is 221 calls (1.5 %): at most 10 in one seat-day, and
+2 more seat-days reaching 80 (49 → 51). No budget setting needs to change.
+
+**Limits.** No hosted recording exists, so the hosted cost is not measured. A hosted line still has
+`consult_deadline_s` (20 s by default) from the moment it is heard, so with a slow model the third or fourth person may
+still go unasked, counted in `stale_triggers`. In lockstep the next line is asked about at the seat's next step; a run
+whose stride is longer than the conversation gap (300 s) would find the talk already ended.
+
+### 15.6 Validation
+
+- `tests/test_second_speaker.py` (new): both seats, order, turn, bound, speaker gone, spoken since, restart.
+- **A pinned expectation was replaced.** `test_a_waiting_persons_words_are_never_displaced_by_another_kind_of_trigger`
+  expected "Bob's dropped line"; it now expects Bob's line to be taken next. Its other assertions stand.
+- **Mutants** (`_scratch/second-speaker/mutants.py`), 11 of 11 caught: the old drop; newest first; a newer line sent to the
+  back; no check when the turn comes; `pending_waited` not saved; `behind` not saved; only the first waiting line can
+  abandon a consult; no bound; `take` forgetting that lines are left; a line heard during a consult not marked as
+  waiting; a dropped line ending the step. The last one survived the first version of the test, which was tightened.
+- **Suites** (macOS arm64, code head `5caa33e22`, a debug binary built from `e2a54383c`; logs `_evidence/second-speaker/`):
+  the affected LM controller suites, 438 passed, 1 skipped, 6 failed, 2 errors. That run was stopped at
+  `test_inspect_cli`; the rest (`test_inspect_*`, `test_cassette_roundtrip`, `test_record_replay`) then passed separately,
+  81 passed, except the one real-binary `test_inspect_*` test, which was not run.
+- **The 6 failures are main's.** The same six fail on unmodified `e2a54383c` with the same binary, on the same loaded
+  machine: `test_controller_resilience` (a), `test_controller_server` (a takeover, c), `test_controller_unconfirmed_leave`
+  `[unconfirmed]`, `test_supervised_process` (stdin), and `test_lockstep_daily_life` (the frozen SHA-256 of `daylife.py`).
+- **The 2 errors were a timing race.** Both came from the shared setup of `test_milestone_d_100_days`: Alice was asked
+  about the visitor's line, and the scripted model chose nothing. The file passes on main and on a rerun of this branch.

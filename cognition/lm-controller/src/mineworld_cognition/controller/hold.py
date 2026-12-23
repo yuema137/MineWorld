@@ -33,7 +33,7 @@ from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EventId
 
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.situation import speaking_until
-from mineworld_cognition.controller.triggers import parted
+from mineworld_cognition.controller.triggers import Unasked, Waiting, parted
 from mineworld_cognition.controller.validate import End, Proposal, Say
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.records import event_key
@@ -126,6 +126,26 @@ def stale(
     if moved.since(since):
         return "moved-on"
     return None
+
+
+def turn_lost(
+    waiting: Waiting,
+    store: SeatView,
+    observation: Observation | None,
+    moved: MovedOn,
+    superseded: bool,
+) -> Unasked | None:
+    """Why a line that waited its turn (`Pending`) is not worth a consult now that its turn has come, or `None`.
+
+    Only a line that `waited` is judged; one asked about as soon as it was heard is not. It is stale as a held line is
+    (`stale`), or `superseded`: its speaker has spoken since, by the check that would drop the answer before it was
+    sent. Someone merely out of reach is still asked about: I may decide to walk over (G4)."""
+    if not waiting.waited:
+        return None
+    trigger = waiting.trigger
+    return stale(trigger.event, trigger.speaker, store, observation, moved) or (
+        "superseded" if superseded else None
+    )
 
 
 def ended_since(store: SeatView, partner: EntityId, line: EventId) -> bool:
