@@ -4,12 +4,11 @@
 
 **Revision r3, 2026-12-22** (from [`pr-talk-regard.md`](pr-talk-regard.md) §§1.4, 3.6; red team `_reviews/870-20261222.md` C4). It repairs an inconsistency: D-MC1-1 r2 held
 at every silence, against T-1's "Bob answering → none".
-- **Part A, ruled by the operator on 2026-12-22 (relayed by the coordinator):** a line is unanswered only if its addressee said nothing in the whole conversation. 
+- **Part A, ruled by the operator on 2026-12-22 (relayed by the coordinator):** a line is unanswered only if its addressee said nothing in the whole conversation.
 - **Part B, ruled by the operator on 2026-12-22 (Q-MC1-4, relayed by the coordinator):** `departed` gains `walked_out`, and only a walk-out has consequences. Its passages are marked "r3-B".
 - **C1 may not start until the red team has passed r3 and this revision is merged.**
 
 Everything else of r2 stays frozen. The passages changed are marked "r3".
-
 
 **Approved by / evidence:** the operator, 2026-12-14, relayed by the coordinator: "全部照建议，审过即定稿". Q-MC1-1 …
 Q-MC1-3 answered as recommended (§9). The red team passed r1 (head `9f90db4c8`) PASS-WITH-NITS
