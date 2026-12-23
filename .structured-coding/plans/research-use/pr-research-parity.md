@@ -805,8 +805,21 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   chooses walk or jog from the world's pace (drawn speed / time scale); the leg and arm turn limits and the feet's
   planting ramp, which are a real walk's rates, grow with the playback rate. One consequence, accepted by the coordinator: the player's own
   body with the jog key held at 12x shows a walk too, because `KEY_CEILING` (19 m/s) is 1.6 m a world second.
-- **`scripts/baselines.txt` is not re-recorded in the first push** (coordinator, 2026-12-22): the long record of
-  `efd1b15a7` is still running. Until it is committed, the nightly's baseline check is red.
+  Checks (`drawn_speed_check.gd`, 2026-12-23): speed, gait rate, walk clip and foot contact PASS at 1x and 12x; worst sink
+  about 0.5 mm. The speed is now distance over time for the whole walk, same 5 % bound: the median of single frames
+  missed it in 1 of 3 runs at a machine load above 100; the new form passed 6 of 6. Planted faults caught: the gait
+  chosen from the wall speed (jog clip, feet 239 mm up), limits not scaled (feet 62 mm into the floor), figures 10 %
+  slow. `feet_course.gd --self-test` FAILS `straddle-step` with the same numbers on main `2139c18db`: not this PR's.
+- **`scripts/baselines.txt` is not re-recorded yet** (coordinator, 2026-12-22): the long record of `efd1b15a7` was stopped
+  before it saved anything, because the machine was out of memory. It is recorded later, one world at a time. Until then
+  the nightly's baseline check is red.
+- **CI on `d04240769` (run 51268669306), compared by test name with #862's run 51242024823.** Failures that were this PR's,
+  all corrected locally except the guide: tests that held the 12x default (`server_command`, `host_clock`, `perceived`),
+  `movement` as a pack without configuration (`configure`), its component list (`conversation_and_presence`), a label in
+  the capture tool (`client_text`), and the guide's two tests (re-recorded with the goldens at the end). `lockstep_run`
+  `a_broken_child…` and `test_lockstep_run` `test_record_then_replay…` wait for #859. No result: the Windows core shards
+  and removability lm 1/6 (time limits). Failing on main too, 3 runs each side, and never run on a pull request: the onboarding A6 restart
+  check (0 of 3 on both) and `test_controller_resilience` `test_a…` (main 0 of 3, here 1 of 3).
 - **Local evidence on that merge (2026-12-22).** Logs: `_scratch/rp-a/` beside the worktree.
   - PASS on the merged code (`580b6a0db` to `22fcea906`; the later commits change only the lines named here and Markdown):
     - golden binaries: `decisions`, `lakeside_bodies`, `posture_life`, `sleep_until` (re-run after its capture was corrected);
