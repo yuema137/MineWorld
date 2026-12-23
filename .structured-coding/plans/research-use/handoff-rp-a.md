@@ -124,3 +124,21 @@ Next (in order):
 
 Exact next command:
 `cd /Users/yuema137/mineworld-worktrees/impl-rp-a && /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh target/debug/mineworld run worlds/social-cafe --headless --seed 7 --days 30`
+
+## Checkpoint 2026-12-22 (second session) — merged main again; everything that needs no golden is run
+
+- Second merge of `origin/main` today: `8eeb325a1` (#865, #866; no conflict). Not pushed.
+- PASS on `8eeb325a1`: worldgen `test_town_real.py` + `test_tile.py` 22/22, **Larkfield with bodies and
+  `occupancy: ibc`: stranded 0 at 30 and at 100 residents** (landing turn-aways 0, residents turned away 0; not home at
+  the day's end 8 and 30, reported only); `mineworld-movement` and `mineworld-bodies` whole crates.
+- 3D shell probes (`client_3d_undrawn -- --ignored`): the two committed saves are refused (`movement` v4 -> v5, expected);
+  3/3 PASS with saves re-recorded on this head by the SOURCE.md steps. Those saves are **not committed**: #862 makes
+  `conversation` v8, which refuses them again. Re-record once, after #862.
+- Helper scripts in `/Users/yuema137/mineworld-worktrees/_scratch/rp-a/`: `goldens.sh` (all summaries), `flats.sh <new dir>`
+  (the 3D saves), `c1.sh`, `c1b.sh`, `worldgen.sh`, `poll.sh` (waits for #862 and #859).
+- Next, once #862 and #859 are merged: merge main (known #862 conflicts: lm-controller `consult_inputs`, `lockstep`,
+  `seat`, `situation`; `hosted.rs`, `main.rs`, `inspect.rs`, `social_composition.rs`; ARC-67; `cli.md`; the goldens. RP-a
+  removes every stride/pacer line and keeps CC-d's `holding`); `goldens.sh`; `flats.sh`; `scripts/baselines.txt` from
+  `uv run --locked python scripts/ci_parity.py record --binary target/debug/mineworld --profile long --out <record>` then
+  `baseline write`; C1 and golden binaries; push once.
+- The two untracked `.gd.uid` files are Godot's, for scripts other PRs added (#831, ARC-363); not RP-a's, left alone.
