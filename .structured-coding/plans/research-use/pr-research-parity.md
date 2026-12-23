@@ -781,6 +781,16 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   Market Town's 2 days gain 16 `relationship-changed`.
 - **`scripts/baselines.txt` is not re-recorded in the first push** (coordinator, 2026-12-22): the long record of
   `efd1b15a7` is still running. Until it is committed, the nightly's baseline check is red.
+- **Local evidence on that merge (2026-12-22).** Logs: `_scratch/rp-a/` beside the worktree.
+  - PASS on the merged code (`580b6a0db` to `22fcea906`; the later commits change only the lines named here and Markdown):
+    - golden binaries: `decisions`, `lakeside_bodies`, `posture_life`, `sleep_until` (re-run after its capture was corrected);
+    - `mineworld-movement` and `mineworld-bodies`, whole crates; `worldpack` `social_cafe` 16/16;
+    - 3D shell probes on the committed saves (`client_3d_undrawn -- --ignored`) 3/3;
+    - CLI: bin units, `reply_consults`, `run_restart`, `hosted_replies`, `cadence_invariance`, `walk_parity`, `layout_coverage`, `run`, `walking_pace`, `routines`, `give_way_restart`, `social_composition`, `inspect`, `occupancy`, `walking`, `hosted_town`, `milestone_c`, `item_names`, `ac7_many_players`, `food_energy`, `lateness`, `punctuality`, `motivated_town`, `reference`; clippy for `mineworld-cli` with `-D warnings`.
+  - PASS before the merge with #862 (`8eeb325a1`), not repeated since: Larkfield with bodies, 0 residents stranded at 30 and at 100; `test_lockstep_closings` 4/4.
+  - FAIL: `interaction_runs` (invitation lifetime) and `lockstep_run` `a_broken_child…` (#859 changes both), and `lockstep_run` `two_submits…` (CC-d refuses the second line `Busy`, 70 of 70; #859 lane).
+  - INCONCLUSIVE: the `lm-controller` suite was stopped at 48 %, with five failures in `test_controller_resilience`, `test_controller_server` and `test_controller_unconfirmed_leave` at a machine load of about 90. Those files are queued to run again alone.
+  - NOT RUN locally on this code: the other crates, the rest of the Python tests, the 2D client tests and the other 3D tests. CI on the pushed head covers what its impact selection picks.
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).
