@@ -3,10 +3,11 @@
 ## DRAFT r2 — not frozen
 
 **Status:** r2 folds in the red-team review (PASS-WITH-NITS, C1–C4 and N1–N5: `/Users/yuema137/mineworld-worktrees/_reviews/870-20261222.md`)
-and the operator's rulings of 2026-12-22, relayed by the coordinator. Open questions remain in §9. Nothing here authorizes implementation.
+and the operator's rulings of 2026-12-22, relayed by the coordinator (§9). Nothing here authorizes implementation.
 **Ruled:** the clock is real speaking time, slow and realistic, with no level change in three days accepted; research worlds only, with half-rate
-and off arms; "unanswered" means the addressee said nothing in the whole conversation. **Not ruled: any rate.** The operator was not shown r1's
-numbers, and r1's regard rate was wrong (§3.2).
+and off arms; "unanswered" means the addressee said nothing in the whole conversation. Then, with r2's numbers shown: the
+reference rate and its arms (Q-TR-2), no cap but limited claims (Q-TR-7), and what counts as a walk-out (Q-TR-8). Q-TR-5 and Q-TR-6 have not been asked and are outside this PR.
+The red team's re-review of r2 is outstanding, so this is not frozen.
 **Requested by:** the coordinator, 2026-12-22, after the v2.2 biographies: in eight Haiku sessions nobody's relationship
 ever changed level, although people talked hundreds of times.
 **Audit base:** `origin/main @ e2a54383c` (CC-d, #862, merged); the sessions predate it. Worktree
@@ -193,7 +194,7 @@ hours talked.** That is a property of the rule, not a discovery about people.
 
 **The limit of the evidence: 22 minutes** of reciprocated speech for a pair (Study 2's eight chats), worth +114 regard at 330. Nothing read supports the curve beyond it. Hence
 a binding rule rather than a hidden cap: a study reports each pair's reciprocated minutes, and **may not interpret regard, or a level that depends on it, for a pair beyond 22 minutes** except as the
-rule's own extrapolation (Q-TR-7).
+rule's own extrapolation. Its report says in plain words that long-run results rest on an assumption (Q-TR-7, ruled).
 
 The two rates differ because the evidence does: liking moves within minutes, friendship takes weeks. Levels need both, so **familiarity is the
 gate and regard is the direction**.
@@ -246,7 +247,7 @@ Made as a dated revision of `pr-mc1-conversation-world.md` (r3) in this PR, with
 
 - `unanswered` is stated only when the addressee **spoke no line in that conversation** (ruled 2026-12-22).
 - a departure is a **walk-out** only when the leaver goes while a line to them is still being spoken, or never said a word to someone who had spoken to them. Otherwise
-  leaving a finished exchange has no consequence. **Not ruled:** the operator was not shown this half (Q-TR-8). In the sessions 10 of the 26 departures would be walk-outs.
+  leaving a finished exchange has no consequence. Ruled 2026-12-22 (Q-TR-8). In the sessions 10 of the 26 departures would be walk-outs.
 - both facts are read by `relationships` (−10, −15), by **`motivation`** (+100, +60 social balance) and by **MC-2's `drive`**, so all three change together.
 
 ### 3.7 Who reads these values, and what the opt-in does to each
@@ -281,13 +282,16 @@ Made as a dated revision of `pr-mc1-conversation-world.md` (r3) in this PR, with
 
 | Arm | `talk_regard_per_hour` | Event entries | Asks |
 | --- | --- | --- | --- |
-| Reference | 330 | defaults | |
+| Reference (ruled) | 330 | defaults | |
 | Half (ruled) | 165 | defaults | does the conclusion survive a slower rate? |
-| Double | 660 | defaults | … and the other reading of the scale? |
-| High | 1 400 | defaults | … and the spoken study's estimate? |
+| Double (ruled) | 660 | defaults | … and the other reading of the scale? |
+| High (ruled) | 1 400 | defaults | … and the spoken study's estimate? |
 | **Off (ruled)** | **0** | defaults | is the finding only this rule? |
 | Events halved | 330 | halved (−5, −8, −15; +25, +10) | is it only the authored losses and gains? |
 | **Zero effect** | **0** | all 0 | regard stays 0; any "regard" finding here is an artefact |
+
+**Every study runs the five rate arms (0, 165, 330, 660, 1 400), and a conclusion counts only if it holds across them** (Q-TR-2, ruled). At 0, "holds" means that it does not come from this rule alone.
+The two event-entry arms are this design's addition, from the red team's C3.
 
 **Conditions on any world that opts in** (also in MODULE_SPEC):
 
@@ -296,7 +300,7 @@ Made as a dated revision of `pr-mc1-conversation-world.md` (r3) in this PR, with
 3. No `drive` seat until its bands are set for this clock (§3.7).
 4. **The run reports why each non-answer happened** (budget spent, failed validation, asked about another line, chosen), as §1.4 does. A run in which non-answers are mostly the host's may not interpret a
    fall in regard or a rise in the social balance; the pre-registration names the share it accepts.
-5. Regard is not interpreted beyond 22 reciprocated minutes a pair, and time to reach a level is never a finding (§3.2).
+5. Regard is not interpreted beyond 22 reciprocated minutes a pair, and time to reach a level is never a finding (§3.2). A report with long-run results says that they are an assumption of the rule.
 
 - For people driven by an LM, the arms can be computed from **one** session's facts, but only while all of these hold: no arm crosses a level (a crossing is told to the person), no seat runs a Controller that reads
   the values (`motivated`, `drive`, the rule fallback where it does), and Q-TR-6 is not built. Otherwise each arm is its own run.
@@ -365,20 +369,21 @@ build: no source says liking stops there, and choosing the ceiling would choose 
 | **Q-TR-1** | Count by real speaking time: familiarity slowly; regard only from two-sided talk, with diminishing gains; falls from being ignored, refused, or fading. No level change in three days is accepted |
 | **Q-TR-3** | A line is unanswered only if the addressee said nothing in the whole conversation |
 | **Q-TR-4** | Research worlds only, with half-rate and off arms |
+| **Q-TR-2** | Reference 330 regard an hour of two-sided speech; every study also runs 0, 165, 660 and 1 400; a conclusion counts only if it holds across the arms |
+| **Q-TR-7** | No cap on what talk can build. Limit the claims, and say in reports that long-run results are an assumption |
+| **Q-TR-8** | Leaving in silence after both have talked is not a slight. It counts only if someone leaves while being spoken to, or leaves without ever answering |
 
-**Open:**
+**Open, not asked yet, and outside this PR:**
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| **Q-TR-2** | How fast should two-sided talk raise regard? The best source gives about 330 points an hour of speech, and the other readings run from there to 1 400 or more. Regard's scale ends at 1 000 | **Use 330, and run every study also at 165, 660, 1 400 and 0.** A conclusion counts only if it holds across them. Familiarity stays at 6 an hour, so that a casual friendship takes about 50 hours |
-| **Q-TR-7** | The evidence stops at about 22 minutes of talk per pair. Beyond that, limit what talk can build, or limit what a study may claim? | **Limit the claim.** A cap would decide in advance who can become friends, and no source gives one. The price: a study over weeks may use levels only as the rule's assumption |
-| **Q-TR-8** | Is walking off after both have talked, without saying goodbye, a slight? MC-1 now says yes, always | **No.** Count it only when someone leaves while being spoken to, or leaves without having said a word to the person who spoke to them. This is the same idea as Q-TR-3. The price: someone who chats and then drifts off in silence costs nothing |
 | **Q-TR-5** | Count time spent together without talking, and the length of a shared activity? | **Not in this PR.** Hall's hours include it, so it is the natural next step, but it needs its own measure of who is *with* whom rather than merely in the same room |
 | **Q-TR-6** | Tell an LM-driven Person how they regard someone, between level changes? | **Yes, as its own small item after #847's reader is built**, which it reuses. It is needed before any study claims that regard shapes what LM people do. It changes every prompt, so sessions before and after it are not comparable |
 
 ## 10. Ledger
 
 - 2026-12-22: r1 written from the audit of §1. No implementation, no model run, $0.
+- 2026-12-22: Q-TR-2, Q-TR-7 and Q-TR-8 ruled with r2's numbers shown, relayed by the coordinator. Not frozen: the red team's re-review of r2 is outstanding.
 - 2026-12-22: r2. Rulings recorded, without a rate. MC-1 revised (r3) in the same PR. No implementation, no model run, $0.
 
 | Red-team item | Disposition in r2 |

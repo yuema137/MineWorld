@@ -1,12 +1,12 @@
 # PR MC-1: silence and walking away become world facts with consequences (conversation, relationships, motivation)
 
-## DESIGN FROZEN r2, with a proposed revision r3 (2026-12-22)
+## DESIGN FROZEN r2, with revision r3 (2026-12-22) ruled and in red-team review
 
 **Revision r3, 2026-12-22** (from [`pr-talk-regard.md`](pr-talk-regard.md) §§1.4, 3.6; red team `_reviews/870-20261222.md` C4). It repairs an inconsistency: D-MC1-1 r2 held
 at every silence, against T-1's "Bob answering → none".
-- **Part A, ruled by the operator on 2026-12-22 (relayed by the coordinator):** a line is unanswered only if its addressee said nothing in the whole conversation. It is in force.
-- **Part B, proposed, not ruled (Q-MC1-4):** `departed` gains `walked_out`, and only a walk-out has consequences. **C1 may not start until Q-MC1-4 is answered.** If the answer is no, the passages marked
-  "r3-B" fall away and r2's text stands.
+- **Part A, ruled by the operator on 2026-12-22 (relayed by the coordinator):** a line is unanswered only if its addressee said nothing in the whole conversation. 
+- **Part B, ruled by the operator on 2026-12-22 (Q-MC1-4, relayed by the coordinator):** `departed` gains `walked_out`, and only a walk-out has consequences. Its passages are marked "r3-B".
+- **C1 may not start until the red team has passed r3 and this revision is merged.**
 
 Everything else of r2 stays frozen. The passages changed are marked "r3".
 
@@ -269,7 +269,7 @@ one run on the final head.
 | --- | --- | --- |
 | Q-MC1-1 | Let `conversation` read whether the addressee is asleep through a new types-only crate `mineworld-sleep-facts` holding the `Asleep` component type (owner still `sleep`), rather than dropping the asleep half of the ruled condition? | **Yes.** It keeps Q-MC-1's ruling, adds no cycle, and follows the `mineworld-needs-facts` precedent; it is also MT-1 review N2's preferred exit |
 | Q-MC1-2 | Count a Person who falls asleep before the silence gap passes as not having ignored the line? | **Yes.** Falling asleep (often overcome) is not turning away |
-| Q-MC1-4 (r3-B, **open**, 2026-12-22; Q-TR-8 of `pr-talk-regard.md`) | Is leaving after both have talked, without a goodbye, a walk-out? | **No.** Only leaving while being spoken to, or without having said a word to the one who spoke |
+| Q-MC1-4 (r3-B; **ruled 2026-12-22, as recommended**; Q-TR-8 of `pr-talk-regard.md`) | Is leaving after both have talked, without a goodbye, a walk-out? | **No.** Only leaving while being spoken to, or without having said a word to the one who spoke |
 | Q-MC1-3 | A farewell in flight at the moment of leaving ends the conversation as `farewell`, not `departed`? | **Yes.** Leave was taken (Knapp et al. 1973) |
 
 ## 10. Ledger (live)
