@@ -94,6 +94,7 @@ Run a World Pack headless — no renderer, no network — every seat driven by i
 | `--save DIR` | no | — | Keep the world in DIR/world.sqlite; an existing save is resumed and run on to the same age, so re-running a killed command finishes the same world. |
 | `--pace SECONDS` | no | — | World seconds between a seat's lattice consults (default 900); a seat addressed by a line is also consulted when the line ends, at least one world second after it (ARC-392, ARC-393). A multiple of `--step`, and at most what each seat's model allows (rule: 1000). A run takes at most one seat fewer than the pace. |
 | `--step SECONDS` | no | — | World seconds between the steps of a seat hosted in lockstep (`--cognition`, default 30). A divisor of the pace; with such seats a run takes at most one seat fewer than the step (`ARC-341`). Walks take world time on their own (`ARC-391`): nothing paces them. |
+| `--lattice on|off` | no | — | Whether a seat consulted on what its Person perceives is also consulted every `--pace` (ARC-398); its model's own choice when not given. Refused when no seat is: the others need their lattice. |
 | `--cognition` | no | `false` | Host the seats assigned an out-of-process model through the cognition process given after `--`, in lockstep: world time waits for each consult (ARC-383). Requires --save. |
 | `<command>` … | no | — | The cognition process's command and arguments, exactly as given after `--`. |
 | `--decisions FILE` | no | — | A decision list to use instead of the pack's decisions.yaml. |

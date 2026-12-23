@@ -263,8 +263,21 @@ impl JsonSchema for Entry {
             "anyOf": [
                 { "type": "string", "enum": complete },
                 { "type": "object", "properties": {
-                    "buy": { "type": "object", "properties": { "nourishes": { "type": "boolean" } } },
-                    "invite": { "type": "object", "properties": { "kind": { "type": "string" } } },
+                    "buy": {
+                        "description": "Buy a kind sold here that nourishes me: `{ nourishes: true }`.",
+                        "type": "object",
+                        "properties": { "nourishes": {
+                            "description": "Always `true`: only what nourishes me.", "type": "boolean"
+                        } }
+                    },
+                    "invite": {
+                        "description": "Ask somebody here to do something with me.",
+                        "type": "object",
+                        "properties": { "kind": {
+                            "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
+                            "type": "string"
+                        } }
+                    },
                     "walk-to": walk
                 } }
             ]
