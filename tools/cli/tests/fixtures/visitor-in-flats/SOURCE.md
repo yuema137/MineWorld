@@ -30,3 +30,21 @@ entries, in both saves, are at `apartments`: `became-acquainted at apartments` a
 
 **Hand edits: none.** A later binary may refuse these saves as configuration drift. If it does, they are
 re-recorded by the steps above, and this file's hashes are updated in a reviewed change that says why.
+
+## Re-recorded 2026-12-22 (PR FR-1, red-team B4 of `_reviews/861-20261214.md`)
+
+The saves above no longer resumed on the FR-1 branch merged with `main` @ `bf0ec80c5`: Market Town's was refused as
+configuration drift on `needs` (PS-1 #848 changed its configuration fact) and Social Café's because `movement` is
+v4 (LT-a #851); FR-1's own declaration changes (`ARC-396`, internal kinds) would refuse both as well. They were
+re-recorded by the steps above, unchanged, with the `mineworld` debug binary built from `impl/fr1-worded-facts` at
+`4ee7d3f7c` (macOS arm64), 80 s of wall time each, both stopped by SIGINT with exit 0 and a single file left.
+Where the visitor stands: `mineworld perceived <world> --save <dir> --person visitor --json` ends, in both saves,
+with the visitor's `arrived` at place 1 (`apartments`, The Flats) at day 1 07:10:12; in Social Café the biography's
+last entries are `became-acquainted at apartments` at 07:15:00. `client_3d_undrawn`'s T-1 tests pass on both
+(`cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored --test-threads=1 t1_`: 2 passed). Hand edits:
+none.
+
+| File | sha256 | Bytes |
+| --- | --- | --- |
+| `market-town/world.sqlite` | `ee1adf14fa7f19ec82e970c6dc654280b419a15949c4aaeee3ad7085df157c17` | 1 511 424 |
+| `social-cafe/world.sqlite` | `e0140d9d98d4ca16e2019797c0b0ae019634ea922966ff0fdda6106ae56e87df` | 741 376 |
