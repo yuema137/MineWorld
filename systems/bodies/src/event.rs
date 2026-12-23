@@ -336,3 +336,34 @@ pub(crate) fn gave_way(person: PersonId, walker: PersonId, place: PlaceId) -> Em
     .with_participants(vec![person.entity_id(), walker.entity_id()])
     .at_place(place)
 }
+
+/// A place with an occupancy limit is checked once every home is known (`ARC-394`; generation 2, the
+/// `object-placed` precedent): its floor holds `min(reach, limit + residents)`, and no more non-residents
+/// were authored into it than its limit. Stated by this pack in reaction to such a place's
+/// `place-shaped`, so only a world that authors `occupancy` ever records one; reduced into nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OccupancyChecked {
+    place: PlaceId,
+}
+
+impl Event for OccupancyChecked {
+    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("occupancy-checked");
+    const OWNER: SystemId = BodiesSystem::ID;
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+}
+
+impl OccupancyChecked {
+    /// The place checked.
+    pub const fn place(&self) -> PlaceId {
+        self.place
+    }
+}
+
+/// [`OccupancyChecked`] as a fact: system-internal (a check, not news), about the place.
+pub(crate) fn occupancy_checked(place: PlaceId) -> Emission {
+    Emission::new::<OccupancyChecked>(
+        codec::encode(&OccupancyChecked { place }),
+        Visibility::SystemInternal,
+    )
+    .about(vec![place.entity_id()])
+}

@@ -22,6 +22,11 @@ Everything is decided on the server, on whole millimetres. Rapier sweeps, casts 
 one module (`src/rapier.rs`); the checks that keep the world consistent are integers. A place without
 a `body:` section is untouched.
 
+A place may carry an occupancy limit, `body.occupancy: ibc` (derived from its floor with IBC 2021
+Table 1004.5's factor for its role tag, `src/occupancy.rs`) or a number. A non-resident who walks into a
+place holding its limit is refused `place-full` at the door; a resident is always let into their own home
+(`ARC-394`). Without `occupancy` a place has no limit, as before.
+
 A pack can hold a person in place through the `Anchoring` catalog (`src/anchoring.rs`; posture
 does, for seated people): walkers stop short of them, `shove` is refused, and each of the pack's
 fixed points must lie where a person fits (260 mm clear of every solid), or the world does not load.
