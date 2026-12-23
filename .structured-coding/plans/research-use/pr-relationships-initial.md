@@ -1,15 +1,15 @@
 # PR RI: authorable initial acquaintance, so housemates and spouses start out knowing each other
 
-## DRAFT r3, approved by the operator, awaiting the red team
+## DESIGN FROZEN
 
-**Design revision:** r3 (2026-12-22). r2 (head `5e4823ed3`) was marked frozen on 2026-12-22. The red team then found its main
-LM claim false in the code (F1 of `/Users/yuema137/mineworld-worktrees/_reviews/847-20261222.md`), and the fix enters r2's
-non-goals, so the freeze was withdrawn. **The operator approved r3's three additions on 2026-12-22 (Q-RI-6): freeze and implement once the
-red team passes r3.** That pass is outstanding, so this is not frozen yet. Nothing here authorizes implementation.
-**Rulings held** (operator, 2026-12-22, relayed by the coordinator; Q-RI-1 … Q-RI-5 were given before the red team's findings were known, Q-RI-6 after): §8.
+**Design revision:** r3 (2026-12-22). r2 (head `5e4823ed3`) was marked frozen that day, failed the red team narrowly (F1–F3), and was withdrawn.
+**Approved by / evidence:** the operator, 2026-12-22, relayed by the coordinator: Q-RI-1 … Q-RI-5, and then Q-RI-6, yes to all three additions of r3, "freeze
+and implement once the red team passes r3". The red team passed r3 (head `433eb7ead`):
+`/Users/yuema137/mineworld-worktrees/_reviews/847-r3-20261222.md`, **PASS**. Its nits N1–N5 are folded in (§3.3, §9); two of them are bounded items for the implementation.
+**Frozen scope:** §§1–8. §9 (ledger) and the check boxes stay writable.
 **Implementation base:** `origin/main` with FR-1 (#861) merged (§3.4). Audited at `8167836a2`; `systems/relationships` is
 unchanged from there to `e2a54383c`. FR-1's code was read at `5805d4b8d`.
-**Execution contract:** §10. **Lifecycle:** DRAFT, not started.
+**Execution contract:** §10. **Lifecycle:** FROZEN, not started; RI-a waits for #861.
 
 **Requested by:** the operator, 2026-12-13, ruling on #844's review item R2 / gap G-LT-9, relayed by the
 coordinator: "the relationships pack gets an authorable initial-familiarity section, so housemates and spouses start
@@ -138,11 +138,14 @@ is: resolved for the holder with **no place**.
    `words`, an FR-1 `Wording` (`ARC-396`), computed **at each disclosure from the values as they read then**, fading included. When the level falls,
    the words change. An entry formed in the world carries no `words`, so its record keeps today's bytes. The record is already disclosed to its holder alone.
 2. **The LM controller reads that record** (`controller/situation.py` for the observer's own entity only, passed to recall as `RecallQuery.ties`,
-   as `anchors` is). "People I know" lists the worded entries first, whether or not a fact about the person has been met yet, and the words
+   as `anchors` is). "People I know" lists the worded entries ahead of the others, whether or not a fact about the person has been met yet, and the words
    replace "met on day N, " and the level suffix. The rest of the line stays:
    `Daniel Lopez: I already knew Daniel Lopez when day 1 began. I feel close to Daniel Lopez. Last seen day 3, met 5 times, 9 exchanges.`
    The name is resolved when the prompt is built, so seeding order cannot matter. The section's budget (16 lines, 1 600 bytes) is unchanged.
    The reader knows no level, number or relation: it renders whatever `words` the owner gives.
+   - **No perceived fact yet:** the line is the owner's words alone, with no "last seen" part.
+   - **Crowding.** A tie's line is about 120 bytes, so about 13 fill the section. A household is far below that; a study that authors many ties could push out everybody met in the
+     world. So when there are ties, **the people present come first** (`RecallQuery.counterparts`), tied or not, then the other ties, then the rest in today's order. A world without ties keeps today's order.
 3. **The genesis fact is worded by the same function** (`word_fact`), with the values it states, for the biography and a dated memory line.
 
 **One reader for two designs.** `pr-talk-regard.md`'s Q-TR-6 (telling a Person how they regard someone between level changes) needs exactly part 2. If it
@@ -156,7 +159,7 @@ Second sentence, by the present reading:
 | Close | "I feel close to {0}." |
 | Friend | "I think of {0} as a friend." |
 | Friendly | "I feel friendly towards {0}." |
-| Acquaintance, regard > −100 | none |
+| Acquaintance, regard > −100 | none. This includes an authored tie of high regard and low familiarity (say 100 / 900), which reads as Acquaintance; accepted |
 | Acquaintance, regard ≤ −100 (Friendly's regard, mirrored) | "I do not like {0}." |
 
 There is no "we", because the other direction is the other person's to know. There is no "since long ago" either: how long is not authored. They describe and do not instruct
@@ -166,7 +169,7 @@ There is no "we", because the other direction is the other person's to know. The
 in no persona text (Q-RI-5).
 
 The agent client's `AcquaintanceLine.first_met` becomes `int | None`, where `None` means before the world, and the reader
-keeps the entry.
+keeps the entry. The line also carries the owner's `words`, rendered with the names that seat knows, so an outside agent reads the same sentence and not only numbers.
 
 ### 3.4 Dependency on FR-1
 
@@ -232,9 +235,10 @@ every remote branch and every local worktree: #871 holds `ARC-398` and #870 `ARC
 | T-8 | The fact reaches its holder worded by level and reaches neither the counterpart nor a bystander; the holder's disclosed entry has the same words, and nobody else's record does | M-11 the counterpart admitted; M-12 `SystemInternal` |
 | T-9 | Every bundled world: facts and disclosures unchanged; only the composition differs | M-13 an empty section emitting facts |
 | T-10 | Agent client: an entry with `first_met: null` is kept and shown as before the world | M-14 the reader dropping it |
-| **T-12** | **Two spouses, day 3, the other present and after talk: each one's prompt names the other with the tie, under "People I know", and nowhere says "met on day 1" of them.** Run for both seeding orders. A tie not yet met by any fact is listed too | **M-17 the holder earlier in file order reads "someone"; M-18 the tie told only by the genesis fact** |
+| **T-12** | **Two spouses, day 3, the other present and after talk: each one's prompt names the other with the tie, under "People I know", and nowhere says "met on day 1" of them.** Run for both seeding orders. **No prompt says "someone" about the spouse.** A tie with no perceived fact shows the words alone. A tie not yet met by any fact is listed too | **M-17 the holder earlier in file order reads "someone"; M-18 the tie told only by the genesis fact** |
 | T-13 | A Close tie at 900/600 takes one declined invitation (−30): at the next observation the words say "a friend", not "close"; with decay configured they follow the faded reading | M-19 words fixed at genesis |
 | T-14 | One-way and asymmetric entries: Maria's words follow only Maria's values. No sentence contains "we" | M-20 words built from the counterpart's entry |
+| T-16 | 15 authored ties, and a person met in the world who is present: that person has a line | M-22 ties always first |
 | T-15 | A world without `knows:`: every recorded prompt fixture is byte-identical | M-21 `words` sent for ties formed in the world |
 | T-11 | Real binary: `validate` → create → perceived by each seat → talk → persist → kill → restart → the same acquaintances; `mineworld biography` begins with the tie | M-15 the fact not persisted, or not biographical |
 
@@ -269,7 +273,7 @@ LT, not here.
 1. **Goal.** E-3, the world's half: the owner words the tie in the fact and in the disclosed entry.
 2. **Scope.** The pack's `wording.rs` (FR-1's shape); `clients/agent/src/mineworld_agent/{disclosed.py, models.py}` and its generated tool
    reference. **Non-goals:** cognition (C3), clients 2D and 3D.
-3. **Implementation.** [ ] one wording function, used by `word_fact` and by the disclosure; [ ] `words` on entries with no first meeting; [ ] the wordings fingerprint re-recorded, covering the disclosed words; [ ] `first_met: int | None`.
+3. **Implementation.** [ ] `words` on the agent client's `AcquaintanceLine`; [ ] one wording function, used by `word_fact` and by the disclosure; [ ] `words` on entries with no first meeting; [ ] the wordings fingerprint re-recorded, covering the disclosed words; [ ] `first_met: int | None`.
 4. **Validation.** T-8, T-10, T-13, T-14. No Gate: no model behaviour is claimed.
 5. **Acceptance.** The holder's perceived stream holds the sentence; the counterpart's does not hold the fact.
 6. **Failure cases.** An unlearned name renders as the reader's "someone", never as an identifier (G-RI-1).
@@ -283,10 +287,10 @@ LT, not here.
 1. **Goal.** E-3, the reader's half; the one reader `pr-talk-regard.md` also needs.
 2. **Scope.** `cognition/lm-controller/src/mineworld_cognition/{controller/situation.py, controller/consult_inputs.py, memory/scopes/interface.py, memory/scopes/person.py, memory/retrieve.py, compress/stable.py}`.
    **Non-goals:** the L0–L2 sections, ingestion, the renderer registry, budgets, the system message, any level or number in cognition.
-3. **Implementation.** [ ] the observer's own `acquaintances` entries with `words`, never another entity's; [ ] `RecallQuery.ties`; [ ] the L3 line; [ ] the decision log records the ties only when there are any.
-4. **Validation.** T-12, T-15. Gate 1 is not required: no model behaviour is claimed. A study that claims it runs its own.
+3. **Implementation.** [ ] the observer's own `acquaintances` entries with `words`, never another entity's; [ ] `RecallQuery.ties`; [ ] the L3 line and its order (B-1); [ ] the genesis fact's line (B-2); [ ] the decision log records the ties only when there are any.
+4. **Validation.** T-12, T-15, T-16. Gate 1 is not required: no model behaviour is claimed. A study that claims it runs its own.
 5. **Acceptance.** Both spouses' day-3 prompts hold the tie, in both seeding orders; every existing prompt fixture is unchanged.
-6. **Failure cases.** A malformed `words` is skipped and the line renders as today; more ties than the section holds: the record's order, cut by the budget.
+6. **Failure cases.** A malformed `words` is skipped and the line renders as today; more ties than the section holds: people present first, then the record's order, cut by the budget.
 7. **Commands.** `uv run --locked pytest cognition/lm-controller` on the touched modules; ruff; pyright.
 8. **Boundary.** One reader. No relationship vocabulary enters cognition.
 
@@ -306,7 +310,7 @@ LT, not here.
 
 - [ ] Implementation · [ ] Validation · [ ] Review (English authoritative; mirrors stay mirrors)
 
-**Test ownership.** Static: clippy, ruff, pyright. In-process: T-1 … T-8, T-10, T-12 … T-15. Real binary: T-9, T-11. Gate 1: not
+**Test ownership.** Static: clippy, ruff, pyright. In-process: T-1 … T-8, T-10, T-12 … T-16. Real binary: T-9, T-11. Gate 1: not
 required.
 
 ## 8. Operator questions
@@ -327,7 +331,17 @@ required.
 - 2026-12-22: r3, back to draft after the red team's FAIL on r2. Q-RI-1, Q-RI-4 and Q-RI-5 recorded as ruled. `ARC-398` was taken by #871, so this
   record is `ARC-400`. No implementation, $0.
 
-- 2026-12-22: Q-RI-6 ruled yes to all three, relayed by the coordinator. Not frozen: the red team's re-review of r3 is outstanding.
+- 2026-12-22: Q-RI-6 ruled yes to all three, relayed by the coordinator.
+- 2026-12-22: **frozen** on that approval and the red team's PASS on r3, at the coordinator's instruction. $0.
+
+| Red-team nit on r3 | Disposition |
+| --- | --- |
+| N1 many ties crowd out everyone else | §3.3's order; **bounded item B-1**, T-16, M-22 |
+| N2 the genesis fact can still say "someone" | **Bounded item B-2**: #861's repair covers a person in view at the start and not others. T-12 now forbids "someone" about the spouse in any prompt. The implementer meets it by leaving the fact out of the LM's memory text (the record does its job), or by resolving its name when it is rendered; it may not reorder genesis or name a relationship level in cognition |
+| N3 outside agents get no words | §3.3, C2 |
+| N4 a tie with no perceived fact | §3.3, T-12 |
+| N5 high regard, low familiarity | §3.3's table |
+| C1's open item (configuration before sections) | The reviewer read it in `worldpack/src/configure.rs` as already so; C1 still confirms it by a test |
 
 | Red-team item on r2 | Disposition in r3 |
 | --- | --- |
@@ -367,7 +381,7 @@ biography resolves names when it is written (T-11). G-RI-2: every pair of a type
 This specializes `.claude/skills/structured-coding/prompts/implementation-working-rules.md` and `test-ci-gate-rules.md`, which the
 implementation session reads in full.
 
-- **PR:** research-use, RI-a (C1 → C2 → C3 → C4). **Primary design:** this document, once refrozen.
+- **PR:** research-use, RI-a (C1 → C2 → C3 → C4). **Primary design:** this document, r3.
 - **Binding documents:** `CLAUDE.md`; `CORE_CONCEPTS.md`; `MODULE_SPEC.md` §§4.1–4.2; `ENGINEERING_RULES.md` §23; `ENGINEERING_STANDARDS.md`;
   `ARC-28`, `ARC-31`, `ARC-86`, `ARC-370`, `ARC-388`, `ARC-396`.
 - **Base:** `origin/main` at the session's start, with #861 merged. Re-audit `systems/relationships` if MC-1 has landed.
@@ -376,7 +390,7 @@ implementation session reads in full.
 - **Validation budget:** package-scoped commands through `cast-slots/with-slot.sh`; no full-workspace run; the base and head
   parity run once each. Real model runs: none. **Spending:** $0.
 - **Live documentation:** §7's check boxes and §9. **Handoff:** the lane's section of `research-use/handoff.md`.
-- **Endpoint authority:** implementation, local validation and semantic commits once refrozen; pushing the lane's own branch
+- **Endpoint authority:** implementation, local validation and semantic commits under this freeze; pushing the lane's own branch
   and opening the PR under `CLAUDE.md` §3.4 (2026-11-27). Merge is the coordinator's, under §3.4 as amended on 2026-12-13.
 - **Post-merge owner:** the implementation session updates this document; the coordinator tells the LT lane that RI-b may start.
 - **Stop and return if:** a bundled world's fact log moves; the reduction needs a kernel or loader change; the reader needs a level or a threshold in cognition; FR-1 merges
