@@ -3258,7 +3258,7 @@ models:
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, { walk-to: { tags: [cafe, park], people: present, shop: open } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
-          food:     [eat, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          food:     [eat, drink, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
           sleep:    [sleep-until, { walk-to: { home: own } }]
       consult: { lattice: off }
 ```
@@ -3270,7 +3270,9 @@ models:
 - **Engaged act.** An own Process the Observation discloses (a group activity's membership, an open conversation, a
   walk under way, sleep, eating) serves the motive whose `serves` list contains it (a walk: the motive its destination
   serves, recomputed from `V`). It is kept — the model returns nothing — unless the top candidate's band exceeds the
-  engaged motive's band by `keep_margin_bands`.
+  engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
+  has turned to closed is ended (`move` to where they stand) when nothing else is chosen.
+- **What feeds.** `eat`, `drink` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
   has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list

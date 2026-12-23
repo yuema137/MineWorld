@@ -486,8 +486,9 @@ impl Occasions {
 
     /// The channel's answers of a resumed run standing at `start`, recomputed from the save's state: the ones
     /// after it as after any instant, and one that comes due at `start`'s own instant, when the seat is still
-    /// to be consulted there. A change the facts at that instant made is not mistaken for one: the Person
-    /// perceived them, so the latency puts that consult off either way. At the instant the world began (`genesis`)
+    /// to be consulted there. A seat told a fact at that instant is not asked: the latency puts its consult off
+    /// either way, and what it owns may have been written by that fact, so it has no state a second earlier to
+    /// ask about (F-MT2-34). At the instant the world began (`genesis`)
     /// nothing comes due: what was so then changed for nobody, as in a run that was never interrupted.
     ///
     /// # Errors
@@ -506,6 +507,7 @@ impl Occasions {
         for (k, seat) in self.noticing() {
             if now > genesis
                 && (now, k) >= start
+                && seat.told_at != Some(now)
                 && asked(&providers, world, seat.observer, now - 1)? == Some(now)
             {
                 due.push((now, k));

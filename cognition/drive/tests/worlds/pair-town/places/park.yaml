@@ -1,0 +1,13 @@
+tags: [park, public, outdoor]
+note: A park beside the café. Every home opens onto it too.
+
+passages:
+  - to: home-ivy
+    here: { x: 6000, y: 0 }
+    there: { x: 6000, y: 0 }
+  - to: home-ed
+    here: { x: 12000, y: 0 }
+    there: { x: 6000, y: 0 }
+  - to: home-bo
+    here: { x: 18000, y: 0 }
+    there: { x: 6000, y: 0 }
