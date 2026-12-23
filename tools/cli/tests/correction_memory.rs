@@ -2,7 +2,7 @@
 //! (`pr-playable-dialogue-memory.md` §5 C4, §6; operator requirement check 2).
 //!
 //! ```text
-//! mineworld server worlds/market-town --town --decisions … --solo --time-scale 3600 --save DIR
+//! mineworld server worlds/market-town --town --decisions … --solo --time-scale 12 --save DIR
 //!           --stop-on-stdin-eof                      plain clients hold alice and visitor (and, with the
 //!                                                    second seat, dev and erin) from genesis: nobody they
 //!                                                    hold moves, so Alice stays at her counter
@@ -67,9 +67,8 @@ use correction::people::{
 };
 use correction::{
     ADMIN_TOKEN, ALICE_AND_DEV, ALICE_ONLY, ALICE_SPOT, AT_THE_COUNTER, CALL_CAP, CLOSES,
-    COUNTER_MM, FAST, LAST, LEDGER_CALLS_PER_HOUR, Lines, LiveKind, Mode, NOT_STOLEN, OPENS,
-    PLAYED, QUESTION, Run, SERVER_STOP, UNRELATED, consult_on, fast_forward_to, keep_cassette,
-    server_args, warm_up,
+    COUNTER_MM, LAST, LEDGER_CALLS_PER_HOUR, Lines, LiveKind, Mode, NOT_STOLEN, OPENS, PLAYED,
+    QUESTION, Run, SERVER_STOP, UNRELATED, consult_on, keep_cassette, now, server_args, warm_up,
 };
 use serde_json::{Value, json};
 use support::cognition::{
@@ -144,7 +143,7 @@ async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
     write_seats(&root, MARKET_PACK, decisions_file);
     let decisions_path = repository().join(decisions_file);
     let decisions_arg = decisions_path.to_str().expect("UTF-8").to_owned();
-    let hosting = Hosting::start(&decisions_arg, &save, FAST).await;
+    let hosting = Hosting::start(&decisions_arg, &save, PLAYED).await;
     let mut alice = hold(&hosting.server, "alice").await;
     let window = hold(&hosting.server, "visitor").await;
     let pair = if mode.second_seat() {
@@ -162,7 +161,8 @@ async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
     } else {
         None
     };
-    let t0 = fast_forward_to(&hosting.server, OPENS).await;
+    let t0 = now(&hosting.server).await;
+    assert!(t0 >= OPENS, "the world begins at 07:00 (ARC-371): {t0}");
     let meals = feed(&mut alice).await;
     let needs = own_component(&mut alice, "needs").await;
     let (place, spot) = whereabouts(&mut alice).await;
@@ -316,7 +316,7 @@ async fn after_the_restart(
     run: &mut Run,
     before: (String, Option<u64>, Vec<(i64, u64)>),
 ) {
-    let hosting = Hosting::start(&run.decisions, &run.save, &PLAYED.to_string()).await;
+    let hosting = Hosting::start(&run.decisions, &run.save, PLAYED).await;
     // §11.8: in the gate Bob stays held after the restart too, before cognition starts, so phase 2 holds Vera's
     // arrival and last line only.
     let bob = if mode.gate() {
