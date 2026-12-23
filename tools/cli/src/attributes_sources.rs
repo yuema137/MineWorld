@@ -40,14 +40,19 @@ pub fn sampled(pack: &WorldPack) -> Result<Vec<SampledSource>, String> {
     Ok(sampled_sources(profile, &resolution, later))
 }
 
-/// One unverified source, worded: the attribute, its source, how many people it drew, and the mark.
+/// One unverified source, worded: the attribute, its source, how many people it drew, how many are pinned without
+/// saying where their value came from, and the mark.
 fn unverified(source: &SampledSource) -> String {
     let mark = source
         .verify
         .as_ref()
         .map_or_else(String::new, |mark| format!(": {mark}"));
+    let pinned = match source.pinned {
+        0 => String::new(),
+        pinned => format!(", {pinned} pinned, provenance unknown"),
+    };
     format!(
-        "unverified {}: {} ({} people){mark}",
+        "unverified {}: {} ({} people{pinned}){mark}",
         source.attribute, source.source, source.people
     )
 }
@@ -79,8 +84,8 @@ pub fn report_lines(sources: &[SampledSource]) -> Vec<String> {
     lines
 }
 
-/// `--strict-sources`: refuses a world that samples anybody from a source still to be verified, naming
-/// each.
+/// `--strict-sources`: refuses a world that samples anybody from a source still to be verified, or pins anybody
+/// (origin `locked`) for an attribute such a source describes, naming each.
 pub fn strict(pack: &WorldPack) -> Result<(), String> {
     let flagged: Vec<String> = sampled(pack)?
         .iter()

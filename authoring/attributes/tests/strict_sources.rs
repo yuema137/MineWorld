@@ -134,6 +134,45 @@ fn a_marked_distribution_is_unverified_whatever_its_sources_status() {
     assert!(height.is_unverified());
 }
 
+/// Red team on #871, B2: a `locked` value may be the drawn one, so it counts where the distribution is unverified,
+/// and only there; a `ruled` one is a decision.
+#[test]
+fn a_pinned_value_counts_only_where_its_distribution_is_unverified() {
+    let counted = |axis: Origin| -> Vec<(String, usize, usize)> {
+        let mut cast = cast((value(), axis));
+        let ivy = cast.people.get_mut("ivy").expect("ivy");
+        ivy.insert(id("t.hat"), (value(), Origin::Locked));
+        sampled_sources(&profile(None), &cast, [])
+            .iter()
+            .map(|source| {
+                (
+                    source.attribute.as_str().to_owned(),
+                    source.people,
+                    source.pinned,
+                )
+            })
+            .collect()
+    };
+    let height = ("t.height".to_owned(), 2, 0);
+    assert_eq!(
+        counted(Origin::Locked),
+        vec![("t.axis".to_owned(), 0, 1), height.clone()]
+    );
+    assert_eq!(counted(Origin::Ruled), vec![height]);
+
+    let later = Fixed {
+        values: BTreeMap::from([
+            (id("t.axis"), (value(), FixedBy::Locked)),
+            (id("t.height"), (value(), FixedBy::Locked)),
+            (id("t.hat"), (value(), FixedBy::Locked)),
+        ]),
+        ..Fixed::default()
+    };
+    let sampled = sampled_sources(&profile(None), &Resolution::default(), [&later]);
+    assert_eq!(listed(&sampled), vec![("t.axis", 0, true)]);
+    assert_eq!(sampled[0].pinned, 1);
+}
+
 /// Somebody who arrives later will be drawn for whatever is not fixed for them.
 #[test]
 fn a_later_arrival_counts_where_nothing_is_fixed_for_them() {

@@ -104,6 +104,52 @@ fn strict_sources_accepts_authored_values_and_authored_conventions() {
     }
 }
 
+/// The same world with a lock, and every axis of both people pinned by `attributes lock` without a value: each
+/// pin is the value `resolve` drew.
+fn pinned(root: &Path, origin: &str) -> PathBuf {
+    let world = root.join("traits-mbti-only");
+    copy(Path::new(WORLD), &world);
+    let section = world.join("configure/attributes.yaml");
+    let text = std::fs::read_to_string(&section).expect("readable");
+    std::fs::write(&section, format!("{text}lock: cast\n")).expect("written");
+    let path = world.to_str().expect("a printable path");
+    for person in ["ivy", "ed"] {
+        for axis in AXES {
+            let attribute = format!("traits-mbti.{axis}");
+            let lock = mineworld(&[
+                "attributes",
+                "lock",
+                path,
+                "--person",
+                person,
+                "--attribute",
+                &attribute,
+                "--origin",
+                origin,
+                "--at",
+                "2026-12-22",
+                "--packs",
+                ENTITIES,
+            ]);
+            assert!(lock.status.success(), "{}", stderr(&lock));
+        }
+    }
+    world
+}
+
+/// Red team on #871, B2: pinning a drawn value does not verify the source it was drawn from.
+#[test]
+fn strict_sources_refuses_a_cast_pinned_from_an_unverified_source() {
+    let scratch = fresh("strict-sources-pinned");
+    let world = pinned(&scratch, "locked");
+    let strict = check(world.to_str().expect("a printable path"), true);
+    assert_eq!(strict.status.code(), Some(1), "{}", stdout(&strict));
+    for axis in AXES {
+        let named = format!("unverified traits-mbti.{axis}: mbti-manual-1998 (0 people, 2 pinned");
+        assert!(stderr(&strict).contains(&named), "{}", stderr(&strict));
+    }
+}
+
 #[test]
 fn the_run_report_names_each_unverified_source_and_nothing_when_nobody_is_sampled() {
     let lines = reported(WORLD);
