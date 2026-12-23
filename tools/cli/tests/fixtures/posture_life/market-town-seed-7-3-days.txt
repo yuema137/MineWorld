@@ -88,4 +88,4 @@ facts      weather-day 4
 facts      woke 29
 activity   days 1-3  alice move 477 talk 55  bob move 676 talk 57  carol move 540 talk 89  dev move 475 talk 56  erin move 698 talk 51  felix move 438 talk 77  grace move 406 talk 84  hana move 416 talk 59  ivan move 717 talk 55  visitor move 434 talk 59  wanderer move 499 talk 54
 faults     0
-history    11279 facts, fingerprint 5c3a27122d69b50e (FNV-1a 64, for reading; not evidence)
+history    11279 facts, fingerprint 012274f27894cfc1 (FNV-1a 64, for reading; not evidence)

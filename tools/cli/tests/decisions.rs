@@ -167,6 +167,10 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// the floor, silence counts from its end, and an addressed seat's reply consult falls at the line's end. Lines
 /// 13 581 → 12 255, conversations 3 503 → 3 552 started, consults 102 943 → 102 440, walks 13 489 → 13 441; no
 /// `talk` is refused `Busy` (in-process seats reply at `until`). From this build's own `run`.
+/// Re-captured 2026-12-22 by CC-d after merging main bf0ec80c5 (LT-a #851, `ARC-394`: movement v4, `walk-ended`
+/// schema 2, whose version is part of every such fact's stored bytes): only the history fingerprint moves
+/// (0d6f3dba682dadf9 → db70f94ef580656c, 137 680 facts both); every day, facts, consult, request and activity line
+/// is unchanged. From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

@@ -53,4 +53,4 @@ facts      walk-ended 1189
 facts      walk-started 1189
 activity   days 1-3  alba move 298 talk 119  bruno move 325 talk 119  celia move 405 talk 96  dario move 298 talk 147  elin move 353 talk 145  finn move 311 talk 118  greta move 331 talk 109  hugo move 324 talk 121  ines move 326 talk 144  nils move 281 talk 112
 faults     0
-history    10393 facts, fingerprint 86eaa583dc4f6cb3 (FNV-1a 64, for reading; not evidence)
+history    10393 facts, fingerprint ffa0e016518564ca (FNV-1a 64, for reading; not evidence)
