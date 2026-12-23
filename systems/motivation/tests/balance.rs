@@ -17,6 +17,15 @@ use support::{Cafe, HOUR, PAIR, Scratch, Setup, section_refusal, t};
 
 const REFERENCE: &str = include_str!("reference/balance.csv");
 
+/// T-2's tolerance, in world seconds, and why it is not zero although `next_band_change` is exact (red team
+/// on #860, N1). The reference crosses the threshold in **continuous** time (50-digit decimals, a real-valued
+/// instant such as 2 822.7 s), while the pack folds an **integer** level at world-second instants under
+/// truncation toward the target, and this test samples once a world minute (`keep_talking`): the observed
+/// first sample showing the word may trail the real crossing by up to 60 s of sampling plus the integer
+/// fold's sub-point lag. Two minutes bounds both. Exactness to the second is T-7's claim, judged against the
+/// pack's own integer level, not against the continuous reference.
+const CROSSING_TOLERANCE_SECONDS: i64 = 120;
+
 /// The table's company rows: (person, hours, company in millionths).
 fn company_rows() -> Vec<(String, i64, i64)> {
     REFERENCE
@@ -151,7 +160,7 @@ fn in_contact_both_fall_ivy_first_and_rise_again_after_silence() {
     for (person, predicted) in contact_rows() {
         let seen = first[person.as_str()];
         assert!(
-            (seen - predicted).abs() <= 120,
+            (seen - predicted).abs() <= CROSSING_TOLERANCE_SECONDS,
             "{person}: seen {seen} s, predicted {predicted} s"
         );
     }
