@@ -548,3 +548,9 @@ All local, through `cast-slots/with-slot.sh`, one package per command, sccache o
   within two minutes.
 - Not run locally: the full workspace (R-LOAD-1); the bundled worlds' goldens (no world lists `motivation` or
   `traits-mbti`; CI's impact selection runs the reference and installed-set checks).
+- **Correction 2026-12-22 (in #859): T-6's third trait set is a fixture of the tests' own.** T-6 read
+  `attributes-matraix`'s file for its facet, so the motivation tests could not run without that optional pack, and
+  `scripts/check_optional_packs.py scan` failed `fast` on `main`. The rule is right: an optional pack stays removable.
+  The third set is now `trait-facets.gregariousness`, declared in `tests/support/mod.rs` with the same five-step
+  level kind. The claim (three trait sets, one behaviour, no code difference) and its numbers are unchanged, and the
+  pack's allow-list is not extended. The README no longer names the pack.

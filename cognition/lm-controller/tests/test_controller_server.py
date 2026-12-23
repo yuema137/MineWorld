@@ -65,8 +65,12 @@ IN_REACH_MM = 1_800
 """Inside the three-metre talk range the cafe offers (`people/visitor.yaml`)."""
 PATIENCE_S = 30.0
 HOLD_S, PACE_S = 3, 1
+REPLY_S = 2.0
+"""How long a line is given to be answered: the reply consult comes one world second after it, at 1x (`ARC-392`)."""
 FALLBACK_BOUND_S = HOLD_S + PACE_S + 2
 """AP6-8's kill bound: the fallback's request appears within hold + one pace + 2 s."""
+KILL_SCALE = 12
+"""AP6-8's world: social-cafe's own `hosting:` scale."""
 COGNITION_TOML = """\
 server         = "{url}"
 invite_env     = "MINEWORLD_INVITE"
@@ -324,6 +328,36 @@ async def _say(visitor: SeatSession, alice: EntityId, text: str) -> None:
     )
 
 
+async def _speak_until(
+    visitor: SeatSession,
+    listener: EntityId,
+    done: Callable[[], bool],
+    within: float,
+    reply_s: float = REPLY_S,
+) -> None:
+    """Says a line to `listener`, again every `reply_s`, until `done()`, or returns at the bound: the caller's own
+    assertion then reports the miss. At 1x a resident starts something about once in several minutes (`ARC-392`: its
+    initiatives are rates per world hour), but is consulted one second after a line said to it and answers it by a
+    seeded chance (75 in 100). So a test that needs a resident to act gives it lines to answer. The line is
+    short on purpose: one that takes two seconds is never answered at this cadence (issue #873). A line the world
+    refuses, because the listener has just begun to speak, is simply said again."""
+    until = time.monotonic() + within
+    while not done() and time.monotonic() < until:
+        frame = await _until(
+            visitor,
+            f"talk to {listener} available",
+            lambda frame: any(
+                a.action_type == TALK and a.target == listener and a.available
+                for a in frame.observation.affordances
+            ),
+        )
+        line = offers.request(
+            frame.observation, TALK, target=listener, payload={"utterance": "Hello?"}
+        )
+        await visitor.submit(line)
+        await _settle_on(done, min(reply_s, max(0.0, until - time.monotonic())))
+
+
 def _diagnose(store: Path, server: Server) -> str:
     """What the runner decided, and what the server printed, for a failure message."""
     lines = [
@@ -406,7 +440,9 @@ def test_a_takeover_is_hosted_and_a_leave_then_rejoin_is_hosted_with_the_backfil
 ) -> None:
     """A-P6-2: joining Alice while her in-server controller holds her is `took_over: "hosted"`.
     A-P6-4: `leave`, then a fresh join within milliseconds is `took_over: "hosted"`, and the perceived stream
-    backfills every fact after the cursor. A false answer is a DL-a or server defect (a material stop)."""
+    backfills every fact after the cursor: here a visitor's line to Alice, said after the cursor's batch and before
+    the `leave` (at 1x nothing else need happen to her for minutes, `ARC-392`). A false answer is a DL-a or server
+    defect (a material stop)."""
     server = Server(tmp_path / "save")
     try:
 
@@ -424,6 +460,12 @@ def test_a_takeover_is_hosted_and_a_leave_then_rejoin_is_hosted_with_the_backfil
             first = seat.welcome.took_over
             stream = seat.perceived()
             batch = await asyncio.wait_for(stream.__anext__(), PATIENCE_S)
+            visitor = await _visitor(server.url)
+            async with visitor:
+                await _walk_into_reach(visitor)
+                alice = _alice_id((await visitor.changed()).observation)
+                await _talk_available(visitor, alice)
+                await _say(visitor, alice, "Good morning.")
             await seat.leave()
 
             began = time.monotonic()
@@ -701,18 +743,16 @@ def _joined(directory: Path, process: subprocess.Popen[str]) -> None:
         time.sleep(0.1)
 
 
-async def _alice_of(url: str) -> EntityId:
-    visitor = await _visitor(url)
-    async with visitor:
-        return _alice_id((await visitor.changed()).observation)
-
-
 def test_c_a_killed_process_is_replaced_by_the_fallback_within_the_bound_and_the_save_survives_the_store_loss(
     tmp_path: Path,
 ) -> None:
     """AP6-8 (kill): with the process SIGKILLed, Alice's request by her in-server controller appears within
-    hold + one pace + 2 s. AP6-15 (part): deleting the store changes no byte of the save."""
-    server = Server(tmp_path / "save", hold=HOLD_S, pace=PACE_S)
+    hold + one pace + 2 s. AP6-15 (part): deleting the store changes no byte of the save.
+
+    The request is her answer to a visitor who keeps speaking to her (`_speak_until`): a resident left alone may do
+    nothing for minutes (`ARC-392`). The hold, the pace and the bound are wall seconds; the world runs at `KILL_SCALE`
+    so that several lines fit between the hold's end and the bound, each answered three times in four."""
+    server = Server(tmp_path / "save", hold=HOLD_S, pace=PACE_S, scale=KILL_SCALE)
     directory = tmp_path / "cognition"
     directory.mkdir()
     try:
@@ -720,17 +760,25 @@ def test_c_a_killed_process_is_replaced_by_the_fallback_within_the_bound_and_the
         process = _cognition_process(directory)
         try:
             _joined(directory, process)
-            alice = run(_alice_of(server.url), timeout_s=60)
-            process.kill()
-            process.wait()
-            killed = time.monotonic()
-            marked = _latest(server.save)
-            _wait_for_sync(
-                lambda: _requests_by(server.save, alice, marked) > 0,
-                f"a request by Alice's in-server controller within {FALLBACK_BOUND_S} s",
-                FALLBACK_BOUND_S,
-            )
-            elapsed = time.monotonic() - killed
+
+            async def kill_and_speak() -> tuple[float, int]:
+                visitor = await _visitor(server.url)
+                async with visitor:
+                    await _walk_into_reach(visitor)
+                    alice = _alice_id((await visitor.changed()).observation)
+                    process.kill()
+                    process.wait()
+                    killed, marked = time.monotonic(), _latest(server.save)
+
+                    def driven() -> int:
+                        return _requests_by(server.save, alice, marked)
+
+                    await _speak_until(
+                        visitor, alice, lambda: driven() > 0, FALLBACK_BOUND_S, reply_s=0.2
+                    )
+                    return time.monotonic() - killed, driven()
+
+            elapsed, driven = run(kill_and_speak(), timeout_s=90)
         finally:
             if process.poll() is None:
                 process.kill()
@@ -738,6 +786,7 @@ def test_c_a_killed_process_is_replaced_by_the_fallback_within_the_bound_and_the
         print(
             f"AP6-8 kill: Alice's fallback request {elapsed:.2f} s after SIGKILL (bound {FALLBACK_BOUND_S} s)"
         )
+        assert driven > 0, "AP6-8: no request by Alice's in-server controller"
         assert elapsed <= FALLBACK_BOUND_S, "AP6-8: the fallback came after hold + pace + 2 s"
         server.stop()
         before = _tree_digest(server.save / "world.sqlite")
@@ -791,11 +840,3 @@ def test_d_a_rejoin_with_the_persisted_secret_inside_the_hold_is_held(tmp_path: 
         assert took_over == "held", f"AP6-9: a rejoin inside the hold was {took_over!r}"
     finally:
         server.stop()
-
-
-def _wait_for_sync(predicate: Callable[[], bool], what: str, within: float) -> None:
-    deadline = time.monotonic() + within
-    while not predicate():
-        if time.monotonic() > deadline:
-            pytest.fail(f"{what} did not happen")
-        time.sleep(0.1)

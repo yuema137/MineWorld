@@ -1,7 +1,7 @@
 //! `AC-3` — a player whose connection drops gets the same Person back (step-12 SB-3, SB-9; CP-B2).
 //!
 //! ```text
-//! mineworld server worlds/market-town --town --save DIR --hold 10
+//! mineworld server worlds/market-town --town --save DIR --hold 20 --time-scale 24
 //! a client plays `visitor`, and its socket dies without `leave`     the seat is held, undriven
 //! the town goes on living: the persisted revision advances           nobody drives the visitor
 //! the client comes back with its resume, inside the hold            took_over "held", same Person
@@ -20,7 +20,13 @@ use serde_json::json;
 use support::{Client, INVITE, MARKET_PACK, SaveDir, Server, file_containing, join_frame};
 
 /// The server's hold in this test, in wall seconds.
-const HOLD: u64 = 10;
+/// The town's initiatives are a rate per world hour at every cadence (ARC-392), so "the town lives during the
+/// hold" needs world time: 17 wall seconds at 24x (the fastest a shared world runs) are 408 world seconds, where
+/// 10 s at the pack's 12x were 84, in which Market Town may record nothing.
+const HOLD: u64 = 20;
+
+/// World seconds per wall second: the fastest a world that is not `--solo` may run.
+const SCALE: &str = "24";
 
 /// What a welcome said about control, and the secret it carried.
 fn welcomed(frame: &ServerFrame) -> (mineworld_contracts::EntityId, TookOver, String) {
@@ -60,6 +66,8 @@ async fn a_dropped_player_resumes_the_same_person_inside_the_hold_and_not_after(
             "--town",
             "--hold",
             &hold,
+            "--time-scale",
+            SCALE,
             "--invite",
             INVITE,
             "--save",
