@@ -404,6 +404,38 @@ step              PacedRuleController::new(seed, pace).step(observation)     —
 - **Refusals are the world's.** If the server refuses the publish (for example `over-daily-limit`), that is
   journaled and the next slot tries again; the model never retries within a slot (SD-S31d-3).
 
+**Amendment, 2026-12-22 (operator ruling; found as #859 D-b-17, red on `main` after RP-b1 #852).** Band 1 also reads
+the clerk's own recent notices, and holds a due slot while the board's limit would refuse it.
+- *Cause.* Under ARC-392, a line addressed to the clerk gives her a reply consult one world second later. One at
+  20:00:01 held the 20:00 slot one second before her lattice consult at 20:00:02. Her notices had been exactly 24 h
+  apart (08, 12, 16, 20 h at `:00:02`), and the board's limit is `per_day` in **any** 24 hours. So the early notice
+  was the fifth in the window and was refused `over-daily-limit`. A four-a-day policy at a fixed 24 h cadence leaves
+  no slack: any jitter of a second earlier breaks it.
+- *Ruling.* Disclose to a publisher their own recent notice count and times, as perceivable history of their own,
+  so the clerk can judge whether another notice is allowed. The limit stays a world rule, unchanged.
+- *Disclosure (notices).* The `topics` record's line gains `issued`: the observer's own issue times on that topic
+  that the rolling limit may still count, oldest first. These are the times the board keeps, each within 24 h before
+  their newest notice. It is present only on a topic they publish and have posted on, and absent (empty) otherwise,
+  so every other observation is byte for byte as before.
+- *Policy (band 1).* With the topic's line, a notice at `t` has room iff fewer than `per_day` of `issued` lie in
+  `(t − 24 h, t]`. The band then reads:
+  - a slot in `(t − elapsed, t]` with no room is not published now;
+  - the newest slot `s ≤ t` is *held* when no notice of mine is newer than `s` and `s` itself had no room;
+  - a held slot is published at the first consult with room, otherwise as before.
+
+  A slot missed for another reason, such as an empty book or no offer, is not caught up. Without the `topics`
+  record, band 1 is unchanged.
+- *Determinism.* The model stays a pure function of the observation. Every time it needs is disclosed: the board
+  keeps the 24 h before the newest notice, which precedes the slot.
+- *SD-S31d-3 is unchanged.* A refused publish is still not retried within its slot. The world now refuses none
+  for this reason.
+- *Tests.*
+  - `mineworld-price-reporter`: `a_reply_consult_one_second_early_waits_for_the_window_and_publishes_the_slot`. It
+    covers the reply consult at 20:00:01, the publish at 20:00:02, no second publish, no catch-up when the slot had
+    room, and the unchanged immediate publish.
+  - `mineworld-notices`: `a_publisher_sees_their_own_issue_times_and_nobody_elses`.
+  - `tools/cli/tests/price_reporter.rs` AC-d-8 (its day-9 case is this one) passes again, with no refusal.
+
 **Parameters** (`models: { price-reporter: { parameters: { … } } }`), decoded by hand like `MotivatedParameters`,
 each refusal at its key, `deny_unknown_fields`, every key optional:
 

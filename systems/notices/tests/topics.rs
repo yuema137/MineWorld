@@ -26,6 +26,7 @@ fn line(
         per_day,
         may_publish,
         subscribed,
+        issued: Vec::new(),
     }
 }
 
@@ -132,4 +133,55 @@ fn an_unconfigured_world_has_no_record() {
     .expect("genesis");
     let observation = cafe.observation("sam", 0);
     assert_eq!(records_of(&observation, "topics"), 0);
+}
+
+/// Operator ruling 2026-12-22 (S31-d §5.2 amendment): a publisher's record carries their own issue times on each
+/// topic they publish, the ones the rolling limit may still count, oldest first; nobody else's, and nothing on
+/// a topic they do not publish. So a clerk can see that a fourth notice in 24 hours would be refused.
+#[test]
+fn a_publisher_sees_their_own_issue_times_and_nobody_elses() {
+    let mut cafe = Cafe::begun();
+    let first = 10_000;
+    for at in [first, first + 100] {
+        support::accepted(
+            cafe.publish("pia", "news.daily", support::text("ok"), HOUR, at),
+            "pia posts",
+        );
+    }
+    let issued = |cafe: &mut Cafe, who: &str, at: i64| -> Vec<Vec<i64>> {
+        topics_of(cafe, who, at)
+            .expect("a record")
+            .iter()
+            .map(|line| line.issued.iter().map(|time| time.seconds()).collect())
+            .collect()
+    };
+    // [news.daily, prices.ingredients]
+    assert_eq!(
+        issued(&mut cafe, "pia", first + 200),
+        [vec![first, first + 100], vec![]]
+    );
+    assert_eq!(
+        issued(&mut cafe, "sam", first + 200),
+        [Vec::<i64>::new(), vec![]],
+        "a subscriber sees no publisher's times"
+    );
+    // At first + 86 399 both still count, and the limit of 2 refuses a third; the record says why.
+    let full = issued(&mut cafe, "pia", first + 86_399);
+    assert_eq!(full[0], [first, first + 100]);
+    assert_eq!(
+        cafe.publish(
+            "pia",
+            "news.daily",
+            support::text("third"),
+            HOUR,
+            first + 86_399
+        )
+        .expect("dispatches")
+        .result()
+        .clone(),
+        mineworld_contracts::ActionResult::Rejected(mineworld_contracts::Rejection::System {
+            code: mineworld_contracts::RejectionCode::from_static("over-daily-limit"),
+            detail: None,
+        })
+    );
 }
