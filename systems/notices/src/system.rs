@@ -430,7 +430,9 @@ impl PerceptionProvider for NoticesSystem {
     /// To the person themself only (I-S31-9): its `subscriptions`; its `notice-board` — the
     /// notices current at this read's instant on the topics it subscribes to or publishes, absent
     /// when there are none; and, in a configured world, its `topics` record — every declared topic
-    /// with whether it may publish and subscribes (S31-b2 §5.6). Nothing to any other observer.
+    /// with whether it may publish and subscribes (S31-b2 §5.6), and on a topic it publishes its own issue
+    /// times the rolling limit may still count (S31-d §5.2 amendment, 2026-12-22). Nothing to any other
+    /// observer.
     fn discloses(
         &self,
         world: &WorldRead<'_>,
@@ -479,14 +481,22 @@ impl PerceptionProvider for NoticesSystem {
         let mut topics: Vec<TopicLine> = state
             .topics()
             .iter()
-            .map(|topic| TopicLine {
-                topic: topic.topic().clone(),
-                body: topic.body(),
-                valid_min: topic.valid_min(),
-                valid_max: topic.valid_max(),
-                per_day: topic.per_day(),
-                may_publish: topic.publishers().contains(&person),
-                subscribed: held.is_some_and(|held| held.contains(topic.topic())),
+            .map(|topic| {
+                let may_publish = topic.publishers().contains(&person);
+                TopicLine {
+                    topic: topic.topic().clone(),
+                    body: topic.body(),
+                    valid_min: topic.valid_min(),
+                    valid_max: topic.valid_max(),
+                    per_day: topic.per_day(),
+                    may_publish,
+                    subscribed: held.is_some_and(|held| held.contains(topic.topic())),
+                    issued: if may_publish {
+                        state.issued_times(topic.topic(), person).to_vec()
+                    } else {
+                        Vec::new()
+                    },
+                }
             })
             .collect();
         topics.sort_by(|a, b| a.topic.cmp(&b.topic));
