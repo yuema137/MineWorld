@@ -798,7 +798,7 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | C3 channel, publishers | [x] the trait, the `occasions:` line, `WorldPack::occasion_providers`; providers in motivation, needs, economy, group-activity, sleep, and conversation (after CC-d, in its own commit on top of the reviewed head); `shop-stock.open`; the owner and act audits in ARC-398. **Open:** `movement` (RP-a) | [x] T-15 per provider, T-13 part 1, clippy; M-15, M-D and six more; nine for conversation. **Open:** T-17 | [x] each provider reads its own pack's state; no instant in any `discloses`; an old `shop-stock` record decodes as open | §11.2; ARC-398 |
 | C4 run occasions | [ ] | [ ] | [ ] | |
 | C5 server, LM, default | [ ] | [ ] | [ ] | |
-| C6 drive | [ ] | [ ] | [ ] | |
+| C6 drive | [ ] `cognition/drive`, `pair-town`, reference done; the `walk-to` filters wait on F-MT2-36 and F-MT2-37 | [ ] T-1, T-2, T-4 to T-6, T-10 to T-12, T-13 part 2 and T-20 pass. **Open:** T-3, T-16; `think_every_minutes` in the report (F-MT2-28) | [ ] | §11.2, C6 addendum |
 | C7 strict sources | [x] `sampled_sources`, `attributes check --strict-sources`, the run report's `sources` lines, the MODULE_SPEC rule; `docs/reference/cli.md` regenerated | [x] T-21 (`strict_sources.rs`, `run_report.rs`); M-verify, M-strict | [x] authored conventions never flagged; stated as a pre-registration rule; a world that samples nobody prints nothing | §11.2 |
 
 ### 11.1 Findings and bounded deviations (C1–C3, C7)
@@ -835,6 +835,7 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | F-MT2-35 | I-MT2-8: a walk into a shop that closes on the way | the offer has no act that ends a walk, so the Person would enter it closed | with nothing else chosen, `drive` asks `move` to where it stands, which ends the walk. Test `a_walk_into_a_shop_that_has_closed_is_stopped` |
 | F-MT2-36 | D-MT2-8: the `tags` filter reads a destination's disclosed tags | only places one doorway away disclose theirs; `ways` carries none by contract (`MODULE_SPEC`, `ARC-363` item 3) | asked of the coordinator; `drive` reads what is disclosed today, and `pair-town` puts every place one doorway away |
 | F-MT2-37 | D-MT2-8: `people: present` | who is in another place is never disclosed, and the current place is never a destination: the filter never matches | asked of the coordinator |
+| F-MT2-38 | T-13: no serialised Observation holds a value equal to a channel instant | the morning a `sleep-until` offer names, and the sleeper's own `alarm` after accepting it, are 07:00, which is also when pair-town's café opens and `economy` names. `sleep`'s part of the channel names only when that offer changes | T-13 exempts those two values, besides `speaking.until` (F-MT2-18). Mutant M-ahead (a real channel instant in the `motives` record) is still caught |
 | D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
 | D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
 | D-3 | the run report names each sampled attribute's status | a sampled world has dozens | counts by status, and one line per unverified source; nothing for a world that samples nobody, so bundled worlds' summaries do not move |
@@ -899,3 +900,31 @@ Nine of nine caught by `systems/conversation/tests/occasion.rs`. M-absent surviv
 before the needless answer at 401; the test now asks for the answer directly.
 
 The results above the addendum are for the final tree of the milestone; C2 and C3 were not built as separate commits.
+
+**Addendum: C4 and C6 (2026-12-23, on RP-a `4c7ff6cfb` merged, not pushed).** T-2, T-10, T-12 and T-13 part 2 are in
+`tools/cli/src/run/drive_tests.rs` and T-20 in `tools/cli/tests/drive_cadence.rs`, not in the files §4 names: the first
+four need a run that stops at any second and a watched model and channel, which only the crate's own harness has.
+
+| Package or test | Result |
+| --- | --- |
+| `mineworld-drive` (20), `mineworld-group-activity` (20) | PASS |
+| `mineworld-cli` bin tests `run::` (12); `drive_cadence` (3); `cargo clippy --all-targets -D warnings` on `mineworld-cli` | PASS |
+| `mineworld-cli`: `reference`, `reply_consults`, `price_reporter`, `run_restart`, `motivated_town`, `run_report` | PASS |
+| `mineworld-cli`: `shop_hours` (3 of 4), `lockstep_run` (3 of 13) | PASS; the rest are `#[ignore]`d and were not run |
+| `mineworld-cli --test interaction_runs` | FAIL, one of 3: `a_longer_gap_and_a_shorter_lifetime_change_the_world_as_configured` (1 116 acceptances with and without a 60 s lifetime). Cause not established |
+| `mineworld-cli --test decisions` | FAIL, one of 7, expected: the 11 new `occasions` lines; the golden is re-recorded after #845 |
+
+| Mutant | Planted | Caught by |
+| --- | --- | --- |
+| M-1, M-2, M-6, M-7, M-14, M-17, M-wait, M-asked, M-asleep, M-stop, M-feeds | `drive`'s choice, view and doors | `cognition/drive/tests` |
+| M-lapsed, M-declined, M-leak | a lapsed invitation shown; a decline not shown; anybody shown another's | `an_inviter_sees_their_own_invitations_until_they_lapse` |
+| M-ahead (M-11's Observation half) | a channel instant in the `motives` record | T-13 part 2 |
+| M-16 | an inviter not shown their own invitations | T-12, T-10, T-13 part 2 |
+| M-3 | no perception latency | T-10 and three more |
+| M-settle | a channel instant asked for a seat told a fact at the resumed second | T-2, `drive_cadence` |
+| M-genesis, M-told, M-elapsed, M-5 | the occasion loop | the `run::` tests |
+| M-9 | what is due at the resumed instant forgotten | `a_run_killed_between_two_seats_of_one_channel_instant_consults_the_second` |
+| M-first | a first consult put off | `only_a_consult_no_fact_and_no_beginning_owes_is_put_off` |
+
+M-9 and M-first survived until those two tests were written. M-inviter, which dropped only the subject check, is
+equivalent: `presence` drops a record that is not about the subject. M-leak replaces it. M-8 and M-10 were not planted.

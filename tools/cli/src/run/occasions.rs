@@ -598,6 +598,37 @@ fn last_lattice_before(start: Position, genesis: i64, k: usize, pace: i64) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::run::occasion_tests::Restless;
+
+    /// P6: a fact perceived at the consult's own instant puts off what only the cadence or the channel called for,
+    /// and never a first consult or one an earlier fact owes. The scheduled acts are judged when their window opens.
+    #[test]
+    fn only_a_consult_no_fact_and_no_beginning_owes_is_put_off() {
+        let asks = |told_at: Option<i64>, owed: Owed, lattice: bool| {
+            let me = EntityId::from_raw(3);
+            let mut seat = Seat::new(me, Restless::new(None), Some(Lattice::On), Vec::new());
+            seat.told_at = told_at;
+            let mut occasions = Occasions {
+                seats: vec![Some(seat)],
+                ..Occasions::default()
+            };
+            occasions.asks(0, 100, owed, lattice).model
+        };
+        for (owed, lattice, put_off) in [
+            (Owed::FIRST, false, false),
+            (Owed::TOLD, false, false),
+            (Owed::CHANGED, false, true),
+            (Owed::NONE, true, true),
+            (Owed::CHANGED.and(Owed::FIRST), true, false),
+        ] {
+            assert!(asks(Some(99), owed, lattice), "{owed:?}");
+            assert_eq!(asks(Some(100), owed, lattice), !put_off, "{owed:?}");
+        }
+        assert!(
+            !asks(None, Owed::ACT_DUE, false),
+            "an act's window asks no model"
+        );
+    }
 
     #[test]
     fn the_last_lattice_instant_before_a_position_respects_the_roster_at_a_shared_instant() {

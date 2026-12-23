@@ -2,7 +2,7 @@
 //!
 //! In the crate rather than in `tests/`: the binary stops only at a midnight, and these stop anywhere. They drive
 //! Market Town's eleven seats with a model of their own; `drive_tests` drives the bundled one on the same harness. [`Restless`] decides from its view alone —
-//! where it is, whether it walks, who is there, how it feels — by a hash of it, so that every difference in
+//! where it is, whether it walks, who is there, how it feels, which shops are open — by a hash of it, so that every difference in
 //! *when* a seat sees something becomes a different walk, and soon a different town.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -38,8 +38,10 @@ const SPAN: i64 = 4 * 3_600;
 const DAYTIME: i64 = 12 * 3_600;
 
 /// A model consulted on what its Person perceives, a pure function of a view without a clock.
-struct Restless {
+pub(super) struct Restless {
     id: ModelId,
+    /// The instants at which it asked for something, and for whom.
+    walked: Mutex<Vec<(i64, EntityId)>>,
     /// Every consult it had: the instant and whose.
     asked: Mutex<Vec<(i64, EntityId)>>,
     /// The process dies at this consult.
@@ -47,10 +49,11 @@ struct Restless {
 }
 
 impl Restless {
-    fn new(dies_at: Option<usize>) -> Arc<Self> {
+    pub(super) fn new(dies_at: Option<usize>) -> Arc<Self> {
         Arc::new(Self {
             id: ModelId::new("restless").expect("an id"),
             asked: Mutex::new(Vec::new()),
+            walked: Mutex::new(Vec::new()),
             dies_at,
         })
     }
@@ -70,6 +73,18 @@ fn felt(seen: &Observation<Value>) -> String {
         .flat_map(|me| me.components())
         .filter_map(|record| record.payload().get("felt"))
         .map(Value::to_string)
+        .collect()
+}
+
+/// Which shops say they are open: a sign the whole town sees turn at one instant, with no fact.
+fn signs(seen: &Observation<Value>) -> Vec<bool> {
+    let me = seen.entity(seen.observer());
+    me.into_iter()
+        .flat_map(|me| me.components())
+        .filter(|record| record.component_type().as_str() == "shop-stock")
+        .filter_map(|record| record.payload()["shops"].as_array())
+        .flatten()
+        .filter_map(|shop| shop["open"].as_bool())
         .collect()
 }
 
@@ -115,12 +130,15 @@ impl SeatModel for Restless {
             .collect();
         present.sort_unstable();
         let mut view = DefaultHasher::new();
-        (me, here, felt(seen), present).hash(&mut view);
+        (me, here, felt(seen), signs(seen), present).hash(&mut view);
         let view = view.finish();
         // Three views in four keep a person where they are.
         let door = doors.get(usize::try_from(view / 4).ok()? % doors.len().max(1))?;
         let to = WalkTo::new(Destination::Place(Location::in_place(*door)));
         view.is_multiple_of(4).then(|| {
+            let mut walked = self.walked.lock().expect("no consult panicked before");
+            walked.push((seen.at().seconds(), me));
+            drop(walked);
             let payload = serde_json::to_vec(&to).expect("a walk encodes");
             ActionRequest::new(me, ActionRecord::new::<WalkTo>(payload))
         })
@@ -393,5 +411,41 @@ fn a_resumed_run_is_the_uninterrupted_one() {
         driven(&save, &Restless::new(None), quiet, stop).expect("runs");
         driven(&save, &Restless::new(None), quiet, SPAN).expect("resumes");
         assert_same(&log(&save), whole, &format!("stopped at {stop}"));
+    }
+}
+
+/// T-2, mutant M-9: two seats act at one instant only the channel named — a shop's sign turned — and the process
+/// dies between them. The first one's request is saved; the second's consult is owed by nothing in the save, and
+/// the resumed run must find it again by asking the channel.
+#[test]
+fn a_run_killed_between_two_seats_of_one_channel_instant_consults_the_second() {
+    let quiet = (900, Lattice::Off);
+    let save = scratch("occasions-shared-whole");
+    let model = Restless::new(None);
+    driven(&save, &model, quiet, DAYTIME).expect("runs");
+    let whole = log(&save);
+    let told: std::collections::BTreeSet<i64> = facts(&whole)
+        .iter()
+        .map(|fact| fact.at().seconds() + 1)
+        .collect();
+    let genesis = facts(&whole)[0].at().seconds();
+    let walked = model.walked.lock().expect("lives").clone();
+    let shared: Vec<(i64, EntityId)> = walked
+        .windows(2)
+        .filter(|pair| pair[0].0 == pair[1].0 && pair[0].0 > genesis + 60)
+        .map(|pair| pair[1])
+        .filter(|(at, _)| !told.contains(at))
+        .collect();
+    assert!(!shared.is_empty(), "nobody shares an instant: {walked:?}");
+    let asked = model.asked();
+    for second in shared.iter().take(3) {
+        let consult = 1 + asked.iter().position(|it| it == second).expect("asked");
+        let save = scratch(&format!("occasions-shared-{consult}"));
+        let dying = Restless::new(Some(consult));
+        let died = std::panic::catch_unwind(|| driven(&save, &dying, quiet, DAYTIME));
+        assert!(died.is_err(), "it lived past consult {consult}");
+        driven(&save, &Restless::new(None), quiet, DAYTIME).expect("resumes");
+        let what = format!("killed before {second:?}, consult {consult}");
+        assert_same(&log(&save), &whole, &what);
     }
 }
