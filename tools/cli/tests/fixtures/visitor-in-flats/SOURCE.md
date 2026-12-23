@@ -48,3 +48,17 @@ none.
 | --- | --- | --- |
 | `market-town/world.sqlite` | `ee1adf14fa7f19ec82e970c6dc654280b419a15949c4aaeee3ad7085df157c17` | 1 511 424 |
 | `social-cafe/world.sqlite` | `e0140d9d98d4ca16e2019797c0b0ae019634ea922966ff0fdda6106ae56e87df` | 741 376 |
+
+## Re-recorded 2026-12-22, second time (PR FR-1, the merge of `main` @ `e2a54383c`)
+
+CC-d (#862) raised `conversation`'s version, so the saves above are refused by a build that has it. They were re-recorded
+by the same steps with the `mineworld` debug binary built from `impl/fr1-worded-facts` at `71d5000b8` (macOS arm64), 80 s
+of wall time each, both stopped by SIGINT with exit 0. This time a `-wal` and a `-shm` were still there after the exit;
+`mineworld perceived <world> --save <dir> --person visitor --json`, the check of where the visitor stands, opened the
+save and folded them in, and the single file left was copied. In both saves it ends with the visitor entering place 1
+(`apartments`, The Flats). Hand edits: none.
+
+| File | sha256 | Bytes |
+| --- | --- | --- |
+| `market-town/world.sqlite` | `e35c91b7ba429c89576b2c041257b616214c366d973968ac43b86a297a9e17a6` | 1 511 424 |
+| `social-cafe/world.sqlite` | `c62b61e2104009339e055d9e077e529aa45b7d8c79dc5e3b08644859711a316d` | 741 376 |
