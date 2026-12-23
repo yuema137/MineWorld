@@ -1,13 +1,14 @@
 //! `drive` through the real binary on `cognition/drive/tests/worlds/pair-town` (`pr-mt2-drive-occasions.md` T-1,
-//! T-2, T-12, T-13; AC-MT2-1, AC-MT2-2).
+//! T-2, T-12, T-20; AC-MT2-1, AC-MT2-2). Stops at other instants, and what a seat sees and asks, are
+//! `tools/cli/src/run/drive_tests.rs`.
 //!
 //! ```text
 //! cadence   three days, seeds 1 and 2, lattice off and every 60, 300 and 900 s: the stored facts are byte for
 //!           byte the same (I-MT2-4). The journal of requests is not compared: it is not claimed equal
-//! refused   no request a `drive` seat makes is refused (I-MT2-5), and none is made twice running with nothing
-//!           else happening between (P5)
+//! refused   no request a `drive` seat makes is refused (I-MT2-5)
 //! lives     each of the three eats at the café while it is open, never enters it closed, and sleeps at home
-//! resume    a run stopped anywhere and resumed states the facts of the run that was not
+//! resume    a run stopped at each midnight and resumed states the facts of the run that was not
+//! report    each seat's line names its model and lattice and counts its occasions by kind; no instant
 //! ```
 
 mod headless;
@@ -145,4 +146,38 @@ fn a_run_stopped_and_resumed_states_the_same_facts() {
         run("1", day, &parts, &["--lattice", "off"]);
     }
     same_facts("stopped each midnight", &whole, &Tables::read(&parts));
+}
+
+/// T-20: what the report says of each seat is its model, its lattice and counts, in fixed words, so there is no
+/// place in it for an instant the channel named.
+#[test]
+fn the_report_names_what_drives_each_seat_and_counts_its_occasions() {
+    let kinds = [
+        "lattice", "told", "changed", "first", "act-due", "deferred", "refused",
+    ];
+    for (flags, lattice) in [
+        (vec!["--lattice", "off"], "off"),
+        (vec!["--lattice", "on", "--pace", "300"], "every 300 s"),
+    ] {
+        let printed = run("1", "1", &fresh("drive-report"), &flags);
+        let lines = headless::lines(&printed, "occasions");
+        assert_eq!(lines.len(), 3, "{printed}");
+        for (line, seat) in lines.iter().zip(["bo", "ed", "ivy"]) {
+            let counts = line
+                .strip_prefix(&format!("occasions  {seat}: drive lattice {lattice}: "))
+                .unwrap_or_else(|| panic!("{seat}, {lattice}: {line}"));
+            let words: Vec<&str> = counts.split(' ').collect();
+            let named: Vec<&str> = words.iter().step_by(2).copied().collect();
+            assert_eq!(named, kinds, "{line}");
+            let of = |kind: &str| -> u64 {
+                let at = named.iter().position(|it| *it == kind).expect("named");
+                words[2 * at + 1].parse().expect("a count")
+            };
+            assert_eq!(of("lattice") > 0, lattice != "off", "{line}");
+            assert_eq!(of("first"), 1, "{line}");
+            assert!(of("told") > 0 && of("changed") > 0, "{line}");
+            let day = u64::try_from(DAY).expect("fits");
+            assert!(kinds.iter().all(|kind| of(kind) < day), "{line}");
+        }
+    }
 }

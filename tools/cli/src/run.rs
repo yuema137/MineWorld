@@ -52,6 +52,8 @@ use crate::scheduled::{self, SeatSchedule};
 use crate::{described, saved_genesis};
 
 mod consult;
+#[cfg(test)]
+mod drive_tests;
 mod host;
 #[cfg(test)]
 mod occasion_tests;

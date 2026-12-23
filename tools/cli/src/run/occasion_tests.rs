@@ -1,7 +1,7 @@
 //! The occasion loop on a real world (`pr-mt2-drive-occasions.md` T-8, T-10, T-2 in-process, `ARC-398`).
 //!
-//! In the crate rather than in `tests/`: no installed model is consulted on what its Person perceives yet, so
-//! these drive Market Town's eleven seats with one of their own. [`Restless`] decides from its view alone —
+//! In the crate rather than in `tests/`: the binary stops only at a midnight, and these stop anywhere. They drive
+//! Market Town's eleven seats with a model of their own; `drive_tests` drives the bundled one on the same harness. [`Restless`] decides from its view alone —
 //! where it is, whether it walks, who is there, how it feels — by a hash of it, so that every difference in
 //! *when* a seat sees something becomes a different walk, and soon a different town.
 
@@ -17,6 +17,7 @@ use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatMode
 use mineworld_movement::{Destination, Passages, WalkTo, Walking};
 use mineworld_persistence::{Durability, PersistenceBackend, SqliteBackend, WorldRevision, format};
 use mineworld_presence::audience::perceived_by;
+use mineworld_presence::occasion::OccasionProvider;
 use mineworld_test_support::Scratch;
 use mineworld_worldpack::{PackRoots, WorldPack};
 use serde_json::Value;
@@ -147,7 +148,7 @@ impl SeatModel for Restless {
 fn driven(
     save: &Path,
     model: &Arc<Restless>,
-    (pace, lattice): (i64, Lattice),
+    cadence: (i64, Lattice),
     until: i64,
 ) -> Result<Vec<String>, String> {
     let pack = WorldPack::read_with(Path::new(MARKET), &PackRoots::default())
@@ -157,8 +158,29 @@ fn driven(
         .iter()
         .map(|_| Some(Arc::clone(model) as Arc<dyn SeatModel>))
         .collect();
+    run_to(
+        save,
+        &pack,
+        &models,
+        pack.occasion_providers(),
+        cadence,
+        until,
+    )
+}
+
+/// Runs `pack` in `save` to `until` seconds after its genesis with these models, in roster order, and this
+/// channel, resuming the save when it exists; the occasion lines.
+pub(super) fn run_to(
+    save: &Path,
+    pack: &WorldPack,
+    models: &[Option<Arc<dyn SeatModel>>],
+    providers: Vec<Box<dyn OccasionProvider>>,
+    (pace, lattice): (i64, Lattice),
+    until: i64,
+) -> Result<Vec<String>, String> {
+    let seats: Vec<_> = pack.seats().iter().cloned().collect();
     let mut schedules: Vec<Option<SeatSchedule>> = seats.iter().map(|_| None).collect();
-    let mut begun = Begun::new(&pack, Some(save))?;
+    let mut begun = Begun::new(pack, Some(save))?;
     let observers = resolve_seats(&begun, &seats)?;
     let mut tally = Tally::new(&begun.began);
     let pace = SimDuration::from_seconds(pace);
@@ -166,7 +188,7 @@ fn driven(
     let mut schedule = ConsultSchedule {
         seats: &seats,
         observers: &observers,
-        models: &models,
+        models,
         external: &[],
         genesis,
         end: genesis + until,
@@ -181,7 +203,7 @@ fn driven(
         lockstep: false,
         restep_head: false,
         lattice: Some(lattice),
-        providers: pack.occasion_providers(),
+        providers,
     };
     schedule.begin(&mut begun, &schedules, beginning)?;
     let mut going = Going {
@@ -196,7 +218,7 @@ fn driven(
 }
 
 /// Every fact of a save, as stored.
-fn log(save: &Path) -> Vec<Vec<u8>> {
+pub(super) fn log(save: &Path) -> Vec<Vec<u8>> {
     let backend = SqliteBackend::open(save, Durability::ProcessCrash).expect("opens");
     backend
         .facts_after(None)
@@ -205,14 +227,14 @@ fn log(save: &Path) -> Vec<Vec<u8>> {
         .collect()
 }
 
-fn facts(log: &[Vec<u8>]) -> Vec<EventEnvelope> {
+pub(super) fn facts(log: &[Vec<u8>]) -> Vec<EventEnvelope> {
     log.iter()
         .map(|bytes| format::decode(bytes, "fact").expect("decodes"))
         .collect()
 }
 
 /// Fails with the first fact that differs, not with two megabytes of bytes.
-fn assert_same(log: &[Vec<u8>], of: &[Vec<u8>], what: &str) {
+pub(super) fn assert_same(log: &[Vec<u8>], of: &[Vec<u8>], what: &str) {
     let differs = log.iter().zip(of).position(|(one, other)| one != other);
     if let Some(at) = differs {
         let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
@@ -225,12 +247,12 @@ fn assert_same(log: &[Vec<u8>], of: &[Vec<u8>], what: &str) {
     assert_eq!(log.len(), of.len(), "{what}: how many facts");
 }
 
-fn scratch(name: &str) -> Scratch {
+pub(super) fn scratch(name: &str) -> Scratch {
     Scratch::absent(&std::env::temp_dir().to_string_lossy(), name)
 }
 
 /// The count after `name` in a line of the report, summed over the seats.
-fn count(lines: &[String], name: &str) -> u64 {
+pub(super) fn count(lines: &[String], name: &str) -> u64 {
     lines
         .iter()
         .map(|line| {
