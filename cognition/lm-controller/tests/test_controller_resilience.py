@@ -706,7 +706,14 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
                     await _say_to_alice(visitor, alice, server.save, f"Line {line}.")
                     said += 1
                     joined = len(welcomes)
-                    await _await_record(store, before, f"a consult for line {line}")
+                    # This line's own record, by its words: Alice's `arrived` consult logs one too, so a count let
+                    # each line's wait end on the line before it, and a handback was noticed a line late (#879).
+                    await _wait_for(
+                        lambda words=f"Line {line}.": any(
+                            r.input.trigger.words == words for r in _decisions(store)
+                        ),
+                        f"a consult for line {line}",
+                    )
                     if any(
                         r.record.outcome in HANDBACK_OUTCOMES for r in _decisions(store)[before:]
                     ):
