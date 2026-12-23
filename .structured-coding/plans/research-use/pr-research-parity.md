@@ -753,6 +753,34 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
     `clients/3d-spike/scripts/slice/walk_clip.gd`, a scripted street drawn by the client's own `SliceFigures`; frames
     are written with their wall time and assembled at real spacing (the 12× time-lapse at about 11 frames a second on a
     loaded machine). The default gait is unchanged; the choice is the operator's.
+- **C4 closed: LT-a (#851) landed first (`ecf0f43a5`, 2026-12-22).** `clock::stride` asks `turned_away` at the door;
+  `movement` is v5. Tests: `systems/movement/tests/admission.rs`, `systems/bodies/tests/passing_through.rs`.
+- **Third merge with main, after CC-d (#862) and #842 (`efd1b15a7`, 2026-12-22).** CC-d's held replies stay (`holding`,
+  `MovedOn`, `_accepted`, a deadline that a held line does not spend); every stride and pacer line goes. Discovery:
+  `tools/onboarding` still passed `run --stride` for worlds of 30 or more people; the helper is removed, because a run
+  now takes up to `pace - 1` seats. `worldpack/tests/social_cafe.rs` said two lines at one instant and was red on main
+  since #862: its second line is now said at the first line's `until`; its `TooFarAway` assertion is unchanged.
+- **Goldens re-recorded once on that merge (2026-12-22), checked by relation.** RP-a changes behaviour, so nearly every
+  count moves; "only the expected lines moved" cannot be shown. `evidence/research-parity/rp-a/golden_relations.py REF`
+  compares each summary with the one at `REF` and fails when a relation does not hold. Against main `e2a54383c`:
+
+  | Summary (seed 7) | Consults | `walk-step` requests | Walks started | Lines spoken | `stopped-short` |
+  | --- | --- | --- | --- | --- | --- |
+  | Social Café, 30 days | 102 440 -> 45 247 | 58 571 -> 0 | 13 441 -> 13 634 (x1.014) | 12 255 -> 12 562 | 1 833 -> 917 |
+  | Lakeside doorways only, 30 days | 72 417 -> 43 796 | 29 467 -> 0 | 12 309 -> 12 276 (x0.997) | 13 446 -> 13 724 | 0 -> 0 |
+  | Lakeside without posture, 3 days | 7 440 -> 4 214 | 3 252 -> 0 | 1 189 -> 1 177 (x0.990) | 1 230 -> 1 205 | 140 -> 68 |
+  | Market Town without posture, 3 days | 9 611 -> 3 925 | 5 776 -> 0 | 885 -> 912 (x1.031) | 696 -> 696 | 92 -> 39 |
+  | Social Café without posture, 3 days | 9 876 -> 4 588 | 5 392 -> 0 | 1 384 -> 1 400 (x1.012) | 1 332 -> 1 322 | 154 -> 80 |
+  | Market Town (pre-N2 fixture), 2 days | 6 697 -> 2 542 | 4 258 -> 0 | 587 -> 603 (x1.027) | 347 -> 400 | 80 -> 34 |
+
+  Relations, each PASS on all six: the same number of days; `faults` 0; `walk-step` present before and absent after;
+  consults after equal consults before minus the `walk-step` requests, within 5 %; walks within 5 %; walks started and
+  ended differ by at most 11 (walks open at the end); `stopped-short` no higher. The 5 % bounds were chosen after the
+  counts were seen, so they describe this recording and are not a pre-registered criterion. Lines that appear or
+  disappear besides `walk-step`: Social Café's 30 days have no `kick` (3 before), `throw` (2) or `object-moved` (6), and
+  Market Town's 2 days gain 16 `relationship-changed`.
+- **`scripts/baselines.txt` is not re-recorded in the first push** (coordinator, 2026-12-22): the long record of
+  `efd1b15a7` is still running. Until it is committed, the nightly's baseline check is red.
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).
