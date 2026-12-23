@@ -2542,6 +2542,42 @@ gap has passed.
   gained `end-conversation`, the section its two parameters, `conversation-ended` its shape and the Process state
   its closing and phase. A save composed with version 6 is refused at resume as drift.
 
+**A line takes speaking time; the floor** (*added 2026-12-13*, PR CC-d,
+`.structured-coding/plans/research-use/pr-cc-d-speaking-time.md` D-CCd-1 … D-CCd-4,
+[`decisions/ARC-393.md`](decisions/ARC-393.md), [`decisions/DEP-168.md`](decisions/DEP-168.md)). Amends the closings
+above: every instant they name that was "a line's instant" is now a line's **end**.
+
+- **Duration.** A line of `talk`, or a farewell's last line, lasts `d = max(1 s, ceil(Σ units ÷ rate))`, a pure
+  integer function of the utterance, the world's rates and the pinned Unicode tables (`utterance::units`,
+  `SpeakingRates`). Units are UAX #29 word segments classified by the `Script_Extensions` of their first letter or
+  digit: kana morae (small combining kana excluded), Han characters, Thai/Lao/Khmer/Myanmar grapheme clusters, and
+  otherwise one word per segment (a `Common`/`Inherited` first character is a word). Rates: the section's
+  `words_per_minute` (60 … 600, default **193**), `han_per_minute` (60 … 900, default **228**, also the SA rate) and
+  `morae_per_minute` (120 … 1 200, default **345**), **world-level only**: an entry naming a role, or a region, that
+  sets one is refused at load. `max_line_duration(world)` (75 s at the defaults, at most 240 s within the bounds) is
+  exported; hosts read it for the reply-consult resume window.
+- **`spoke` is at schema 2:** it gains `until = t + d`. It is stated at the line's start `t` and heard then, whole.
+  `conversation-history` is at schema 2: each `Heard` gains `until`. The continuation rule is
+  `now − last.until ≤ gap` (saturating: a negative silence is zero).
+- **The floor: component `speaking`** (`Speaking { until, listener }`, owned by conversation, schema 1), written on
+  the speaker when a line is accepted and **removed by the pair's conversation Process at `until`**. While it exists,
+  a `talk` by or to that person, and a farewell with words by or to them, are refused `Busy`; listening holds no
+  floor. The check comes after the Interaction List and parting and before space, in `validate` and in the `talk`
+  offer alike (the offer is refused `Busy`). `is_speaking(world, person)` is exported; without conversation it
+  answers false.
+- **Farewells.** A wordless farewell is never refused and takes effect at `max(now, the leaver's own until)`; a
+  farewell with words takes `d` and takes effect at its `until`. A farewell that takes effect later is Process state
+  (`leaving { by, at }`), never a deferred fact, so a conversation ended or parted first makes it a no-op. Its
+  `conversation-ended { farewell { by } }` is then caused by the Process.
+- **The Process's expected end** is the earliest of: the floor clearing at the latest line's end, a pending farewell,
+  the latest line's end + `gap` + 1 s, and `closes_at` — deferred, once, to the end of a line *of this conversation*
+  still being said (a line to a third party never defers it). A parted Process ends only once its floor has cleared.
+- **Disclosure.** `speaking { until }` is disclosed about any perceived speaker exactly while the component exists
+  (never the listener). Readers use `until` for wording only.
+- **Sleep.** `sleep` and `sleep-until` are refused `Busy` while the sleeper is speaking, after the place permission,
+  through `is_speaking`; sleep declares no system dependency on conversation.
+- Since this change the pack is at `SystemVersion` 8; a save composed with version 7 is refused at resume as drift.
+
 **The `sleep` and `needs` sections** (*added 2026-10-18, step 35, DOC-S35*; [`DECISIONS.md`](DECISIONS.md)
 `ARC-283`, `ARC-284`). `sleep` is installed since PR N-a and `needs` since PR N-b (2026-10-19). Both are ordinary sections of the shape
 above. A world that does not configure them gets the defaults below, and a world that does not enable the packs

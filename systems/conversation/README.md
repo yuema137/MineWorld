@@ -4,6 +4,7 @@
 
 ```text
 owns        ConversationHistory   who spoke to this person, when, and about what
+            Speaking              this person's line is still being said, until when: the floor
 runs        conversation          a Process: one conversation, from its first line to its closing
 provides    talk                  one person speaks to another, in reach of being heard
             end-conversation      one of a talking pair takes leave, perhaps with a last line
@@ -29,6 +30,14 @@ A controller reads it through the observation it is given, never from the world:
 a person's history **in that person's own observation and nowhere else**. So Alice's controller
 learns that somebody spoke to her, a player learns what Alice said to them out of their own history,
 and neither can read a stranger's memory — because there is no request that asks for one.
+
+## A line takes speaking time
+
+Each line — `talk`, or a farewell with words — lasts `max(1 s, ceil(units ÷ rate))` in world time: words at 193 a
+minute, Han characters at 228, kana morae at 345, from measured conversational speech. The line is heard as it begins;
+`spoke` carries `until`, when it ends. Until then its speaker holds the floor: a further line by them, or to them, is
+refused `Busy`, and observers see `speaking { until }`. Silence is measured from a line's end. The rule and its
+sources: [`docs/decisions/ARC-393.md`](../../docs/decisions/ARC-393.md).
 
 ## Distance is checked, and not by arithmetic written here
 

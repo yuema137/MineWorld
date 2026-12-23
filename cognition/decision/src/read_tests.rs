@@ -54,8 +54,8 @@ impl DecisionModel for Steady {
         (): &(),
         _: mineworld_contracts::EntityId,
         _: &mineworld_contracts::EventEnvelope,
-    ) -> bool {
-        false
+    ) -> Option<mineworld_contracts::WorldTime> {
+        None
     }
 }
 
@@ -85,8 +85,8 @@ impl DecisionModel for Probe {
         _: &Patience,
         _: mineworld_contracts::EntityId,
         _: &mineworld_contracts::EventEnvelope,
-    ) -> bool {
-        false
+    ) -> Option<mineworld_contracts::WorldTime> {
+        None
     }
 }
 
@@ -116,8 +116,8 @@ impl DecisionModel for RuleLike {
         (): &(),
         _: mineworld_contracts::EntityId,
         _: &mineworld_contracts::EventEnvelope,
-    ) -> bool {
-        false
+    ) -> Option<mineworld_contracts::WorldTime> {
+        None
     }
 }
 

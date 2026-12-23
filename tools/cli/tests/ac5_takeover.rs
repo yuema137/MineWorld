@@ -243,7 +243,7 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         .await;
     let mut caused: BTreeSet<u64> = BTreeSet::new();
     let (_, events) = player
-        .submit_accepted(talk(alice, bob, "morning, Bob"))
+        .talk_accepted(talk(alice, bob, "morning, Bob"), bob)
         .await;
     caused.extend(events.iter().map(|event| event.raw()));
 
@@ -251,7 +251,7 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
     let mut bobs = Client::connect(server.address).await;
     bobs.join("bob").await;
     let (_, events) = bobs
-        .submit_accepted(talk(bob, alice, "morning, Alice"))
+        .talk_accepted(talk(bob, alice, "morning, Alice"), alice)
         .await;
     caused.extend(events.iter().map(|event| event.raw()));
 
@@ -315,12 +315,47 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         status["at"].as_i64().is_some_and(|at| at < quiet_until),
         "the test ran past its quiet window ({quiet_until} s): {status}"
     );
-    assert_eq!(
-        status["revision"],
-        json!(head + 3),
-        "only the players' three requests were journaled: {status}"
-    );
     server.kill();
+    // Only the players' requests were journaled past the head: three accepted, and any line a player said
+    // again after the world answered `Busy` (CC-d: a line takes speaking time, and the client says it again
+    // when talk is offered again). The world's own wakes — a line's floor clearing at its end, the
+    // conversation's end — are `Advance` entries, which no controller makes. Her controller answering Bob
+    // would be a request by Alice that her player did not send.
+    let requests: Vec<(mineworld_contracts::EntityId, bool)> =
+        headless::Tables::read(Path::new(save.path()))
+            .journal
+            .iter()
+            .filter(|(revision, _)| *revision > head)
+            .filter_map(|(_, bytes)| {
+                let entry: mineworld_persistence::JournalEntry =
+                    mineworld_persistence::format::decode(bytes, "journal entry")
+                        .expect("an entry");
+                match (entry.input, entry.outcome) {
+                    (mineworld_persistence::WorldInput::Dispatch { intent, .. }, outcome) => {
+                        Some((
+                            intent.actor(),
+                            matches!(
+                                outcome,
+                                mineworld_persistence::Outcome::Dispatched(
+                                    mineworld_contracts::ActionResult::Accepted { .. }
+                                )
+                            ),
+                        ))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+    assert_eq!(
+        requests.iter().filter(|(_, accepted)| *accepted).count(),
+        3,
+        "only the players' three requests were accepted: {requests:?} ({status})"
+    );
+    assert!(
+        requests.iter().all(|(actor, accepted)| *accepted
+            || requests.iter().any(|(other, ok)| other == actor && *ok)),
+        "a refused request is only a player's line said again: {requests:?}"
+    );
 
     // ── After: the same life, longer by what the players did and nothing else. ──────────────
     let after = biography(save.path());

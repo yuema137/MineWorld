@@ -42,8 +42,8 @@ impl DecisionModel for Idle {
         (): &(),
         _: mineworld_contracts::EntityId,
         _: &mineworld_contracts::EventEnvelope,
-    ) -> bool {
-        false
+    ) -> Option<mineworld_contracts::WorldTime> {
+        None
     }
 }
 

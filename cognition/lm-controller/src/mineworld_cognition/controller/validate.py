@@ -245,7 +245,9 @@ def validate(
 
 def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:
     label = choice.to
-    if label is None or label not in situation.talk_to:
+    # CC-d §4.4: a person the world refuses `talk` only while a line is in flight (`talk_after`, the hosted seat) may
+    # be answered; the line is held until the floor is free (`hold`), then built against the world's re-offer.
+    if label is None or (label not in situation.talk_to and label not in situation.talk_after):
         return ContentFailure(reason="unknown_person", detail="the person is not one I can talk to")
     entity = next((person.entity for person in situation.present if person.label == label), None)
     if entity is None:

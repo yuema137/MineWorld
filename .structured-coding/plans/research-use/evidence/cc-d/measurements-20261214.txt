@@ -1,0 +1,9 @@
+model      pace runs   lines dur mean  p50  p90  max  convs len mean   p50   p90 lines/conv  p50 share % busy/1000
+motivated    60    5     916     5.65    5   12   14    446     11.6     2    35       2.05    1   0.031      0.00
+           line durations: 1s:145 2s:301 5s:15 6s:97 7s:24 9s:66 10s:162 12s:17 13s:59 14s:30
+motivated   900    5    1257     6.99   10   10   14    424     20.7     2    39       2.96    1   0.053      0.00
+           line durations: 1s:144 2s:280 5s:15 6s:103 7s:27 9s:57 10s:515 12s:4 13s:80 14s:32
+rule         60    5    6619     8.10   10   14   14   1986     36.5    20    68       3.33    3   0.436      0.00
+           line durations: 1s:719 2s:1382 5s:61 6s:293 7s:82 9s:434 10s:1555 12s:128 13s:1006 14s:959
+rule        900    5    6330     8.56   10   14   14   1804     30.0    12    84       3.51    2   0.326      0.00
+           line durations: 1s:642 2s:1173 5s:48 6s:286 7s:69 9s:340 10s:1486 11s:1 12s:84 13s:981 14s:1220

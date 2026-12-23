@@ -205,7 +205,9 @@ Annotations: read-only.
 Act in the world: one call; `act.kind` chooses what to do. Each kind is:
 
 `say`: Say `words` to the person `to`, when the newest view offers talking to that person. The answer says
-whether the world took it; a reply, if any, arrives as an event (see `wait`).
+whether the world took it; a reply, if any, arrives as an event (see `wait`). A line takes speaking time:
+while that person or I am still speaking, the answer is `still_speaking { speaker, until }` at once, with
+`until` the world second that line ends. Nothing waits; say it again once talking is offered.
 
 `walk_to`: Walk to the place, person or point `to`. Once the world accepts the walk, it goes on one step a second
 until the seat arrives or the walk is stopped.
@@ -614,6 +616,27 @@ A way out of my place: movement's `passages` disclosure.
 | `door` | [`Point`](#model-point) or null | yes |  | The doorway, in my place's frame, when the world models it. |
 | `leads_to` | [`PlaceLine`](#model-placeline) | yes |  | — |
 
+### Model FeltLine
+
+One state I feel, from any of my own records' `felt` lists (PS-1 D-PS1-3): the owner's slugs, the band among the state's bands, and the owner's words per locale. Passed on; never translated here.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `band` | integer | yes | ≥ 0 | Its band, `0 … bands - 1`: severity without knowing the words. |
+| `bands` | integer | yes | ≥ 1 | How many bands the state has. |
+| `state` | string | yes | length ≤ 64; matches `^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$` | The state's slug (`hunger`, `sleepiness`, …). |
+| `texts` | object of [`FeltText`](#model-felttext) | yes |  | The owner's words per locale (`en` always). |
+| `word` | string | yes | length ≤ 64; matches `^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$` | The word's slug (`peckish`, `drowsy`, …). |
+
+### Model FeltText
+
+One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3).
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `state` | [`WorldText`](#model-worldtext) | yes |  | The state's name in that locale: the owning pack's label. |
+| `word` | [`WorldText`](#model-worldtext) | yes |  | The word in that locale: the owning pack's label. |
+
 ### Model FoodEnergyLine
 
 My food-energy reserve in kcal, as `needs` computed it for me now.
@@ -753,6 +776,7 @@ needs' `Needs`, disclosed to me only: how I feel, in the pack's own words.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
+| `felt` | array of [`FeltLine`](#model-feltline) | no |  | What I feel, from every `felt` list of my own records, in record order. |
 | `food_energy` | [`FoodEnergyLine`](#model-foodenergyline) or null | no | default `null` | My food-energy reserve in kcal, only in a world whose hunger is a reserve (ARC-370). |
 | `needs` | array of [`NeedLine`](#model-needline) | yes |  | Each need of my `words` map, in the record's order. |
 
@@ -839,7 +863,7 @@ One unit of this kind I have started: `left` of its `of` portions remain.
 
 ### Model Outcome
 
-Type: [`Accepted`](#model-accepted) or [`Rejected`](#model-rejected) or [`Unavailable`](#model-unavailable) or [`Refused`](#model-refused) or [`SeatLost`](#model-seatlost).
+Type: [`Accepted`](#model-accepted) or [`Rejected`](#model-rejected) or [`Unavailable`](#model-unavailable) or [`Refused`](#model-refused) or [`StillSpeaking`](#model-stillspeaking) or [`SeatLost`](#model-seatlost).
 
 ### Model PageRef
 
@@ -1115,6 +1139,16 @@ Kind `sleep`: lie down to sleep where I am, for `minutes` minutes.
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
 | `kind` | `spoken_to` | no | default `spoken_to` | — |
+
+### Model StillSpeaking
+
+`say` only: the line was not said, because `speaker` (the person spoken to, or I) is still speaking until world second `until`. The world offers no `talk` by or to a person who is speaking, and refuses one `busy` (conversation, `ARC-393`); `until` is what the world discloses about that person (its `speaking` record). Nothing waits: say it again once a view offers talking to that person (`wait` for `offer_available`).
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `still_speaking` | no | default `still_speaking` | Always `still_speaking`. |
+| `speaker` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Who is still speaking: the person spoken to, or my own person. |
+| `until` | integer | yes |  | The world second the line in progress ends, as the world disclosed it. |
 
 ### Model StopAct
 

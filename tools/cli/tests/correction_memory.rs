@@ -299,7 +299,7 @@ async fn private_exchange(run: &Run, mut erin: Held) {
         .await;
     let secret = run.lines.secret();
     erin.client
-        .submit_accepted(talk(erin.id, dev, &secret))
+        .talk_accepted(talk(erin.id, dev, &secret), dev)
         .await;
     assert!(
         consult_on(&run.store, "dev", &secret).await.is_some(),
