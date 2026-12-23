@@ -1,11 +1,12 @@
 # PR RI: authorable initial acquaintance, so housemates and spouses start out knowing each other
 
-## DRAFT r3, awaiting refreeze
+## DRAFT r3, approved by the operator, awaiting the red team
 
 **Design revision:** r3 (2026-12-22). r2 (head `5e4823ed3`) was marked frozen on 2026-12-22. The red team then found its main
 LM claim false in the code (F1 of `/Users/yuema137/mineworld-worktrees/_reviews/847-20261222.md`), and the fix enters r2's
-non-goals, so the freeze is withdrawn. r3 needs the operator's refreeze (Q-RI-6). Nothing here authorizes implementation.
-**Rulings held** (operator, 2026-12-22, relayed by the coordinator; given before the red team's findings were known): Q-RI-1 … Q-RI-5, §8.
+non-goals, so the freeze was withdrawn. **The operator approved r3's three additions on 2026-12-22 (Q-RI-6): freeze and implement once the
+red team passes r3.** That pass is outstanding, so this is not frozen yet. Nothing here authorizes implementation.
+**Rulings held** (operator, 2026-12-22, relayed by the coordinator; Q-RI-1 … Q-RI-5 were given before the red team's findings were known, Q-RI-6 after): §8.
 **Implementation base:** `origin/main` with FR-1 (#861) merged (§3.4). Audited at `8167836a2`; `systems/relationships` is
 unchanged from there to `e2a54383c`. FR-1's code was read at `5805d4b8d`.
 **Execution contract:** §10. **Lifecycle:** DRAFT, not started.
@@ -317,7 +318,7 @@ required.
 | **Q-RI-3** | What does genesis state? | **Ruled 2026-12-22:** prior history: no `became-acquainted`, first met before the world. Following the same reason, no `relationship-changed` (§3.2) |
 | **Q-RI-4** | May an authored list exceed `known_at_most`? | **Ruled 2026-12-22, as recommended:** refused at load |
 | **Q-RI-5** | An interim line in the persona? | **Ruled 2026-12-22, as recommended:** no; the person learns of the tie from the world |
-| **Q-RI-6** | **Refreeze as r3?** Three things were added that no earlier question named: (a) the person's own memory section reads their own relationship record, so the LM code changes in one place; (b) the tie is also a genesis fact, seen by its holder alone; (c) an entry may give explicit numbers instead of a level, for "knows well, dislikes" | **Open. Recommended: yes to all three.** Without (a), a wife's prompt says she met her husband today. (b) gives the biography its opening. (c) is the only way to write a known and disliked person |
+| **Q-RI-6** | **Refreeze as r3?** Three things were added that no earlier question named: (a) the person's own memory section reads their own relationship record, so the LM code changes in one place; (b) the tie is also a genesis fact, seen by its holder alone; (c) an entry may give explicit numbers instead of a level, for "knows well, dislikes" | **Ruled 2026-12-22: yes to all three**; freeze once the red team passes r3. Without (a), a wife's prompt says she met her husband today. (b) gives the biography its opening. (c) is the only way to write a known and disliked person |
 
 ## 9. Ledger
 
@@ -325,6 +326,8 @@ required.
 - 2026-12-22: r2, frozen on the coordinator's instruction with the operator's rulings.
 - 2026-12-22: r3, back to draft after the red team's FAIL on r2. Q-RI-1, Q-RI-4 and Q-RI-5 recorded as ruled. `ARC-398` was taken by #871, so this
   record is `ARC-400`. No implementation, $0.
+
+- 2026-12-22: Q-RI-6 ruled yes to all three, relayed by the coordinator. Not frozen: the red team's re-review of r3 is outstanding.
 
 | Red-team item on r2 | Disposition in r3 |
 | --- | --- |
