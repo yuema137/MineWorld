@@ -351,6 +351,14 @@
           "title": "Shuffle People",
           "type": "boolean"
         },
+        "speakers_waiting": {
+          "default": 4,
+          "description": "How many people's lines to the seat may wait at once, one line per person, from 1 to 16. A line that finds them all taken is remembered, never consulted, and counted (`unasked_full`). The default is the usual largest conversation, four people (Dunbar, Duncan & Nettle 1995), so three of them speaking to me and one passer-by.",
+          "maximum": 16,
+          "minimum": 1,
+          "title": "Speakers Waiting",
+          "type": "integer"
+        },
         "think_every_minutes": {
           "default": 60,
           "description": "INTERIM until the motivation pack, then off by default (operator, 2026-12-13: a fixed rhythm is too rigid; people think when they perceive a change, when a felt state crosses a band, and when their own activity ends or commitment comes). The period of the seat's thinking rhythm in world minutes: 0 is off, else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult restarts it, and each seat's first tick has a seeded phase. The default, 60, and the sweep 30/60/120 are the ruling on the emergence audit (2026-12-13, audit-emergence.md \u00a77.1, Q-EM-1); the period is reported with every run, and its effect is a measured finding.",
