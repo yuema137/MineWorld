@@ -98,19 +98,24 @@ pub(crate) fn offered(
         ];
     };
     let permitted = allowed(world, observer, here);
+    // validate's order: 7, the floor (CC-d), after the place (6), as LT-s §7.1 orders it.
+    let speaking = mineworld_conversation::is_speaking(world, observer);
     let bounds = terms(world, observer, here);
     let at = morning_after(world.at(), &bounds);
     // validate's order: the bounds (5) before the place (6).
     let until = match alarm_within(world.at(), Asked::Until(at), &bounds) {
         Err(refusal) => until.refused(refusal),
         Ok(_) if !permitted => until.refused(Rejection::PermissionDenied),
+        Ok(_) if speaking => until.refused(Rejection::Busy),
         Ok(_) => Offer::complete(&SleepUntil::new(at), SpatialRequirement::NONE)
             .expect("sleep-until encodes"),
     };
-    let sleep = if permitted {
-        sleep
-    } else {
+    let sleep = if !permitted {
         sleep.refused(Rejection::PermissionDenied)
+    } else if speaking {
+        sleep.refused(Rejection::Busy)
+    } else {
+        sleep
     };
     vec![sleep, until]
 }

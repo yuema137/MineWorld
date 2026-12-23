@@ -20,6 +20,11 @@ mineworld-governance = { path = "../governance" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+# A line's speaking time (CC-d, `DEP-168`): UAX #29 word and grapheme boundaries, and the Unicode
+# Script_Extensions property, behind `utterance::units`. Pinned exactly: a change of Unicode tables is a
+# save-format event (the pack's `VERSION` is bumped and `tests/units_golden.rs` re-recorded).
+unicode-script = "=0.5.7"
+unicode-segmentation = "=1.12.0"
 
 [dev-dependencies]
 # The tests walk people closer with `move`, the way a client does; the pack itself never names it.

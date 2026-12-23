@@ -1123,6 +1123,19 @@ msgstr "对{target}说："
 msgid "ui.input.hint"
 msgstr "Enter 发送  ·  Esc 取消"
 
+# A line held while the world offers talking `busy` (PR CC-d, clients/shared/hud/held_line.gd).
+msgid "ui.talk.waiting"
+msgstr "等待对{target}说"
+
+msgid "ui.talk.waiting-speaking"
+msgstr "等待对{target}说：{who}还在说话，到{time}为止"
+
+msgid "ui.talk.waiting-speaking-self"
+msgstr "等待对{target}说：你还在说话，到{time}为止"
+
+msgid "ui.talk.not-sent"
+msgstr "未对{target}说出：连接已断开"
+
 msgid "loading.quit"
 msgstr "退出（Esc）"
 

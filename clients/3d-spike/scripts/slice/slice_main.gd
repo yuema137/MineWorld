@@ -863,9 +863,11 @@ func _link() -> void:
 			_loading.show_stage(MineWorldText.text(key, args))
 		if hud != null and notice:
 			hud.toast(MineWorldText.text(key, args)))
-	link.spoke.connect(func(line: String) -> void:
+	# A heard line is captioned for its world speaking time at the clock's scale (PR CC-d, PRESENTATION.md §11).
+	var caption_time := SliceCaptionTime.from_pack(SlicePack.current)
+	link.spoke.connect(func(line: String, at: Variant, until: Variant) -> void:
 		if hud != null:
-			hud.caption(line))
+			hud.caption(line, caption_time.seconds(at, until, clock.world_time.time_scale())))
 	link.start(address, SliceLink.seat_from_args(), SliceLink.invite_from_args(),
 		SliceLink.nickname_from_args())
 	# Connected only: the player targets by aiming (`SliceTargeting`), so the

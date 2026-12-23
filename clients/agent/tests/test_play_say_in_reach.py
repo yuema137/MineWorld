@@ -1,6 +1,6 @@
 """`say_in_reach`, the play test's step 10 (#649), against scripted views: a refusal for distance (or the adapter's
 `not_offered` for the same walk) re-picks only when someone moved, and is otherwise an offer the dispatch disagrees
-with (ARC-34)."""
+with (ARC-34). A `still_speaking` answer (a line takes speaking time, CC-d) is tried again from a fresh view."""
 
 from __future__ import annotations
 
@@ -75,3 +75,12 @@ def test_another_refusal_is_the_answer_and_is_not_retried() -> None:
     answer, spoken = run([view(E4=1000), view(E5=900)], [other, ACCEPTED])
     assert answer["outcome"] == other
     assert spoken == ["E4"]
+
+
+def test_a_listener_who_started_speaking_is_tried_again_once_offered() -> None:
+    # E4 offered at the look, then mid-line by the say (CC-d, ARC-393): `still_speaking`, never an ARC-34 failure;
+    # the next fresh view's offer hears the line. Nobody moved, so only the floor explains the first answer.
+    still: dict[str, Any] = {"kind": "still_speaking", "speaker": "E4", "until": 25230}
+    answer, spoken = run([view(E4=1000), view(E4=1000)], [still, ACCEPTED])
+    assert answer["outcome"] == ACCEPTED
+    assert spoken == ["E4", "E4"]
