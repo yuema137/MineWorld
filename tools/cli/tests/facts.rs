@@ -75,7 +75,7 @@ async fn a_line_reaches_who_was_there_and_nobody_else() {
 
     // A line to Alice: a Place(café) fact naming the visitor and Alice, not the wanderer.
     let (_, events) = a
-        .submit_accepted(talk(visitor, alice, "good morning"))
+        .talk_accepted(talk(visitor, alice, "good morning"), alice)
         .await;
     let by_a = learned(&mut a, Duration::from_millis(600)).await;
     let by_b = learned(&mut b, Duration::from_millis(600)).await;
@@ -130,7 +130,9 @@ async fn a_line_reaches_who_was_there_and_nobody_else() {
     })
     .await;
 
-    let (_, later) = a.submit_accepted(talk(visitor, alice, "and goodbye")).await;
+    let (_, later) = a
+        .talk_accepted(talk(visitor, alice, "and goodbye"), alice)
+        .await;
     let by_a = learned(&mut a, Duration::from_millis(600)).await;
     let by_b = learned(&mut b, Duration::from_millis(600)).await;
     let second = line(&later, &by_a);

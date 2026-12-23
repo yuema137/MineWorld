@@ -92,8 +92,18 @@ rates on one joint roll (operator ruling A), and replies come at reply consults 
 resident's day moves in all three worlds. The files were re-written by the test's writer. Nothing posture-related
 changed, so the posture-withheld independence check was not repeated.
 
-**PS-1 #848, 2026-12-14 (fixed on `fix/lockstep-regressions`, red on main after the merge).** `needs-interactions-configured`
-goes from schema 3 to 4, so Market Town's genesis fact 27 and its `history` fingerprint line moved (11 276 facts,
-`e5db3443…` → `5d81ca40…`). Every other line, facts and counts included, is unchanged, and the writer left Lakeside
-and Social Café unchanged. Re-written by the test's writer. Nothing posture-related changed, so the
-posture-withheld independence check was not repeated.
+**Re-written 2026-12-13 (PR CC-d, `ARC-393`, `impl/cc-d-speaking-time` merged with main `8131701a0`).** A line takes
+speaking time, its speaker holds the floor, silence counts from its end, and an addressed seat replies at the line's
+end. Every resident's day moves in all three worlds; no `talk` is refused `Busy`. The files were re-written by the
+test's writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence
+check was not repeated.
+After merging main `f1b9fb7a0` (PS-1's sleep pressure, #848) into the CC-d branch, the Market Town file was re-written
+again by the writer: only its history fingerprint line moved (11 279 facts, `92205647…` → `5c3a2712…`).
+
+**Re-written 2026-12-22 (PR CC-d, after merging main `bf0ec80c5`, LT-a #851, and `cc136fb04`, #866).** LT-a's
+movement v4 raises `walk-ended` to schema 2 (`ARC-394`), and the version is part of every such fact's stored bytes, so
+all three files' `history` fingerprint line moved (Lakeside 10 393 facts `86eaa583…` → `ffa0e016…`; Market Town
+11 279 facts `5c3a2712…` → `012274f2…`; Social Café 13 423 facts `a52f1a10…` → `68bdc3b9…`); every other line, facts
+and counts included, is unchanged, so no decision moved. Re-written by the test's writer
+(`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not
+repeated.

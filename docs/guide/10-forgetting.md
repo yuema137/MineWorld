@@ -113,9 +113,9 @@ Then run thirty days, and keep them in a save:
 ```console
 $ mineworld run forgetting/corner-shop --headless --seed 1 --days 30 --save forgetting/saves/before
 ...
-requests   accept-invitation accepted 289
+requests   accept-invitation accepted 297
 ...
-requests   invite accepted 434
+requests   invite accepted 440
 ...
 facts      relationship-changed 22
 ...
@@ -254,13 +254,13 @@ section  relationships:
 ```console
 $ mineworld run forgetting/corner-shop --headless --seed 1 --days 30 --save forgetting/saves/after
 ...
-facts      relationship-changed 40
+facts      relationship-changed 34
 ...
-activity   days 1-30  ana move 1832 talk 949  ben move 2023 talk 1278  cai move 1717 talk 1273
+activity   days 1-30  ana move 1831 talk 830  ben move 2037 talk 1018  cai move 1774 talk 1052
 ...
 ```
 
-**You should see** 40 level crossings instead of 22. The `activity` numbers are the same as in step
+**You should see** 34 level crossings instead of 22. The `activity` numbers are the same as in step
 10.2: people do exactly the same things. Only how they feel about it changed.
 
 ### Step 10.6 — See a friendship cool down

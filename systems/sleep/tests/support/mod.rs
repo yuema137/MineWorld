@@ -162,14 +162,25 @@ impl Town {
         Self::build(kind, false, None)
     }
 
+    /// The world with sleep and without the conversation pack (CC-d C2: sleep reads conversation's
+    /// `is_speaking` through its published function only, with no system dependency).
+    pub fn without_conversation(kind: Kind) -> Self {
+        let assembled = assemble_with(kind, true, false, None);
+        Self::begin(kind, assembled)
+    }
+
     fn build(kind: Kind, sleep: bool, section: Option<Emission>) -> Self {
+        Self::begin(kind, assemble(kind, sleep, section))
+    }
+
+    fn begin(kind: Kind, assembled: Assembled) -> Self {
         let Assembled {
             mut world,
             providers,
             places,
             people,
             facts,
-        } = assemble(kind, sleep, section);
+        } = assembled;
         let log = world.genesis(GENESIS, facts).expect("begins");
         Self {
             kind,
@@ -186,14 +197,21 @@ impl Town {
 
 /// The packs of a test world, installed in the order a World Pack lists them.
 pub fn compose(sleep: bool) -> (World, Vec<Box<dyn PerceptionProvider>>) {
+    compose_with(sleep, true)
+}
+
+/// [`compose`], with or without the conversation pack.
+pub fn compose_with(sleep: bool, conversation: bool) -> (World, Vec<Box<dyn PerceptionProvider>>) {
     let mut world = World::new();
     let mut providers: Vec<Box<dyn PerceptionProvider>> = Vec::new();
     world.install(PresenceSystem).expect("presence");
     providers.push(Box::new(PresenceSystem));
     world.install(MovementSystem).expect("movement");
     providers.push(Box::new(MovementSystem));
-    world.install(ConversationSystem).expect("conversation");
-    providers.push(Box::new(ConversationSystem));
+    if conversation {
+        world.install(ConversationSystem).expect("conversation");
+        providers.push(Box::new(ConversationSystem));
+    }
     if sleep {
         world
             .install(SleepSystem)
@@ -213,7 +231,17 @@ pub struct Assembled {
 }
 
 pub fn assemble(kind: Kind, sleep: bool, section: Option<Emission>) -> Assembled {
-    let (mut world, providers) = compose(sleep);
+    assemble_with(kind, sleep, true, section)
+}
+
+/// [`assemble`], with or without the conversation pack.
+pub fn assemble_with(
+    kind: Kind,
+    sleep: bool,
+    conversation: bool,
+    section: Option<Emission>,
+) -> Assembled {
+    let (mut world, providers) = compose_with(sleep, conversation);
     let shape = layout(kind);
     let mut create = |key: &str, entity_type, tags: &[&str]| {
         world

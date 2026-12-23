@@ -19,9 +19,10 @@
   "ground": { "root_margin_m": 5.0, "land_margin_m": 60.0 },
   "events": {
     "bubble_seconds": 6.0,
+    "bubble_min_seconds": 2.5,
     "notice_seconds": 5.0,
     "types": {
-      "spoke": { "show": "bubble", "text": "utterance", "who": "speaker" },
+      "spoke": { "show": "bubble", "text": "utterance", "who": "speaker", "until": "until" },
       "group-activity-started": { "show": "notice" },
       "group-activity-ended": { "show": "notice" },
       "joined-group-activity": { "show": "notice" },

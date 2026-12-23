@@ -1290,6 +1290,9 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
       people do in `run`.
     - N1: the traceability check compares event ids as strings. N2: `place_names` has a fourth moment, at night.
     - N3: the guide's check mode passes on the head merged with main `cc136fb04`. The write-mode defect is #867.
+  - *Merged with CC-d (#862, main `e2a54383c`).* CC-d re-recorded the guide pages and all three `posture_life` files on
+    a base that already held PS-1 and LT-a, so main's versions are taken as they are and this branch re-records
+    nothing. Its earlier guide and `posture_life` numbers are superseded.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
 - [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**

@@ -106,7 +106,7 @@ $ mineworld run compare-decay/corner-shop --headless --seed 1 --days 30
 ...
 facts      relationship-changed 24
 ...
-activity   days 1-30  ana move 1830 talk 1118  ben move 2002 talk 1342  cai move 1728 talk 1335
+activity   days 1-30  ana move 1852 talk 960  ben move 2058 talk 1005  cai move 1770 talk 1109
 ...
 ```
 
@@ -197,7 +197,7 @@ $ mineworld run compare-decay/corner-shop --headless --seed 1 --days 30 --save c
 ...
 facts      relationship-changed 30
 ...
-activity   days 1-30  ana move 1830 talk 1118  ben move 2002 talk 1342  cai move 1728 talk 1335
+activity   days 1-30  ana move 1852 talk 960  ben move 2058 talk 1005  cai move 1770 talk 1109
 ...
 ```
 
@@ -210,11 +210,11 @@ activity   days 1-30  ana move 1830 talk 1118  ben move 2002 talk 1342  cai move
 ```console
 $ mineworld perceived compare-decay/corner-shop --save compare-decay/saves/after --person ben --json
 ...
-{"id":"[..]","at":[..],"event_type":"relationship-changed",[..]"from":"friend"[..]"to":"friendly"}}[..]
+{"id":"[..]","at":[..],"event_type":"relationship-changed",[..]"from":"close"[..]"to":"friend"}}[..]
 ...
 ```
 
-**你应该看到**，在很多行里，有一段关系从 `friend` 降到了 `friendly`。
+**你应该看到**，在很多行里，有一段关系从 `close` 降到了 `friend`。
 
 ### 世界这样变了
 

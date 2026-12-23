@@ -41,7 +41,7 @@ Then run the copy for three days, and ask who decides for whom:
 ```console
 $ mineworld run who-decides/corner-shop --headless --seed 1 --days 3
 ...
-activity   days 1-3  ana move 201 talk 90  ben move 250 talk 112  cai move 205 talk 116
+activity   days 1-3  ana move 200 talk 89  ben move 248 talk 111  cai move 213 talk 117
 ...
 $ mineworld decisions who-decides/corner-shop
 Corner Shop (corner-shop): decisions [..]
@@ -165,7 +165,7 @@ the names this build has.
 $ mineworld run who-decides/corner-shop --headless --seed 1 --days 3
 [mineworld] run Corner Shop (corner-shop): seats ana, ben, cai; seed 1; to day 3; pace 900s; in memory; decisions [..] (2 rule, 1 motivated)
 ...
-activity   days 1-3  ana move 216 talk 66  ben move 16 talk 34  cai move 213 talk 97
+activity   days 1-3  ana move 218 talk 52  ben move 15 talk 19  cai move 210 talk 75
 ...
 ```
 
@@ -174,8 +174,8 @@ side with step 9.1:
 
 | | Step 9.1 | Step 9.4 |
 | --- | --- | --- |
-| Ben's `move` | 250 | 16 |
-| Ben's `talk` | 112 | 34 |
+| Ben's `move` | 248 | 15 |
+| Ben's `talk` | 111 | 19 |
 
 Ben now stays where his needs keep him, instead of wandering. He also talks much less: with its
 default settings, the `motivated` model is a quiet one. Ana and Cai change a little too, because Ben is
@@ -209,7 +209,7 @@ Corner Shop (corner-shop): decisions [..]
 $ mineworld run who-decides/corner-shop --headless --seed 1 --days 3
 [mineworld] run Corner Shop (corner-shop): seats ana, ben, cai; seed 1; to day 3; pace 900s; in memory; decisions [..] (1 rule, 2 motivated)
 ...
-activity   days 1-3  ana move 213 talk 33  ben move 15 talk 18  cai move 17 talk 15
+activity   days 1-3  ana move 211 talk 38  ben move 15 talk 18  cai move 11 talk 19
 ...
 ```
 

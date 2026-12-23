@@ -61,7 +61,8 @@ pack today. Each kind of file has one location; nothing is copied between them.
 Also read as data: the far field (`far_field/<world-key>.yaml`, `docs/MODULE_SPEC.md` §6.1.1), the
 furnishing bindings (§5) and, for a world drawn from data, its depiction file
 (`depictions/<world-key>.yaml`, §7; `ARC-177`) and the place assets it places (`assets/places/`, §8; loaded
-from 16f-d2), and a world's sit-point depictions (`sit_points/<world-key>.yaml`, §10; `ARC-145`).
+from 16f-d2), a world's sit-point depictions (`sit_points/<world-key>.yaml`, §10; `ARC-145`), and how long a
+line of conversation is shown (`renderer/godot.yaml`'s `events.bubble_min_seconds`, §11; PR CC-d).
 
 **A world's chosen far field (`--far-field=<pack-dir>`, `ARC-376`).** A world this pack does not present
 gets its far field from a setting its author chose: `mineworld far-field <world> --setting <s> --into <dir>`
@@ -754,3 +755,31 @@ on the point's facing line, within the takes' own sideways travel, is sat on by 
 (`SliceSeating.slide_of`); any other (a chair's point behind the chair, `table-2.2`'s point to the side) is `cut`,
 taken in one frame, until S34-f2. Each depicted point of the drawn place also carries a pick volume on
 `Build.LAYER_TARGET` (`SlicePlayerSeat`), so E sits on the seat the reticle meets.
+
+## 11. `renderer/godot.yaml`: how long a line of conversation is shown (PR CC-d, `ARC-393`)
+
+Optional. JSON (as the 2D pack's file of the same name), read by `scripts/slice/caption_time.gd`
+(`SliceCaptionTime`) through `SlicePack.current.path("renderer/godot.yaml")`. The 3D client reads one key from
+it, the one the 2D client reads under the same name ([`clients/2d/PRESENTATION.md`](../2d/PRESENTATION.md) §4.1):
+
+```json
+{ "format": 1, "events": { "bubble_min_seconds": 2.5 } }
+```
+
+- **A heard line's caption** (a new entry of the observer's `conversation-history`, `SliceLink._hear`) stays
+  `max(events.bubble_min_seconds, (until − at) ÷ time_scale)` wall seconds, where `at` and `until` are the
+  entry's own fields (a line takes speaking time in world time: CC-d) and `time_scale` is the hosted clock's
+  scale from the latest `clock` frame (`SliceClock.world_time`). The shared rule is
+  `clients/shared/hud/line_time.gd` (`MineWorldLineTime`).
+- **A line with no `until`** — a history entry from before CC-d, or the player's own line echoed on its
+  accepted result, whose end the result does not carry — keeps the caption's own reading time
+  (`ControlsHud.caption`: 2.5 s plus one second per 14 characters, within 6 … 14 s).
+- **Absent file or key** (the greybox pack): `bubble_min_seconds` is 2.5. A value that is not a positive number
+  is ignored, and a file that is not a JSON object is reported as a warning; neither refuses the pack.
+- Presentation only: the span is the world's, the scale a unit conversion, and nothing decides what is sent.
+
+**A line typed while the floor is held** (not a pack setting; `scripts/slice/talk_line.gd`, the shared
+`clients/shared/hud/held_line.gd`). While the newest observation offers talking to the person `busy`, a typed line
+is held and the status line says "Waiting to say to {who}…", with "… is still speaking until {time}" when the
+world discloses `speaking { until }`. It is sent exactly as typed at the first observation whose offer no longer
+says `busy`; the client compares no time, and a `busy` the server still answers is shown as every refusal is.

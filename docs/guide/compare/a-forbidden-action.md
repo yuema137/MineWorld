@@ -33,13 +33,13 @@ Then run it for three days:
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 360
+requests   talk accepted 325
 ...
-activity   days 1-3  ana move 213 talk 113  ben move 247 talk 121  cai move 202 talk 126
+activity   days 1-3  ana move 205 talk 102  ben move 248 talk 103  cai move 203 talk 120
 ...
 ```
 
-**You should see** these numbers: everyone talked, 360 times in all.
+**You should see** these numbers: everyone talked, 325 times in all.
 
 ### Step 1.2 — Tell the world it has configuration
 
@@ -133,10 +133,13 @@ section  conversation:
     "parameters": {
       "forget_after_days": 0,
       "gap": 300,
+      "han_per_minute": 228,
       "longest_minutes": 0,
+      "morae_per_minute": 345,
       "part_after_length": false,
       "range": 3000,
-      "remembered": 32
+      "remembered": 32,
+      "words_per_minute": 193
     },
     "rules": [
       {
@@ -165,9 +168,9 @@ section  conversation:
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 315
+requests   talk accepted 304
 ...
-activity   days 1-3  ana move 201 talk 90  ben move 245 talk 111  cai move 205 talk 114
+activity   days 1-3  ana move 195 talk 85  ben move 245 talk 106  cai move 210 talk 113
 ...
 ```
 
@@ -177,13 +180,13 @@ activity   days 1-3  ana move 201 talk 90  ben move 245 talk 111  cai move 205 t
 
 | | Step 1.1 | Step 1.4 |
 | --- | --- | --- |
-| `talk accepted`, everyone | 360 | 315 |
-| Ana's `talk` | 113 | 90 |
-| Ben's `talk` | 121 | 111 |
-| Cai's `talk` | 126 | 114 |
+| `talk accepted`, everyone | 325 | 304 |
+| Ana's `talk` | 102 | 85 |
+| Ben's `talk` | 103 | 106 |
+| Cai's `talk` | 120 | 113 |
 
-Ana works in the shop all day, so she loses the most talk. Ben and Cai only visit the shop, so they lose
-a little. Nobody tried to talk in the shop and was refused: the world never offers a forbidden action,
+Ana works in the shop all day, so she loses the most talk. Ben and Cai only visit the shop, so their
+numbers move only a little (Ben's even rises a few, as his day runs differently). Nobody tried to talk in the shop and was refused: the world never offers a forbidden action,
 so a person does not pick it. The people now spend their day a little differently, so their walking
 numbers move too.
 

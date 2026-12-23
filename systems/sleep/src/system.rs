@@ -83,7 +83,9 @@ impl System for SleepSystem {
     /// `sleep`: 1. the payload decodes — `PreconditionFailed` otherwise; 2. the actor is a living
     /// Person and there is no target — `NoSupportedInteraction`; 3. not already asleep — `Busy`;
     /// 4. located — `PreconditionFailed`; 5. `for` within the bounds in force for the actor there —
-    /// [`OUT_OF_BOUND`], naming them; 6. sleep is allowed there (`src/place.rs`) — `PermissionDenied`.
+    /// [`OUT_OF_BOUND`], naming them; 6. sleep is allowed there (`src/place.rs`) — `PermissionDenied`;
+    /// 7. not saying a line (conversation's `is_speaking`, CC-d) — `Busy`. 6 before 7 is LT-s's order
+    /// (`pr-lt-s-sleep-home.md` §7.1).
     ///
     /// `sleep-until`: the same checks in the same order (one admission, [`may_sleep`]); at 5. `at − now`
     /// within the same bounds, in seconds — [`OUT_OF_BOUND`] for an `at` that is past, now, too near, too
@@ -344,6 +346,13 @@ pub(crate) fn may_sleep(
     let alarm = alarm_within(world.at(), asked, &bounds)?;
     if !allowed(world, actor, here) {
         return Err(Rejection::PermissionDenied);
+    }
+    // Nobody falls asleep mid-sentence (CC-d Q-CCd-8 (A), `ARC-393`): refused `Busy` while the
+    // sleeper's own line is being said. Read through conversation's published function only, so no
+    // system dependency (ARC-28): without conversation it answers "not speaking". After the place
+    // permission, which LT-s (`pr-lt-s-sleep-home.md` §7.1) orders first.
+    if mineworld_conversation::is_speaking(world, actor) {
+        return Err(Rejection::Busy);
     }
     Ok((here, alarm))
 }

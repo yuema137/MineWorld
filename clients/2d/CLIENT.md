@@ -54,9 +54,15 @@ give Bob the scarf), then `./mineworld-2d --seat bob` (accept the visitor's invi
 - The join screen lists the people the world offers. If somebody else is playing that person, the player
   is told so and may press **Take over**; the other player is told who took it and returns to their own
   join screen. After a dropped connection the player comes back as the same person.
-- A line spoken nearby appears as a bubble over the speaker; an activity starting nearby appears as a
-  short notice. A sleeper shows "Zz".
+- A line spoken nearby appears as a bubble over the speaker, for as long as the line takes to say at the
+  world's clock (never less than the pack's `bubble_min_seconds`; `PRESENTATION.md` §4.1); an activity
+  starting nearby appears as a short notice. A sleeper shows "Zz".
 - Menus list only what the world offered. A greyed entry carries the world's reason and may still be tried.
+- A line typed to someone while the world says talking to them is `busy` (they, or you, are still saying a
+  line: PR CC-d, `ARC-393`) is held and shown as waiting ("Waiting to say to Pia: Pia is still speaking until
+  7:42 PM"); it is sent exactly as typed when an observation offers talking to them again, and the server's
+  answer is shown as usual. `scripts/held_talk.gd` with the shared `clients/shared/hud/held_line.gd`; it
+  compares no time. A dropped connection forgets a held line and says so.
 - Where people trade, a panel opens beside the menu: on a person, what they sell, with *Buy*; on yourself,
   what the shop here sells, and your stall (put something up for sale, change a price, withdraw it).
   Prices are in the world's own money; the money line sits under the status. Sellers wear a price tag, and

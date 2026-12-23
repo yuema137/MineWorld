@@ -191,7 +191,8 @@ fn a_residents_lines_age_out_after_a_day_and_nothing_else_changes() {
         (&mut twin, &mut continuity.1),
     ] {
         starts.push(started(&cafe.talk("sam", "rita", T0, "first")));
-        starts.push(started(&cafe.talk("sam", "carl", T0, "to carl")));
+        // When Sam's first line ends, one second later (CC-d: the floor).
+        starts.push(started(&cafe.talk("sam", "carl", T0 + 1, "to carl")));
         starts.push(started(&cafe.talk("rita", "sam", T0 + 60, "a reply")));
     }
 

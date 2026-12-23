@@ -72,6 +72,14 @@ from mineworld_cognition.controller.consult import (
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.daily import DailyState
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
+from mineworld_cognition.controller.hold import (
+    MovedOn,
+    hold_until,
+    line_to,
+    reference,
+    released,
+    stale,
+)
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
     Counters,
@@ -107,6 +115,7 @@ from mineworld_cognition.controller.triggers import (
     person_of,
     upcoming_due,
 )
+from mineworld_cognition.controller.validate import Proposal
 from mineworld_cognition.errors import ConfigError
 from mineworld_cognition.gateway import GateOutcome, Router
 from mineworld_cognition.memory.home import SeatView
@@ -240,10 +249,14 @@ class SeatRunner:
                 "handbacks",
                 "unconfirmed_leaves",
                 "scope_defects",
+                "held_replies",
+                "dropped_held",
                 "asleep_dropped",
             ),
             0,
         )
+        self._moved_on = MovedOn()
+        """When the seat last set out or fell asleep (`hold.MovedOn`): what a held line is judged stale against."""
         self._asked: Asked | None = None
         self._daily: DailyState | None = None
         """The daily-life triggers' state (pr-lm-daily-life D-LDL-7), in process memory as `_asked` is."""
@@ -682,6 +695,8 @@ class SeatRunner:
         answer = await send_locked(self._submit_lock, expiry, self._clock, seat.submit, request)
         if isinstance(answer, Answered):
             self._last_action = (seat.connection, answer.action_id)
+            cursor = None if self._store is None else self._store.cursor()
+            self._moved_on.acted(request, _accepted(answer), cursor)
         return answer
 
     def _walking(self, seat: ResumingSeat) -> Walking:
@@ -781,6 +796,7 @@ class SeatRunner:
             trigger=trigger,
             heard_at=heard_at,
             stride_s=self._stride(),
+            holding=True,
         )
         world_at = prepared.world_at
         # QS28c-3: a withheld scope is logged before the consult's record, and no model sees its lines.
@@ -796,12 +812,20 @@ class SeatRunner:
             )
         answers: list[str] = []
         said: list[EventId] = []
+        held_s = 0.0
+
+        async def hold(proposal: Proposal) -> float | None:
+            nonlocal held_s
+            spent = await self._hold(seat, proposal, trigger)
+            held_s += spent or 0.0
+            return spent
 
         async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
             walk = request.action_type == WALK_TO
             if walk or request.action_type == SLEEP:
                 await self._stop_pacing()
-            answer = await self._submit(seat, request, expiry)
+            # The wall time a line was held does not spend the trigger's deadline (CC-d §4.4; `consult`).
+            answer = await self._submit(seat, request, Expiry(expiry.at + held_s))
             if isinstance(answer, Expired):
                 return answer
             answers.append(_answer_kind(answer))
@@ -836,6 +860,7 @@ class SeatRunner:
             affordable=lambda request: self._gateway.affords(
                 self._key, request, world_at=world_at, world_instance=seat.instance
             ),
+            hold=hold,
         )
         record = await consult(prepared.consult, deps)
         self._daily = daily.consulted(self._daily, self._observation().at)
@@ -851,6 +876,32 @@ class SeatRunner:
         self._stale_streak = 0
         self._account(seat, prepared.decision, record, tuple(answers), tuple(said))
         return record
+
+    async def _hold(self, seat: ResumingSeat, proposal: Proposal, trigger: Trigger) -> float | None:
+        """CC-d §4.4: a decided line to someone who holds the floor, or while I do, waits for an observation whose
+        `at` reaches the line's end (`hold.hold_until`): observation time, never wall time, whatever the time scale
+        (M-5). Returns the wall seconds held, or `None` when the line went stale meanwhile (#821): the conversation
+        ended, or I set out or fell asleep (`hold.stale`). A newer line of the same speaker cancels the consult and
+        its hold (`Pending.unless_preempted`)."""
+        seen = self._newest
+        partner = line_to(proposal)
+        if seen is None or partner is None:
+            return 0.0
+        until = hold_until(proposal, trigger, seen.frame.observation)
+        if until is None:
+            return 0.0
+        self._runner_counts["held_replies"] += 1
+        store = self._store_or_raise()
+        since = reference(trigger, partner, store.cursor())
+        started = self._clock()
+        while True:
+            observation = seen.frame.observation
+            if stale(since, partner, store, observation, self._moved_on) is not None:
+                self._runner_counts["dropped_held"] += 1
+                return None
+            if released(until, observation):
+                return self._clock() - started
+            seen = await seat.changed(seen)
 
     def _observation(self) -> Observation:
         if self._newest is None:
@@ -872,6 +923,7 @@ class SeatRunner:
                 NameBook.load(self._store_or_raise()),
                 stride_s=self._stride(),
                 locale=self._controller.locale,
+                holding=True,
             ),
             observation=observation,
         )

@@ -74,6 +74,7 @@ def detect(
                         kind="spoken_to",
                         speaker=speaker,
                         words=words if isinstance(words, str) else "",
+                        until=line_until(body),
                     )
                 )
         elif fact.event_type in ARRIVAL_EVENTS and here is not None and fact.place == here:
@@ -177,6 +178,13 @@ def upcoming_due(
 
 def _int(value: JsonValue) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def line_until(body: dict[str, JsonValue]) -> int | None:
+    """The world second a `spoke` line ends: its `until` (schema 2, CC-d §4.2). A schema-1 `spoke` has none, and its
+    line is read as ending where it began (`None`: nothing to hold). Only old cassettes and the suite's own
+    fixtures still carry schema 1; every world since CC-d states `until` (ARC-393)."""
+    return _int(body.get("until"))
 
 
 def body_of(fact: PerceivedEvent) -> dict[str, JsonValue]:
@@ -350,7 +358,7 @@ def suppression(
     speaker = trigger.speaker
     if trigger.kind != "spoken_to" or speaker is None:
         return None
-    if observation is not None and _parted(observation, speaker):
+    if observation is not None and parted(observation, speaker):
         return "closed"
     held = exchange(store, speaker, trigger.event)
     if held.lines - 1 >= CLOSING_SECTION and repeated(held):
@@ -360,7 +368,8 @@ def suppression(
     return None
 
 
-def _parted(observation: Observation, speaker: EntityId) -> bool:
+def parted(observation: Observation, speaker: EntityId) -> bool:
+    """Whether the observation shows my `talk` to `speaker` refused `conversation-closed`: the world parted us (G4)."""
     for offer in observation.affordances:
         reason = offer.unavailable_reason
         if (

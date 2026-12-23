@@ -47,6 +47,7 @@ fn said(speaker: u64, words: &str, at: i64) -> Heard {
     Heard::new(
         PersonId::new(id(speaker), EntityType::Person).expect("a person"),
         WorldTime::from_seconds(at),
+        WorldTime::from_seconds(at + 1),
         Utterance::new(words).expect("a legal utterance"),
     )
 }

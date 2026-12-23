@@ -43,7 +43,7 @@ Copy-Item -Recurse corner-shop who-decides
 ```console
 $ mineworld run who-decides/corner-shop --headless --seed 1 --days 3
 ...
-activity   days 1-3  ana move 201 talk 90  ben move 250 talk 112  cai move 205 talk 116
+activity   days 1-3  ana move 200 talk 89  ben move 248 talk 111  cai move 213 talk 117
 ...
 $ mineworld decisions who-decides/corner-shop
 Corner Shop (corner-shop): decisions [..]
@@ -164,7 +164,7 @@ Corner Shop (corner-shop): decisions [..]
 $ mineworld run who-decides/corner-shop --headless --seed 1 --days 3
 [mineworld] run Corner Shop (corner-shop): seats ana, ben, cai; seed 1; to day 3; pace 900s; in memory; decisions [..] (2 rule, 1 motivated)
 ...
-activity   days 1-3  ana move 216 talk 66  ben move 16 talk 34  cai move 213 talk 97
+activity   days 1-3  ana move 218 talk 52  ben move 15 talk 19  cai move 210 talk 75
 ...
 ```
 
@@ -172,8 +172,8 @@ activity   days 1-3  ana move 216 talk 66  ben move 16 talk 34  cai move 213 tal
 
 | | Step 9.1 | Step 9.4 |
 | --- | --- | --- |
-| Ben 的 `move` | 250 | 16 |
-| Ben 的 `talk` | 112 | 34 |
+| Ben 的 `move` | 248 | 15 |
+| Ben 的 `talk` | 111 | 19 |
 
 Ben 现在按需要待在一个地方，不再到处走。他说话也少多了：用默认设置时，`motivated` 是个安静的 model。
 Ana 和 Cai 的数字也变了一点，因为 Ben 在他们身边的时间少了。
@@ -206,7 +206,7 @@ Corner Shop (corner-shop): decisions [..]
 $ mineworld run who-decides/corner-shop --headless --seed 1 --days 3
 [mineworld] run Corner Shop (corner-shop): seats ana, ben, cai; seed 1; to day 3; pace 900s; in memory; decisions [..] (1 rule, 2 motivated)
 ...
-activity   days 1-3  ana move 213 talk 33  ben move 15 talk 18  cai move 17 talk 15
+activity   days 1-3  ana move 211 talk 38  ben move 15 talk 18  cai move 11 talk 19
 ...
 ```
 

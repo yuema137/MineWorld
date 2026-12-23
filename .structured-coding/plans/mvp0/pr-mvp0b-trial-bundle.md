@@ -378,6 +378,96 @@ Results are recorded here when they arrive (§8).
 | Prototype 3D start on the profile overlay (Market Town) | NOT RUN: C1's launcher semantics check is this evidence. The freeze precedes it deliberately (N8): `config::profile` was read in source by the designer and the red team. |
 | Dry run on main for C2 (Q-TB-1, first of two) | dispatched 2026-12-13, run 49156265967 at `25c92fe3d`, `-f draft=false`; result pending |
 
+### 8.1 Implementation ledger (branch `impl/mvp0b-bundle`)
+
+Commits:
+- `4e4a2d9df` C1+C2: `scripts/trial_bundle.py`, `scripts/trial_sources.py`, `scripts/trial_selftest.py`;
+- `839ccfed5` C3: the checklist §0 and the milestone handoff §1.2 (en + zh-CN), and D-7 recorded as ruled (hashes before the rebase onto `origin/main`; after it, `bd57874b2` and `7d83d7d5a`).
+- `5a12b08a4` #842 red-team fixes: C1 option (b), a CI verdict needs the leg's smoke log to agree with its step (case (m), mutant M-l); N1, folder links documented and link counts recorded; N3, case (k) reports a crash itself.
+- next commit: `BUNDLE.toml` read with universal newlines (CRLF on Windows, found by the real run; mutant M-n), and a refused run keeps the targets already done in its manifest.
+
+| Item | C1 | C2 | C3 |
+| --- | --- | --- | --- |
+| Implementation | [x] profile overlay, per-target folder and pages, manifest `trial-bundle/2`, `--measure` on both layouts | [x] run checks with provenance and per-mode smoke, download, sha and member digest with link handling, carry zips, host smoke | [x] §0 and §1.2 rewritten; no sentence names `runtime/launch.toml` as the trial's mechanism |
+| Deterministic validation | [x] `--self-test` PASS (C1 a–g); [ ] real local trial plus 3D start (§8.2) | [x] `--self-test` PASS (C2 a–l); [ ] real `--from-run` on run 49156265967 | [x] `check_doc_headings.py`: 274 sections, none duplicated |
+| LLM logic review | [x] see §8.3 | [x] see §8.3 | [x] the mirrors add nothing the English lacks |
+
+**Planted mutants.** Each mutant was applied to a copy of `scripts/`, and each turns the self-test red. The script
+is in the session scratchpad (`mutants.sh`).
+
+| Mutant | Effect | Caught by |
+| --- | --- | --- |
+| M-0 | writes into `runtime/` | (a) |
+| M-d | Windows pages in LF | (c) |
+| M-f | an existing profile overwritten | (f) |
+| M-c0 | `from_run` skips the digest check | C2 (c) through `from_run` |
+| M-c0b | `listing` reports `digest_ok` as always true | (c) |
+| M-a | path guard removed | (d) |
+| M-b | tag-run refusal removed | (f) |
+| M-c | an unrequested mode recorded `local` | (l) |
+| M-c2 | missing smoke lines read as `local` | (l) |
+| M-e | `release.yml` blob check skipped | (i) |
+| M-e2 | ancestor check skipped | (i) |
+| M-j | the both-step verdict forced to `ci` | (j) |
+| M-k | link escape guard removed | (k) escape not refused (after N3; before it, a crash) |
+| M-l | the smoke log not compared with the step | (m) |
+| M-n | `BUNDLE.toml` CRLF not normalised | (a): the planted Windows bundle, written with CRLF as a Windows runner writes it, no longer verifies |
+
+Lint: `ruff 0.8.4 --select E,F,W` reports only two E501 string lines (Chinese page text and a doc string).
+
+**Bounded deviations, recorded.**
+1. C1 and C2 landed as one commit: they share `finish_target` and the manifest schema, and were written together.
+   Each keeps its own ledger column and validation.
+2. The self-test lives in `scripts/trial_selftest.py`, a third file, instead of growing `trial_bundle.py` past
+   about 950 lines. It is test-only; `ci_layer.py` still calls `trial_bundle.py --self-test`.
+3. `gh run view` has no `path` field. The workflow path, event, branch, head and status come from
+   `gh api repos/{owner}/{repo}/actions/runs/<id>`; the jobs and their steps come from `gh run view --json jobs`.
+4. The link guard of §3.2 step 3 has no separate "leaves the top folder" check. Every member shares the one top
+   folder, so that check was unreachable and was removed. A link that leaves the archive is refused.
+5. A local smoke failure of a mode is recorded `local-failed`, as a fifth value next to `ci-failed`.
+
+### 8.2 Real runs
+
+| Run | Result |
+| --- | --- |
+| Local trial `--rev 25c92fe3d --smoke` under the slot (`/Users/yuema137/mineworld-worktrees/_trial-tb/local/20261213-25c92fe3`) | **PASS**, 843.8 s (sccache; 1283 s on 2026-11-28 without it). Smoke per mode: 2d `local`, 3d `local`, both `local-failed` (step 4+5 FAIL, the known F-RC-7: the 3D client seated `wanderer` fails its link probe, which is why `release.yml` runs it non-blocking on a dry run). START-HERE marks the 2D + 3D line 未经验证 with that result; the verdict stays PASS (I-TB-4). |
+| Bundle unchanged after the trial (I-TB-1) | **PASS**. `package.py file_digest` of the delivered bundle equals `BUNDLE.toml`'s `files_sha256` (`80a2eb9e…878e`); `runtime/launch.toml` is absent. Before this PR the delivered bundle's digest no longer matched. |
+| 3D start on the profile overlay (`--measure`, under the slot) | **PASS for the world choice**: the launcher logged `3D on market-town`, the server `Market Town (market-town)`, the client `[slice] world market-town`, `saves/market-town` was created, and it quit cleanly. `--measure` itself exits 1: the client logged no `client scene visible` line in 180 s. Its last startup lines are `seated as visitor` and `in the The Flats (not drawn by this slice)`. **Finding for the coordinator (outside this PR):** the packaged 3D Market Town seats the player in The Flats, which the 3D slice does not draw (HOME-b gave `visitor` a home), so trial check 2's "Market Town on foot" may open on an undrawn place. |
+| Dry run 49156265967 (main `25c92fe3d`, `-f draft=false`) | completed `success`: every bundle, smoke and parity job green; `draft` skipped. `gh release view test-49156265967`: not found (`draft_release: none`). Its artifacts expire 2026-12-20T19:55Z. |
+| `--from-run 49156265967 --smoke`, first attempt (`_trial-tb/run/20261214-25c92fe3`) | **FAIL, a real defect in this PR, now fixed.** `windows-x86_64`: "BUNDLE.toml names None". The Windows runner writes `BUNDLE.toml` with CRLF (18 CRs in the member); `package.py` reads it back through `read_text`'s universal newlines, but `listing` matched the raw bytes. The fix normalises CRLF. The self-test now plants Windows bundles with CRLF, and mutant M-n is caught by (a). macOS and both Linux targets had passed before the refusal. |
+| A transient retry | `gh api` failed with "error connecting to api.github.com"; refused correctly, folder removed, rerun. |
+| `--from-run 49156265967 --smoke` (`/Users/yuema137/mineworld-worktrees/_trial-tb/run2/20261214-25c92fe3`) | **PASS** in 245 s. Provenance: the head is an ancestor of `origin/main`, and the `release.yml` blob equals main's (`f6250b54…`). Per target, below. |
+
+Per target of that run:
+
+| Target | `digest_ok` | Links | Files | Smoke 2d / 3d / both | Carry zip |
+| --- | --- | --- | --- | --- | --- |
+| macos-universal | true | 0 | 783 | `local` / `local` / `local-failed` (package.py smoke on this Mac, on the CI archive) | 361.5 MB |
+| linux-x86_64 | true | 0 | 774 | `ci` / `ci` / `ci-failed` | 315.2 MB |
+| linux-arm64 | true | 0 | 774 | `ci` / `ci` / `ci-failed` | 313.0 MB |
+| windows-x86_64 | true | 0 | 771 | `ci` / `ci` / `ci-failed` | 322.3 MB |
+
+- **Option (a), observed: the jobs API reports a failed `continue-on-error` step as `success`.** For every leg (macos-26, macos-15, ubuntu-24.04, ubuntu-24.04-arm, windows-2025), the API gives `Steps 4+5, 6: the launcher with both clients` = `success`, while that leg's `release-smoke-<leg>.log` shows the 2D + 3D step FAIL (F-RC-7). A verdict read from the step alone would have certified 2D + 3D on every platform. Option (b), the log agreement, is what records it `ci-failed`, and every START-HERE marks that line 未经验证 (not verified).
+- **N1:** the real archives hold no links (0 on all four), as `write_archive` implies.
+- I-TB-1: all four archives match their `.sha256`, and their recomputed `files_sha256` matches `BUNDLE.toml`.
+
+### 8.3 Logic review (author)
+
+- I-TB-1: no code path writes under a bundle. The local build places the bundle and then writes only beside it;
+  `--from-run` copies archives unchanged. Self-test (a) and M-0 cover it.
+- I-TB-3:
+  - `check_run` refuses on path, event or branch, status, head presence, `--rev` or ancestor, the workflow blob,
+    and the required jobs, in that order.
+  - Without `--rev`, the reference blob is `origin/main`'s. A stale local `origin/main` can only refuse more,
+    never accept more.
+- I-TB-4: CI per-mode verdicts come only from each step's own conclusion. `local` comes only from a parsed PASS
+  pair: the mode's step and the clean exit after it.
+- Untrusted data (I-TB-6):
+  - archives are read through `zipfile` and `tarfile` streaming;
+  - nothing is extracted except by `package.py smoke`'s own guarded unpack;
+  - the carry zip is written from the trial's own folder.
+- Restart behaviour: an existing non-empty trial folder is refused, never merged into.
+
 ## 9. Operator questions (each with a recommendation)
 
 - **Q-TB-1 (= D-7). Authorize release-workflow dispatch dry runs.** One `workflow_dispatch` of `release.yml` on

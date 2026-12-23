@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use mineworld_contracts::{
     Action, Component, EntityId, EntityType, EventEnvelope, LocalPosition, Location, Observation,
-    PerceivedEntity, PlaceId, Tag,
+    PerceivedEntity, PlaceId, Tag, WorldTime,
 };
 use mineworld_conversation::{ConversationHistory, Heard, Spoke, Talk};
 use mineworld_group_activity::{Invited, Participation};
@@ -237,15 +237,22 @@ pub fn walks(observation: &Observation<Value>) -> bool {
 /// (`invited`, the invitee). What a host gives a reply consult for (`DECISIONS.md` `ARC-392`), and the stimuli
 /// the reactive rungs answer: [`PacedRuleController`](crate::PacedRuleController)'s reply and invitation
 /// answer, and `motivated`'s. A letter, a notice or a line overheard addresses nobody here.
-pub fn addresses(observer: EntityId, fact: &EventEnvelope) -> bool {
+///
+/// When it does, the instant the stimulus is complete: a line's end, `spoke.until` (CC-d, `ARC-393`: a line
+/// takes speaking time, and its speaker holds the floor until then); an invitation's own instant.
+pub fn addresses(observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
     let record = fact.payload();
     if let Ok(bytes) = record.payload_for::<Spoke>() {
         return serde_json::from_slice::<Spoke>(bytes)
-            .is_ok_and(|spoke| spoke.listener().entity_id() == observer);
+            .ok()
+            .filter(|spoke| spoke.listener().entity_id() == observer)
+            .map(|spoke| spoke.until());
     }
     if let Ok(bytes) = record.payload_for::<Invited>() {
         return serde_json::from_slice::<Invited>(bytes)
-            .is_ok_and(|invited| invited.invitee().entity_id() == observer);
+            .ok()
+            .filter(|invited| invited.invitee().entity_id() == observer)
+            .map(|_| fact.at());
     }
-    false
+    None
 }
