@@ -13,6 +13,7 @@
 //! (`rapier.rs`), everything else is integer geometry. The resolver keeps nothing: no static, no
 //! cache, no clock — a replayed world asks it again and is told the same thing (`ARC-25`).
 
+use mineworld_contracts::Rejection;
 use mineworld_contracts::SystemId;
 use mineworld_contracts::{
     EntityId, EntityType, ItemId, LocalPosition, Location, Millimetres, PersonId, PlaceId,
@@ -214,6 +215,12 @@ impl ArrivalResolver for BodiesSystem {
             resolution = resolution.displacing(person, relocated(now, at));
         }
         resolution
+    }
+
+    /// An entry into a place with an occupancy limit (`ARC-394`; `occupancy.rs`): `place-full` once
+    /// it holds its limit, a resident always admitted to their own home.
+    fn admits(&self, world: &WorldRead<'_>, arriving: &Arriving) -> Result<(), Rejection> {
+        crate::occupancy::admits(world, arriving)
     }
 }
 

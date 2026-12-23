@@ -376,6 +376,7 @@ A body: in a place file, the walkable floor and the solids standing on it (floor
 | `at` | [Lies](#section-body-lies) | no | — | — | Where an object lies: a place and a point on its floor. Required, with `shape`, in an item's body. |
 | `floor` | [Floor](#section-body-floor) | no | — | — | A place's walkable floor: an axis-aligned rectangle whose edge is the place's walls. Required in a place's body. |
 | `furnishings` | list of [Furnishing](#section-body-furnishing) | no | — | — | The named pieces standing on a place's floor that a body can meet — tables, chairs, shelf units: at most 64 (`ARC-307`). Each is named by at least one solid's `furnishing`; a Presentation Pack draws it by its `kind`. |
+| `occupancy` | [AuthoredOccupancy](#section-body-authoredoccupancy) | no | — | — | The most people a place admits besides its residents (`ARC-394`): `ibc`, to derive it from the floor and the place's role tag with the occupant-load factors of IBC 2021 Table 1004.5, or a whole number of people, 1 to 10000. Absent: no limit. A resident is always admitted to their own home, whatever the count. A place whose tags map to no IBC use gets no limit, and `mineworld validate` lists it. |
 | `shape` | [BodyShape](#section-body-bodyshape) | no | — | — | An object's shape. Required, with `at`, in an item's body. |
 | `solids` | list of [AuthoredSolid](#section-body-authoredsolid) | no | — | — | The solid boxes standing on a place's floor — counters, tables, pillars: at most 64. Nobody stands inside one or walks through it. Two whose footprints share any area must be parts of one thing: the same `group`, or the same `furnishing` (`ARC-332`). |
 
@@ -418,6 +419,14 @@ body:
 ```
 
 ### Types used above
+
+<a id="section-body-authoredoccupancy"></a>
+
+#### `AuthoredOccupancy`
+
+`body.occupancy` as authored: `ibc`, or a whole number of people in `1 ..= 10 000`.
+
+**Type:** whole number or [Ibc](#section-body-ibc).
 
 <a id="section-body-authoredsolid"></a>
 
@@ -514,6 +523,16 @@ A box's half-extents, in millimetres.
 | `x` | [Millimetres](#section-body-millimetres) | yes | — | — | Half the box's width (east–west), in millimetres: 50 to 400. |
 | `y` | [Millimetres](#section-body-millimetres) | yes | — | — | Half the box's depth (south–north), in millimetres: 50 to 400. |
 | `z` | [Millimetres](#section-body-millimetres) | yes | — | — | Half the box's height, in millimetres: 50 to 500. |
+
+<a id="section-body-ibc"></a>
+
+#### `Ibc`
+
+The literal `ibc`.
+
+**Type:** `ibc`.
+
+- `ibc`: Derive from IBC 2021 Table 1004.5.
 
 <a id="section-body-lies"></a>
 

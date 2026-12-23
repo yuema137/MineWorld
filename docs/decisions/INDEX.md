@@ -216,6 +216,10 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-393](ARC-393.md) | A line takes speaking time, which belongs to conversation; its speaker holds the floor until it ends |
 | [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure (amends ARC-129) |
 | [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding; profile lists (amends ARC-123) |
+| [ARC-392](ARC-392.md) | Initiative is a world-time rate; an addressed seat is consulted one world second after the line |
+| [ARC-394](ARC-394.md) | A place may refuse an entry: occupancy, `place-full` at the door, residents always admitted |
+| [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure |
+| [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -311,4 +315,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-392](ARC-392.md) | Initiative is a world-time rate; an addressed seat is consulted one world second after the line |
 | [DEP-169](DEP-169.md) | A small town generator of our own over cited federal tables; no city, name or synthetic-population tool |
 | [DEP-170](DEP-170.md) | FIPS as an offline oracle for the three-process tiredness model |
-| [DEP-171](DEP-171.md) | Motivation models adopted, runtimes not: MicroPsi2, Concordia, Humanoid Agents, AgentSociety compared |
+| [DEP-171](DEP-171.md) | Motivation models adopted, runtimes not |
