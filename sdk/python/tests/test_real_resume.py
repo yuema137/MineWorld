@@ -22,11 +22,12 @@ import pytest
 import support
 from conftest import Start
 from realserver import INVITE, Server, perceived_export, seated
-from test_real_server import TALK, walk_into_reach
+from test_real_server import TALK, may_talk, walk_into_reach
 from websockets.asyncio.client import ClientConnection
 from websockets.asyncio.client import connect as websocket_connect
 
 from mineworld_sdk import (
+    Answered,
     CursorCell,
     PerceivedBatch,
     ResumingSeat,
@@ -36,7 +37,7 @@ from mineworld_sdk import (
 )
 from mineworld_sdk.wire.contract import Accepted
 from mineworld_sdk.wire.frames import Invite
-from mineworld_sdk.wire.ids import EntityKey, EventId, JsonValue, ResumeSecret
+from mineworld_sdk.wire.ids import ActionId, EntityKey, EventId, JsonValue, ResumeSecret
 
 pytestmark = pytest.mark.real_server
 
@@ -125,6 +126,7 @@ class Speaker:
 
     def __init__(self, visitor: SeatSession, alice: SeatSession) -> None:
         self.visitor, self.alice = visitor, alice
+        self.last: ActionId | None = None
 
     @classmethod
     async def seated(cls, server: Server) -> Speaker:
@@ -134,22 +136,17 @@ class Speaker:
         return cls(visitor, alice)
 
     async def say(self, line: str) -> set[str]:
-        async def offered() -> None:
-            while True:
-                seen = (await self.visitor.changed()).observation
-                if any(
-                    a.action_type == TALK and a.target == self.alice.observer and a.available
-                    for a in seen.affordances
-                ):
-                    return
-
-        await asyncio.wait_for(offered(), PATIENCE_S)
-        seen = (await self.visitor.changed()).observation
+        offering = await may_talk(self.visitor, self.alice.observer, self.last)
         outcome = await self.visitor.submit(
-            offers.request(seen, TALK, target=self.alice.observer, payload={"utterance": line})
+            offers.request(
+                offering.observation, TALK, target=self.alice.observer, payload={"utterance": line}
+            )
         )
         result = getattr(outcome, "result", None)
-        assert isinstance(result, Accepted), f"the line {line!r} was not accepted: {outcome}"
+        assert isinstance(outcome, Answered) and isinstance(result, Accepted), (
+            f"the line {line!r} was not accepted: {outcome}"
+        )
+        self.last = outcome.action_id
         return {str(event) for event in result.accepted.events}
 
     async def leave(self) -> None:
