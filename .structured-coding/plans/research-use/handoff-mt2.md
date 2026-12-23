@@ -44,14 +44,17 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
 2. **The red team on #871** at `9e53a0c2e`, after #861's review; nothing is pushed before its findings arrive.
 3. **The coordinator's answer on F-MT2-36 (`walk-to`'s `tags`) and F-MT2-37 (`people: present`)**: a public contract
    and frozen default data. Change neither before it. T-3, T-16 and AC-MT2-8 depend on it.
-4. Golden order: #862 (merged), #859, #845, #861, then MT-2. C1–C3 and C7 move no golden.
+4. **The coordinator's answer on F-MT2-40**: whether an LM seat is stepped at a line's end.
+5. **The red team's reading of `mineworld_persistence::world_before`** (F-MT2-39), a new public read-only function.
+6. Golden order: #862 (merged), #859, #845, #861, then MT-2. C1–C3 and C7 move no golden.
 
 ## Next actions (exact)
 
 1. Answer the red team on C1–C3 and C7.
 2. Decisions wanted: F-MT2-21 (red team), F-MT2-27 and F-MT2-28 (coordinator).
-3. C6's rest: the mutants' verdicts; T-10, T-13 part 2, T-20 and the other kill points; after the answer above T-3, T-16
-   and AC-MT2-8. `decisions`' golden is re-recorded once, after #845 is on main (only the new `occasions` lines differ).
+3. C6's rest, after the answers above: T-3, T-16, AC-MT2-8; `test_a_wording_varied_loop_…` (F-MT2-40). T-2, T-10, T-12,
+   T-13 part 2 and T-20 are done (`drive_tests.rs`, `drive_cadence.rs`), and every §4.1 mutant that can be planted is
+   caught. `decisions`' golden is re-recorded once, after #845 is on main (only the new `occasions` lines differ).
 4. AC-MT2-9 last: one Haiku session, at most US$0.10. Nothing has been spent.
 
 ## Notes for whoever resumes
