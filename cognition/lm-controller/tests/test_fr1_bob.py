@@ -209,3 +209,42 @@ def test_a4_the_buy_offer_says_which_kind_and_for_how_much() -> None:
     with seat_view(identity) as store:
         situation = Situation.of(observation, NameBook.load(store))
     assert [offer.wording for offer in situation.offers] == ["buy one newspaper for $2.00 here"]
+
+
+def test_a_remembered_staff_notice_keeps_its_cap() -> None:
+    # N2 (`_reviews/861-20261214.md`; ledger §15.11): Gate session 2 remembered the staff notice cut at 160 bytes,
+    # `… costs $0.05 for each started minu…`, without its cap. The line budget now holds an owner's wording, so the
+    # rule is remembered whole. The text is the one employment and notices write (`terms.rs`, `notices/wording.rs`).
+    identity = StoreIdentity(world_instance=INSTANCE, seat=EntityKey("bob"), self_entity=BOB)
+    notice = fact(
+        900,
+        34_200,
+        "notice-published",
+        {"topic": "staff.rules"},
+        subjects=[EMPLOYER],
+        participants=[],
+        place=None,
+    )
+    worded = _worded(
+        notice,
+        {
+            "text": 'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
+            "started late by more than {2} costs {0} for each started minute, at most {1} a shift.",
+            "refs": [
+                {"amount": {"value": 5, "unit": "money"}},
+                {"amount": {"value": 300, "unit": "money"}},
+                {"duration": 300},
+            ],
+        },
+    )
+    with seat_view(identity) as store:
+        names = NameBook.load(store)
+        names.learn_unit("money", "$", 2)
+        ingest(store, [worded], EventId("900"))
+        text = retrieve(store, RecallQuery(at=49_201)).render()
+    expected = (
+        'Day 1 09:30: Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
+        "started late by more than 5 minutes costs $0.05 for each started minute, at most $3.00 a shift."
+    )
+    lines = [re.sub(r" \[#[0-9,#]+\]$", "", line) for line in text.splitlines()]
+    assert expected in lines, text

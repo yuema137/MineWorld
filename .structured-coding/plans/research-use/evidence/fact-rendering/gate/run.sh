@@ -2,9 +2,11 @@
 # FR-1 Gate 1 (pr-fr-worded-facts.md §9.3): one luna lockstep session of the treatment world for one world day,
 # the baseline's seed, seats, decisions and cadence (x-t3-resp-on-s201: stride 30, pace 900), with a token cap
 # that keeps the spend under the US$0.90 hard stop. Bulky output under _evidence/fact-rendering/gate/<label>.
-# Usage: run.sh LABEL
+# Usage: run.sh LABEL [CONFIG]   (CONFIG: a file beside this script, default luna-gate.toml; the N2 re-Gate
+# passes luna-regate.toml, its US$0.75 cap)
 set -u
 LABEL=$1
+CONFIG=${2:-luna-gate.toml}
 E=/Users/yuema137/mineworld-worktrees/_evidence
 G=$E/fact-rendering/gate
 T=$G/$LABEL
@@ -14,7 +16,7 @@ WORLD=$E/fact-rendering/worlds/mt-jobs-resp-fr1
 DEC=$E/exp-social-2/explore/t3-resp-on-lm6.yaml
 if [ -e "$T" ]; then echo "gate: $T exists" >&2; exit 1; fi
 mkdir -p "$T"
-cp "$REPO/.structured-coding/plans/research-use/evidence/fact-rendering/gate/luna-gate.toml" "$T/local.toml"
+cp "$REPO/.structured-coding/plans/research-use/evidence/fact-rendering/gate/$CONFIG" "$T/local.toml" || exit 1
 cd "$REPO" || exit 1
 "$MW" decisions "$WORLD" --decisions "$DEC" --json > "$T/seats.json" || exit 1
 . "$HOME/.config/mineworld/secrets.env"
