@@ -3212,7 +3212,7 @@ pub enum Lattice   { On, Off }                // the interim uniform rhythm for 
 trait DecisionModel { …; fn occasions(&self, p: &Self::Parameters) -> Occasions; fn lattice(&self, p: &Self::Parameters) -> Lattice; }
 ```
 
-No bundled model declares `Perceived` yet: `drive`, below, is the first, and lands with C6 of `pr-mt2-drive-occasions.md`.
+`drive`, below, is the one bundled model that declares `Perceived`.
 
 | Occasion | `Addressed` seat (`rule`, `motivated`: fixed, `ARC-392`) | `Perceived` seat (`drive`) |
 | --- | --- | --- |
@@ -3235,9 +3235,7 @@ the same occasions from the server, without a promise of the exact instant. Cons
 order. A run report states, per seat, the model, lattice on or off and its period, `think_every_minutes` for LM
 seats, and occasions counted by kind — never an instant.
 
-**The bundled needs-comparing model, `drive`** (`cognition/drive`, `ARC-398`; `motivation.md` §4.2). **Not built yet:
-this paragraph and its list are the contract C6 of `pr-mt2-drive-occasions.md` implements; until it lands, `drive` is an
-unknown model and is refused at load.** A pure,
+**The bundled needs-comparing model, `drive`** (`cognition/drive`, `ARC-398`; `motivation.md` §4.2). A pure,
 stateless, integer decision list over motive **bands**. It reads economy's `shop-stock` sign, presence's places and
 passages, home's own-home disclosure, the offers with their availability, and `motivation`'s `motives` record;
 nothing else. **No dice, no clock, no rate, no continuous quantity** (E-6): its decision is a function of its

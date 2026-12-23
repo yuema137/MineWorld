@@ -9,7 +9,7 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
 | Binding docs | `CLAUDE.md`; `docs/ENGINEERING_RULES.md` §23 (E-4 amended); `motivation.md` §§4.2–4.5, §7; `mt-conversation.md`; `pr-mt1-traits-social.md` §7 |
 | Worktree / branch | `/Users/yuema137/mineworld-worktrees/impl-mt2`, `impl/mt2-drive-occasions` |
 | Base | `origin/main @ cc136fb04` (2026-12-22; MT-1 #860, MC-0 #855, LT-a #851 merged) |
-| Approved scope | design §2.3; now: C1, C2, C3 (except `movement`'s provider, which waits on RP-a), C7. C4–C6 wait for RP-a #845 |
+| Approved scope | design §2.3; C1–C5 and C7 done; C6 in progress |
 | Frozen invariants | I-MT2-1 … I-MT2-8 (design §2.5) |
 | Endpoint authority | implementation + local validation, semantic commits, branch push, PR create/update: authorized (coordinator dispatch 2026-12-22, operator merge/publication grant 2026-11-27 in `CLAUDE.md` §3.4). Merge: never by this session (primary merges after red team + mutant). Spending: none until AC-MT2-9 (one Haiku session ≤ US$0.10) |
 | Validation budget | package-scoped tests via `/Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh`, one package per command; no local full workspace (R-LOAD-1); GitHub CI does not gate |
@@ -34,19 +34,24 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
   steps at channel instants, `think_every_minutes` 0, `schedule`'s provider (F-MT2-25).
 - **C3's rest**: `movement` needs no provider (F-MT2-20); T-17 is the evidence.
 
+- **F-MT2-9 is ruled** (2026-12-22) and built: `d3d1afcdf` (`sent-invitations`, group-activity `SystemVersion` 4) and
+  `7ad32fd3c` (2D panel, agent adapter, LM prompt; the 3D client shows no invitations).
+- **C6, first part:** `37ff88355` (crate `cognition/drive`, `pair-town`, `drive_cadence`), `a8b174764` (reference).
+
 ## Waiting on
 
 1. **RP-a #845** on main, to push: then merge `origin/main` and check that the tree difference is only MT-2's.
 2. **The red team on #871** at `9e53a0c2e`, after #861's review; nothing is pushed before its findings arrive.
-3. **An operator decision on F-MT2-9** before C6: `invite` changes nothing its inviter sees. The coordinator is
-   asking the operator; implement neither option until then.
+3. **The coordinator's answer on F-MT2-36 (`walk-to`'s `tags`) and F-MT2-37 (`people: present`)**: a public contract
+   and frozen default data. Change neither before it. T-3, T-16 and AC-MT2-8 depend on it.
 4. Golden order: #862 (merged), #859, #845, #861, then MT-2. C1–C3 and C7 move no golden.
 
 ## Next actions (exact)
 
 1. Answer the red team on C1–C3 and C7.
 2. Decisions wanted: F-MT2-21 (red team), F-MT2-27 and F-MT2-28 (coordinator).
-3. C6, once F-MT2-9 is ruled; then move T-1, T-2 and T-10's cases onto `drive`'s real binary runs.
+3. C6's rest: the mutants' verdicts; T-10, T-13 part 2, T-20 and the other kill points; after the answer above T-3, T-16
+   and AC-MT2-8. `decisions`' golden is re-recorded once, after #845 is on main (only the new `occasions` lines differ).
 4. AC-MT2-9 last: one Haiku session, at most US$0.10. Nothing has been spent.
 
 ## Notes for whoever resumes
