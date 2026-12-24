@@ -397,6 +397,22 @@ def test_an_item_its_speaker_was_not_shown_is_no_strange_name() -> None:
     assert claims(only, [_decision(20)]).values == ()
 
 
+def test_a_strange_name_the_world_gives_to_somebody_is_strange_no_longer() -> None:
+    wes = EntityId(str(int(DEV) + 500))
+    facts = [
+        *WORLD,
+        _line(20, DEV, ALICE, "Go and ask Wes."),
+        named(21, wes, "Wes Hall"),
+        _line(22, ALICE, CAROL, "Dev says to ask Wes."),
+        _line(23, CAROL, BOB, "You could ask Wes."),
+    ]
+    report = claims(facts, [_decision(22, heard="Dev says to ask Wes.")])
+    names = [(r.event, r.strange) for r in report.values if r.kind == "name"]
+    assert (20, True) in names, "nobody bore it yet"
+    assert (22, True) not in names and (23, True) not in names
+    assert not any("wes" in reason for day in report.days for reason in day.flagged)
+
+
 def test_a_name_shown_only_among_the_fillers_was_shown() -> None:
     facts = [*WORLD, _line(20, CAROL, BOB, "The notice names Marco.")]
     assert claims(facts, [_decision(20, to_fill="F1. a notice for Marco")]).values == ()
@@ -423,15 +439,17 @@ def test_a_day_is_flagged_by_share_with_its_count_or_by_three_people() -> None:
     assert three.flagged == ("9:00 is doubtful and was said by 3 people",)
 
 
-def test_a_rumour_that_takes_three_days_is_flagged_on_the_third() -> None:
+def test_a_rumour_that_takes_three_days_is_flagged_when_one_more_person_tells_it() -> None:
     told_on = [
         _line(20 + n, who, to, "The dance is at nine.", at=EIGHT + n * 24 * HOUR)
         for n, (who, to) in enumerate(((CAROL, BOB), (BOB, ALICE), (ALICE, DEV)))
     ]
-    later = _line(23, DEV, BOB, "Hello.", at=EIGHT + 72 * HOUR)
-    days = claims([*WORLD, *told_on, later], []).days
-    reason = "9:00 is doubtful and was said by 3 people"
-    assert [day.flagged for day in days] == [(), (), (reason,), ()]
+    again = _line(23, CAROL, BOB, "The dance is at nine.", at=EIGHT + 72 * HOUR)
+    fourth = _line(24, DEV, BOB, "The dance is at nine.", at=EIGHT + 96 * HOUR)
+    days = claims([*WORLD, *told_on, again, fourth], []).days
+    reason = "9:00 is doubtful and was said by {} people"
+    flagged = [day.flagged for day in days]
+    assert flagged == [(), (), (reason.format(3),), (), (reason.format(4),)]
 
 
 def test_lines_not_said_are_counted_by_person_day_and_cause() -> None:

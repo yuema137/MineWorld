@@ -31,8 +31,8 @@ FLAG_SHARE_PERCENT = 5
 FLAG_LEAST = 5
 FLAG_PEOPLE = 3
 """A day is flagged when more than `FLAG_SHARE_PERCENT` of the values said that day, and at least `FLAG_LEAST` of them,
-are doubtful; or when one such value is said again and `FLAG_PEOPLE` people have said it by then, on whichever days: a
-rumour takes its time. Proposed, without a source (§6)."""
+are doubtful; or when somebody says one such value for the first time and `FLAG_PEOPLE` people have said it by then, on
+whichever days: a rumour takes its time. Proposed, without a source (§6)."""
 
 
 SOURCELESS: frozenset[Status] = frozenset({"unshown", "no_log"})
@@ -376,11 +376,12 @@ def _days(
             record = deciding.get(line.event)
             if record is not None and record.record.proposal is not None:
                 quoted.update({each.outcome for each in record.record.proposal.quoted})
+        grown = dict.fromkeys(row.value for row in doubtful if row.speaker not in people[row.value])
         for row in doubtful:
             people[row.value].add(row.speaker)
         flagged = [
             f"{value} is doubtful and was said by {len(people[value])} people"
-            for value in dict.fromkeys(row.value for row in doubtful)
+            for value in grown
             if len(people[value]) >= FLAG_PEOPLE
         ]
         if len(doubtful) >= FLAG_LEAST and 100 * len(doubtful) > FLAG_SHARE_PERCENT * len(traced):

@@ -26,7 +26,17 @@ from memory_fixtures import spoke as lie
 from mineworld_sdk.session import Answered, RefusedRequest
 from mineworld_sdk.wire.contract import ActionRequest, Rejected
 from mineworld_sdk.wire.ids import ActionId, ActionTypeId, JsonValue
-from scripted_seat import PLACE, FakeClock, Link, ScriptedServer, perceived, spoke, until, welcome
+from scripted_seat import (
+    OBSERVER,
+    PLACE,
+    FakeClock,
+    Link,
+    ScriptedServer,
+    perceived,
+    spoke,
+    until,
+    welcome,
+)
 from support import completion, run
 from test_fact_recalls import (
     CODE_QUOTE,
@@ -38,6 +48,7 @@ from test_fact_recalls import (
     _text,  # pyright: ignore[reportPrivateUsage]
 )
 from test_lockstep_seat import hello, serve, step
+from test_second_speaker import _unasked  # pyright: ignore[reportPrivateUsage]
 from test_speaking_hold import (
     _frame,  # pyright: ignore[reportPrivateUsage]
     _line,  # pyright: ignore[reportPrivateUsage]
@@ -353,6 +364,13 @@ class _ThenTimesOut:
         return None
 
 
+TRIPS: dict[str, Any] = {
+    "policy": "failure-rate",
+    "parameters": {"window": 1, "min_consults": 1},
+}
+"""One failed decision opens the breaker."""
+
+
 def test_a_seat_whose_reask_times_out_is_not_handed_back(tmp_path: Path) -> None:
     """The hosted seat, the only one a timeout can reach: in lockstep a model that stays away stops the run. Without
     words refused first, the same timeout hands the seat back."""
@@ -401,31 +419,72 @@ def test_a_seat_whose_reask_times_out_is_not_handed_back(tmp_path: Path) -> None
 
 def test_a_breaker_opened_after_refused_words_acts_at_the_next_decision(tmp_path: Path) -> None:
     """The failed re-ask opens the breaker. The seat stays until Bob's next line, and leaves before it is asked about,
-    so the fallback has that whole line and nothing of the refused one."""
+    so the fallback has that whole line and nothing of the refused one. Back in the seat, the model is not asked about
+    that line a second time."""
     say = json.dumps({"act": "say", "to": "Bob", "words": MARCO, "offer": None, "recalls": []})
     backend = _ThenTimesOut(say)
     log = tmp_path / "store" / "alice.decisions.jsonl"
-    trips = {"policy": "failure-rate", "parameters": {"window": 1, "min_consults": 1}}
+    cooldown = {**TRIPS["parameters"], "cooldown_world_s": 100}
 
-    async def scenario() -> tuple[list[str], int]:
+    async def scenario() -> tuple[list[str], int, int]:
         link = Link(welcome(resume=1, took_over="hosted"), _frame(1, 4, speaking_until=None))
-        runner = _runner(tmp_path, ScriptedServer(link), backend, FakeClock(), trips)
+        # The fallback answered Bob while it had the seat.
+        reply = spoke("4", speaker=OBSERVER, listener=BOB, at=41)
+        back = Link(
+            welcome(resume=2, took_over="hosted"),
+            perceived("4", reply),
+            _frame(1, 45, speaking_until=None),
+        )
+        clock = FakeClock()
+        server = ScriptedServer(link, back)
+        runner = _runner(tmp_path, server, backend, clock, {**TRIPS, "parameters": cooldown})
         task = asyncio.create_task(runner.run())
         await until(lambda: "join" in link.kinds(), "the join")
         link.say(perceived("2", _line("2", at=4, ends=None)))
         await until(lambda: log.exists() and bool(read_decisions(log)), "the decision")
         await _settle()
         after_refusal, asked = link.kinds(), backend.calls
+        clock.now += 95  # Back 10 s after this line, well before its 20 s deadline.
         link.say(_frame(2, 40, speaking_until=None), perceived("3", _line("3", at=40, ends=None)))
         await until(lambda: "leave" in link.kinds(), "the open breaker's handback")
+        await until(lambda: "join" in back.kinds(), "the rejoin")
+        await _settle()
         more = backend.calls - asked
+        back.say(_frame(2, 50, speaking_until=None), perceived("5", _line("5", at=50, ends=None)))
+        await until(lambda: len(read_decisions(log)) > 1, "a decision on the line after the rejoin")
         await _stop(task)
-        return after_refusal, more
+        return after_refusal, more, back.kinds().count("submit")
 
-    kinds, more = run(scenario())
+    kinds, more, submitted = run(scenario())
     assert "leave" not in kinds, "the refused decision hands nothing back"
-    assert more == 0, "the next line is the fallback's from the start"
-    assert len(read_decisions(log)) == 1
+    assert (more, submitted) == (0, 0), "the next line is the fallback's, then and after the rejoin"
+    assert [record.input.trigger.event for record in read_decisions(log)] == ["2", "5"]
+    assert _unasked(tmp_path) == [("3", "handed-back")]
+
+
+def test_an_open_breaker_leaves_a_seat_without_a_fallback_where_it_is(tmp_path: Path) -> None:
+    """Nobody would answer in its place: the next line is asked about."""
+    say = json.dumps({"act": "say", "to": "Bob", "words": MARCO, "offer": None, "recalls": []})
+    backend = _ThenTimesOut(say)
+    log = tmp_path / "store" / "alice.decisions.jsonl"
+
+    async def scenario() -> list[str]:
+        link = Link(welcome(resume=1), _frame(1, 4, speaking_until=None))
+        runner = _runner(tmp_path, ScriptedServer(link), backend, FakeClock(), TRIPS)
+        task = asyncio.create_task(runner.run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", _line("2", at=4, ends=None)))
+        await until(lambda: log.exists() and bool(read_decisions(log)), "the decision")
+        link.say(_frame(2, 40, speaking_until=None), perceived("3", _line("3", at=40, ends=None)))
+        await until(lambda: len(read_decisions(log)) > 1, "a decision on the next line")
+        await _settle()
+        kinds = link.kinds()
+        await _stop(task)
+        return kinds
+
+    assert "leave" not in run(scenario())
+    assert [record.input.trigger.event for record in read_decisions(log)] == ["2", "3"]
+    assert _unasked(tmp_path) == []
 
 
 @pytest.mark.parametrize("controller", [{"name_check": False}, {"locale": "zh_Hans"}])

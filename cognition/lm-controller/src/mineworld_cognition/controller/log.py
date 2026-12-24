@@ -476,6 +476,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             attributes=inputs.attributes,
             shuffle_people=inputs.shuffle_people,
             name_check=inputs.name_check,
+            locale=inputs.locale,
         ),
         deps,
     )

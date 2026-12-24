@@ -233,7 +233,6 @@ def test_the_decision_log_keeps_what_the_prompt_showed_of_a_filler() -> None:
             observation=dollar(),
             trigger=due(),
             heard_at=dollar().at,
-            stride_s=0,
         )
     section = prepared.decision.to_fill
     assert section.startswith("TO FILL")

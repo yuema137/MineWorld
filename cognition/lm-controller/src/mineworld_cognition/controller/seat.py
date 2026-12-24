@@ -709,26 +709,27 @@ class SeatRunner:
     def _unanswered(self, line: Trigger, reason: NotAnswered) -> None:
         self._log.unasked(UnaskedRecord(seat=str(self._key), event=line.event, reason=reason))
 
-    def _too_late(self, trigger: Trigger) -> None:
+    def _undecided(self, trigger: Trigger, reason: NotAnswered) -> None:
         """No decision is logged for `trigger`; a person's line gets its row."""
         if trigger.kind == "spoken_to":
-            self._unanswered(trigger, "late")
+            self._unanswered(trigger, reason)
 
     async def _consults(self, seat: ResumingSeat) -> bool:
         """Runs one consult at a time. Returns `True` when the seat must be handed back (§5.8)."""
         while True:
-            await self._pending.ready()
-            if self._breaker_open() and self._hosted_here(seat):
-                # Opened by a decision whose words were refused, which hands nothing back itself (`_handback_due`): it
-                # acts now, before the next decision is begun. What waits keeps its place, as at any handback.
-                return True
             waiting = await self._pending.take()
             trigger, heard_at, received, _ = waiting
+            if self._breaker_open() and self._hosted_here(seat):
+                # Opened by a decision whose words were refused, which hands nothing back itself (`_handback_due`): it
+                # acts now, before the next decision is begun. This trigger is the fallback's, and I do not take it up
+                # again after the rejoin; other speakers' lines keep their place, as at any handback.
+                self._undecided(trigger, "handed-back")
+                return True
             expiry = Expiry.after(received, self._controller.consult_deadline_s)
             observed = await before(expiry, self._clock, self._observed.wait)
             if isinstance(observed, Expired) or expiry.passed(self._clock()):
                 self._runner_counts["stale_triggers"] += 1
-                self._too_late(trigger)
+                self._undecided(trigger, "late")
                 continue
             store, spoken = self._store_or_raise(), self._superseded(trigger)
             lost = turn_lost(waiting, store, self._observation(), self._moved_on, spoken)
@@ -849,7 +850,7 @@ class SeatRunner:
             self._runner_counts["stale_triggers"] += 1
             self._stale_streak += 1
             if self._stale_streak < STALE_STREAK:
-                self._too_late(trigger)
+                self._undecided(trigger, "late")
                 return record
             record = stale_streak_record(record)
         self._stale_streak = 0

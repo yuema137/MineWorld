@@ -3,7 +3,10 @@
 A strange name is found where it is first said, by the same rule that refuses one at run time (`said.invented_names`):
 against what the speaker was shown, or, for a speaker without a log (a player, an outside agent, a person run by rules),
 against the names the world itself uses. From then on it is looked for in every line, whoever says it, since a listener
-who was told it has it in their own prompt.
+who was told it has it in their own prompt, until the world gives it to somebody or something.
+
+As at run time, a name with one word in it that its speaker was shown, or that the world uses when the speaker has no
+log, counts as partly known and is not listed.
 """
 
 from __future__ import annotations
@@ -40,18 +43,16 @@ class Names:
             if run not in {value.words for value in known}:
                 self._learn(run)
         found: dict[str, Value] = {}
+        # What the world itself uses is not strange, whatever its speaker was shown: "Croissant" is an item.
+        names = self._world.names_text()
         for form, name in self._forms.items():
             start = find_name(words, form)
-            if start is not None:
+            if start is not None and unknown_words(form, names):
                 found.setdefault(name, Value("name", 0, form, start, name))
         return (*known, *found.values())
 
     def _learn(self, run: str) -> None:
-        """The whole name, and each word of it the world itself does not use. A name made only of the world's own words
-        is not strange, whatever its speaker was shown: "Croissant" is an item."""
-        unknown = unknown_words(run, self._world.names_text())
-        if not unknown:
-            return
+        """The whole name, and each word of it."""
         name = self._forms.get(run, run)
-        for form in (run, *unknown):
+        for form in (run, *run.split()):
             self._forms.setdefault(form, name)
