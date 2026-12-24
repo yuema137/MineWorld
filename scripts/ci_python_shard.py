@@ -44,6 +44,7 @@ LM_FILE_SECONDS: dict[str, float] = {
     "test_lockstep_daily_life.py": 432.9,
     "test_inspect_cli.py": 351.3,
     "test_retention_policies.py": 289.7,
+    "test_occasion_push.py": 260.0,
     "test_retention_real.py": 250.2,
     "test_home_scale.py": 213.6,
     "test_home_transparency_frames.py": 133.5,
@@ -76,7 +77,9 @@ Runners differ: files took 0.7 to 1.4 times as long in run 51581820917 (#900). T
 `test_milestone_d_100_days.py` is the larger of its two. `test_lockstep_closings.py`, made shorter in between, took
 398 s on a runner that needed about 0.7 of this table's seconds, so 550. `test_home_retention_real.py` took 1 213 s
 with a world run of its own, and weighs that less the 484 s it saves beside another file of ONE_WORLD_RUN. The memory
-scale probe's file is deselected in these runs and weighs nothing here; its own command is COMMAND_SECONDS'."""
+scale probe's file is deselected in these runs and weighs nothing here; its own command is COMMAND_SECONDS'.
+`test_occasion_push.py` (#871) is an estimate, not a Windows measurement: 148 s on a loaded Mac, where
+`test_lockstep_closings.py` took 309 s against its 550 here."""
 
 ONE_WORLD_RUN = ("test_ac10.py", "test_home_retention_real.py", "test_retention_real.py")
 """The files that read `social_cafe_100` (conftest.py), a 100-day world run built once per pytest session. Each shard

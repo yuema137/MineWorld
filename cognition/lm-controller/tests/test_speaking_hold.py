@@ -3,6 +3,7 @@
 ```text
 hosted, scale 12   a decided reply to Bob, who is still speaking until 20, is sent only once an observation's `at`
                    reaches 20: never on the fake wall clock (M-5); the prompt says "Bob is still speaking"
+hosted, order      the reply is built from the observation that released it, whichever task sees that one first
 hosted, ended      the conversation ends while the reply is held: it is dropped, never sent (#821)
 lockstep           a line still in flight at a step is consulted at the first step whose `at` reaches its end;
                    one whose conversation ended meanwhile is dropped unconsulted
@@ -21,7 +22,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from memory_fixtures import open_view
+from mineworld_sdk.resuming import ResumingSeat, Seen
 from mineworld_sdk.wire.contract import ActionRecord, ActionRequest, Observation, PerceivedEvent
 from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EntityKey, EventId
@@ -40,7 +43,7 @@ from scripted_seat import (
 from support import completion, run
 from test_lockstep_seat import hello, serve
 
-from mineworld_cognition.backend.model import Completion, CompletionRequest
+from mineworld_cognition.backend.model import Completion, CompletionRequest, ModelBackend
 from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
 from mineworld_cognition.config import CognitionConfig
 from mineworld_cognition.controller.assignment import LmSeat
@@ -199,7 +202,11 @@ def _ended(event: str, at: int) -> dict[str, Any]:
 
 
 def _runner(
-    tmp_path: Path, server: ScriptedServer, backend: _Answers, clock: FakeClock
+    tmp_path: Path,
+    server: ScriptedServer,
+    backend: ModelBackend,
+    clock: FakeClock,
+    breaker: dict[str, Any] | None = None,
 ) -> SeatRunner:
     config = CognitionConfig.model_validate(
         {
@@ -214,6 +221,7 @@ def _runner(
                 }
             },
             "controller": {"handback_s": 10, "consult_deadline_s": 20},
+            **({} if breaker is None else {"breaker": breaker}),
         }
     )
     budget = Budget.of(BudgetPolicy(), MemoryLedger(), _Wall())
@@ -313,6 +321,44 @@ def test_at_scale_12_a_reply_is_held_until_an_observation_reaches_the_lines_end(
     )
     assert "when it says nobody" not in rules
     assert _counters(tmp_path)["held_replies"] == 1
+
+
+def test_a_held_reply_is_built_from_the_observation_that_released_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The hold and the seat's own watch wait for the same observation, and the event loop may wake either first. Here
+    # the watch always comes last. Built from the watch's older observation, the reply finds `talk` still `busy`, and
+    # nobody says anything.
+    changed = ResumingSeat.changed
+    delayed: list[int] = []
+
+    async def watch_last(self: ResumingSeat, after: Seen | None = None) -> Seen:
+        seen = await changed(self, after)
+        task = asyncio.current_task()
+        if task is not None and getattr(task.get_coro(), "__name__", "") == "_watch":
+            delayed.append(seen.frame.seq)
+            await _settle(20)
+        return seen
+
+    monkeypatch.setattr(ResumingSeat, "changed", watch_last)
+    backend = _Answers(SAY_TO_BOB)
+
+    async def scenario() -> int:
+        link = Link(_welcome_at_scale(12), _frame(1, 4, speaking_until=LINE_ENDS))
+        server = ScriptedServer(link)
+        task = asyncio.create_task(_runner(tmp_path, server, backend, FakeClock()).run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", _line("2", at=4, ends=LINE_ENDS)))
+        await until(lambda: len(backend.requests) == 1, "the consult on Bob's line")
+        await _settle()
+        link.say(_frame(2, LINE_ENDS, speaking_until=None))
+        await _settle()
+        await _stop(task)
+        return len(_submits(link))
+
+    said = run(scenario())
+    assert delayed == [1, 2], "the watch was found by its name and came late to both observations"
+    assert said == 1
 
 
 def test_a_held_reply_is_dropped_when_the_conversation_ends_before_the_line_does(
