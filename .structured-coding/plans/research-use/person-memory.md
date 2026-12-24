@@ -232,7 +232,7 @@ them, as today. New terms, or the end of the rule, replace the value. The row is
 | Reader | Use |
 | --- | --- |
 | Any Controller | the component `recollection` on their own entity in the Observation. Disclosed to the holder only |
-| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds and rows whose subject is myself have the rest, those of lasting slots first, then the newest. Of the rest, a row of a lasting slot, such as a rule in force, comes before what is only seen (settles G-PM-8). **Of `i-ate` only the newest row is shown** ("I last ate at …"): it has one row per food, so a person who bought and ate six foods would otherwise fill the section with meals. `SlotDeclaration` says so for a slot (*newest only*), so the reader names no slot. The other rows stay in the component. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) What I did or what was done to me, where the home also shows it as a line of its own, is shown once, as the row (corrected 2026-12-24: the home's line was kept before, and says "an item" where the row says bread); what I only witnessed may stand in both |
+| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds and rows whose subject is myself have the rest, those of lasting slots first, then the newest. Of the rest, a row of a lasting slot, such as a rule in force, comes before what is only seen (measured in §10.1; it settles the first part of G-PM-8). **Of `i-ate` only the newest row is shown** ("I last ate at …"): it has one row per food, so a person who bought and ate six foods would otherwise fill the section with meals. `SlotDeclaration` says so for a slot (*newest only*), so the reader names no slot. The other rows stay in the component. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) What I did or what was done to me, where the home also shows it as a line of its own, is shown once, as the row (corrected 2026-12-24: the home's line was kept before, and says "an item" where the row says bread); what I only witnessed may stand in both |
 | `rule` | where the pack is installed, its fetch rule reads `on-sale-at`; with no row it walks to a shop whose posted sign says food, as `drive` does. **Where it is not installed, it shops by `shop-stock` exactly as today** (§3.9) |
 | `motivated`, `drive` | walk filters and considerations over a row's presence and value; `drive`'s "own experience" sentence (its deferred candidate kind) quotes the slot's Wording |
 | Outside agent | the same component through its tools, so it also knows what "its" person learned before it connected |
@@ -530,6 +530,22 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | G-PM-6 | Two people cannot yet compare what they know. Told-by beliefs (MA-4) and typed hearsay by `drive` come first |
 | G-PM-7 | The size of `access_anchor` (#724) is not touched. MA-1 adds no anchor rows |
 | G-PM-8 | A rule in force ranks by age, as a price somebody saw, and leaves the section after about two days where people see many prices. Measured 2026-12-24 on 389 pages of a three-day session of two scripted people, with a rule put on them: missing on 238. No own act and no vote was missing there. Nor does any pack teach a row for a fine or a wage deduction. To be settled, with the operator's word on how long a rule in force is held, before a world lists the pack |
+
+### 10.1 A rule in force in the section: the orders compared (G-PM-8, 2026-12-24)
+
+A three-day session of two scripted people in Market Town, without a language model, in which a ballot passed. On the 359 decisions made while the person held the rule, the section was built from the same rows in three orders. All three give the person's own acts their place first; they differ in what comes next.
+
+| After the person's own acts | Rule missing | Pages with a price in question left out |
+| --- | --- | --- |
+| what is in question, then by age (before the change) | 107 | 0 |
+| **lasting rows, then what is in question (as built)** | 0 | 54 |
+| what is in question, then lasting rows | 54 | 0 |
+
+- No own act was left out in any order. "In question" means present, on offer, or named in the words just heard. On each of the 54 pages at least one row in question was still shown.
+- **Why the rule comes first:** it is one line, and a price in question can be seen again in the shop.
+- **Three tries.** In the first the ballot failed, 4 to 5. In the second it passed, but the needs settings of that town left the section with room, and no order lost the rule. The third, above, uses the shipped needs settings.
+- **What was set for the trial:** the rule-driven voters were given an opinion on this ballot, and the share it needs was lowered from 50.1 % to 40 %. The votes (4 yes), the count and the rule in force came from the world.
+- **What it does not show:** it is one town, two people and three days, and says nothing about whether a model uses the line. Own acts that fill the section alone would still leave the rule out; that did not happen here.
 
 ## 11. Ledger (live)
 
