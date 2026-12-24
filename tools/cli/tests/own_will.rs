@@ -3,6 +3,7 @@
 //!
 //! ```text
 //! run        Ada on `lm` with no cognition process: her fallback acts, and does not vote; on `rule` she votes
+//! no ballot  where no such act is offered, the fallback's history is the model's own
 //! fine       a manager on `lm`: her fallback, which has a strict policy, fines nobody; on `rule` she fines
 //! server     the same for Ada with no process joined; and Bo, on `rule`, does not vote once a player has left him
 //! old save   a save made before `ARC-399` opens and runs on; its composition is the one written today
@@ -124,6 +125,37 @@ fn a_fallback_acts_for_the_person_and_does_not_vote_for_them() {
     let rule = fresh("own-will-rule");
     let printed = run(ROOM, BOTH_RULE, 1, &rule);
     assert_eq!(voters(&rule), BTreeSet::from(["ada", "bo"]), "{printed}");
+}
+
+/// In the room without its ballot no declared act is ever offered, so leaving them alone changes nothing: the same
+/// requests at the same instants, reply consults included.
+#[test]
+fn where_no_such_act_is_offered_the_fallback_is_the_model_itself() {
+    let scratch = fresh("own-will-no-ballot");
+    let room = scratch.join("ballot-room");
+    for directory in ["configure", "people", "places"] {
+        std::fs::create_dir_all(room.join(directory)).expect("writable");
+        for file in std::fs::read_dir(Path::new(ROOM).join(directory)).expect("readable") {
+            let file = file.expect("an entry");
+            std::fs::copy(file.path(), room.join(directory).join(file.file_name()))
+                .expect("copied");
+        }
+    }
+    std::fs::copy(Path::new(ROOM).join("world.yaml"), room.join("world.yaml")).expect("copied");
+    let configured = room.join("configure/governance.yaml");
+    let text = std::fs::read_to_string(&configured).expect("readable");
+    let (without, _) = text.split_once("ballots:").expect("the room has a ballot");
+    std::fs::write(&configured, without).expect("writable");
+
+    let room = room.to_str().expect("a printable path");
+    let (lm, rule) = (fresh("own-will-none-lm"), fresh("own-will-none-rule"));
+    run(room, ADA_LM, 1, &lm);
+    let printed = run(room, BOTH_RULE, 1, &rule);
+    assert!(
+        printed.contains("requests   talk accepted"),
+        "somebody talked, so reply consults ran: {printed}"
+    );
+    Tables::read(&lm).assert_same_history(&Tables::read(&rule), "the fallback vs `rule`");
 }
 
 #[test]

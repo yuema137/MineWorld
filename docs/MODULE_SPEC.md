@@ -3061,7 +3061,8 @@ property, and it never changes who a Person is (INV-1).
   undone. That is the fallback of a seat assigned an out-of-process model, whatever the reason it runs, and, on a
   server, the in-server model of a seat that a connection has driven and left since the server started (a restarted
   server does not know of earlier connections). A seat whose own model is in-process, and a seat's scheduled acts, are
-  not affected. The declaration is kept beside the `SystemDeclaration`, so it is in no save and on no wire.
+  not affected. The declaration is read once, at installation, and kept beside the
+  `SystemDeclaration`: it is in no save and on no wire, and a restored world takes it from the installed code.
 
 - **LM Controller (S10 P6b; `ARC-72`, `ARC-73`).** The `lm` model is the one out-of-process model this build
   installs (`external "lm"`). The LM Controller is a Python Controller Pack and a protocol client (`ARC-56`):
