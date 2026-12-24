@@ -122,6 +122,7 @@ def _decision(
     locale: str = "en",
     to_fill: str = "",
     refusal: str = "",
+    unmet: tuple[str, ...] = (),
 ) -> DecisionRecord:
     """The decision that said the line `event`, with what its prompt held."""
     observed: dict[str, JsonValue] = {"observer": who, "at": at, "self_location": None}
@@ -166,6 +167,7 @@ def _decision(
             observation=Observation.model_validate(observed | empty),
             locale=locale,
             to_fill=to_fill,
+            unmet=unmet,
         ),
         record=ConsultRecord(
             outcome="chose" if unsaid else "acted",
@@ -460,6 +462,16 @@ def test_what_the_world_refused_a_choice_with_was_shown() -> None:
         rows = claims(facts, [_decision(20, words=words, refusal=refusal)]).values
         assert [r.status for r in rows if r.kind == "money"] == [status]
         assert any(r.strange for r in rows) == (not refusal)
+
+
+def test_what_the_prompt_said_did_not_happen_was_shown() -> None:
+    """A price read there, and in no other part of the prompt."""
+    unmet = 'Day 1 07:30: What I chose to do ("Buy Soup for $4.00") did not happen: sold out.'
+    words = "Soup was $4.00."
+    facts = [*WORLD, _line(20, CAROL, BOB, words)]
+    for given, status in (((unmet,), "shown"), ((), "unshown")):
+        rows = claims(facts, [_decision(20, words=words, unmet=given)]).values
+        assert [r.status for r in rows if r.kind == "money"] == [status]
 
 
 def test_a_name_shown_only_among_the_fillers_was_shown() -> None:

@@ -29,7 +29,7 @@ from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId, Sy
 from mineworld_sdk.wire.ids import EntityId, EntityIdField, JsonValue
 
 from mineworld_cognition.backend.model import CognitionModel
-from mineworld_cognition.controller.prompt import DAILY_KINDS, Trigger
+from mineworld_cognition.controller.prompt import DAILY_KINDS, WORDED_KINDS, Trigger
 from mineworld_cognition.controller.repeats import exchange, repeated
 from mineworld_cognition.controller.situation import NextPart, Situation
 from mineworld_cognition.memory.home import SeatView
@@ -277,6 +277,8 @@ class Pending:
         self._waiting: list[Waiting] = []
         """Lines of distinct speakers, or a single trigger of another kind; never both."""
         self._consulting = False
+        self._settling = False
+        """The consult has decided an act (`settling`), so it is no longer abandoned."""
         self._ready = asyncio.Event()
         self._changed = asyncio.Event()
         """Set by every `offer` that changes what waits; `unless_preempted` waits on it."""
@@ -299,6 +301,36 @@ class Pending:
             ):
                 return
         self._set([Waiting(trigger, heard_at, received_at)])
+
+    def add(
+        self,
+        trigger: Trigger,
+        heard_at: int,
+        received_at: float,
+        instead_of: str,
+        *,
+        joins: bool = False,
+    ) -> None:
+        """What I notice beside anything else (`received`): it displaces nothing. When nothing waits it waits, unless it
+        only `joins`. When a trigger that is told in words waits, its lines join that one, in place of `instead_of`, what
+        it said before. Behind a person's words, or a kind that has no line of its own, it is not taken: the caller offers
+        it again. Without words it only takes back `instead_of`."""
+        if not self._waiting:
+            if trigger.words and not joins:
+                self._set([Waiting(trigger, heard_at, received_at)])
+            return
+        first = self._waiting[0]
+        if first.trigger.kind not in WORDED_KINDS:
+            return
+        gone = instead_of.split("\n")
+        lines = [line for line in first.trigger.words.split("\n") if line not in gone]
+        if trigger.words:
+            lines.append(trigger.words)
+        if not lines:
+            self.take_waiting()
+            return
+        joined = first.trigger.model_copy(update={"words": "\n".join(lines)})
+        self._waiting[0] = first._replace(trigger=joined)
 
     def _offer_line(self, trigger: Trigger, heard_at: int, received_at: float) -> None:
         lines = [waiting for waiting in self._waiting if waiting.trigger.kind == "spoken_to"]
@@ -349,10 +381,10 @@ class Pending:
         Either way the consult is cancelled until it has ended ([`cancel_until_done`]), not once (#703)."""
         task = asyncio.ensure_future(consult)
         changed: asyncio.Future[Any] | None = None
-        self._consulting = True
+        self._consulting, self._settling = True, False
         try:
             while True:
-                if self._preempts(current):
+                if not self._settling and self._preempts(current):
                     self.preempted += 1
                     if current.kind == "spoken_to":
                         self._unanswered(current, "preempted")
@@ -370,6 +402,11 @@ class Pending:
             self._consulting = False
             if changed is not None:
                 changed.cancel()
+
+    def settling(self) -> None:
+        """The running consult has decided an act: it goes on to the end whatever is said meanwhile, since what was
+        done is done, and drops only its words (`parts`, `ARC-402`)."""
+        self._settling = True
 
     def peek(self) -> Waiting | None:
         """The next waiting trigger, left where it is."""
