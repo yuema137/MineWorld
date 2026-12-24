@@ -16,7 +16,6 @@ mod headless;
 mod social;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use mineworld_contracts::EventEnvelope;
 use serde_json::Value;
