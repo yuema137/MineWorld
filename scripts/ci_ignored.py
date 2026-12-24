@@ -35,9 +35,7 @@ CLI = "mineworld-cli"
 
 KNOWN_FAILING: dict[str, tuple[str, str]] = {
     "needs_town::motivated_towns_sleep_by_the_two_process_model_and_go_for_food":
-        ("#730", r"^FAIL .*AC-Nc3-1 sleep per person per day"),
-    "shop_hours::residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it":
-        ("#863", r"nobody walks into a closed shop more than once per closed interval"),
+        ("#730", r"^FAIL .*(?:AC-Nc3-1 sleep per person per day|AC-Nc3-3 nobody famished)"),
     "rhythm::motivated_keeps_the_atus_rhythm_and_the_agenda":
         ("#920", r'^failed acceptance criteria: \["AC-DLb-4"\]'),
     "fx24::agendas_stay_feasible_at_24_12_and_6_times": ("#920", r"^FX-24 fails at \["),
@@ -47,7 +45,7 @@ KNOWN_FAILING: dict[str, tuple[str, str]] = {
         ("#920", r"no stopped-short by an object in bucket \d+ over the seeds$"),
 }
 """Tests that fail on main, `{test: (its issue, what its output says when it fails for that reason)}`, the second a
-pattern found at the start of a line or in it. The nightly runs them without counting these failures, and its report
+pattern searched in each line. A line that begins with `FAIL ` and does not match it is another failure. The nightly runs them without counting these failures, and its report
 names each issue every night, so a known cause does not hide the next failure and is not forgotten either. Anything else
 fails the step: a crash, a time-out or another assertion is a new failure, and one that passes belongs in ci_layer.py's
 ACCEPTANCE."""
@@ -279,6 +277,7 @@ def states(lines: list[str]) -> dict[str, str]:
     return {test: PASSES if status[test] in ("PASS", "LEAK")
             else AS_KNOWN if status[test] == "FAIL"
             and any(re.search(words, line) for line in output.get(test, []))
+            and all(re.search(words, line) for line in output.get(test, []) if line.startswith("FAIL "))
             else DIFFERENT for test, (_, words) in KNOWN_FAILING.items() if test in status}
 
 
@@ -317,7 +316,6 @@ def known_failing(command: list[str], notes: Path) -> int:
 def exit_code_cases() -> list[tuple[str, bool]]:
     """`known_failing` on a program that prints what nextest would, for each way a night can go."""
     said = {"needs_town": "FAIL market-town seed 1 (motivated): AC-Nc3-1 sleep per person per day in [7.0 h, 9.5 h]: 9.72 h",
-            "shop_hours": "x: nobody walks into a closed shop more than once per closed interval: {}",
             "rhythm": 'failed acceptance criteria: ["AC-DLb-4"]', "fx24": "FX-24 fails at [24, 12, 6]x",
             "punctuality": "seed 7: 9 stalled", "station_visit": "lakeside day 1: someone speaks at the station",
             "bodies_yard": "AO-2 (a): no stopped-short by an object in bucket 1 over the seeds"}
@@ -341,6 +339,8 @@ def exit_code_cases() -> list[tuple[str, bool]]:
              states([f"        LEAK [  23.5s] (1/7) {CLI}::{first}".replace(f"{parts(first)[1]}::", f"{parts(first)[1]} ")])
              == {first: PASSES}),
             ("known failures: one that fails with other words, exit 1", night(output="called unwrap() on None") == 1),
+            ("known failures: a second verdict that fails beside the known one, exit 1",
+             night(output=said["needs_town"] + "\n    FAIL market-town: AC-Nc3-2 at most two sleeps") == 1),
             ("known failures: a time-out or a crash, exit 1, whatever was printed before it",
              [night("TIMEOUT"), night("SIGSEGV")] == [1, 1]),
             ("known failures: one without a result, exit 1", night(left_out=True) == 1)]

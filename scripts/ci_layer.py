@@ -73,6 +73,8 @@ ACCEPTANCE: dict[str, list[str]] = {
     "hosted_punctuality": ["hosted_punctuality_with_needs_and_sleep_on_two_worlds"],
     "posture_life": ["posture_life_long"],
     "station_visit": ["the_station_resumes_identically"],
+    # #863's test: it passes since #845 or a later change, though its `ignore` reason still says that it fails
+    "shop_hours": ["residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it"],
     "food_liquidity": ["three_hundred_days_keep_every_rule_seat_solvent_fed_and_stocked"],
     "needs_lazy": ["needs_states_only_its_genesis_facts_over_thirty_days"],
     "integrity": ["sleep_integrity_holds_over_thirty_days"],
