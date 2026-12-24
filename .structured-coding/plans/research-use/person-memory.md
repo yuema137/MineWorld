@@ -8,7 +8,7 @@ The rulings were relayed by the primary coordinator and stand in §9. Frozen are
 long-term memory", and also a world knowledge base people can search. This document is about what **one person remembers**. The
 knowledge base is a separate design (#883); §3.8 states where the two meet.
 **Audit base:** `origin/main @ 31d5ce1a8`; the `drive` Controller on its own branch (#871, `6f576bf3d`).
-**Revision:** 3, 2026-12-23. Revision 2 reversed the order of work after the replay of §2.3; revision 3 makes the five corrections of its review and records the rulings. **Evidence date:** 2026-12-23. Every behavioural figure is EXPLORATORY (trial build, no pre-registration).
+**Revision:** 4, 2026-12-23. Revision 2 reversed the order of work after the replay of §2.3; revision 3 makes the five corrections of its review and records the rulings; revision 4 is an addition after the freeze, asked for by the red-team check and by #883 (§11). **Evidence date:** 2026-12-23. Every behavioural figure is EXPLORATORY (trial build, no pre-registration).
 **Extends:** [`memory-architecture.md`](memory-architecture.md) (AGREED DIRECTION; Q-MA-1 … Q-MA-11, stages MA-0 … MA-8). That document
 keeps its text; where the two differ, this one holds: the place of MA-2, the order, and the size of MA-1 and MA-5.
 **Decision records proposed:** `ARC-405` (recollection), `ARC-406` (memory home, schema 7). `ARC-401`, `ARC-402`, `ARC-410` and `ARC-411` are proposed by the companions below.
@@ -215,10 +215,15 @@ First slots:
 | Pack | Slots |
 | --- | --- |
 | `economy` | `price-at` (item, shop), `on-sale-at` and `hours-of` (from `goods-seen`), `i-bought` (item), `i-was-paid` |
-| `consumption` | `i-ate` (item), from `meal-ended`; the newest row says when I last ate |
+| `consumption` | `i-ate` (item), from `meal-ended`, for food and not for drinks; the newest row says when I last ate |
 | `governance` | `my-vote` (ballot), `ballot-result`, `provision-in-force` |
-| `employment` | `i-was-late`, `i-was-fined` (rule), `works-at` (somebody I saw on shift) |
+| `employment` | `i-was-late`, `i-was-fined` (rule), `terms-that-bind-me` (rule), `works-at` (somebody I saw on shift). In MA-2b |
 | `presence` | `last-seen` (a person entering a place; not every step on a street) |
+
+**The terms that bind me are a slot of their own.** "I was fined" says what happened once, and "provision in force" says that the town has a rule. Neither says what the rule costs me. In the recorded sessions the amount of the lateness fine stood in 64 % of the six employees' prompts on day 1 and in
+12 % on day 3 (#883, E-K1). `terms-that-bind-me` has the subject *myself*, the rule as its key, and the employer's resolved terms as its value: whether lateness costs money, the grace minutes, the amount for each started minute, and the most a shift. The source is `read`.
+Only a person those terms bind gets the row, and only from a fact they perceived that holds these values. The notice is a sentence, so nothing is parsed out of it: where `employment` has the terms posted, it also states them, typed, to exactly the same people. Where nothing is posted, nobody learns
+them, as today. New terms, or the end of the rule, replace the value. The row is held like an ordinary thing, 30 days. The ruling names votes and fines as lasting, not the terms behind a fine; whether they should be is a question for MA-2b's design, which also fixes the typed fact.
 
 **"I last ate at 12:05" is this design's.** `consumption` teaches it from the fact that ends a meal, which only the eater perceives. It cites that fact like every row. The instant that `needs` keeps (#882) is a state of the body for the course of hunger, not a memory, and is not shown as one. `conversation` and `relationships` keep what they own. Whether their stores later become lessons is a clean-up, not part of this design.
 
@@ -227,7 +232,7 @@ First slots:
 | Reader | Use |
 | --- | --- |
 | Any Controller | the component `recollection` on their own entity in the Observation. Disclosed to the holder only |
-| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds have the rest, those of lasting slots first, then the newest. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) Not shown twice when the home also has it |
+| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds and rows whose subject is myself have the rest, those of lasting slots first, then the newest. **Of `i-ate` only the newest row is shown** ("I last ate at …"): it has one row per food, so a person who bought and ate six foods would otherwise fill the section with meals. `SlotDeclaration` says so for a slot (*newest only*), so the reader names no slot. The other rows stay in the component. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) Not shown twice when the home also has it |
 | `rule` | where the pack is installed, its fetch rule reads `on-sale-at`; with no row it walks to a shop whose posted sign says food, as `drive` does. **Where it is not installed, it shops by `shop-stock` exactly as today** (§3.9) |
 | `motivated`, `drive` | walk filters and considerations over a row's presence and value; `drive`'s "own experience" sentence (its deferred candidate kind) quotes the slot's Wording |
 | Outside agent | the same component through its tools, so it also knows what "its" person learned before it connected |
@@ -291,8 +296,8 @@ memory it needs. Both hold if the memory is the Person's and not the Controller'
 
 - **A person's own reason for an act** and "I have arrived; I came to get something to eat" belong to `pr-da-words-and-act.md`, in the Controller's home, keyed by the act's fact. This design adds no purpose, plan or intention slot. MA-5 therefore shrinks to
   **promises between people**, after the Agreement pack exists.
-- **World knowledge base** (`shared-knowledge.md`, #883): looking something up is an act, and each entry read reaches the person as its own fact. What they keep of it is a row with source `read`, by the ordinary lesson route, plus
-  the fact in an LM person's home. The archive never reads anybody's memory, and memory never queries the archive. Its *filers* and these *lessons* are the same idea, the owner describing its own fact, for two readers. They stay two declarations,
+- **World knowledge base** (`shared-knowledge.md`, #883): looking something up is an act, and each entry read reaches the person as its own fact. **What a person read leaves exactly one row, and nothing else:** "I read this title, day 3", source `read`, by the ordinary lesson route (#883 §6.3).
+  Its content never becomes a row. An entry is prose and may be false; taught as a price or an opening hour, it would replace what the person saw for themselves. The words are in an LM person's home only. The archive never reads anybody's memory, and memory never queries the archive. Its *filers* and these *lessons* are the same idea, the owner describing its own fact, for two readers. They stay two declarations,
   because what is published and what one person learns differ, but they should share the subscription and the typed references. PR K-1 adds the kernel's method for both.
 - **What people say** (`pr-spoken-claims.md`, #886): a claim somebody utters is recorded with the utterance. It reaches the listener as words. It never becomes a row here.
 - **Wording:** FR-1 and FR-2. Recollection stores values, never sentences, so a wording fix also repairs old memories.
@@ -304,7 +309,7 @@ without the pack, since its `rule` people could then not shop at all. Research w
 
 ### 3.10 What changes in CORE_CONCEPTS
 
-Five places in CORE_CONCEPTS and two in ARCHITECTURE. This is the full text, approved with Q-RM-1.
+Five places in CORE_CONCEPTS and two in ARCHITECTURE. This is the full text, approved with Q-RM-1. MA-2a's first commit edits CORE_CONCEPTS **once, for both designs**: #883's paragraph for §5.3 ("A published text is neither the truth nor anybody's memory") goes into the same edit, in #883's words, once its question Q-SK-1 is ruled. It uses the terms defined here, so it cannot land first.
 
 | Place | Today | Proposed |
 | --- | --- | --- |
@@ -346,11 +351,11 @@ worth building only if the pack is refused or #861 is delayed.
 | D1 | `systems/recollection`: component `Recollection` per Person (rows of §3.2, sorted), one reducer, one disclosure to the holder. No action. Facts: its configuration and `recollection-dropped` |
 | D2 | `LessonProvider` and its types live beside `PerceptionProvider`; the installed set collects the providers |
 | D3 | Learners are found through `presence::audience::admits` at the fact, so live, resumed and offline agree. `Public` facts teach only when their slot says so: otherwise every price change would write a row for everybody |
-| D4 | Slots: `price-at`, `i-bought`, `i-was-paid` (`economy`); `i-ate` (`consumption`); `my-vote`, `ballot-result`, `provision-in-force` (`governance`) |
+| D4 | Slots: `price-at`, `i-bought`, `i-was-paid` (`economy`); `i-ate` (`consumption`), *newest only* in the section; `my-vote`, `ballot-result`, `provision-in-force` (`governance`) |
 | D5 | LM seats: a section "What I did and know", at most 600 bytes, 200 of them reserved for rows about what is on offer, present or spoken of here (§3.4). Its lines are citable, also when the home has forgotten the fact (§3.10). The memory part stays inside its 6,000 byte ceiling (largest replayed: 5,255) |
 | D6 | `configure/recollection.yaml`: `rows_max`, `held_days` per slot, `held_at_most_days`, per-class scale, slots off. Values and sources generated into the reference |
 | D7 | `mineworld recollection SAVE --person P --at T [--forgotten]` prints rows with their facts. Read only |
-| D8 | The text of §3.10 goes into CORE_CONCEPTS in the first commit |
+| D8 | The text of §3.10 goes into CORE_CONCEPTS in the first commit, together with #883's paragraph if it is ruled by then: one edit for both |
 
 **Integration checkpoint (real binary, no model):** three `rule` people, one shop, one ballot, 40 days.
 
@@ -454,7 +459,7 @@ retention and retrieval over the same stream, so two designs are compared on the
 | M-8 | one person, two Controllers: equal recollection for an equal history | — | byte-identical |
 | M-9 | bytes and tokens per person per world day, per part | §8 | bounds as gates |
 
-- **Gate M-1.** Three seeds of a 30-day `rule` world of 12 people, with shops and a ballot on day 1. At noon and at 18:00 of days 8 and 30 the tool builds the section "What I did and know" for every person, as an LM seat would get it there. No model runs. It counts the newest own act per subject.
+- **Gate M-1.** It runs with `i-ate` on; the replay of §2.3 had no such rows. Three seeds of a 30-day `rule` world of 12 people, with shops and a ballot on day 1. At noon and at 18:00 of days 8 and 30 the tool builds the section "What I did and know" for every person, as an LM seat would get it there. No model runs. It counts the newest own act per subject; of what a person ate, only the newest, since only that one is shown.
   - acts 7 days old or younger: at least 80 % stated;
   - votes and fines from day 1, on day 30: at least 95 %;
   - other acts of 7 to 30 days: at least 50 %;
@@ -514,7 +519,8 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | Revision 2: P1 to P6 answered | [x] §§2.2, 2.3, 3.2, 3.3, 3.5, 3.7, 3.9, 3.10, 4, 5 |
 | Red-team review of revision 2 | [x] 2026-12-23: pass after five bounded corrections (S1 to S5) |
 | Revision 3: S1 to S5 made | [x] §§1, 2.3, 3.3 to 3.5, 3.7, 3.10, 5.1, 7 |
-| Red-team check of the corrected places | [ ] |
+| Red-team check of the corrected places | [x] 2026-12-23: pass, with one addition (`i-ate` in the section and in M-1) |
+| Revision 4: that addition; from #883: the one row a reading leaves, the slot for terms that bind a person (MA-2b), one CORE_CONCEPTS edit | [x] §§3.3, 3.4, 3.8, 3.10, 5.1, 7. Relayed by the coordinator; no ruling of §9 changes |
 | Operator rulings (Q-RM-1 to Q-RM-4) | [x] 2026-12-23, §9 |
 | Freeze | [x] 2026-12-23 |
 | K-1 | [ ] written, #894; not merged |
