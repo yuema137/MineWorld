@@ -178,7 +178,9 @@ func _cut_short(height: float, at_gate: Array) -> void:
 	for at: float in CUT_SHORT_S:
 		var h := await _body()
 		var up := [0]
-		h.seat_settled.connect(func(which: String, _offset: Vector3) -> void: up[0] += int(which == "up"))
+		# standing ends where getting up would have ended, in front of the seat
+		h.seat_settled.connect(func(which: String, offset: Vector3) -> void:
+			up[0] += int(which == "up" and absf(offset.length() - SIT_DEPTH_M) < 0.001))
 		h.sit_on(height, true, SIT_DEPTH_M)
 		await _wait(at)
 		if not h.seat.measuring:
@@ -195,7 +197,10 @@ func _cut_short(height: float, at_gate: Array) -> void:
 		h.sit_on(height, true, SIT_DEPTH_M)
 		case = "stood %.2f s into the measuring and sat again" % at
 		var waited := 0
-		while (h.seat.measuring or h.is_settling()) and waited < 2400:
+		while h.is_settling() and waited < 2400:
+			if not h.is_sitting():
+				_fail("%s: said not to sit after %d frames" % [case, waited])
+				break
 			await process_frame
 			waited += 1
 		_check_left(case, h, height, at_gate, true)
