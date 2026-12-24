@@ -200,6 +200,8 @@ The three switches are Controller settings, default **off** until the experiment
 **Set-up.** One session is Market Town, 11 LM people, 3 days, one seed, from the town's ordinary start. The same five seeds in every arm; each arm changes one thing; results are paired by seed. People in a session influence each other, so the session is the unit.
 The measures come from the needs-prompting report and the seats' logs, with the counts of §2. The report's tool must first learn the `received` trigger. The registration is written before the first run.
 
+**Every arm sets `answer_tokens = 512`** (§9), arm 0 included, so that no arm differs in how often an answer is cut. Arm 0 therefore differs from the v2.3 runs, which used 256, and is not compared with them.
+
 **What this can show: a sign, not a result.** If nothing had changed, "at least 4 of 5 seeds" would still come out in 6 of 32 cases, 19 %. For arm 2, which has no minimum size of effect, that is the whole test. Five pairs can show only a large effect. A pass is a reason to keep the switch and look
 further, never a finding about people. A result between the bounds is INCONCLUSIVE and is reported so. No arm has a target rate.
 
@@ -255,6 +257,7 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | Red-team review | [x] r1 not ready; r2 passes after corrections; r3 "freeze" with one line changed, which is made here (2026-12-23) |
 | Operator rulings (§8) | [x] Q-DA-1 to Q-DA-4 as recommended, 2026-12-23 |
 | Freeze | [x] 2026-12-23 |
+| **Bounded addition: the answer's length is its own setting** (coordinator, 2026-12-23) | `[controller] answer_tokens`, default 256, so a seat with nothing switched on sends the same bytes as before. In the five Market Town sessions of v2.3, **1,233 of 10,909 decision calls (11 %) were cut at 256 tokens, every one inside its citations** ([`evidence/words-and-act/answer_length.py`](evidence/words-and-act/answer_length.py)). The two-part form is estimated to need up to about 384, and more with `why`; 512 leaves room. If the length came with `words_with_act`, arm 2 would change two things |
 | DA-1 | [ ] implementation · [ ] validation · [ ] logic review; waits for #845 and #861 |
 | DA-3 | [ ] implementation · [ ] validation · [ ] logic review |
 | DA-2 | [ ] implementation · [ ] validation · [ ] logic review |
