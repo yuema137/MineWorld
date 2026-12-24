@@ -6,8 +6,9 @@ code CSK-9106 and the old place, #340 is the correction ("…at the harbour… S
 outcomes are literals read off that fixture by hand.
 
 C3 and C4 read what an act delivers to other people (`Proposal.delivered`, coordinator 2026-12-06): a `say`'s words,
-and a fill's text as its filler declares it (`Filler.delivered`, by default every value the model answered); a `go`,
-`sleep`, `attempt` or `nothing` delivers none, so only C1, C2 and the safety rule apply to it.
+and a fill's text as its filler declares it (`Filler.delivered`, by default every value the model answered). A `go`,
+`sleep`, `attempt`, `nothing` or an `end` without words says nothing to anybody, so its citations never refuse it
+(operator 2026-12-23, #881): a failing recall is left out and recorded.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
+import pytest
 from garbage import as_gate
 from memory_fixtures import ALICE, BOB, CAFE
 from mineworld_sdk.session import Answered, RefusedRequest
@@ -46,8 +48,18 @@ from mineworld_cognition.controller.fill.base import (
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
-from mineworld_cognition.controller.situation import Person, Place, Situation
-from mineworld_cognition.controller.validate import Fill, Go, Say, Unattributed, validate
+from mineworld_cognition.controller.situation import Offer, Person, Place, Situation
+from mineworld_cognition.controller.validate import (
+    Attempt,
+    End,
+    Fill,
+    Go,
+    Nothing,
+    Say,
+    Sleep,
+    Unattributed,
+    validate,
+)
 from mineworld_cognition.gateway import GateOutcome
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import Citation
@@ -76,6 +88,14 @@ def _situation(places: tuple[Place, ...] = ()) -> Situation:
         talk_to=("Vera Lindgren",),
         offers=(),
         places=places,
+    )
+
+
+def _open_situation() -> Situation:
+    """`_situation` with one offer, a place to walk to, sleep, and a conversation to end."""
+    offer = Offer(number=1, action_type=ActionTypeId("eat"), target_label=None, position=0)
+    return _situation((Place(label="Park", entity=CAFE),)).model_copy(
+        update={"offers": (offer,), "sleep_offered": True, "end_with": ("Vera Lindgren",)}
     )
 
 
@@ -214,9 +234,9 @@ def test_an_uncovered_spoken_number_is_uncovered_value() -> None:
     assert "77" in outcome.failure.detail and outcome.kept is None
 
 
-def test_a_go_delivers_no_words_so_only_c1_c2_apply() -> None:
-    """Coordinator 2026-12-06: a `go` delivers no words. A supported "meet at 9" recall stands although no words say it,
-    and a number in the ignored `words` is not checked."""
+def test_a_go_keeps_a_supported_recall_no_words_say() -> None:
+    """A `go` delivers no words. A supported "meet at 9" recall stands although no words say it, and a number in the
+    ignored `words` is not checked."""
     meeting = SectionLine(
         level="with",
         text="Day 1 07:04: Vera Lindgren said to me: «Let us meet at 9 at the park.»",
@@ -236,6 +256,65 @@ def test_a_go_delivers_no_words_so_only_c1_c2_apply() -> None:
     outcome = validate(answer, _situation((park,)), memory, heard="Shall we go?")
     assert isinstance(outcome, Go), outcome
     assert outcome.recalls == ("[#342]",) and outcome.delivered() is None
+
+
+HUNGRY = ("I am famished at 199 of 2000 kcal", "Hunger: famished")
+"""Copied from the prompt's own `How I feel`, which no memory line holds; the fact holds digits."""
+MENTION = ("Your locker code is CSK-9106", MENTION_QUOTE)
+"""Quotes a line that does not state the code."""
+
+
+@pytest.mark.parametrize(
+    ("act", "more", "kind"),
+    [
+        ("attempt", {"offer": 1}, Attempt),
+        ("go", {"place": "Park"}, Go),
+        ("sleep", {"minutes": 480}, Sleep),
+        ("nothing", {}, Nothing),
+        ("end", {"to": "Vera Lindgren"}, End),
+    ],
+)
+def test_an_act_that_says_nothing_is_not_refused_for_its_citations(
+    act: str, more: dict[str, JsonValue], kind: type
+) -> None:
+    """#881, the famished person who quotes "Hunger: famished" and buys food: the act stands with the recall that holds,
+    and the two that fail are recorded, not cited, digits or not."""
+    outcome = validate(
+        _parsed(
+            _text(act, "", HUNGRY, MENTION, ("The bag is at the harbour", PLACE_QUOTE), **more)
+        ),
+        _open_situation(),
+        _memory(),
+        heard=LAST,
+    )
+    assert isinstance(outcome, kind), outcome
+    assert not isinstance(outcome, Unattributed | ContentFailure)
+    assert outcome.recalls == ("[#340]",)
+    assert [q.outcome for q in outcome.quoted] == ["no_line", "value_missing", "resolved"]
+
+
+@pytest.mark.parametrize("act", ["say", "end"])
+def test_the_same_citations_still_refuse_an_act_with_words(act: str) -> None:
+    """The other side of #881: with words, a `say` or an `end` is refused and handed back as before."""
+    outcome = validate(
+        _parsed(_text(act, "I am famished.", HUNGRY, MENTION, to="Vera Lindgren")),
+        _open_situation(),
+        _memory(),
+        heard=LAST,
+    )
+    assert isinstance(outcome, Unattributed) and outcome.failure.reason == "unsupported_fact"
+    assert outcome.kept is None and outcome.checked.recalls == ()
+    assert outcome.failure.detail.startswith(
+        'recall 1 ("I am famished at 199 of 2000 kcal"): its quote names no memory line of what someone told you;'
+        " quote the line that states it; recall 2"
+    )
+
+
+def test_a_malformed_recall_still_refuses_an_act_that_says_nothing() -> None:
+    """The answer's shape is not a citation's truth: `malformed_recall` holds for every act."""
+    answer = _parsed(_text("nothing", "", recalls=[{"quote": "Hunger: famished"}]))
+    outcome = validate(answer, _situation(), _memory(), heard=LAST)
+    assert isinstance(outcome, ContentFailure) and outcome.reason == "malformed_recall"
 
 
 class _MessageFiller:
@@ -278,6 +357,27 @@ MESSAGE = Fillable(number="F1", filler=_MessageFiller(), shown=FillShown())
 
 def _notice(text: str, *recalls: tuple[str, str]) -> str:
     return _text("fill", "", *recalls, fill={"offer": "F1", "message": {"text": text}})
+
+
+class _SilentFiller(_MessageFiller):
+    """A filler that publishes, but declares no delivered text, as publish-notice does."""
+
+    def delivered(self, content: JsonValue) -> str | None:
+        return None
+
+
+def test_a_fill_is_judged_by_its_citations_even_when_it_declares_no_text() -> None:
+    """A fill publishes something, so #881's rule does not reach it."""
+    silent = Fillable(number="F1", filler=_SilentFiller(), shown=FillShown())
+    outcome = validate(
+        _parsed(_notice("Lunch at noon", MENTION), fillers=True),
+        _situation(),
+        _memory(),
+        (silent,),
+        heard=LAST,
+    )
+    assert isinstance(outcome, Unattributed) and outcome.failure.reason == "unsupported_fact"
+    assert outcome.kept is None
 
 
 def test_a_published_text_with_an_uncited_number_is_refused_and_a_cited_one_stands() -> None:
@@ -464,6 +564,14 @@ def test_a_descriptive_fact_left_unsupported_keeps_the_words_without_the_recall(
     assert isinstance(record.proposal, Say)
     assert record.proposal.words == "Your bag is safe with me." and record.proposal.recalls == ()
     assert record.proposal.quoted[0].outcome == "fact_not_said"
+
+
+def test_an_act_that_says_nothing_is_done_in_one_call() -> None:
+    """#881: no re-ask is spent on citations nobody hears, and the digit rule hands nothing back."""
+    model = _Model(_text("nothing", "", HUNGRY, MENTION))
+    record = _consult(model)
+    assert record.outcome == "chose" and len(model.requests) == 1
+    assert [a.failure for a in record.attempts] == [None]
 
 
 def test_no_reask_when_the_ledger_would_refuse_it_or_the_cap_is_reached() -> None:

@@ -6,6 +6,7 @@ turn         a newer line of the same speaker replaces the older one and keeps i
 bound        `speakers_waiting` lines wait; one more is never consulted, and is counted
 too late     a line whose conversation ended, or whose speaker has spoken since, costs no call and is counted; the
              next line is asked about in the same step
+accounted    every line has a decision or one `unasked` row naming it and the reason
 restart      lockstep: the queue is saved, and the resumed seat decides as the uninterrupted one. Hosted: a line the
              store already held is not asked about again, as before
 ```
@@ -62,6 +63,12 @@ def _counters(tmp_path: Path) -> dict[str, Any]:
     return [line for line in lines if line["kind"] == "counters"][-1]
 
 
+def _unasked(tmp_path: Path) -> list[tuple[str, str]]:
+    path = tmp_path / "store" / "alice.decisions.jsonl"
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return [(line["event"], line["reason"]) for line in lines if line["kind"] == "unasked"]
+
+
 def _state(tmp_path: Path) -> dict[str, Any]:
     return json.loads((tmp_path / "store" / "alice.lockstep.json").read_text(encoding="utf-8"))
 
@@ -89,6 +96,14 @@ def test_a_newer_line_keeps_its_speakers_turn_and_one_past_the_bound_is_counted(
     assert _taken(pending) == ["4", "2"], "5's newest line has 5's turn; 7 found no place"
     assert pending.unasked["full"] == 1
     assert pending.superseded == 1, "line 1 alone: a line that waits is not lost"
+
+
+def test_a_replaced_line_still_counts_as_one_that_waited() -> None:
+    """Speaker 6 waits behind 5 and says something newer: that line must still be checked when its turn comes."""
+    pending = Pending()
+    for event, speaker in (("1", "5"), ("2", "6"), ("3", "6")):
+        pending.offer(_line(event, speaker), int(event), 0.0)
+    assert [(w.trigger.event, w.waited) for w in pending.held()] == [("1", False), ("3", True)]
 
 
 def test_a_line_takes_the_place_of_another_kind_which_never_waits_behind_words() -> None:
@@ -138,6 +153,40 @@ def test_lockstep_makes_no_call_for_a_line_whose_speaker_is_gone_and_asks_about_
     counters = _counters(tmp_path)
     lost = {key: n for key, n in counters.items() if key.startswith("unasked_") and n}
     assert lost == {f"unasked_{why}": 1}
+    assert _unasked(tmp_path) == [("3", why)]
+
+
+def test_lockstep_asks_about_the_next_line_in_the_step_that_drops_a_held_one(
+    tmp_path: Path,
+) -> None:
+    """Bob is still speaking when he and I part, so his line is held and then dropped; 8's is asked about at once."""
+    held = spoke("2", speaker=BOB, at=100)
+    held["payload"]["schema_version"] = 2
+    held["payload"]["payload"]["until"] = 112
+    _lockstep(
+        tmp_path, step(100, held, spoke("3", speaker="8", at=100)), step(112, _ended("9", 110))
+    )
+    assert _asked(tmp_path) == ["3"]
+    assert _counters(tmp_path)["dropped_held"] == 1
+    assert _unasked(tmp_path) == [("2", "ended")]
+
+
+def test_every_line_has_a_decision_or_one_row_that_says_why_not(tmp_path: Path) -> None:
+    """Bob says the same thing over and over in one talk, and 6 speaks twice before her turn: the v2.3 report could not
+    tell such lines from lost ones."""
+    lines = [
+        spoke(str(n), speaker=BOB, utterance="Good night.", at=100 + 12 * n) for n in range(2, 9)
+    ]
+    burst = [spoke("9", speaker=BOB, utterance="Hello?", at=220)]
+    burst += [spoke(str(n), speaker="6", at=220) for n in (10, 11)]
+    steps = [step(line["at"], line) for line in lines]
+    _lockstep(tmp_path, *steps, step(220, *burst), step(232))
+    rows = _unasked(tmp_path)
+    assert ("10", "newer") in rows
+    assert ("8", "repeat") in rows
+    assert sorted([*_asked(tmp_path), *(event for event, _ in rows)], key=int) == [
+        str(n) for n in range(2, 12)
+    ]
 
 
 def test_lockstep_counts_the_lines_past_the_default_bound(tmp_path: Path) -> None:
@@ -145,6 +194,7 @@ def test_lockstep_counts_the_lines_past_the_default_bound(tmp_path: Path) -> Non
     _lockstep(tmp_path, step(100, *lines), *(step(100 + 12 * n) for n in range(1, 7)))
     assert _asked(tmp_path) == ["2", "3", "4", "5"]
     assert _counters(tmp_path)["unasked_full"] == 2
+    assert _unasked(tmp_path) == [("6", "full"), ("7", "full")]
 
 
 @pytest.mark.parametrize("ended", [False, True])
@@ -183,7 +233,9 @@ async def _settle() -> None:
         await asyncio.sleep(0)
 
 
-def _hosted(tmp_path: Path, *meanwhile: dict[str, Any], stop: bool = False) -> ScriptedAnswers:
+def _hosted(
+    tmp_path: Path, *meanwhile: dict[str, Any], stop: bool = False, sets_out_at: str | None = None
+) -> ScriptedAnswers:
     """Line 2 (speaker 6) is being consulted when `meanwhile` arrives, one batch per fact; then the model answers,
     unless the process is stopped first."""
     backend = _Gated()
@@ -198,6 +250,10 @@ def _hosted(tmp_path: Path, *meanwhile: dict[str, Any], stop: bool = False) -> S
         for fact in meanwhile:
             link.say(perceived(fact["id"], fact))
         await _settle()
+        if (
+            sets_out_at is not None
+        ):  # what an accepted walk or sleep leaves behind (`hold.MovedOn.acted`)
+            runner._moved_on.after = EventId(sets_out_at)  # pyright: ignore[reportPrivateUsage]
         if not stop:
             backend.gate.set()
             await _settle()
@@ -225,6 +281,15 @@ def test_hosted_abandons_a_consult_on_older_words_but_serves_whoever_waited_firs
     _hosted(tmp_path, spoke("3", speaker=BOB), spoke("4", speaker="6"))
     assert _asked(tmp_path) == ["3", "4"]
     assert _counters(tmp_path)["preempted_consults"] == 1
+    assert _unasked(tmp_path) == [("2", "preempted")]
+
+
+def test_hosted_makes_no_call_for_a_line_heard_before_i_set_out(tmp_path: Path) -> None:
+    lines = [spoke("3", speaker=BOB), spoke("4", speaker="8")]
+    backend = _hosted(tmp_path, *lines, sets_out_at="3")
+    assert _asked(tmp_path) == ["2", "4"]
+    assert len(backend.requests) == 2
+    assert _unasked(tmp_path) == [("3", "moved-on")]
 
 
 @pytest.mark.parametrize("gone", [lambda: _gone("ended"), lambda: _gone("superseded")])

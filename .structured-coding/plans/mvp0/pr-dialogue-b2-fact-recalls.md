@@ -336,7 +336,7 @@ otherwise.
     delivered, derived in one place (`Proposal.delivered()`): a `say` delivers its words; a `fill` delivers what its
     filler declares (`Filler.delivered`, by default every value the model answered, `answered_text`, so a new
     text-publishing filler is covered by default); the other acts deliver none. C1, C2 and the digit safety rule apply
-    to every act.
+    to every act. *(Superseded for acts that say nothing by the ruling of 2026-12-23, the last entry of this section.)*
   - *publish-notice declares no delivered text* (`PublishNoticeFiller.delivered` → `None`; coordinator agreed,
     2026-12-06): its numbers are computed suggestions judged deterministically by the notices pack
     (`judge_publish`, AC-S31-11), not remembered facts. Its fields are a kind from the shown book, a suggested price and a count of book notes,
@@ -478,3 +478,21 @@ otherwise.
   - Local on this head: ruff, strict pyright, clippy `-D warnings` clean; Milestone D IC-8, the correction scenario,
     `b2_dry_case_*` 3/3, g16 ×4, the 100-day bound, the replay tests PASS; the whole cognition test directory with
     the real binary: 931 passed, 0 failed (`_evidence/b2-impl/heavy-12/real_py.log`).
+- **Operator ruling, 2026-12-23 (#881): an act that says nothing is not refused for its citations.** This changes the
+  2026-12-06 interpretation above ("C1, C2 and the digit safety rule apply to every act").
+  - *The rule:* an `attempt`, `go`, `sleep`, `nothing`, or an `end` without words is not judged by its citations: C1 to
+    C4 and the digit safety rule do not refuse it. A recall that fails is still left out of `recalls` and recorded in
+    `quoted` with its outcome. Every act that delivers words, and every `fill`, is judged as before. A recall of the
+    wrong shape is `malformed_recall` for every act, as before.
+  - *Why:* H1 protects other people from an uncited number, and nobody hears these acts. In the v2.3 trial, famished
+    people who chose food lost 12 of 77 such decisions to the fallback for quoting the prompt's own "Hunger: famished",
+    which is not a memory line.
+  - *`fill` is excluded* because publish-notice declares no delivered text although it publishes something.
+  - *Measured by offline replay of recorded first answers, no model call:* 411 of the 15 393 first answers of the
+    three v2.3 arms are no longer refused (first answers accepted: Market Town 36 % to 38 %, Larkfield 38 % to 42 %, notice arm 40 % to 42 %). At
+    most 153 of 1 284 fallbacks go with them; the world may still refuse some of those acts.
+  - *Comparability:* runs before and after this change differ in the acts of LM seats and in calls per decision. Name
+    the version beside any comparison across it.
+  - *Tests that changed their expectation:* in `test_recall_quotes.py`, the cyclic trace and the record of every claimed
+    recall use a `nothing` act; they now read the kept proposal instead of an `Unattributed`. The recorded outcomes and
+    tokens they pin are unchanged.

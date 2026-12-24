@@ -7,7 +7,8 @@ use the memory section the fourth live gate actually showed Alice before turn 7
 
 Since B2 (`pr-dialogue-b2-fact-recalls.md` §1) a recall is `{fact, quote}`. The resolution cases below isolate
 resolution: each recall's fact is its own quote, on an act that delivers no words (`nothing`), so C1 and C2 hold for
-any line that holds the quote and C3/C4 do not apply; what a failing recall leaves is read from `Unattributed.checked`.
+any line that holds the quote and C3/C4 do not apply. Such an act stands whatever its recalls (#881); a failing recall
+is left out of `recalls` and recorded in `quoted`.
 The checks themselves are `test_fact_recalls.py`'s and `test_attribution.py`'s.
 """
 
@@ -333,10 +334,12 @@ def test_a_trace_through_my_own_lines_ends_at_another_persons_line_and_guards_cy
     looping = MemorySection(lines=(loop_a, loop_b), speaker="Vera Lindgren")
     assert looping.trace(loop_a) == ((), ("[#400]", "[#500]")), "a cycle ends with no source"
     outcome = validate(_cite("round and round we go"), _situation(), looping)
-    assert isinstance(outcome, Unattributed) and outcome.kept is not None, "no digit: kept"
-    assert outcome.checked.recalls == ()
-    assert outcome.checked.quoted[0].outcome == "own_line"
-    assert outcome.checked.quoted[0].chain == ("[#400]", "[#500]")
+    assert isinstance(outcome, Nothing), (
+        "an act that says nothing is not refused for its recalls (#881)"
+    )
+    assert outcome.recalls == ()
+    assert outcome.quoted[0].outcome == "own_line"
+    assert outcome.quoted[0].chain == ("[#400]", "[#500]")
 
 
 def test_a_trace_is_bounded_and_needs_shown_lines() -> None:
@@ -362,10 +365,9 @@ def test_the_record_keeps_every_claimed_recall_with_its_fact_and_what_it_resolve
         _situation(),
         _gate4(),
     )
-    assert isinstance(outcome, Unattributed)
-    assert outcome.kept is None, "an unresolved code is never kept"
-    assert outcome.checked.recalls == ("[#308]",)
-    assert outcome.checked.quoted == (
+    assert isinstance(outcome, Nothing), "nobody hears it, so no recall refuses it (#881)"
+    assert outcome.recalls == ("[#308]",), "an unresolved code is never cited"
+    assert outcome.quoted == (
         Quoted(
             quote="my locker code is EZY-0795",
             resolved="[#308]",
@@ -385,7 +387,7 @@ def test_the_record_keeps_every_claimed_recall_with_its_fact_and_what_it_resolve
             fact="my bag is at the garage",
         ),
     )
-    logged = outcome.checked.model_dump(mode="json")
+    logged = outcome.model_dump(mode="json")
     assert logged["quoted"][1] == {
         "quote": "locker code is EZY-0795",
         "resolved": None,
