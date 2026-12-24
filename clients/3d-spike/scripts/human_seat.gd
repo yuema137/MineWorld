@@ -190,13 +190,6 @@ func _uncount() -> void:
 		_counted = {}
 
 
-## A body freed while it is measured takes this seat with it, and the engine drops a waiting function without a word:
-## without this its look would count as being measured for good, and everybody with that look would wait for nobody.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		_uncount()
-
-
 ## After every wait of measurement `gen`: whether it has ended meanwhile -- overtaken ([method _overtake]), or the body
 ## freed or taken out of the scene (a player changing body, a world torn down). It then touches nothing any more.
 func _ended(gen: int) -> bool:
@@ -394,6 +387,10 @@ func premeasure(heights: Array) -> void:
 	_shown = h._inst.visible
 	_counted = _bind_seat_cache()
 	_counted["busy"] = int(_counted["busy"]) + 1
+	# A body freed while it is measured takes this seat with it, and the engine drops a waiting function without a word:
+	# its look would count as being measured for good, and everybody with that look would wait for nobody.
+	if not h.tree_exiting.is_connected(_uncount):
+		h.tree_exiting.connect(_uncount)
 	await _measure_all(heights, gen)
 	if _ended(gen):
 		return
