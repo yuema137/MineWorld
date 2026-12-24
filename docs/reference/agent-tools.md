@@ -208,8 +208,7 @@ Act in the world: one call; `act.kind` chooses what to do. Each kind is:
 whether the world took it; a reply, if any, arrives as an event (see `wait`). A line takes speaking time:
 while that person or I am still speaking, the answer is `still_speaking { speaker, until }` at once, with
 `until` the world second that line ends. Nothing waits; say it again once talking is offered.
-I can speak and do one thing at the same time: `say` and an act are two calls, and neither waits for the
-other.
+I can speak and do one thing at the same time: `say` and an act are two calls.
 
 `walk_to`: Walk to the place, person or point `to`. Once the world accepts the walk, the world walks it, one stride a
 world second at my walking speed, until the seat arrives or the walk is stopped.

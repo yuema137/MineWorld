@@ -15,16 +15,18 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+import test_lockstep_seat
 from mineworld_sdk.wire.ids import EntityId, EventId, WorldInstanceId
 from scripted_seat import INSTANCE as HOSTED_INSTANCE
-from scripted_seat import FakeClock, Link, ScriptedServer, perceived, until
-from support import run
-from test_lockstep_seat import INSTANCE, hello, serve
+from scripted_seat import OBSERVER, FakeClock, Link, ScriptedServer, perceived, spoke, until
+from support import completion, run
+from test_lockstep_seat import INSTANCE, FakeRun, hello, serve
 from test_speaking_hold import (
     BOB,
     LINE_ENDS,
@@ -40,6 +42,7 @@ from test_speaking_hold import (
     _welcome_at_scale,  # pyright: ignore[reportPrivateUsage]
 )
 
+from mineworld_cognition.backend.model import Completion, CompletionRequest
 from mineworld_cognition.controller.lockstep import MAX_SUBMITS
 from mineworld_cognition.controller.log import (
     DecisionRecord,
@@ -194,6 +197,20 @@ def test_hosted_newer_words_drop_the_answer_but_not_the_act(
     assert (counters["unasked_moved_on"], len(hosted.backend.requests)) == (moved_on, 2 - moved_on)
 
 
+def test_hosted_the_next_prompt_says_which_words_were_not_said(tmp_path: Path) -> None:
+    hosted = _Hosted(tmp_path, _Answers(_both(BUY)))
+
+    async def then() -> None:
+        hosted.link.say(perceived("3", _line("3", at=12, ends=30)))
+        await _settle()
+        hosted.link.say(hosted.frame(2, 13, speaking_until=30))
+        await hosted.answered()
+
+    run(hosted.serves(then))
+    unsaid = "What I wanted to say to Bob was not said: they had said something else by then."
+    assert [unsaid in _prompt(request) for request in hosted.backend.requests] == [False, True]
+
+
 # ── Lockstep ──────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -238,6 +255,104 @@ def test_an_answer_with_both_halves_refused_replays(tmp_path: Path, words: str) 
     assert _counters(tmp_path)["unsaid_names"] == named
     report = run(replay_log(tmp_path / "store" / "alice.decisions.jsonl", cassette))
     assert (report.checked, report.mismatches) == (1, ())
+
+
+class _Turns(_Answers):
+    """Each answer in turn, the last one again for every later question."""
+
+    def __init__(self, *texts: str) -> None:
+        super().__init__(texts[-1])
+        self._texts = [*texts[:-1]]
+
+    async def complete(self, request: CompletionRequest) -> Completion:
+        last = await super().complete(request)
+        return completion(self._texts.pop(0)) if self._texts else last
+
+
+class _Shop(FakeRun):
+    """The run's side of a shop that sells nothing: what I say is said, and I perceive it as fact 9; every other
+    request is refused as busy."""
+
+    def write(self, line: str) -> None:
+        frame = json.loads(line)
+        said = frame["t"] == "submit" and frame["request"]["action_type"] == "talk"
+        self._result = {"accepted": {"events": ["9"]}} if said else {"rejected": "busy"}
+        super().write(line)
+        if said:
+            mine = spoke("9", speaker=OBSERVER, utterance="Good morning, Bob.", at=30)
+            answer = json.loads(self._to_send.popleft())
+            self._to_send.appendleft(json.dumps(answer | {"perceived": [mine], "through": "9"}))
+
+
+UNMET = 'What I chose to do ("purchase") did not happen: busy.'
+
+
+@pytest.fixture
+def shop(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(test_lockstep_seat, "FakeRun", _Shop)
+
+
+def _prompt(request: CompletionRequest) -> str:
+    return request.messages[1].text
+
+
+@pytest.mark.usefixtures("shop")
+@pytest.mark.parametrize("stopped", [False, True])
+def test_lockstep_the_next_prompt_says_once_what_did_not_happen(
+    tmp_path: Path, stopped: bool
+) -> None:
+    """The person who said something remembers it; that the purchase came to nothing they are told, once, also when
+    the run was stopped and resumed in between."""
+    later = [_step(at, _line(event, at=at, ends=None)) for at, event in ((60, "12"), (90, "14"))]
+    first, bye = [hello(), _step(30, _line("2", at=30, ends=None))], {"t": "bye"}
+    before = _Turns(_both(BUY), json.dumps(BUY), _both({"act": "nothing", "offer": None}))
+    if stopped:
+        serve(tmp_path, [*first, bye], before, controller=ON)
+        after = _Answers(_both({"act": "nothing", "offer": None}))
+        since = hello() | {"since": {"alice": "9"}}
+        status, _fake = serve(tmp_path, [since, *later, bye], after, controller=ON)
+        asked = after.requests
+    else:
+        status, _fake = serve(tmp_path, [*first, *later, bye], before, controller=ON)
+        asked = before.requests[2:]
+    assert status == 0
+    assert [UNMET in _prompt(request) for request in asked] == [True, False]
+    assert [record.input.unmet for record in _decisions(tmp_path)] == [(), (UNMET,), ()]
+
+
+@pytest.mark.usefixtures("shop")
+def test_lockstep_switched_off_a_refused_act_is_told_nowhere(tmp_path: Path) -> None:
+    act: dict[str, object] = {"act": "attempt", "to": None, "words": "", "offer": 1, "recalls": []}
+    frames = [hello(), *(_step(at, _line(e, at=at, ends=None)) for at, e in ((30, "2"), (60, "4")))]
+    backend = _Answers(json.dumps(act))
+    serve(tmp_path, [*frames, {"t": "bye"}], backend)
+    assert len(backend.requests) == 4
+    assert "did not happen" not in "".join(map(_prompt, backend.requests))
+    assert "unmet" not in (tmp_path / "store" / "alice.lockstep.json").read_text(encoding="utf-8")
+
+
+@pytest.mark.usefixtures("shop")
+def test_lockstep_killed_while_the_refused_act_is_asked_again_it_resumes(tmp_path: Path) -> None:
+    """The words are in the world and the model is asked about the act again when the process dies. The save resumes
+    after that instant; nothing is sent twice."""
+    killed = tmp_path / "killed"
+
+    class _Dies(_Answers):
+        async def complete(self, request: CompletionRequest) -> Completion:
+            if len(self.requests) == 1:
+                shutil.copytree(tmp_path / "store", killed / "store")
+            return await super().complete(request)
+
+    step = _step(30, _line("2", at=30, ends=None))
+    serve(tmp_path, [hello(), step, {"t": "bye"}], _Dies(_both(BUY)), controller=ON)
+    assert killed.is_dir(), "the second question was asked"
+
+    again = _Answers(_both({"act": "nothing", "offer": None}))
+    since = hello() | {"since": {"alice": "9"}}
+    frames = [since, step, _step(60, _line("12", at=60, ends=None)), {"t": "bye"}]
+    status, fake = serve(killed, frames, again, controller=ON)
+    assert (status, fake.kinds()) == (0, ["ready", "done", "submit", "done"])
+    assert len(again.requests) == 1, "the instant of the kill is not decided again"
 
 
 def test_only_the_words_facts_rest_on_what_they_cite(tmp_path: Path) -> None:

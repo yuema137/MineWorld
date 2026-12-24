@@ -325,9 +325,10 @@ def told(
     fillables: tuple[Fillable, ...] = (),
     *,
     possible: tuple[str, ...] = (),
+    unmet: tuple[str, ...] = (),
 ) -> str:
     """What the person is told of where they are, what they remember and what just happened. `possible`: lines that say
-    what they can do here, after whom they can talk to."""
+    what they can do here, after whom they can talk to. `unmet`: what of their last decision did not happen."""
     people = ", ".join(_present(person) for person in situation.present) or "nobody"
     talk = ", ".join(situation.talk_to) or "nobody"
     offers = "\n".join(_offer_line(offer) for offer in situation.offers) or "none"
@@ -351,6 +352,7 @@ def told(
             memory.render(for_model=True) or "nothing",
             "",
             "WHAT JUST HAPPENED",
+            *unmet,
             heard,
         ]
     )
@@ -434,11 +436,15 @@ def _offer_line(offer: Offer) -> str:
     """`<n>. <the providing pack's wording>` when the pack words the offer (`ARC-396`), else the action type with
     its target and details as before. `(up to N)` is the decision schema's bound on `amount` (interface, not
     wording), so it follows a worded offer too."""
+    return f"{offer.number}. {offer_text(offer)}"
+
+
+def offer_text(offer: Offer) -> str:
+    """What an offer is, in the words the person reads it in."""
     if offer.wording is not None:
-        bound = "" if offer.up_to is None else f" (up to {offer.up_to})"
-        return f"{offer.number}. {offer.wording}{bound}"
+        return offer.wording + ("" if offer.up_to is None else f" (up to {offer.up_to})")
     return (
-        f"{offer.number}. {offer.action_type}"
+        f"{offer.action_type}"
         + ("" if offer.target_label is None else f" with {offer.target_label}")
         + ("" if offer.up_to is None else f" (up to {offer.up_to})")
         + ("" if offer.detail is None else f" ({offer.detail})")

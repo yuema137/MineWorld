@@ -90,7 +90,7 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
-from mineworld_cognition.controller.parts import decide
+from mineworld_cognition.controller.parts import decide, unmet_after
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.reach import Reach
@@ -259,8 +259,10 @@ class SeatRunner:
             0,
         )
         self._moved_on = MovedOn()
-        self._reach = Reach()
         """When the seat last set out or fell asleep (`hold.MovedOn`): what a held line is judged stale against."""
+        self._reach = Reach()
+        self._unmet: tuple[str, ...] = ()
+        """What of the last decision did not happen, for the next prompt to say once (`parts.unmet_after`)."""
         self._asked: Asked | None = None
         self._daily: DailyState | None = None
         """The daily-life triggers' state (pr-lm-daily-life D-LDL-7), in process memory as `_asked` is."""
@@ -783,6 +785,7 @@ class SeatRunner:
             trigger=trigger,
             heard_at=heard_at,
             holding=True,
+            unmet=self._unmet,
         )
         self._reach.consulted(trigger)
         self._reach.left(line.trigger for line in self._pending.held())
@@ -861,6 +864,7 @@ class SeatRunner:
             begun=self._pending.settling,
         )
         record = await decide(prepared.consult, deps)
+        self._unmet = unmet_after(self._unmet, record)
         self._daily = daily.consulted(self._daily, self._observation().at)
         if record.outcome == "stale":
             # The deadline passed before any request reached the model (#821, operator 2026-12-12): like a trigger

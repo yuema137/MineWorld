@@ -76,7 +76,7 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
-from mineworld_cognition.controller.parts import decide
+from mineworld_cognition.controller.parts import decide, unmet_after
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.reach import Reach
@@ -175,6 +175,8 @@ class SeatState(CognitionModel):
     a seat nobody else spoke to is the one written before they existed."""
     left: tuple[EventIdField, ...] = Field(default=(), exclude_if=operator.not_)
     """Of those lines, the ones that ended after their speaker had gone (`reach.Reach`)."""
+    unmet: tuple[str, ...] = Field(default=(), exclude_if=operator.not_)
+    """What of the last decision did not happen, for the next prompt to say once (`parts.unmet_after`)."""
 
 
 class LockstepSeat:
@@ -244,6 +246,7 @@ class LockstepSeat:
         self._served_through: int | None = None
         self._moved_on = MovedOn()
         self._reach = Reach()
+        self._unmet: tuple[str, ...] = ()
         self._holding: EventId | None = None
         """The waiting line whose consult waits for the line's end (CC-d §4.4): its event, while it waits."""
         self._held_replies = 0
@@ -508,6 +511,7 @@ class LockstepSeat:
             observation=observation,
             trigger=trigger,
             heard_at=heard_at,
+            unmet=self._unmet,
         )
         for defect in prepared.defects:
             self._log.scope_defect(
@@ -522,6 +526,9 @@ class LockstepSeat:
         said: list[EventId] = []
 
         async def send(request: ActionRequest) -> Answered | RefusedRequest:
+            """Sends one request of the decision. The world has an accepted half at once, while the other may still wait
+            for a model call: the state is saved here, so that a process killed in between resumes after this instant.
+            The half that was open is then lost, and the decision has no row in the log."""
             answer = await answered(request)
             answers.append(_answer_kind(answer))
             if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
@@ -529,6 +536,9 @@ class LockstepSeat:
                 if request.action_type == daily.WALK_TO:
                     # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
                     self._daily = daily.armed(self._daily, request)
+                if self._controller.words_with_act:
+                    self._unmet = ()  # this decision's prompt has said them
+                    self._save_state(store.cursor(), at=observation.at)
             return answer
 
         async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
@@ -572,6 +582,7 @@ class LockstepSeat:
                 ),
             ),
         )
+        self._unmet = unmet_after(self._unmet, record)
         self._daily = daily.consulted(self._daily, observation.at)
         self._account(prepared.decision, record, tuple(answers), tuple(said))
         return record
@@ -668,6 +679,7 @@ class LockstepSeat:
             pending_waited=bool(held) and held[0].waited,
             behind=tuple((line.trigger, line.heard_at) for line in held[1:]),
             left=self._reach.left(line.trigger for line in held),
+            unmet=self._unmet,
         )
         partial = self._state_path.with_suffix(".json.partial")
         partial.write_text(state.model_dump_json(), encoding="utf-8")
@@ -703,6 +715,7 @@ class LockstepSeat:
         self._served_through = state.served_through
         self._moved_on = MovedOn(state.moved_on)
         self._holding = state.holding
+        self._unmet = state.unmet
         at = state.checkpoint_at if state.served_through is None else state.served_through
         lines = [line.trigger for line in self._pending.held()]
         self._reach.restore(state.left, lines, at or 0)

@@ -12,7 +12,8 @@ stale     words are dropped when the line they answer went stale or its speaker 
 ends      an accepted half makes the consult `acted`, whatever became of the other, so nobody acts for this person
 ```
 
-`ConsultRecord.parts` says how each half ended. The order of its rows is the order the halves were first sent in, which a
+A half that was decided and did not come about is told to the person once, in the next prompt (`unmet_after`): what they
+remember is only what happened. `ConsultRecord.parts` says how each half ended. The order of its rows is the order the halves were first sent in, which a
 replay follows.
 """
 
@@ -67,7 +68,8 @@ from mineworld_cognition.controller.parts_choice import (
     parse_parts,
 )
 from mineworld_cognition.controller.parts_prompt import PartsNote, parts_request
-from mineworld_cognition.controller.prompt import shown_situation
+from mineworld_cognition.controller.prompt import offer_text, shown_situation
+from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.validate import (
     Attempt,
     Fill,
@@ -80,6 +82,15 @@ from mineworld_cognition.gateway import Failed, ModelUnavailable, Refused
 
 SLEEPS = frozenset({SLEEP, ActionTypeId("sleep-until")})
 NOUN: dict[PartName, str] = {"words": "What I said", "act": "What I chose to do"}
+REASONS: dict[Cause, str] = {
+    "unknown_name": "it named nobody I know of",
+    "leak": "it was not in words that people use",
+    "content": "it did not come out right",
+}
+"""Why a half did not come about, where the world gave no reason. It never repeats the words: a name nobody bears would be
+known from then on."""
+TOO_LATE = "the moment had passed"
+"""Why, for whatever ran out: the deadline, the calls, the budget, the line's own time."""
 
 
 @dataclass
@@ -99,6 +110,11 @@ class _Half:
     """What the last answer for it made it send; a half that is not sent has none."""
     events: tuple[EventId, ...] = ()
     counts: dict[Layer, int] = field(default_factory=lambda: dict.fromkeys(LAYERS, 0))
+    wanted: str | None = None
+    """That what the last readable answer decided did not come about, as the person would say it; `None` when it decided
+    nothing."""
+    note: str | None = None
+    """Why that did not come about: what the world said, or what stood in the way."""
     last_reask_spent: bool = False
     """Its one re-ask for an attribution or for a word nobody may say was made (`_Parts._reask_once`)."""
 
@@ -109,6 +125,22 @@ class _Half:
     def close(self, end: PartEnd, cause: Cause | None = None) -> None:
         self.state, self.end, self.cause = "closed", end, cause
 
+    @property
+    def reason(self) -> str:
+        """Why it did not come about, plainly."""
+        if self.end == "dropped" and self.cause is None:
+            return "they had said something else by then"
+        if self.note is not None and self.end != "dropped":
+            return self.note.rstrip(".")
+        return REASONS.get(self.cause, TOO_LATE) if self.cause is not None else TOO_LATE
+
+    @property
+    def unmet(self) -> str | None:
+        """What the next prompt says of a half that was decided and did not come about: a past fact, no advice."""
+        if self.wanted is None or self.end in ("accepted", "none"):
+            return None
+        return f"{self.wanted}: {self.reason}."
+
 
 async def decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
     """One consult in the form the seat is configured for: one act an answer, or words and an act."""
@@ -117,6 +149,16 @@ async def decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
 
 async def consult_parts(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
     return unsaid(await _Parts(input, deps).run())
+
+
+def unmet_after(before: tuple[str, ...], record: ConsultRecord) -> tuple[str, ...]:
+    """What the prompt after `record` says did not happen. `before`, what this decision's own prompt said, is done with
+    once a model has answered it."""
+    told = any(attempt.text is not None for attempt in record.attempts)
+    return (
+        *(() if told else before),
+        *(part.unmet for part in record.parts if part.unmet is not None),
+    )
 
 
 class _Parts:
@@ -222,6 +264,8 @@ class _Parts:
                 self._came_back(half, "content", from_content(choice), why)
             return
         self._recalls_cut = completion.finish == "length"
+        for half in asked:
+            half.note, half.wanted = None, _wanted(half.part, choice, self._shown)
         if words in asked:
             self._aloud = choice.talk in ("say", "end") and choice.words != ""
         for half, verdict in zip((words, act), self._judged(choice), strict=True):
@@ -264,10 +308,12 @@ class _Parts:
         """One request, its answer, and what it makes of `half`. `late`: whatever the deadline says."""
         if half is self._act and self._speaking() and _action_type(half) in SLEEPS:
             refused = SemanticFailure(reason="not_offered", detail="I am speaking")
+            half.note = "I was still speaking"
             why = "I cannot lie down to sleep while I am still speaking."
             return self._came_back(half, "semantic", from_semantic(refused), why, "not-sent")
         built = self._built(half)
         if isinstance(built, SemanticFailure):
+            half.note = built.detail
             why = f"{NOUN[half.part]} could not be done: {built.detail}."
             return self._came_back(half, "semantic", from_semantic(built), why, "not-sent")
         half.request = built
@@ -298,6 +344,7 @@ class _Parts:
         refused = SemanticFailure(reason=reason, detail="the world refused the request")
         note = self._deps.refusal(answer)
         self._refusals.append(note)
+        half.note = note
         why = f"{NOUN[half.part]} was refused: {note}."
         self._came_back(half, "semantic", from_semantic(refused, note), why, "refused")
 
@@ -356,6 +403,7 @@ class _Parts:
                 return None
             return verdict.kept  # B2 §5: descriptive facts only, so the words stand
         if isinstance(verdict, ContentFailure) and verdict.reason in UNSAID:
+            half.note = REASONS[verdict.reason]
             if not self._reask_once(half, verdict):
                 self._failure = self._failure or from_content(verdict)
                 half.close("failed", verdict.reason)
@@ -464,6 +512,7 @@ class _Parts:
             attributes=self._input.attributes,
             fillables=self._input.fillables,
             answer_tokens=self._input.answer_tokens,
+            unmet=self._input.unmet,
         )
 
     def _attempt(
@@ -500,6 +549,7 @@ class _Parts:
                     tries=half.tries,
                     events=half.events,
                     cause=half.cause,
+                    unmet=half.unmet,
                 )
                 for half in (*self._sent, *rest)
                 if half.tries
@@ -536,8 +586,31 @@ def _so_far(words: _Half, act: _Half, aloud: bool) -> tuple[str, ...]:
     if act.state == "waiting":
         lines.append("What I chose to do waits until my words are settled.")
     elif act.state == "closed" and act.end != "none":
-        lines.append(f"{NOUN['act']} {'is done' if act.end == 'accepted' else 'did not happen'}.")
+        did = "is done" if act.end == "accepted" else f"did not happen: {act.reason}"
+        lines.append(f"{NOUN['act']} {did}.")
     return tuple(lines)
+
+
+def _wanted(part: PartName, choice: PartsChoice, shown: Situation) -> str | None:
+    """That what the answer decided for `part` did not come about, in the names the person was shown."""
+    if part == "words":
+        if choice.talk in (None, "none"):
+            return None
+        known = (*shown.talk_to, *shown.talk_after, *shown.end_with)
+        them = choice.to if choice.to in known else None
+        if choice.talk == "end" and not choice.words:
+            return "My taking leave" + (f" of {them}" if them else "") + " did not happen"
+        return "What I wanted to say" + (f" to {them}" if them else "") + " was not said"
+    if choice.act in (None, "nothing"):
+        return None
+    what = None
+    if choice.act == "attempt":
+        what = next((offer_text(o) for o in shown.offers if o.number == choice.offer), None)
+    elif choice.act == "go" and choice.place in [place.label for place in shown.places]:
+        what = f"walk to {choice.place}"
+    elif choice.act == "sleep":
+        what = "sleep"
+    return NOUN["act"] + ("" if what is None else f' ("{what}")') + " did not happen"
 
 
 def _unusable(half: _Half, failure: ContentFailure) -> str:

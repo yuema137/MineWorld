@@ -51,7 +51,7 @@ from mineworld_cognition.controller.consult import (
 )
 from mineworld_cognition.controller.deadline import EXPIRED, Expired, Expiry
 from mineworld_cognition.controller.fill.base import Fillable, FillPayload, FillShown, answered_text
-from mineworld_cognition.controller.parts import decide
+from mineworld_cognition.controller.parts import decide, unmet_after
 from mineworld_cognition.controller.parts_choice import unused_fields
 from mineworld_cognition.controller.parts_prompt import TOGETHER
 from mineworld_cognition.controller.retry import RetryRegistry
@@ -352,6 +352,28 @@ def test_words_that_are_never_said_leave_the_purchase_standing() -> None:
     assert ends(record) == {"act": ("accepted", 1), "words": ("failed", 2)}
     assert record.outcome == "acted" and breaker_outcome(record) == "success"
     assert unsaid_for(record) == "unknown_name", "counted as not said, though the act stands"
+    assert record.parts[1].cause == "unknown_name"
+
+
+@pytest.mark.parametrize("why", ["the model is gone", "the budget is spent"])
+def test_words_refused_for_a_name_count_as_unsaid_when_the_second_question_fails(why: str) -> None:
+    def gone() -> GateOutcome:
+        raise ModelUnavailable(_input().seat, 2, "timeout")
+
+    second = gone if why == "the model is gone" else lambda: Refused(OVER)
+    record = World([answer(UNKNOWN, BUY), second]).decide()
+    assert (record.outcome, ends(record)["words"]) == ("acted", ("not-sent", 1))
+    assert unsaid_for(record) == "unknown_name"
+    assert unsaid_for(World([answer(HELLO, BUY)]).decide()) is None
+
+
+def test_after_an_answer_nobody_could_read_a_name_nobody_bears_is_not_asked_about() -> None:
+    world = World(["not json", answer(UNKNOWN, NOTHING)])
+    patient = replace(
+        _policies(), content=RetryRegistry.installed().bind("fixed", {"attempts": 4}, "content")
+    )
+    record = run(decide(_two_part(), replace(world.deps(), policies=patient)))
+    assert world.log == ["ask", "ask"] and record.cause == "unknown_name"
 
 
 def _cut(text: str) -> GateOutcome:
@@ -645,6 +667,90 @@ def test_the_walk_is_never_lost_with_the_words(
     record = scripted.decide()
     assert scripted.log[-1] == "walk-to" and scripted.log.count("walk-to") == 1
     assert record.outcome == "acted" and ends(record)["act"][0] == "accepted"
+
+
+@pytest.mark.parametrize("walk", WALKS)
+def test_the_walk_goes_once_when_the_deadline_passes_at_the_words(walk: dict[str, Any]) -> None:
+    """The words' own request expires: the walk that waited for them needs no model call and no deadline."""
+    world = World([answer(HELLO, walk)])
+    deps = world.deps()
+
+    async def late(request: ActionRequest) -> Answered | RefusedRequest | Expired:
+        world.clock.now = 25.0
+        return await deps.submit(request)
+
+    record = run(decide(_two_part(), replace(deps, submit=late)))
+    assert world.log == ["ask", "walk-to"]
+    assert ends(record) == {"words": ("not-sent", 1), "act": ("accepted", 1)}
+
+
+# ── What the next prompt says ─────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("world", "said"),
+    [
+        (World([answer(HELLO, BUY)]), ()),
+        (
+            World([answer(HELLO, BUY)], {"purchase": ["busy", "busy"]}),
+            ('What I chose to do ("purchase") did not happen: busy.',),
+        ),
+        (
+            World([answer(HELLO, BUY)], {"talk": ["busy", "busy"]}),
+            ("What I wanted to say to Bob was not said: busy.",),
+        ),
+        (
+            World([answer(HELLO, BUY)], current=[False]),
+            ("What I wanted to say to Bob was not said: they had said something else by then.",),
+        ),
+        (
+            World([answer(HELLO, BUY)], speaking=True, held=None),
+            ("What I wanted to say to Bob was not said: the moment had passed.",),
+        ),
+        (
+            World([answer(UNKNOWN, BUY)]),
+            ("What I wanted to say to Bob was not said: it named nobody I know of.",),
+        ),
+        (
+            World([answer(LEAK, NOTHING)]),
+            ("What I wanted to say to Bob was not said: it was not in words that people use.",),
+        ),
+        (
+            World([answer(BYE | {"words": ""}, NOTHING)], {"end-conversation": ["busy", "busy"]}),
+            ("My taking leave of Bob did not happen: busy.",),
+        ),
+        (
+            World([answer(HELLO, GO), lambda: Refused(OVER)], {"walk-to": ["unavailable"]}),
+            ('What I chose to do ("walk to Park") did not happen: unavailable.',),
+        ),
+        # Refused, and then given up by the person themselves: they know, and chose.
+        (
+            World([answer(QUIET, BUY), answer(QUIET, NOTHING)], {"purchase": ["busy"]}),
+            (),
+        ),
+        (World(["not json"]), ()),
+    ],
+)
+def test_what_did_not_happen_is_kept_for_the_next_prompt(
+    world: World, said: tuple[str, ...]
+) -> None:
+    assert unmet_after(("Old.",), world.decide()) == said
+
+
+def test_what_did_not_happen_waits_for_a_prompt_that_a_model_answers() -> None:
+    record = World([lambda: Refused(OVER)]).decide()
+    assert unmet_after(("Old.",), record) == ("Old.",)
+
+
+def test_an_act_that_ended_while_the_words_are_asked_again_says_why() -> None:
+    world = World(
+        [answer(UNKNOWN, BUY), answer(HELLO, BUY), answer(HELLO)],
+        {"talk": ["busy"], "purchase": ["unavailable", "unavailable"]},
+    )
+    assert world.decide().outcome == "acted"
+    assert world.log == ["ask", "purchase", "ask", "talk", "purchase", "ask", "talk"]
+    assert "What I chose to do was refused: unavailable." in world.asked[1].messages[-1].text
+    assert "What I chose to do did not happen: unavailable." in world.told()
 
 
 def test_only_a_lost_connection_leaves_the_waiting_walk_unsent() -> None:

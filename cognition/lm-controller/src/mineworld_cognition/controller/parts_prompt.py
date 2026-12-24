@@ -53,13 +53,15 @@ def parts_request(
     attributes: SelfAttributes,
     fillables: tuple[Fillable, ...],
     answer_tokens: int,
+    unmet: tuple[str, ...],
 ) -> CompletionRequest:
     """The request for the halves that are open."""
     schema = parts_schema(situation, fillables, words=words, act=act)
     messages = [
         Message(role="system", text=_rules(persona, attributes, situation, bool(fillables))),
         Message(
-            role="user", text=told(situation, memory, trigger, fillables, possible=(TOGETHER,))
+            role="user",
+            text=told(situation, memory, trigger, fillables, possible=(TOGETHER,), unmet=unmet),
         ),
     ]
     for index, note in enumerate(notes):

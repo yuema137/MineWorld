@@ -195,6 +195,8 @@ class ConsultInput:
     """An answer may hold words and an act (`[controller] words_with_act`): the seat consults through `parts`."""
     answer_tokens: int = MAX_OUTPUT_TOKENS
     """The most tokens of one answer (`[controller] answer_tokens`)."""
+    unmet: tuple[str, ...] = ()
+    """What of the last decision did not happen, and why (`parts.unmet_after`): said in this prompt, and in no other."""
 
     @property
     def checks_names(self) -> bool:
@@ -227,6 +229,8 @@ class PartRecord(CognitionModel):
     """The facts its accepted request caused."""
     cause: Cause | None = Field(default=None, exclude_if=lambda value: value is None)
     """What ended it, when neither the world nor the person did."""
+    unmet: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For a half that was decided and did not come about: what the next prompt says of it."""
 
 
 class ConsultRecord(CognitionModel):
@@ -274,21 +278,32 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
 
 
 def unsaid_for(record: ConsultRecord) -> Literal["unknown_name", "leak"] | None:
-    """Why a decision's words were never said, when that was a name or an identifier in them: it ended the consult, or,
-    beside an act the world accepted, the words half alone."""
-    causes = [record.cause, *(part.cause for part in record.parts if part.part == "words")]
-    return next((cause for cause in causes if cause in UNSAID), None)
+    """Why a decision's words were never said, when that was a name or an identifier in them. Beside an act the world
+    accepted it is the last such refusal, whatever ended the words after it, as it is for a decision without one."""
+    if record.cause in UNSAID:
+        return record.cause
+    unsaid = any(
+        part.part == "words" and part.end in ("failed", "refused", "not-sent")
+        for part in record.parts
+    )
+    refused = _refused_words(record)
+    return refused[-1] if record.outcome == "acted" and unsaid and refused else None
 
 
-def unsaid(record: ConsultRecord) -> ConsultRecord:
-    """The one rule for refused words (`pr-spoken-claims.md` §3.1): once a decision's words were refused for a name or
-    an identifier, an end that would ask the fallback is `chose` instead, with the last such refusal as its cause."""
-    refused = [
+def _refused_words(record: ConsultRecord) -> list[Literal["unknown_name", "leak"]]:
+    """Each time a decision's words were refused for a name or an identifier, in order."""
+    return [
         cause
         for attempt in record.attempts
         for cause in UNSAID
         if attempt.failure is not None and attempt.failure.reason == cause
     ]
+
+
+def unsaid(record: ConsultRecord) -> ConsultRecord:
+    """The one rule for refused words (`pr-spoken-claims.md` §3.1): once a decision's words were refused for a name or
+    an identifier, an end that would ask the fallback is `chose` instead, with the last such refusal as its cause."""
+    refused = _refused_words(record)
     if not refused or record.outcome not in ("fell_back", "budget"):
         return record
     return record.model_copy(

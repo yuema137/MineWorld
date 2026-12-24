@@ -95,6 +95,8 @@ class DecisionInput(CognitionModel):
         default=MAX_OUTPUT_TOKENS, exclude_if=lambda value: value == MAX_OUTPUT_TOKENS
     )
     """The most tokens of one answer. Left out at the default."""
+    unmet: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What the prompt said of the last decision's halves that did not happen."""
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -515,6 +517,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             locale=inputs.locale,
             words_with_act=inputs.words_with_act,
             answer_tokens=inputs.answer_tokens,
+            unmet=inputs.unmet,
         ),
         deps,
     )

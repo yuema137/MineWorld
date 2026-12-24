@@ -201,6 +201,9 @@ The three switches are Controller settings, default **off** until the experiment
 The measures come from the needs-prompting report and the seats' logs, with the counts of §2. The report's tool must first learn the `received` trigger. The registration is written before the first run.
 
 **Every arm sets `answer_tokens = 512`** (§9), arm 0 included, so that no arm differs in how often an answer is cut. Arm 0 therefore differs from the v2.3 runs, which used 256, and is not compared with them.
+Arm 0 runs on the build that holds DA-1, never on an older one (note of 2026-12-24).
+
+**What arm 2 against arm 0 measures** (note of 2026-12-24): the whole new answer form. The prompt, the schema and the re-asks of a two-part decision all differ from those of a one-part one, so a difference cannot be put down to the permission to act alone. `reply_out_of_reach` counts every such line, also when it was the hearer who walked off.
 
 **What this can show: a sign, not a result.** If nothing had changed, "at least 4 of 5 seeds" would still come out in 6 of 32 cases, 19 %. For arm 2, which has no minimum size of effect, that is the whole test. Five pairs can show only a large effect. A pass is a reason to keep the switch and look
 further, never a finding about people. A result between the bounds is INCONCLUSIVE and is reported so. No arm has a target rate.
@@ -259,6 +262,9 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | Freeze | [x] 2026-12-23 |
 | **Bounded addition: the answer's length is its own setting** (coordinator, 2026-12-23) | `[controller] answer_tokens`, default 256, so a seat with nothing switched on sends the same bytes as before. In the five Market Town sessions of v2.3, **1,233 of 10,909 decision calls (11 %) were cut at 256 tokens, every one inside its citations** ([`evidence/words-and-act/answer_length.py`](evidence/words-and-act/answer_length.py)). The two-part form is estimated to need up to about 384, and more with `why`; 512 leaves room. If the length came with `words_with_act`, arm 2 would change two things |
 | **As built beside the frozen record** (bounded, 2026-12-24) | A row of `parts` also holds `events`, the facts its request caused, which tell the words' facts from the act's; and `cause`, what ended the half: without it, words that were never said beside an accepted act could not be counted. `refusals` holds what the world said to each refused request, because one answer can be refused twice and an attempt keeps one failure; a replay reads it. All are left out when empty |
+| **What the next prompt says of a half that did not come about** (2026-12-24, red team R1) | The one line of D-DA-1 is built as `What I chose to do ("Buy Bread for $4") did not happen: <the world's reason>.` and `What I wanted to say to Bob was not said: <reason>.` The act is quoted as the person read it in their list: an offer's wording is the pack's own text, and turning it into "my buying of" would need a grammar for each language. It is said once, stays until a model has answered a prompt that held it, and is logged with the decision's input. A lockstep seat keeps it in its state file; a hosted seat in memory, as its other triggers' state |
+| **A lockstep run killed inside a decision** (2026-12-24, red team R2) | The state is saved after every request the world accepts, so the run resumes after that instant and sends nothing twice. The half still open is lost, and that decision has no row in the log |
+| **To read again before it is built**: `pr-lt-e-lockstep.md` | It still counts 4 requests a decision (`MAX_SUBMITS`); it is 5 since DA-1 |
 | DA-1 | [x] implementation, on the code of `pr-spoken-claims.md` · [ ] validation · [ ] logic review |
 | DA-3 | [ ] implementation · [ ] validation · [ ] logic review |
 | DA-2 | [ ] implementation · [ ] validation · [ ] logic review |
