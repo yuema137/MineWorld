@@ -36,9 +36,10 @@ from mineworld_cognition.compress.chapters import chapters
 from mineworld_cognition.compress.episodes import load_episodes
 from mineworld_cognition.compress.stable import stable_facts, stable_text
 from mineworld_cognition.compress.summarize import DAY_S, clock, day_number
-from mineworld_cognition.memory import fts
+from mineworld_cognition.memory import fts, provenance
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.provenance import Reason
 from mineworld_cognition.memory.records import (
     Citation,
     Episode,
@@ -103,6 +104,11 @@ class SectionHeading(CognitionModel):
     header: str
 
 
+REASONS_BYTES = 640
+"""All reasons beside memories together (`with_reasons`), in UTF-8 bytes with their brackets: over and above the section's
+budgets, so that a reason never costs a memory. A proposed exception to ARC-59's bound (`ARC-402`, item 9)."""
+
+
 class MemorySection(CognitionModel):
     lines: tuple[SectionLine, ...]
     speaker: str | None = None
@@ -125,7 +131,7 @@ class MemorySection(CognitionModel):
 
     def _render(self, out: list[str], key: str, heading: str, for_model: bool) -> None:
         mine = [
-            line.text if for_model else line.render() for line in self.lines if line.level == key
+            line.shown if for_model else line.render() for line in self.lines if line.level == key
         ]
         if mine:
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
@@ -146,21 +152,22 @@ class MemorySection(CognitionModel):
     def quotes_my_own(self, quote: str) -> bool:
         """Whether the quote is held only by lines of my own acts or words (`SectionLine.mine`), which are never
         evidence of what someone told me (§11.17): the audit's reason for refusing it."""
-        wanted = normal_words(quote).split()
-        return len(wanted) >= QUOTE_MIN_WORDS and any(
-            line.mine and line.level not in UNCITED and holds(line.text, wanted)
-            for line in self.lines
-        )
+        return bool(self.own_lines_holding(quote))
 
     def own_lines_holding(self, quote: str) -> tuple[SectionLine, ...]:
-        """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token."""
+        """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token. A quote that needs
+        the line's reason comes back without citations: what I cited then supports what I said, never why I did it."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
         found: dict[str, SectionLine] = {}
         for line in self.lines:
-            if line.mine and line.level not in UNCITED and holds(line.text, wanted):
+            if not line.mine or line.level in UNCITED:
+                continue
+            if holds(line.text, wanted):
                 found.setdefault(line.citation.token(), line)
+            elif line.reason is not None and _within(line.shown, wanted):
+                found.setdefault(line.citation.token(), line.model_copy(update={"cites": ()}))
         return tuple(found.values())
 
     def trace(self, line: SectionLine) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -258,6 +265,12 @@ def holds(text: str, wanted: list[str]) -> bool:
     return False
 
 
+def _within(text: str, wanted: list[str]) -> bool:
+    """Whether `wanted` is a whole run of the text's words."""
+    words, size = normal_words(text).split(), len(wanted)
+    return any(words[at : at + size] == wanted for at in range(len(words) - size + 1))
+
+
 def said_span(text: str) -> tuple[int, int]:
     """The word positions `[first, end)` of the words said in a line, in `normal_words(text)`: those inside `«…»` (to
     the end of the line when it was cut before `»`); a line that reports no speech (an episode, a fact) is all
@@ -318,8 +331,34 @@ def retrieve(
     shown = _episodes(store, query, budgets)
     lines += shown.lines
     said = [event_key(line.citation.ranges[0].first) for line in lines if line.level == "with"]
-    lines += _recent(store, query, shown.covered + [(key, key) for key in said], budgets, window_s)
+    covered = shown.covered + [(key, key) for key in said]
+    lines += _recent(store, query, covered, budgets, window_s)
     return MemorySection(lines=tuple(lines), speaker=speaker if said else None)
+
+
+def with_reasons(section: MemorySection, store: SeatView) -> MemorySection:
+    """`section` with my own reasons beside the acts it already remembers, the newest first, while they fit
+    `REASONS_BYTES`. Called after the memories are chosen, which are then the same with a reason or without."""
+    why, left = provenance.reasons(store), REASONS_BYTES
+    beside: dict[str, Reason] = {}
+    acts = [line for line in section.lines if line.mine and line.level not in UNCITED]
+    for line in sorted(acts, key=_first_key, reverse=True):
+        reason = why.get(_first_key(line))
+        if reason is None:
+            continue
+        left -= len(f" ({reason.beside()})".encode())
+        if left < 0:
+            break
+        beside[line.citation.token()] = reason
+    lines = tuple(
+        line.model_copy(update={"reason": beside.get(line.citation.token())}) if line.mine else line
+        for line in section.lines
+    )
+    return section.model_copy(update={"lines": lines})
+
+
+def _first_key(line: SectionLine) -> EventKey:
+    return event_key(line.citation.ranges[0].first)
 
 
 def _with(
@@ -362,7 +401,9 @@ def _with(
     ).fetchall()
     for key, at, gist, mine in sorted(set(rows)):
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event_of(key)), mine=bool(mine)
+            f"Day {day_number(at)} {clock(at)}: {gist}",
+            Citation.of(event_of(key)),
+            mine=bool(mine),
         ):
             break
     return section.lines
@@ -489,7 +530,9 @@ def _recent(
             continue
         event = event_of(key)
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event), mine=bool(mine)
+            f"Day {day_number(at)} {clock(at)}: {gist}",
+            Citation.of(event),
+            mine=bool(mine),
         ):
             break
     return section.lines

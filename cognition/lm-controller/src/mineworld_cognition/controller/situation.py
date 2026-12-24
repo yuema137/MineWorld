@@ -481,27 +481,41 @@ def _felt_text(entry: dict[str, Any], locale: str) -> Feeling | None:
     return None
 
 
-def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ...]:
-    """What I feel: every `felt` list of every record about me, in record order, in the owners' own words
-    for `locale` (PS-1 D-PS1-3) — so a new pack's felt states reach the prompt and the `feeling` trigger
-    with no change here. A record about anybody else is never read. With no `felt` anywhere (a world
-    recorded before PS-1), the `needs` record's `words` map as it was. Nothing is named or worded here."""
-    felt: list[Feeling] = []
+def _felt_entries(observation: Observation) -> list[dict[str, Any]]:
+    """Every entry of every `felt` list of every record about me, in record order."""
+    found: list[dict[str, Any]] = []
     for entity in observation.entities:
         if entity.id != observation.observer:
             continue
         for record in entity.components:
             payload = record.payload
             entries: object = payload.get("felt") if isinstance(payload, dict) else None
-            if not isinstance(entries, list):
-                continue
-            for entry in cast(list[object], entries):
-                if not isinstance(entry, dict):
-                    continue
-                if (feeling := _felt_text(cast(dict[str, Any], entry), locale)) is not None:
-                    felt.append(feeling)
+            for entry in cast(list[object], entries) if isinstance(entries, list) else []:
+                if isinstance(entry, dict):
+                    found.append(cast(dict[str, Any], entry))
+    return found
+
+
+def strong_feelings(observation: Observation, locale: str) -> tuple[str, ...]:
+    """My felt words that are past their state's first value (its band, as its owner counts them). A record without
+    bands (made before PS-1) says of no word which one is the first, so it gives none."""
+    felt = (
+        _felt_text(entry, locale)
+        for entry in _felt_entries(observation)
+        if (whole(entry.get("band")) or 0) > 0
+    )
+    return tuple(feeling.word for feeling in felt if feeling is not None)
+
+
+def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ...]:
+    """What I feel: every `felt` list of every record about me, in record order, in the owners' own words
+    for `locale` (PS-1 D-PS1-3) — so a new pack's felt states reach the prompt and the `feeling` trigger
+    with no change here. A record about anybody else is never read. With no `felt` anywhere (a world
+    recorded before PS-1), the `needs` record's `words` map as it was. Nothing is named or worded here."""
+    texts = (_felt_text(entry, locale) for entry in _felt_entries(observation))
+    felt = tuple(feeling for feeling in texts if feeling is not None)
     if felt:
-        return tuple(felt)
+        return felt
     needs = component(observation, NEEDS_COMPONENT)
     words = needs.get("words") if isinstance(needs, dict) else None
     if not isinstance(words, dict):

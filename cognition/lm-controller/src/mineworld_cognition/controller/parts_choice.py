@@ -4,6 +4,7 @@
 talk     say | end | none                          speaking part: a line, a farewell (words may be empty), or nothing
 to, words                                          whom I speak to, and what I say
 act      attempt | go | sleep | fill | nothing     acting part, with its own fields: offer, amount, place, minutes, fill
+why                                                why I do it, where reasons are kept (D-DA-2)
 recalls  last (#812): they judge the words, and a fill's own text
 ```
 
@@ -25,11 +26,13 @@ from mineworld_cognition.backend.model import CognitionModel, Completion, Comple
 from mineworld_cognition.controller.choice import (
     RECALL_SCHEMA,
     RECALLS_MAX,
+    WHY_SCHEMA,
     WORDS_MAX_CHARS,
     ContentFailure,
     SocialChoice,
     mismatch,
     read_object,
+    take_why,
 )
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.situation import Offer, Situation
@@ -60,11 +63,17 @@ class PartsChoice(CognitionModel):
     place: str | None = None
     minutes: int | None = None
     fill: dict[str, JsonValue] | None = None
+    why: str | None = None
     recalls: list[JsonValue] = Field(default_factory=list[JsonValue], max_length=RECALLS_MAX)
 
 
 def parts_schema(
-    situation: Situation, fillables: tuple[Fillable, ...], *, words: bool, act: bool
+    situation: Situation,
+    fillables: tuple[Fillable, ...],
+    *,
+    words: bool,
+    act: bool,
+    reasons: bool = False,
 ) -> dict[str, JsonValue]:
     """The schema of one request: the open halves' keys, every one required, closed, `recalls` last."""
     properties: dict[str, JsonValue] = {}
@@ -86,6 +95,8 @@ def parts_schema(
             properties["minutes"] = {"type": ["integer", "null"]}
         if fillables:
             properties["fill"] = _fill_schema(fillables)
+        if reasons:
+            properties["why"] = WHY_SCHEMA
     if words or fillables:
         properties["recalls"] = {"type": "array", "items": RECALL_SCHEMA, "maxItems": RECALLS_MAX}
     return {
@@ -129,18 +140,23 @@ def _fill_schema(fillables: tuple[Fillable, ...]) -> dict[str, JsonValue]:
     }
 
 
-def parse_parts(completion: Completion, *, words: bool, act: bool) -> PartsChoice | ContentFailure:
+def parse_parts(
+    completion: Completion, *, words: bool, act: bool, reasons: bool = False
+) -> PartsChoice | ContentFailure:
     """Reads the answer, as `parse_choice` does. A half that is open must be there; the keys of a half that is not are
     dropped, so an accepted half is never read a second time."""
     loaded = read_object(completion)
     if isinstance(loaded, ContentFailure):
         return loaded
+    loaded, unasked = take_why(loaded, asked=reasons)
     try:
         choice = PartsChoice.model_validate(loaded)
     except ValidationError as error:
         first = error.errors()[0]
         where = ".".join(str(part) for part in first["loc"])
         return mismatch(completion, f"{where or 'answer'}: {first['type']}")
+    if unasked:
+        return mismatch(completion, "why: extra_forbidden")
     for name, needed in (("talk", words), ("act", act)):
         if needed and getattr(choice, name) is None:
             return mismatch(completion, f"{name}: missing")

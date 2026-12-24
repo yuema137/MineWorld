@@ -1,0 +1,175 @@
+{
+  "one act": {
+    "purpose": "decide",
+    "messages": [
+      {
+        "role": "system",
+        "text": "You are Alice.\nRules: answer with one JSON object and nothing else.\nThe object has the keys \"act\" (say, attempt or nothing), \"to\" (a name copied exactly from \"I can talk to\", or null), \"words\" (what you say, or \"\"), \"offer\" (a number from the list, or null), \"why\" (why I do this, in my own words, at most 120 characters, or null), and \"recalls\" (the memories you rely on, or []).\nUse \"say\" only to speak to someone listed under \"I can talk to\"; when it says nobody, choose \"nothing\". When someone has just spoken to you, you may answer them or do nothing. Conversations end; you need not reply to every line. Use \"attempt\" only with a number listed under Offers.\nEach recall is an object {\"fact\": \"<one fact you state, as you state it>\", \"quote\": \"<words copied exactly from the line under WHAT I REMEMBER that states that fact>\"}: one recall for each fact you state. The quoted line must contain the fact itself: a code or a number must be written out in it. If those words appear in more than one line, quote the whole line, its time and speaker included. Never write a recall in any other form.\nFor example: {\"act\": \"say\", \"to\": \"<someone you can talk to>\", \"words\": \"<what you say>\", \"offer\": null, \"why\": \"<why I do this>\", \"recalls\": [<{\"fact\": \"<a fact you state>\", \"quote\": \"<words copied from the line that states it>\"} for each fact>]}\nChoose only among the people and offers listed. Never invent people, events or numbers.\nWhen you answer someone, answer as yourself, using what you remember of them, and quote the memories you used.\nIf WHAT I REMEMBER begins with what you and that person said to each other before, your answer must take it up: in your words, mention what they told you there, and quote those lines in recalls.\nWhen you say what someone told you, quote the lines under \"What <that person> and I said to each other before\" that hold those facts, not the words they just said to you.\nLines where \"I said\" something, or did something, are your own: they are there to remind you, never quote them in recalls."
+      },
+      {
+        "role": "user",
+        "text": "WHERE I AM\nPlace: High Street\nPeople here: Bob\nI can talk to: Bob\nHow I feel: hunger: famished\nI still have: Bread (I got it to have for lunch).\nOffers:\n1. purchase\n2. walk-to\n\nWHAT I REMEMBER\nPeople I know:\nBob: met on day 1, last seen day 1, met 0 times, 2 exchanges.\nThe last day:\nDay 1 00:01: I set out walking (to get something to eat)\nDay 1 00:01: Bob said to me: «Morning, Alice. It is 60.»\nDay 1 00:00: items-transferred at Bakery, with me\nDay 1 00:00: I bought an item from someone for 200 (to have for lunch)\nDay 1 00:00: Bob said to me: «Morning, Alice. It is 30.»\n\n\nWHAT JUST HAPPENED\nI have arrived at High Street. I came to get something to eat."
+      }
+    ],
+    "output_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "act",
+        "to",
+        "words",
+        "offer",
+        "why",
+        "recalls"
+      ],
+      "properties": {
+        "act": {
+          "type": "string",
+          "enum": [
+            "say",
+            "attempt",
+            "nothing"
+          ]
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "words": {
+          "type": "string",
+          "maxLength": 480
+        },
+        "offer": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "recalls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fact",
+              "quote"
+            ],
+            "properties": {
+              "fact": {
+                "type": "string"
+              },
+              "quote": {
+                "type": "string"
+              }
+            }
+          },
+          "maxItems": 8
+        }
+      }
+    },
+    "sampling": {
+      "temperature_milli": 700,
+      "max_output_tokens": 256,
+      "seed": 2012642015
+    }
+  },
+  "two parts": {
+    "purpose": "decide",
+    "messages": [
+      {
+        "role": "system",
+        "text": "You are Alice.\nRules: answer with one JSON object and nothing else.\n\"talk\" (say or none) is what you say: with \"to\" (a name copied exactly from \"I can talk to\", or null) and \"words\" (what you say, or \"\").\n\"act\" (attempt or nothing) is what you do: \"offer\" is a number from the list, or null.\n\"why\" is why I do this, in my own words, at most 120 characters, or null.\n\"recalls\" are the memories your words rely on, or [].\nUse \"say\" only to speak to someone listed under \"I can talk to\"; when it says nobody, \"talk\" is \"none\". When someone has just spoken to you, you may answer them or do nothing. Conversations end; you need not reply to every line. Use \"attempt\" only with a number listed under Offers.\nEach recall is an object {\"fact\": \"<one fact you state, as you state it>\", \"quote\": \"<words copied exactly from the line under WHAT I REMEMBER that states that fact>\"}: one recall for each fact you state. The quoted line must contain the fact itself: a code or a number must be written out in it. If those words appear in more than one line, quote the whole line, its time and speaker included. Never write a recall in any other form.\nFor example: {\"talk\": \"say\", \"to\": \"<someone you can talk to>\", \"words\": \"<what you say>\", \"act\": \"nothing\", \"offer\": null, \"why\": null, \"recalls\": [<{\"fact\": \"<a fact you state>\", \"quote\": \"<words copied from the line that states it>\"} for each fact>]}\nChoose only among the people and offers listed. Never invent people, events or numbers.\nWhen you answer someone, answer as yourself, using what you remember of them, and quote the memories you used.\nIf WHAT I REMEMBER begins with what you and that person said to each other before, your answer must take it up: in your words, mention what they told you there, and quote those lines in recalls.\nWhen you say what someone told you, quote the lines under \"What <that person> and I said to each other before\" that hold those facts, not the words they just said to you.\nLines where \"I said\" something, or did something, are your own: they are there to remind you, never quote them in recalls."
+      },
+      {
+        "role": "user",
+        "text": "WHERE I AM\nPlace: High Street\nPeople here: Bob\nI can talk to: Bob\nI can speak and do one thing at the same time.\nHow I feel: hunger: famished\nI still have: Bread (I got it to have for lunch).\nOffers:\n1. purchase\n2. walk-to\n\nWHAT I REMEMBER\nPeople I know:\nBob: met on day 1, last seen day 1, met 0 times, 2 exchanges.\nThe last day:\nDay 1 00:01: I set out walking (to get something to eat)\nDay 1 00:01: Bob said to me: «Morning, Alice. It is 60.»\nDay 1 00:00: items-transferred at Bakery, with me\nDay 1 00:00: I bought an item from someone for 200 (to have for lunch)\nDay 1 00:00: Bob said to me: «Morning, Alice. It is 30.»\n\n\nWHAT JUST HAPPENED\nI have arrived at High Street. I came to get something to eat."
+      }
+    ],
+    "output_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "talk",
+        "to",
+        "words",
+        "act",
+        "offer",
+        "why",
+        "recalls"
+      ],
+      "properties": {
+        "talk": {
+          "type": "string",
+          "enum": [
+            "say",
+            "none"
+          ]
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "words": {
+          "type": "string",
+          "maxLength": 480
+        },
+        "act": {
+          "type": "string",
+          "enum": [
+            "attempt",
+            "nothing"
+          ]
+        },
+        "offer": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "recalls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fact",
+              "quote"
+            ],
+            "properties": {
+              "fact": {
+                "type": "string"
+              },
+              "quote": {
+                "type": "string"
+              }
+            }
+          },
+          "maxItems": 8
+        }
+      }
+    },
+    "sampling": {
+      "temperature_milli": 700,
+      "max_output_tokens": 256,
+      "seed": 2012642015
+    }
+  }
+}

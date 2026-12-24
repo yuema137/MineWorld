@@ -111,6 +111,8 @@ class _Half:
     """What the last answer for it made it send; a half that is not sent has none."""
     events: tuple[EventId, ...] = ()
     counts: dict[Layer, int] = field(default_factory=lambda: dict.fromkeys(LAYERS, 0))
+    why: str | None = None
+    """Why the person does it, as the last answer for it said (D-DA-2). A re-ask of the words alone leaves it."""
     wanted: str | None = None
     """That what the last readable answer decided did not come about, as the person would say it; `None` when it decided
     nothing."""
@@ -263,7 +265,12 @@ class _Parts:
         """The answer, half by half: `proposal` where it may be sent."""
         words, act = self._words, self._act
         asked = [half for half in (words, act) if half.state == "open"]
-        choice = parse_parts(completion, words=words in asked, act=act in asked)
+        choice = parse_parts(
+            completion,
+            words=words in asked,
+            act=act in asked,
+            reasons=self._input.reasons is not None,
+        )
         for half in asked:
             half.tries += 1
             half.proposal = half.request = None
@@ -276,6 +283,8 @@ class _Parts:
         for half in asked:
             half.note, half.wanted = None, _wanted(half.part, choice, self._shown)
             half.decided_at = self._shown.at
+        if act in asked:
+            act.why = choice.why
         if words in asked:
             self._aloud = choice.talk in ("say", "end") and choice.words != ""
         for half, verdict in zip((words, act), self._judged(choice), strict=True):
@@ -330,6 +339,10 @@ class _Parts:
             why = f"{NOUN[half.part]} could not be done: {built.detail}."
             return self._came_back(half, "semantic", from_semantic(built), why, "not-sent")
         half.request = built
+        if self._input.reasons is not None:
+            assert half.proposal is not None, "only a decided half is sent"
+            shown = self._names_in()
+            self._deps.sending(self._input.sending(built, half.proposal, half.why, shown))
         if half not in self._sent:
             self._sent.append(half)
         while True:
@@ -392,6 +405,13 @@ class _Parts:
 
     # ── A half that comes back, or ends ───────────────────────────────────────────────────────────
 
+    def _names_in(self) -> str | None:
+        """What the name check knows: what was shown, without the notes, which can repeat a refused answer; with what the
+        world refused, as `consult` has it."""
+        if not self._input.checks_names:
+            return None
+        return "\n".join((shown_text(self._request((), self._input.for_names())), *self._refusals))
+
     def _judged(self, choice: PartsChoice) -> tuple[Judged | None, Judged | None]:
         return judged(
             choice,
@@ -400,10 +420,7 @@ class _Parts:
             self._input.fillables,
             heard=self._input.trigger.words,
             locale=self._input.locale,
-            # Without the notes, which can repeat a refused answer; with what the world refused, as `consult` has it.
-            names_in="\n".join((shown_text(self._request(())), *self._refusals))
-            if self._input.checks_names
-            else None,
+            names_in=self._names_in(),
         )
 
     def _settled(self, half: _Half, verdict: Judged | None) -> Proposal | None:
@@ -516,20 +533,24 @@ class _Parts:
     def _speaking(self) -> bool:
         return self._words.end == "accepted" and self._aloud
 
-    def _request(self, notes: tuple[PartsNote, ...]) -> CompletionRequest:
+    def _request(
+        self, notes: tuple[PartsNote, ...], given: ConsultInput | None = None
+    ) -> CompletionRequest:
+        given = given or self._input
         return parts_request(
-            self._input.seat,
-            self._input.persona,
+            given.seat,
+            given.persona,
             self._shown,
-            self._input.memory,
-            self._input.trigger,
+            given.memory,
+            given.trigger,
             notes,
             words=self._words.state == "open",
             act=self._act.state == "open",
-            attributes=self._input.attributes,
-            fillables=self._input.fillables,
-            answer_tokens=self._input.answer_tokens,
-            unmet=self._input.unmet,
+            attributes=given.attributes,
+            fillables=given.fillables,
+            answer_tokens=given.answer_tokens,
+            unmet=given.unmet,
+            reasons=given.reasons,
         )
 
     def _attempt(

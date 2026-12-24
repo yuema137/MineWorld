@@ -45,6 +45,7 @@ from mineworld_cognition.controller.parts import decide
 from mineworld_cognition.controller.parts_choice import asks_words, unused_fields
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import MAX_OUTPUT_TOKENS, Trigger, shown_situation
+from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
@@ -97,6 +98,9 @@ class DecisionInput(CognitionModel):
     """The most tokens of one answer. Left out at the default."""
     unmet: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """What the prompt said of the last decision's halves that did not happen."""
+    reasons: ToldReasons | None = Field(default=None, exclude_if=lambda value: value is None)
+    """With `[controller] keep_reasons`: the person's own reasons that the prompt said, `{}` when there were none. The
+    `why` they answered with stands in the attempt's text. Left out without the switch."""
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -518,6 +522,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             words_with_act=inputs.words_with_act,
             answer_tokens=inputs.answer_tokens,
             unmet=inputs.unmet,
+            reasons=inputs.reasons,
         ),
         deps,
     )

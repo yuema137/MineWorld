@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from lockstep_two_part import WHY
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId
 from test_lockstep_closings import Lane
@@ -24,7 +25,8 @@ def test_one_decision_speaks_and_acts_in_a_real_world_and_after_a_resume(tmp_pat
     lane = Lane(tmp_path, script="lockstep_two_part.py")
     config = lane.config()
     config.write_text(
-        config.read_text(encoding="utf-8") + "words_with_act = true\nnotice_received = true\n",
+        config.read_text(encoding="utf-8")
+        + "words_with_act = true\nnotice_received = true\nkeep_reasons = true\n",
         encoding="utf-8",
     )
     lane.run(1, config)
@@ -56,6 +58,27 @@ def test_one_decision_speaks_and_acts_in_a_real_world_and_after_a_resume(tmp_pat
         assert max(int(fact["id"]) for fact in spoken) < min(int(fact["id"]) for fact in acted)
     assert seen, "Alice perceived both facts of some decision"
     _each_item_is_told_once(lane)
+    _the_reason_stays_with_the_person(lane, first_day)
+
+
+def _the_reason_stays_with_the_person(lane: Lane, first_day: int) -> None:
+    """`keep_reasons`: Alice reads why she bought it beside the thing and beside the memory, also after the resume, and
+    no file of the world holds it."""
+    given = [decision["input"] for decision in lane.decisions("alice")]
+    held = [[got["reason"]["why"] for got in each["reasons"].get("got", ())] for each in given]
+    beside = [
+        line["text"]
+        for each in given
+        for line in each["memory"]["lines"]
+        if line.get("reason", {}).get("why") == WHY
+    ]
+    assert held[0] == [], "nothing yet"
+    assert any(held[1:first_day]) and any(held[first_day:]), "beside what she holds, in both runs"
+    assert {why for each in held for why in each} == {WHY}
+    assert beside and not [text for text in beside if " I " not in text], "only acts of her own"
+    files = [path for path in lane.save.rglob("*") if path.is_file()]
+    assert files
+    assert not [path for path in files if b"Quillfeather" in path.read_bytes()]
 
 
 def _each_item_is_told_once(lane: Lane) -> None:

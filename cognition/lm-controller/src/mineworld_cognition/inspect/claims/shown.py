@@ -7,7 +7,7 @@ from typing import Literal
 
 from mineworld_sdk.wire.ids import EntityKey
 
-from mineworld_cognition.controller.log import DecisionRecord, refusal_notes
+from mineworld_cognition.controller.log import DecisionInput, DecisionRecord, refusal_notes
 from mineworld_cognition.controller.prompt import build_request, shown_situation
 from mineworld_cognition.inspect.claims.values import Value, values_of
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -50,7 +50,7 @@ class Sources:
         texts: list[tuple[Status, str]] = [
             ("shown", "\n".join([*prompt, given.to_fill, *facts, *refusals, *given.unmet])),
             ("told", "\n".join([given.trigger.words, *(x.text for x in speech if not x.mine)])),
-            ("own", "\n".join(x.text for x in speech if x.mine)),
+            ("own", "\n".join([*(x.text for x in speech if x.mine), *_reasons(given)])),
         ]
         self._texts = texts
         self._values: dict[Status, tuple[Value, ...]] = {}
@@ -71,6 +71,12 @@ class Sources:
             if any(_same(value, other, spoken) for other in self._values[status]):
                 return status
         return "unshown"
+
+
+def _reasons(given: DecisionInput) -> list[str]:
+    """The person's own reasons, wherever the prompt repeated them (`[controller] keep_reasons`)."""
+    beside = [line.reason.beside() for line in given.memory.lines if line.reason is not None]
+    return beside if given.reasons is None else [*beside, given.reasons.words()]
 
 
 def _same(said: Value, held: Value, spoken: bool) -> bool:

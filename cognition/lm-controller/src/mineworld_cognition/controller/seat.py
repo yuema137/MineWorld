@@ -25,10 +25,12 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from functools import partial
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
+from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.reconnect import AnswerLost, NotConnected, ReconnectPolicy, SeatLost
 from mineworld_sdk.resuming import Connector, LeaveOutcome, ResumingSeat, Seen
 from mineworld_sdk.session import TRANSPORT_FAILURES, Answered, RefusedRequest
@@ -94,6 +96,8 @@ from mineworld_cognition.controller.parts import decide, unmet_after, was_answer
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.reach import Reach
+from mineworld_cognition.controller.reason_keeper import ReasonKeeper
+from mineworld_cognition.controller.reasons import Sending, ToldReasons
 from mineworld_cognition.controller.received import Received
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import (
@@ -263,6 +267,10 @@ class SeatRunner:
         """When the seat last set out or fell asleep (`hold.MovedOn`): what a held line is judged stale against."""
         self._reach = Reach()
         self._received: Received | None = None
+        self._reasons: ReasonKeeper | None = None
+        self._working: set[asyncio.Task[Any]] = set()
+        """With `keep_reasons`: requests whose answer is awaited whatever becomes of their consult, and writes."""
+        self._work_failed: BaseException | None = None
         self._unmet: tuple[str, ...] = ()
         """What of the last decision did not happen, for the next prompt to say once (`parts.unmet_after`)."""
         self._asked: Asked | None = None
@@ -374,10 +382,14 @@ class SeatRunner:
             self._store = held.view
             if self._controller.notice_received:
                 self._received = Received.load(held.view)
+            if self._controller.keep_reasons:
+                self._reasons = ReasonKeeper.load(held.view)
             # pr-s28d §5.9: the stack decides which scope rows the seat has; a change is logged once. Binding
             # writes, so it runs under the home's write lock (pr-s28f F-S28f-1).
             async with held.lock:
                 synced = held.view.home.bind_scopes(held.view, self._stack)
+                if self._reasons is None:
+                    ReasonKeeper.forget(held.view)
             if synced.changed():
                 self._log.scope_change(
                     ScopeChangeRecord(
@@ -456,6 +468,7 @@ class SeatRunner:
             # Each until it has ended, not once (#703): `ingest` can be in a `summarize` call's connect, where one
             # cancellation was seen to be absorbed, and a stop must not wait out that call's timeout.
             await asyncio.gather(*(cancel_until_done(task) for task in tasks))
+            await self._work_done()
         for task in tasks:
             error = None if task.cancelled() else task.exception()
             if error is not None:
@@ -499,6 +512,9 @@ class SeatRunner:
             if self._received is not None:
                 self._received.heard(fresh, seat.observer)
                 self._received.keep(store)
+            if self._reasons is not None:
+                self._reasons.heard(fresh, seat.observer, store)
+                self._keep_reasons()
             here, now_at = self._here()
             heard_at = {fact.id: fact.at for fact in fresh}
             arguments = (
@@ -571,6 +587,7 @@ class SeatRunner:
             self._reach.observed(seen.frame.observation)
             self._offer_upcoming(seen.frame.observation)
             self._offer_feeling(seen.frame.observation)
+            self._note_reasons(seen.frame.observation)
             if self._store is not None and self._reflects_last():
                 # Only an observation that reflects my last request: one from before an accepted `go` would read
                 # as the walk's end (`reached`, D-LDL-7).
@@ -584,8 +601,83 @@ class SeatRunner:
                     event=self._store.cursor() or EventId("0"),
                     received_at=self._clock(),
                 )
+                self._resume_walk()
             self._offer_greetings(seen.frame.observation)
             self._offer_received(seen.frame.observation)
+
+    # ── The person's own reasons (`reason_keeper`) ────────────────────────────────────────────────
+
+    def _note_reasons(self, observation: Observation) -> None:
+        if self._reasons is not None and self._store is not None:
+            situation = self._newest_state().situation
+            self._reasons.observed(observation, situation, walks=self._reflects_last())
+            self._keep_reasons()
+
+    def _resume_walk(self) -> None:
+        """A walk my reason was kept for goes on after a restart, and I notice where it ends."""
+        to = None if self._reasons is None else self._reasons.walking_to
+        if to is not None and self._daily is not None and self._daily.walk_to is None:
+            self._daily = self._daily.model_copy(update={"walk_to": to})
+
+    def _keep_reasons(self) -> None:
+        """Has what changed written to the seat's memory as soon as the home's lock is free: another seat's memory pass
+        can hold it, and would take a row written meanwhile back with its own if it failed."""
+        if self._work_failed is not None:
+            raise self._work_failed
+        if self._reasons is not None and self._reasons.unwritten(state=True):
+            self._work(self._write_reasons())
+
+    async def _write_reasons(self) -> None:
+        held = self._held
+        if held is None or self._reasons is None:
+            return
+        async with held.lock:
+            self._reasons.write(held.view, state=True)
+
+    def _work[T](self, job: Coroutine[Any, Any, T]) -> asyncio.Task[T]:
+        task = asyncio.create_task(job)
+        self._working.add(task)
+
+        def done(ended: asyncio.Task[T]) -> None:
+            self._working.discard(ended)
+            error = None if ended.cancelled() else ended.exception()
+            if error is not None and not isinstance(error, MineWorldError):
+                self._work_failed = error  # raised where the seat next keeps something; a lost connection ends it anyway
+
+        task.add_done_callback(done)
+        return task
+
+    async def _work_done(self) -> None:
+        """Waits a while for the requests and writes still under way, also for a write that an answer begins meanwhile."""
+        until = asyncio.get_running_loop().time() + STOP_LEAVE_S
+        while self._working and (left := until - asyncio.get_running_loop().time()) > 0:
+            await asyncio.wait(self._working, timeout=left)
+
+    async def _send_for(
+        self, seat: ResumingSeat, sending: Sending, told: ToldReasons, request: ActionRequest
+    ) -> Answered | RefusedRequest:
+        """One request, and its reason kept when the world accepts it. The answer is waited for even when the consult is
+        abandoned meanwhile: the world has the request, and what it does is still this person's act."""
+        number: int | None = self._consult_count + 1
+
+        async def sent() -> Answered | RefusedRequest:
+            answer = await seat.submit(request)
+            if isinstance(answer, Answered):
+                self._considered(seat, request, answer)
+                if self._reasons is not None and isinstance(answer.result, Accepted):
+                    if request.action_type == daily.WALK_TO:
+                        self._daily = daily.armed(self._daily, request)
+                    events, now = answer.result.accepted.events, self._observation()
+                    locale = self._controller.locale
+                    self._reasons.accepted(sending, events, told, now, locale, number)
+                    self._keep_reasons()
+            return answer
+
+        try:
+            return await asyncio.shield(self._work(sent()))
+        except asyncio.CancelledError:
+            number = None
+            raise
 
     def _offer_greetings(self, observation: Observation) -> None:
         """The waiting arrivals the observation lets me talk to; asleep, none: they are forgotten and counted
@@ -728,15 +820,25 @@ class SeatRunner:
     # ── Walking (a `go` choice) ───────────────────────────────────────────────────────────────────
 
     async def _submit(
-        self, seat: ResumingSeat, request: ActionRequest, expiry: Expiry = NEVER
+        self,
+        seat: ResumingSeat,
+        request: ActionRequest,
+        expiry: Expiry = NEVER,
+        send: Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]] | None = None,
     ) -> Answered | RefusedRequest | Expired:
         """One request, one in flight across the consults and the scheduled acts, sent only before `expiry` (§4.4)."""
-        answer = await send_locked(self._submit_lock, expiry, self._clock, seat.submit, request)
-        if isinstance(answer, Answered):
-            self._last_action = (seat.connection, answer.action_id)
-            cursor = None if self._store is None else self._store.cursor()
-            self._moved_on.acted(request, _accepted(answer), cursor)
+        answer = await send_locked(
+            self._submit_lock, expiry, self._clock, send or seat.submit, request
+        )
+        if isinstance(answer, Answered) and send is None:  # `_send_for` has done it
+            self._considered(seat, request, answer)
         return answer
+
+    def _considered(self, seat: ResumingSeat, request: ActionRequest, answer: Answered) -> None:
+        """The world has answered `request`: the observations that show what came of it are the later ones."""
+        self._last_action = (seat.connection, answer.action_id)
+        cursor = None if self._store is None else self._store.cursor()
+        self._moved_on.acted(request, _accepted(answer), cursor)
 
     def _unanswered(self, line: Trigger, reason: NotAnswered) -> None:
         self._log.unasked(UnaskedRecord(seat=str(self._key), event=line.event, reason=reason))
@@ -805,6 +907,9 @@ class SeatRunner:
         at `observation.at` alone drops the trigger line and every line said in the same lag, since L0 keeps
         only records at or before the query's `at` (D-P6-41).
         """
+        told = None
+        if self._reasons is not None:
+            told = self._reasons.told(NameBook.load(self._store_or_raise()))
         prepared = prepare(
             seat=self._key,
             store=self._store_or_raise(),
@@ -817,6 +922,7 @@ class SeatRunner:
             heard_at=heard_at,
             holding=True,
             unmet=self._unmet,
+            reasons=told,
         )
         self._reach.consulted(trigger)
         self._reach.left(line.trigger for line in self._pending.held())
@@ -835,20 +941,35 @@ class SeatRunner:
         answers: list[str] = []
         said: list[EventId] = []
         held_s = 0.0
+        send: Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]] | None = None
+
+        def read() -> None:
+            """A model has answered this prompt. Said at once: newer words can abandon the consult while a line is held or
+            the world considers a request."""
+            if self._reasons is not None and told is not None:
+                self._reasons.ended(told, answered=True)
+                self._keep_reasons()
+
+        def sending(this: Sending) -> None:
+            nonlocal send
+            assert told is not None, "a consult without reasons says of none"
+            read()
+            send = partial(self._send_for, seat, this, told)
 
         async def hold(proposal: Proposal) -> float | None:
             nonlocal held_s
+            read()
             spent = await self._hold(seat, proposal, trigger)
             held_s += spent or 0.0
             return spent
 
         async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
             # The wall time a line was held does not spend the trigger's deadline (CC-d §4.4; `consult`).
-            answer = await self._submit(seat, request, Expiry(expiry.at + held_s))
+            answer = await self._submit(seat, request, Expiry(expiry.at + held_s), send)
             return answer if isinstance(answer, Expired) else answered(request, answer)
 
         async def settle(request: ActionRequest) -> Answered | RefusedRequest:
-            answer = await self._submit(seat, request)
+            answer = await self._submit(seat, request, send=send)
             assert not isinstance(answer, Expired), "a submit without a deadline does not expire"
             return answered(request, answer)
 
@@ -893,12 +1014,16 @@ class SeatRunner:
             ),
             settle=settle,
             begun=self._pending.settling,
+            sending=sending,
         )
         record = await decide(prepared.consult, deps)
         self._unmet = unmet_after(self._unmet, record)
         if self._received is not None:
             self._received.ended(was_answered(record))
             self._received.keep(self._store_or_raise())
+        if self._reasons is not None and told is not None:
+            self._reasons.ended(told, answered=was_answered(record))
+            self._keep_reasons()
         self._daily = daily.consulted(self._daily, self._observation().at)
         if record.outcome == "stale":
             # The deadline passed before any request reached the model (#821, operator 2026-12-12): like a trigger
