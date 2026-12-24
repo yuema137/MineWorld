@@ -4,19 +4,21 @@
 //! does what it must not.
 
 use mineworld_contracts::{
-    Action, ActionRequest, ActionTypeId, Affordance, ComponentRecord, EntityId, EntityType,
-    LocalPosition, Location, Millimetres, Observation, PerceivedEntity, PersonId, PlaceId,
-    ProcessId, Rejection, SimDuration, SpatialRequirement, WorldTime,
+    Action, ActionRequest, ActionTypeId, Affordance, Causation, ComponentRecord, EntityId,
+    EntityType, EventEnvelope, EventId, EventRecord, LocalPosition, Location, Millimetres,
+    Observation, PerceivedEntity, PersonId, PlaceId, ProcessId, Provenance, Rejection, SimDuration,
+    SpatialRequirement, SystemId, Visibility, WorldTime,
 };
+use mineworld_decision::{Configured, reply_instant};
 use mineworld_group_activity::{
-    AcceptInvitation, ActivityKind, DeclineInvitation, Invitation, Invitations, Invite,
+    AcceptInvitation, ActivityKind, DeclineInvitation, Invitation, Invitations, Invite, Invited,
     JoinGroupActivity, LeaveGroupActivity, Participation, accept_requirement, decline_requirement,
     invite_requirement, join_requirement, leave_requirement,
 };
 use mineworld_movement::{Destination, Move, Passage, Passages, WalkTo, move_offer_requirement};
 use serde_json::{Value, json};
 
-use crate::PacedRuleController;
+use crate::{PacedRuleController, Rule};
 
 const CAFE: u64 = 1;
 const STREET: u64 = 2;
@@ -519,4 +521,27 @@ fn an_action_decided_by_name_is_not_drawn_again_by_the_offered_band() {
         rung > 0,
         "the offered band still attempts what it does not know"
     );
+}
+
+/// An invitation takes no time to make, so it is answered one world second after it (`ARC-392`), by the person
+/// invited and nobody else.
+#[test]
+fn an_invitation_is_answered_one_second_after_it_by_the_person_invited() {
+    let payload = serde_json::to_vec(&Invited::new(person(BOB), person(ME), coffee()))
+        .expect("an invitation encodes");
+    let fact = EventEnvelope::new(
+        EventId::from_raw(1),
+        WorldTime::from_seconds(NOW),
+        EventRecord::new::<Invited>(payload),
+        Causation::WorldGenesis,
+        Visibility::Public,
+        Provenance::new(SystemId::from_static("group-activity")),
+    );
+    let rule = Configured::<Rule>::default();
+    assert_eq!(
+        reply_instant(&rule, id(ME), &fact),
+        Some(WorldTime::from_seconds(NOW + 1))
+    );
+    assert_eq!(reply_instant(&rule, id(BOB), &fact), None, "the inviter");
+    assert_eq!(reply_instant(&rule, id(SUE), &fact), None, "a bystander");
 }

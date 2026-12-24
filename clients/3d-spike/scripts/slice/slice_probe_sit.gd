@@ -207,16 +207,31 @@ func _sit_by_e(link: SliceLink, case: String, point: String, wait: float) -> boo
 
 
 ## The first-person eye and the body seated: the eye at the `Head` bone, below the standing eye.
+##
+## Read once the body has been measured on the seat and its pose has settled. The first sit of a look measures the body
+## in poses of its own, hidden, over many frames, and the held eye follows them: up to 1.774 m on `window-stools.1`,
+## where the settled eye is 1.64 m. A read after a fixed 0.3 s fell among them on a slow runner.
 func _seated_view(case: String, standing_eye: float) -> Dictionary:
-	await _hold(0.3)
-	var eye := player.rig.first_person.global_position.y - player.global_position.y
-	var head := player.head_height()
 	var human: Human = player.body.body
+	var seat: HumanSeat = human.seat
+	var t := 0.0
+	# `_quiet`: a hidden measurement plays the seated loop too, and is not settling meanwhile
+	while t < CASE_WAIT and (not seat.is_sitting() or seat.is_settling() or seat._quiet):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	if _sit_check(t < CASE_WAIT, case, "the body never settled on the seat (phase '%s')" % seat._seat_phase):
+		await seat.seat_settled_pose()
+	# the bone is read from the skeleton itself, as its update ends (its modifiers' pose is gone later in the frame):
+	# `Player.head_height` is where the eye gets its height, so it could not show the eye to be wrong
+	await human.skeleton.skeleton_updated
+	var eye := player.rig.first_person.global_position.y - player.global_position.y
+	var head := (human.skeleton.global_transform \
+		* human.skeleton.get_bone_global_pose(human.skeleton.find_bone("Head"))).origin.y - player.global_position.y
 	var out := {"eye_standing": standing_eye, "eye_seated": eye, "head": head, "sitting": human.is_sitting(),
 		"set": human.seat_set()}
 	_sit_check(human.is_sitting(), case, "the player's body is not drawn seated")
-	_sit_check(absf(eye - head) < 0.001 and eye < standing_eye, case, "the eye %.3f m is not at the head bone %.3f m below the standing eye %.3f m"
-		% [eye, head, standing_eye])
+	_sit_check(absf(eye - head) < 0.001 and eye < standing_eye, case, "the eye %.3f m is not at the head bone %.3f m below the standing eye %.3f m (phase '%s', set %s, seat fit %.3f m, waited %.1f s)"
+		% [eye, head, standing_eye, seat._seat_phase, human.seat_set(), seat._seat_y, t])
 	return out
 
 

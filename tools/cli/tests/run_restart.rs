@@ -18,8 +18,9 @@
 //!                                   least one kill point
 //! F-13 never arose                  a line heard before a day-boundary restart and answered after it is
 //!                                   located in the log when one exists, and it is answered exactly
-//!                                   once; since ARC-392 replies come one second after the line, so the
-//!                                   case is also cut on purpose by reply_consults.rs
+//!                                   once. A reply comes at its line's end (ARC-393), so few lines straddle
+//!                                   midnight, and none does at this seed: reply_consults.rs makes the case,
+//!                                   cutting a save at every revision of a line
 //! ```
 
 mod headless;
@@ -236,8 +237,8 @@ fn run_pack(pack: &Path, days: u64, save: &Path) -> String {
 }
 
 /// step-11 NW-10 (SD-N15): a run stopped while somebody is walking, and continued, finishes the same
-/// world byte for byte — the continuing process schedules the walker's step consults from the
-/// restored `Walking` (movement's `is_walking`), exactly as the uninterrupted run did. Where a kill
+/// world byte for byte: the walk's stride clock is a `Process` in the save (ARC-391), so the walker
+/// strides on at the same instants as in the uninterrupted run. Where a kill
 /// lands is a race, so the case is made rather than hoped for: a walk that starts at 23:45 and is
 /// under way at midnight, where a run to day 1 stops.
 #[test]
@@ -320,7 +321,7 @@ fn straddling(facts: &[(i64, Spoke)], restart: i64) -> Vec<(i64, Spoke)> {
 }
 
 #[test]
-fn stopping_and_continuing_answers_a_line_that_straddles_the_restart_exactly_once() {
+fn stopping_and_continuing_finishes_the_same_world_and_answers_no_line_twice() {
     let control = fresh("run-continue-control");
     run(SEED, DAYS, Some(&control));
     let control = Tables::read(&control);
@@ -337,10 +338,10 @@ fn stopping_and_continuing_answers_a_line_that_straddles_the_restart_exactly_onc
     );
 
     // F-13's case, located rather than hoped for: the first day boundary at which a line said
-    // before it is answered after it. A run stopped at that day must answer it once, not twice. Since
-    // ARC-392 a line is answered one world second after it, so only a line said in a day's last second
-    // straddles a day boundary and 30 days may hold none: the stop then falls on day 10, and the case
-    // itself — a resume between a line and its reply — is `reply_consults.rs`'s, which cuts the save there.
+    // before it is answered after it. A run stopped at that day must answer it once, not twice. A
+    // line is answered at its end (ARC-393), so only one being said at midnight straddles a day boundary. At
+    // this seed none is: the stop falls on day 10, and the case itself — a resume between a line and its
+    // reply — is `reply_consults.rs`'s, which cuts the save there.
     let (day, lines) = (1..i64::try_from(DAYS).expect("fits"))
         .map(|day| (day, straddling(&facts, day * DAY)))
         .find(|(_, lines)| !lines.is_empty())
