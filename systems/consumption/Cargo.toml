@@ -42,5 +42,7 @@ mineworld-rule-controller = { workspace = true }
 mineworld-sleep = { path = "../sleep" }
 # needs' overcome-by-sleep, decoded by the overcome tests (PS-1).
 mineworld-needs-facts = { workspace = true }
+# The food urge reads needs' felt hunger; its next change is checked against real meals (ARC-401).
+mineworld-motivation = { path = "../motivation" }
 mineworld-persistence = { workspace = true }
 mineworld-test-support = { workspace = true }

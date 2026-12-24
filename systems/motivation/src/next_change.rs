@@ -4,7 +4,8 @@
 //! ```text
 //! owned (social)   the balance is monotone between facts: integer bisection on the band pair, exact to
 //!                  the world second over the 48 h horizon (≤ 18 evaluations)
-//! food             needs' hunger is monotone non-decreasing between facts: bisection on its band
+//! food             needs' own answer for its felt hunger (`felt_hunger::next_change`, ARC-401), which may
+//!                  rise and fall between facts: exact to the world second
 //! sleep, linear    tiredness is monotone between facts: bisection
 //! sleep, 3-process KSS is not monotone; the urge is defined on the grid from the epoch, so the scan
 //!                  visits every grid instant after `at` (exact on the grid)
@@ -17,9 +18,11 @@
 
 use mineworld_contracts::{EntityId, WorldTime};
 use mineworld_kernel::WorldRead;
+use mineworld_needs::interactions::parameters as needs_parameters;
+use mineworld_needs::{Needs, felt_hunger};
 
 use crate::component::Motivation;
-use crate::derived::{food, grid_floor, on_grid, sleep, social};
+use crate::derived::{food_urge, grid_floor, on_grid, sleep, social};
 use crate::interactions::{MotivationParameters, Motive, parameters};
 
 /// How far ahead the function looks: 48 world hours.
@@ -76,6 +79,19 @@ fn social_change(
     })
 }
 
+fn food_change(
+    read: &WorldRead<'_>,
+    person: EntityId,
+    at: WorldTime,
+    found: &MotivationParameters,
+) -> Option<WorldTime> {
+    let needs = read.component::<Needs>(person)?;
+    let body = needs_parameters(read, person);
+    felt_hunger::next_change(needs, at, &body, HORIZON_SECONDS, |hunger| {
+        food_urge(hunger, found).band
+    })
+}
+
 /// The first instant after `at` at which one of `person`'s bands changes absent new facts, or `None`
 /// within the 48 h horizon (or for a Person without a balance). Host-only: never put into a record, an
 /// Observation, a render or a label.
@@ -91,9 +107,7 @@ pub fn next_band_change(
         candidates.push(social_change(motivation, at, &found));
     }
     if found.motives.has(Motive::Food) {
-        candidates.push(bisect(at, |now| {
-            food(read, person, now, &found).map(|urge| urge.band)
-        }));
+        candidates.push(food_change(read, person, at, &found));
     }
     if found.motives.has(Motive::Sleep) {
         let band = |now| sleep(read, person, now, &found).map(|urge| urge.band);

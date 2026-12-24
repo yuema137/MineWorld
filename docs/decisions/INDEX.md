@@ -221,6 +221,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-396](ARC-396.md) | The owning pack words its facts, offers and refusals for each observer; readers substitute references |
 | [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
 | [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
+| [ARC-401](ARC-401.md) | Hunger is felt around a person's own meal times and eases between them; the times are learned from their meals |
 
 ## DEP — Dependencies, and building our own instead
 

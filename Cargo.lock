@@ -1067,6 +1067,7 @@ dependencies = [
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-kernel",
+ "mineworld-motivation",
  "mineworld-movement",
  "mineworld-needs",
  "mineworld-needs-facts",

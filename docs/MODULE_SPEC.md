@@ -2788,6 +2788,48 @@ refused.
   **Saves.** `NeedsSystem` is version 4; the configured fact and `needs-interactions` are schema 4. Saves from
   earlier builds are refused as above.
 
+- **Hunger as it is felt** (*added 2026-12-23*, FN-1; `ARC-401`;
+  `.structured-coding/plans/research-use/pr-fn-felt-needs.md`). Food-energy only, off by default. More parameters, all
+  base only, each refused in `unitless` with `needs-model-parameter-conflict`:
+
+  | Field | Bound | Default | Meaning and source |
+  | --- | --- | --- | --- |
+  | `hunger_feeling` | `level` \| `meal-swells` | `level` | `level`: the word reads the hunger level, as before. `meal-swells`: it reads the felt hunger below |
+  | `hunger_ebb_permille` | 0 … 1 000 less the `hungry` threshold (400 by default) | 300 | how much of the level is not felt far from every usual meal time, at a full habit. Authored |
+  | `swell_minutes` | 10 … 360 | 120 | a swell's rise, and its fall, each. Authored |
+  | `meal_learning_permille` | 0 … 1 000 | 140 | how far one meal moves a usual time and its strength, and what one missed meal takes. Below 50 no habit forms. Authored |
+  | `meal_match_minutes` | 15 … 360 | 90 | how near a meal must be to a usual time to count for it, inclusive. Authored |
+  | `meal_counts_from_kcal` | 1 … 100 000 | 200 | a smaller meal makes no habit. Authored |
+  | `energy_feeling` | `off` \| `on` | `off` | **declared, read by nothing yet:** `on` changes nothing until the energy word is built (FN-3) |
+  | `energy_low_from` | 1 … 1 000 | 600 | declared, read by nothing yet |
+
+  An ebb above its limit is refused at load as `hunger-ebb-too-large`: a starving person would feel less than hungry
+  between their meal times. A default ebb above the limit of moved thresholds is refused only under `meal-swells`.
+
+  **The felt hunger.** `felt = level × (1 000 − relief) ÷ 1 000`, `relief = ebb × (habit − swell) ÷ 1 000`, integers,
+  each floored. `habit` is the greatest strength among the person's usual meal times, 0 without any; `swell` the greatest
+  `strength × (1 − distance ÷ swell_minutes)`, never below 0. Everything is read at `e + ⌊(t − e) ÷ 900 s⌋ × 900 s`,
+  `e` the person's last eating act with energy, of any size, or their arrival. So nobody feels hungrier than they are, a feeling
+  changes only at such an instant or when the person eats, and its next change can be named exactly. The level, the reserve
+  and everything the body does are unchanged.
+
+  **Usual meal times** (`systems/needs/src/usual_meals.rs`). Nobody starts with one, and no file can author one. A Person has
+  at most 8, each a second of the day and a strength 0 … 1 000. Eating acts within 60 min of a first act are one meal, which
+  happened at that first act and counts from the act that brings it to `meal_counts_from_kcal`; what was eaten counts in
+  full, whatever the reserve's cap discards. A meal within `meal_match_minutes` of a usual time (the nearest, on the 24 h
+  circle) moves it by `meal_learning_permille` of the distance and its strength by that share of the way to 1 000; a meal near none makes
+  a new one of strength `meal_learning_permille`, in place of the weakest when there are 8. A usual time whose window passed
+  without a meal loses that share of its strength, and is gone below 50. Misses are counted when the times are read and
+  written at the next meal: no fact, no Process, no timer.
+
+  **The record** under `meal-swells` adds `felt_hunger` beside `hunger` (still the level); `words.hunger` and the `felt` entry follow
+  the felt hunger. It is additive to schema 3, and a `level` record is unchanged. A usual meal time, or a swell to come, is
+  disclosed to nobody, the person included. `motivation`'s `food` urge reads the felt hunger through `needs`' own function;
+  a Controller that decides on the number `hunger` keeps reading the level.
+
+  **Saves.** `NeedsSystem` is version 5; the configured fact and `needs-interactions` are schema 5. `Needs` stores the usual
+  times only under `meal-swells` and keeps schema 3. Saves from earlier builds are refused as above.
+
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises
 parameters:

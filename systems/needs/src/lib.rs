@@ -13,9 +13,14 @@
 //! where the person feels sleepiness on the Karolinska Sleepiness Scale instead of a tiredness word and,
 //! with `overcome_from_kss_tenths` set, falls asleep where they stand at that limit (`src/watch.rs`).
 //!
+//! What a person feels of their hunger is the level itself (`hunger_feeling: level`, the default) or, with
+//! `meal-swells` (`ARC-401`, food-energy only), the level eased between the times of day they usually eat,
+//! which they learn from their own meals (`src/usual_meals.rs`, `src/felt_hunger.rs`). The words follow the
+//! feeling; the body follows the level.
+//!
 //! ```text
 //! section     needs:        a person form and an item form, each unitless or food-energy
-//! configure   configure/needs.yaml (ARC-63): hunger and tiredness models, daily use, rates,
+//! configure   configure/needs.yaml (ARC-63): hunger and tiredness models, hunger's feeling, daily use, rates,
 //!             thresholds, restore, the three-process constants, sleepiness thresholds, overcome limit
 //! emits       needs-assigned        genesis, from a person's form; to the person
 //!             nourishment-assigned  genesis, from an item's form; SystemInternal
@@ -29,9 +34,12 @@
 //!             owners' types
 //! publishes   portions(world, item)  how many portions a unit of a kind is eaten in (ARC-375): read
 //!                                    by consumption to decide a bite
+//!             felt_hunger, felt_hunger::next_change   the feeling, and when its band next changes: read by
+//!                                    motivation for the food urge; the second is never disclosed
 //! discloses   needs                 to its holder only: levels, words, mode, rates, restore, the
 //!                                   nourishment of each kind they carry and, for a reserve, its kcal;
-//!                                   under three-process, sleepiness { kss_tenths, word } while awake
+//!                                   under three-process, sleepiness { kss_tenths, word } while awake;
+//!                                   under meal-swells, felt_hunger
 //! refuses     a form of the other model, or a reserve above daily use, when genesis is reduced
 //!             (InvalidGenesisContent)
 //! ```
@@ -44,7 +52,9 @@ mod disclose;
 
 pub mod component;
 pub mod event;
+pub mod feeling;
 pub mod felt;
+pub mod felt_hunger;
 pub mod food_energy;
 pub mod interactions;
 pub mod level;
@@ -52,11 +62,13 @@ pub mod portion;
 pub mod section;
 pub mod system;
 pub mod three_process;
+pub mod usual_meals;
 pub mod waking;
 pub mod watch;
 
 pub use component::{Hunger, Needs, Nourishment};
 pub use event::{NeedsAssigned, NourishmentAssigned, StartingHunger};
+pub use felt_hunger::felt_hunger;
 pub use food_energy::{Quantity, QuantityUnit, Reserve, Serving};
 pub use level::{Curve, HungerWord, Level, Mode, Need, Rates, TirednessWord};
 pub use portion::portions;
