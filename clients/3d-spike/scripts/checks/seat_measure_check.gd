@@ -251,7 +251,12 @@ func _run() -> void:
 					_fails += 1
 					print("[FAIL] %s, seat %.4f m: %s %.4f where the gate's surroundings give %.4f (equal within %s)" % [
 						kind, height, names[i], b[i], a[i], bounds[i]])
-	await _cut_short(heights[0], gate[heights[0]])
+	# a seat within the body's reach: only there is every part measured
+	var reached: Array = heights.filter(func(height: float) -> bool: return float(gate[height][2]) > 0.0)
+	if reached.is_empty():
+		_fail("no seat is within the body's reach")
+	else:
+		await _cut_short(reached[0], gate[reached[0]])
 	if _fails == 0:
 		print("seat_measure_check: PASS (%d seat heights, 4 surroundings and slow frames against the gate's)" % heights.size())
 	else:
