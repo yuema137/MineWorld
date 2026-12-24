@@ -1,7 +1,8 @@
 """One recall per stated fact, value-checked against the line and the words (`pr-dialogue-b2-fact-recalls.md`).
 
-`validate` applies C1 to C4 to an answer; `consult` re-asks a failing answer once and otherwise finishes it under §5 (the
-digit safety rule). The memory is the luna gate's turn-7 section (`fixtures/luna_turn7_memory.json`): #284 states the
+`validate` applies C1 to C4 to an answer. A line is said whatever they find (`pr-spoken-claims.md` §3.1): a failing
+recall is left out and recorded. Only a fill is refused for them: `consult` re-asks it once and otherwise finishes it
+under B2 §5 (the digit safety rule). The memory is the luna gate's turn-7 section (`fixtures/luna_turn7_memory.json`): #284 states the
 code CSK-9106 and the old place, #340 is the correction ("…at the harbour… Same locker code."). Expected tokens and
 outcomes are literals read off that fixture by hand.
 
@@ -17,6 +18,7 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
+from typing import Literal
 
 import pytest
 from garbage import as_gate
@@ -37,6 +39,7 @@ from mineworld_cognition.controller.consult import (
     LayerPolicies,
     NewestState,
     consult,
+    refusal_note,
 )
 from mineworld_cognition.controller.deadline import Expired, Expiry
 from mineworld_cognition.controller.fill.base import (
@@ -148,19 +151,16 @@ def test_the_turn_7_answer_cites_each_fact_by_the_line_that_states_it() -> None:
     ]
 
 
-def test_the_code_quoted_from_the_mention_only_correction_is_unsupported_and_unsafe() -> None:
+def test_a_code_quoted_from_a_line_that_only_mentions_it_is_said_and_recorded() -> None:
     """The luna failure (§11.28): the code attributed to "Same locker code". C1 holds (code), C2 fails (csk, 9106)."""
     outcome = _say(
         RIGHT_WORDS,
         ("Your bag is at the harbour", PLACE_QUOTE),
         ("Your locker code is CSK-9106", MENTION_QUOTE),
     )
-    assert isinstance(outcome, Unattributed)
-    assert outcome.failure.reason == "unsupported_fact"
-    assert "9106, csk" in outcome.failure.detail
-    assert outcome.kept is None, "a digit-bearing value no line supports hands the act back"
-    assert outcome.checked.recalls == ("[#340]",)
-    assert [q.outcome for q in outcome.checked.quoted] == ["resolved", "value_missing"]
+    assert isinstance(outcome, Say) and outcome.words == RIGHT_WORDS
+    assert outcome.recalls == ("[#340]",)
+    assert [q.outcome for q in outcome.quoted] == ["resolved", "value_missing"]
 
 
 def test_the_value_is_checked_against_the_resolved_line_not_the_quote() -> None:
@@ -172,7 +172,7 @@ def test_the_value_is_checked_against_the_resolved_line_not_the_quote() -> None:
     assert isinstance(outcome, Say) and outcome.recalls == ("[#284]",), outcome
 
 
-def test_a_confirmation_is_refused_on_a_mention_only_line_and_kept_without_its_recall() -> None:
+def test_a_confirmation_cited_from_a_mention_only_line_is_said_without_its_recall() -> None:
     """M1: the question holds the place, so the fact has no value token; C1 still needs the line to name it."""
     mention = SectionLine(
         level="with",
@@ -189,9 +189,8 @@ def test_a_confirmation_is_refused_on_a_mention_only_line_and_kept_without_its_r
         )
     )
     outcome = validate(answer, _situation(), memory, heard=heard)
-    assert isinstance(outcome, Unattributed) and outcome.failure.reason == "unsupported_fact"
-    assert outcome.kept is not None and outcome.kept.recalls == ()
-    assert [q.outcome for q in outcome.checked.quoted] == ["value_missing"]
+    assert isinstance(outcome, Say) and outcome.recalls == ()
+    assert [q.outcome for q in outcome.quoted] == ["value_missing"]
     confirmed = validate(
         _parsed(
             _text(
@@ -209,29 +208,20 @@ def test_a_confirmation_is_refused_on_a_mention_only_line_and_kept_without_its_r
 
 
 def test_a_fact_the_words_do_not_say_is_fact_not_said() -> None:
-    """C3 (H1): a descriptive fact the words do not state; no digit, so the answer is kept without it."""
+    """C3 (H1): a descriptive fact the words do not state is recorded so, and is no recall."""
     outcome = _say("Your bag is safe with me.", ("Your bag is at the harbour", PLACE_QUOTE))
-    assert isinstance(outcome, Unattributed) and outcome.failure.reason == "fact_not_said"
-    assert outcome.kept is not None and outcome.kept.recalls == ()
-    assert outcome.checked.quoted[0].outcome == "fact_not_said"
+    assert isinstance(outcome, Say) and outcome.recalls == ()
+    assert outcome.quoted[0].outcome == "fact_not_said"
 
 
-def test_a_cited_code_the_words_replace_with_another_number_is_never_spoken() -> None:
-    """H1's counterexample: the fact cites #284 for CSK-9106, the words say 1234. C3 fails and C4 (1234) fails."""
-    outcome = _say("Your code is 1234.", ("Your code is CSK-9106", CODE_QUOTE))
-    assert isinstance(outcome, Unattributed) and outcome.failure.reason == "fact_not_said"
-    assert "your words say 1234" in outcome.failure.detail
-    assert outcome.kept is None
-
-
-def test_an_uncovered_spoken_number_is_uncovered_value() -> None:
-    """C4 alone: the code is cited and said; "77" is spoken and cited by nothing."""
-    outcome = _say(
-        "Your locker code is CSK-9106, locker 77.",
-        ("Your locker code is CSK-9106", CODE_QUOTE),
-    )
-    assert isinstance(outcome, Unattributed) and outcome.failure.reason == "uncovered_value"
-    assert "77" in outcome.failure.detail and outcome.kept is None
+@pytest.mark.parametrize(
+    "words", ["Your code is 1234.", "Your locker code is CSK-9106, locker 77.", "The soup is $9."]
+)
+def test_a_wrong_or_uncited_value_is_said(words: str) -> None:
+    """A person may be wrong. Another code than the cited one, a number and a price that nothing supports: each is said
+    as written, for the `claims` report to count."""
+    outcome = _say(words, ("Your code is CSK-9106", CODE_QUOTE))
+    assert isinstance(outcome, Say) and outcome.words == words
 
 
 def test_a_go_keeps_a_supported_recall_no_words_say() -> None:
@@ -293,21 +283,18 @@ def test_an_act_that_says_nothing_is_not_refused_for_its_citations(
     assert [q.outcome for q in outcome.quoted] == ["no_line", "value_missing", "resolved"]
 
 
-@pytest.mark.parametrize("act", ["say", "end"])
-def test_the_same_citations_still_refuse_an_act_with_words(act: str) -> None:
-    """The other side of #881: with words, a `say` or an `end` is refused and handed back as before."""
+@pytest.mark.parametrize(("act", "kind"), [("say", Say), ("end", End)])
+def test_the_same_citations_do_not_refuse_an_act_with_words(act: str, kind: type) -> None:
+    """The other side of #881: with words it is the same."""
     outcome = validate(
         _parsed(_text(act, "I am famished.", HUNGRY, MENTION, to="Vera Lindgren")),
         _open_situation(),
         _memory(),
         heard=LAST,
     )
-    assert isinstance(outcome, Unattributed) and outcome.failure.reason == "unsupported_fact"
-    assert outcome.kept is None and outcome.checked.recalls == ()
-    assert outcome.failure.detail.startswith(
-        'recall 1 ("I am famished at 199 of 2000 kcal"): its quote names no memory line of what someone told you;'
-        " quote the line that states it; recall 2"
-    )
+    assert isinstance(outcome, kind) and isinstance(outcome, Say | End)
+    assert outcome.words == "I am famished." and outcome.recalls == ()
+    assert [q.outcome for q in outcome.quoted] == ["no_line", "value_missing"]
 
 
 def test_a_malformed_recall_still_refuses_an_act_that_says_nothing() -> None:
@@ -446,7 +433,7 @@ def _observation() -> Observation:
             "entities": [],
             "relations": [],
             "events": [],
-            "affordances": [talk],
+            "affordances": [talk, talk | {"action_type": "post-message", "target": None}],
         }
     )
 
@@ -454,8 +441,9 @@ def _observation() -> Observation:
 class _Model:
     """Answers each call with the next scripted text, and keeps every request it was sent."""
 
-    def __init__(self, *answers: str) -> None:
+    def __init__(self, *answers: str, finish: Literal["complete", "length"] = "complete") -> None:
         self.answers = list(answers)
+        self.finish: Literal["complete", "length"] = finish
         self.requests: list[CompletionRequest] = []
 
     async def ask(self, request: CompletionRequest, timeout: float) -> GateOutcome:
@@ -464,7 +452,7 @@ class _Model:
         return as_gate(
             Completion(
                 text=text,
-                finish="complete",
+                finish=self.finish,
                 usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
             )
         )
@@ -477,14 +465,18 @@ def _consult(
     affordable: bool = True,
     submitted: list[ActionRequest] | None = None,
     fillables: tuple[Fillable, ...] = (),
+    name_check: bool = True,
+    answer: Answered | RefusedRequest | None = None,
+    note: str | None = None,
 ) -> ConsultRecord:
+    """`answer`: what the world says to every request, instead of accepting it; `note`: how it words a refusal."""
     clock = _Clock()
     state = NewestState(situation=_situation(), observation=_observation())
 
     async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
         if submitted is not None:
             submitted.append(request)
-        return Answered(
+        return answer or Answered(
             action_id=ActionId("1"), result=Accepted.model_validate({"accepted": {"events": []}})
         )
 
@@ -500,6 +492,7 @@ def _consult(
         ),
         limits=ConsultLimits(expiry=Expiry(20.0), max_calls=max_calls),
         affordable=lambda _request: affordable,
+        refusal=lambda refused: note or refusal_note(refused, None),
     )
     given = ConsultInput(
         seat=EntityKey("alice"),
@@ -508,6 +501,7 @@ def _consult(
         memory=_memory(),
         trigger=Trigger(event=EventId("370"), kind="spoken_to", speaker=VERA, words=LAST),
         fillables=fillables,
+        name_check=name_check,
     )
     return run(consult(given, deps))
 
@@ -524,46 +518,44 @@ RIGHT_ANSWER = _text(
     ("Your bag is at the harbour", PLACE_QUOTE),
     ("Your locker code is CSK-9106", CODE_QUOTE),
 )
+NOTICE = "Locker code CSK-9106 for Vera"
+CITED = ("Vera's locker code is CSK-9106", CODE_QUOTE)
 VAGUE_ANSWER = _text(
     "say", "Your bag is safe with me.", ("Your bag is at the harbour", PLACE_QUOTE)
 )
 
 
-def test_a_mention_only_code_is_reasked_once_with_its_reason_and_the_second_answer_acts() -> None:
-    """§8.3 (i), offline: two calls; the re-ask names the fact, the check and what the line lacks."""
-    model = _Model(MENTION_ANSWER, RIGHT_ANSWER)
-    record = _consult(model)
+def test_a_line_with_a_failing_citation_costs_one_call_and_is_said() -> None:
+    """The mention-only code, digits and all, and the vague line: no re-ask, no handback."""
+    for answer, words in (
+        (MENTION_ANSWER, RIGHT_WORDS),
+        (VAGUE_ANSWER, "Your bag is safe with me."),
+    ):
+        model = _Model(answer, RIGHT_ANSWER)
+        submitted: list[ActionRequest] = []
+        record = _consult(model, submitted=submitted)
+        assert record.outcome == "acted" and len(model.requests) == 1 and len(submitted) == 1
+        assert isinstance(record.proposal, Say) and record.proposal.words == words
+        assert "[#284]" not in record.proposal.recalls
+
+
+def test_a_fill_that_fails_is_reasked_once_with_its_reason_and_the_second_answer_acts() -> None:
+    """B2 §8.3 (i), offline, for the one act its rule still refuses: the re-ask names the fact, the check and what the
+    line lacks."""
+    model = _Model(_notice(NOTICE, MENTION), _notice(NOTICE, CITED))
+    record = _consult(model, fillables=(MESSAGE,))
     assert record.outcome == "acted" and len(model.requests) == 2
     assert [(a.layer, a.failure.reason if a.failure else None) for a in record.attempts] == [
         ("content", "unsupported_fact"),
         ("none", None),
     ]
     reask = model.requests[1].messages[-1].text
-    assert reask.startswith("That answer was not usable: unsupported_fact: recall 2")
+    assert reask.startswith("That answer was not usable: unsupported_fact: recall 1")
     assert "does not state 9106, csk" in reask
     assert "give one recall for each fact, each quoting the line that states it" in reask, (
         "an unsupported recall's reason asks for one recall per fact (the 2026-12-07 probe)"
     )
-    assert isinstance(record.proposal, Say) and record.proposal.recalls == ("[#340]", "[#284]")
-
-
-def test_an_unsupported_code_after_the_reask_is_handed_back_and_never_spoken() -> None:
-    """§8.3 (ii): the safety rule. Both answers state a code no line supports: `fell_back`, nothing submitted."""
-    submitted: list[ActionRequest] = []
-    model = _Model(MENTION_ANSWER, MENTION_ANSWER)
-    record = _consult(model, submitted=submitted)
-    assert (record.outcome, record.cause) == ("fell_back", "content")
-    assert submitted == [] and len(model.requests) == 2 and len(record.attempts) == 2
-
-
-def test_a_descriptive_fact_left_unsupported_keeps_the_words_without_the_recall() -> None:
-    """§8.3 (iii): no digit; after the re-ask the words stand, the recall is recorded, not cited."""
-    model = _Model(VAGUE_ANSWER, VAGUE_ANSWER)
-    record = _consult(model)
-    assert record.outcome == "acted" and len(model.requests) == 2
-    assert isinstance(record.proposal, Say)
-    assert record.proposal.words == "Your bag is safe with me." and record.proposal.recalls == ()
-    assert record.proposal.quoted[0].outcome == "fact_not_said"
+    assert isinstance(record.proposal, Fill) and record.proposal.recalls == ("[#284]",)
 
 
 def test_an_act_that_says_nothing_is_done_in_one_call() -> None:
@@ -575,27 +567,25 @@ def test_an_act_that_says_nothing_is_done_in_one_call() -> None:
 
 
 def test_no_reask_when_the_ledger_would_refuse_it_or_the_cap_is_reached() -> None:
-    """§4: the precheck, or `max_calls` 1, finishes the answer under §5 without a call."""
-    refused = _Model(MENTION_ANSWER, RIGHT_ANSWER)
-    capped = _Model(MENTION_ANSWER, RIGHT_ANSWER)
-    for model, record in (
-        (refused, _consult(refused, affordable=False)),
-        (capped, _consult(capped, max_calls=1)),
-    ):
-        assert len(model.requests) == 1
+    """B2 §4: the precheck, or `max_calls` 1, finishes a fill under §5 without a call: handed back with a digit, done
+    without the recall otherwise."""
+    for affordable, max_calls in ((False, 2), (True, 1)):
+        refused = _Model(_notice(NOTICE, MENTION), _notice(NOTICE, CITED))
+        record = _consult(refused, affordable=affordable, max_calls=max_calls, fillables=(MESSAGE,))
+        assert len(refused.requests) == 1
         assert (record.outcome, record.cause) == ("fell_back", "content")
-    vague = _Model(VAGUE_ANSWER)
-    kept = _consult(vague, affordable=False)
+    vague = _Model(_notice("Lost and found", ("The bag is at the harbour", PLACE_QUOTE)))
+    kept = _consult(vague, affordable=False, fillables=(MESSAGE,))
     assert kept.outcome == "acted" and len(vague.requests) == 1
 
 
 def test_one_content_reask_per_consult() -> None:
     """After an attribution re-ask no other content re-ask follows, and after a schema re-ask no attribution re-ask."""
-    model = _Model(MENTION_ANSWER, "not json", RIGHT_ANSWER)
-    record = _consult(model, max_calls=5)
+    model = _Model(_notice(NOTICE, MENTION), "not json", _notice(NOTICE, CITED))
+    record = _consult(model, max_calls=5, fillables=(MESSAGE,))
     assert (record.outcome, record.cause) == ("fell_back", "content") and len(model.requests) == 2
-    schema_first = _Model("not json", MENTION_ANSWER, RIGHT_ANSWER)
-    handed = _consult(schema_first, max_calls=5)
+    schema_first = _Model("not json", _notice(NOTICE, MENTION), _notice(NOTICE, CITED))
+    handed = _consult(schema_first, max_calls=5, fillables=(MESSAGE,))
     assert (handed.outcome, handed.cause) == ("fell_back", "content") and len(
         schema_first.requests
     ) == 2

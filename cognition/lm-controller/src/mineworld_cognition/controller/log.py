@@ -47,12 +47,14 @@ from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.triggers import NotAnswered
 from mineworld_cognition.gateway import Budget, GateOutcome, ModelGateway
+from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
 from mineworld_cognition.record import Cassette, ReplayBackend
 
-ROTATE_BYTES = 8 * 1024 * 1024
-"""One file's bound before rotation (§5.12): two files, so 16 MiB per seat."""
+MIB = 1024 * 1024
+ROTATE_BYTES = 8 * MIB
+"""One file's bound before rotation (§5.12) unless `[controller] decision_log_mib` sets another: two files are kept."""
 REPLAY_CLOCK_S = 0.0
 REPLAY_DEADLINE_S = 1.0e9
 """A replayed consult never expires: the log records outcomes, not wall time (§5.11)."""
@@ -76,6 +78,14 @@ class DecisionInput(CognitionModel):
     """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
     shuffle_people`, G-13); the order shown follows from it, the seat, the trigger and `situation.at`
     (`prompt.shown_situation`). Left out when false, so a log without the switch reads as before."""
+    speech_rule: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The rule the words were judged by (`said.SPEECH_RULE`); absent from a log written before it had a name."""
+    name_check: bool = Field(default=False, exclude_if=lambda value: not value)
+    """Whether words were checked for the name of nobody: the switch, and a rule for the seat's language."""
+    locale: str = Field(default=DEFAULT_LOCALE, exclude_if=lambda value: value == DEFAULT_LOCALE)
+    """The seat's language, for a reader of its words."""
+    to_fill: str = Field(default="", exclude_if=lambda value: not value)
+    """The fillers' section the prompt showed (`prompt.to_fill_text`); nothing else in the log holds it."""
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -145,6 +155,9 @@ class Counters(CognitionModel):
     suppressed_budget: int = Field(ge=0, default=0)
     """Lines not consulted past the conversation's consult budget (`consult_minutes`, D-CC-10)."""
     dropped: int = Field(ge=0, default=0)
+    unsaid_names: int = Field(ge=0, default=0)
+    unsaid_identifiers: int = Field(ge=0, default=0)
+    """Lines not said because they named nobody, twice (`pr-spoken-claims.md` §3.1). Not in `chose_nothing`."""
     held_replies: int = Field(ge=0, default=0)
     """Lines spoken to the seat whose reply waited for the line in flight to end (CC-d §4.4): a decided line held
     by the hosted seat, a consult held to the line's end by the lockstep seat. Counted by the runner."""
@@ -270,17 +283,21 @@ def counters_from(records: Iterable[DecisionRecord]) -> Counters:
         counts["model_calls"] += len(calls) + (1 if result.outcome == "disconnected" else 0)
         if result.outcome == "acted":
             counts["acted"] += 1
-        if result.outcome == "chose":
+        if result.cause == "unknown_name":
+            counts["unsaid_names"] += 1
+        elif result.cause == "leak":
+            counts["unsaid_identifiers"] += 1
+        elif result.outcome == "chose":
             counts["chose_nothing"] += 1
         if result.outcome == "dropped":
             counts["dropped"] += 1
         if result.outcome in ("fell_back", "budget", "disconnected"):
             counts["fallbacks"] += 1
-        if result.outcome == "budget":
+        if "budget" in (result.outcome, result.stopped_by):
             counts["budget_refusals"] += 1
-        if result.cause == "frame":
+        if "frame" in (result.cause, result.stopped_by):
             counts["frame_refusals"] += 1
-        if result.cause == "deadline":
+        if "deadline" in (result.cause, result.stopped_by):
             counts["timeouts"] += 1
         for layer, field in (
             ("transport", "retries_transport"),
@@ -458,6 +475,8 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             trigger=inputs.trigger,
             attributes=inputs.attributes,
             shuffle_people=inputs.shuffle_people,
+            name_check=inputs.name_check,
+            locale=inputs.locale,
         ),
         deps,
     )
