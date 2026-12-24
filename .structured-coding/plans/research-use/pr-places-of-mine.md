@@ -179,7 +179,7 @@ The replay cannot say what the last one costs. I recommend repairing it in slice
 
 | | Implementation | Validation | Review |
 | --- | --- | --- | --- |
-| C1 | [x] slice a behind `open_choice` | [x] `test_open_choice.py`, package tests | [ ] |
+| C1 | [x] slice a behind `open_choice` | [ ] `test_open_choice.py` and the files the change reaches pass; memory and `real_binary` files not run to the end | [ ] |
 | C2 | [ ] `own_places`, `uses`, `place-uses` in presence; ARC record, `MODULE_SPEC.md` §3.1, `CORE_CONCEPTS.md` §15 | [ ] AC-3, AC-4, bounds | [ ] |
 | C3 | [ ] `home`, `schedule`, `sleep` answer | [ ] AC-2, AC-3 | [ ] |
 | C4 | [ ] SDK reader, the list, after #939 | [ ] AC-4, cassettes | [ ] |
