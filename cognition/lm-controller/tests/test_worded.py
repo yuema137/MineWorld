@@ -98,6 +98,16 @@ def test_the_names_of_things_are_kept_apart_from_the_names_of_people() -> None:
     assert (got.text, got.fallbacks) == ("I bought The Daily Post.", 0)
 
 
+def test_a_thing_is_called_as_in_sight_then_as_remembered_then_by_a_name_of_its_own() -> None:
+    with seat_view() as store:
+        names = NameBook(store, {NEWSPAPER: "its own name"})
+        assert names.item(NEWSPAPER) == "its own name"
+        names.learn_kind(NEWSPAPER, "as remembered")
+        assert names.item(NEWSPAPER, {CAFE: "another thing"}) == "as remembered"
+        assert names.item(NEWSPAPER, {NEWSPAPER: "as in sight"}) == "as in sight"
+        assert names.item(CAFE) is None
+
+
 def test_durations_count_started_minutes_and_hours() -> None:
     assert [duration(s) for s in (1, 60, 61, 1921, 3600, 3661, 7200)] == [
         "1 minute",

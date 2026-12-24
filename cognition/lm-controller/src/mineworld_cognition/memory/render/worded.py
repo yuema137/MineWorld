@@ -94,8 +94,7 @@ def _reference(
         case EntityRef():
             return _entity(reference, names)
         case KindRef():
-            kind = EntityId(reference.kind)
-            known = kinds.get(kind) or names.kind(kind) or names.name(kind)
+            known = names.item(EntityId(reference.kind), kinds)
             return (known, False) if known is not None else (AN_ITEM, True)
         case AmountRef():
             return _amount(reference, names)

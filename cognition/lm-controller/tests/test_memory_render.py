@@ -503,7 +503,9 @@ def test_an_ask_changed_in_the_shop_i_keep_is_my_own_act() -> None:
             kept = _economy(10, kind, payload, [operator, ALICE])
             mine, seen = render(kept, ALICE, names), render(kept, CAROL, names)
             assert (mine.mine, mine.importance) == (True, 400), kind
+            assert mine.gist.startswith("I "), mine.gist
             assert (seen.mine, seen.importance) == (False, 300), kind
+            assert seen.gist.startswith("someone "), seen.gist
 
 
 def test_an_economy_fact_that_does_not_decode_falls_back_and_is_counted() -> None:

@@ -66,16 +66,16 @@ class Withdrawn(Payload):
 
 
 def _item(item: ItemRef, names: NameBook) -> str:
-    return one_line(names.kind(item.entity) or names.name(item.entity) or AN_ITEM)
+    return one_line(names.item(item.entity) or AN_ITEM)
 
 
-def _who(entity: EntityId, me: EntityId, names: NameBook) -> str:
-    return "I" if entity == me else names.person(entity)
-
-
-def _my_ask(fact: PerceivedEvent, seller: EntityId, me: EntityId) -> bool:
-    """My own goods, or a shop's that I keep: its operator is the seller, and the fact is about me too."""
-    return seller == me or me in fact.subjects
+def _asker(
+    fact: PerceivedEvent, seller: EntityId, me: EntityId, names: NameBook
+) -> tuple[str, bool]:
+    """Who changed an ask, and whether I did: my own goods, or a shop's that I keep. There its operator is the seller,
+    and the fact is about me too."""
+    mine = seller == me or me in fact.subjects
+    return ("I" if mine else names.person(seller)), mine
 
 
 def _rendered(fact: PerceivedEvent, me: EntityId, gist: str, mine: bool) -> Rendered:
@@ -106,9 +106,9 @@ def listed(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
     payload = decode(Listed, fact)
     if payload is None:
         return fallback(fact, me, names)
-    who = _who(payload.seller, me, names)
+    who, mine = _asker(fact, payload.seller, me, names)
     gist = f"{who} put {_item(payload.item, names)} on sale at {payload.price}"
-    return _rendered(fact, me, gist, _my_ask(fact, payload.seller, me))
+    return _rendered(fact, me, gist, mine)
 
 
 def price_set(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
@@ -116,9 +116,9 @@ def price_set(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
     payload = decode(PriceSet, fact)
     if payload is None:
         return fallback(fact, me, names)
-    who = _who(payload.seller, me, names)
+    who, mine = _asker(fact, payload.seller, me, names)
     gist = f"{who} changed {_item(payload.item, names)} from {payload.from_} to {payload.to}"
-    return _rendered(fact, me, gist, _my_ask(fact, payload.seller, me))
+    return _rendered(fact, me, gist, mine)
 
 
 def withdrawn(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
@@ -126,6 +126,6 @@ def withdrawn(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
     payload = decode(Withdrawn, fact)
     if payload is None:
         return fallback(fact, me, names)
-    who = _who(payload.seller, me, names)
+    who, mine = _asker(fact, payload.seller, me, names)
     gist = f"{who} took {_item(payload.item, names)} off sale"
-    return _rendered(fact, me, gist, _my_ask(fact, payload.seller, me))
+    return _rendered(fact, me, gist, mine)

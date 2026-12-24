@@ -119,6 +119,12 @@ class NameBook:
     def kind(self, kind: EntityId) -> str | None:
         return self._kinds.get(kind)
 
+    def item(self, item: EntityId, shown: Mapping[EntityId, str] | None = None) -> str | None:
+        """What a kind of thing is called: by the catalogue in sight (`shown`), else as I remember it from one I saw,
+        else a name of its own; `None` when I never learned it. The one order for whoever says an item's name."""
+        in_sight = None if shown is None else shown.get(item)
+        return in_sight or self.kind(item) or self.name(item)
+
     def learn(self, entity: EntityId, name: str, source: EventId | None = None) -> None:
         """Teaches a name; `source` is the perceived fact that disclosed it, if one did."""
         clean = one_line(name)[:MAX_NAME_LENGTH]
