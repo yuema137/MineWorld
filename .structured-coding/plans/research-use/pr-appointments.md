@@ -1,7 +1,7 @@
 # PR AP: a person comes to an appointment by their own alarm and what they perceive
 
-**Lifecycle:** `DRAFT r2` (2026-12-24): the red team's five corrections are taken in. Not frozen, and nothing here is
-approved. The operator's questions are in §9.
+**Lifecycle:** `DRAFT r3` (2026-12-24): r2 took in the red team's five corrections; r3 adds the alarm for the first part
+of the day (D7) and changes Q3. Not frozen, and nothing here is approved. The operator's questions are in §9.
 **Base:** `origin/main` at `dc0273b48`. **Branch:** `docs/plan-appointments` (this note; no code).
 **Carries out:** audit rows L-6, L-15 and L-19 of `audit-emergence.md` (Q-EM-3, approved in principle).
 **Depends on:** #905 (what a sleeping person perceives), which is a draft. See §7.
@@ -154,7 +154,7 @@ may take `until` later (§8).
 
 **D5. `rule` and `motivated` sleepers no longer decide in their sleep.** Rung 0 of `needs.rs` returns nothing for a sleeper.
 `wake_for_commute` keeps its documented meaning, "sleep no longer than the departure for a punctual next part allows",
-applied at bedtime only.
+applied at bedtime only; D7 widens it for the night.
 
 - **The alarm is set one decision period before the time to leave.** Waking is not leaving: the person leaves at their
   next consult. The length is the pace the host already passes to the controller. It is the controller's own reaction
@@ -182,6 +182,34 @@ them think (a perceived change, a felt change, the end of what they do), because
 the part begins (`agenda`). `rule` and `motivated` keep their awake commute: they decide at their own uniform pace from the
 clock, the agenda and the ways they perceive, and no consult is added for it.
 
+**D7. At night, `rule` and `motivated` people also set the alarm for a plan of their own that is not work.** Today the
+alarm looks only at the next punctual part, so people sleep into a morning run or a coffee. Measured on `main` at
+`a66b44637` (Market Town, seed 1, 7 days, a consult every 120 s): 41 of 236 journeys begin while the person is asleep.
+Dev sleeps 138 minutes into his 05:30 run, Grace 101 minutes into her 07:00 coffee: her alarm rings at 08:41 for work at
+11:00. At the default 900 s, seed 7, 30 days, it is 143 of 1,011 journeys. The numbers were the same before #845 and
+before #852.
+
+- **The rule.** For a sleep begun in the night, the alarm is set for the next disclosed part of the day if it takes place
+  somewhere else than where the person sleeps, punctual or not: one decision period before the time to leave for it. A
+  part at the place of sleep sets no alarm. A nap in the day still looks at punctual parts only.
+- **The time to leave** for a part that is not punctual is its start: both controllers set out for it when it begins, and
+  nothing about that changes.
+- **A shift does not hide it.** `next_part` returns the disclosed shift even when another part comes first, which is why
+  Grace sleeps through her coffee. The night alarm looks at both, the agenda's next part and the shift, and takes the
+  earlier time.
+- **Known limit,** as in D5: `schedule` discloses one part ahead. A part at home between bedtime and the first part
+  elsewhere hides the latter, so the person wakes as today.
+- **It costs sleep:** up to 138 minutes a night for Dev. That can move the daily rhythm and the tiredness, so both are
+  measured (AC-AP-11).
+- **Model-driven people** choose their own time (D3). Nothing here applies to them.
+
+**May a very tired person sleep through such a plan? That already follows from the code in two cases, and nothing is
+built for it.** Somebody who fell asleep from exhaustion set no alarm and sleeps until rested. And an alarm only wakes:
+a `rule` person who is still at least as tired as `tired_from` (600 of 1,000) lies down again once the part has begun,
+as long as the night is not over (06:00 by default), because bed comes before the agenda in their order of decisions. A
+`motivated` person weighs sleep against the plan. For most people neither happens: after a night of usual length they
+are well below 600. Somebody woken by the alarm and rested enough gets up.
+
 ### What a person without a fitting alarm experiences
 
 They oversleep. Their own alarm, or being rested, wakes them. They then think, read the time and that the shift has begun,
@@ -194,8 +222,8 @@ asleep from exhaustion chose no alarm, so they sleep until they are rested. Toda
 
 | Who drives the residents | Expected | Bound |
 | --- | --- | --- |
-| `rule`, Market Town and Social Café | No change: the alarm is chosen at bedtime (D5) | AC-LE2-1 unchanged: 30 days, seeds 1, 7 and 42, 180 of 180 shifts present, no `late-for-shift` |
-| `motivated` | No change: the same bedtime alarm | AC-LE2-4 unchanged: at least 900 ‰ on time |
+| `rule`, Market Town and Social Café | No change for shifts: the alarm is chosen at bedtime (D5), and D7 only ever makes it earlier | AC-LE2-1 unchanged: 30 days, seeds 1, 7 and 42, 180 of 180 shifts present, no `late-for-shift` |
+| `motivated` | No change for shifts: the same bedtime alarm | AC-LE2-4 unchanged: at least 900 ‰ on time |
 | Language model | More people late or absent than today, also those who fell asleep from exhaustion. §4 gives the ranges if nobody adapts | **None exists.** LE sets a bound for scripted models only, so "within LE's numbers" (Q-EM-3) cannot be applied to a real model. See Q1 |
 
 Lakeside has no employment and does not change. With deductions off, lateness costs an employee warnings and no money. In a
@@ -221,9 +249,10 @@ One PR from main. Commits, each with its tests:
 | | Change | Owner |
 | --- | --- | --- |
 | C1 | D5: alarm at bedtime one pace early; no sleep when less than the shortest remains; rung 0 returns nothing | `cognition/rule-controller`, used by `cognition/motivated` |
+| C1b | D7: the night alarm for the first part elsewhere, in its own commit, so that its effect on sleep is measured alone | `cognition/rule-controller`, used by `cognition/motivated` |
 | C2 | D3: `until` in the answer schema, validation, mapping and hint | `cognition/lm-controller` |
 | C3 | D1 and D2; `cognition-toml` reference and schema regenerated; the scripted driver `lockstep_daily.py`, which today leaves at the `upcoming` line, sets an alarm and leaves on waking | `cognition/lm-controller` |
-| C4 | LE §0.4 items 1 and 2 and AC-LE2-5 amended; audit rows L-6, L-15 and L-19 closed; `MODULE_SPEC` row of `wake_for_commute`; the record | documents |
+| C4 | LE §0.4 items 1 and 2 and AC-LE2-5 amended; audit rows L-6, L-15 and L-19 closed; `MODULE_SPEC` row and reference text of `wake_for_commute`, which today says "for a punctual next part"; the record | documents |
 
 No saved world changes: no component, fact or action differs. Recorded model requests change with the prompt and schema and
 are made again. Runs with sleeping `rule` or `motivated` people may change their event logs (alarm times, and `woke` with
@@ -243,11 +272,14 @@ Acceptance:
 | AC-AP-8 | The hint gives the shortest and longest sleep of the place, and other numbers in a world with other bounds |
 | AC-AP-9 | A tired `rule` or `motivated` person with 14 minutes left until the alarm would ring does not lie down; with 15 they do, and leave in time |
 | AC-AP-10 | The alarm set at bedtime is leave-by less one pace, rounded down to whole minutes. The test reads the alarm's instant and uses a commute with `margin_minutes: 0` and `slack: 0`: the default lead keeps at least 5 minutes in hand and would hide an error of a pace of 5 minutes or less |
+| AC-AP-11 | Sleep per night and tiredness on waking of each person, before and after C1b: Market Town, 30 days, seeds 1, 7 and 42, for `rule` and for `motivated`. The table is in the PR. No bound: a large change goes to the operator before the merge |
+| AC-AP-12 | In the same runs no journey begins while its person is asleep, except after falling asleep from exhaustion. Somebody who was woken, was still at least `tired_from` tired and lay down again is counted and named separately |
+| AC-AP-13 | A part at the place of sleep sets no alarm; a nap in the day ignores a part that is not punctual; with a coffee at 07:00 and a shift at 11:00 the alarm is for the coffee |
 
-Mutants that a test must catch: rung 0 restored; the alarm set at leave-by itself (zero paces) for a controller with a
-pace (AC-AP-10); a nap raised to the shortest sleep again; the bounds in the hint written as fixed numbers; `until` read as today
-when that time has passed; the seat clamping `until`; `upcoming` still offered in one of the two hosts; the old clause
-restored.
+Mutants that a test must catch: rung 0 restored; the shift hiding an earlier part (AC-AP-13); the night rule applied to
+naps; the alarm set at leave-by itself (zero paces) for a controller with a pace (AC-AP-10); a nap raised to the
+shortest sleep again; the bounds in the hint written as fixed numbers; `until` read as today when that time has passed;
+the seat clamping `until`; `upcoming` still offered in one of the two hosts; the old clause restored.
 
 Reported with the next language-model comparison, with no bound: shifts on time, late and absent; alarms early enough for
 the walk; distribution of sleep lengths; and all of these split by chosen sleep and sleep from exhaustion. `shifts.py`
@@ -269,7 +301,7 @@ Left out:
 | --- | --- | --- |
 | Q1 | Today the program itself prompts a model-driven resident before their shift, even while they sleep. You agreed to remove that if lateness stays within a set limit, but no limit was ever set for real language models. Lateness will rise: in Market Town 74 % came on time, and it would have been 40 to 52 % if nobody had changed their behaviour; in the 30-person world 53 %, and 39 to 49 %. Remove it anyway, and report lateness as a result? | **Yes.** The old numbers were partly made by the prompting. If too many come late, the answer is the feeling "I must leave soon" (already planned), not the prompting |
 | Q2 | May model-driven residents choose at bedtime the clock time their alarm wakes them, for example "05:00", instead of a number of minutes? The already approved removal of the hint "480 for a night" comes with it. | **Yes.** People think of an alarm as a time. The hint goes because it suggests a length. Of 155 alarms set before a shift, in both worlds, 82 were later than its start; nobody knows yet whether this change makes them better |
-| Q3 | Residents driven by rules or needs also wake themselves in their sleep when it is time to leave. Stop that too, so that only the alarm they set at bedtime wakes them? | **Yes,** the same rule for everyone. The rule-driven town must still be on time for all 180 shifts. With too little time left for a nap, they do not lie down |
+| Q3 | Residents driven by rules or needs also wake themselves in their sleep when it is time to leave. Stop that too, so that only the alarm they set at bedtime wakes them? At night they would then also set it for the first thing they plan elsewhere, such as a morning run or a coffee, and not only for work. | **Yes,** the same rule for everyone. Today nobody gets up for such a plan: Dev sleeps 138 minutes into his morning run. The price is less sleep, which is measured before the merge. The rule-driven town must still be on time for all 180 shifts. With too little time left for a nap, they do not lie down |
 | Q4 | Should people also be able to set an alarm while awake, like on a phone, for example to leave for an afternoon shift? | **Not now.** In Market Town those who left at a prompt had other moments to think of it. In the 30-person world half of them did not, so this may be needed. Decide after the next comparison |
 
 ## 10. Ledger
@@ -277,4 +309,5 @@ Left out:
 | Item | Implementation | Validation | Logic review |
 | --- | --- | --- | --- |
 | Measurement (`shifts.py`) | [x] | [x] run over the 15 sessions; output committed; every number of §3 and §4 is in it | [x] red team: output reproduced; five corrections taken in (r2) |
+| r3: D7, AC-AP-11 to AC-AP-13, Q3 | N/A: text | the figures come from the lane of #920; the order of decisions was read in `paced.rs` and `model.rs` | [ ] |
 | C1 to C4 | [ ] | [ ] | [ ] |
