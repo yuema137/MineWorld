@@ -5606,8 +5606,9 @@ asserts (a). Measured once with DO-18 (E-PO10): everything holds.
 
 **Note, 2026-12-24 (#920): (a) restated for two actions.** Push and stopped-short by an object are asked over the
 whole run, summed over the seeds, no longer in every ten days; kick, throw and shove stay per bucket. With planned
-walks nearly all of the two fall into days 1–10, which (c) already asks of every seed: stopped-short by an object on
-`a66b44637`, six seeds together, is 121, 3 and 3 per bucket. QD-13 had drawn the same lesson for the towns.
+walks both grow rare after days 1–10, in which (c) already asks for them of every seed: on `a66b44637`, six seeds
+together, pushes are 33, 9 and 4 per bucket and stopped-short by an object 121, 3 and 3. What is given up: nothing
+checks after day 10 that an object can be pushed or stops somebody. QD-13 had drawn the same lesson for the towns.
 
 **DO-18 (defect fix to p3, by the same ruling) — an unaimed kick never drives the object into the
 kicker.** When the line from the object toward the free centre runs ahead into the kicker's body (the

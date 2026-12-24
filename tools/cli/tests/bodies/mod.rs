@@ -1093,10 +1093,10 @@ pub fn print_objects_activity(report: &Report) {
     }
 }
 
-/// The five actions AO-2′ counts, in one bucket.
 const PUSH: &str = "push";
 const STOPPED_BY_OBJECT: &str = "stopped-short by an object";
 
+/// The five actions AO-2′ counts, in one bucket.
 fn actions(bucket: &Bucket) -> [(&'static str, u64); 5] {
     [
         ("kick", bucket.kicks),
@@ -1197,10 +1197,11 @@ pub fn assert_reachable(report: &Report) {
 }
 
 /// The actions of AO-2′ (a) judged over the whole run, not in every ten days (#920). Once people walk where they mean
-/// to (planned walks, `ARC-391`'s strides), nearly all of them happen in the first ten days, before the objects have
-/// been moved out of the ways: 3 stops by an object in days 11-20 over six seeds of `a66b44637` together, none in four of
-/// them. A block of ten days without one says where the objects lie, not that bodies stopped working.
-/// [`assert_day_one`] asks for each of them in days 1-10 of every seed, which is the stronger claim.
+/// to (planned walks, `ARC-391`'s strides), both grow rare after the first ten days, when the objects have been moved out
+/// of the ways. Over six seeds of `a66b44637` together, days 1-10, 11-20 and 21-30 saw 33, 9 and 4 pushes and 121, 3 and
+/// 3 stops by an object. A block of ten days without one says where the objects lie, not that bodies stopped working.
+/// [`assert_day_one`] asks for each of them in days 1-10 of every seed, which is the stronger claim; what is given up is
+/// that nothing checks after day 10 that an object can be pushed or stops somebody.
 const OVER_THE_RUN: [&str; 2] = [PUSH, STOPPED_BY_OBJECT];
 
 /// AO-2′ (a), aggregate activity (the AO-2 ruling, restated for #920): each action occurs at least once in every bucket,

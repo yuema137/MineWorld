@@ -19,8 +19,8 @@ mod headless;
 use std::path::Path;
 
 use bodies::{
-    CLEARANCE, YARD, assert_active, assert_aggregate, assert_ao1_ao3, assert_day_one,
-    assert_reachable, copy_of, keys_of, print_objects_activity, run, scan,
+    Bucket, CLEARANCE, Report, YARD, assert_active, assert_aggregate, assert_ao1_ao3,
+    assert_day_one, assert_reachable, copy_of, keys_of, print_objects_activity, run, scan,
     the_world_file_still_says_the_geometry, without_bodies,
 };
 use headless::{Tables, fresh, mineworld, stderr, stdout};
@@ -362,8 +362,49 @@ fn thirty_days_of_bodies_yard_keep_every_body_apart() {
     check(7, &scanned(7, "bodies-yard-30", None));
 }
 
+/// AO-2′ (a) on made buckets: a push and a stop by an object may be missing from ten days but not from the run; a kick,
+/// a throw and a shove from no ten days.
+#[test]
+fn an_action_that_stops_is_missed_in_the_sum_over_the_seeds() {
+    let ten_days = |rare: u64| Bucket {
+        kicks: 1,
+        throws: 1,
+        shoves: 1,
+        pushes: rare,
+        stopped_by_object: rare,
+        ..Bucket::default()
+    };
+    let judged = |change: &dyn Fn(&mut [Bucket; 3])| {
+        let mut buckets = [ten_days(1), ten_days(0), ten_days(0)];
+        change(&mut buckets);
+        let report = Report {
+            buckets: buckets.into(),
+            ..Report::default()
+        };
+        std::panic::catch_unwind(|| assert_aggregate(&[report, Report::default()])).is_ok()
+    };
+    assert!(judged(&|_| {}), "early pushes and stops are enough");
+    for (what, change) in [
+        ("kick", (|bucket| bucket.kicks = 0) as fn(&mut Bucket)),
+        ("throw", |bucket| bucket.throws = 0),
+        ("shove", |bucket| bucket.shoves = 0),
+    ] {
+        for index in 0..3 {
+            assert!(
+                !judged(&|buckets| change(&mut buckets[index])),
+                "no {what} in bucket {index}"
+            );
+        }
+    }
+    assert!(!judged(&|buckets| buckets[0].pushes = 0), "no push");
+    assert!(
+        !judged(&|buckets| buckets[0].stopped_by_object = 0),
+        "no stop by an object"
+    );
+}
+
 /// The AO-2 ruling (step-11 §18.11): seeds 7, 8 and 9, each checked as seed 7 is, and AO-2′ (a) —
-/// every action in every bucket summed over the three — on the aggregate. Evidence, not part of the
+/// the actions summed over the three, per bucket or over the run — on the aggregate. Evidence, not part of the
 /// gate: `cargo test -p mineworld-cli --test bodies_yard -- --ignored --nocapture`. With
 /// `BODIES_YARD_SAVES=<directory>` it scans `<directory>/bodies-yard-30-seed-<n>` instead of running.
 #[test]
