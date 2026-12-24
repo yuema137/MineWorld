@@ -50,7 +50,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use mineworld_contracts::{
-    ActionIntent, ActionRequest, EntityId, EntityKey, EventEnvelope, EventId, WorldTime,
+    ActionIntent, ActionRequest, ActionResult, EntityId, EntityKey, EventEnvelope, EventId,
+    WorldTime,
 };
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -60,7 +61,9 @@ use crate::host::{
     SubscriptionId, SubscriptionIdSource,
 };
 use crate::hosted::{HostedAnswer, NextChange};
-use crate::perception::{EventPerception, PerceivedHistory, Perception, PerceptionContext};
+use crate::perception::{
+    EventPerception, PerceivedHistory, Perception, PerceptionContext, RefusedRequest,
+};
 use crate::protocol::{ClockState, PerceivedJoin, Refusal, RefusalCode, WorldInstanceId};
 use crate::seats::{JoinRequest, SeatTable};
 use delivery::Subscriber;
@@ -425,6 +428,12 @@ impl WorldRuntime {
             return Err(Refusal::new(RefusalCode::DispatchFailed)
                 .detail("this world has exhausted its request identities"));
         };
+        // What a refusal's wording needs of the request, kept before the intent takes it (`ARC-396`).
+        let refused = (
+            request.action_type().clone(),
+            request.target(),
+            serde_json::from_slice::<serde_json::Value>(request.payload().payload()).ok(),
+        );
         let intent = ActionIntent::allocate(request, action_id, at);
 
         // Whatever was due by now happens first: it was scheduled before this request arrived, and
@@ -440,7 +449,20 @@ impl WorldRuntime {
                 let (result, events, _deferred) = dispatched.into_parts();
                 let recorded = !events.is_empty();
                 self.remember(events);
-                Ok((Submitted::new(action_id, result), recorded))
+                let wording = match &result {
+                    ActionResult::Rejected(rejection) => {
+                        let context =
+                            PerceptionContext::new(self.world.world(), observer, at, &self.recent);
+                        let request = RefusedRequest {
+                            action_type: &refused.0,
+                            target: refused.1,
+                            payload: refused.2.as_ref(),
+                        };
+                        self.perception.word_refusal(&context, rejection, request)
+                    }
+                    ActionResult::Accepted { .. } | ActionResult::Unavailable => None,
+                };
+                Ok((Submitted::new(action_id, result).worded(wording), recorded))
             }
             Err(failure) => Err(self.refusal(failure)),
         }

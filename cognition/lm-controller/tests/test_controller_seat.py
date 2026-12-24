@@ -914,6 +914,28 @@ def test_a_trigger_whose_deadline_passes_before_the_first_observation_is_discard
     assert _late(tmp_path) == ["2"]
 
 
+def test_an_arrival_too_late_to_ask_about_is_counted_but_has_no_row(tmp_path: Path) -> None:
+    # The rows account for lines spoken to the seat (pr-conversation-closings §15.7); an arrival is not one.
+    arrived = Trigger(event=EventId("2"), kind="arrived", speaker=EntityId("5"), words="")
+
+    async def scenario() -> None:
+        clock = FakeClock()
+        link = Link(welcome(resume=1))
+        runner = _runner(tmp_path, ScriptedServer(link), clock, ScriptedAnswers(_nothing))
+        task = asyncio.create_task(runner.run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        runner._pending.offer(arrived, 1, clock.now)  # pyright: ignore[reportPrivateUsage]
+        await _settle()
+        clock.now += 25.0
+        link.say(observation(1))
+        await _settle()
+        await _cancel(task)
+
+    run(scenario())
+    assert _stale_triggers(tmp_path) == 1
+    assert _late(tmp_path) == []
+
+
 def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keeps_the_seat(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

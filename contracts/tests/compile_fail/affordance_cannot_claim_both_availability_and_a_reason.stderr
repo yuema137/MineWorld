@@ -14,7 +14,7 @@ error: cannot construct `Affordance<_>` with struct literal syntax due to privat
 13 |         requirement: SpatialRequirement::NONE,
    |         ------------------------------------- private field
    |
-   = note: ...and other private field `payload` that was not provided
+   = note: ...and other private fields `payload` and `wording` that were not provided
 help: you might have meant to use an associated function to build this type
    |
  8 -     let _offered = Affordance {

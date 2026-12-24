@@ -12,8 +12,8 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `d0004f45cc15fab09ec7f22e288ffe87df84b9b10383bc3459992fd503f80ef9` | 1 523 712 |
-| `social-cafe/world.sqlite` | `1b25865b821939fd1437986b4d1801029b0037c550bd440a4a49bda1cd15a3d6` | 745 472 |
+| `market-town/world.sqlite` | `4e0cfd93846f845f950dba6325cea7b1b7305e43209a012567fa54f3868fc8cb` | 1 523 712 |
+| `social-cafe/world.sqlite` | `380ca0d0363641499367611e9b2b2e5154b112c3933d48818b4bfc9b7a6d94cc` | 749 568 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
 
@@ -49,3 +49,14 @@ with `--time-scale 12`. Checked with `mineworld perceived … --person visitor`:
 not refused; they were recorded again so that every recording of this PR is by one build. Same steps, with
 `--time-scale 12`. Checked with `mineworld perceived … --person visitor`: in both saves the visitor's last
 `person-entered-place` is `apartments` at 07:08:27. Hashes above (previous `df0467ac…`, `c098e1b3…`).
+
+**Re-recorded 2026-12-24 by FR-1 (#861) on its merge with main `5b9cbc329` (#845).** The 2026-12-23 saves were refused: "the
+save's composition differs at position 1", `movement`, whose two configuration facts FR-1 declares internal (`ARC-396`); the
+version stays v5. Build: the `mineworld` debug binary of `impl/fr1-worded-facts` at `2360037ed`, macOS arm64. Steps, for
+`<world>` `market-town` and `social-cafe`: `mineworld server worlds/<world> --listen 127.0.0.1:0 --invite mksave-token --town
+--seed 0 --time-scale 12 --packs entities --packs presentation/mineworld-default --save <dir>`, no client, SIGINT after 80 s
+of wall time, exit 0, a single file left, copied here. Checked with `mineworld perceived worlds/<world> --save <dir> --person
+visitor --json`, run before the copy: in both saves the visitor's last `person-entered-place` is `apartments` at 07:08:27.
+T-1 passes on both (`cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored --test-threads=1 t1_`: 2 passed).
+Hashes above (previous `d0004f45…`, `1b25865b…`). Hand edits: none. FR-1's own recordings of 2026-12-22, made before #845,
+are replaced by this one and are not listed.

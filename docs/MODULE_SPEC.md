@@ -367,6 +367,14 @@ SDK and the loader name no trait and no pack: a new catalog is one line in `syst
 owning pack's register function keeps `ARC-39` item 5's rules: write-once and process-wide, a different
 list refused naming both. An implementation is pure and inert where its pack's state is absent.
 
+A catalog's owner may need to react to facts whose Rust types only its implementers can name. Its trait
+then has a method that lists those kinds, and the owner's `System::declaration` hands them to
+`SystemDeclaration::subscribing_to_kinds`. The kinds are declared in name order, each once, so the order of
+the catalog's line does not matter to a save. Their set does: a build whose implementers list another kind
+is a different composition, and a save taken before is refused by name, like any other changed declaration.
+The owner's `System::install` checks first that its catalog was registered, as `require_anchoring` does;
+otherwise it would silently hear nothing.
+
 The catalogs today, one line each: presence's `ArrivalResolver` (`register_resolvers`), movement's
 `Wayfinder` (`register_wayfinders`), bodies' `Anchoring` (`register_anchorings`: who is held where they
 stand, and which points of a place a person must fit on; `ARC-147` note of 2026-10-19), relationships'

@@ -485,6 +485,7 @@ async fn submit(
             token,
             action_id: submitted.action_id(),
             result: submitted.result().clone(),
+            wording: submitted.wording().cloned(),
         },
         Err(refusal) => refusal.about(Some(token)).into_frame(),
     }

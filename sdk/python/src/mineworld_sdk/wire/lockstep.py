@@ -35,6 +35,7 @@ from mineworld_sdk.wire.contract import (
     Observation,
     PerceivedEvent,
     WireModel,
+    Wording,
 )
 from mineworld_sdk.wire.frames import RefusalCode
 from mineworld_sdk.wire.ids import (
@@ -106,6 +107,7 @@ class ActionAnswer(WireModel):
     t: Literal["result"]
     action_id: ActionIdField
     result: ActionResult
+    wording: Wording | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ActionRefused(WireModel):

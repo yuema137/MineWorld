@@ -511,6 +511,10 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     # `core` for the same reason. Its refusals start no child and run in `core`.
     ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "lockstep_run", "--",
                                  "--ignored"]),
+    # FR-1 (ARC-396, I-FR-3): one save read by lockstep, `perceived`, a joined client and a resumed lockstep run gives
+    # one Observation, wordings included; ignored in `core` for the same reason.
+    ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "worded_parity", "--",
+                                 "--ignored"]),
     # The memory scale probe (step-28 §15.1.6, AS28-12' approved 2026-12-06): the café for 70 days through the debug
     # binary, about 4 min. A pseudo-area, not a path: scripts/ci_impact.py PROBE_PATHS selects it. `-m scale_probe`
     # replaces the member's `addopts` expression, which deselects the marker everywhere else.

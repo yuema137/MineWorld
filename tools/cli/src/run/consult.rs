@@ -4,7 +4,7 @@ use mineworld_contracts::{
     ActionId, ActionIntent, ActionResult, EntityId, EntityKey, SimDuration, WorldTime,
 };
 use mineworld_decision::{SeatModel, Seed};
-use mineworld_presence::{PerceptionProvider, observe};
+use mineworld_server::{Perception, PerceptionContext};
 
 use super::occasions::Asks;
 use super::schedule::Going;
@@ -45,9 +45,8 @@ impl Consult<'_> {
         let tally = &mut *going.tally;
         let schedule = going.schedules[self.k].as_mut();
         let at = WorldTime::from_seconds(self.at);
-        let borrowed: Vec<&dyn PerceptionProvider> =
-            begun.providers.iter().map(AsRef::as_ref).collect();
-        let seen = observe(begun.driven.world(), self.observer, at, &borrowed);
+        let context = PerceptionContext::new(begun.driven.world(), self.observer, at, &[]);
+        let seen = begun.perception.observe(&context);
         tally.consults += 1;
         // `elapsed` is the answer window and the initiative exposure; the pace is the lattice period, the
         // look-ahead of condition rungs (ARC-392).

@@ -21,7 +21,6 @@ use mineworld_persistence::{
     Creation, Durability, PersistError, PersistenceBackend, PersistentWorld, SqliteBackend,
     WorldRevision, format,
 };
-use mineworld_presence::PerceptionProvider;
 use mineworld_presence::occasion::next_occasion;
 use mineworld_server::{
     Access, AdminToken, Admission, HostConfig, HostError, HostedWorld, RequestBudget, SeatRoster,
@@ -292,18 +291,18 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                 let running = pack.load(epoch).map_err(HostError::build)?.into_running();
                 let events = PackEventPerception::seeded(&running.world);
                 HostedWorld::new(running.world)
-                    .perceiving(PackPerception::new(running.providers))
+                    .perceiving(PackPerception::new(running.providers, running.wordings))
                     .perceiving_events(events)
             }
             Some(save) => {
-                let (persisted, providers) = persisted(&pack, &save, epoch)?;
+                let (persisted, perception) = persisted(&pack, &save, epoch)?;
                 // The acts each scheduled seat already submitted, from the journal (D-SA-1).
                 if rebuilt.iter().any(Option::is_some) {
                     rebuild_submitted(&persisted, &save, pack.seats().iter(), &rebuilt)?;
                 }
                 let events = PackEventPerception::seeded(persisted.world());
                 HostedWorld::persisted(persisted, recent)?
-                    .perceiving(PackPerception::new(providers))
+                    .perceiving(perception)
                     .perceiving_events(events)
                     .with_history(SavedHistory::new(save))
             }
@@ -569,7 +568,7 @@ fn persisted(
     pack: &WorldPack,
     save: &Path,
     epoch: WorldTime,
-) -> Result<(PersistentWorld, Vec<Box<dyn PerceptionProvider>>), HostError> {
+) -> Result<(PersistentWorld, PackPerception), HostError> {
     if SqliteBackend::exists(save) {
         let backend = SqliteBackend::open(save, Durability::PowerLoss).map_err(HostError::build)?;
         // The configuration-drift check before resume (IL-a, `ARC-61` item 7), carried here when
@@ -588,7 +587,10 @@ fn persisted(
             how.replayed,
             how.facts,
         );
-        return Ok((world, composed.providers));
+        return Ok((
+            world,
+            PackPerception::new(composed.providers, composed.wordings),
+        ));
     }
     // The save is made only once the world has assembled and begun in memory (`ARC-370`): a pack
     // whose genesis is refused leaves no save behind to be resumed by the next launch.
@@ -613,5 +615,8 @@ fn persisted(
         began.len(),
         world.revision().raw(),
     );
-    Ok((world, assembled.providers))
+    Ok((
+        world,
+        PackPerception::new(assembled.providers, assembled.wordings),
+    ))
 }

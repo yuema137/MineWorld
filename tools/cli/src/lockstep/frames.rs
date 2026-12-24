@@ -117,6 +117,9 @@ pub enum Answered {
     Result {
         action_id: ActionId,
         result: ActionResult,
+        /// The resolving pack's wording of a refusal, for the actor (`ARC-396`); absent otherwise.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wording: Option<mineworld_contracts::Wording>,
     },
     /// Not a request the world could take, as the server would refuse it: nothing was dispatched.
     Refused {

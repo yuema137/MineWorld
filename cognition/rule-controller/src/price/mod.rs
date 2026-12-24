@@ -80,6 +80,10 @@ pub fn suggestion(observation: &Observation<Value>, item: ItemId) -> Option<Sugg
         let NoticeBody::Prices(lines) = notice.body() else {
             continue;
         };
+        // A price notice is a person's; an employer's requested notice (FR-1) carries no prices.
+        let mineworld_notices::Publisher::Person(publisher) = notice.publisher() else {
+            continue;
+        };
         let Some(line) = lines.iter().find(|line| line.item() == item.entity_id()) else {
             continue;
         };
@@ -87,7 +91,7 @@ pub fn suggestion(observation: &Observation<Value>, item: ItemId) -> Option<Sugg
             price: line.price(),
             basis: line.basis(),
             issued_at: notice.issued_at(),
-            publisher: notice.publisher(),
+            publisher,
             topic: notice.topic().clone(),
         };
         let better = best.as_ref().is_none_or(|current| {

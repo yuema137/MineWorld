@@ -1,4 +1,4 @@
-[mineworld] run Market Town (market-town): seats alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer; seed 201; to day 30; pace 900s; created /Users/yuema137/mineworld-worktrees/_evidence/rp-a/before-s201/save/world.sqlite; decisions a2a0e779a366a6e1 (11 rule)
+[mineworld] run Market Town (market-town): seats alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer; seed 201; to day 30; pace 900s; created before-s201/save/world.sqlite; decisions a2a0e779a366a6e1 (11 rule)
 day 1  revision 2647  facts 3768
 day 2  revision 5359  facts 7372
 day 3  revision 7970  facts 10920

@@ -114,7 +114,7 @@ impl System for BodiesSystem {
             .subscribing_to::<ObjectPlaced>()
             .subscribing_to::<ObjectMoved>()
             .subscribing_to::<Arrived>()
-            .emitting::<OccupancyChecked>()
+            .emitting_internal::<OccupancyChecked>()
             .subscribing_to::<OccupancyChecked>()
     }
 

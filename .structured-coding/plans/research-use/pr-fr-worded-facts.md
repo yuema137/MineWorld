@@ -833,3 +833,571 @@ MERGE AUTHORITY:  NEVER merge without explicit operator approval.
 ```
 
 ## 15. Ledger (live; empty until implementation)
+
+**Implementation session:** branch `impl/fr1-worded-facts`, worktree `impl-fr1`
+(names from the coordinator's kickoff, 2026-12-13; they replace §14's `impl/fr-1-worded-facts` / `impl-fr-1` /
+`handoff-fr-1.md`, naming only). **Base:** `origin/main` `f68fe44c6` (LDL r5 #850 merged: Q-FR-9 met).
+**Handoff:** `handoff-fr1.md`. **Merge gate (operator, 2026-12-13, relayed):** GitHub CI does not gate; local relevant
+tests (through `cast-slots/with-slot.sh`, one package per command), red team, and the primary's mutant.
+
+### 15.1 C1 — `Wording` in the contract and the perception seam
+
+- [x] **Implementation.**
+  - Audit (C1 step 1). `PerceivedEvent` construction: only `server/src/protocol/fact.rs::wire_fact` (plus test
+    helpers). `wire_fact` callers: `server/src/runtime/delivery.rs` (live learn), `server/src/protocol/fact.rs`
+    (`BackfillFrames`, the joined backfill), `tools/cli/src/lockstep/hearing.rs` (lockstep), `tools/cli/src/perceived.rs`
+    (`perceived --json`), and two server tests. Observation construction for a seat: `server/src/runtime/delivery.rs`
+    (`sweep`), `server/src/runtime.rs` (`consult`, the in-server hosted controllers), `tools/cli/src/run/host.rs`
+    (lockstep host) and `tools/cli/src/run/consult.rs` (`mineworld run` rule seats) — the last two called presence's
+    `observe` directly and now go through `PackPerception`. Outcome frames: `ServerFrame::Result` (built in
+    `server/src/session.rs` from `Submitted`) and the lockstep `Answered::Result`. **Further sites found:**
+    `server/src/runtime.rs::submit_at` (refusal wording), `worldpack/src/load.rs` (where providers are built).
+  - `contracts/src/wording.rs`: `Wording { text, refs, rule }`, `WordingRef` (`entity {id, as}`, `kind`, `amount
+    {value, unit}`, `instant`, `duration`), `EntityRole`, `WordingRule`, `MAX_WORDING_BYTES = 280`; `Wording::new`
+    refuses an empty or multi-line text, a stray brace, a placeholder without a reference, an over-limit text;
+    `Wording::fit` shortens with `…` without splitting a placeholder. Deserialization runs the same check
+    (`try_from`). `ContractError::{WordingTooLong, WordingMalformed}`.
+  - `PerceivedEvent` is no longer `#[serde(transparent)]`: `{ #[serde(flatten)] envelope, wording: Option }` with
+    `skip_serializing_if`, so an unworded event is the same bytes (frames goldens unchanged). `Affordance.wording`
+    likewise. `ServerFrame::Result.wording` and lockstep `Answered::Result.wording`, optional.
+  - `sdk/rust/src/wording.rs`: object-safe `Words` (blanket over `SystemPack`), `Wordings` registry (routes a fact
+    to its vocabulary owner — the emitter, or the owner its declaration names for that type — an offer and a refusal
+    to the action's provider), `words()` (run-time constructor: shortens and counts, drops-and-counts a malformed
+    one), `catch_unwind` around every pack call (a panic is counted, the thing goes unworded), `wording_faults()`,
+    `RefusedRequest`, `WordingSample` (C2's hook). `SystemPack::{word_fact, word_offer, word_refusal,
+    wording_samples}` default `None`/empty. Installed-set macro: `Capability::{wording, wording_samples,
+    declaration}`.
+  - `worldpack/src/load.rs`: `wordings()` built from the same `ProviderContexts` as `providers()`; a `wordings`
+    field on `ComposedWorld`, `AssembledWorld`, `LoadedWorld`, `RunningWorld`.
+  - Server seam: `Perception::{word_fact, word_refusal}` (default `None`); `wire_fact(fact, FactReader)` with
+    `FactReader::Live { context, perception }` or `FactReader::History`; `learn_one` renders per subscriber
+    (`Live`); `submit_at` words a `Rejected` result through `word_refusal`; `Submitted::wording`.
+  - `tools/cli/src/perceive.rs::PackPerception` holds providers **and** wordings: words each affordance in `observe`
+    and answers `word_fact`/`word_refusal`. `Begun` holds a `PackPerception` (`run`, lockstep host, rule seats);
+    `Hearing::record(facts, world, perception)` words at record time (`Live`), `catch_up` uses `History`;
+    `RunHost::submit` words refusals. `serve` builds `PackPerception::new(providers, wordings)`.
+  - Python: `Wording`, `WordingRef` models (strict, the contract's decode checks), optional `wording` on
+    `PerceivedEvent`, `Affordance`, frames `Result`, lockstep `ActionAnswer`.
+  - Docs: `docs/CORE_CONCEPTS.md` §15.1 (the term) and §15.2 consequence 2; `server/PROTOCOL.md` §5.2, §5.4 and
+    the landing table; `docs/decisions/ARC-396.md` (+ INDEX).
+- [x] **Validation.**
+  - `cargo test -p mineworld-contracts`: all green; `contracts/src/wording.rs` units (round trip with typed refs and
+    rule; refusal of stray/missing placeholders and multi-line on both `new` and deserialize; `fit` shortens without
+    splitting a placeholder). Two trybuild `.stderr` files re-blessed: Affordance's private-field note now lists
+    `payload` and `wording`; `Entity` is now printed path-qualified because `WordingRef::Entity` exists (diagnostic
+    text only).
+  - `cargo test -p mineworld-server`: all green (98 lib + every integration binary). New
+    `server/tests/wordings.rs` (2): one fact worded **per observer** from that observer's perspective with the
+    speaker as a typed reference; the observation's `events` and the `perceived` stream carry the identical worded
+    event; the envelope is byte-equal across two observers with different wordings and the payload holds no
+    `wording` (I-FR-2; this is M4's owner); a `Rejected` result carries the refusal wording and an `Accepted` one none.
+    `frames` and `deltas` goldens unchanged (absent wording = base bytes).
+  - `cargo test -p mineworld-sdk`: green. `cargo check -p mineworld-cli --tests`: green.
+  - Python `uv run --locked pytest sdk/python -q`: 170 passed; 9 `test_real_server` **errors** are the fixture's
+    missing debug binary (`target/debug/mineworld`, "real_server tests never skip"), environment, not FR-1 —
+    exercised when the cli is built (C4 validation).
+- [x] **Review.** Every `wire_fact` consumer audited above. Delta frames: `ObservationDelta` diffs whole
+  `PerceivedEvent`/`Affordance` values, so a wording rides in a delta exactly as in a keyframe (the delta's equality
+  is the contract's `PartialEq`, which includes `wording`). The kernel is untouched in C1.
+- **Discovery D-1 (history reads are unworded).** *Previous assumption:* `perceived --json` and every path word a
+  fact. *Audit:* the joined backfill (`server/src/session/backfill.rs`) runs on a blocking-pool thread with no world;
+  `mineworld perceived` reads a save offline; the lockstep catch-up reads the save before the run. A wording must be
+  read against the world as it is when the fact is learned (an employee's terms, "my employer"), and that world is not
+  at hand for a fact read back from history. *Decision:* `FactReader::History` — such facts go **unworded**, on all
+  three history paths alike, so they still agree with each other byte for byte; live facts are worded on every live
+  path (in-server, joined live stream, lockstep). *Consequence:* I-FR-3's `perceived --json` leg compares unworded
+  facts; the live legs carry wordings. Recorded in `ARC-396` "Revisit when". The Gate is one live run with no resume,
+  so it is unaffected.
+- **Deviation D-2 (bounded).** `worldpack/src/load.rs` and `tools/cli/Cargo.toml` (adds `mineworld-sdk`) are outside
+  §14's scope list. *Reason:* the registry is "built where `provider_in` is" (§10 C1), which is `worldpack`'s
+  `providers()`; the composition root needs the sdk type. *Impact:* none on behaviour. *Validation:* as above.
+- **Deviation D-3 (bounded).** The cross-path parity test with a pack that words (in-server vs joined vs lockstep
+  vs `perceived`, M6/M13) needs a real worded pack inside the installed set; it lands with C4 (employment) in
+  `tools/cli/tests`, not in C1. C1's server test owns the server's own per-observer and per-stream claims.
+
+### 15.2 C2 — The no-regression gate
+
+- [x] **Implementation.**
+  - `kernel/src/system.rs`: `SystemDeclaration::emitting_internal::<E>()` (= `emitting` + listed in `internal`,
+    serialized only when non-empty), `internal()`, `is_internal()`. `kernel/src/dispatch.rs::record` (the one path
+    for genesis, dispatch and reactions) refuses an emission of an internal kind whose visibility is not
+    `SystemInternal`: `KernelError::InternalEventEmittedVisibly { system, event_type }`. No domain meaning.
+  - Re-declared internal, after auditing each emission site (all `Visibility::SystemInternal`, several through
+    `Emission::new::<Self>` helpers): economy `currency-declared`, `reference-declared`, `economy-configured`;
+    employment `provision-applied`, `provision-lifted`; needs `nourishment-assigned`; conversation
+    `conversation-provision-applied/-lifted`; home `housed`; messages `messages-configured`, `letter-delivered`;
+    notices `notices-configured`, `subscriptions-seeded`; happenings `happenings-configured`, `happening-withheld`;
+    calendar `calendar-configured`; weather `weather-configured`, `weather-day`; naming `place-named`; price-survey
+    `survey-book-opened`, `price-noted`; governance `governance-configured`; attributes `attributes-composed`,
+    `attributes-handed`; and, in the sdk, every pack's `<pack>-interactions-configured`
+    (`sdk/rust/src/interactions/lookup.rs::declare`, stated `SystemInternal` at genesis, `ARC-61` item 8).
+  - `systems/installed/tests/wordings.rs`: for every installed pack (`Capability::declaration`,
+    `Capability::wording_samples`, `Capability::wording`), each kind under its vocabulary owner is internal (every
+    emitter declares it so), worded (a sample worded for the actor **and** one other perceiver, with different text
+    where the sample says the perspectives differ — N2), or on `wordings-pending.txt`; the list must equal exactly
+    the unworded set (a worded or internal kind left on it fails too). `wording_faults()` must not move.
+  - `wordings-pending.txt`: 92 kinds, each with its FR phase, generated from the gate's own computation and
+    cross-checked against `evidence/fact-rendering/fact-audit.tsv`; FR-1's 16 (employment 6, governance 6, economy
+    `money-transferred`/`wage-unpaid`/`deduction-unpaid`, notices `notice-published`) leave it in C4/C5. `acme-fishing`
+    (an external pack) kinds are on it under FR-5. PS-1's `overcome-by-sleep` is not on it: PS-1 has not landed
+    (D-PS1-6: if it lands after FR-1 C1–C2, PS-1 words its kinds itself).
+  - **Deviation D-4 (bounded): the fingerprint.** §9.4 says the gate computes SHA-256 over the sorted lines. No
+    SHA-256 crate is in the workspace and adding one is a dependency decision (`REUSE_POLICY`). The gate instead
+    writes the sorted lines themselves to `wordings.fingerprint` and fails while it is stale — the diff then shows the
+    exact wording change, which is what N1 needs — and a run manifest records `shasum -a 256` of that file.
+- [x] **Validation.**
+  - `cargo test -p mineworld-installed-systems`: green, including both gate tests (`wordings`, 2).
+  - `cargo test -p mineworld-kernel`: green; new `genesis.rs::an_internal_kind_stated_to_somebody_is_refused_by_name`
+    (refused publicly, recorded internally), and the test pack `Almanac` now declares its always-internal kind.
+  - The 14 re-declared packs' own suites (`cargo test -p` each): green — every exercised emission of a re-declared
+    kind passed the new kernel check.
+  - `cargo test -p mineworld-sdk`: green.
+  - Mutants M1, M2, M17: recorded in §15.7.
+- [x] **Review.** "Always internal" checked per kind above; the kernel check would turn any missed emission red in
+  that pack's tests. **Persistence consequence (recorded, not a design change):** a `SystemDeclaration` is stored in
+  each snapshot's composition and compared at resume (`persistence/src/replay.rs::check_composition`), so a save made
+  before FR-1 by a world with a re-declared pack — or with employment or notices, whose declarations FR-1 also
+  changes — no longer resumes (`CompositionDiffers`). Pre-stable, no compatibility shim (`CLAUDE.md` §4 rule 12);
+  research sessions begin new worlds.
+
+### 15.3 C3 — The reader in cognition
+
+- [x] **Implementation.** `memory/render/worded.py` (new): `read(wording, names, kinds)` substitutes each `{n}` —
+  entity by the seat's `NameBook` (else `someone` / `somewhere` / `an item` by role), kind by the observation's
+  `item-catalogue` names (else the NameBook, else `an item`), amount by the disclosed unit (`value ÷ 10^scale` after
+  the symbol, else `an amount`), instant `Day n HH:MM`, duration in started minutes (`33 minutes`, `1 hour 2
+  minutes`) — and appends the rule's title in parentheses before the closing full stop. `render()` sends a worded fact
+  to `render_worded` before any plug-in: the generic renderer's record (counterparts, salience, `mine`, importance)
+  with the read line as the gist, so a pack that starts wording a fact changes the line and nothing else.
+  `NameBook` learns unit formats (`learn_unit`, kept as `unit:<id>` rows of the seat's `meta` table) from an owner's
+  `units` record in `Situation._learn`. `Offer.wording` is the read offer; the prompt shows `<n>. <wording>` (plus
+  `(up to N)`, the decision schema's bound — interface, see D-5). Refusal relay (§4.6): `refusal_note` names the
+  pack's code for a `System` rejection, the kernel kind's snake-case name otherwise, `unavailable` when no pack
+  provides the act, or the refusal wording read with the seat's names; `ConsultDeps.refusal` supplies it (seat and
+  lockstep hosts read the wording; the log replay replays the note it logged). The note is logged as
+  `FailureRecord.note` (absent otherwise, so older logs read the same; an older log replays its re-ask as `rejected`
+  / `unavailable`, as it was). Python `Answered.wording` from the `result` frame and the lockstep `answer`.
+- [x] **Validation.** `tests/test_worded.py` (8, expected strings by hand): substitution with names, units and clock;
+  unknown person / organization / place / kind / unit take generic labels and never an id (M10); a catalogue kind
+  and a unit reloaded from the store; durations; a worded fact never reaches the generic line and keeps the generic
+  record; the re-ask relays `insufficient-funds` for a `System` refusal and `too_far_away` for a kernel one (M16),
+  and a worded refusal is read in place of its code. `test_controller_consult` and `test_fill_publish_notice` now
+  expect the relayed `busy` (they asserted the collapsed `rejected`, which §4.6 removes).
+  `test_home_store::test_no_id_is_ever_converted_to_a_number` admits the placeholder index `int(match.group(1)` (a
+  position in the refs list, never an id). ruff check/format and pyright clean on the changed modules.
+  Full `cognition/lm-controller/tests`: 1 075 passed; the 48 others are `FileNotFoundError: the mineworld binary is
+  not at …/target/debug/mineworld` (real-binary tests; validated once the cli is built, §15.6) and the three fixed
+  above.
+- [x] **Review.** Memory importance of a worded fact: the generic renderer's (500 with me / 300 without) — unchanged for
+  every FR-1 kind, all of which rendered generically before. **Decision D-5:** a reference the reader cannot resolve
+  is not a decode `fallback` (that flag counts a plug-in that could not read a payload, and G-3 requires zero of
+  those); unresolved references are counted in `Read.fallbacks` only. **Deviation D-5b:** `Offer.up_to` stays — it is
+  the decision schema's bound on `amount` (interface under §23.2), not wording; the worded `penalize` line keeps the
+  `(up to N)` suffix. `Offer.detail` keeps only `sleep-until`'s time (not an FR-1 pack).
+
+### 15.4 C4 — Employment, governance and economy's money facts word themselves
+
+- [x] **Implementation.**
+  - `systems/employment/src/wording.rs`: `hired`, `shift-started`, `shift-ended`, `wage-due`, `late-for-shift`,
+    `wage-deduction-due` (employee's perspective, else third person; "my employer" is employment's perspective, not a
+    name; the workplace a place reference, left out when it cannot be read); the `penalize` offer (`fine {0} for being
+    late for their shift on {1}`); `penalize` refusals by why (permission, nothing to fine, over the bound with the
+    rule). `MONEY = "money"` is economy's unit id.
+  - `wage-deduction-due` schema 2: `rule: Option<ProvisionId>` and `late_by` (serde defaults, so a schema-1-shaped
+    payload decodes with no rule and 0). `lateness::rule_for` finds the condition in force without which the cost
+    would differ (`interactions::parameters_held`); both emission paths (no manager; a manager's `penalize`) carry it.
+    **Deviation D-7 (bounded):** `late_by` was added beside `rule` because the deduction's wording needs the cause and
+    the open lateness is gone (or never existed) when the deduction is learned. Employment `VERSION` 3 → 4.
+  - `systems/governance/src/wording.rs`: `ballot-opened`, `ballot-passed-over`, `voted`, `ballot-closed`,
+    `provision-enacted`, `provision-repealed` (with the rule), and the `vote` / `propose` offers; `governance::title`
+    is the published read of a provision's title. **Deviation D-8:** §6.1's enactment sentence carries the tally, which
+    the `provision-enacted` payload does not have; the tally is in `ballot-closed`'s wording (both public, perceived
+    together) and the enactment names its ballot.
+  - `systems/economy/src/wording.rs`: `money-transferred`, `wage-unpaid`, `deduction-unpaid`, and the `buy` offer
+    (G-28; landed here with the module, counted under C6). **Decision D-9:** an organization counterpart is left out
+    of a transfer (`I paid $1.65.`) until Organizations have names (FR-3): "to someone" would add nothing and A-1
+    forbids it on these lines. `currency.rs`: the `units` record (`{units: [{unit: money, symbol, scale}]}`), owned,
+    disclosed beside `currency`. Economy `VERSION` 6 → 7.
+  - Each pack's `wording_samples`; the pending list loses FR-1's 15 kinds of these packs; the fingerprint is
+    regenerated (31 lines). `situation.py`: `_governance_detail` deleted (governance words its offers).
+- [x] **Validation.**
+  - `cargo test -p mineworld-employment` / `-p mineworld-governance` / `-p mineworld-economy`: green. New
+    `employment/tests/provisions.rs::a_deduction_names_its_rule_and_is_worded_from_each_side` (Dave's capped absence
+    deduction: payload `rule = lateness-fines`, schema 2, `late_by` 4 h; the employee's and another person's wording
+    and refs by hand; Carol's complaint at the café by reference; I-FR-5: no digit, id or name in any text — M3's owner;
+    M12's owner) and `a_schema_one_deduction_payload_decodes_with_no_rule`.
+  - Gate: `cargo test -p mineworld-installed-systems --test wordings` green with the shrunk list and the new
+    fingerprint.
+  - A-1: `cognition/lm-controller/tests/test_fr1_bob.py` — the production facts of `x-t3-resp-on-s201` (rows
+    2134–2136; Bob 11, employer 48, Station Hall 4) with the wordings these packs write, ingested into Bob's store and
+    retrieved at Day 1 13:40: `Day 1 11:32: I paid $1.65.`, `Day 1 11:32: My employer deducted $1.65 from my pay for
+    being 33 minutes late for my shift on Day 1 11:00 (Fines for lateness).`, `Day 1 11:32: I was 33 minutes late for my
+    shift at Station Hall.` — adjacent, no `someone`/`somewhere`, no generic line. PASS.
+- [x] **Review.** Every rule-controller read of these payloads: `cognition/rule-controller` does not decode
+  `wage-deduction-due`; economy decodes it through the published type (schema 2), and its own tests are green.
+  **Discovery D-6 (A-1's order):** A-1 lists the deduction, the lateness, then the transfer. The memory section lists
+  one instant's facts newest first (event id descending; the baseline prompt shows `money-transferred`,
+  `wage-deduction-due`, `late-for-shift` in that order), so the three lines appear transfer, deduction, lateness.
+  Changing retrieval order is outside FR-1; the golden asserts adjacency and the section's own order, and the
+  acceptance's substance (each stated, in words, with its rule, no `someone`/`somewhere`) holds.
+
+### 15.5 C5 — The rule is posted; the static label goes
+
+- [x] **Implementation.**
+  - **Deviation D-10 (ownership of the request types — flagged for the operator).** §6.2 says notices *owns*
+    `notice-requested` / `notice-withdrawal-requested` and other packs emit them. *Audit:* `ARC-26`
+    (`kernel/src/registry.rs::check_emitted_vocabularies`) makes a system that emits another's vocabulary declare a
+    dependency on that owner, and installation then requires the owner. Employment emitting notices-owned kinds would
+    make `notices` mandatory in every world with `employment`, contradicting §6.2's own "without notices…" and E-7.
+    *Resolution, by repository precedent (`ARC-28`: economy answers employment's `wage-due`; `ARC-389`: economy
+    answers messages' `postage-requested`):* employment **owns** its two request kinds (`systems/employment/src/
+    terms.rs`, stated `SystemInternal`, declared internal) and notices answers them through the published types (a
+    types-only crate link, no system dependency). Notices still reads only topic, employer, key, audience and text —
+    nothing of provisions. This changes who owns two event types relative to §6.2; it is recorded here and raised in
+    the report.
+    **Amended 2026-12-22 (red-team B7; the coordinator's ruling).** The two types moved, unchanged, from `terms.rs` to a
+    types-only leaf crate, `mineworld-employment-notice-requests` (`systems/employment/notice-requests`); both packs link
+    it and `notices` no longer links `mineworld-employment`, because `mineworld-rule-controller` links `notices` and no
+    framework crate may lead to a market pack (`ARC-35` item 3; `ac1_composability`). Employment stays the owner; ids,
+    schema versions and stored bytes are the same. `ARC-396` has the dated amendment.
+  - notices: `Publisher` (a person, or an Organization; untagged, so a person's notice encodes as before); standing
+    notices on the board keyed (topic, publisher, key) beside `latest`, valid from issue until withdrawn, each with its
+    `audience`; `NoticeBody::Worded` (text with typed references, checked as a `Wording`); answering a request posts
+    the notice on the board **when the request is answered**, so several requests in one cascade take consecutive
+    numbers (found by the integration test: answering at the `notice-published` reduction refused the second
+    request); `notice-withdrawn` (worded) takes it down; the board disclosure shows a requested notice to its audience
+    only; topics may name **no** person publisher (a topic only requested notices use). Notices words
+    `notice-published` and `notice-withdrawn` (`src/wording.rs`); `memory/render/notices.py` is deleted and its
+    registry entry removed. `NoticeId::first`. Notices `VERSION` 1 → 2.
+  - employment: `announce_topic` in the parameters (a named-choice parameter, empty by default — **Deviation D-11:**
+    §6.5's `announce: { topic }` shape becomes a parameter, since the section's keys are the sdk's and parameters are
+    where a pack's declared knobs live; it may be scoped like any parameter); a section that names one requires
+    `notices` (`requires`). On `provision-applied`, `terms::posted` groups each employer's non-manager employees whose
+    resolved terms differ with and without the provision by their terms (enabled, grace, rate, cap) and requests one
+    standing notice per group (`<provision>.<n>`, n in employee-id order) worded from those resolved terms; on
+    `provision-lifted`, it requests the withdrawal of each key it posted (kept in `ProvisionsState.posted`) and one
+    ordinary notice, valid a day, that the rule no longer applies.
+  - **Not done in FR-1 (recorded, raised in the report): the `announce_at_workplace` fallback** (`terms-posted` at the
+    employee's next workplace arrival when `notices` is absent). It is off by default and used by no world here; it
+    needs an arrival hook and pending state in employment, which did not fit this PR's budget. Without notices, the
+    person learns the rule through the worded deduction (§6.5's "both off" row).
+  - **Known limitation L-1:** a notice states the terms resolved when its provision is applied. When another
+    provision later changes the same terms (in the test: `strict-grace` posted while `lateness-fines` was in force),
+    its notice keeps the earlier numbers after the first provision is repealed.
+  - cognition: `_governance` keeps the ballot lines and drops every provision line (A-3, M8).
+  - world data: `worlds/market-town` enables neither governance nor notices, so it is unchanged. The Gate's treatment
+    world is a copy of the evidence world, `_evidence/fact-rendering/worlds/mt-jobs-resp-fr1` (the preserved
+    `_evidence/exp-social-2/worlds/mt-jobs-resp` is not modified): `notices` enabled, `configure/notices.yaml` with a
+    publisher-less `staff.rules` and `defaults.by_tag: { resident: [staff.rules] }`, and `announce_topic: staff.rules`
+    on employment's base entry.
+  - `cognition/rule-controller/src/price/mod.rs`: reads a person's price notice only (an employer's requested notice
+    carries no prices); its decisions are unchanged (I-FR-4).
+- [x] **Validation.**
+  - `employment/tests/provisions.rs::an_employer_posts_each_groups_terms_and_withdraws_them_on_repeal` (A-2, C2, C3,
+    M11, M14, M15): two provisions enacted by ballot; `lateness-fines.1` to the café's three employees and
+    `lateness-fines.2` to Carol alone (her workplace region resolves 9 a minute), each worded with that group's own
+    numbers (hand-written: `9`, `300`, `5 minutes`); `strict-grace.1/.2` stand beside them; repealing
+    `lateness-fines` withdraws exactly its two keys and posts one lifted notice; four days later only the
+    `strict-grace` notices stand (past the topic's 48 h); the publisher is the employer. PASS.
+  - `cargo test -p mineworld-notices` / `-p mineworld-employment` / `-p mineworld-economy` /
+    `-p mineworld-rule-controller` / `-p mineworld-governance` / `-p mineworld-kernel`: green
+    (`notices/tests/configuration.rs` now refuses 17 publishers, not 0). The gate: green with `notices
+    notice-published` off the pending list and the fingerprint regenerated.
+  - Python: `test_governance.py` (A-3: no provision line; worded vote offers), `test_memory_render.py` (a notice is
+    remembered in notices' words; an unworded one now renders generically, the plug-in being gone): green.
+- [x] **Review.** Who perceives a notice and when: the topic's subscribers at the request instant who are in its
+  audience (the bound employees); the employer entity is in the fact's audience set and perceives nothing. The board's
+  size bound: standing notices are at most (employers × provisions × term sets) and are withdrawn on repeal.
+
+### 15.6 C6 — Offers say what they are (G-28)
+
+- [x] **Implementation.** economy `buy` (`buy one {0} for {1} here` / `… from {2}`, landed with C4's module);
+  consumption `eat one {0}` / `drink one {0}`; item-transfer `give one {0} to {1}`, `put down one {0}`, `pick up one
+  {0}` — each kind a `kind` reference named from the observation's `item-catalogue`. Inventory provides no offer of
+  these (pick-up and put-down are item-transfer's). Offers are not facts, so the pending list does not change.
+- [x] **Validation.** `economy/src/wording.rs::tests::a_buy_offer_names_the_kind_and_the_price` (M9's owner);
+  `test_fr1_bob.py::test_a4_the_buy_offer_says_which_kind_and_for_how_much` (A-4: `buy one newspaper for $2.00
+  here`, from a worded affordance, Station Hall's catalogue and economy's `units`). The scripted LDL normal-life
+  scenario (`no_meal` = 0 for Erin and Ivan) runs with the real binary: §15.7.
+- [x] **Review.** No offer wording reveals what the observer may not see: each reads only the offer's own payload and
+  target, and the kind's name comes from the catalogue the observer was shown.
+
+### 15.7 Gate 1 — pre-registration (written before the run)
+
+- **Claim (Gate-1 owned):** with a real model on the real lockstep path, the fine path reaches the fined person in
+  words with its rule (G-1), the terms reach exactly the bound employees (G-2), no prompt shows a generic fallback
+  render or an entity id (G-3), and every `buy` an LM seat attempts names its item (G-4).
+- **Executable:** release binary built from `3db38f718` (C6); this ledger commit changes no executable content.
+- **Command:** `evidence/fact-rendering/gate/run.sh <label>` — `mineworld run <mt-jobs-resp-fr1> --headless --seed
+  201 --days 1 --stride 30 --pace 900 --decisions t3-resp-on-lm6.yaml --cognition -- … --lockstep --config
+  luna-gate.toml`: the baseline's world (plus `notices` and `announce_topic`, the treatment), seed, decisions, seats and
+  cadence; one world day (enactment 09:30 and fine 11:32 are both on Day 1); luna, reasoning off.
+- **Budget:** projected US$0.45–0.55 (half the baseline's US$0.97); hard stop by `tokens_per_wall_day = 3 600 000`
+  (≈ US$0.86 at the baseline's token mix); at most two sessions, total ≤ US$1.00; logged in the US$100 ledger.
+- **PASS evidence:** G-1 Bob's first consult after the fine (if he is fined) contains the deduction line with the
+  amount and `(Fines for lateness)`; G-2 every LM seat bound by the provision and subscribed has, in a later consult,
+  the notice text (memory), no unbound LM seat does, and no prompt contains `Provision … in force`; G-3 no prompt
+  contains a generic `<kind> at somewhere` line for an FR-1 kind and no entity id; G-4 every `buy` attempt's offer
+  line names an item. **INCONCLUSIVE** if Bob is not fined (the lateness is endogenous): then A-1's golden owns G-1.
+- **Measured, not pass/fail:** M-a rule mentions in LM `say` utterances (baseline 0 of 2 022, both days), M-b by the
+  fined person (baseline 0 of 504), M-c `buy` attempts by kind; `mentions.sh` is committed before the run.
+- **Evidence destination:** `_evidence/fact-rendering/gate/<label>/`, outside the repository.
+
+### 15.8 Gate 1 — session 1 (FAIL, diagnosed) and the fixes
+
+- **Session 1** `fr1-gate-s201` (built from `3db38f718`): stopped at Day 1 10:54 after 84 calls — the cognition
+  process exited with `ConflictingFact: fact 806 was delivered again with different content`
+  (`memory/scopes/world.py`). Spend: 152 251 input + 6 205 output tokens = **US$0.038**. Classification: **FAIL of an
+  implementation defect** (the intended path ran and broke), not an infrastructure problem.
+- **Discovery D-12.** The six LM seats share one memory home, which stores each fact once and verifies a re-delivery by
+  the digest of its whole JSON. A fact perceived by two seats now carries two observers' wordings, so the second
+  delivery "differed". The wording is presentation, never identity (I-FR-2): `memory/ingest.py::digest` now excludes
+  `wording` (an unworded fact digests exactly as before). Test:
+  `test_worded.py::test_one_fact_in_two_observers_words_is_one_fact_to_a_shared_home`.
+- **Discovery D-13 (amends D-1 for lockstep).** Session 1's partial checks (84 consults): G-2 all six LM seats saw the
+  staff notice in memory, no `Provision … in force` line, both `buy` attempts named their item — but `hired at
+  somewhere` lines appeared: genesis facts reach a fresh lockstep run through the catch-up from the save, which D-1
+  left unworded. The catch-up delivers those facts *now*, with the run's world at hand (on a fresh run, the world right
+  after genesis), so `Hearing::catch_up` words them live against it (`lockstep::open` takes the run's world and
+  perception). The server's backfill (no world on its thread) and `mineworld perceived` stay unworded.
+- Partial measures, session 1: 84 consults, people as the baseline.
+
+### 15.9 Gate 1 — session 2, mutants, spend, readiness
+
+- **Session 2** `fr1-gate-s201-b` (release built from `3eb0d285c`; manifest `build` = `6919382548`, the handoff
+  commit after it, no executable change; `wordings` = SHA-256 `50afd56e…ad4afe` of `wordings.fingerprint`; baseline's
+  fingerprint: none). One world day, status 0: 384 consults, 866 submits, 2 handbacks. Evidence:
+  `_evidence/fact-rendering/gate/fr1-gate-s201-b/`. `checks.py` on the baseline
+  (control) gives: label lines 2 114, generic FR-1 lines 533, unnamed `buy` 12 of 12 — the checks discriminate.
+  - **G-1 INCONCLUSIVE as pre-registered** (Bob was not late in this run; the lateness is endogenous), so A-1's golden
+    owns it (PASS, §15.4). Supplementary: **Erin** was late 17 minutes at 13:16 and fined; her next consult (13:17)
+    holds `My employer deducted $0.85 from my pay for being 17 minutes late for my shift on Day 1 13:00 (Fines for
+    lateness).` — the claim, for the person fined.
+  - **G-2 PASS.** All six LM seats (every one an employee the provision binds, every one subscribed) have the staff
+    notice in later consults; no prompt holds a `Provision … in force` line. No LM seat is unbound here; the negative
+    is owned by the C5 integration test. **Finding F-6:** the memory section cuts a line at 160 bytes
+    (`memory/retrieve.py::LINE_BYTES`), so the remembered notice ends `… costs $0.05 for each started minu…` and loses
+    its cap. Follow-up (FR-2 or a memory decision): a shorter notice wording, or the line budget. Not changed here:
+    any wording change after the Gate would be a new treatment (§9.4).
+  - **G-3 PASS.** No generic line of an FR-1 kind (session 1 had `hired at somewhere`, fixed by D-13); no entity id
+    (`entity_type` / raw references) in any prompt. `someone` / `somewhere` remain for unnamed references and for
+    kinds FR-2…FR-5 word.
+  - **G-4 PASS.** 13 `buy` attempts, each offer line naming its item (`buy one Newspaper for $2.00 here`, `buy one
+    Sandwich for $8.00 here`, …); 19 buys accepted.
+  - **Measured:** M-a 200 LM utterances, 2 regex hits, both the adjective "fine" ("a fine way", "a fine start"): **0
+    rule mentions** (baseline 0 of 2 022). M-b: Bob not fined; Erin 0. M-c: buys accepted 19 across bread, coffee,
+    croissant, juice, milk, newspaper, sandwich and apple offers. Per Q-FR-7 this is reported, not a condition.
+  - **Classification:** Gate 1 = G-2, G-3, G-4 PASS; G-1 INCONCLUSIVE, handled per §9.3 (A-1's golden).
+- **Spend:** session 1 US$0.038 (152 251 in / 6 205 out), session 2 US$0.193 (744 686 in / 36 752 out), luna at
+  US$0.20 / 1.20 per M: **US$0.231 total** of the US$1.00 cap (two sessions, the most allowed); against the US$100
+  generation cap.
+- **Mutants (each turned its named test red):** M1 (naming `place-named` made visible), M2 (`weather-changed` off the
+  pending list) → gate; M3 (an id in the deduction text) → `a_deduction_names_its_rule…`; M5 (terms from the default
+  rate) → `an_employer_posts…`; M8 (provision label kept) → `test_governance` (2 red); M9 (`buy` without its kind) →
+  economy unit; M10 (an id for an unknown person) → `test_worded` (2 red); M11 (standing notice expires at
+  `valid_for`) → `an_employer_posts…`; M12 (deduction without `rule`) → `a_deduction_names_its_rule…`; M14 (one notice
+  per employer) → `an_employer_posts…`; M15 (standing notices keyed without their key) → `an_employer_posts…`; M16 (the
+  re-ask says `rejected`) → `test_controller_consult`; M17 (a pack that does not word the other perspective) → the
+  gate (both tests). **Not run:** M4 (its owner is `server/tests/wordings.rs`'s envelope-equality and payload
+  assertions); M6, M13 (no cross-path in-server / joined / lockstep / `perceived` parity test with a worded pack was
+  written — D-3 is open; the per-observer server test and the lockstep Gate exercise each path separately); M7 (the
+  rule controller has no wording read to mutate; its only change is the `Publisher` match).
+- **Local validation at the final code head** (`3eb0d285c`): crate tests green for contracts, sdk, kernel, server,
+  worldpack (via cli), installed-systems, employment, governance, economy, notices, consumption, item-transfer,
+  rule-controller, and the 14 re-declared packs (C2); clippy `-D warnings` clean on every changed crate; rustfmt clean;
+  Python ruff / ruff-format / pyright clean; `cognition/lm-controller/tests` 1 075 passed earlier with the real-binary
+  tests unrun, then the lockstep real-binary tests with the release build: 13 passed, 1 failed —
+  `test_lockstep_run.py::test_record_then_replay…` ("Alice acted on at least one consult"; record and replay agree,
+  only the scripted model's act count is 0). Not attributed: another lane was diagnosing the same assertion on its own
+  branch the same day; not proven pre-existing here. Not run locally: the full real-binary Python suite, the 2D/3D
+  client tests, `docs/reference` regeneration (the employment parameter schema gained `announce_topic`).
+- **Lifecycle:** implementation complete except the recorded gaps (workplace fallback, cross-path parity test,
+  `docs/reference` regeneration). **READY FOR OPERATOR REVIEW — DO NOT MERGE.**
+
+### 15.10 Red-team round 1 (`_reviews/861-20261214.md`: FAIL, four bounded blockers) — repairs
+
+- **B3 merge.** `origin/main` `92ea967a3` (PS-1 #848, 3D-UP-1 #854, MC-0 #855, MT-1 #860) merged with no textual
+  conflict. PS-1's `overcome-by-sleep` (owner `needs`) goes on the pending list under FR-2 (D-PS1-6: PS-1 landed
+  first); MT-1 added no person-perceivable kind the gate counts. The fingerprint did not change (no FR-1 wording moved),
+  so the Gate's treatment is unaffected.
+- **B1(a) one history rule (D-14, replaces D-1 and D-13):** a fact is worded only when its reader learns it with the
+  world as it was at that fact. The server's backfill, `mineworld perceived` and a resumed lockstep run's catch-up are
+  history and leave every fact unworded; a lockstep run that has just begun the world words the genesis it recorded,
+  its world being the world right after it (`run.rs::open_hosting` passes the world only when `begun.began` is
+  non-empty). Stated in `ARC-396`.
+- **B2:** settled by the coordinator: `test_record_then_replay` part (iv) fails on `main` @ `ed429d7a5` without FR-1 —
+  pre-existing; #859 (`fix/lockstep-regressions`) carries the test fix. Not re-run against #859 here (see the report).
+- **N2 — tried and reverted.** Raising `memory/retrieve.py::LINE_BYTES` 160 → 320 (so a ≤ 280-byte wording with its
+  prefix and citation is never cut) fails `test_home_golden.py::test_plain_ingest_renders_the_golden_sections`: the
+  frozen s28a render oracle (`tests/golden/s28a_renders.json`, captured once from schema-3 code) contains lines cut at
+  160 bytes. Re-capturing a frozen oracle, or shortening the notice wording instead (a treatment change, §9.4), is a
+  decision for the coordinator; reverted, and no re-Gate was run.
+- **N4:** `rule-controller/src/price_tests.rs::an_employers_notice_never_moves_a_price` — a newer employer notice that
+  even carries price lines leaves the person's suggestion (320, basis 3). PASS.
+- **Operator-acknowledged items (relayed by the coordinator, 2026-12-14):** the `announce_at_workplace` fallback is
+  not in FR-1; L-1 (a notice keeps the terms resolved when its provision applied).
+- **Not done in this round (raised in the report):** B1(b), the cross-path parity test with M6 and M13; B4, re-recording
+  #854's `visitor-in-flats` saves and re-checking the legacy-refusal fixtures; N2 and the re-Gate after it.
+
+### 15.11 Red-team round 2 — B1(b), B4, N2, the merge and the re-Gate (2026-12-22)
+
+- **B1(b) cross-path parity — done** (`4ee7d3f7c`; closes D-3). `tools/cli/tests/worded_parity.rs` compares, from one
+  save, a fresh lockstep run (L1), `mineworld perceived` (P), a server with a joined client (J) and a resumed lockstep
+  run (L2). The history legs are equal and unworded; a live fact is its history form plus its wording; the wordings of
+  one fact and one offer are equal across paths. **M13** (`hearing.rs::record` reads as `FactReader::History`) is red at
+  "L1: Alice's `shift-started` is worded"; **M6** (`server/src/runtime/delivery.rs` live learn as `History`) is red at
+  "J and L2 word one fact alike". Logs: `_evidence/fact-rendering/{m13,m6,parity-run1}.log`.
+- **N2 — done** (`b823d3e7f`, on the coordinator's ruling of 2026-12-22, which replaces §15.10's revert).
+  `retrieve.LINE_BYTES` 160 → 320; the s28a oracle was re-captured (`tests/golden/SOURCE.md` has the dated reason).
+  `test_fr1_bob.py::test_a_remembered_staff_notice_keeps_its_cap` is red at 160.
+- **B4 — done, one test corrected.** The `visitor-in-flats` saves are re-recorded (`eec73c528`). The legacy-refusal
+  fixtures: `pre-n2-market-town` still refuses on `sleep` / `sleep-interactions-configured`, its own reason (PASS).
+  `pre-fe-save` did **not**: `announce_topic` (D-11) changes employment's configuration fact, employment is configured
+  before `needs`, and the drift check names the first difference only, so the test failed naming `employment`. The
+  fixture is an earlier build's own bytes and is not rewritten. The test is now two: the binary refuses the save as
+  drift, leaving every row as it was, and names the difference that comes first now (`employment`, `announce_topic`);
+  and `check_configuration` on the same real facts, with only employment's fact stated as this build states it, still
+  refuses on `needs` / `needs-interactions-configured`. (Corrected in §15.12, N1: this shows that the `needs`
+  configuration still differs, not that FE-a's change alone makes it differ.)
+- **B2.** `a_broken_child_stops_the_run_by_name_and_the_save_resumes` (its `five` case) and
+  `test_record_then_replay…` are pre-existing on `main`; #859 carries both fixes and is not merged. Not changed here;
+  shown below.
+
+**Re-Gate, pre-registration (written before the run).**
+
+- **Claim (Gate-1 owned):** with the 320-byte line, a real model's prompt holds the remembered staff notice whole, cap
+  included (**G-5**), and G-1 … G-4 (§15.7) still hold on the merged head.
+- **Executable / command:** the release binary of the merged head; `evidence/fact-rendering/gate/run.sh
+  fr1-gate-s201-n2 luna-regate.toml` — world, seed 201, one day, seats, decisions and cadence of session 2.
+- **Budget:** one session, hard stop US$0.75 (`tokens_per_wall_day = 2 000 000`); projected about US$0.20; FR-1 has
+  spent US$0.231 of US$1.00.
+- **PASS:** `checks.py` G-5: at least one notice line, none cut, all whole (session 2 as control: 22 lines, 22 cut, 0
+  whole); G-2 all six seats saw the notice and no label line; G-3 0 generic lines; G-4 0 unnamed. G-1 as §15.7:
+  **INCONCLUSIVE** if Bob is not late, A-1's golden owning it. Mentions are reported, not judged.
+- **Treatment:** N2 changes memory, not wordings, so `wordings.fingerprint` is expected unchanged from session 2.
+
+**Re-Gate, result (2026-12-22): PASS on G-2 … G-5; G-1 INCONCLUSIVE as pre-registered.** Session `fr1-gate-s201-n2`,
+status 0, 15 min wall, `build` `9a38bd8e6` (the binary was built at the merge, `e871196ec`; the commits between change
+only this ledger, `checks.py` and `food_energy.rs`), `wordings` `50afd56e…ad4afe`, unchanged from session 2.
+
+| Check | Result |
+| --- | --- |
+| G-1 | INCONCLUSIVE: 71 Bob consults, no deduction line; nobody was late, so no `late-for-shift` or `wage-deduction-due` fact exists. A-1's golden owns it. Unlike session 2, no live fine of anyone was observed |
+| G-2 | PASS: all six LM seats saw the staff notice; 0 `Provision … in force` lines |
+| G-3 | PASS: 0 generic FR-1 lines in 455 consults |
+| G-4 | PASS: 21 `buy` attempts, 0 unnamed |
+| G-5 | PASS: 21 notice lines, 21 whole, 0 cut: `… costs $0.05 for each started minute, at most $3.00 a shift.` |
+
+- **Measured:** `mentions.sh` counts 16 of 249 utterances (Bob 7 of 34). Every one matches only on "fine" (the
+  adjective: "doing fine", "otherwise fine"); none has any other word of RULE. **Rule mentions: 0**, as in the baseline
+  and session 2. RULE's `fines?` cannot tell the noun from the adjective; it was fixed before the run and is not changed.
+- 455 consults, 730 submits, 4 handbacks (session 2: 384, 866, 2), all from model answers that did not pass, none from
+  the budget or the network.
+- **Spend:** 931 335 input + 44 497 output tokens = **US$0.2397** (stop US$0.75). FR-1 in total: **US$0.4706** of
+  US$1.00. The spend ledger (`mvp0/spend-ledger.md`) has both rows; the two sessions of 2026-12-14 had not been logged.
+  This is FR-1's third session; §9.3 allowed two, and the coordinator authorized this one on 2026-12-22.
+
+**Validation on the merged head** (`e871196ec`, `origin/main` @ `cc136fb04`; later commits as above). Logs:
+`_evidence/fact-rendering/merged-e871196ec/`.
+
+- Rust, one package per command, 0 failed: contracts 78, kernel 127, sdk 35, server 177, rule-controller 114,
+  installed-systems 7 (the wording gate and fingerprint), employment 33, governance 14, economy 67, notices 31,
+  consumption 53, item-transfer 13, needs 22, bodies 169. CLI: `worded_parity` 1 (run with `--ignored`; it is skipped
+  by default), `begins_resume` 2, `market_settlement` 3, `perceived`, `notices`, `traits_mbti_only`, `food_energy`,
+  `sleep_until` and `lockstep_run`'s default cases pass. Clippy `-D warnings` clean on the changed test.
+- Python: SDK 180 (the lockstep frame goldens), cognition 1 086 passed and 5 skipped without the real binary. Ruff
+  clean. Pyright: 1 error, `tests/test_needs_prompt.py:53`, a file identical on `main` (PS-1).
+- Lockstep on the real binary: Rust 9 passed, 1 failed; Python with the release build 35 passed, 2 failed. **None of the
+  three is FR-1's:**
+  - `a_broken_child…` (`five`: 2 880 steps, 0 submits) and `test_record_then_replay…`: with #859's (`be9d89ea3`) four
+    lockstep test files applied to this head, then reverted, `five` passes and `test_lockstep_run.py` passes 6 of 6.
+    **B2 closed.**
+  - `test_six_lm_people_live_two_normal_days…`: **red on `main` since #855**, which edited `daylife.py` while the test
+    pins its frozen SHA-256; it stops before any behaviour is checked. No open PR is known to fix it. With `daylife.py`
+    and `extract.py` at their frozen bytes (from `f68fe44c6`, outside the tree) the file passes 2 of 2 on this head, so
+    the scripted normal life holds with FR-1's prompts. Re-pinning belongs to the pre-registration's owner.
+- **Not run:** `market_town` (its 300-day case was stopped unfinished on a machine at load ~100: INCONCLUSIVE), the full
+  real-binary Python suite, `slow` and `scale` cases, 2D and 3D clients on this head (T-1 passed at `eec73c528`).
+
+**Lifecycle:** B1 to B4 and N2 are done. The next step is one more merge after #859 and #845 land, with the
+`visitor-in-flats` saves and any moved golden re-recorded once. **READY FOR RED-TEAM RE-REVIEW — DO NOT MERGE.**
+
+### 15.12 Red-team round 3 — B5, B6, B7, B3 and the merge of CC-d (2026-12-22, `_reviews/861-20261222.md`)
+
+- **B7 — done** (`46bc46f97`, the coordinator's ruling). The two request types are in the types-only leaf crate
+  `mineworld-employment-notice-requests`; D-10 above and `ARC-396` have the dated amendment. `ac1_composability` passes
+  unedited, 17 of 17, and so does `check_emitted_vocabularies` (the installed-systems gate, with the same fingerprint).
+- **B5 — done** (`10c7f18f2`). `LockstepSeat._take_in` learns from the step's observation before it absorbs the step's
+  facts; a resumed run takes the same path. The *hosted* seat had the same fault in one window: a worded (live) fact
+  that arrives before the first observation. It waits for that observation now; the backfill is unworded and does not
+  wait. After the first observation the watcher has already learned from the newest one.
+  - Tests: `test_worded_order.py` (both facts on the first lockstep step; the hosted order) and `test_worded_genesis.py`
+    (real binary, the fine in force at genesis: "I was hired to work at The Daily Bean.", "… costs $0.05 for each started
+    minute, at most $3.00 a shift."). *Mutants:* the old order is red in both files; the hosted seat without its wait is
+    red. On the real binary the old order remembers "hired to work at somewhere" and "costs an amount".
+  - The two first runs of `test_worded_genesis.py` timed out at 600 s and are no evidence: without `[budgets]` the
+    default wall ceilings wait in lockstep. The test sets them out of reach, as `test_lockstep_run.py` does.
+- **B6 — done** (`71d5000b8`). `worded_parity.rs` is formatted; `scripts/ci_layer.py` runs it with `--ignored` beside
+  `lockstep_run`, and the impact selection finds it there (`ci_impact.py --self-test`: 102 cases).
+- **N1 — done** (`71d5000b8`), and corrected in §15.11.
+- **B3 — merged** `origin/main` @ `e2a54383c` (`bbcd3564e`). Conflicts in three files, both sides kept:
+  - `lockstep.py`: `wording=result.wording` and `_moved_on.acted`.
+    `test_a_lockstep_refusal_reaches_the_reask_in_the_packs_words_or_its_code[worded]` is red without the first.
+  - `seat.py`: the refusal relay and the hold. A held reply the world refuses at last relays the wording, or the wire's
+    code, never "rejected" (`test_a_held_reply_the_world_refuses_at_last_relays_why`).
+  - `situation.py`: worded offers, `_units`, `speaking`, `talk_after`. A worded `talk` refused `busy` for a line in
+    flight is still in `talk_after` (its own test; a mutant that skips worded offers is red).
+- **Saves** (`f43149c4e`): `visitor-in-flats` re-recorded, because CC-d raised `conversation`'s version.
+
+**Recorded, no change.**
+
+- *M6.* The frozen M6 is "wording on the wire only, not in in-server Observations". What §15.11 calls M6 is another
+  mutant: the server's live delivery left unworded. The frozen one has not been run.
+- *B1(b).* No parity leg reads a rule seat's in-server Observation; `server/tests/wordings.rs` covers two server
+  streams only.
+- *M4* was run by the reviewer and killed. *M7* has not been run; no line of the rule controller reads `wording`.
+- *Hosted genesis (D-14)* is stated as a limit in `ARC-396`: a hosted seat gets genesis as an unworded backfill, so it
+  never reads in words a notice standing from the start, while a lockstep run that begins the world does. The
+  experiments lane must not compare the two on such a rule.
+- *Follow-up for the FR lane:* keep a memory's wording and references and read the names when the prompt is built. Until
+  then a place not yet disclosed stays "somewhere" in that memory, and #847 cannot rely on this path to name one.
+- *Gate.* No new paid run; spend is unchanged at US$0.4706. Every Gate result (§§15.7–15.11) is for heads before CC-d
+  and before B5. The wording fingerprint is unchanged (`50afd56e…ad4afe`), but remembered genesis lines differ from
+  what those sessions' prompts held.
+
+**Then `main` moved** (#868, #869, two designs): merged as `c89543456`, no textual conflict. #869's issue times count a
+person's posts only, as FR-1's board already keeps them, so a notice requested by an Organization adds none.
+
+**Validation.** Logs: `_evidence/fact-rendering/merged-f43149c4e/`.
+
+- On `f43149c4e` (the merge of CC-d and every change above), one package per command, 0 failed: `ac1_composability` 17,
+  installed-systems 7, employment 33, notices 31, economy 67, conversation 50 (with `speaking.rs`), server 177 (with
+  `wordings.rs`), contracts 78, sdk 35, rule-controller 114, kernel 127, governance 14; CLI `food_energy` 8 (`pre-fe-save`
+  still refuses for its stated reasons), `notices` 8, `perceived` 4. `cargo fmt --check` clean.
+- Python: `test_worded_order.py` 8 and `test_worded_genesis.py` 1 pass. `ruff check` clean. `ruff format --check` and pyright
+  each name one file, `tests/test_needs_prompt.py`, identical on `main`. The CI scripts' self-tests pass.
+- The local queue was stopped there on purpose: the lane rules of 2026-12-22 leave to GitHub CI, on the pushed head, what
+  it already runs. The results on the pushed head, local and remote, are in the PR description, each failure named.
+
+### 15.13 Round 4: the re-review's nits and `main` (2026-12-23)
+
+The red team passed `704c1f346` with nits. **R1:** `main` @ `31d5ce1a8` (#859, #876) merged, no textual conflict;
+`docs/decisions/INDEX.md` rebuilt with `check_decision_ids.py --write-index` in that merge. **N1:** `ARC-396`, Limits, now
+says that a hosted seat learns names from the observation first only at its first observation. No code of FR-1 changed.
+Results on the pushed head are in the PR description.
+
+### 15.14 The merge of #845 (2026-12-24)
+
+`main` @ `5b9cbc329` merged as `2360037ed`, rehearsed first on a scratch branch that the red team read (PASS).
+
+- **Conflicts.** `lockstep.py`, `situation.py`, `seat.py`, `lockstep/mod.rs`, `run.rs`: RP-a's removals taken (the stride,
+  the pacer, `_paused`); FR-1's `learn_from` before `absorb`, worded refusals and the live wording of a begun world kept.
+  #879's reset at each take of the seat stays, so the wait for the first observation applies there again (`ARC-396`, Limits);
+  `test_after_a_handback_a_worded_fact_waits_for_the_new_seats_first_observation` is red without the wait or the reset.
+- **The gate** found `movement-configured` and `gait-declared` unworded. Both are always `SystemInternal`: declared internal.
+  `movement` stays v5 with a new declaration, so a save written by `main` between #845 and this PR does not open afterwards.
+- **Re-recorded:** the two `visitor-in-flats` saves (reason, build and hashes in their SOURCE.md). Other recordings compared on
+  the rehearsal, unmoved: posture_life, decisions, lakeside, pre-n2-market-town, item names, layout, station furnishings, the
+  reference pages, `s28a_renders.json`, `wordings.fingerprint` (so no new Gate; spend unchanged at US$0.4706).
+
+**RED TEAM: PASS — merge is the coordinator's.** Results on the pushed head are in the PR description.

@@ -7,8 +7,12 @@ use mineworld_authoring::{
     AuthoredConfiguration, AuthoredContent, DataDirectory, DataOrigin, DataRefusal, ErasedSubject,
     OwnerContext, ProviderContexts, ResolveRefusal, ResolvedSeeds, ShippedData,
 };
-use mineworld_contracts::{EventTypeId, SystemId};
-use mineworld_kernel::System;
+use mineworld_contracts::{
+    Affordance, EntityId, EventEnvelope, EventTypeId, Rejection, SystemId, Wording,
+};
+use mineworld_kernel::{System, WorldRead};
+
+use crate::wording::RefusedRequest;
 use serde::de::{Deserializer, Error as _, MapAccess};
 
 use crate::section::{DataOwnerDecl, SectionOwner};
@@ -221,6 +225,52 @@ pub trait SystemPack: System + Default {
     fn provider_in(contexts: &ProviderContexts<'_>) -> Self {
         let _ = contexts;
         Self::default()
+    }
+
+    /// This pack's plain sentence about one fact of a kind it owns, as `observer` perceives it
+    /// (`ARC-396`, I-FR-1). Called on the value [`provider_in`](Self::provider_in) built, with the world
+    /// read-only, so the perspective and the parameters in force for this observer are available; it may
+    /// not write. Built with [`words`](crate::wording::words). By default the fact goes unworded.
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<Wording> {
+        let _ = (fact, observer, world);
+        None
+    }
+
+    /// One sample per kind of fact this pack words, from its own fixtures, for the installed set's wording gate
+    /// (I-FR-6). A kind the pack words has a sample; a kind with none must be internal or on the gate's pending
+    /// list. By default none.
+    fn wording_samples() -> Vec<crate::wording::WordingSample> {
+        Vec::new()
+    }
+
+    /// This pack's wording of one of its offers to `observer` (`ARC-396`). By default unworded.
+    fn word_offer(
+        &self,
+        offer: &Affordance<serde_json::Value>,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<Wording> {
+        let _ = (offer, observer, world);
+        None
+    }
+
+    /// This pack's wording of its refusal of `request`, for the actor `observer` (`ARC-396`). Asked of the
+    /// pack that provides the refused action, which resolved it — also for a kernel-classified rejection
+    /// (`Busy`, `TooFarAway`, …), since only that pack knows what was too far. By default unworded.
+    fn word_refusal(
+        &self,
+        rejection: &Rejection,
+        request: RefusedRequest<'_>,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<Wording> {
+        let _ = (rejection, request, observer, world);
+        None
     }
 }
 

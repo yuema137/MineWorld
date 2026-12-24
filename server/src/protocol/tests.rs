@@ -243,6 +243,7 @@ fn every_identity_in_a_server_frame_is_a_decimal_string() {
                 mineworld_contracts::EventId::from_raw(7),
             ],
         },
+        wording: None,
     };
 
     let encoded = serde_json::to_value(&result).expect("a result frame serializes");
@@ -337,6 +338,7 @@ fn a_rejection_is_carried_inside_the_answer_and_not_as_a_refusal() {
         token: token("c1"),
         action_id: ActionId::from_raw(3),
         result: ActionResult::Rejected(Rejection::TooFarAway),
+        wording: None,
     };
 
     let encoded = serde_json::to_value(&frame).expect("a result frame serializes");

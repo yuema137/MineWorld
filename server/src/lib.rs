@@ -100,11 +100,12 @@ pub use mineworld_persistence::WorldRevision;
 pub use parity::{RequestField, SemanticCore, differing_fields, semantic_core};
 pub use perception::{
     EventPerception, HistoryUnavailable, PerceivedHistory, PerceivesNoEvents, PerceivesNothing,
-    Perception, PerceptionContext, ReadEnd,
+    Perception, PerceptionContext, ReadEnd, RefusedRequest,
 };
 pub use protocol::{
-    ClientFrame, ClockState, ClosingReason, CorrelationToken, PROTOCOL_VERSION, PayloadForm,
-    PerceivedJoin, ProtocolError, Refusal, RefusalCode, ServerFrame, SessionId, SystemSummary,
-    TookOver, WireObservation, WirePayload, WorldInstanceId, WorldSummary, wire_fact,
+    ClientFrame, ClockState, ClosingReason, CorrelationToken, FactReader, PROTOCOL_VERSION,
+    PayloadForm, PerceivedJoin, ProtocolError, Refusal, RefusalCode, ServerFrame, SessionId,
+    SystemSummary, TookOver, WireObservation, WirePayload, WorldInstanceId, WorldSummary,
+    wire_fact,
 };
 pub use seats::{Departure, JoinRequest, SeatReport, SeatState};

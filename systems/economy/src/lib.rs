@@ -71,6 +71,7 @@ mod listing;
 mod offer;
 mod sale;
 mod section;
+mod wording;
 
 pub mod action;
 pub mod book;
@@ -99,7 +100,7 @@ pub use component::{
 pub use configuration::{
     Currency, EconomyConfiguration, Permille, PriceModifier, ResolvedModifier, SymbolAt,
 };
-pub use currency::{CurrencyProcess, CurrencyRecord, ReferenceLine};
+pub use currency::{CurrencyProcess, CurrencyRecord, MONEY, ReferenceLine, Unit, Units};
 // `event::Listed` (the fact `listed`) is reached through its module: the crate root's `Listed` is the
 // shop listing's line, which other packs already read (S31-c §5.9).
 pub use event::{
