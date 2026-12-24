@@ -269,7 +269,7 @@ def _cut(text: str) -> SocialChoice | None:
                 return None
             found[name] = _whole_items(text[key.end() :])
             at = len(text)
-    if at > len(text) or found.keys().isdisjoint(SUPPORT) or text[at:].strip():
+    if at > len(text) or found.keys().isdisjoint(SUPPORT) or text[at:].strip() not in ("", "}"):
         return None
     try:
         return SocialChoice.model_validate(found)

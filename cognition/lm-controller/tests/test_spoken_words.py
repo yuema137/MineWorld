@@ -11,6 +11,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from memory_fixtures import (
+    ALICE,
+    BOB,
+    CAFE,
+    DAY,
+    HOUR,
+    conversation_started,
+    names_of_everyone,
+    seat_view,
+)
+from memory_fixtures import spoke as lie
 from mineworld_sdk.wire.contract import ActionRequest
 from mineworld_sdk.wire.ids import ActionTypeId, JsonValue
 from scripted_seat import PLACE, spoke
@@ -46,6 +57,8 @@ from mineworld_cognition.controller.said import (
 )
 from mineworld_cognition.controller.situation import Offer
 from mineworld_cognition.controller.validate import Say, validate
+from mineworld_cognition.memory.ingest import ingest
+from mineworld_cognition.memory.retrieve import RecallQuery, retrieve
 from mineworld_cognition.record import RecordingBackend
 
 SHOWN = (
@@ -287,7 +300,7 @@ def test_every_cut_inside_the_recalls_is_used_and_every_earlier_one_is_not() -> 
     """Cut at every character. The words hold the text that opens the recalls, and do not end the answer early."""
     opens = WHOLE.rindex('"recalls":') + len('"recalls":')
     first = WHOLE.index("}", opens) + 1
-    for at in range(len(WHOLE)):
+    for at in range(len(WHOLE) + 1):
         got = _cut(WHOLE[:at])
         if at < opens:
             assert isinstance(got, ContentFailure) and got.reason == "truncated", WHOLE[:at]
@@ -316,3 +329,27 @@ def test_a_cut_answer_acts_in_one_call_and_the_record_says_it_was_cut() -> None:
     assert record.attempts[0].recalls_cut
     whole = _consult(_Model(WHOLE))
     assert "recalls_cut" not in whole.attempts[0].model_dump()
+
+
+# --- what the listener remembers (§5) ------------------------------------------------------------------------------
+
+
+def test_a_false_price_is_remembered_only_as_what_somebody_said_after_a_restart_too(
+    tmp_path: Path,
+) -> None:
+    """Bob tells Alice a false price. Everything her memory shows of it, on the day and weeks later, names Bob beside
+    it, and a closed and reopened home shows the same."""
+    talk = conversation_started(20, 8 * HOUR, ALICE, BOB, CAFE)
+    told = lie(21, 8 * HOUR + 60, BOB, ALICE, "The soup costs $9 now.", CAFE)
+    facts = [*names_of_everyone(), talk, told]
+    home = tmp_path / "memory.sqlite"
+    for reopened in (False, True):
+        with seat_view(path=home) as store:
+            if not reopened:
+                ingest(store, facts, facts[-1].id)
+            for at in (9 * HOUR, 40 * DAY):
+                for speaker in (None, BOB):
+                    query = RecallQuery(at=at, words="soup", speaker=speaker)
+                    lines = [x.text for x in retrieve(store, query).lines if "$9" in x.text]
+                    assert lines or speaker is None, "in front of Bob the line is remembered"
+                    assert all("Bob" in text and "said to me: «" in text for text in lines), lines

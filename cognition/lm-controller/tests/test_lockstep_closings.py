@@ -51,6 +51,8 @@ PARTNERS = "Alice Moreau,Bob Achterberg"
 @dataclass
 class Lane:
     root: Path
+    script: str = "lockstep_polite.py"
+    """The scripted model's cognition process."""
 
     @property
     def save(self) -> Path:
@@ -108,9 +110,8 @@ class Lane:
             "--cognition",
             "--",
             sys.executable,
-            str(TESTS / "lockstep_polite.py"),
-            "--partners",
-            PARTNERS,
+            str(TESTS / self.script),
+            *(["--partners", PARTNERS] if self.script == "lockstep_polite.py" else []),
             *entry,
             "--lockstep",
             "--config",
