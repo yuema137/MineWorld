@@ -579,7 +579,9 @@ class Player:
         """Say `words` to the person `to`, when the newest view offers talking to that person. The answer says
         whether the world took it; a reply, if any, arrives as an event (see `wait`). A line takes speaking time:
         while that person or I am still speaking, the answer is `still_speaking { speaker, until }` at once, with
-        `until` the world second that line ends. Nothing waits; say it again once talking is offered."""
+        `until` the world second that line ends. Nothing waits; say it again once talking is offered.
+        I can speak and do one thing at the same time: `say` and an act are two calls, and neither waits for the
+        other."""
         handle = self._seated(args.handle)
         try:
             to = handle.refs.resolve(args.to)

@@ -204,6 +204,7 @@ def _runner(
     backend: ModelBackend,
     clock: FakeClock,
     breaker: dict[str, Any] | None = None,
+    **controller: bool,
 ) -> SeatRunner:
     config = CognitionConfig.model_validate(
         {
@@ -217,7 +218,7 @@ def _runner(
                     "structured_output": "none",
                 }
             },
-            "controller": {"handback_s": 10, "consult_deadline_s": 20},
+            "controller": {"handback_s": 10, "consult_deadline_s": 20} | controller,
             **({} if breaker is None else {"breaker": breaker}),
         }
     )

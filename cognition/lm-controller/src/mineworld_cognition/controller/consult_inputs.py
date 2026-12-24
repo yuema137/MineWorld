@@ -96,6 +96,8 @@ def prepare(
             locale=controller.locale,
             shuffle_people=controller.shuffle_people,
             name_check=names_checked,
+            words_with_act=controller.words_with_act,
+            answer_tokens=controller.answer_tokens,
         ),
         decision=DecisionInput(
             persona=persona,
@@ -109,6 +111,8 @@ def prepare(
             name_check=names_checked,
             locale=controller.locale,
             to_fill=to_fill_text(fillables),
+            words_with_act=controller.words_with_act,
+            answer_tokens=controller.answer_tokens,
         ),
         world_at=world_at,
         defects=tuple(recalled.defects),

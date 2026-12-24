@@ -13,7 +13,7 @@ from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.summarize import clock, day_number
-from mineworld_cognition.controller.consult import UNSAID
+from mineworld_cognition.controller.consult import unsaid_for
 from mineworld_cognition.controller.log import DecisionRecord
 from mineworld_cognition.controller.validate import SUPPORTED
 from mineworld_cognition.inspect.claims.lines import Descent, Line, line_of
@@ -276,7 +276,7 @@ def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord])
                 answers=tuple(each.text or "" for each in record.record.attempts),
             )
             for record in decisions
-            if (cause := record.record.cause) in UNSAID
+            if (cause := unsaid_for(record.record)) is not None
         ),
         unattributed=unattributed(ordered, decisions, tuple(world.people.values())),
         promises=promises(ordered, lines, world),
@@ -414,7 +414,7 @@ def _not_said(
     """World day → each person with a line that was not said, in the order of their ids."""
     missing: dict[tuple[int, str], list[str]] = defaultdict(list)
     for record in decisions:
-        if (cause := record.record.cause) in UNSAID:
+        if (cause := unsaid_for(record.record)) is not None:
             key = day_number(record.input.situation.at), str(record.input.observation.observer)
             missing[key].append(cause)
     said = Counter((day_number(line.at), line.speaker) for line in lines)

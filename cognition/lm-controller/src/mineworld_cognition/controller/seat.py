@@ -63,7 +63,6 @@ from mineworld_cognition.controller.consult import (
     LayerPolicies,
     NewestState,
     breaker_outcome,
-    consult,
     refusal_note,
     stale_streak_record,
 )
@@ -91,8 +90,10 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
+from mineworld_cognition.controller.parts import decide
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.reach import Reach
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import (
     SCHEDULED_ANSWER_S,
@@ -258,6 +259,7 @@ class SeatRunner:
             0,
         )
         self._moved_on = MovedOn()
+        self._reach = Reach()
         """When the seat last set out or fell asleep (`hold.MovedOn`): what a held line is judged stale against."""
         self._asked: Asked | None = None
         self._daily: DailyState | None = None
@@ -510,6 +512,7 @@ class SeatRunner:
                 elif trigger.kind == "arrived":
                     self._greetings.arrived(trigger, heard_at[trigger.event])
                 elif self._guard.admits(trigger, store, newest):
+                    self._reach.heard(trigger)
                     self._pending.offer(trigger, heard_at[trigger.event], self._clock())
             if self._newest is not None:
                 self._offer_greetings(self._newest.frame.observation)
@@ -556,6 +559,7 @@ class SeatRunner:
                 self._persist(seat)
             self._newest = seen
             self._observed.set()
+            self._reach.observed(seen.frame.observation)
             self._offer_upcoming(seen.frame.observation)
             self._offer_feeling(seen.frame.observation)
             if self._store is not None and self._reflects_last():
@@ -780,6 +784,8 @@ class SeatRunner:
             heard_at=heard_at,
             holding=True,
         )
+        self._reach.consulted(trigger)
+        self._reach.left(line.trigger for line in self._pending.held())
         world_at = prepared.world_at
         # QS28c-3: a withheld scope is logged before the consult's record, and no model sees its lines.
         for defect in prepared.defects:
@@ -805,8 +811,16 @@ class SeatRunner:
         async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
             # The wall time a line was held does not spend the trigger's deadline (CC-d §4.4; `consult`).
             answer = await self._submit(seat, request, Expiry(expiry.at + held_s))
-            if isinstance(answer, Expired):
-                return answer
+            return answer if isinstance(answer, Expired) else answered(request, answer)
+
+        async def settle(request: ActionRequest) -> Answered | RefusedRequest:
+            answer = await self._submit(seat, request)
+            assert not isinstance(answer, Expired), "a submit without a deadline does not expire"
+            return answered(request, answer)
+
+        def answered(
+            request: ActionRequest, answer: Answered | RefusedRequest
+        ) -> Answered | RefusedRequest:
             answers.append(_answer_kind(answer))
             if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
                 said.extend(answer.result.accepted.events)
@@ -840,8 +854,13 @@ class SeatRunner:
             ),
             refusal=lambda answer: _read_refusal(self._store_or_raise(), answer),
             hold=hold,
+            must_wait=lambda proposal: (
+                hold_until(proposal, trigger, self._observation()) is not None
+            ),
+            settle=settle,
+            begun=self._pending.settling,
         )
-        record = await consult(prepared.consult, deps)
+        record = await decide(prepared.consult, deps)
         self._daily = daily.consulted(self._daily, self._observation().at)
         if record.outcome == "stale":
             # The deadline passed before any request reached the model (#821, operator 2026-12-12): like a trigger
@@ -879,7 +898,11 @@ class SeatRunner:
             if stale(since, partner, store, observation, self._moved_on) is not None:
                 self._runner_counts["dropped_held"] += 1
                 return None
-            if released(until, observation):
+            if released(until, observation) or (
+                self._controller.words_with_act and self._superseded(trigger)
+            ):
+                # Superseded, a consult that has decided an act is not abandoned; its words are dropped before they
+                # are sent (`parts`).
                 return self._clock() - started
             seen = await seat.changed(seen)
 
@@ -964,7 +987,10 @@ class SeatRunner:
 
     def _counters(self) -> Counters:
         return counters_from(self._records).model_copy(
-            update=self._runner_counts | self._pending.counts() | self._guard.counts()
+            update=self._runner_counts
+            | {"reply_out_of_reach": self._reach.count}
+            | self._pending.counts()
+            | self._guard.counts()
         )
 
     def _close(self) -> None:

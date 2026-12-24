@@ -59,7 +59,6 @@ from mineworld_cognition.controller.consult import (
     ConsultRecord,
     LayerPolicies,
     NewestState,
-    consult,
     refusal_note,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
@@ -77,8 +76,10 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
+from mineworld_cognition.controller.parts import decide
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.reach import Reach
 from mineworld_cognition.controller.scheduled import (
     ScheduledRecord,
     SeatBand,
@@ -140,6 +141,11 @@ type Dispatch = Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]]
 """One request of the step, its answer read as the consult reads a hosted one."""
 
 
+MAX_SUBMITS = 5
+"""The requests one step may carry (`tools/cli/src/lockstep/frames.rs`): a scheduled act, and two tries of two halves
+(`ARC-402`)."""
+
+
 class SeatState(CognitionModel):
     """What a lockstep seat holds between steps beyond its memory home, as of the home's `cursor`."""
 
@@ -167,6 +173,8 @@ class SeatState(CognitionModel):
     behind: tuple[tuple[Trigger, int], ...] = Field(default=(), exclude_if=operator.not_)
     """The lines that wait behind `pending`, in order. Both are left out when there is nothing to say, so the file of
     a seat nobody else spoke to is the one written before they existed."""
+    left: tuple[EventIdField, ...] = Field(default=(), exclude_if=operator.not_)
+    """Of those lines, the ones that ended after their speaker had gone (`reach.Reach`)."""
 
 
 class LockstepSeat:
@@ -194,6 +202,13 @@ class LockstepSeat:
         self._controller: ControllerConfig = controller_for(config, key)
         self._gateway = gateway
         self._policies: LayerPolicies = layer_policies(config, key, social)
+        needed = 1 + 2 * self._policies.semantic.attempts
+        if self._controller.words_with_act and needed > MAX_SUBMITS:
+            raise ConfigError(
+                f"seat {key}: with words_with_act, {self._policies.semantic.attempts} semantic attempts may send"
+                f" {needed} requests in one step (a scheduled act, and each try of the words and of the act), but a"
+                f" step carries at most {MAX_SUBMITS}: lower retry.semantic attempts or switch words_with_act off"
+            )
         summarize = router.for_tier("summarize")
         self._retention: Retention = resolve(
             seat.memory or DEFAULT_CHOICE,
@@ -228,6 +243,7 @@ class LockstepSeat:
         self._resume_at: int | None = None
         self._served_through: int | None = None
         self._moved_on = MovedOn()
+        self._reach = Reach()
         self._holding: EventId | None = None
         """The waiting line whose consult waits for the line's end (CC-d §4.4): its event, while it waits."""
         self._held_replies = 0
@@ -322,7 +338,9 @@ class LockstepSeat:
             elif trigger.kind == "arrived":
                 self._greetings.arrived(trigger, heard_at[trigger.event])
             elif self._guard.admits(trigger, store, observation):
+                self._reach.heard(trigger)
                 self._pending.offer(trigger, heard_at[trigger.event], 0.0)
+        self._reach.observed(observation)
         self._offer_upcoming(store, observation)
         self._offer_feeling(store, observation)
         self._daily = daily.offer(
@@ -479,6 +497,7 @@ class LockstepSeat:
         self, observation: Observation, trigger: Trigger, heard_at: int, answered: Dispatch
     ) -> ConsultRecord:
         store = self._store_or_raise()
+        self._reach.consulted(trigger)
         prepared = prepare(
             seat=self._key,
             store=store,
@@ -502,7 +521,7 @@ class LockstepSeat:
         answers: list[str] = []
         said: list[EventId] = []
 
-        async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
+        async def send(request: ActionRequest) -> Answered | RefusedRequest:
             answer = await answered(request)
             answers.append(_answer_kind(answer))
             if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
@@ -511,6 +530,9 @@ class LockstepSeat:
                     # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
                     self._daily = daily.armed(self._daily, request)
             return answer
+
+        async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
+            return await send(request)
 
         world_at = prepared.world_at
 
@@ -528,13 +550,14 @@ class LockstepSeat:
                 situation=self._situation(store, observation), observation=observation
             )
 
-        record = await consult(
+        record = await decide(
             prepared.consult,
             ConsultDeps(
                 ask=ask,
                 newest=newest,
                 current=lambda: not self._superseded(trigger),
                 submit=submit,
+                settle=send,
                 # Wall time, never world time: no deadline is measured on it (`NEVER`, §4.4 rule 1), and a
                 # retry's jitter is a real wall sleep while the run waits.
                 clock=time.monotonic,
@@ -589,6 +612,7 @@ class LockstepSeat:
                 "asleep_dropped": self._asleep_dropped,
                 "held_replies": self._held_replies,
                 "dropped_held": self._dropped_held,
+                "reply_out_of_reach": self._reach.count,
             }
             | self._pending.counts()
             | self._guard.counts()
@@ -643,6 +667,7 @@ class LockstepSeat:
             holding=self._holding,
             pending_waited=bool(held) and held[0].waited,
             behind=tuple((line.trigger, line.heard_at) for line in held[1:]),
+            left=self._reach.left(line.trigger for line in held),
         )
         partial = self._state_path.with_suffix(".json.partial")
         partial.write_text(state.model_dump_json(), encoding="utf-8")
@@ -678,6 +703,9 @@ class LockstepSeat:
         self._served_through = state.served_through
         self._moved_on = MovedOn(state.moved_on)
         self._holding = state.holding
+        at = state.checkpoint_at if state.served_through is None else state.served_through
+        lines = [line.trigger for line in self._pending.held()]
+        self._reach.restore(state.left, lines, at or 0)
 
 
 def fallback_class(record: ConsultRecord) -> FallbackCause:

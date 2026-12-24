@@ -7,7 +7,7 @@ from typing import Literal
 
 from mineworld_sdk.wire.ids import EntityKey
 
-from mineworld_cognition.controller.log import DecisionRecord
+from mineworld_cognition.controller.log import DecisionRecord, refusal_notes
 from mineworld_cognition.controller.prompt import build_request, shown_situation
 from mineworld_cognition.inspect.claims.values import Value, values_of
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -45,9 +45,7 @@ class Sources:
         speech = [line for line in given.memory.lines if SPEECH in line.text]
         facts = [line.text for line in given.memory.lines if SPEECH not in line.text]
         # What the world refused an earlier choice of this decision with, which the re-ask showed.
-        refusals = [
-            x.failure.note for x in decision.record.attempts if x.failure and x.failure.note
-        ]
+        refusals = refusal_notes(decision.record)
         prompt = [message.text for message in request.messages]
         texts: list[tuple[Status, str]] = [
             ("shown", "\n".join([*prompt, given.to_fill, *facts, *refusals])),

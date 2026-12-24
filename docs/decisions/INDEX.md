@@ -222,6 +222,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
 | [ARC-404](ARC-404.md) | What a person says is recorded, not refused, when nothing supports it |
 | [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
+| [ARC-402](ARC-402.md) | One decision may hold words and an act; each half is judged, sent and settled alone |
 
 ## DEP — Dependencies, and building our own instead
 
