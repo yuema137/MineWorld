@@ -835,7 +835,7 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | C3 channel, publishers | [x] the trait, the `occasions:` line, `WorldPack::occasion_providers`; providers in motivation, needs, economy, group-activity, sleep, and conversation (after CC-d, in its own commit on top of the reviewed head); `shop-stock.open`; the owner and act audits in ARC-398. **Open:** `movement` (RP-a) | [x] T-15 per provider, T-13 part 1, clippy; M-15, M-D and six more; nine for conversation. **Open:** T-17 | [x] each provider reads its own pack's state; no instant in any `discloses`; an old `shop-stock` record decodes as open | §11.2; ARC-398 |
 | C4 run occasions | [ ] | [ ] | [ ] | |
 | C5 server, LM, default | [ ] | [ ] | [ ] | |
-| C6 drive | [x] `cognition/drive`, `pair-town`, reference; ways carry tags (F-MT2-36), `stay` (F-MT2-37) | [x] T-1 to T-6, T-10 to T-13, T-16, T-20; the town run, `evidence/mt-2/town-run.md` | [x] | §11.2, C6 addenda. Open: F-MT2-43 to F-MT2-45, for the coordinator |
+| C6 drive | [x] `cognition/drive`, `pair-town`, reference; ways carry tags (F-MT2-36), `stay` (F-MT2-37) | [x] T-1 to T-6, T-10 to T-13, T-16, T-20; the town run, `evidence/mt-2/town-run.md` | [x] | §11.2, C6 addenda. F-MT2-43 to F-MT2-46 ruled and built; open: F-MT2-49, F-MT2-50 |
 | C7 strict sources | [x] `sampled_sources`, `attributes check --strict-sources`, the run report's `sources` lines, the MODULE_SPEC rule; `docs/reference/cli.md` regenerated | [x] T-21 (`strict_sources.rs`, `run_report.rs`); M-verify, M-strict | [x] authored conventions never flagged; stated as a pre-registration rule; a world that samples nobody prints nothing | §11.2 |
 
 ### 11.1 Findings and bounded deviations (C1–C3, C7)
@@ -1011,3 +1011,17 @@ town runs ([`evidence/mt-2/town-run.md`](evidence/mt-2/town-run.md)).
 | M-near, M-leave, M-closed | far tags ignored; `stay` ignored; staying in a closed café | `cognition/drive/tests` |
 | M-late | the band's change one second late | T-3 |
 | M-7, M-14, M-15 again | as in §4.1 | package tests, which run first; T-3 and T-16 were not shown to catch them |
+
+**Addendum, 2026-12-24: after the merge of main.** main was merged at `dc0273b48`, then at `b72b5cb42` (#902). By the
+coordinator's decision the open checks are left to GitHub CI on Linux and are **not run** locally.
+
+| Check | Result |
+| --- | --- |
+| at `dd735ba16` or its code (before #902): `cargo check --workspace --all-targets --locked`; `mineworld-drive`, `-decision`, `-server`; `run::drive_tests` with T-3 and T-13; `drive_cadence`; `shop_hours`; `ruff`, `pyright` | PASS |
+| `decisions` | 6 of 7 PASS at `0e1e0da09`; the seventh, the golden, was re-recorded and NOT RUN since. The file differs from main's at `b72b5cb42` by eleven new `occasions` lines and nothing else, and #902 did not change main's |
+| Python tests that start no server: `clients/agent` 329, `sdk/python` 164 | PASS |
+| the same, `cognition/lm-controller` | 1010 passed, 1 FAILED **because of this PR**: `test_scheduled_seat::test_an_action_answered_before_a_handback_does_not_blind_the_rejoined_seat` (from #893) relied on the thinking rhythm that is now off by default. It declares the rhythm since `769db6d95`; its file passes, 7 of 7, and fails again when its bug is put back. The whole suite was not run again |
+| anything on the head with #902 in it | NOT RUN locally |
+| the other packages that `scripts/ci_impact.py` selects (it selects the full suite), the other CLI tests, clippy, the Python tests that need a server, `test_milestone_d_100_days`, `test_real_resume`, Godot, removability | NOT RUN, left to CI |
+| 20 mutants on the rulings of 2026-12-23 and on `LeavesOwnWill` | NOT RUN yet; they wait for the slot |
+| AC-MT2-9, the Haiku session | NOT RUN; after the red team's PASS |

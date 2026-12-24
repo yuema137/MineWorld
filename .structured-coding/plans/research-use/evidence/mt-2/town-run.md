@@ -2,7 +2,7 @@
 
 2026-12-24, Darwin/arm64, seeds 1, 2, 3, three days each, lattice off for `drive`, no model called, nothing spent. Code:
 `15706239f`. Reproduce: `make.py DIR`; copy the built program to `DIR/mw`; `sh run.sh` in `DIR`; then
-`summary.py 3 SAVE…`, `asks.py 3 SAVE…` and `regard.py SAVE…`. Everything is read from the fact log, except loneliness
+`summary.py 3 SAVE…`, `asks.py 3 SAVE…`, `refusals.py 3 SAVE…` and `regard.py SAVE…`. Everything is read from the fact log, except loneliness
 and the wants behind a refusal, which are recomputed from the contact facts by MT-1's published rule.
 
 It replaces the first run of 2026-12-23, whose main table used the linear tiredness model and must not be quoted.
@@ -66,6 +66,37 @@ What lets it happen, with no rule added against it:
    does not read regard. Counting invitations alone (+50 accepted, −30 declined; shared activities and decay left out),
    77 / 79 / 79 of 95 / 96 / 97 directed pairs end below zero, the lowest at −500 / −550 / −530. **Do not report
    relationship levels from these runs.**
+
+### What a refusal changes (`refusals.py`, 2026-12-24, same nine saves)
+
+**Why 84 to 86 % are declined: company is asked for by whoever is lonely, of people who are not.** Seeds 1 / 2 / 3:
+
+| `drive` | |
+| --- | --- |
+| awake time in which a person wants company (balance from +300) | 12 / 14 / 14 % |
+| invitations accepted | 11 / 9 / 11 % |
+| refusals at which nobody else awake at that place wanted company either | 88 / 79 / 85 % |
+| next invitation after a refusal: to somebody else | 97 / 92 / 91 %, after a median of 1 s |
+| soonest that the same person was asked again after a refusal | 1801 s in all three |
+| asked again after a refusal, and what they said | 311 / 320 / 319; no to 90 / 91 / 93 % |
+| invitations that fall in a minute in which one person asks three or more different people | 74 / 74 / 67 % |
+| most different people asked by one person within a minute | 10 / 9 / 10 |
+
+- **Does the inviter perceive the refusal?** Yes: `sent-invitations` shows it as declined.
+- **Does it change whom they ask?** Only by leaving out that person until the invitation would have lapsed, 30 minutes
+  after it was made. Then the record is gone, and the person may be asked again one second later. The next one asked is
+  the next in an order fixed by (seed, person), not somebody more likely to say yes.
+- **Does it change when they ask?** No. The answer is itself an occasion to think, the want is as strong as before, and
+  inviting is still the first entry that serves it. So the next person is asked about a second later.
+- **Does one person still ask many within a minute?** Yes, as the table says.
+
+**The mechanism** is the first entry of `company`'s list, tried again at once, with a want that a refusal leaves
+untouched. **What is missing** is on both sides: nothing shows an inviter whether somebody would like company, and a
+refusal carries no reason and is forgotten after 30 minutes (a person's own long-term memory is not read by `drive`).
+No cap and no rule was added against it.
+
+"Wanted company" is recomputed from contact and leaves out what else pressed on that person; "at that place" is the
+whole place, not the 3 m within which one can invite.
 
 ## What is wrong or missing in `drive`
 
