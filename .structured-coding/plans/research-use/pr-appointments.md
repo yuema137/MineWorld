@@ -225,7 +225,8 @@ AC-AP-14 measures that.
   to leave for next". `motivated` has no such setting and always sets the alarm, as today.
 - **When it rings.** At night the alarm for a part of the day is set one decision period before the instant from which the
   person would set out if awake: the start of the part, or, once the amendment to `ARC-392` (#934) is built, its start
-  plus the person's delay for that part, from the same function; for a punctual part it stays the time to leave for it.
+  plus the person's delay for that part, from the same function; for a punctual part it stays the time to leave for it,
+  with #934 including that part's own delay.
 - **Without #934** both controllers set out by chance from the part's start on, so somebody who is woken for it may still
   stay at home for a while; at a consult every 120 s that is 15 minutes on average. D7 does not change that.
 - **With #934** each person has one seeded delay of 0 to 30 minutes for each part of each day, and the alarm uses it.
@@ -233,8 +234,7 @@ AC-AP-14 measures that.
   The delay is computed for the day on which the part begins. Its cap, an eighth of the part, cannot be known at bedtime,
   because the end of the next part is not disclosed. The alarm therefore uses the delay without the cap: for a part
   shorter than four hours somebody may wake up to 30 minutes after they would have set out. No morning part of Market Town
-  is that short. Neither waits for the
-  other: the one built second adds the delay to the alarm.
+  is that short. Neither waits for the other: the one built second adds the delay to the alarm.
 - **A shift must not hide an earlier plan.** `next_part` returns the disclosed shift even when another part comes first.
   The night alarm looks at both and takes the earlier. No resident of Market Town has such a day; a test does (AC-AP-13).
 - **Known limit,** as in D5: `schedule` discloses one part ahead. A part at home between bedtime and the first part
@@ -350,15 +350,15 @@ Left out:
 | --- | --- | --- |
 | Q1 | Today the program itself prompts a model-driven resident before their shift, even while they sleep. You agreed to remove that if lateness stays within a set limit, but no limit was ever set for real language models. Lateness will rise: in Market Town 74 % came on time, and it would have been 40 to 52 % if nobody had changed their behaviour; in the 30-person world 53 %, and 39 to 49 %. Remove it anyway, and report lateness as a result? | **Yes.** The old numbers were partly made by the prompting. If too many come late, the answer is the feeling "I must leave soon" (already planned), not the prompting |
 | Q2 | May model-driven residents choose at bedtime the clock time their alarm wakes them, for example "05:00", instead of a number of minutes? The already approved removal of the hint "480 for a night" comes with it. | **Yes.** People think of an alarm as a time. The hint goes because it suggests a length. Of 155 alarms set before a shift, in both worlds, 82 were later than its start; nobody knows yet whether this change makes them better |
-| Q3 | Residents driven by rules or needs also wake themselves in their sleep when it is time to leave for work. Stop that too, so that it is the alarm they set at bedtime that wakes them for work? | **Yes,** as for model-driven residents: nobody decides in their sleep. The rule-driven town must still be on time for all 180 shifts. With too little time left for a nap, they do not lie down |
+| Q3 | Residents driven by rules or needs also wake themselves in their sleep when it is time to leave for work. Stop that too, so that it is the alarm they set at bedtime that wakes them for work? | **Yes.** As for model-driven residents, the time to wake is then chosen before going to sleep. The rule-driven town must still be on time for all 180 shifts. With too little time left for a nap, they do not lie down |
 | Q4 | Should people also be able to set an alarm while awake, like on a phone, for example to leave for an afternoon shift? | **Not now.** In Market Town those who left at a prompt had other moments to think of it. In the 30-person world half of them did not, so this may be needed. Decide after the next comparison |
-| Q5 | Should residents driven by rules or needs at night also set the alarm for the first thing they plan elsewhere, such as a morning run or a coffee, and not only for work? Today many of them sleep into it: in one run seven of eleven did, and Dev woke 138 minutes after his run should have begun. **This touches your ruling of 2026-11-30.** You let the residents of Market Town wake spread over 06:00 to 09:00, so that the town does not wake and eat all at once. This change cuts that spread short for everybody who has an earlier plan | **Yes, if the measurement holds.** People do get up for what they plan. The prices: less sleep, for Dev about two and a quarter hours, and perhaps more people eating at the same time. The eating hours must stay within the bound you kept then, and I name to you anybody who sleeps under 6 hours on average over seven days. You can say no here and still approve everything else |
+| Q5 | Should residents driven by rules or needs at night also set the alarm for the first thing they plan elsewhere, such as a morning run or a coffee, and not only for work? Today many of them sleep into it: in one run of a rule-driven town seven of eleven did, and Dev woke 138 minutes after his run should have begun. **Most of this comes from your ruling of 2026-11-30.** You let the residents of Market Town wake spread over 06:00 to 09:00, so that the town does not wake and eat all at once. This change cuts that spread short for everybody whose first plan elsewhere comes before their own waking time. | **Yes, if the measurement holds.** They then get up for what they plan. The prices: less sleep, for Dev about two and a quarter hours a night, and perhaps more people eating at the same time. The eating hours must stay within the limit that was kept then; if they do not, this part is not merged and comes back to you. Anybody who sleeps under 6 hours on average over seven days is named to you before the merge. You can say no here and still approve everything else |
 
 ## 10. Ledger
 
 | Item | Implementation | Validation | Logic review |
 | --- | --- | --- | --- |
 | Measurement (`shifts.py`) | [x] | [x] run over the 15 sessions; output committed; every number of §3 and §4 is in it | [x] red team: output reproduced; five corrections taken in (r2) |
-| Measurement for D7 (`asleep_journeys.py`) | [x] | [x] run over the two logs; output committed | [ ] |
-| r3 and r4: D7, AC-AP-11 to AC-AP-14, Q3, Q5 | N/A: text | the order of decisions was read in `paced.rs` and `model.rs`; no run with D7 exists | [ ] r3 not passed by the red team, six changes; r4 waits for its reading |
+| Measurement for D7 (`asleep_journeys.py`) | [x] | [x] run over the two logs; output committed | [x] red team: script and output read, not run again |
+| r3 and r4: D7, AC-AP-11 to AC-AP-14, Q3, Q5 | N/A: text | the order of decisions was read in `paced.rs` and `model.rs`; no run with D7 exists | [x] red team: r3 not passed, six changes; r4 PASS, its words for Q3 and Q5 taken in |
 | C1 to C4, C1b | [ ] | [ ] | [ ] |
