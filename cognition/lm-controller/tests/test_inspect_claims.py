@@ -259,6 +259,30 @@ def test_a_line_is_compared_with_the_world_it_was_said_in() -> None:
     ]
 
 
+def test_a_line_is_compared_with_the_price_as_it_was_changed_last() -> None:
+    changed: dict[str, JsonValue] = {
+        "seller": CAFE_LTD,
+        "item": _ref(SOUP, "item"),
+        "from": 249,
+        "to": 300,
+    }
+    report = claims(
+        [
+            *WORLD,
+            _line(20, CAROL, BOB, "The soup is $3.00."),
+            _world_fact(21, "price-set", changed),
+            _line(22, CAROL, BOB, "The soup is $3.00."),
+            _line(23, CAROL, BOB, "The soup is $2.49."),
+        ],
+        [],
+    )
+    assert [(r.event, r.compared.verdict) for r in report.compared] == [
+        (20, "differs"),
+        (22, "agrees"),
+        (23, "differs"),
+    ]
+
+
 def test_a_false_hour_the_prompt_seems_to_state_is_listed() -> None:
     """The recorded case: Carol's own shopping or work starts at 07:00, and she says it of the shop."""
     words = "Lovely, Bob. Shop opens at seven, so we've a while yet."
