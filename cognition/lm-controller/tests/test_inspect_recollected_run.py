@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -197,6 +198,43 @@ def test_the_sections_bytes_and_the_rows_without_room_are_those_of_the_raw_log(
             assert row.largest_bytes <= BYTES and not row.squeezed and not row.unnamed
             crowded += row.no_room
     assert not found and crowded, "the session is long enough to fill a section"
+
+
+def test_the_rows_left_out_are_told_by_slot_by_whose_act_and_by_age(session: Session) -> None:
+    whose = {"mine": "my own act", "happened-to-me": "done to me", "witnessed": "seen or told"}
+    held: Counter[tuple[str, str]] = Counter()
+    hours: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for each in [*session.raw("alice"), *session.raw("bob")]:
+        shown = {_token(line) for line in _section(each)}
+        for row in _rows(each):
+            key = row["slot"], whose[row["source"]]
+            held[key] += 1
+            if f" [#{row['cites'][1]}]" not in shown:
+                hours[key].append((each["input"]["observation"]["at"] - row["last_at"]) // 3_600)
+    report = _of(session, "alice", "bob")
+    assert {(row.slot, row.whose): row.held for row in report.left_out} == held
+    found = {(row.slot, row.whose): row for row in report.left_out if row.left_out}
+    assert found.keys() == hours.keys() and found
+    for key, row in found.items():
+        ages = sorted(hours[key])
+        assert (row.left_out, row.newest_hours, row.oldest_hours) == (len(ages), ages[0], ages[-1])
+        assert row.median_hours == ages[(len(ages) - 1) // 2]
+
+
+def test_a_row_left_out_is_in_question_when_it_was_just_spoken_of(session: Session) -> None:
+    def spoken_of(raw: list[Raw]) -> list[Raw]:
+        for each in raw:
+            shown = {_token(line) for line in _section(each)}
+            for row in _rows(each):
+                if f" [#{row['cites'][1]}]" not in shown and "named" in row["subject"]:
+                    named = row["subject"]["named"]
+                    each["input"]["trigger"]["words"] = f"What of {named['kind']} {named['id']}?"
+                    return [each]
+        raise AssertionError("the session leaves out a row about something named")
+
+    out = _rewritten(session, spoken_of).left_out
+    assert sum(row.in_question for row in out) == 1
+    assert not any(row.in_question for row in _of(session, "bob").left_out)
 
 
 def test_a_quoted_row_is_counted_by_slot_and_apart_when_the_page_said_it_elsewhere(

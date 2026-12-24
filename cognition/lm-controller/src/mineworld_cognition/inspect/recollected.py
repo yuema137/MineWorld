@@ -5,6 +5,7 @@ Counted from people's decision logs and the save's facts alone: no home, no serv
 day: the section's bytes at every consult, and the rows the person held that found no room in it. Then, over all of
 them:
 
+- **Left out.** Those rows by slot, whose act they record, their age, and whether the moment was about them.
 - **Cited.** The decisions whose recalls quote a line of the section and state what that line states, by slot. A recall
   the controller did not keep counts too: it keeps none that quotes a record of my own act, and the prompt asks for
   none, so the two kinds of row are counted apart (`mine`).
@@ -33,11 +34,15 @@ from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.summarize import clock, day_number
 from mineworld_cognition.controller.log import DecisionRecord
 from mineworld_cognition.controller.recollection import (
+    HAPPENED,
     HEADER,
     KEY,
+    MINE,
+    MYSELF,
     SECTION_BYTES,
     Row,
     held,
+    here,
     rows_of,
 )
 from mineworld_cognition.controller.situation import item_names, learn_from
@@ -58,6 +63,7 @@ from mineworld_cognition.memory.scopes.interface import SectionLine
 VERSION = 1
 """The reading's version. Two reports are comparable only with the same one."""
 LOWER_BOUND = "lower bound"
+type Whose = Literal["my own act", "done to me", "about me", "seen or told"]
 _WHEN = re.compile(r"^Day \d+ \d\d:\d\d: ")
 """What a line of the section begins with: when it happened, which is no price and no opening hour."""
 
@@ -80,6 +86,24 @@ class Fullness(CognitionModel):
     """Consults where a row would have fitted the section, but the whole memory part was full."""
     unnamed: int = Field(ge=0)
     """Consults with a row about a kind of thing whose name the log does not hold: not shown, or not known why."""
+
+
+class LeftOut(CognitionModel):
+    """The rows of one slot that found no room, over every consult: a row left out at ten consults counts ten times."""
+
+    slot: str
+    whose: Whose
+    lasting: bool
+    """Whether the slot's owner keeps such rows for longer, as a vote."""
+    held: int = Field(ge=0)
+    """Rows held, over every consult with the section."""
+    left_out: int = Field(ge=0)
+    in_question: int = Field(ge=0)
+    """Of those left out, the ones about something present, on offer or named in the words just heard."""
+    newest_hours: int = Field(ge=0)
+    median_hours: int = Field(ge=0)
+    oldest_hours: int = Field(ge=0)
+    """How long before the consult the rows left out were last met with."""
 
 
 class SlotUse(CognitionModel):
@@ -129,6 +153,8 @@ class RecollectionReport(CognitionModel):
     not_in_save: int = Field(ge=0)
     """Decisions whose section cites a fact the streams do not hold: left out."""
     fullness: tuple[Fullness, ...]
+    left_out: tuple[LeftOut, ...]
+    """Every slot of which a row was held."""
     decided: int = Field(ge=0)
     """Decisions with the section on the page and an answer."""
     cited: int = Field(ge=0)
@@ -176,6 +202,37 @@ class RecollectionReport(CognitionModel):
                     row.unnamed,
                 )
                 for row in self.fullness
+            ],
+        )
+        out += [
+            "",
+            "rows left out for want of room, by slot (hours since the person last met with them)",
+        ]
+        out += table(
+            (
+                "slot",
+                "whose",
+                "kept longer",
+                "left out",
+                "in question",
+                "newest",
+                "median",
+                "oldest",
+            ),
+            [
+                (
+                    row.slot,
+                    row.whose,
+                    "yes" if row.lasting else "no",
+                    _share(row.left_out, row.held),
+                    row.in_question,
+                    *(
+                        (row.newest_hours, row.median_hours, row.oldest_hours)
+                        if row.left_out
+                        else ("-", "-", "-")
+                    ),
+                )
+                for row in self.left_out
             ],
         )
         bound = f"({LOWER_BOUND}: a use that was not cited is not seen)"
@@ -251,9 +308,14 @@ class Page:
     record: DecisionRecord
     shown: tuple[Shown, ...]
     bytes: int
-    no_room: int
+    out: tuple[tuple[Row, bool], ...]
+    """The rows that found no room, and whether each was about what the moment was about."""
     squeezed: int
     unnamed: bool
+
+    @property
+    def no_room(self) -> int:
+        return len(self.out)
 
     @property
     def person(self) -> str:
@@ -312,13 +374,14 @@ def _page(record: DecisionRecord, names: NameBook) -> Page:
             shown.append(Shown(row, line, *_called(row, names, kinds)))
     used = _size(HEADER) + sum(_size(line.render()) for line in lines) if lines else 0
     room = SECTION_BYTES - (used or _size(HEADER))
-    fits = [_size(line.render()) <= room for _, line in left]
+    out = [row for row, line in left if _size(line.render()) > room]
+    now = here(observation, names, kinds, record.input.trigger.words)
     return Page(
         record=record,
         shown=tuple(shown),
         bytes=used,
-        no_room=fits.count(False),
-        squeezed=fits.count(True),
+        out=tuple((row, now.holds(row.subject)) for row in out),
+        squeezed=len(left) - len(out),
         unnamed=_unnamed(rows, names, kinds),
     )
 
@@ -518,6 +581,41 @@ def _fullness(pages: Sequence[Page]) -> Iterator[Fullness]:
         )
 
 
+type SlotKey = tuple[str, Whose, bool]
+
+
+def _whose(row: Row) -> Whose:
+    if row.source == MINE:
+        return "my own act"
+    if row.source == HAPPENED:
+        return "done to me"
+    return "about me" if row.subject == MYSELF else "seen or told"
+
+
+def _left_out(pages: Sequence[Page]) -> Iterator[LeftOut]:
+    kept: Counter[SlotKey] = Counter()
+    gone: dict[SlotKey, list[tuple[int, bool]]] = defaultdict(list)
+    for page in pages:
+        for each in page.shown:
+            kept[each.row.slot, _whose(each.row), each.row.lasting] += 1
+        for row, asked in page.out:
+            age = (page.at - row.last_at) // 3_600
+            gone[row.slot, _whose(row), row.lasting].append((age, asked))
+    for key in sorted({*kept, *gone}):
+        ages = sorted(age for age, _ in gone[key])
+        yield LeftOut(
+            slot=key[0],
+            whose=key[1],
+            lasting=key[2],
+            held=kept[key] + len(ages),
+            left_out=len(ages),
+            in_question=sum(asked for _, asked in gone[key]),
+            newest_hours=ages[0] if ages else 0,
+            median_hours=median_low(ages) if ages else 0,
+            oldest_hours=ages[-1] if ages else 0,
+        )
+
+
 def recollection(
     facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord]
 ) -> RecollectionReport:
@@ -546,6 +644,7 @@ def recollection(
         superseded=len(decisions) - len(made),
         not_in_save=len(made) - len(pages),
         fullness=tuple(_fullness(pages)),
+        left_out=tuple(_left_out(pages)),
         decided=len(decided),
         cited=overall["only"],
         cited_shown_twice=overall["twice"],
