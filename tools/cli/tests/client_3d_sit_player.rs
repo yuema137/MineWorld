@@ -48,6 +48,10 @@ struct Scene {
     taken: &'static str,
     near: &'static str,
     far: &'static str,
+    /// The seat first sat on and left again while the body is still measured on it.
+    early: &'static str,
+    /// Whether the near case waits until the player's look is measured by its hidden copy.
+    late: bool,
     /// The most frames the client draws in a second; 0: as many as it can.
     fps: u32,
 }
@@ -62,6 +66,8 @@ async fn the_player_sits_and_stands_in_social_cafe() {
         taken: "street-bench-north.2",
         near: "street-bench-north.3",
         far: "street-bench-south.1",
+        early: "",
+        late: false,
         fps: 0,
     })
     .await;
@@ -77,6 +83,8 @@ async fn the_player_sits_and_stands_in_market_town() {
         taken: "street-bench-north.2",
         near: "street-bench-north.3",
         far: "street-bench-south.1",
+        early: "",
+        late: false,
         fps: 0,
     })
     .await;
@@ -103,6 +111,8 @@ async fn the_view_goes_from_standing_to_seated_and_nowhere_else() {
                 taken: "",
                 near,
                 far: "",
+                early: "",
+                late: false,
                 fps,
             };
             let printed = run_player(served.world.address, &scene).await;
@@ -116,6 +126,47 @@ async fn the_view_goes_from_standing_to_seated_and_nowhere_else() {
                 printed.join("\n")
             );
         }
+    }
+}
+
+/// #927's review: once the player's look is measured by its hidden copy, **a sit measures nothing and starts within a
+/// second and a half**, on one seat and on a second. And **a player who sits down and at once thinks better of it
+/// stands and walks**: the body may still be measured on the seat then, and the player once stayed held for good,
+/// waiting for a getting-up clip that nobody played. Sitting down again after that, whenever it comes, ends in a
+/// seated body that is drawn and animated, and in a player who can leave (#929's review).
+#[tokio::test]
+#[ignore = "requires Godot 4.7: cargo test -p mineworld-cli --test client_3d_sit_player -- --ignored"]
+async fn an_early_stand_lets_the_player_go_and_a_late_sit_measures_nothing() {
+    let served = Served::start("social-cafe", "s927-early").await;
+    let scene = Scene {
+        world: "social-cafe",
+        player_seat: "ivan",
+        sitter_seat: "",
+        taken: "",
+        near: "street-bench-north.3,street-bench-south.1",
+        far: "",
+        early: "street-bench-north.3",
+        late: true,
+        fps: 60,
+    };
+    let printed = run_player(served.world.address, &scene).await;
+    drop(served);
+    for line in [
+        "PASS early street-bench-north.3, at once",
+        "PASS early street-bench-north.3, in the hidden clips",
+        "PASS again street-bench-north.3, 0.1 s",
+        "PASS again street-bench-north.3, 0.3 s",
+        "PASS again street-bench-north.3, 1.5 s",
+        "PASS again street-bench-north.3, 4.0 s",
+        "PASS near street-bench-north.3",
+        "PASS near street-bench-south.1",
+        "sit play: PASS",
+    ] {
+        assert!(
+            printed.iter().any(|l| l == line),
+            "no line {line:?}:\n{}",
+            printed.join("\n")
+        );
     }
 }
 
@@ -166,6 +217,8 @@ async fn both_clients_ask_for_the_same_seat() {
         taken: "",
         near: POINT,
         far: "",
+        early: "",
+        late: false,
         fps: 0,
     };
     let printed = run_player(served.world.address, &scene).await;
@@ -297,6 +350,12 @@ fn spawn_player(
         .arg(format!("--sit-taken={}", scene.taken))
         .arg(format!("--sit-near={}", scene.near))
         .arg(format!("--sit-far={}", scene.far))
+        .arg(format!("--sit-early={}", scene.early))
+        .arg(if scene.late {
+            "--sit-late=1"
+        } else {
+            "--sit-late="
+        })
         .arg(format!("--sit-fps={}", scene.fps))
         .args(SLICE_3D_CI)
         .stdout(Stdio::piped())
