@@ -540,6 +540,31 @@ def test_hosted_what_an_answered_prompt_told_is_not_told_again_while_my_line_wai
     assert ["I came" in words for words in model.happened] == [False, True, False]
 
 
+@both_forms
+def test_hosted_what_an_answered_prompt_told_is_not_told_again_after_a_stop(
+    tmp_path: Path, form: str
+) -> None:
+    """I am told why I came and buy bread. The process stops before the world has answered."""
+    walks, buys = answer(form, "walk", TO_EAT), answer(form, "buy", "to have for lunch")
+    first = Hosted(tmp_path, Model(form, walks, buys), seen(20))
+
+    async def before() -> None:
+        await first.hears(bob_says("2", 30))
+        await first.accept(31)
+        await first.sees(seen(90, place=STREET))
+        assert len(first.requested()) == 2
+
+    later = Hosted(tmp_path, Model(form), seen(100, place=STREET))
+
+    async def after() -> None:
+        await later.hears(bob_says("300", 110))
+
+    run(first.lives(before, **_hosted(form)))
+    run(later.lives(after, **_hosted(form)))
+    assert first.model.happened[1] == CAME
+    assert "I came" not in later.model.happened[0]
+
+
 def test_hosted_a_time_with_the_switch_off_leaves_nothing_to_be_shown_for_another_act(
     tmp_path: Path,
 ) -> None:
