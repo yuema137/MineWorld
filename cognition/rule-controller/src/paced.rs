@@ -18,11 +18,11 @@
 //! **It is a function.** [`PacedRuleController::decide`] takes `&self`: what it attempts is a pure
 //! function of its seed, its pace, the time since its last consult and the observation, and the compiler
 //! says so. Every choice is a mix of `(seed, observer, instant)`. "Answer each line once" is kept without a
-//! record of having answered: each consult's window is `[t − elapsed, t)`, the world time since the seat's
-//! previous consult, so consecutive windows tile time and a line heard at `h` lies in exactly one of them
-//! (`ARC-27` note 2026-11-27: a line stamped at a consult's own instant reaches the listener after that
-//! consult, so it is the next window's; `ARC-392`: a host consults an addressed seat one second after the
-//! line). A controller rebuilt
+//! record of having answered: each consult's window is `(t − elapsed, t]`, the world time since the seat's
+//! previous consult, and a line belongs to the window it became **answerable** in: when it has been said, and
+//! never at its own instant (`mineworld_decision::answerable_from`; `ARC-393` note 2026-12-22). Consecutive
+//! windows tile time, so a line lies in exactly one of them, and a consult that comes while it is still being
+//! said does not use it up. A host consults an addressed seat at that very instant (`ARC-392`). A controller rebuilt
 //! after a restart therefore decides exactly as the one that died — which is what lets a killed run
 //! finish the same world (`AC-6` with controllers in the loop).
 //!
@@ -32,9 +32,8 @@
 //!
 //! **It names destinations; the world walks there.** Every walking band asks movement's `walk-to` —
 //! a doorway's place, a person, a point nearby — and movement plans the route, round whatever the
-//! world's geometry holds (`DECISIONS.md` `ARC-75`). The strides are asked one at a time through
-//! [`PacedRuleController::step`], at the cadence of whoever drives the controller. No route, stride or
-//! wall is computed here.
+//! world's geometry holds (`DECISIONS.md` `ARC-75`), and walks it at the walker's speed as world time
+//! passes (`ARC-391`). No route, stride or wall is computed here, and nothing asks for a stride.
 //!
 //! # Classes of chance (`ARC-392`)
 //!
@@ -96,7 +95,7 @@ use mineworld_group_activity::{
 };
 // The seeded draws, moved verbatim to the trait crate every model shares (DL-a SD-DLa-2).
 use mineworld_decision::{Draw, PerHour, mix};
-use mineworld_movement::{Destination, Passage, WalkStep, WalkTo};
+use mineworld_movement::{Destination, Passage, WalkTo};
 use mineworld_sleep::SleepUntil;
 use serde_json::Value;
 
@@ -108,7 +107,8 @@ use crate::initiative::{self, Band};
 use crate::needs::{NeedsPolicy, is_asleep, sleeping};
 use crate::price::{self, Pricing};
 use crate::read::{
-    disclosed_history, distance, doorways, in_activity, may_talk_to, newest_per_speaker, others,
+    answerable_now, disclosed_history, distance, doorways, in_activity, may_talk_to,
+    newest_per_speaker, others,
 };
 use crate::{agenda, offered, rest, social};
 
@@ -162,13 +162,12 @@ pub(crate) const WALKING_ROLL: PerHour = GREETS.plus(APPROACHES).plus(LEAVES).pl
 /// Every action type this rule builds a request for by name: its own bands decide them, so the generic
 /// offered band leaves them out of its draw (`offered.rs`, `DECISIONS.md` `ARC-151`). A band that comes to
 /// decide another action by name adds its type here.
-pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 14] = [
+pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 13] = [
     Talk::ACTION_TYPE,
     // conversation's farewell, offered complete in every running conversation: this rule has no
     // farewell policy, so nobody takes leave by chance (`pr-conversation-closings.md` D-CC-7).
     EndConversation::ACTION_TYPE,
     WalkTo::ACTION_TYPE,
-    WalkStep::ACTION_TYPE,
     Invite::ACTION_TYPE,
     AcceptInvitation::ACTION_TYPE,
     DeclineInvitation::ACTION_TYPE,
@@ -195,8 +194,8 @@ pub struct PacedRuleController {
     /// The world time since the previous consult: the answer window and every initiative's exposure
     /// (`Consult::elapsed`, `ARC-392`).
     elapsed: SimDuration,
-    /// The commute policy and the host's stride cadence; [`None`] plans no commute (`commute.rs`).
-    commute: Option<(Commute, SimDuration)>,
+    /// The commute policy; [`None`] plans no commute (`commute.rs`).
+    commute: Option<Commute>,
     /// The boss policy, for a manager offered `penalize`; [`None`] penalizes nobody (`boss.rs`).
     boss: Option<Boss>,
     /// The needs policy; [`None`] eats, sleeps and wakes by no band (`needs.rs`).
@@ -250,11 +249,11 @@ impl PacedRuleController {
         self
     }
 
-    /// The same controller, setting out for a punctual part of its day by `commute`, with the host
-    /// asking for a stride every `stride` world seconds (`ARC-282`).
+    /// The same controller, setting out for a punctual part of its day by `commute` (`ARC-282`), its
+    /// walk taking a world second a stride at its disclosed speed (`ARC-391`).
     #[must_use]
-    pub const fn commuting(mut self, commute: Commute, stride: SimDuration) -> Self {
-        self.commute = Some((commute, stride));
+    pub const fn commuting(mut self, commute: Commute) -> Self {
+        self.commute = Some(commute);
         self
     }
 
@@ -275,18 +274,17 @@ impl PacedRuleController {
 
     /// The place a due commute heads for at this consult, if any (`commute.rs`).
     fn due(&self, observation: &Observation<Value>) -> Option<PlaceId> {
-        let (commute, stride) = self.commute?;
-        commute.due(observation, self.pace, stride)
+        self.commute?.due(observation, self.pace)
     }
 
     /// The precedence of a due commute among the hard rungs.
     fn precedence(&self) -> Precedence {
         self.commute
-            .map_or(Precedence::First, |(commute, _)| commute.precedence)
+            .map_or(Precedence::First, |commute| commute.precedence)
     }
 
     /// A due commute's request: a `walk-to` its place, asked with no draw; when my walk already goes
-    /// there, only an in-window line may be answered between strides, and nothing redirects the walk.
+    /// there, only an in-window line may be answered on the way, and nothing redirects the walk.
     fn commute(
         &self,
         observation: &Observation<Value>,
@@ -308,7 +306,7 @@ impl PacedRuleController {
     ///
     /// A due commute (`commute.rs`) comes first, or after the two answers when the policy says
     /// `after-replies`: it asks `walk-to` the next part's place, or, when my walk already goes there,
-    /// at most answers a line between strides. Otherwise,
+    /// at most answers a line on the way. Otherwise,
     /// in order: answer the newest line somebody said to me since my last consult, if the server
     /// says I may speak to them; then the agenda and the social initiative; then, sometimes, a
     /// complete affordance the world offers; otherwise, by the seeded draw, greet somebody I may
@@ -388,17 +386,17 @@ impl PacedRuleController {
         let mine = agenda::own(observation);
         // Arrived early at a punctual next part's place, I wait there: it counts as being where my day
         // says (`commute.rs`).
-        let waiting = self.commute.is_some_and(|(commute, stride)| {
-            crate::commute::holds(observation, &commute, self.pace, stride)
-        });
+        let waiting = self
+            .commute
+            .is_some_and(|commute| crate::commute::holds(observation, &commute, self.pace));
         // Hungry with nothing nourishing held: buy food here, or walk toward a disclosed shop, no draw
         // (`needs.rs`, Q-S35-OP1 (b)) — while waiting at a punctual part's place for it to begin, only a
         // purchase here, never a walk away (D-Nc2-5, F-Nd-8), so that an errand does not make me late.
         // No `needs` disclosed, nothing here changes.
         if let Some(decided) = self.needs.as_ref().and_then(|needs| {
             needs.fetch_within(observation, waiting, |to| {
-                self.commute.is_none_or(|(commute, stride)| {
-                    crate::commute::errand_fits(observation, &commute, self.pace, stride, to)
+                self.commute.is_none_or(|commute| {
+                    crate::commute::errand_fits(observation, &commute, self.pace, to)
                 })
             })
         }) {
@@ -496,29 +494,15 @@ impl PacedRuleController {
         .flatten()
     }
 
-    /// The next stride of my own walk, or nothing: what a host asks between two consults of `decide`
-    /// while my walk is disclosed (`step-11-bodies.md` SD-N16).
-    ///
-    /// A separate function, not a band of [`Self::decide`], because `decide` must be asked exactly one
-    /// pace apart for "answer each line once" to hold. `step` answers nothing, greets nobody and takes
-    /// no draw, so asking it at any instant changes nothing `decide` relies on.
-    pub fn step(&self, observation: &Observation<Value>) -> Option<ActionRequest> {
-        crate::act::step(observation)
-    }
-
-    /// The reply to the lowest-id speaker whose newest line was heard in this consult's window and
+    /// The reply to the lowest-id speaker whose newest line became answerable in this consult's window and
     /// whom the server says I may answer — sometimes.
     fn answer(&self, observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
         let me = observation.observer();
         let history = disclosed_history(observation.entity(me)?)?;
         let newest = newest_per_speaker(&history, me);
-        let now = observation.at().seconds();
-        let opened = now.checked_sub(self.elapsed.seconds())?;
         let (speaker, heard) = newest.iter().find(|(speaker, heard)| {
-            let at = heard.at().seconds();
-            // `[now − elapsed, now)`: a line stamped at a consult instant is applied after that consult
-            // (a hosted player's line, ARC-27 note 2026-11-27), so it belongs to the next window.
-            opened <= at && at < now && may_talk_to(observation, **speaker)
+            answerable_now(heard, observation.at(), self.elapsed)
+                && may_talk_to(observation, **speaker)
         })?;
         if draw.below(100, 1) >= ANSWERS {
             return None;

@@ -239,18 +239,6 @@ def test_a_person_moved_by_the_restart_is_caught_and_a_walk_through_a_door_is_no
     assert hosted.resumed_elsewhere("lobby", walked, names) is not None
 
 
-def test_a_world_at_the_brief_cap_runs_with_a_stride_that_fits_its_seats() -> None:
-    """BRIEF.md §4 allows 40 people; `mineworld run --headless` consults at most 29 seats at its default stride and
-    refuses more (ARC-341), so the checks pass the smallest divisor of the 900 s pace above the seat count."""
-
-    def validated(seats: int) -> str:
-        return "  seats      " + ", ".join(f"p{n}" for n in range(seats)) + "\n"
-
-    assert score.stride(validated(3)) == [] and score.stride(validated(29)) == []
-    assert score.stride(validated(30)) == ["--stride", "36"]
-    assert score.stride(validated(40)) == ["--stride", "45"]
-
-
 def test_two_worlds_fail_a1(tmp_path: Path) -> None:
     work = work_with(tmp_path)
     shutil.copytree(FIXTURE, work / "worlds" / "second")

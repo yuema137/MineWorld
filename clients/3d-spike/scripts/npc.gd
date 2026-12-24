@@ -175,8 +175,9 @@ static func _settle(n: NPC, rng: RandomNumberGenerator, p_pose: Pose, seat_y: fl
 ## Drive a PUPPET body from a ground speed measured somewhere else. Unchanged
 ## contract from the mannequin version: the caller still owns the movement and
 ## this only decides what the legs do about it.
-func step(delta: float, speed_mps: float) -> void:
-	body.set_gait(speed_mps)
+## `time_scale`: the world seconds in a wall second, by which the legs tell a time-lapse walk from a jog.
+func step(_delta: float, speed_mps: float, time_scale := 1.0) -> void:
+	body.set_gait(speed_mps, time_scale)
 
 
 func _process(delta: float) -> void:

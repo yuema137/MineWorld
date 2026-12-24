@@ -45,6 +45,7 @@ from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
+from mineworld_cognition.controller.triggers import NotAnswered
 from mineworld_cognition.gateway import Budget, GateOutcome, ModelGateway
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -230,8 +231,28 @@ class PassLine(CognitionModel):
         )
 
 
+class UnaskedRecord(CognitionModel):
+    """One line spoken to the seat that ended without a decision of its own, so that every line can be accounted for: a
+    `decision` names it as its trigger, or this row does. A `preempted` line may still have been answered: its reply was
+    sent before the speaker's newer words arrived. A lockstep seat resumed at an instant it had begun steps that instant
+    again and may repeat a row; `event` tells them apart. The line being asked about and the lines still waiting when
+    the process ends have none."""
+
+    kind: Literal["unasked"] = "unasked"
+    seat: str
+    event: EventIdField
+    """The `spoke` fact."""
+    reason: NotAnswered
+
+
 LogLine = Annotated[
-    DecisionRecord | Counters | ScopeDefectRecord | ScopeChangeRecord | PassLine | ScheduledRecord,
+    DecisionRecord
+    | Counters
+    | ScopeDefectRecord
+    | ScopeChangeRecord
+    | PassLine
+    | ScheduledRecord
+    | UnaskedRecord,
     Field(discriminator="kind"),
 ]
 
@@ -296,6 +317,9 @@ class DecisionLog:
         self._write(record.model_dump_json())
 
     def scope_change(self, record: ScopeChangeRecord) -> None:
+        self._write(record.model_dump_json())
+
+    def unasked(self, record: UnaskedRecord) -> None:
         self._write(record.model_dump_json())
 
     def scheduled(self, record: ScheduledRecord) -> None:

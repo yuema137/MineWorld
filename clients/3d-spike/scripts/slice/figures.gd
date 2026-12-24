@@ -2,10 +2,12 @@
 ## (step-15 §4.6, §8.6, D-16c-8).
 ##
 ## Each observation gives a person's position; a figure no longer jumps there.
-## It walks toward the newest observed position at the speed the person was
-## observed to move (capped at the player's jog, `Player.JOG_SPEED`, never
-## faster), with the gait the player's own body uses (`NPC.step`), facing its
-## motion, and turns to the observed facing when it arrives. A figure first
+## It walks toward the newest observed position at the speed the world walks
+## them — their disclosed `walking.speed_mm_s` × the time scale (`ARC-391`), the
+## honest picture of a fast-forwarded world — else at the speed they were
+## observed to move (capped at the player's jog, `Player.JOG_SPEED`), with the
+## gait the player's own body uses (`NPC.step`, its cycle at the drawn speed),
+## facing its motion, and turns to the observed facing when it arrives. A figure first
 ## seen, or more than PLACE_GAP behind its observed position (a crossing into
 ## view, a long correction), is PLACED there instead. A person who leaves view
 ## walks the last metres into the bound door nearest where they were last seen,
@@ -41,6 +43,8 @@ const STEP_GAP_LONGEST := 1.0
 const ON_GOAL := 0.01
 
 var world_root: Node3D
+## World seconds in a wall second (`SliceLink`): a figure's legs show a time-lapse walk by it, never a jog.
+var time_scale := 1
 var layout: SliceLayout
 ## The pack's cast binding: which body draws a person, from the look the world
 ## disclosed (ARC-92). Null draws every person as a town figure.
@@ -183,7 +187,8 @@ func observe(seen: Dictionary) -> Dictionary:
 		if label != null:
 			label.text = s["label"]
 		var gap := _flat(at - n.global_position).length()
-		if gap > PLACE_GAP and not _seated.has(id):
+		var drawn := float(s.get("drawn_speed", 0.0))
+		if gap > maxf(PLACE_GAP, drawn * CATCH_UP) and not _seated.has(id):
 			n.global_position = at
 			placements.append({"id": id, "gap": gap, "first": false, "at": at})
 		var g: Dictionary = _goal[id]
@@ -191,9 +196,14 @@ func observe(seen: Dictionary) -> Dictionary:
 		var speed: float = g["speed"]
 		var changed: float = g["changed"]
 		if moved > 0.0005:
-			speed = minf(moved / clampf(now - changed, STEP_GAP_SHORTEST, STEP_GAP_LONGEST), Player.JOG_SPEED)
+			# The stride that ends a walk arrives with the `walking` record already gone: it is drawn at the
+			# walk's speed, not at an observed one capped at a jog (`ARC-391`).
+			if not (drawn <= 0.0 and g.get("on_walk", false)):
+				speed = minf(moved / clampf(now - changed, STEP_GAP_SHORTEST, STEP_GAP_LONGEST), Player.JOG_SPEED)
 			changed = now
-		_goal[id] = {"at": at, "yaw": s["yaw"], "speed": speed, "changed": changed}
+		if drawn > 0.0:
+			speed = drawn
+		_goal[id] = {"at": at, "yaw": s["yaw"], "speed": speed, "changed": changed, "on_walk": drawn > 0.0}
 	var left := []
 	for id in nodes.keys():
 		if not seen.has(id):
@@ -258,12 +268,12 @@ func _walk(n: NPC, to: Vector3, speed: float, delta: float, rest_yaw: Variant) -
 			n.rotation.y = lerp_angle(n.rotation.y, float(rest_yaw), minf(1.0, delta * 8.0))
 		n.step(delta, 0.0)
 		return true
-	var v := minf(Player.JOG_SPEED, maxf(speed, dist / CATCH_UP))
+	var v := minf(maxf(Player.JOG_SPEED, speed), maxf(speed, dist / CATCH_UP))
 	var m := minf(v * delta, dist)
 	var p := n.global_position + d / dist * m
 	n.global_position = Vector3(p.x, to.y, p.z)
 	n.rotation.y = atan2(d.x, d.z)
-	n.step(delta, m / delta)
+	n.step(delta, m / delta, float(maxi(1, time_scale)))
 	return m >= dist
 
 

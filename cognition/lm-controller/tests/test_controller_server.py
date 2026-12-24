@@ -71,7 +71,7 @@ REPLY_S = 2.0
 FALLBACK_BOUND_S = HOLD_S + PACE_S + 2
 """AP6-8's kill bound: the fallback's request appears within hold + one pace + 2 s."""
 KILL_SCALE = 12
-"""AP6-8's world: social-cafe's own `hosting:` scale."""
+"""AP6-8's world: twelve times real time, so that the fallback acts within the bound."""
 COGNITION_TOML = """\
 server         = "{url}"
 invite_env     = "MINEWORLD_INVITE"

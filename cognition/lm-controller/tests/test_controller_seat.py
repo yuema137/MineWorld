@@ -880,6 +880,13 @@ def _stale_triggers(tmp_path: Path) -> int:
     return int(counters[-1]["stale_triggers"])
 
 
+def _late(tmp_path: Path) -> list[str]:
+    """The lines the log says were too late to ask about."""
+    lines = (tmp_path / "store" / "alice.decisions.jsonl").read_text(encoding="utf-8").splitlines()
+    rows = [json.loads(line) for line in lines]
+    return [row["event"] for row in rows if row["kind"] == "unasked" and row["reason"] == "late"]
+
+
 def test_a_trigger_whose_deadline_passes_before_the_first_observation_is_discarded_unasked(
     tmp_path: Path,
 ) -> None:
@@ -904,6 +911,29 @@ def test_a_trigger_whose_deadline_passes_before_the_first_observation_is_discard
     assert backend.requests == []
     assert _decisions(tmp_path) == []
     assert _stale_triggers(tmp_path) == 1
+    assert _late(tmp_path) == ["2"]
+
+
+def test_an_arrival_too_late_to_ask_about_is_counted_but_has_no_row(tmp_path: Path) -> None:
+    # The rows account for lines spoken to the seat (pr-conversation-closings §15.7); an arrival is not one.
+    arrived = Trigger(event=EventId("2"), kind="arrived", speaker=EntityId("5"), words="")
+
+    async def scenario() -> None:
+        clock = FakeClock()
+        link = Link(welcome(resume=1))
+        runner = _runner(tmp_path, ScriptedServer(link), clock, ScriptedAnswers(_nothing))
+        task = asyncio.create_task(runner.run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        runner._pending.offer(arrived, 1, clock.now)  # pyright: ignore[reportPrivateUsage]
+        await _settle()
+        clock.now += 25.0
+        link.say(observation(1))
+        await _settle()
+        await _cancel(task)
+
+    run(scenario())
+    assert _stale_triggers(tmp_path) == 1
+    assert _late(tmp_path) == []
 
 
 def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keeps_the_seat(
@@ -956,6 +986,7 @@ def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keep
         "only the refused consult is logged"
     )
     assert _stale_triggers(tmp_path) == 1
+    assert _late(tmp_path) == ["2"]
 
 
 def _scripted_outcomes(monkeypatch: pytest.MonkeyPatch, outcomes: list[str]) -> list[str]:
@@ -1011,6 +1042,10 @@ def test_three_stale_consults_in_a_row_hand_the_seat_back_as_a_stale_streak(
         ("fell_back", "stale-streak")
     ]
     assert _stale_triggers(tmp_path) == 3
+    decided = [record.input.trigger.event for record in _decisions(tmp_path)]
+    assert len(_late(tmp_path)) == 2 and not set(decided) & set(_late(tmp_path)), (
+        "each line has a decision or a row, never both"
+    )
 
 
 def test_a_non_stale_consult_resets_the_stale_streak(

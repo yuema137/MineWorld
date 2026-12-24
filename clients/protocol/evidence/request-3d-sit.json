@@ -7,11 +7,11 @@
       "actor_location": {
         "facing": {
           "pitch": null,
-          "yaw": 165197
+          "yaw": 167206
         },
         "local": {
-          "x": 3053,
-          "y": 2549,
+          "x": 3065,
+          "y": 2561,
           "z": 0
         },
         "place": {

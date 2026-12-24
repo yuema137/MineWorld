@@ -22,7 +22,7 @@ use support::{Client, INVITE, MARKET_PACK, SaveDir, Server, file_containing, joi
 /// The server's hold in this test, in wall seconds.
 /// The town's initiatives are a rate per world hour at every cadence (ARC-392), so "the town lives during the
 /// hold" needs world time: 17 wall seconds at 24x (the fastest a shared world runs) are 408 world seconds, where
-/// 10 s at the pack's 12x were 84, in which Market Town may record nothing.
+/// 10 s at the pack's real time are 10, in which Market Town may record nothing.
 const HOLD: u64 = 20;
 
 /// World seconds per wall second: the fastest a world that is not `--solo` may run.

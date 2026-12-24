@@ -3,8 +3,8 @@
 //! The worlds are test-time copies of `worlds/bodies-yard`'s shape: its court, verbatim, and a hall of
 //! the same size and door whose furniture is drawn for each claim — a wall with a 1 100 mm slot, a
 //! U-shaped pocket, a table, an enclosed ring — plus an attic no passage reaches. A scripted session
-//! drives the real `mineworld server`: `walk-to`, then `walk-step` until the server refuses a step
-//! because the walk is over. What happened is read back from the save, facts decoded with this file's
+//! drives the real `mineworld server`: `walk-to`, then the world walks it, a stride a world second
+//! (`ARC-391`), until the walk is no longer disclosed. What happened is read back from the save, facts decoded with this file's
 //! own mirrors of the payloads (the `bodies/mod.rs` practice, DO-12).
 //!
 //! ```text
@@ -201,6 +201,7 @@ fn walk_to_person(actor: EntityId, person: EntityId) -> Value {
     )
 }
 
+/// A request for the action `ARC-391` removed: nobody provides it any more.
 fn walk_step(actor: EntityId) -> Value {
     request(actor, "walk-step", None, json!({}))
 }
@@ -217,17 +218,69 @@ fn code(result: &ActionResult) -> Option<String> {
     }
 }
 
-/// Steps until the server refuses a step because there is no walk; returns the steps accepted.
+/// Whether `me`'s own `walking` record is disclosed in `observation`.
+fn walking_seen(observation: &mineworld_server::WireObservation, me: EntityId) -> bool {
+    observation.entity(me).is_some_and(|entity| {
+        entity
+            .components()
+            .iter()
+            .any(|record| record.component_type().as_str() == "walking")
+    })
+}
+
+/// Waits until the world has walked `me`'s walk to its end — its `walking` record is no longer disclosed —
+/// and returns how many of `me`'s positions it saw on the way. Nobody steps a walk (`ARC-391`). A frame
+/// queued before the walk began shows no walk either, so the walk is first seen under way (within five
+/// seconds; a walk the world finished before any frame showed it is over already).
 async fn step_out(client: &mut Client, me: EntityId) -> usize {
-    for steps in 0..80 {
-        let (_, result) = client.submit(walk_step(me)).await;
-        match result {
-            ActionResult::Accepted { .. } => {}
-            ActionResult::Rejected(Rejection::PreconditionFailed) => return steps,
-            other => panic!("a step is accepted, or refused once the walk is over: {other:?}"),
+    let under_way = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        client.observation_where("the walk under way", |observation| {
+            walking_seen(observation, me)
+        }),
+    )
+    .await;
+    if under_way.is_err() {
+        return 0;
+    }
+    let mut positions = 0;
+    let mut last = None;
+    loop {
+        let observation = client.observation().await;
+        let at = observation
+            .entity(me)
+            .and_then(|entity| entity.location())
+            .copied();
+        if at != last {
+            positions += 1;
+            last = at;
+        }
+        if !walking_seen(&observation, me) {
+            return positions;
         }
     }
-    panic!("the walk did not end in 80 steps");
+}
+
+/// Waits until `me` has been seen at `count` new positions: the world's strides of their walk.
+async fn strides_seen(client: &mut Client, me: EntityId, count: usize) {
+    let mut seen = 0;
+    let mut last = client
+        .observation()
+        .await
+        .entity(me)
+        .and_then(|entity| entity.location())
+        .copied();
+    while seen < count {
+        let observation = client.observation().await;
+        let at = observation
+            .entity(me)
+            .and_then(|entity| entity.location())
+            .copied();
+        if at != last {
+            seen += 1;
+            last = at;
+        }
+    }
 }
 
 /// The walking record the observer's own observation discloses: its next waypoints, as (x, y).
@@ -530,9 +583,7 @@ async fn a_walk_to_a_person_behind_the_table_stops_on_the_near_side_and_follows_
     let mut bea_client = Client::connect(server.address).await;
     bea_client.join("bea").await;
     client.submit(walk_to_person(ada, bea)).await;
-    for _ in 0..2 {
-        client.submit(walk_step(ada)).await;
-    }
+    strides_seen(&mut client, ada, 2).await;
     let (_, moved) = bea_client.submit(stride(bea, hall, 6_500, 7_900)).await;
     assert!(matches!(moved, ActionResult::Accepted { .. }), "{moved:?}");
     step_out(&mut client, ada).await;
@@ -630,8 +681,9 @@ async fn walks_nobody_can_make_are_refused_by_name() {
         Some("malformed-payload"),
         "{malformed:?}"
     );
-    let (_, idle) = client.submit(walk_step(ada)).await;
-    assert_eq!(idle, ActionResult::Rejected(Rejection::PreconditionFailed));
+    // `walk-step` is no action any more (`ARC-391`): nobody provides it.
+    let (_, gone) = client.submit(walk_step(ada)).await;
+    assert_eq!(gone, ActionResult::Unavailable);
     drop(server);
     assert!(
         !facts(Path::new(save.path()))
@@ -655,17 +707,17 @@ async fn a_walk_is_replaced_stopped_and_survives_a_shove() {
     let (hall, ada, dan) = (id["hall"], id["ada"], id["dan"]);
     let save = SaveDir::new("walking-superseded-save");
     let (server, mut client, _) = session(&pack, &save, "ada", &[]).await;
+    let mut dan_client = Client::connect(server.address).await;
+    dan_client.join("dan").await;
     client.submit(walk_to_point(ada, hall, 1_500, 4_500)).await;
-    // 1 414 mm away: one step does not get there, so the move below stops a walk in progress.
+    // 1 414 mm away: one stride does not get there, so the move below, asked before the world's first
+    // stride a second later, stops a walk in progress.
     client.submit(walk_to_point(ada, hall, 2_500, 8_500)).await;
-    client.submit(walk_step(ada)).await;
     let (_, moved) = client.submit(stride(ada, hall, 1_500, 7_500)).await;
     assert!(matches!(moved, ActionResult::Accepted { .. }), "{moved:?}");
     // Then south to (1 500, 4 500); one stride to (1 500, 6 160), 718 mm from Dan, who shoves Ada.
     client.submit(walk_to_point(ada, hall, 1_500, 4_500)).await;
-    client.submit(walk_step(ada)).await;
-    let mut dan_client = Client::connect(server.address).await;
-    dan_client.join("dan").await;
+    strides_seen(&mut client, ada, 1).await;
     let (_, shoved) = dan_client
         .submit(request(dan, "shove", Some(ada), json!({})))
         .await;
@@ -686,10 +738,12 @@ async fn a_walk_is_replaced_stopped_and_survives_a_shove() {
     );
 }
 
-/// NV-2 (g) on the server: eight hours of the world pass in a wall second (`--time-scale 28800`), more
-/// than a day in the wait below, and nobody who is not stepped moves.
+/// NV-2 (g) on the server, reversed by `ARC-391`: a walk takes world time and nobody steps it. Eight hours
+/// of the world pass in a wall second (`--time-scale 28800`): the walk is walked to its end at once, one
+/// stride a world second — 3 000 mm north along x = 1 500, clear of the hall's furniture, in
+/// ceil(3 000 / 1 340) = 3 world seconds.
 #[tokio::test]
-async fn a_walk_nobody_steps_takes_no_calendar_time() {
+async fn a_walk_takes_world_time_and_nobody_steps_it() {
     let directory = fresh("walking-idle");
     let pack = world(&directory, &[("ada", "hall", 1_500, 1_500)], &[], true);
     let id = ids(&pack);
@@ -697,29 +751,48 @@ async fn a_walk_nobody_steps_takes_no_calendar_time() {
     let save = SaveDir::new("walking-idle-save");
     let (server, mut client, _) =
         session(&pack, &save, "ada", &["--time-scale", "28800", "--solo"]).await;
-    client.submit(walk_to_point(ada, hall, 4_500, 1_500)).await;
-    let before = next_waypoints(&mut client, ada).await;
-    let started = server.status().await["at"]
-        .as_i64()
-        .expect("the world's instant");
-    tokio::time::sleep(std::time::Duration::from_secs(4)).await;
-    let later = server.status().await["at"]
-        .as_i64()
-        .expect("the world's instant");
-    println!("world time {started} → {later}");
-    assert!(
-        later - started >= 86_400,
-        "a day passed: {started} → {later}"
-    );
-    assert_eq!(
-        next_waypoints(&mut client, ada).await,
-        before,
-        "the walk waits"
-    );
+    client.submit(walk_to_point(ada, hall, 1_500, 4_500)).await;
+    step_out(&mut client, ada).await;
     drop(server);
     let facts = facts(Path::new(save.path()));
-    assert!(trail(&facts, ada).is_empty(), "no stride without a step");
-    assert!(outcomes(&facts, ada).is_empty(), "and nothing ended it");
+    assert_eq!(
+        trail(&facts, ada),
+        [
+            (hall, (1_500, 2_840)),
+            (hall, (1_500, 4_180)),
+            (hall, (1_500, 4_500))
+        ],
+        "three strides of at most 1 340 mm"
+    );
+    assert_eq!(outcomes(&facts, ada), ["arrived"]);
+    let instants = walk_instants(Path::new(save.path()), ada);
+    println!("walk-started, arrivals, walk-ended at: {instants:?}");
+    let started = instants[0];
+    assert_eq!(
+        instants.iter().map(|at| at - started).collect::<Vec<_>>(),
+        [0, 1, 2, 3, 3],
+        "a stride each world second, from the second after walk-to"
+    );
+}
+
+/// The world instants of `walker`'s first `walk-started`, each of their `arrived` after it, and `walk-ended`, in
+/// order (the genesis placement, an `arrived` too, comes before the walk and is not counted).
+fn walk_instants(save: &Path, walker: EntityId) -> Vec<i64> {
+    let mut begun = false;
+    Tables::read(save)
+        .facts
+        .iter()
+        .filter_map(|(_, bytes)| {
+            let fact: EventEnvelope = format::decode(bytes, "fact").expect("a fact");
+            let kind = fact.payload().event_type().as_str().to_owned();
+            let payload: Value = serde_json::from_slice(fact.payload().payload()).expect("JSON");
+            begun |= kind == "walk-started" && entity(&payload["person"]) == walker;
+            (begun
+                && ["walk-started", "arrived", "walk-ended"].contains(&kind.as_str())
+                && entity(&payload["person"]) == walker)
+                .then(|| fact.at().seconds())
+        })
+        .collect()
 }
 
 /// M-N3's scenario: a crate across the direct line is planned round, never pushed.
@@ -815,7 +888,7 @@ async fn without_bodies_a_walk_is_straight() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// NV-4 — determinism: two processes, a SIGKILL between two walk-steps, and replay
+// NV-4 — determinism: two processes, a SIGKILL between two strides, and replay
 // ---------------------------------------------------------------------------------------------
 
 /// Set in the child process, which runs the walk's first part into the save named by its value and
@@ -824,10 +897,11 @@ const CHILD: &str = "WALKING_NV4_CHILD";
 const INSTANCE: u128 = 0x0012_0001_0000_0000_0000_0000_0000_0004;
 
 /// The NV-4 walk: from (10 000, 4 500) in the hall, round a crate standing on the line to the door, to
-/// (2 000, 5 000) in the court — `walk-to` and six steps: (10 190, 3 890) and (11 410, 3 890), the
-/// crate's grown corners (south and north are equally short; the tie is the search's to break), the
-/// door, the crossing, two strides. The child is killed after the crossing. A route with a tie is
-/// what makes the search's order observable (M-N4).
+/// (2 000, 5 000) in the court — `walk-to` at t 10, then six strides the world takes at t 11 … 16
+/// (`ARC-391`): (10 190, 3 890) and (11 410, 3 890), the crate's grown corners (south and north are
+/// equally short; the tie is the search's to break), the door, the crossing, two strides. The child is
+/// killed after the crossing, at t 14. A route with a tie is what makes the search's order observable
+/// (M-N4).
 fn nv4_pack(directory: &Scratch) -> PathBuf {
     world(
         directory,
@@ -837,26 +911,20 @@ fn nv4_pack(directory: &Scratch) -> PathBuf {
     )
 }
 
-fn nv4_requests(pack: &Path) -> Vec<ActionRecord> {
+fn nv4_request(pack: &Path) -> ActionRecord {
     let id = ids(pack);
-    let walk_to = walk_to_point(id["ada"], id["court"], 2_000, 5_000);
-    let step = walk_step(id["ada"]);
+    let request = walk_to_point(id["ada"], id["court"], 2_000, 5_000);
     // A record's payload is the encoded bytes, as the server encodes a submitted payload.
-    std::iter::once(walk_to)
-        .chain(std::iter::repeat_n(step, 6))
-        .map(|request| {
-            let bytes = serde_json::to_vec(&request["payload"]["payload"]).expect("encodes");
-            serde_json::from_value(json!({
-                "action_type": request["action_type"],
-                "payload": bytes,
-            }))
-            .expect("a record")
-        })
-        .collect()
+    let bytes = serde_json::to_vec(&request["payload"]["payload"]).expect("encodes");
+    serde_json::from_value(json!({
+        "action_type": request["action_type"],
+        "payload": bytes,
+    }))
+    .expect("a record")
 }
 
-/// Creates the save at `save` and dispatches `requests[range]` at their fixed instants.
-fn nv4_run(pack: &Path, save: &Path, range: std::ops::Range<usize>, create: bool) {
+/// Creates the save at `save` and dispatches the walk-to at t 10, or resumes it; then advances to `until`.
+fn nv4_run(pack: &Path, save: &Path, until: i64, create: bool) {
     let world_pack = WorldPack::read(pack).expect("reads");
     let ada = ids(pack)["ada"];
     let mut persistent = if create {
@@ -881,31 +949,28 @@ fn nv4_run(pack: &Path, save: &Path, range: std::ops::Range<usize>, create: bool
             .expect("resumes")
             .0
     };
-    let requests = nv4_requests(pack);
-    for index in range {
-        let at = WorldTime::from_seconds(10 + i64::try_from(index).expect("small"));
+    if create {
+        let at = WorldTime::from_seconds(10);
         let _ = persistent.advance_to(at).expect("advances");
-        let intent = ActionIntent::new(
-            ActionId::from_raw(u64::try_from(index).expect("small") + 1),
-            ada,
-            requests[index].clone(),
-            at,
-        );
+        let intent = ActionIntent::new(ActionId::from_raw(1), ada, nv4_request(pack), at);
         let dispatched = persistent.dispatch(&intent, at).expect("dispatches");
         assert!(
             matches!(dispatched.result(), ActionResult::Accepted { .. }),
-            "request {index}: {:?}",
+            "the walk-to: {:?}",
             dispatched.result()
         );
     }
+    let _ = persistent
+        .advance_to(WorldTime::from_seconds(until))
+        .expect("advances");
 }
 
 #[test]
-fn a_walk_killed_between_two_steps_resumes_to_the_same_bytes_and_replays() {
+fn a_walk_killed_between_two_strides_resumes_to_the_same_bytes_and_replays() {
     if let Some(target) = std::env::var_os(CHILD) {
         let target = PathBuf::from(target);
         let pack = target.join("walking-yard");
-        nv4_run(&pack, &target.join("save"), 0..5, true);
+        nv4_run(&pack, &target.join("save"), 14, true);
         println!("NV4-READY");
         std::thread::sleep(std::time::Duration::from_secs(600));
         return;
@@ -914,12 +979,14 @@ fn a_walk_killed_between_two_steps_resumes_to_the_same_bytes_and_replays() {
     let pack = nv4_pack(&directory);
     // The uninterrupted run.
     let whole = directory.join("whole");
-    nv4_run(&pack, &whole, 0..7, true);
+    // The same host inputs as the killed run: advanced to t 14, then to t 17 (each advance is a journal row).
+    nv4_run(&pack, &whole, 14, true);
+    nv4_run(&pack, &whole, 17, false);
     // The killed run: a child process creates the save, walks to the third step, and is killed.
     let mut child = std::process::Command::new(std::env::current_exe().expect("this test binary"))
         .args([
             "--exact",
-            "a_walk_killed_between_two_steps_resumes_to_the_same_bytes_and_replays",
+            "a_walk_killed_between_two_strides_resumes_to_the_same_bytes_and_replays",
             "--nocapture",
             "--test-threads",
             "1",
@@ -941,7 +1008,7 @@ fn a_walk_killed_between_two_steps_resumes_to_the_same_bytes_and_replays() {
     );
     let killed = directory.join("save");
     let walking_at_kill = Tables::read(&killed).facts.len();
-    nv4_run(&pack, &killed, 5..7, false);
+    nv4_run(&pack, &killed, 17, false);
     let (a, b) = (Tables::read(&whole), Tables::read(&killed));
     println!(
         "NV-4: {} facts uninterrupted; the killed save held {walking_at_kill} and resumed to {}",

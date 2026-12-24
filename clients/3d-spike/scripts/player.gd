@@ -17,6 +17,14 @@ extends CharacterBody3D
 
 const WALK_SPEED := 1.45
 const JOG_SPEED := 3.10
+## The keys' ceiling, metres per wall second: MAX_STRIDE's 1.9 m a report at a budget of 10 reports a second
+## (`PROTOCOL.md` §6.2; `pr-research-parity.md` §4.6 N2). Above it a budgeted client would be refused.
+const KEY_CEILING := 19.0
+## How fast the world walks me, metres per world second (my disclosed `gait`; movement's default 1.34 m/s), and
+## the time scale (`ARC-69`): the keys move me at their product, as the world draws everyone else (`ARC-391`,
+## Q-RP-2 A), never above KEY_CEILING. The link sets both.
+var world_speed := 1.34
+var time_scale := 1
 const ACCEL := 9.0
 const DECEL := 12.0
 const EYE_HEIGHT := CameraRig.EYE_HEIGHT
@@ -255,7 +263,8 @@ func _physics_process(delta: float) -> void:
 		if wish.length() > 1.0:
 			wish = wish.normalized()
 
-	var target_speed := JOG_SPEED if (driving and Input.is_action_pressed("jog")) else WALK_SPEED
+	var base := world_speed * (JOG_SPEED / WALK_SPEED) if (driving and Input.is_action_pressed("jog")) else world_speed
+	var target_speed := minf(base * float(maxi(1, time_scale)), KEY_CEILING)
 	var target := wish * target_speed
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rate := ACCEL if wish.length() > 0.01 else DECEL
@@ -278,7 +287,7 @@ func _physics_process(delta: float) -> void:
 
 	# The same mannequin the NPCs use, walking at the speed the body is
 	# actually moving.
-	body.step(delta, _speed_smooth)
+	body.step(delta, _speed_smooth, float(maxi(1, time_scale)))
 
 	# Cameras last: the body transform is final for this tick, and the
 	# third-person collision ray is a space query, which is legal here.

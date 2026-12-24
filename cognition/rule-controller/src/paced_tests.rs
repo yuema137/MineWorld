@@ -11,7 +11,7 @@ use mineworld_contracts::{
 };
 use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
 use mineworld_movement::{
-    Destination, Move, Passage, Passages, WalkStep, WalkTo, Walking, move_offer_requirement,
+    Destination, Move, Passage, Passages, WalkTo, Walking, move_offer_requirement,
 };
 use serde_json::{Value, json};
 
@@ -72,8 +72,6 @@ struct View {
     /// step-11 SD-N8).
     my_walk: Option<Destination>,
     bobs_walk: bool,
-    /// Whether the world offers me `walk-step` (only to a walker, in the real world).
-    walk_step_offered: bool,
 }
 
 impl View {
@@ -94,7 +92,6 @@ impl View {
             )],
             my_walk: None,
             bobs_walk: false,
-            walk_step_offered: false,
         }
     }
 
@@ -136,13 +133,6 @@ impl View {
                     move_offer_requirement(),
                 ));
             }
-        }
-        if self.walk_step_offered {
-            affordances.push(Affordance::available(
-                WalkStep::ACTION_TYPE,
-                None,
-                move_offer_requirement(),
-            ));
         }
         for (person, location, may_talk) in &self.people {
             let mut other = PerceivedEntity::new(id(*person), EntityType::Person).at(*location);
@@ -250,7 +240,7 @@ fn a_line_is_answered_in_one_window_only_and_never_again() {
     view.at = NOW + PACE;
     assert!(replies_to_bob(&view).is_empty(), "never twice");
 
-    // The boundaries: `[t - pace, t)`.
+    // The boundaries, for a line of one second: `[t - pace, t)` by its beginning.
     view.at = NOW;
     view.heard = vec![said(BOB, "the coffee is good today", NOW - PACE - 1)];
     assert!(
@@ -259,6 +249,72 @@ fn a_line_is_answered_in_one_window_only_and_never_again() {
     );
     view.heard = vec![said(BOB, "the coffee is good today", NOW - PACE)];
     assert!(!replies_to_bob(&view).is_empty(), "(t - pace) is inside");
+}
+
+/// Bob's line, said for `lasts` seconds from `from`.
+fn said_for(words: &str, from: i64, lasts: i64) -> Heard {
+    Heard::new(
+        PersonId::new(id(BOB), EntityType::Person).expect("a person"),
+        WorldTime::from_seconds(from),
+        WorldTime::from_seconds(from + lasts),
+        Utterance::new(words).expect("a legal utterance"),
+    )
+}
+
+/// Issue #873. A line that is still being said at a consult is not used up by it: whatever the lattice, and however
+/// long the line, exactly one consult can answer it, the reply consult at its end. The host is played here: consults
+/// on a lattice of `period` seconds and at the line's end, each told the time since the last, with the server's
+/// verdict on `talk` (`Busy` while Bob speaks). Mutant: the window by the line's beginning again.
+#[test]
+fn a_line_is_answerable_at_its_end_and_only_there_whatever_the_lattice() {
+    for period in [1, 7, 60, 900] {
+        for lasts in [1, 2, 3, 59, 60, 75] {
+            for offset in [0, 1, 6, 59, 450] {
+                let from = NOW + offset;
+                let until = from + lasts;
+                let mut consults: Vec<i64> = (0..=(1_000 / period) + 2)
+                    .map(|round| NOW + round * period)
+                    .collect();
+                consults.push(until);
+                consults.sort_unstable();
+                consults.dedup();
+                let mut view = View::new();
+                view.heard = vec![said_for("the coffee is good today", from, lasts)];
+                let mut last = NOW - period;
+                let mut answered = Vec::new();
+                for at in consults {
+                    view.at = at;
+                    view.people[0].2 = !(from..until).contains(&at);
+                    let heard = if at < from {
+                        Vec::new()
+                    } else {
+                        view.heard.clone()
+                    };
+                    let observation = View {
+                        heard,
+                        ..view.clone()
+                    }
+                    .build();
+                    let elapsed = SimDuration::from_seconds(at - last);
+                    last = at;
+                    if (0..SEEDS).any(|seed| {
+                        controller(seed)
+                            .since(elapsed)
+                            .decide(&observation)
+                            .and_then(|request| talk(&request))
+                            .is_some_and(|(_, words)| words.starts_with("I remember you"))
+                    }) {
+                        answered.push(at);
+                    }
+                }
+                assert_eq!(
+                    answered,
+                    [until],
+                    "period {period}, a line of {lasts} s begun at +{offset}"
+                );
+            }
+        }
+    }
 }
 
 /// The hosted case (`ARC-27` note 2026-11-27): a player's line stamped at the listener's consult
@@ -534,78 +590,7 @@ fn on_a_street_of_five_doors_every_door_is_chosen_and_each_is_kept_for_a_window(
     );
 }
 
-/// SD-N16: `step` asks for the next stride of *my* walk — `walk-step`, by me, with no payload but an
-/// empty one — exactly when my walk is disclosed and the world offers `walk-step`; otherwise nothing.
-#[test]
-fn step_asks_for_my_stride_only_while_my_walk_is_disclosed_and_offered() {
-    let cases = [
-        (
-            true,
-            true,
-            false,
-            true,
-            "my walk disclosed, walk-step offered",
-        ),
-        (true, false, false, false, "walk-step not offered"),
-        (false, true, false, false, "no walk of mine disclosed"),
-        (false, true, true, false, "only Bob's walk disclosed"),
-    ];
-    for (my_walk, offered, bobs_walk, steps, what) in cases {
-        let view = View {
-            my_walk: my_walk.then_some(Destination::Place(in_cafe(6_000, 6_000))),
-            walk_step_offered: offered,
-            bobs_walk,
-            ..View::new()
-        };
-        let asked = controller(7).step(&view.build());
-        assert_eq!(asked.is_some(), steps, "{what}");
-        if let Some(request) = asked {
-            assert_eq!(*request.action_type(), WalkStep::ACTION_TYPE, "{what}");
-            assert_eq!(request.actor(), id(ME), "{what}: asked by me");
-            assert_eq!(request.target(), None, "{what}: against nobody");
-            assert_eq!(request.payload().payload(), b"{}", "{what}: no payload");
-        }
-    }
-}
-
-/// SD-N16 / F-N14: `step` never answers, greets or draws. With a line waiting in my window it still
-/// asks only for the stride; its answer is the same for every seed and at every instant; and asking
-/// it twice on one observation gives the same answer.
-#[test]
-fn step_never_answers_takes_no_draw_and_is_a_function_of_the_observation() {
-    let mut view = View {
-        my_walk: Some(Destination::Place(in_cafe(6_000, 6_000))),
-        walk_step_offered: true,
-        heard: vec![said(BOB, "hello", NOW - 30)],
-        ..View::new()
-    };
-    let mut answers = Vec::new();
-    for at in (NOW..NOW + 20 * PACE).step_by(97) {
-        view.at = at;
-        let observation = view.build();
-        for seed in 0..SEEDS {
-            let first = controller(seed).step(&observation);
-            assert_eq!(
-                first,
-                controller(seed).step(&observation),
-                "seed {seed} at {at}"
-            );
-            answers.push(first);
-        }
-    }
-    assert!(
-        answers.windows(2).all(|pair| pair[0] == pair[1]),
-        "one answer for every seed and instant"
-    );
-    assert!(
-        answers[0]
-            .as_ref()
-            .is_some_and(|request| *request.action_type() == WalkStep::ACTION_TYPE),
-        "and it is the stride, never a reply"
-    );
-}
-
-/// DL-a SD-DLa-2: `rule`, held as a host holds it (`dyn SeatModel`), decides and steps exactly as
+/// DL-a SD-DLa-2: `rule`, held as a host holds it (`dyn SeatModel`), decides exactly as
 /// `PacedRuleController::new(seed, pace)` on every view these tests build — a line waiting, my walk
 /// disclosed or not, walking offered or not, across seeds, instants and two paces.
 #[test]
@@ -622,7 +607,6 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
         },
         View {
             my_walk: Some(Destination::Place(in_cafe(6_000, 6_000))),
-            walk_step_offered: true,
             ..View::new()
         },
         View {
@@ -642,7 +626,6 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
                         seed: Seed::new(seed),
                         elapsed: SimDuration::from_seconds(pace),
                         period: SimDuration::from_seconds(pace),
-                        stride: SimDuration::from_seconds(30),
                         observation: &observation,
                     };
                     let decision = rule.decide(&consult);
@@ -650,11 +633,6 @@ fn rule_as_a_seat_model_is_the_paced_controller() {
                         decision,
                         paced.decide(&observation),
                         "decide: seed {seed}, at {at}"
-                    );
-                    assert_eq!(
-                        rule.step(&consult),
-                        paced.step(&observation),
-                        "step: seed {seed}"
                     );
                     decided += usize::from(decision.is_some());
                 }

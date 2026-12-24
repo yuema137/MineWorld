@@ -365,6 +365,10 @@ async fn a_paused_town_stands_still_and_resumes_where_it_stopped() {
         "server",
         MARKET_PACK,
         "--town",
+        // Pinned: the town must act within 30 wall seconds of resuming. At the pack's real time (`ARC-391`)
+        // nobody may act for two minutes; at 24x, the fastest a shared world runs, 30 seconds are 12 world minutes.
+        "--time-scale",
+        "24",
         "--hold",
         "3",
         "--save",

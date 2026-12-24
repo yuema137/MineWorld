@@ -20,10 +20,10 @@ const BOB: u64 = 4;
 const CAFE: u64 = 1;
 const HOME: u64 = 20;
 const PACE: SimDuration = SimDuration::from_seconds(900);
-const STRIDE: SimDuration = SimDuration::from_seconds(30);
-/// 05:30 on day 2; the way is 12 strides, so the lead is 840 s at the default policy.
+/// 05:30 on day 2; the way (13.4 m, one door) is 10 + 1 + 1 = 12 strides at the default 1 340 mm/s,
+/// 12 world seconds (`ARC-391`), so the lead is 12 × 1.5 + 300 = 318 s at the default policy.
 const FROM: i64 = 86_400 + 5 * 3_600 + 1_800;
-const LEAVE_BY: i64 = FROM - 840;
+const LEAVE_BY: i64 = FROM - 318;
 const SEEDS: u64 = 64;
 
 fn id(raw: u64) -> EntityId {
@@ -96,7 +96,7 @@ fn walks_to_cafe(request: &mineworld_contracts::ActionRequest) -> bool {
 
 fn commuters(settings: &Settings, at: i64) -> usize {
     (0..SEEDS)
-        .filter_map(|seed| decide(settings, seed, PACE, PACE, STRIDE, &view(at, Some(true))))
+        .filter_map(|seed| decide(settings, seed, PACE, PACE, &view(at, Some(true))))
         .filter(walks_to_cafe)
         .count()
 }
@@ -111,16 +111,7 @@ fn once_it_is_time_to_leave_every_seed_sets_out_and_none_stops_to_chat() {
     );
     assert_eq!(commuters(&settings, FROM - 1), SEEDS as usize);
     let replies = (0..SEEDS)
-        .filter_map(|seed| {
-            decide(
-                &settings,
-                seed,
-                PACE,
-                PACE,
-                STRIDE,
-                &view(LEAVE_BY, Some(true)),
-            )
-        })
+        .filter_map(|seed| decide(&settings, seed, PACE, PACE, &view(LEAVE_BY, Some(true))))
         .filter(|request| *request.action_type() == Talk::ACTION_TYPE)
         .count();
     assert_eq!(replies, 0, "unhurried at 0: no small talk");
@@ -146,8 +137,8 @@ fn with_no_punctual_part_every_decision_is_what_it_was() {
     for at in (FROM - 4 * 3_600..FROM + 3_600).step_by(300) {
         for seed in 0..SEEDS {
             assert_eq!(
-                decide(&settings, seed, PACE, PACE, STRIDE, &view(at, Some(false))),
-                decide(&settings, seed, PACE, PACE, STRIDE, &view(at, None)),
+                decide(&settings, seed, PACE, PACE, &view(at, Some(false))),
+                decide(&settings, seed, PACE, PACE, &view(at, None)),
                 "seed {seed} at {at}"
             );
         }

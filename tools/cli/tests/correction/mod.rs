@@ -22,7 +22,7 @@ pub const ALICE_ONLY: &str = "cognition/lm-controller/examples/alice-lm.decision
 pub const ALICE_AND_DEV: &str = "tools/cli/tests/fixtures/decisions/market-alice-dev-lm.yaml";
 /// The admin surface's token, for the clock only; never given to the cognition process.
 pub const ADMIN_TOKEN: &str = "correction-memory-admin-7d21c0";
-/// World seconds per wall second (Market Town's own `hosting:`). The world begins at [`OPENS`] (ARC-371), so there
+/// World seconds per wall second (a day in two hours; the pack's own is real time). The world begins at [`OPENS`] (ARC-371), so there
 /// is no morning to pass over first.
 pub const PLAYED: &str = "12";
 /// The pinned window (§6): every turn between 07:00 and 13:00 of day 1, world time.

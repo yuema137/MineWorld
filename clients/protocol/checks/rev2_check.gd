@@ -12,8 +12,8 @@ extends SceneTree
 #
 # Seated as `visitor` with `reconnect = true`, in order:
 #   join     invite and nickname; welcomed on protocol 2, taken from the town ("hosted")
-#   spoke    walks to Alice (`walk-to` her, then `walk-step` until the walk is over, one request per
-#            [constant PACE] — the per-seat budget, ARC-97), says a line, and receives her answer: a
+#   spoke    walks to Alice (`walk-to` her, which the world walks — ARC-391 — until her own `walking` record
+#            is gone), says a line, and receives her answer: a
 #            `spoke` this client did not cause, in its own observation.events
 #   deltas   [constant WINDOW] seconds of live frames, applied by the module with no refusal; at
 #            [constant PAUSES] host pauses inside the window (POST /admin/clock, the host's call), the
@@ -68,6 +68,9 @@ var _step := Step.JOIN
 
 var _observer := ""
 var _alice := ""
+## The walk to Alice was accepted, and its `walking` record has been seen (`ARC-391`).
+var _walk_accepted := false
+var _walk_seen := false
 var _own_actions: Array = []
 var _talk_token := ""
 var _next_request_at := 0.0
@@ -176,6 +179,13 @@ func _on_observed(observation) -> void:
 					return
 				_alice = baristas[0]
 				_request("walk-to", null, {"to": {"person": {"entity": _alice, "entity_type": "person"}}})
+			elif _walk_accepted:
+				# The world walks it (ARC-391): over once my own `walking` record has come and gone.
+				if not observation.own_component("walking").is_empty():
+					_walk_seen = true
+				elif _walk_seen:
+					_step = Step.TALK
+					_request("talk", _alice, {"utterance": LINE})
 		Step.HEAR:
 			for spoke in observation.events_of("spoke"):
 				var decided: Variant = spoke.get("provenance", {}).get("controller_decision")
@@ -268,9 +278,9 @@ func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
 	match _step:
 		Step.WALK:
 			if result.has("accepted"):
-				_request("walk-step", null, {})
+				_walk_accepted = true
 			elif token != "" and _alice != "":
-				# The walk is over (precondition_failed): in reach. Say the line.
+				# Refused: already where a walk to her would end. Say the line.
 				_step = Step.TALK
 				_request("talk", _alice, {"utterance": LINE})
 		Step.DELTAS, Step.PAUSING:

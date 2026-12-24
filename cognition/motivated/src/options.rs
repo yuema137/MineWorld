@@ -102,14 +102,13 @@ pub struct Pending {
 }
 
 impl Pending {
-    /// The pending commute of `observation` by `commute`, at a host consulting every `pace` and striding
-    /// every `stride`; nothing with no punctual next part ahead of me. In `at-boundary` mode the urgency
+    /// The pending commute of `observation` by `commute`, at a host consulting every `pace`; nothing with
+    /// no punctual next part ahead of me. In `at-boundary` mode the urgency
     /// stays 0: the person sets out when the part begins, by the agenda.
     pub fn of(
         observation: &Observation<Value>,
         commute: &Commute,
         pace: SimDuration,
-        stride: SimDuration,
     ) -> Option<Self> {
         let next = commute::pending(observation)?;
         if commute.mode == Mode::AtBoundary {
@@ -118,7 +117,7 @@ impl Pending {
                 urgency: 0,
             });
         }
-        let leave_by = commute.leave_by(observation, &next, stride);
+        let leave_by = commute.leave_by(observation, &next);
         let now = observation.at().seconds();
         let window = 2 * pace.seconds().max(1);
         let urgency = if now + window <= leave_by {
@@ -251,14 +250,14 @@ impl<'a> Context<'a> {
     }
 
     /// The host's commute context: the pending commute, and the sleep length bounded by its leave-by
-    /// instant (SD-Nc-4), for a host consulting every `pace` and striding every `stride`.
-    pub fn hosted(&mut self, commute: &Commute, pace: SimDuration, stride: SimDuration) {
-        self.commute = Pending::of(self.observation, commute, pace, stride);
+    /// instant (SD-Nc-4), for a host consulting every `pace`.
+    pub fn hosted(&mut self, commute: &Commute, pace: SimDuration) {
+        self.commute = Pending::of(self.observation, commute, pace);
         self.sleep_for = sleep_for(
             self.observation,
             self.settings,
             self.felt.as_ref(),
-            Some((*commute, stride)),
+            Some(*commute),
         );
     }
 
@@ -276,7 +275,7 @@ fn sleep_for(
     observation: &Observation<Value>,
     settings: &Settings,
     felt: Option<&Felt>,
-    commute: Option<(Commute, SimDuration)>,
+    commute: Option<Commute>,
 ) -> Option<u16> {
     let felt = felt?;
     if !read::available::<Sleep>(observation, None) {

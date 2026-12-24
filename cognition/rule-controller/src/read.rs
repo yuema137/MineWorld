@@ -10,9 +10,10 @@ use std::collections::BTreeMap;
 
 use mineworld_contracts::{
     Action, Component, EntityId, EntityType, EventEnvelope, LocalPosition, Location, Observation,
-    PerceivedEntity, PlaceId, Tag, WorldTime,
+    PerceivedEntity, PlaceId, SimDuration, Tag, WorldTime,
 };
 use mineworld_conversation::{ConversationHistory, Heard, Spoke, Talk};
+use mineworld_decision::answerable_from;
 use mineworld_group_activity::{Invited, Participation};
 use mineworld_movement::{Destination, Passages, Walking};
 use mineworld_naming::DisplayName;
@@ -63,6 +64,18 @@ pub fn newest_per_speaker(
         newest.insert(speaker, heard);
     }
     newest
+}
+
+/// Whether `heard` became answerable in this consult's window: `(now − elapsed, now]`, by
+/// [`answerable_from`], the instant its reply consult is held for. Consecutive consults' windows tile time, so each
+/// line is considered at exactly one consult, the first at which it can be answered: a consult that comes while the
+/// line is still being said leaves it to a later one (issue #873). For a line of one second this is `[now − elapsed,
+/// now)` by the line's beginning, the window `ARC-27`'s note of 2026-11-27 fixed.
+pub fn answerable_now(heard: &Heard, now: WorldTime, elapsed: SimDuration) -> bool {
+    let from = answerable_from(heard.at(), heard.until()).seconds();
+    now.seconds()
+        .checked_sub(elapsed.seconds())
+        .is_some_and(|last| last < from && from <= now.seconds())
 }
 
 /// Whether the **server** says this observer may speak to that person right now.

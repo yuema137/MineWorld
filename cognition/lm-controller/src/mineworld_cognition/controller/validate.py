@@ -7,8 +7,9 @@ replacing DM-20261128-4 A2''s `{"quote"}`): any other shape is `malformed_recall
 resolves the quote to the one citable shown line whose words contain it (or traces a line of mine back to its sources,
 §11.20) and checks the fact against that line and against the words said (C1 to C4, `memory/attribution.py`). A recall
 that passes is kept as that line's token (`[#N]` or `[#A-B]`). An answer with a recall that fails is `Unattributed`:
-the consult re-asks it once, or finishes it under §5 (`Unattributed.kept`). `forged_recall` is no longer raised; the
-reason stays so that older decision logs parse.
+the consult re-asks it once, or finishes it under §5 (`Unattributed.kept`). An act that says nothing is not judged by
+its citations (#881): it stands, without the recalls that fail. `forged_recall` is no longer raised; the reason stays so
+that older decision logs parse.
 """
 
 from __future__ import annotations
@@ -117,7 +118,7 @@ class Attempt(CognitionModel):
 
 
 class Go(CognitionModel):
-    """Set out for a listed place (`pr-le-leave-early.md` §0.4 item 3): one `walk-to`, then the pacer."""
+    """Set out for a listed place (`pr-le-leave-early.md` §0.4 item 3): one `walk-to`, which the world walks."""
 
     kind: Literal["go"]
     place: EntityId
@@ -208,7 +209,8 @@ def validate(
     listed filler it names (`fillables`); with none listed the parser has already refused it. Then the recalls are
     resolved and checked (B2 §3): `heard` is the words that triggered the answer (the trigger's), `locale` the seat's,
     which selects the stop list. An answer whose recalls all hold is the proposal; one with a failing recall is
-    `Unattributed`."""
+    `Unattributed`, unless its act says nothing (`_says_nothing`): that act is the proposal, its failing recalls left
+    out of `recalls` and recorded in `quoted`."""
     if choice.act == "fill":
         proposal = _fill(choice, fillables)
         if isinstance(proposal, ContentFailure):
@@ -240,7 +242,16 @@ def validate(
         return claims
     delivered = proposal.delivered()
     spoken = None if delivered is None else value_words(delivered)
-    return _attributed(proposal, claims, memory, _Reading(value_words(heard), spoken, locale))
+    judged = _attributed(proposal, claims, memory, _Reading(value_words(heard), spoken, locale))
+    if isinstance(judged, Unattributed) and _says_nothing(proposal):
+        return judged.checked
+    return judged
+
+
+def _says_nothing(proposal: Proposal) -> bool:
+    """Whether no other person hears or reads anything from this act, so that its citations judge nothing (#881). Never
+    a `fill`: a filler may publish something it declares no delivered text for (publish-notice)."""
+    return not isinstance(proposal, Fill) and proposal.delivered() is None
 
 
 def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:

@@ -53,16 +53,13 @@ def prepare(
     observation: Observation,
     trigger: Trigger,
     heard_at: int,
-    stride_s: int,
     holding: bool = False,
 ) -> Prepared:
     """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory.
     `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`)."""
     names = NameBook.load(store)
     trigger = with_talking(store, trigger)
-    situation = Situation.of(
-        observation, names, stride_s=stride_s, locale=controller.locale, holding=holding
-    )
+    situation = Situation.of(observation, names, locale=controller.locale, holding=holding)
     persona, _absent = Persona.of(observation)
     attributes = SelfAttributes.of(observation, controller.locale)
     counterparts = tuple(person.entity for person in situation.present)

@@ -9,8 +9,8 @@ Every field a World Pack's files may set, generated from the code that reads the
 | Page | What it lists |
 | --- | --- |
 | [world-pack.md](world-pack.md) | `world.yaml`, `people/<key>.yaml`, `places/<key>.yaml`, `items/<key>.yaml`, `organizations/<key>.yaml` |
-| [sections.md](sections.md) | `name`, `persona`, `routine`, `item`, `holdings`, `economy`, `job`, `body`, `fishing`, `appearance`, `attributes`, `sit-points`, `needs`, `notices`, `price-survey`, `home` |
-| [configure.md](configure.md) | `configure/classes.yaml`, `configure/packages.yaml`, `configure/economy.yaml`, `configure/calendar.yaml`, `configure/weather.yaml`, `configure/happenings.yaml`, `configure/governance.yaml`, `configure/attributes.yaml`, `configure/notices.yaml`, `configure/messages.yaml` |
+| [sections.md](sections.md) | `gait`, `name`, `persona`, `routine`, `item`, `holdings`, `economy`, `job`, `body`, `fishing`, `appearance`, `attributes`, `sit-points`, `needs`, `notices`, `price-survey`, `home` |
+| [configure.md](configure.md) | `configure/classes.yaml`, `configure/packages.yaml`, `configure/movement.yaml`, `configure/economy.yaml`, `configure/calendar.yaml`, `configure/weather.yaml`, `configure/happenings.yaml`, `configure/governance.yaml`, `configure/attributes.yaml`, `configure/notices.yaml`, `configure/messages.yaml` |
 | [interaction-list.md](interaction-list.md) | `configure/conversation.yaml`, `configure/group-activity.yaml`, `configure/relationships.yaml`, `configure/employment.yaml`, `configure/posture.yaml`, `configure/sleep.yaml`, `configure/needs.yaml`, `configure/motivation.yaml` |
 | [decisions.md](decisions.md) | `decisions.yaml` |
 | [pack-manifest.md](pack-manifest.md) | `pack.yaml`, `manifest.yaml` (a style manifest) |
@@ -33,6 +33,7 @@ The same schemas, as JSON Schema files an editor's YAML support can read, are in
 - [`schema/configure-happenings.schema.json`](schema/configure-happenings.schema.json)
 - [`schema/configure-messages.schema.json`](schema/configure-messages.schema.json)
 - [`schema/configure-motivation.schema.json`](schema/configure-motivation.schema.json)
+- [`schema/configure-movement.schema.json`](schema/configure-movement.schema.json)
 - [`schema/configure-needs.schema.json`](schema/configure-needs.schema.json)
 - [`schema/configure-notices.schema.json`](schema/configure-notices.schema.json)
 - [`schema/configure-packages.schema.json`](schema/configure-packages.schema.json)
@@ -52,6 +53,7 @@ The same schemas, as JSON Schema files an editor's YAML support can read, are in
 - [`schema/section-body.schema.json`](schema/section-body.schema.json)
 - [`schema/section-economy.schema.json`](schema/section-economy.schema.json)
 - [`schema/section-fishing.schema.json`](schema/section-fishing.schema.json)
+- [`schema/section-gait.schema.json`](schema/section-gait.schema.json)
 - [`schema/section-holdings.schema.json`](schema/section-holdings.schema.json)
 - [`schema/section-home.schema.json`](schema/section-home.schema.json)
 - [`schema/section-item.schema.json`](schema/section-item.schema.json)

@@ -153,10 +153,6 @@ impl DecisionModel for Busy {
         None
     }
 
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
-
     fn busiest_draw(&self, (): &()) -> PerHour {
         PerHour::per_consult(90, 900)
     }

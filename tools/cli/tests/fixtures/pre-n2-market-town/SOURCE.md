@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `b5b237947702655ca6f3f825397d4b56f07087014ae7c43ab3fcf3ffd691144f` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `7939d0f3767b96d9d4ddadb78c454f29335b8903051878a7361085cf64dd7170` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -102,3 +102,16 @@ consult falls at the line's end: every resident's day moves (talk 347 lines in t
 lines were captured by the same command, with the same three lines removed, from this branch's binary; the sha256 is
 the table's (previous `d8d41bf8…`). The world.sqlite save is unchanged. Its conversation v7 composition is now refused
 by name with the sleep drift (N2-I14), which the refusal test still asserts.
+
+**Re-recorded 2026-12-22 (PR RP-a, `ARC-391`, branch `impl/rp-a-walking-speed` at its merge with main after CC-d,
+`efd1b15a7`).** A walk is movement's world-time Process (a stride a world second at 1.34 m/s), `walk-step` is gone and no
+seat is consulted for a stride, so every resident's day moves: consults 6 697 → 2 542 (the 4 258 `walk-step` requests
+leave), walks 587 → 603, lines 347 → 400, `stopped-short` 80 → 34. Captured by the same command from this branch's
+binary, the same three lines removed; the sha256 is the table's (previous `b5b23794…`). The world.sqlite save is
+unchanged.
+
+**Re-recorded 2026-12-23 (PR RP-a after merging main `3402ec52d` and #877, #873's fix; at `042c23dc8`).** A line is answerable from the instant it ends, so `rule` answers lines it used to miss:
+lines 400 → 425, consults 2 542 → 2 570, walks 603 → 603. Against main's file, `relationship-changed` goes 0 → 19 (16
+before #877): accepted activities go 26 → 37 and most of these facts are caused by an activity ending, so pairs reach
+"friendly" within the two days; main's own three-day file has 13. Captured by the same command, the same three
+lines removed; the sha256 is the table's (previous `0b2022f1…`). The world.sqlite save is unchanged.

@@ -1,7 +1,7 @@
 //! The trait every in-process decision model implements, and the object-safe form a host holds.
 //!
 //! ```text
-//! DecisionModel        a model type: an id, a package, typed parameters, decide and step — pure, &self
+//! DecisionModel        a model type: an id, a package, typed parameters, decide — pure, &self
 //! Configured<M>        that model with the parameters a decision list gave it
 //! SeatModel            what a host holds per seat: Arc<dyn SeatModel>, built by the installed set
 //! ```
@@ -43,7 +43,7 @@ pub struct Consult<'a> {
     /// The run's seed.
     pub seed: Seed,
     /// The world time since this seat's previous consult, lattice or reply (`ARC-392`): both the answer
-    /// window `[t − elapsed, t)` and the exposure `Δt` every initiative chance is derived from
+    /// window `(t − elapsed, t]` and the exposure `Δt` every initiative chance is derived from
     /// ([`crate::chance_ppm`]). Consecutive consults' windows tile time, so each line lies in exactly one
     /// window and each second of initiative exposure is counted once. A seat's first consult is given one
     /// [`Consult::period`].
@@ -52,10 +52,6 @@ pub struct Consult<'a> {
     /// of condition rungs ("would waiting until the next consult make me late?"); never an answer window
     /// and never an exposure, which are [`Consult::elapsed`] (`ARC-392`; it replaces the old `pace`).
     pub period: SimDuration,
-    /// How often the host asks for the next stride of a walk, in world seconds: the cadence that
-    /// turns a way's length into a duration (`ARC-282`). Host context like `period`; a model that
-    /// ignores it decides as before.
-    pub stride: SimDuration,
     /// What the seat perceives now, and nothing else (`INV-13`).
     pub observation: &'a Observation<Value>,
 }
@@ -117,8 +113,7 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     fn decide(&self, parameters: &Self::Parameters, consult: &Consult<'_>)
     -> Option<ActionRequest>;
 
-    /// The next stride of a disclosed walk, between consults; nothing when there is no walk to step.
-    fn step(&self, parameters: &Self::Parameters, consult: &Consult<'_>) -> Option<ActionRequest>;
+    // No `step`: a walk is strided by `movement` once a world second (`ARC-391`), never by a model.
 
     /// The largest sum of initiative rates that share one draw under `parameters` (`ARC-392`): a host refuses
     /// a consult period longer than `1 / this` ([`crate::check_period`]). [`PerHour::ZERO`] for a model that
@@ -146,9 +141,6 @@ pub trait SeatModel: Send + Sync {
 
     /// [`DecisionModel::decide`] with this seat's parameters.
     fn decide(&self, consult: &Consult<'_>) -> Option<ActionRequest>;
-
-    /// [`DecisionModel::step`] with this seat's parameters.
-    fn step(&self, consult: &Consult<'_>) -> Option<ActionRequest>;
 
     /// [`DecisionModel::busiest_draw`] with this seat's parameters.
     fn busiest_draw(&self) -> PerHour;
@@ -204,10 +196,6 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
         self.model.decide(&self.parameters, consult)
     }
 
-    fn step(&self, consult: &Consult<'_>) -> Option<ActionRequest> {
-        self.model.step(&self.parameters, consult)
-    }
-
     fn busiest_draw(&self) -> PerHour {
         self.model.busiest_draw(&self.parameters)
     }
@@ -215,6 +203,17 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
     fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
         self.model.addressed(&self.parameters, observer, fact)
     }
+}
+
+/// The first instant a stimulus begun at `begun` and complete at `complete` can be answered: `max(begun + 1,
+/// complete)`. A line cannot be answered while it is being said, because its speaker holds the floor (CC-d,
+/// `ARC-393`), and nothing is answered at its own instant (`ARC-392`, Q-RP-6).
+///
+/// One rule for the host, which consults the seat then ([`reply_instant`]), and for a model, which finds the lines
+/// that became answerable since its last consult by it. Were the model to go by a line's beginning instead, a consult
+/// that came while the line was being said would use the line up, and it would never be answered (issue #873).
+pub fn answerable_from(begun: WorldTime, complete: WorldTime) -> WorldTime {
+    WorldTime::from_seconds(begun.seconds().saturating_add(1)).max(complete)
 }
 
 /// The instant a host consults a seat whose Person `fact` addresses ([`SeatModel::addressed`]): when the
@@ -229,8 +228,7 @@ pub fn reply_instant(
     fact: &EventEnvelope,
 ) -> Option<WorldTime> {
     let complete = model.addressed(observer, fact)?;
-    let after = WorldTime::from_seconds(fact.at().seconds().saturating_add(1));
-    Some(after.max(complete))
+    Some(answerable_from(fact.at(), complete))
 }
 
 /// How long before a resumed host's first instant a fact may have been recorded and still owe a reply consult

@@ -31,7 +31,8 @@ const PLACE_FULL_EN: &str = "it is full in there";
 /// Two radii less the tolerance (`CLEARANCE`, 495 mm), in metres: no two drawn people closer.
 const CLEARANCE_M: f64 = 0.495;
 
-/// `seat` walks into the shop through the server's own route, and strides until the walk is over.
+/// `seat` walks into the shop through the server's own route, which the world walks (`ARC-391`), until the walk is
+/// over.
 async fn walk_into_the_shop(address: std::net::SocketAddr, seat: &str, shop: &str) {
     let mut client = Client::connect(address).await;
     let (me, _) = client.join(seat).await;
@@ -48,13 +49,7 @@ async fn walk_into_the_shop(address: std::net::SocketAddr, seat: &str, shop: &st
         matches!(walked, ActionResult::Accepted { .. }),
         "{seat} sets out: {walked:?}"
     );
-    for _ in 0..60 {
-        let (_, stepped) = client.submit(request("walk-step", json!({}))).await;
-        if !matches!(stepped, ActionResult::Accepted { .. }) {
-            return;
-        }
-    }
-    panic!("{seat}'s walk into the shop did not end in 60 strides");
+    client.walk_ended(me).await;
 }
 
 #[tokio::test]
