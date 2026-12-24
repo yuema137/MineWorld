@@ -250,7 +250,7 @@ def test_the_packs_rows_are_read_in_the_oracles_shape_and_a_difference_is_named(
 
 @pytest.mark.parametrize("remembering", [True, False])
 def test_the_two_towns_differ_by_the_pack_alone(tmp_path: Path, remembering: bool) -> None:
-    into = tmp_path / "town"
+    into = tmp_path / "market-town"
     tool.town(WORLDS / "market-town", into, remembering=remembering)
     world = yaml.safe_load((into / "world.yaml").read_text(encoding="utf-8"))
     was = yaml.safe_load((WORLDS / "market-town" / "world.yaml").read_text(encoding="utf-8"))
@@ -263,6 +263,12 @@ def test_the_two_towns_differ_by_the_pack_alone(tmp_path: Path, remembering: boo
     assert rule["governance"]["stances"][0]["provision"] == tool.PROVISION
     assert "Bread" in tool.food_names(into) and "Coffee" not in tool.food_names(into)
     assert len(tool.population(into)) == 12
+    # The loader takes a pack only from a directory of its own name.
+    with pytest.raises(tool.Unmeasured, match="must be called 'market-town'"):
+        tool.town(WORLDS / "market-town", tmp_path / "town")
+    assert not (tmp_path / "town").exists()
+    for arm in tool.arms(tmp_path, tool.pack_id(into)).values():
+        tool.town(WORLDS / "market-town", arm, remembering=remembering)
     with pytest.raises(tool.Unmeasured, match="exists already"):
         tool.town(WORLDS / "market-town", into)
 
@@ -278,7 +284,7 @@ def test_the_newest_snapshot_is_the_one_measured() -> None:
 def test_a_failing_binary_is_not_a_verdict(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    into = tmp_path / "town"
+    into = tmp_path / "market-town"
     tool.town(WORLDS / "market-town", into)
     given = ["gate", str(into), "--save", str(tmp_path), "--mineworld", str(tmp_path / "nothing")]
     assert tool.main(given) == 2, "a program that is not there"

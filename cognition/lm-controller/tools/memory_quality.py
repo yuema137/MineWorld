@@ -5,17 +5,17 @@
     agree  the rows of the `recollection` pack against rows made here from what each person perceived
     cost   one world run with the pack and without it: time per fact, save growth, snapshot size
 
-    uv run --locked python cognition/lm-controller/tools/memory_quality.py town worlds/market-town --out /somewhere/town
-    mineworld run /somewhere/town --headless --seed 101 --days 40 --save /somewhere/s101
-    uv run --locked python … gate /somewhere/town --mineworld target/release/mineworld --save /somewhere/s101 …
-    uv run --locked python … agree /somewhere/town --mineworld target/release/mineworld --save /somewhere/s101 …
+    uv run --locked python cognition/lm-controller/tools/memory_quality.py town worlds/market-town --out /somewhere/market-town
+    mineworld run /somewhere/market-town --headless --seed 101 --days 40 --save /somewhere/s101
+    uv run --locked python … gate /somewhere/market-town --mineworld target/release/mineworld --save /somewhere/s101 …
+    uv run --locked python … agree /somewhere/market-town --mineworld target/release/mineworld --save /somewhere/s101 …
 
 `gate` needs saves of 30 days and `agree` of 40, from three different seeds or more: with fewer they are INCONCLUSIVE,
 and an instant after a save's end is refused. `cost` (T-11) is asked of a town of 100, which no shipped world is:
 
     uv run --locked python tools/worldgen/town.py --spec worlds/_specs/larkfield.yaml --residents 100 \\
-        --occupancy ibc --binary target/release/mineworld --out /somewhere/larkfield
-    uv run --locked python … cost /somewhere/larkfield --mineworld target/release/mineworld --out /somewhere/cost
+        --occupancy ibc --binary target/release/mineworld --out /somewhere/larkfield-100
+    uv run --locked python … cost /somewhere/larkfield-100 --mineworld target/release/mineworld --out /somewhere/cost
 
 `gate` builds the section "What I did and know" exactly as a language-model seat would get it, for every person of a
 world that needs no such seat, so it starts from an empty memory home: a line another section would have shown already
@@ -410,6 +410,11 @@ def population(world: Path) -> list[str]:
     return [str(person) for person in _list(_read(world / "world.yaml")["population"])]
 
 
+def pack_id(world: Path) -> str:
+    """What the pack is called, which its directory must be called too."""
+    return str(_dict(_read(world / "world.yaml")["world"])["id"])
+
+
 def food_names(world: Path) -> frozenset[str]:
     """The display names of what is eaten and not drunk, as the items' files give them."""
     found: set[str] = set()
@@ -427,8 +432,10 @@ def town(source: Path, into: Path, *, remembering: bool = True) -> None:
     unless it is the arm without. Comments of `world.yaml` and `decisions.yaml` are not kept."""
     if into.exists():
         raise Unmeasured(f"{into} exists already")
+    world = _read(source / "world.yaml")
+    if into.name != pack_id(source):
+        raise Unmeasured(f"the copy's directory must be called '{pack_id(source)}', as its pack is")
     shutil.copytree(source, into)
-    world = _read(into / "world.yaml")
     systems, configured = _list(world["systems"]), _list(world.setdefault("configure", []))
     for system in ("governance", "recollection"):
         if system in systems:
@@ -665,15 +672,20 @@ def compared(with_pack: Run, without: Run, days: int) -> tuple[int, list[str]]:
     ]
 
 
+def arms(out: Path, name: str) -> dict[bool, Path]:
+    """Where the world without the pack and the one with it go: each directory carries the pack's id."""
+    return {False: out / "without" / name, True: out / "with" / name}
+
+
 def cost(binary: Binary, source: Path, out: Path, days: int, seed: int) -> int:
     """Both arms from one source pack, the arm without first; then twice more, so the spread is seen."""
     runs: dict[bool, list[Run]] = {False: [], True: []}
-    worlds = {False: out / "without", True: out / "with"}
+    worlds = arms(out, pack_id(source))
     for remembering, world in worlds.items():
         town(source, world, remembering=remembering)
     for turn in range(3):
         for remembering, world in worlds.items():
-            save = out / f"{world.name}-{turn}"
+            save = world.parent / f"save-{turn}"
             runs[remembering].append(timed(binary, world, save, days, seed))
     quickest = {arm: min(done, key=lambda run: run.seconds) for arm, done in runs.items()}
     print(f"{len(population(source))} people, {days} days, seed {seed}; the quickest of three runs")
