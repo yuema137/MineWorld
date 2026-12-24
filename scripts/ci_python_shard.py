@@ -39,47 +39,52 @@ LM_FILE_SECONDS: dict[str, float] = {
     "test_ac10.py": 1061.4,
     "test_milestone_d_100_days.py": 913.3,
     "test_lockstep_run.py": 893.1,
-    "test_home_retention_real.py": 730.0,
-    "test_lockstep_closings.py": 550.0,
     "test_lockstep_daily_life.py": 432.9,
+    "test_lockstep_closings.py": 399.1,
     "test_inspect_cli.py": 351.3,
     "test_retention_policies.py": 289.7,
-    "test_occasion_push.py": 260.0,
-    "test_retention_real.py": 250.2,
+    "test_occasion_push.py": 292.6,
+    "test_home_retention_real.py": 236.8,
     "test_home_scale.py": 213.6,
-    "test_home_transparency_frames.py": 133.5,
+    "test_home_golden.py": 171.8,
+    "test_retention_real.py": 155.8,
+    "test_inspect_claims_run.py": 145.0,
+    "test_words_and_act_run.py": 145.0,
+    "test_home_transparency_frames.py": 135.3,
     "test_home_transparency.py": 130.6,
     "test_lockstep_scheduled.py": 122.6,
-    "test_home_golden.py": 117.5,
     "test_retention_size.py": 109.0,
     "test_inspect_real.py": 104.9,
     "test_retention_host.py": 86.0,
     "test_controller_resilience.py": 84.8,
+    "test_home_transparency_real.py": 69.8,
     "test_scale_harness.py": 68.1,
-    "test_home_transparency_real.py": 64.3,
     "test_home_isolation.py": 62.1,
+    "test_home_summaries.py": 58.5,
     "test_controller_unconfirmed_leave.py": 57.6,
-    "test_home_summaries.py": 44.2,
     "test_worded_genesis.py": 34.5,
+    "test_memory_explain.py": 28.7,
     "test_home_kill.py": 27.5,
     "test_controller_server.py": 27.2,
+    "test_inspect_reports.py": 26.8,
+    "test_home_export.py": 26.5,
     "test_retention_forgotten.py": 23.7,
-    "test_inspect_reports.py": 23.5,
-    "test_memory_explain.py": 21.4,
+    "test_inspect_one_step.py": 23.0,
+    "test_recorded_facts.py": 22.0,
 }
-"""Windows seconds per lm-controller test file, from the GitHub log's timestamp on each pytest result line of the
-four windows-2025 shards of full run 51562191315 (#861's head, 2026-12-24): a result line's time minus the previous
-one's, summed per file (each shard's total matches its pytest step's `[ci] exit` seconds within 16 s). Files under
-20 s weigh DEFAULT_FILE. The table this replaces (run 48208535669, 2026-12-09) did not know files that came since:
-`test_lockstep_closings.py` weighed 10 and took 1 106 s, which ran shard 2/4 of that run into its 75-minute cap.
+"""Windows seconds per lm-controller test file: the largest over three full runs on windows-2025 (2026-12-24, all of
+#861 and #900: 51562191315, 51581820917, 51599332256), because runners differ by up to a half and the budget must hold
+on a slow one. In a run, a file's seconds are each pytest result line's GitHub timestamp minus the previous one's,
+summed. Files that stayed under 20 s weigh DEFAULT_FILE.
 
-Runners differ: files took 0.7 to 1.4 times as long in run 51581820917 (#900). Three weights use that run too:
-`test_milestone_d_100_days.py` is the larger of its two. `test_lockstep_closings.py`, made shorter in between, took
-398 s on a runner that needed about 0.7 of this table's seconds, so 550. `test_home_retention_real.py` took 1 213 s
-with a world run of its own, and weighs that less the 484 s it saves beside another file of ONE_WORLD_RUN. The memory
-scale probe's file is deselected in these runs and weighs nothing here; its own command is COMMAND_SECONDS'.
-`test_occasion_push.py` (#871) is an estimate, not a Windows measurement: 148 s on a loaded Mac, where
-`test_lockstep_closings.py` took 309 s against its 550 here."""
+Three are estimates, no Windows run has them yet. `test_inspect_claims_run.py` and `test_words_and_act_run.py` took 68
+and 66 s on ubuntu-latest (run 51631913086), and the files known on both take 2.1 times as long on Windows (median of
+24). `test_recorded_facts.py` took 12.3 s on an M-series Mac, where `test_worded_genesis.py` (34.5 s) took 19.3 s.
+`test_occasion_push.py` (#871) is from run 51644147741, the one Windows run that has it.
+
+Three files are taken from fewer runs. `test_lockstep_closings.py` was made shorter after the first. The two retention
+files of ONE_WORLD_RUN are from the last run only, the one in which `test_ac10.py` paid for the world of all three. The
+memory scale probe's file is deselected in these runs and weighs nothing here; its own command is COMMAND_SECONDS'."""
 
 ONE_WORLD_RUN = ("test_ac10.py", "test_home_retention_real.py", "test_retention_real.py")
 """The files that read `social_cafe_100` (conftest.py), a 100-day world run built once per pytest session. Each shard
@@ -89,19 +94,25 @@ that holds one of them runs it again, about 500 s on Windows, so they are placed
 COMMAND_SECONDS: dict[str, float] = {
     "test_memory_scale_probe": 1565.1,
     "clients/agent": 425.5,
-    "tools/worldgen": 188.8,
+    "tools/worldgen": 207.0,
     "tools/onboarding": 160.5,
     "b2_dry_case_": 142.1,
     "lockstep_run": 59.0,
     "correction_memory": 57.2,
     "milestone_d": 54.9,
+    "worded_parity": 52.5,
     "tools/character_pipeline/tests": 36.9,
     "sdk/python": 34.7,
     "price_reporter_lm": 23.5,
+    "contact-items": 6.0,
+    "check_optional_packs": 4.2,
+    "tools/asset_generation/tests": 0.6,
+    "check-characters": 0.3,
+    "cast_director": 0.2,
 }
-"""Windows seconds per other area command, keyed by a word of the command (the first key that matches counts): its
-`[ci] exit N after S s` on windows-2025 in the same run, 51562191315. `lockstep_run` is the cargo test of that name;
-the lm-controller file `test_lockstep_run.py` is LM_FILE_SECONDS'."""
+"""Windows seconds per other area command, keyed by a word of the command (the first key that matches counts): the
+largest `[ci] exit N after S s` over the same three runs. `lockstep_run` is the cargo test of that name; the
+lm-controller file `test_lockstep_run.py` is LM_FILE_SECONDS'."""
 
 
 def lm_files(root: Path) -> list[str]:
@@ -150,8 +161,8 @@ def units(area_commands: list[tuple[str, list[str]]], root: Path) -> tuple[list[
 FULL_SHARDS = 4
 """The full run's `python` shards per OS (ci.yml's matrix; test_ci_execution checks they agree). Three outran the
 75-minute cap on Windows (#683's run 47935012830, fix/leave-waits-closing's 47942220640): about 3 700 s of tests per
-Windows third plus a 6-10 min build. Four carry about 3 050 s each by LM_FILE_SECONDS and COMMAND_SECONDS
-(measured 2026-12-24), plus a build of 8 to 12 min."""
+Windows third plus a 6-10 min build. Four carry about 2 720 s each by LM_FILE_SECONDS and COMMAND_SECONDS
+(measured 2026-12-24), plus a build of 7 to 12 min."""
 
 NATIVE_SHARD_SECONDS = 3200.0
 """The Windows seconds one shard carries at most: a native impact-python leg is split so that none does (its job

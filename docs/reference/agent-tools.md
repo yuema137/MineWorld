@@ -874,7 +874,7 @@ Where a paged list of a view continues: pass it back as `observe(page=…)`.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
-| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `sent_invitations`, `places`, `attributes`, `asks`, `notices`, `sit_points` | yes |  | — |
+| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `sent_invitations`, `places`, `attributes`, `asks`, `notices`, `topics`, `sit_points` | yes |  | — |
 | `start` | integer | yes | ≥ 0 | — |
 | `view` | integer | yes | ≥ 1 | — |
 
@@ -1227,6 +1227,21 @@ A walk to a point, in the walker's place or one a chain of passages reaches.
 | --- | --- | --- | --- | --- |
 | `point` | [`Point`](#model-point) | yes |  | — |
 
+### Model TopicLine
+
+One notice topic of this world (the notices pack's `topics`), with what I may do on it.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `body` | one of `prices`, `text` | yes |  | What its notices carry. |
+| `issued` | array of integer | no |  | My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest first; left out when there are none. |
+| `may_publish` | boolean | yes |  | Whether I am one of its publishers. |
+| `per_day` | integer | yes |  | The most notices one publisher may post on it in any 24 hours. |
+| `subscribed` | boolean | yes |  | Whether I subscribe to it now. |
+| `topic` | string | yes | length ≤ 64; matches `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$` | The topic's name. |
+| `valid_max_s` | integer | yes |  | The longest. |
+| `valid_min_s` | integer | yes |  | The shortest time a notice on it may stay current, in seconds. |
+
 ### Model TopicReading
 
 The notices pack's `subscribed` or `unsubscribed` (the fact's `event_type` says which).
@@ -1272,6 +1287,7 @@ One observation of this seat, rendered (step-27 §5.3): nothing else, and nothin
 | `offers` | array of [`OfferLine`](#model-offerline) | yes |  | What you may attempt, ordered by the kind of act each pack declares: social acts such as `talk` first, then other interactions, then commerce. |
 | `paused` | boolean | yes |  | — |
 | `time_scale` | integer | yes |  | World seconds per wall second, as the host paces it. |
+| `topics` | array of [`TopicLine`](#model-topicline) | no |  | Every notice topic of this world, by name; paged (`PageRef(list="topics")`) and left out when none. |
 | `view` | integer | yes | ≥ 1 | — |
 | `weather` | [`WeatherLine`](#model-weatherline) or null | no | default `null` | — |
 | `world_seconds_since_last_call` | integer or null | yes |  | World seconds since this handle's previous result; `None` on its first. |
@@ -1308,6 +1324,7 @@ What changed between `base_view` and `view` (step-27 §5.10).
 | `things` | array of [`ThingLine`](#model-thingline) | yes |  | — |
 | `things_gone` | array of string | yes |  | — |
 | `time_scale` | integer | yes |  | World seconds per wall second, as the host paces it. |
+| `topics` | array of [`TopicLine`](#model-topicline) or null | no | default `null` | The whole list of notice topics when it changed; left out when unchanged. |
 | `view` | integer | yes | ≥ 1 | — |
 | `weather` | [`WeatherLine`](#model-weatherline) or null | no | default `null` | `None` when unchanged. |
 | `world_seconds_since_last_call` | integer or null | yes |  | World seconds since this handle's previous result; `None` on its first. |
