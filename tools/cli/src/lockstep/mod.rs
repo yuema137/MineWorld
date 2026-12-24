@@ -91,7 +91,7 @@ pub fn open(
     since: Option<EventId>,
     hosted: Vec<(usize, HostedSeat)>,
     next_action: u64,
-    stride: SimDuration,
+    step: SimDuration,
 ) -> Result<(Hosting, Hearing), String> {
     let seats: Vec<(usize, EntityKey, EntityId)> = hosted
         .iter()
@@ -111,7 +111,7 @@ pub fn open(
         &HostFrame::Hello {
             version: LOCKSTEP_VERSION,
             world_instance: instance,
-            stride: u32::try_from(stride.seconds()).unwrap_or(u32::MAX),
+            step: u32::try_from(step.seconds()).unwrap_or(u32::MAX),
             seats: seats
                 .iter()
                 .map(|(_, seat, entity)| HelloSeat {

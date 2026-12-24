@@ -464,9 +464,9 @@ class PlansLine(AgentModel):
     punctual: bool
     """Whether I mean to be there when it begins, rather than set out then."""
     walk_minutes: int | None
-    """About how many world minutes walking there takes at this session's time scale (one `walk-step` per
-    wall second, so one stride per `time_scale` world seconds; `mineworld_sdk.ways.estimate`). `None` when
-    movement discloses no way to it."""
+    """About how many world minutes walking there takes: a stride a world second at my walking speed
+    (`gait`, `ARC-391`; `mineworld_sdk.ways.estimate`), whatever the time scale. `None` when movement
+    discloses no way to it."""
 
 
 class AcquaintanceLine(AgentModel):

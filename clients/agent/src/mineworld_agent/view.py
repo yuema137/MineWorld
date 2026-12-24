@@ -310,14 +310,12 @@ def render(
     refs: RefTable,
     number: int,
     acted_through: bool,
-    stride_s: int = 1,
     *,
     lexicon: Lexicon | None = None,
     locale: str = "en",
 ) -> Rendered:
     """The whole rendering of one observation. References are assigned in a fixed order: me, my place,
-    then every entity in the observation's order, then exits and offers' targets. `stride_s` is the
-    world seconds of one paced stride (the session's `time_scale`), for `MeLine.plans`. `lexicon` is the
+    then every entity in the observation's order, then exits and offers' targets. `lexicon` is the
     handle's own (a fresh one when `None`): it learns this observation's currency and item names first.
     `locale` is the language attribute text is read in (S30-k)."""
     me_id = observation.observer
@@ -369,7 +367,7 @@ def render(
         holdings=disclosed.holdings(refs, mine, known),
         job=disclosed.job(refs, mine, known),
         agenda=disclosed.agenda(refs, mine),
-        plans=disclosed.plans(refs, mine, stride_s),
+        plans=disclosed.plans(refs, mine),
         needs=disclosed.needs(mine),
         asleep=disclosed.asleep(mine),
         seated=disclosed.seated(mine, words),

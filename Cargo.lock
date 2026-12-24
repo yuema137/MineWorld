@@ -1450,6 +1450,7 @@ dependencies = [
 name = "mineworld-movement"
 version = "0.1.0"
 dependencies = [
+ "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-kernel",
@@ -1457,7 +1458,9 @@ dependencies = [
  "mineworld-presence",
  "mineworld-sdk",
  "mineworld-test-support",
+ "schemars",
  "serde",
+ "serde-saphyr",
  "serde_json",
 ]
 

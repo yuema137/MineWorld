@@ -62,6 +62,12 @@ var last := {}
 ## Per side: [UpperArm, LowerArm, Hand] bone indices, for every side some clip baked.
 var _bones := {}
 var _limit: LimitAngularVelocityModifier3D
+## How many times faster than a real walk the gait is played (`Human.set_gait`): the rate limit grows with it.
+var time_lapse := 1.0:
+	set(v):
+		if v != time_lapse and _limit != null:
+			_limit.max_angular_velocity = deg_to_rad(max_deg_per_s()) * v
+		time_lapse = v
 
 
 ## The modifier for body `id`, or null when there is no table (the town figure), the arm clearance is off, or the

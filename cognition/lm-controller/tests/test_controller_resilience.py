@@ -34,7 +34,7 @@ import pytest
 from garbage import Drawn, draw_attempt
 from mineworld_sdk import offers
 from mineworld_sdk.session import Answered, SeatSession, open_socket
-from mineworld_sdk.wire.contract import Accepted, ActionRecord, ActionRequest, Observation
+from mineworld_sdk.wire.contract import Accepted, ActionRequest, Observation
 from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EntityKey
 from pydantic import JsonValue
@@ -68,7 +68,6 @@ NOTHING = json.dumps({"act": "nothing", "to": None, "words": "", "offer": None, 
 TALK = ActionTypeId("talk")
 MOVE = ActionTypeId("move")
 WALK_TO = ActionTypeId("walk-to")
-WALK_STEP = ActionTypeId("walk-step")
 STRIDE_MM = 2_000
 IN_REACH_MM = 1_800
 """Inside the three-metre talk range the cafe offers (`people/visitor.yaml`)."""
@@ -308,10 +307,10 @@ def _talk_in(observation: Observation, alice: EntityId) -> bool:
 
 async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) -> None:
     """Follows Alice until talk to her is offered (D-P6b-43). A fallback hands her to her own rule, which may walk
-    her, even out of the cafe: her yaml start is not where she is. In the visitor's place she is followed by strides
+    her, even out of the cafe: her yaml start is not where she is. In the visitor's place she is followed by
     movement's `walk-to` her (a walk to a person, which follows her); in another place (read from the save) the
-    visitor walks there through movement's `walk-to`; one `walk-step` a frame either way. A refused request is planned again
-    from the next observation."""
+    visitor walks there through movement's `walk-to`. The world walks both (`ARC-391`). A refused request is planned
+    again from the next observation."""
     deadline = time.monotonic() + PATIENCE_S
     last = "no request was refused"
     walking_to: str | None = None
@@ -332,8 +331,8 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
         requests: list[ActionRequest] = []
         if there is not None:
             # In her place she is followed by movement's own walk to a person (`walk-to` with `person`, ARC-75),
-            # which routes round the furniture and follows her, one `walk-step` a frame: straight strides drawn here
-            # crossed solids and outran the host's request budget (`rate_limited`).
+            # which routes round the furniture and follows her, and which the world walks (ARC-391): straight
+            # strides drawn here crossed solids and outran the host's request budget (`rate_limited`).
             if _toward(here, there) is not None:
                 if walking_to != alice:
                     follow: JsonValue = {"person": {"entity": alice, "entity_type": "person"}}
@@ -341,14 +340,6 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
                         offers.request(observation, WALK_TO, target=None, payload={"to": follow})
                     )
                     walking_to = alice
-                requests.append(
-                    ActionRequest(
-                        actor=observation.observer,
-                        action_type=WALK_STEP,
-                        target=None,
-                        payload=ActionRecord(action_type=WALK_STEP, payload={}),
-                    )
-                )
         else:
             place = _place_of(save, alice)
             if place is not None and place != where.place.entity:
@@ -364,15 +355,6 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
                         offers.request(observation, WALK_TO, target=None, payload={"to": enter})
                     )
                     walking_to = place
-                # `walk-step` has no payload: the walk is the world's (movement, ARC-75).
-                requests.append(
-                    ActionRequest(
-                        actor=observation.observer,
-                        action_type=WALK_STEP,
-                        target=None,
-                        payload=ActionRecord(action_type=WALK_STEP, payload={}),
-                    )
-                )
         if not requests:
             # In reach, or Alice's move not yet in the save: wait for the next frame, then look again.
             await asyncio.wait_for(visitor.changed(frame.seq), 30)

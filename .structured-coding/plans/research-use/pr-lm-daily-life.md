@@ -538,6 +538,11 @@ The configuration schema (`docs/reference/schema/cognition-toml.schema.json`) an
   `seat.py` the pacer start). It fires where the runner sees the walk end (`lockstep.py` `_stride` sets
   `_walking = False`; `seat.py` `_walking`).
 - `last_consult_at` is set by the runner after every consult record, whatever the outcome.
+- **Note, 2026-12-13 (RP-a, `ARC-391`; `pr-research-parity.md` §9).** RP-a removes `lockstep.py` `_stride` and the
+  SDK pacer, so whichever of LDL and RP-a lands second re-anchors `reached` on the **disclosed `walking` record**:
+  armed when an accepted `go` is followed by the seat's own `walking` appearing in an observation, fired when it
+  disappears (or a `walk-ended` for the seat is perceived). The cost model (D-LDL-8) counts `go`s, so it holds; walks
+  are about 30× shorter, so the trigger ceilings and the C3 scripted count are re-measured on the new build.
 
 ### D-LDL-8 · Cost stays bounded by existing mechanisms
 

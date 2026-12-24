@@ -168,7 +168,17 @@ fn a_walk_wakes_her_and_the_watch_waits_out_the_refractory() {
     for step in 1..=72 {
         let at = WorldTime::from_seconds(start + step * 300);
         town.pass_to(at);
-        let to = if step % 2 == 0 { "cafe" } else { "flat" };
+        // To the place she is not in: a walk to where she already stands strides nobody and so wakes nobody (since
+        // `ARC-391` a walk is the stride clock's, and only an `arrived` wakes a sleeper, `sleep`'s rule).
+        let here = town
+            .observation("ana")
+            .self_location()
+            .map(|at| at.place().entity_id());
+        let to = if here == Some(town.id("cafe")) {
+            "flat"
+        } else {
+            "cafe"
+        };
         if town.wake("ana") == ActionResult::Rejected(Rejection::Unavailable) {
             let (result, _) = town.walk("ana", to);
             assert!(accepted(&result), "{result:?}");

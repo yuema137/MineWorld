@@ -22,7 +22,6 @@ const CAFE: u64 = 1;
 const ME: u64 = 2;
 const NOON: i64 = 12 * 3_600;
 const PACE: SimDuration = SimDuration::from_seconds(900);
-const STRIDE: SimDuration = SimDuration::from_seconds(30);
 const SEEDS: u64 = 256;
 
 fn id(raw: u64) -> EntityId {
@@ -91,7 +90,7 @@ fn choices(settings: &Settings, observation: &Observation<Value>) -> Vec<Choice>
 
 fn submitted(settings: &Settings, observation: &Observation<Value>) -> Vec<String> {
     (0..SEEDS)
-        .filter_map(|seed| decide(settings, seed, PACE, PACE, STRIDE, observation))
+        .filter_map(|seed| decide(settings, seed, PACE, PACE, observation))
         .map(|request| request.payload().action_type().as_str().to_owned())
         .collect()
 }
@@ -190,7 +189,7 @@ fn a_decision_list_that_weighs_both_options_zero_makes_nobody_sit() {
         )],
     );
     let walked_to_seat = (0..SEEDS).any(|seed| {
-        decide(settings, seed, PACE, PACE, STRIDE, &far).is_some_and(|request| {
+        decide(settings, seed, PACE, PACE, &far).is_some_and(|request| {
             serde_json::from_slice::<WalkTo>(request.payload().payload()).is_ok_and(|walk| {
                 matches!(walk.to(), Destination::Place(to) if to.local() == Some(at(6_000, 0)))
             })
@@ -256,7 +255,6 @@ fn the_initiative_gate_opens_at_its_rate_whatever_the_gap() {
                     *seed,
                     SimDuration::from_seconds(gap),
                     PACE,
-                    STRIDE,
                     &observation,
                 )
                 .is_some()

@@ -118,7 +118,7 @@ class Attempt(CognitionModel):
 
 
 class Go(CognitionModel):
-    """Set out for a listed place (`pr-le-leave-early.md` §0.4 item 3): one `walk-to`, then the pacer."""
+    """Set out for a listed place (`pr-le-leave-early.md` §0.4 item 3): one `walk-to`, which the world walks."""
 
     kind: Literal["go"]
     place: EntityId

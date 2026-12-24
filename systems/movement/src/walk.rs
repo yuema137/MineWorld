@@ -1,12 +1,12 @@
 //! A walk, decided (`DECISIONS.md` `ARC-75`; step-11 SD-N1 … SD-N10): which places it passes through,
-//! the route of each leg, and what one `walk-step` does.
+//! the route of each leg, and what one stride of the stride clock does (`ARC-391`).
 //!
 //! ```text
 //! begin   walk-to:   the place chain (breadth-first over Passages, places in PlaceId order) and the
 //!                    first leg's route; refused no-route when either is missing
-//! step    walk-step: account the last stride (stopped short or displaced → re-plan; < 50 mm → a
+//! step    a stride:  account the last stride (stopped short or displaced → re-plan; < 50 mm → a
 //!                    stall); arrived? ; plan the leg if it is not planned; then one stride toward
-//!                    the next waypoint, at most WALK_STRIDE and never past it, or the crossing at a
+//!                    the next waypoint, at most the walker's speed × 1 s and never past it, or the crossing at a
 //!                    doorway — or the end of the walk
 //! arrived the walker's own recorded arrival ends the walk when it is the destination
 //! stand   a person's last leg ends at the stand point near them with the least walk + remaining
@@ -28,7 +28,7 @@ use mineworld_presence::Presence;
 
 use crate::action::{
     DOORWAY_REACH, Destination, PERSON_APPROACH, PERSON_REACH, REPLANS_MAX, STALL_PROGRESS,
-    STALLS_MAX, TARGET_MOVED, WAITS_MAX, WALK_STRIDE,
+    STALLS_MAX, TARGET_MOVED, WAITS_MAX,
 };
 use crate::component::{Asked, DISCLOSED_WAYS, Passages, Walking, Way};
 use crate::event::Ended;
@@ -46,7 +46,7 @@ pub(crate) fn no_route(detail: &str) -> Rejection {
     }
 }
 
-/// What one `walk-step` does.
+/// What one stride does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Step {
     /// One stride — or the crossing at a doorway — to `to`, the walk then stored as `walking`.
@@ -388,6 +388,7 @@ pub(crate) fn begin(
     let mut walking = Walking {
         destination,
         started: world.at(),
+        strode: world.at(),
         legs,
         waypoints: Vec::new(),
         goal: None,
@@ -411,7 +412,8 @@ pub(crate) fn begin(
     Ok(walking)
 }
 
-/// What one `walk-step` does for `person`, standing at `here`, on `walking` (step-11 SD-N2, SD-N9).
+/// What one stride of at most `stride` does for `person`, standing at `here`, on `walking` (step-11
+/// SD-N2, SD-N9; `ARC-391`: `stride` is the walker's speed × one world second).
 ///
 /// The last leg of a walk to a place as a whole — from the doorway to the arrival spot (`ARC-330`
 /// R1) — is a courtesy, not the walk's purpose: the walker is already in the place. So that leg never
@@ -421,8 +423,9 @@ pub(crate) fn step(
     person: PersonId,
     here: &Location,
     walking: &Walking,
+    stride: Millimetres,
 ) -> Step {
-    match stepped(world, person, here, walking) {
+    match stepped(world, person, here, walking, stride) {
         Step::End(Ended::Stalled | Ended::NoRoute) if settling(walking, here) => {
             Step::End(Ended::Arrived)
         }
@@ -430,7 +433,13 @@ pub(crate) fn step(
     }
 }
 
-fn stepped(world: &WorldRead<'_>, person: PersonId, here: &Location, walking: &Walking) -> Step {
+fn stepped(
+    world: &WorldRead<'_>,
+    person: PersonId,
+    here: &Location,
+    walking: &Walking,
+    stride: Millimetres,
+) -> Step {
     let mut walking = walking.clone();
     // 1. The last stride: did it end where it was asked, and did it get anywhere?
     let mut replan = false;
@@ -549,7 +558,7 @@ fn stepped(world: &WorldRead<'_>, person: PersonId, here: &Location, walking: &W
                 }
                 _ => next,
             };
-            stride_to(walking, here, toward(from, aim, WALK_STRIDE))
+            stride_to(walking, here, toward(from, aim, stride))
         }
         (None, Some((next, there))) => cross(walking, here, next, there),
         (None, None) => Step::End(Ended::Arrived),
@@ -721,6 +730,9 @@ fn ceil_root(v: i128) -> i128 {
 mod tests {
     use super::*;
 
+    /// One world second of walking at the default speed, 1 340 mm.
+    const STRIDE: Millimetres = Millimetres::new(1_340);
+
     fn p(x: i32, y: i32) -> LocalPosition {
         LocalPosition::on_ground(Millimetres::new(x), Millimetres::new(y))
     }
@@ -730,16 +742,16 @@ mod tests {
     #[test]
     fn a_stride_is_at_most_the_walk_stride_and_ends_at_a_near_waypoint() {
         // 3 000 mm east: 1 340 mm east exactly.
-        assert_eq!(toward(p(0, 0), p(3_000, 0), WALK_STRIDE), p(1_340, 0));
+        assert_eq!(toward(p(0, 0), p(3_000, 0), STRIDE), p(1_340, 0));
         // 2 000 mm east, between one and two strides: still one stride, 1 340 mm east.
-        assert_eq!(toward(p(0, 0), p(2_000, 0), WALK_STRIDE), p(1_340, 0));
+        assert_eq!(toward(p(0, 0), p(2_000, 0), STRIDE), p(1_340, 0));
         // 1 000 mm away: the waypoint itself.
-        assert_eq!(toward(p(0, 0), p(600, 800), WALK_STRIDE), p(600, 800));
+        assert_eq!(toward(p(0, 0), p(600, 800), STRIDE), p(600, 800));
         // (3 000, 4 000), 5 000 mm: 1 340 / 5 000 of it = (804, 1 072), exactly 1 340 mm.
-        assert_eq!(toward(p(0, 0), p(3_000, 4_000), WALK_STRIDE), p(804, 1_072));
+        assert_eq!(toward(p(0, 0), p(3_000, 4_000), STRIDE), p(804, 1_072));
         // (1 000, 1 000), ⌈1 414.2⌉ = 1 415: 1 000 · 1 340 / 1 415 = 946.9 → 946 on each axis,
         // 1 337.9 mm — never longer than 1 340.
-        assert_eq!(toward(p(0, 0), p(1_000, 1_000), WALK_STRIDE), p(946, 946));
+        assert_eq!(toward(p(0, 0), p(1_000, 1_000), STRIDE), p(946, 946));
     }
 
     /// The approach point lies 1 200 mm short of the person, on the line from the walker.

@@ -113,17 +113,17 @@ Then run thirty days, and keep them in a save:
 ```console
 $ mineworld run forgetting/corner-shop --headless --seed 1 --days 30 --save forgetting/saves/before
 ...
-requests   accept-invitation accepted 297
+requests   accept-invitation accepted 292
 ...
-requests   invite accepted 440
+requests   invite accepted 425
 ...
-facts      relationship-changed 22
+facts      relationship-changed 24
 ...
 faults     0
 ...
 ```
 
-**You should see** invitations sent and accepted, and 22 times a tie crossed a level. Without fading,
+**You should see** invitations sent and accepted, and 24 times a tie crossed a level. Without fading,
 every tie only goes up, and the three soon stay `close`.
 
 ### Step 10.3 — Tell the world to configure relationships
@@ -254,13 +254,13 @@ section  relationships:
 ```console
 $ mineworld run forgetting/corner-shop --headless --seed 1 --days 30 --save forgetting/saves/after
 ...
-facts      relationship-changed 34
+facts      relationship-changed 44
 ...
-activity   days 1-30  ana move 1831 talk 830  ben move 2037 talk 1018  cai move 1774 talk 1052
+activity   days 1-30  ana move 1271 talk 938  ben move 1401 talk 1288  cai move 1228 talk 1313
 ...
 ```
 
-**You should see** 34 level crossings instead of 22. The `activity` numbers are the same as in step
+**You should see** 44 level crossings instead of 24. The `activity` numbers are the same as in step
 10.2: people do exactly the same things. Only how they feel about it changed.
 
 ### Step 10.6 — See a friendship cool down
