@@ -65,7 +65,7 @@ class ReasonKeeper:
         told: ToldReasons,
         observation: Observation,
         locale: str,
-        consult: int,
+        consult: int | None,
     ) -> None:
         """The world accepted `sending`, decided on in a prompt that said `told`, and caused `events`."""
         self.ended(told, answered=True)
@@ -79,6 +79,9 @@ class ReasonKeeper:
         to = walk_destination(sending.request)
         if sending.request.action_type == WALK_TO and to is not None:
             self._now(walk=Walk(act=act, to=to, reason=reason))
+            for event in events[:-1]:
+                # Setting out comes last. A fact before it ends the walk I was on, which was not what I did it for.
+                self._rows[event] = self._rows[event].model_copy(update={"reason": Reason()})
         for event, item, at in self._handed:
             if event in events:
                 self._got(item, reason, at)
@@ -158,6 +161,13 @@ class ReasonKeeper:
             return ReasonKeeper(ReasonsState.model_validate_json(store.meta(REASONS_META)))
         except KeyError:
             return ReasonKeeper()
+
+    @staticmethod
+    def forget(store: SeatView) -> None:
+        """For a seat that starts with the switch off: nobody watches its walks and its things from here on, so what was
+        kept would be shown later for others. Under the home's lock."""
+        with store.transaction() as db:
+            db.execute("DELETE FROM meta WHERE seat = ? AND key = ?", (store.seat_id, REASONS_META))
 
     def unwritten(self, *, state: bool) -> bool:
         return bool(self._rows) or (state and self.state != self._kept)

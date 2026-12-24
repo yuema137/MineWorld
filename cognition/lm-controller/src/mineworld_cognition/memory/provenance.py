@@ -52,7 +52,9 @@ class Reason(CognitionModel):
     def clean(why: str | None) -> str | None:
         """The person's words on one line, at most `WHY_MAX_CHARS`; `None` for none."""
         line = _SPACE.sub(" ", why or "").strip().translate(_SAFE)
-        return (line if len(line) <= WHY_MAX_CHARS else f"{line[: WHY_MAX_CHARS - 1]}…") or None
+        if not any(letter.isalnum() for letter in line):
+            return None
+        return line if len(line) <= WHY_MAX_CHARS else f"{line[: WHY_MAX_CHARS - 1]}…"
 
     def said(self, did: str, when: str) -> str:
         """The reason as part of a sentence about the past: "I came" and "when I set out" give "I came to get something
@@ -86,8 +88,9 @@ class Chosen(CognitionModel):
     event: EventIdField
     act: EventIdField
     """The first fact of the same request: one act can cause several."""
-    consult: int
-    """The decision's number in the seat's log. A hosted seat's numbers start again with its process."""
+    consult: int | None
+    """The decision's number in the seat's log; `None` for a thought that newer words ended before the world answered,
+    which the log does not hold. A hosted seat's numbers start again with its process."""
     recalls: tuple[str, ...] = ()
     reason: Reason = Reason()
 
@@ -133,7 +136,7 @@ def reasons(store: SeatView) -> dict[EventKey, Reason]:
         row = Chosen.model_validate_json(value)
         if row.act not in acts and row.reason.beside():
             found[EventKey(key)] = row.reason
-        acts.add(row.act)
+            acts.add(row.act)
     return found
 
 

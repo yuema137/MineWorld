@@ -63,6 +63,7 @@ def unlike(made: Any, real: Any, where: str = "") -> list[str]:  # noqa: ANN401
         *_bought(2, BREAD, 30),
         reasons_town.bob_says("2", 30),
         reasons_town.walk_started("2", 30),
+        reasons_town.walk_replaced("2", 30),
         reasons_town.sold("2", 30),
         reasons_town.handed("2", 30),
     ],

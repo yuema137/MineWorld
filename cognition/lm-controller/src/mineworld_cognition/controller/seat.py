@@ -30,6 +30,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
+from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.reconnect import AnswerLost, NotConnected, ReconnectPolicy, SeatLost
 from mineworld_sdk.resuming import Connector, LeaveOutcome, ResumingSeat, Seen
 from mineworld_sdk.session import TRANSPORT_FAILURES, Answered, RefusedRequest
@@ -269,6 +270,7 @@ class SeatRunner:
         self._reasons: ReasonKeeper | None = None
         self._working: set[asyncio.Task[Any]] = set()
         """With `keep_reasons`: requests whose answer is awaited whatever becomes of their consult, and writes."""
+        self._work_failed: BaseException | None = None
         self._unmet: tuple[str, ...] = ()
         """What of the last decision did not happen, for the next prompt to say once (`parts.unmet_after`)."""
         self._asked: Asked | None = None
@@ -386,6 +388,8 @@ class SeatRunner:
             # writes, so it runs under the home's write lock (pr-s28f F-S28f-1).
             async with held.lock:
                 synced = held.view.home.bind_scopes(held.view, self._stack)
+                if self._reasons is None:
+                    ReasonKeeper.forget(held.view)
             if synced.changed():
                 self._log.scope_change(
                     ScopeChangeRecord(
@@ -464,8 +468,7 @@ class SeatRunner:
             # Each until it has ended, not once (#703): `ingest` can be in a `summarize` call's connect, where one
             # cancellation was seen to be absorbed, and a stop must not wait out that call's timeout.
             await asyncio.gather(*(cancel_until_done(task) for task in tasks))
-            if self._working:
-                await asyncio.wait(self._working, timeout=STOP_LEAVE_S)
+            await self._work_done()
         for task in tasks:
             error = None if task.cancelled() else task.exception()
             if error is not None:
@@ -619,6 +622,8 @@ class SeatRunner:
     def _keep_reasons(self) -> None:
         """Has what changed written to the seat's memory as soon as the home's lock is free: another seat's memory pass
         can hold it, and would take a row written meanwhile back with its own if it failed."""
+        if self._work_failed is not None:
+            raise self._work_failed
         if self._reasons is not None and self._reasons.unwritten(state=True):
             self._work(self._write_reasons())
 
@@ -635,17 +640,25 @@ class SeatRunner:
 
         def done(ended: asyncio.Task[T]) -> None:
             self._working.discard(ended)
-            if not ended.cancelled():
-                ended.exception()  # a lost connection's, which ends the seat by itself
+            error = None if ended.cancelled() else ended.exception()
+            if error is not None and not isinstance(error, MineWorldError):
+                self._work_failed = error  # raised where the seat next keeps something; a lost connection ends it anyway
 
         task.add_done_callback(done)
         return task
+
+    async def _work_done(self) -> None:
+        """Waits a while for the requests and writes still under way, also for a write that an answer begins meanwhile."""
+        until = asyncio.get_running_loop().time() + STOP_LEAVE_S
+        while self._working and (left := until - asyncio.get_running_loop().time()) > 0:
+            await asyncio.wait(self._working, timeout=left)
 
     async def _send_for(
         self, seat: ResumingSeat, sending: Sending, told: ToldReasons, request: ActionRequest
     ) -> Answered | RefusedRequest:
         """One request, and its reason kept when the world accepts it. The answer is waited for even when the consult is
         abandoned meanwhile: the world has the request, and what it does is still this person's act."""
+        number: int | None = self._consult_count + 1
 
         async def sent() -> Answered | RefusedRequest:
             answer = await seat.submit(request)
@@ -655,12 +668,16 @@ class SeatRunner:
                     if request.action_type == daily.WALK_TO:
                         self._daily = daily.armed(self._daily, request)
                     events, now = answer.result.accepted.events, self._observation()
-                    locale, number = self._controller.locale, self._consult_count + 1
+                    locale = self._controller.locale
                     self._reasons.accepted(sending, events, told, now, locale, number)
                     self._keep_reasons()
             return answer
 
-        return await asyncio.shield(self._work(sent()))
+        try:
+            return await asyncio.shield(self._work(sent()))
+        except asyncio.CancelledError:
+            number = None
+            raise
 
     def _offer_greetings(self, observation: Observation) -> None:
         """The waiting arrivals the observation lets me talk to; asleep, none: they are forgotten and counted
@@ -926,15 +943,22 @@ class SeatRunner:
         held_s = 0.0
         send: Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]] | None = None
 
+        def read() -> None:
+            """A model has answered this prompt. Said at once: newer words can abandon the consult while a line is held or
+            the world considers a request."""
+            if self._reasons is not None and told is not None:
+                self._reasons.ended(told, answered=True)
+                self._keep_reasons()
+
         def sending(this: Sending) -> None:
             nonlocal send
-            assert told is not None and self._reasons is not None, "only a consult with reasons"
-            # A model has answered. Said here too, since newer words can abandon the consult before the world answers.
-            self._reasons.ended(told, answered=True)
+            assert told is not None, "a consult without reasons says of none"
+            read()
             send = partial(self._send_for, seat, this, told)
 
         async def hold(proposal: Proposal) -> float | None:
             nonlocal held_s
+            read()
             spent = await self._hold(seat, proposal, trigger)
             held_s += spent or 0.0
             return spent

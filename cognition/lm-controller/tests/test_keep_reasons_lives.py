@@ -236,6 +236,7 @@ class _LivingTown(Town):
             action = frame["request"]["action_type"]
             self.refuses = action if self.life.rng.random() < 0.15 else None
             if self.refuses is None:
+                self._walking = bool(self.life.walks_to)
                 self._number = self.life.number() - 1
                 self.life.accepted(KINDS[action], self.life.next)
                 self.model.accepted = True

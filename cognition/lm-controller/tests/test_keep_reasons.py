@@ -53,7 +53,7 @@ from mineworld_cognition.backend.model import BackendFailure, Completion, Comple
 from mineworld_cognition.controller.choice import SocialChoice, parse_choice
 from mineworld_cognition.controller.log import read_decisions, replay_log
 from mineworld_cognition.controller.parts_choice import PartsChoice, parse_parts
-from mineworld_cognition.controller.reason_keeper import ReasonsState
+from mineworld_cognition.controller.reason_keeper import ReasonKeeper, ReasonsState
 from mineworld_cognition.controller.reasons import HOLDING_BYTES, Got, ToldReasons
 from mineworld_cognition.inspect.claims.shown import Sources
 from mineworld_cognition.memory import MemoryHome, StoreIdentity, ingest
@@ -134,11 +134,21 @@ def test_a_walk_ends_with_the_reason_i_set_out_for_and_says_it_once(
         ("To  see\nBob.", FELT, f"{ARRIVED} I came to see Bob."),
         (None, FELT, f"{ARRIVED} I felt famished when I set out."),
         ("  ", FELT, f"{ARRIVED} I felt famished when I set out."),
+        ("...", FELT, f"{ARRIVED} I felt famished when I set out."),
         (None, {"ok": 0}, ARRIVED),
         (None, None, ARRIVED),
         ({"not": "words"}, None, ARRIVED),
     ],
-    ids=["a sentence", "two lines", "felt", "blank", "first value", "no record", "no string"],
+    ids=[
+        "a sentence",
+        "two lines",
+        "felt",
+        "blank",
+        "dots",
+        "first value",
+        "no record",
+        "no string",
+    ],
 )
 @both_forms
 def test_the_words_are_mine_and_without_them_it_says_how_i_felt(
@@ -508,6 +518,121 @@ def test_hosted_what_an_answered_prompt_told_is_not_told_again_while_the_world_c
 
     run(hosted.lives(then, **ON))
     assert ["I came" in words for words in model.happened] == [False, True, False]
+
+
+@both_forms
+def test_hosted_what_an_answered_prompt_told_is_not_told_again_while_my_line_waits(
+    tmp_path: Path, form: str
+) -> None:
+    """I arrive while Bob speaks, and what I would say waits for the end of his line. He says something else first."""
+    says = answer(form, "say")
+    model = Model(form, answer(form, "walk", TO_EAT), says)
+    hosted = Hosted(tmp_path, model, seen(20))
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        await hosted.accept(31)
+        await hosted.sees(seen(90, place=STREET, bob_until=150))
+        assert (len(model.requests), len(hosted.requested())) == (2, 1)
+        await hosted.hears(bob_says("300", 95))
+
+    run(hosted.lives(then, **_hosted(form)))
+    assert ["I came" in words for words in model.happened] == [False, True, False]
+
+
+def test_hosted_a_time_with_the_switch_off_leaves_nothing_to_be_shown_for_another_act(
+    tmp_path: Path,
+) -> None:
+    """On, I set out and buy bread. Off, the bread goes, I walk elsewhere and Bob gives me a loaf. On again."""
+    walks = answer(ONE_ACT, "walk", TO_EAT)
+    buys = answer(ONE_ACT, "buy", "to have for lunch")
+    on = Hosted(tmp_path, Model(ONE_ACT, walks, buys), seen(20))
+
+    async def before() -> None:
+        await on.hears(bob_says("2", 30))
+        await on.accept(31)
+        await on.sees(seen(40, walking=True))
+        await on.hears(bob_says("150", 41))
+        await on.accept(42)
+        await on.sees(seen(45, walking=True, bread=1))
+
+    plain = json.loads(answer(ONE_ACT))
+    del plain["why"]
+    off = Hosted(tmp_path, Model(ONE_ACT, *[json.dumps(plain)] * 9), seen(1000))
+
+    async def meanwhile() -> None:
+        await off.hears(walk_started("300", 1010), handed("301", 1011, BOB))
+        await off.sees(seen(1020, bread=1))
+
+    again = Hosted(tmp_path, Model(ONE_ACT), seen(2000, bread=1))
+
+    async def after() -> None:
+        await again.hears(bob_says("400", 2010))
+
+    run(on.lives(before, **ON))
+    run(off.lives(meanwhile, think_every_minutes=0))
+    run(again.lives(after, **ON))
+    assert "I still have" not in again.model.prompts[0]
+    assert "had set out" not in again.model.happened[0]
+
+
+@both_forms
+def test_hosted_a_walk_that_replaces_another_keeps_its_own_reason(
+    tmp_path: Path, form: str
+) -> None:
+    model = Model(form, answer(form, "walk", TO_EAT), answer(form, "walk", "to go home"))
+    hosted = Hosted(tmp_path, model, seen(20))
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        await hosted.accept(31)
+        await hosted.sees(seen(50, walking=True))
+        await hosted.hears(bob_says("150", 60))
+        await hosted.accept(61)
+        await hosted.sees(seen(70, walking=True))
+        await hosted.sees(seen(90, place=STREET))
+
+    run(hosted.lives(then, **_hosted(form)))
+    assert model.happened[-1] == f"{ARRIVED} I came to go home."
+    lines = model.prompts[-1].splitlines()
+    assert [line.split(": ", 1)[1] for line in lines if "(to go home)" in line] == [
+        "I set out walking (to go home)"
+    ]
+
+
+def test_hosted_a_reason_that_cannot_be_written_ends_the_seat_with_the_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object, **__: object) -> None:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(ReasonKeeper, "write", full)
+    hosted = Hosted(tmp_path, Model(ONE_ACT, answer(ONE_ACT, "walk", TO_EAT)), seen(20))
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        await hosted.accept(31)
+        await hosted.sees(seen(40, walking=True))
+
+    run(hosted.lives(then, **ON))
+    assert hosted.task.done() and not hosted.task.cancelled()
+    assert "disk is full" in str(hosted.task.exception())
+
+
+def test_hosted_an_interrupted_thought_has_no_number_in_its_row(tmp_path: Path) -> None:
+    """The log holds no decision for it, and the number it would have had goes to the next one."""
+    hosted = Hosted(tmp_path, Model(ONE_ACT, answer(ONE_ACT, "walk", TO_EAT)), seen(20))
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        await hosted.hears(bob_says("4", 31))
+        await hosted.accept(32)
+
+    run(hosted.lives(then, **ON))
+    with sqlite3.connect(_home(tmp_path)) as db:
+        rows = dict(db.execute("SELECT key, value FROM meta"))
+    (row,) = [json.loads(value) for key, value in rows.items() if key.startswith("chose:")]
+    assert row["consult"] is None and row["reason"]["why"] == TO_EAT
 
 
 @both_forms

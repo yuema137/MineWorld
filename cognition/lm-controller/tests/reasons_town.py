@@ -65,6 +65,11 @@ def walk_started(event: str, at: int) -> dict[str, Any]:
     return fact(event, "walk-started", payload, at)
 
 
+def walk_replaced(event: str, at: int) -> dict[str, Any]:
+    payload = {"person": person(OBSERVER), "destination": _to(STREET), "outcome": "replaced"}
+    return fact(event, "walk-ended", payload, at)
+
+
 def sold(event: str, at: int) -> dict[str, Any]:
     item = {"entity": BREAD, "entity_type": "item"}
     payload = {"seller": SHOP, "buyer": OBSERVER, "item": item, "count": 1, "price": 200}
@@ -91,12 +96,14 @@ def seen(
     *,
     place: str = PLACE,
     walking: bool = False,
+    bob_until: int | None = None,
     asleep: bool = False,
     bread: int = 0,
     felt: dict[str, int] | None = None,
     to: str = STREET,
 ) -> dict[str, Any]:
-    """What Alice sees at `at`. `felt`: her words for hunger, each with its band; `to`: the place she can walk to."""
+    """What Alice sees at `at`. `felt`: her words for hunger, each with its band; `to`: the place she can walk to;
+    `bob_until`: when the line Bob is saying ends."""
     here = {"place": {"entity": place, "entity_type": "place"}, "local": None, "facing": None}
 
     def entity(which: str, kind: str, *records: dict[str, Any]) -> dict[str, Any]:
@@ -124,6 +131,9 @@ def seen(
         mine.append(_record(OBSERVER, "walking", {"destination": _to(to), "next": []}))
     if asleep:
         mine.append(_record(OBSERVER, "asleep", {"asleep": True, "since": 0}))
+    bob = [_record(BOB, "display-name", {"name": "Bob"})]
+    if bob_until is not None:
+        bob.append(_record(BOB, "speaking", {"until": bob_until}))
     name = {PLACE: "Bakery", STREET: "High Street"}[place]
     kinds = {"kinds": [{"item": item, "name": "Bread"}]}
 
@@ -149,7 +159,7 @@ def seen(
         "self_location": here,
         "entities": [
             entity(OBSERVER, "person", *mine),
-            entity(BOB, "person", _record(BOB, "display-name", {"name": "Bob"})),
+            entity(BOB, "person", *bob),
             entity(
                 place,
                 "place",
@@ -178,9 +188,17 @@ def step(at: int, *facts: dict[str, Any], **what: Any) -> dict[str, Any]:  # noq
     }
 
 
-def caused(kind: str, at: int, number: int) -> list[dict[str, Any]]:
-    """What the world makes of the `number`-th request: the facts it causes, all perceived by Alice."""
+def is_walking(observation: dict[str, Any]) -> bool:
+    mine = observation["entities"][0]["components"]
+    return any(record["component_type"] == "walking" for record in mine)
+
+
+def caused(kind: str, at: int, number: int, *, walking: bool = False) -> list[dict[str, Any]]:
+    """What the world makes of the `number`-th request: the facts it causes, all perceived by Alice. Somebody `walking`
+    who sets out again first ends the walk they are on."""
     first = 100 * number
+    if kind == "walk-to" and walking:
+        return [walk_replaced(str(first), at), walk_started(str(first + 1), at)]
     if kind == "walk-to":
         return [walk_started(str(first), at)]
     if kind == "purchase":
@@ -198,12 +216,14 @@ class Town(FakeRun):
     def __init__(self, frames: list[dict[str, Any]], *, accept: bool = False) -> None:
         super().__init__(frames, accept=accept)
         self._at = 0
+        self._walking = False
         self._number = self.first - 1
 
     async def read(self) -> str | None:
         line = await super().read()
         if line is not None and json.loads(line).get("t") == "step":
             self._at = json.loads(line)["at"]
+            self._walking = is_walking(json.loads(line)["observation"])
         return line
 
     def write(self, line: str) -> None:
@@ -217,7 +237,7 @@ class Town(FakeRun):
             reply["result"]["result"] = {"rejected": "busy"}
         else:
             self._number += 1
-            facts = caused(kind, self._at, self._number)
+            facts = caused(kind, self._at, self._number, walking=self._walking)
             events = [each["id"] for each in facts]
             reply["result"]["result"] = {"accepted": {"events": events}}
             reply |= {"perceived": facts, "through": events[-1]}
@@ -259,6 +279,7 @@ class Hosted:
         self.model = model
         self.link = Link(_welcome_at_scale(12), self._frame(1, first, None))
         self._seq = 1
+        self._walking = is_walking(first)
         self._number = number - 1
         self._answered = 0
         self._acted: str | None = None
@@ -274,6 +295,7 @@ class Hosted:
     async def sees(self, observation: dict[str, Any], *, reflects: bool = True) -> None:
         """`reflects`: the frame was made after the world considered my last request."""
         self._seq += 1
+        self._walking = is_walking(observation)
         acted = self._acted if reflects else None
         self.link.say(self._frame(self._seq, observation, acted))
         await _settle(ROUNDS)
@@ -291,7 +313,8 @@ class Hosted:
         submit = self.requested()[self._answered]
         self._answered += 1
         self._number = self._number + 1 if number is None else number
-        facts = caused(submit["request"]["action_type"], at, self._number)
+        kind = submit["request"]["action_type"]
+        facts = caused(kind, at, self._number, walking=self._walking)
         result = {"accepted": {"events": [each["id"] for each in facts]}}
         self._acted = str(self._number)
         answer = {"t": "result", "token": submit["token"], "result": result}
@@ -305,7 +328,7 @@ class Hosted:
     async def lives(self, then: Callable[[], Any], **controller: Any) -> None:  # noqa: ANN401
         server = ScriptedServer(self.link)
         self.runner = _runner(self._tmp_path, server, self.model, FakeClock(), **controller)
-        task = asyncio.create_task(self.runner.run())
+        task = self.task = asyncio.create_task(self.runner.run())
         await until(lambda: "join" in self.link.kinds(), "the join")
         await _settle(ROUNDS)
         await then()

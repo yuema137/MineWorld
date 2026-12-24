@@ -264,6 +264,55 @@
         "emitted_by": "movement",
         "controller_decision": "1"
       }
+    },
+    {
+      "id": "23201",
+      "at": 955031,
+      "event_type": "walk-ended",
+      "subjects": [
+        "21"
+      ],
+      "participants": [
+        "21"
+      ],
+      "place": {
+        "entity": "3",
+        "entity_type": "place"
+      },
+      "caused_by": {
+        "event": "23200"
+      },
+      "payload": {
+        "event_type": "walk-ended",
+        "schema_version": 2,
+        "payload": {
+          "person": {
+            "entity": "21",
+            "entity_type": "person"
+          },
+          "destination": {
+            "place": {
+              "place": {
+                "entity": "3",
+                "entity_type": "place"
+              },
+              "local": null,
+              "facing": null
+            }
+          },
+          "outcome": "arrived"
+        }
+      },
+      "visibility": {
+        "place": {
+          "entity": "3",
+          "entity_type": "place"
+        }
+      },
+      "provenance": {
+        "emitted_by": "movement",
+        "controller_decision": null
+      }
     }
   ],
   "components": [
