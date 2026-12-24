@@ -530,7 +530,12 @@ mod tests {
     #[test]
     fn a_change_with_time_is_held_until_due_and_asked_for_again_after_facts() {
         let factory: HostedFactory = Box::new(|_| Box::new(Noticing));
-        let mut slot = HostedSlot::bind(&factory, at(100), non_zero(1));
+        let binding = HostedBinding {
+            at: at(100),
+            scale: non_zero(1),
+            joined: false,
+        };
+        let mut slot = HostedSlot::bind(&factory, binding);
         assert_eq!(slot.next(), NEVER);
         slot.refresh(at(100), || Some(at(400)));
         assert_eq!(slot.next(), at(400));
