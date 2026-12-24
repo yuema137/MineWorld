@@ -519,6 +519,7 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | G-PM-5 | The replay's rows were made by the script, not by the pack. T-10, as corrected on 2026-12-24, shows that the pack follows the rules for three slots. The figure itself is not repeated with the pack |
 | G-PM-6 | Two people cannot yet compare what they know. Told-by beliefs (MA-4) and typed hearsay by `drive` come first |
 | G-PM-7 | The size of `access_anchor` (#724) is not touched. MA-1 adds no anchor rows |
+| G-PM-8 | A rule in force ranks by age, as a price somebody saw, and leaves the section after about two days where people see many prices. Measured 2026-12-24 on 389 pages of a three-day session of two scripted people, with a rule put on them: missing on 238. No own act and no vote was missing there. Nor does any pack teach a row for a fine or a wage deduction. To be settled, with the operator's word on how long a rule in force is held, before a world lists the pack |
 
 ## 11. Ledger (live)
 
@@ -534,7 +535,7 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | Freeze | [x] 2026-12-23 |
 | K-1 | [x] merged 2026-12-24, #894 |
 | T-10 corrected: a test that cannot be run is replaced by a narrower one, and T-10b split off | [x] 2026-12-24, §§5.1, 7, 10; coordinator, wording by the red team. No ruling of §9 and no threshold changes |
-| MA-2a, #912 | [ ] merged, not accepted: T-1 to T-10b and T-12 PASS; T-11 not yet run. No world may list `recollection` before both T-11 and T-12 pass |
+| MA-2a, #912 | [ ] merged, not accepted: T-1 to T-10b and T-12 PASS; T-11 not yet run. No world may list `recollection` before both T-11 and T-12 pass and G-PM-8 is settled |
 | T-10 | [x] PASS, 2026-12-24: 12 people of Market Town, seeds 101, 102 and 103, 40 days each, compared on days 2, 8, 30 and 40: 653 rows expected, 0 different, 16 forgotten by day 40. The binary was built from `110279953`, before `main`'s #902 changed how a walk's clock ends; the pack and the world are the same since |
 | T-12, gate M-1 | [x] PASS, 2026-12-24, on the three saves of T-10, code of `25ef14ec3`: acts of the last 7 days 372 of 372; votes of day 1 on day 30 66 of 66; other acts of 7 to 30 days 9 of 9; in a shop, something on offer 51 of 51; the largest section 600 bytes. The third figure rests on 9 acts, and the people are `rule` people: no proof that a model uses the page (§7) |
 | Red-team review of MA-2a's code | [x] 2026-12-24, three readings: the world part matches this design; the corrections of the measuring tool, the section and the tests are made and were read again |
