@@ -177,6 +177,7 @@ correction):
    - **the digit safety rule removed** (a wrong code is spoken);
    - plural normalization removed (the "keys" case is refused).
 3. **Dry scripted cases** (`correction_memory.rs`, new stub variants):
+   - (`ARC-404` changed what these cases check: see commit 4 of the commit plan below.)
    - (i) turn 7 first gives the code with a mention-only quote; the controller refuses it (`unsupported_fact`) and
      re-asks; the stub answers correctly; (e) holds; 2 calls charged for turn 7.
    - (ii) the stub's words state a code its fact does not support, both times: the act is invalid and handed back;
@@ -278,7 +279,9 @@ per hour, and a `GATE FAILED ON BUDGET` line on an 11th call, as §6 of the gate
 3. Stubs and re-recordings; reruns: #565's dry gates (`g16` set, 4 runs, `MINEWORLD_CORRECTION_GATE_DRY=1`), Milestone
    D IC-8, the correction scenario, the replay tests, the cognition suite (impact-selected; no local full workspace
    run with other lanes busy).
-4. Gate harness caps and evidence; the dry scripted cases of §8.3 (i)–(iii).
+4. Gate harness caps and evidence; the dry scripted cases of §8.3 (i)–(iii). `ARC-404` changed them: a wrong citation no longer asks again
+   or hands back, so they now check a strange name (asked again once), and a wrongly cited code and place (said, and
+   recorded as `value_missing`).
 5. Live gates (§8.4), evidence committed under `dialogue-memory-evidence/`, plan §12 updated.
 
 **Acceptance (frozen).** All of §8, and specifically:

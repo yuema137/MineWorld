@@ -6,13 +6,12 @@ name in `MINEWORLD_CORRECTION_VARIANT` (the only thing read from the environment
 of the request). Every line but the last question ("Where is my bag now, …") is answered by `corrects`. The last
 question:
 
-- `reask_once` (i): the first answer cites the code by the correction line, which only says "Same locker code"; the
-  controller refuses it (`unsupported_fact`) and re-asks; the re-asked answer is `corrects`' own, each fact cited by
-  the line that states it.
-- `wrong_code` (ii): both answers state the code and cite it by the correction line, which does not state it: the act
-  is handed back, and no code is spoken.
-- `vague` (iii): both answers say only where the bag is and cite it by the first line, which names the old place: a
-  descriptive fact left unsupported, so the words stand with `value_missing`, and criterion (e) fails.
+- `strange_name`: the first answer also names somebody nobody has named; the controller refuses it (`unknown_name`) and
+  re-asks; the re-asked answer is `corrects`' own, each fact cited by the line that states it.
+- `wrong_code`: the answer states the code and cites it by the correction line, which only says "Same locker code": it is
+  said as it is, and the recall is recorded as `value_missing` (`ARC-404`).
+- `vague`: the answer says only where the bag is and cites it by the first line, which names the old place: the same,
+  and criterion (e) fails.
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ from mineworld_cognition.__main__ import main
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
 from mineworld_cognition.backend.scripted import ScriptedBackend
 
-VARIANTS = ("reask_once", "wrong_code", "vague")
+VARIANTS = ("strange_name", "wrong_code", "vague")
 LAST = "Where is my bag now"
 
 
@@ -41,8 +40,8 @@ def answers(variant: str) -> Callable[[CompletionRequest], Completion | BackendF
         if speaker is None or not heard(user).startswith(LAST):
             return corrects(request)
         reasked = len(request.messages) > 2
-        if variant == "reask_once" and reasked:
-            return corrects(request)
+        if variant == "strange_name":
+            return corrects(request) if reasked else say(speaker, "Ask Marco about your bag.", [])
         place = newest(user, speaker, PLACE, "place")
         code = newest(user, speaker, CODE, "code")
         if place is None or code is None:
