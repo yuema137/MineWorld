@@ -59,7 +59,7 @@ async fn night_town_from(save: &SaveDir, bedtime: i64) -> World {
             "--admin-token",
             TOKEN,
             "--time-scale",
-            "12",
+            "6",
         ],
         None,
     )
@@ -69,6 +69,17 @@ async fn night_town_from(save: &SaveDir, bedtime: i64) -> World {
         (bedtime..bedtime + 3_600).contains(&at),
         "the town begins at bedtime: {at}"
     );
+    // 12 is set on the running world, as an operator does: a night that ended at the scale the server started
+    // with, and not at the one in force before it, would then be seen.
+    let scaled = admin(
+        world.address,
+        "POST",
+        "/admin/clock",
+        Some(TOKEN),
+        r#"{"time_scale": 12}"#,
+    )
+    .await;
+    assert_eq!(scaled.status, 200, "{:?}", scaled.body);
     carol_home(&world).await;
     world
 }
