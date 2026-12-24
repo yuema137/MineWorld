@@ -30,6 +30,10 @@ use crate::wording::{decode, money, party};
 /// What one of a kind cost, at a shop or from a person.
 pub const PRICE_AT: SlotId = SlotId::from_static("economy.price-at");
 /// What I paid for one of a kind, and at which shop or to whom.
+///
+/// One row a kind: the last purchase. The seller is part of the value, so another shop, like another price,
+/// is another value, and the row's days start again: bread bought on eight days, at two shops in turn, is
+/// held as if bought on one. [`PRICE_AT`] has a row for each shop and keeps counting there.
 pub const I_BOUGHT: SlotId = SlotId::from_static("economy.i-bought");
 /// What somebody paid me.
 pub const I_WAS_PAID: SlotId = SlotId::from_static("economy.i-was-paid");

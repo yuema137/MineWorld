@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! mart      the shop: bread 267, coffee 150; mart-co runs it, dee keeps it
-//! home      opens onto the mart
+//! home      opens onto the mart; kiosk-co sells bread there too, for the same 267
 //! ann, ben  in the mart; wallet 5 000 each       carl  at home, wallet 5 000
 //! ballots   #1 to enact `fines`, day 0 01:00; #2 to repeal it, day 40 01:00; each open for an hour
 //! ```
@@ -69,7 +69,7 @@ pub fn pack(name: &str, recollection: Option<&str>) -> Scratch {
         &format!(
             "world:\n  id: {name}\n  name: A Town That Remembers\nsystems:\n{systems}configure:\n\
              {configured}places:\n  - mart\n  - home\nitems:\n  - bread\n  - coffee\norganizations:\n  \
-             - mart-co\npopulation:\n  - ann\n  - ben\n  - carl\n  - dee\n"
+             - mart-co\n  - kiosk-co\npopulation:\n  - ann\n  - ben\n  - carl\n  - dee\n"
         ),
     );
     write("places/mart.yaml", "tags: [shop]\n");
@@ -89,6 +89,11 @@ pub fn pack(name: &str, recollection: Option<&str>) -> Scratch {
         "organizations/mart-co.yaml",
         "holdings: { bread: 40, coffee: 40 }\neconomy:\n  wallet: 1000\n  shop: { at: mart, prices: { bread: \
          267, coffee: 150 }, keepers: [dee] }\n",
+    );
+    write(
+        "organizations/kiosk-co.yaml",
+        "holdings: { bread: 40 }\neconomy:\n  wallet: 1000\n  shop: { at: home, prices: { bread: 267 }, \
+         keepers: [carl] }\n",
     );
     for (person, place) in [
         ("ann", "mart"),

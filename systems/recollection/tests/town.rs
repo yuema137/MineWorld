@@ -144,6 +144,42 @@ fn what_people_perceived_stays_with_them_as_they_perceived_it() {
     );
 }
 
+/// Bread on eight days, at two shops in turn and for one price. The last purchase is one row, whose value
+/// names the shop: each day's is another value, so it is held as one day's is, thirty days and not 240.
+/// Each shop's price was seen on four days, and is held for 120.
+#[test]
+fn another_shop_starts_the_days_of_a_purchase_again_and_not_of_a_price() {
+    let mut town = Town::begun("recollection-two-shops", Some(""));
+    for who in ["ann", "ben", "carl"] {
+        town.votes(who, 1, Choice::Yes, HOUR + MINUTE);
+    }
+    for day in 0..8 {
+        if day > 0 {
+            let shop = if day % 2 == 0 { "mart" } else { "home" };
+            town.goes("ann", shop, day * DAY + 8 * HOUR);
+        }
+        town.buys("ann", "bread", BREAD, day * DAY + 9 * HOUR);
+    }
+    let bread = town.about("bread");
+    let days_of_prices = |town: &Town| {
+        ["mart", "home"].map(|shop| {
+            let shop = town.about(shop);
+            town.rows("ann")
+                .iter()
+                .find(|row| *row.slot() == PRICE_AT && row.key() == Some(&shop))
+                .map(mineworld_recollection::Row::days)
+        })
+    };
+    let last = town.row("ann", &bread, &I_BOUGHT).expect("the purchase");
+    assert_eq!(last.days(), 1);
+    assert_eq!(days_of_prices(&town), [Some(4), Some(4)]);
+
+    // Day 40, 33 days after the last purchase: the second ballot closes and what is over leaves.
+    town.advance(41 * DAY);
+    assert_eq!(town.row("ann", &bread, &I_BOUGHT), None);
+    assert_eq!(days_of_prices(&town), [Some(4), Some(4)]);
+}
+
 /// T-4: rows are state. No read of them, at any instant between two facts, sees anything else, and
 /// forgetting asks for no wake-up: the next due instant is the one of the same town without the pack.
 #[test]
