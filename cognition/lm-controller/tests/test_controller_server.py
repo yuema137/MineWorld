@@ -24,6 +24,7 @@ import time
 from collections.abc import Awaitable, Callable
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
@@ -32,9 +33,9 @@ from mineworld_sdk import offers
 from mineworld_sdk.reconnect import SeatLost
 from mineworld_sdk.resuming import ResumingSeat
 from mineworld_sdk.session import Answered, Connection, SeatSession, open_socket
-from mineworld_sdk.wire.contract import Accepted, Observation
+from mineworld_sdk.wire.contract import Accepted, Observation, Rejected
 from mineworld_sdk.wire.frames import Invite, ObservationFrame
-from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EntityKey, EventId
+from mineworld_sdk.wire.ids import ActionId, ActionTypeId, EntityId, EntityKey, EventId
 from realserver import DECISIONS, INVITE, REPOSITORY, Server, binary
 from support import completion, run
 
@@ -305,24 +306,73 @@ async def _walk_into_reach(visitor: SeatSession) -> None:
             )
 
 
-async def _talk_available(visitor: SeatSession, alice: EntityId) -> None:
-    await _until(
-        visitor,
-        "talk to Alice available",
-        lambda frame: any(
-            a.action_type == TALK and a.target == alice and a.available
-            for a in frame.observation.affordances
-        ),
+def _can_talk(frame: ObservationFrame, listener: EntityId) -> bool:
+    return any(
+        a.action_type == TALK and a.target == listener and a.available
+        for a in frame.observation.affordances
     )
+
+
+async def _talk_available(visitor: SeatSession, alice: EntityId) -> None:
+    await _until(visitor, "talk to Alice available", lambda frame: _can_talk(frame, alice))
 
 
 async def _say(visitor: SeatSession, alice: EntityId, text: str) -> None:
-    observation = (await visitor.changed()).observation
-    request = offers.request(observation, TALK, target=alice, payload={"utterance": text})
-    outcome = await visitor.submit(request)
-    assert isinstance(outcome, Answered) and isinstance(outcome.result, Accepted), (
-        f"the visitor's line was not accepted: {outcome}"
-    )
+    """Says `text` to Alice. She may begin a line of her own between the observation that offers the talk and the
+    request; the world then answers `busy`, and the line is said again at the next offer, within `PATIENCE_S` (#944).
+    Any other refusal fails at once."""
+    deadline = time.monotonic() + PATIENCE_S
+    since = None
+    refused: object = "never offered"
+    while time.monotonic() < deadline:
+        frame = await asyncio.wait_for(visitor.changed(since), PATIENCE_S)
+        since = frame.seq
+        if not _can_talk(frame, alice):
+            continue
+        request = offers.request(frame.observation, TALK, target=alice, payload={"utterance": text})
+        refused = await visitor.submit(request)
+        assert isinstance(refused, Answered), f"the visitor's line was not answered: {refused}"
+        if isinstance(refused.result, Accepted):
+            return
+        busy = isinstance(refused.result, Rejected) and refused.result.rejected == "busy"
+        assert busy, f"the visitor's line was not accepted: {refused}"
+    pytest.fail(f"the visitor's line was not accepted within {PATIENCE_S:.0f} s: {refused}")
+
+
+class _Refusing:
+    """A visitor's session whose requests get the given answers in turn, with a new observation after each."""
+
+    def __init__(self, *results: dict[str, object]) -> None:
+        self.answers = [
+            Accepted.model_validate(one) if "accepted" in one else Rejected.model_validate(one)
+            for one in results
+        ]
+        self.seq = 0
+        self.said = 0
+
+    async def changed(self, since: int | None = None) -> object:
+        self.seq += 1
+        offered = SimpleNamespace(action_type=TALK, target=EntityId("7"), available=True)
+        return SimpleNamespace(seq=self.seq, observation=SimpleNamespace(affordances=[offered]))
+
+    async def submit(self, request: object) -> Answered:
+        self.said += 1
+        return Answered(action_id=ActionId("1"), result=self.answers.pop(0))
+
+
+def test_a_line_refused_busy_is_said_again_and_any_other_refusal_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(offers, "request", lambda *_, **__: None)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    busy: dict[str, object] = {"rejected": "busy"}
+    accepted: dict[str, object] = {"accepted": {"events": []}}
+    session = _Refusing(busy, busy, accepted)
+    run(_say(cast(SeatSession, session), EntityId("7"), "Good morning."))
+    assert session.said == 3
+    session = _Refusing({"rejected": "too_far_away"}, accepted)
+    with pytest.raises(AssertionError, match="too_far_away"):
+        run(_say(cast(SeatSession, session), EntityId("7"), "Good morning."))
+    assert session.said == 1
 
 
 async def _speak_until(
@@ -343,10 +393,7 @@ async def _speak_until(
         frame = await _until(
             visitor,
             f"talk to {listener} available",
-            lambda frame: any(
-                a.action_type == TALK and a.target == listener and a.available
-                for a in frame.observation.affordances
-            ),
+            lambda frame: _can_talk(frame, listener),
         )
         line = offers.request(
             frame.observation, TALK, target=listener, payload={"utterance": "Hello?"}
