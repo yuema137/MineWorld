@@ -1391,6 +1391,7 @@
                   "attributes",
                   "asks",
                   "notices",
+                  "topics",
                   "sit_points"
                 ],
                 "type": "string"
@@ -1978,6 +1979,63 @@
             ],
             "type": "object"
           },
+          "TopicLine": {
+            "additionalProperties": false,
+            "description": "One notice topic of this world (the notices pack's `topics`), with what I may do on it.",
+            "properties": {
+              "body": {
+                "description": "What its notices carry.",
+                "enum": [
+                  "prices",
+                  "text"
+                ],
+                "type": "string"
+              },
+              "issued": {
+                "description": "My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest\nfirst; left out when there are none.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "may_publish": {
+                "description": "Whether I am one of its publishers.",
+                "type": "boolean"
+              },
+              "per_day": {
+                "description": "The most notices one publisher may post on it in any 24 hours.",
+                "type": "integer"
+              },
+              "subscribed": {
+                "description": "Whether I subscribe to it now.",
+                "type": "boolean"
+              },
+              "topic": {
+                "description": "The topic's name.",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$",
+                "type": "string"
+              },
+              "valid_max_s": {
+                "description": "The longest.",
+                "type": "integer"
+              },
+              "valid_min_s": {
+                "description": "The shortest time a notice on it may stay current, in seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "topic",
+              "body",
+              "valid_min_s",
+              "valid_max_s",
+              "per_day",
+              "may_publish",
+              "subscribed"
+            ],
+            "type": "object"
+          },
           "View": {
             "additionalProperties": false,
             "description": "One observation of this seat, rendered (step-27 §5.3): nothing else, and nothing filtered.",
@@ -2054,6 +2112,13 @@
               "time_scale": {
                 "description": "World seconds per wall second, as the host paces it.",
                 "type": "integer"
+              },
+              "topics": {
+                "description": "Every notice topic of this world, by name; paged (`PageRef(list=\"topics\")`) and left out when none.",
+                "items": {
+                  "$ref": "#/$defs/TopicLine"
+                },
+                "type": "array"
               },
               "view": {
                 "minimum": 1,
@@ -2327,6 +2392,7 @@
                   "attributes",
                   "asks",
                   "notices",
+                  "topics",
                   "sit_points"
                 ],
                 "type": "string"
@@ -3669,6 +3735,7 @@
                   "attributes",
                   "asks",
                   "notices",
+                  "topics",
                   "sit_points"
                 ],
                 "type": "string"
@@ -4256,6 +4323,63 @@
             ],
             "type": "object"
           },
+          "TopicLine": {
+            "additionalProperties": false,
+            "description": "One notice topic of this world (the notices pack's `topics`), with what I may do on it.",
+            "properties": {
+              "body": {
+                "description": "What its notices carry.",
+                "enum": [
+                  "prices",
+                  "text"
+                ],
+                "type": "string"
+              },
+              "issued": {
+                "description": "My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest\nfirst; left out when there are none.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "may_publish": {
+                "description": "Whether I am one of its publishers.",
+                "type": "boolean"
+              },
+              "per_day": {
+                "description": "The most notices one publisher may post on it in any 24 hours.",
+                "type": "integer"
+              },
+              "subscribed": {
+                "description": "Whether I subscribe to it now.",
+                "type": "boolean"
+              },
+              "topic": {
+                "description": "The topic's name.",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$",
+                "type": "string"
+              },
+              "valid_max_s": {
+                "description": "The longest.",
+                "type": "integer"
+              },
+              "valid_min_s": {
+                "description": "The shortest time a notice on it may stay current, in seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "topic",
+              "body",
+              "valid_min_s",
+              "valid_max_s",
+              "per_day",
+              "may_publish",
+              "subscribed"
+            ],
+            "type": "object"
+          },
           "View": {
             "additionalProperties": false,
             "description": "One observation of this seat, rendered (step-27 §5.3): nothing else, and nothing filtered.",
@@ -4332,6 +4456,13 @@
               "time_scale": {
                 "description": "World seconds per wall second, as the host paces it.",
                 "type": "integer"
+              },
+              "topics": {
+                "description": "Every notice topic of this world, by name; paged (`PageRef(list=\"topics\")`) and left out when none.",
+                "items": {
+                  "$ref": "#/$defs/TopicLine"
+                },
+                "type": "array"
               },
               "view": {
                 "minimum": 1,
@@ -4516,6 +4647,21 @@
               "time_scale": {
                 "description": "World seconds per wall second, as the host paces it.",
                 "type": "integer"
+              },
+              "topics": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/TopicLine"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The whole list of notice topics when it changed; left out when unchanged."
               },
               "view": {
                 "minimum": 1,
@@ -8684,6 +8830,7 @@
                   "attributes",
                   "asks",
                   "notices",
+                  "topics",
                   "sit_points"
                 ],
                 "type": "string"
@@ -9584,6 +9731,63 @@
             ],
             "type": "object"
           },
+          "TopicLine": {
+            "additionalProperties": false,
+            "description": "One notice topic of this world (the notices pack's `topics`), with what I may do on it.",
+            "properties": {
+              "body": {
+                "description": "What its notices carry.",
+                "enum": [
+                  "prices",
+                  "text"
+                ],
+                "type": "string"
+              },
+              "issued": {
+                "description": "My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest\nfirst; left out when there are none.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "may_publish": {
+                "description": "Whether I am one of its publishers.",
+                "type": "boolean"
+              },
+              "per_day": {
+                "description": "The most notices one publisher may post on it in any 24 hours.",
+                "type": "integer"
+              },
+              "subscribed": {
+                "description": "Whether I subscribe to it now.",
+                "type": "boolean"
+              },
+              "topic": {
+                "description": "The topic's name.",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$",
+                "type": "string"
+              },
+              "valid_max_s": {
+                "description": "The longest.",
+                "type": "integer"
+              },
+              "valid_min_s": {
+                "description": "The shortest time a notice on it may stay current, in seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "topic",
+              "body",
+              "valid_min_s",
+              "valid_max_s",
+              "per_day",
+              "may_publish",
+              "subscribed"
+            ],
+            "type": "object"
+          },
           "TopicReading": {
             "additionalProperties": false,
             "description": "The notices pack's `subscribed` or `unsubscribed` (the fact's `event_type` says which).",
@@ -9694,6 +9898,13 @@
               "time_scale": {
                 "description": "World seconds per wall second, as the host paces it.",
                 "type": "integer"
+              },
+              "topics": {
+                "description": "Every notice topic of this world, by name; paged (`PageRef(list=\"topics\")`) and left out when none.",
+                "items": {
+                  "$ref": "#/$defs/TopicLine"
+                },
+                "type": "array"
               },
               "view": {
                 "minimum": 1,
