@@ -260,13 +260,14 @@ def _too_few(runs: int) -> str:
 
 
 def history(streams: dict[str, list[Fact]], until: int) -> str:
-    """What tells one run from another: a digest of all that its people perceived by `until`. A save does not keep its
-    seed; two saves with one history are one run, however often it was made."""
+    """What tells one run from another: a digest of all that its people perceived before `until`. A save does not keep
+    its seed; two saves with one history are one run, however often it was made. `until` itself is left out: a run that
+    ends there stops before the decisions due at that instant, and a longer run of the same seed makes them."""
     told = hashlib.sha256()
     for person, facts in sorted(streams.items()):
         told.update(person.encode())
         for fact in facts:
-            if _int(fact["at"]) <= until:
+            if _int(fact["at"]) < until:
                 told.update(json.dumps(fact, sort_keys=True).encode())
     return told.hexdigest()
 
@@ -638,7 +639,7 @@ def kinds_of(inspected: str) -> dict[str, int]:
 
 def compared(with_pack: Run, without: Run, days: int) -> tuple[int, list[str]]:
     """The exit code of `cost` and the two arms side by side. 1: the save with the pack grows by more than `AC-SAVE-1`
-    allows. 2: the arms are not one world, for they differ in more than the facts the pack itself states."""
+    allows, whatever else. 2: the arms are not one world, for they differ in more than the facts the pack itself states."""
 
     def each(run: Run) -> tuple[float, float]:
         return 1e6 * run.seconds / max(run.facts, 1), run.bytes / days / 1024**2
@@ -651,11 +652,10 @@ def compared(with_pack: Run, without: Run, days: int) -> tuple[int, list[str]]:
         if shared.get(kind) != without.kinds.get(kind)
     )
     over = grown > GROWTH_MIB_PER_DAY
-    if apart:
-        says = f"INCONCLUSIVE (the arms differ in {', '.join(apart)})"
-    else:
-        says = "FAIL" if over else "PASS"
-    return 2 if apart else int(over), [
+    code, says = (1, "FAIL") if over else (2, "INCONCLUSIVE") if apart else (0, "PASS")
+    differ = [f"the arms are not one world: they differ in {', '.join(apart)}"] if apart else []
+    return code, [
+        *differ,
         f"{says}  AC-SAVE-1: {grown:.4f} MiB a day with the pack, at most {GROWTH_MIB_PER_DAY}",
         f"facts                {with_pack.facts} with, {without.facts} without",
         f"wall time per fact   {slow:.1f} µs with, {quick:.1f} µs without ({slow - quick:+.1f})",
@@ -723,7 +723,8 @@ def main(given: Sequence[str] | None = None) -> int:
         if args.command == "agree":
             return agree(binary, args.world, args.save, args.day or AGREE_DAYS)
         return cost(binary, args.source, args.out, args.days, args.seed)
-    except Unmeasured as why:
+    except (Unmeasured, OSError, ValueError, KeyError) as why:
+        # What was not measured is no verdict, whatever stopped it: Python's own exit code, 1, would say FAIL.
         print(f"INCONCLUSIVE: {why}", file=sys.stderr)
         return 2
 

@@ -160,10 +160,13 @@ def test_agreement_needs_rows_and_something_forgotten_and_a_difference_always_fa
 
 def test_the_same_run_saved_again_is_one_run() -> None:
     """A save does not keep its seed, so runs are told apart by what happened. A longer save of one seed is that run."""
-    ann, ben = [sold(1, NINE), sold(3, DAY)], [vote(2, NINE + 60, BEN)]
+    ann, ben = [sold(1, NINE), sold(3, DAY - 1)], [vote(2, NINE + 60, BEN)]
     once = tool.history({"ann": ann, "ben": ben}, DAY)
-    assert tool.history({"ben": ben, "ann": [*ann, sold(9, 2 * DAY)]}, DAY) == once
-    assert tool.history({"ann": [sold(1, NINE), sold(3, DAY, price=9)], "ben": ben}, DAY) != once
+    # The longer run also decides what is due at the instant where the shorter one stopped.
+    assert tool.history({"ben": ben, "ann": [*ann, sold(9, DAY)]}, DAY) == once
+    assert (
+        tool.history({"ann": [sold(1, NINE), sold(3, DAY - 1, price=9)], "ben": ben}, DAY) != once
+    )
     assert tool.history({"ann": ann, "ben": []}, DAY) != tool.history({"ann": [], "ben": ann}, DAY)
 
 
@@ -178,8 +181,10 @@ def test_cost_fails_over_the_growth_bound_and_compares_only_one_world_with_itsel
     assert tool.compared(_run(ours, 5), without, 10)[0] == 0
     code, lines = tool.compared(_run(ours, 5.1), without, 10)
     assert code == 1 and lines[0].startswith("FAIL  AC-SAVE-1")
+    code, lines = tool.compared(_run({**ours, "sold": 10}, 5), without, 10)
+    assert code == 2 and "they differ in sold" in lines[0] and "INCONCLUSIVE" in lines[1]
     code, lines = tool.compared(_run({**ours, "sold": 10}, 5.1), without, 10)
-    assert code == 2 and "the arms differ in sold)" in lines[0]
+    assert code == 1 and "they differ in sold" in lines[0] and "FAIL" in lines[1]
 
 
 def test_the_facts_of_a_save_are_read_from_what_inspect_prints() -> None:
@@ -275,7 +280,10 @@ def test_a_failing_binary_is_not_a_verdict(
 ) -> None:
     into = tmp_path / "town"
     tool.town(WORLDS / "market-town", into)
-    given = ["gate", str(into), "--save", str(tmp_path), "--mineworld", "/usr/bin/false"]
+    given = ["gate", str(into), "--save", str(tmp_path), "--mineworld", str(tmp_path / "nothing")]
+    assert tool.main(given) == 2, "a program that is not there"
+    assert "INCONCLUSIVE" in capsys.readouterr().err
+    given[-1] = "/usr/bin/false"
     if not Path("/usr/bin/false").exists():
         pytest.skip("needs a program that fails")
     assert tool.main(given) == 2

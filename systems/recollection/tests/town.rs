@@ -276,6 +276,31 @@ fn a_world_says_how_long_and_what() {
     assert!(short.row("ben", &coffee, &PRICE_AT).is_some());
 }
 
+/// Nothing is held longer than the world's most, however often it was met and whatever its slot says.
+/// Mutant: the most is not applied.
+#[test]
+fn nothing_is_held_longer_than_the_most() {
+    let mut town = Town::begun(
+        "recollection-most",
+        Some(
+            "parameters:\n  - { held_days: 2, lasting_held_days: 3, held_at_most_days: 3, slot_days: { \
+             economy.price-at: 3 } }\n",
+        ),
+    );
+    let bread = town.about("bread");
+    // Perceived on two days: six days for the price and four for the purchase, were there no most.
+    town.buys("ann", "bread", BREAD, 9 * HOUR);
+    town.buys("ann", "bread", BREAD, DAY + 9 * HOUR);
+    town.buys("ann", "coffee", 150, 4 * DAY + 9 * HOUR);
+    for slot in [&PRICE_AT, &I_BOUGHT] {
+        assert_eq!(town.row("ann", &bread, slot).expect("held").days(), 2);
+    }
+    town.buys("ann", "coffee", 150, 5 * DAY + 9 * HOUR);
+    for slot in [&PRICE_AT, &I_BOUGHT] {
+        assert_eq!(town.row("ann", &bread, slot), None, "{slot}");
+    }
+}
+
 #[test]
 fn a_slot_nobody_declares_is_refused_when_the_world_is_read() {
     let scratch = pack(

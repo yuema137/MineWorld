@@ -228,7 +228,8 @@ fn verification_re_executes_every_revision_and_every_snapshot_from_genesis() {
 }
 
 /// `replay_until` gives the world as it stood at an instant that lies between two requests, inside an
-/// advance the save journaled as one. Mutant: the advance is applied whole, or not at all.
+/// advance the save journaled as one, and at the instant of a request, with what it did. Mutants: the advance
+/// is applied whole, or not at all; what happened at the instant itself is left out.
 #[test]
 fn a_save_gives_the_world_as_it_stood_at_an_instant_gone_by() {
     let scratch = Scratch::new("until");
@@ -254,6 +255,19 @@ fn a_save_gives_the_world_as_it_stood_at_an_instant_gone_by() {
             "cut {cut}"
         );
         assert!(seen > cut, "every revision was shown: {seen}");
+
+        // The instant somebody acted: what they did then is part of it.
+        let at = steps[cut].at;
+        let through = steps.partition_point(|step| step.at <= at);
+        let (mut world, _) = twin();
+        drive_twin(&mut world, &people, &steps[..through]);
+        let replayed = replay_until(open(&scratch).as_ref(), composed(), t(at), |_| {})
+            .expect("the history reproduces");
+        assert_eq!(
+            snapshot_bytes(&replayed),
+            snapshot_bytes(&world),
+            "at the act of cut {cut}"
+        );
     }
     assert!(
         between > 0,
