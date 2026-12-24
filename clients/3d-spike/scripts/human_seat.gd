@@ -50,6 +50,8 @@ var measuring := false
 var _shown := true
 ## The process modes of the tree and the skeleton while [method _each_step] plays the body by hand; empty otherwise.
 var _by_hand: Array = []
+## The look's cache entry whose `busy` counts this body's [method premeasure]; empty when it counts none.
+var _counted: Dictionary = {}
 ## Per set, measured with them: the seat height the body's take reaches, metres ([method seat_reach]); a measurement
 ## of the drawn body, not a rule (the server decides who may sit where).
 var _take_seat_m: Dictionary = {}
@@ -171,6 +173,7 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 ## stands on its node, shown again if it was, with nothing of the hidden poses left on it. Returns the new one's number.
 func _overtake() -> int:
 	_sit_gen += 1
+	_uncount()
 	if not measuring:
 		return _sit_gen
 	measuring = false
@@ -187,6 +190,20 @@ func _overtake() -> int:
 	return _sit_gen
 
 
+## This body's [method premeasure] no longer counts as a measurement of its look under way.
+func _uncount() -> void:
+	if not _counted.is_empty():
+		_counted["busy"] = int(_counted["busy"]) - 1
+		_counted = {}
+
+
+## A body freed while it is measured takes this seat with it, and the engine drops a waiting function without a word:
+## without this its look would count as being measured for good, and everybody with that look would wait for nobody.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_uncount()
+
+
 ## After every wait of measurement `gen`: whether it has ended meanwhile -- overtaken ([method _overtake]), or the body
 ## freed or taken out of the scene (a player changing body, a world torn down). It then touches nothing any more.
 func _ended(gen: int) -> bool:
@@ -195,6 +212,7 @@ func _ended(gen: int) -> bool:
 	if not is_instance_valid(h):
 		_sit_gen += 1
 		measuring = false
+		_uncount()
 		return true
 	if not h.is_inside_tree():
 		_overtake()
@@ -381,12 +399,12 @@ func premeasure(heights: Array) -> void:
 	var gen := _overtake()
 	measuring = true
 	_shown = h._inst.visible
-	var e := _bind_seat_cache()
-	e["busy"] = int(e["busy"]) + 1
+	_counted = _bind_seat_cache()
+	_counted["busy"] = int(_counted["busy"]) + 1
 	await _measure_all(heights, gen)
-	e["busy"] = int(e["busy"]) - 1
 	if _ended(gen):
 		return
+	_uncount()
 	measuring = false
 	_leave_seat()
 	h._play(Human.MOVE_STATE, true)
