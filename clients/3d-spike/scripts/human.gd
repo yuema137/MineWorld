@@ -948,14 +948,20 @@ func _ready() -> void:
 	_blink_next = _blink_rng.randf_range(0.5, 4.0)
 
 
-## One blink: 70 ms closing, 30 ms shut, 120 ms opening -- the lid comes down
-## faster than it goes up. Every 2.4-5.5 s, and one time in six a double.
-func _process(delta: float) -> void:
+## The seat's part of a drawn frame, before the animation advances; a measurement calls it for each of its steps
+## ([method HumanSeat._each_step]).
+func _seat_frame() -> void:
 	if seat._sitting:
 		seat._fit_seat()
 	if _feet:
 		# a seat clip moves the legs while the body stays put: no residual of the last frame is carried
 		_feet.pose_still = seat._seat_phase not in ["down", "up", "measure"]
+
+
+## One blink: 70 ms closing, 30 ms shut, 120 ms opening -- the lid comes down
+## faster than it goes up. Every 2.4-5.5 s, and one time in six a double.
+func _process(delta: float) -> void:
+	_seat_frame()
 	if _blink_idx < 0:
 		return
 	if blink_hold >= 0.0:

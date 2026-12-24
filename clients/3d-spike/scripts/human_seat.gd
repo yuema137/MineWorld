@@ -345,6 +345,54 @@ func premeasure(heights: Array) -> void:
 	e["busy"] = int(e["busy"]) - 1
 
 
+## The time between two poses of a measurement, seconds: a drawn frame at 60 frames a second, whatever the machine draws.
+const MEASURE_STEP_S := 1.0 / 60.0
+## The most steps taken in one drawn frame. A machine slower than 7.5 frames a second measures for longer, not differently.
+const MEASURE_STEPS_A_FRAME := 8
+
+
+## Awaitable: this body played by hand in steps of [constant MEASURE_STEP_S], about as many in a drawn frame as its time
+## holds, until `read` returns true or `most` steps are done. `read` is called at each step inside the skeleton's update,
+## after every modifier: outside it the poses are the animation's. Read once per drawn frame instead, a pose depended on
+## the frame rate (#899). Each step is what a frame does, in its order: the ground, the seat's fit, the animation, the
+## modifiers. The tree's node is disabled, not switched to manual playback: that switch starts its state machine again, and
+## the clip just asked for is dropped (the body was then measured standing).
+func _each_step(most: int, read: Callable) -> void:
+	var tree_mode := h._tree.process_mode
+	var skeleton_mode := h.skeleton.modifier_callback_mode_process
+	h._tree.process_mode = Node.PROCESS_MODE_DISABLED
+	h.skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	if h._feet:
+		h._feet.step_s = MEASURE_STEP_S
+	var at := {"done": false, "stepping": false}
+	var on_update := func() -> void:
+		if at["stepping"] and not at["done"]:
+			at["done"] = read.call()
+	h.skeleton.skeleton_updated.connect(on_update)
+	var taken := 0
+	while not at["done"] and taken < most:
+		await h.get_tree().process_frame
+		var due := clampi(roundi(h.get_process_delta_time() / MEASURE_STEP_S), 1, MEASURE_STEPS_A_FRAME)
+		for i in mini(due, most - taken):
+			if h._feet:
+				h._feet.find_ground()
+			h._seat_frame()
+			at["stepping"] = true
+			h._tree.advance(MEASURE_STEP_S)
+			h.skeleton.advance(MEASURE_STEP_S)
+			# the update is otherwise left to the end of the frame
+			h.skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+			at["stepping"] = false
+			taken += 1
+			if at["done"]:
+				break
+	h.skeleton.skeleton_updated.disconnect(on_update)
+	if h._feet:
+		h._feet.step_s = -1.0
+	h.skeleton.modifier_callback_mode_process = skeleton_mode
+	h._tree.process_mode = tree_mode
+
+
 ## Whether a hidden measurement plays the clips ([method _measure_seat_flexion]): the clips' ends are then not
 ## reported ([signal seat_settled]).
 var _quiet := false
@@ -352,7 +400,7 @@ var _quiet := false
 
 ## The most hip flexion (degrees, the higher side) over the recorded clips of the seat's set -- `SitDown`, the seated
 ## loop once, `StandUp` -- played hidden onto a surface `surface_y` high with the fit applied (I-34f-7: pelvis height
-## `over` above the surface, the planted feet grounded and stepped forward by `FootGrounding`), each frame read after
+## `over` above the surface, the planted feet grounded and stepped forward by `FootGrounding`), each step read after
 ## every modifier, by `JointAngles.hip_flexion` (the gate's own reading). The frames of `SitDown` drawn while the
 ## cross-fade out of the standing loop runs are left out, as the gate judges them by the standing loop's rows
 ## (operator ruling 2026-11-29). With no slide (depth 0): the take's horizontal path moves the whole body and the
@@ -372,27 +420,25 @@ func _measure_seat_flexion(surface_y: float, over: float) -> float:
 	_seat_depth = 0.0
 	var ax := JointAngles.axes(h.skeleton)
 	var playback := h._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
-	var worst := -INF
+	var seen := {"worst": -INF, "idle_s": 0.0}
 	_seat_phase = "down"
 	_seat_left_move = false
 	h._play("%s_down" % _seat_set, false)
 	var idle_s := (Human._sit_clips(_seat_set)["SitIdle"] as Animation).length
-	var idle_t := 0.0
 	# the clips end by themselves (`down` -> `idle` at the clip's end, `up` -> standing), each well under the cap
-	for k in 4000:
-		await h.skeleton.skeleton_updated
+	await _each_step(4000, func() -> bool:
 		var state := String(playback.get_current_node())
 		var fading := state != "%s_down" % _seat_set or playback.get_current_play_position() < Human.SEAT_XFADE_S
 		if not (_seat_phase == "down" and fading):
 			for side: String in ["Left", "Right"]:
-				worst = maxf(worst, JointAngles.hip_flexion(h.skeleton, side, ax))
+				seen["worst"] = maxf(seen["worst"], JointAngles.hip_flexion(h.skeleton, side, ax))
 		if _seat_phase == "idle":
-			idle_t += h.get_process_delta_time()
-			if idle_t >= idle_s:
+			seen["idle_s"] += MEASURE_STEP_S
+			if seen["idle_s"] >= idle_s:
 				_seat_phase = "up"
 				h._play("%s_up" % _seat_set, false)
-		elif _seat_phase == "" or not _sitting:
-			break
+		return _seat_phase == "" or not _sitting)
+	var worst: float = seen["worst"]
 	flex[key] = worst
 	# standing again, as after [method _measure_seat_grounded]: the IK's carried residual cleared, the body back on its
 	# standing offset, then seated again for the caller
@@ -586,18 +632,16 @@ func _measure_seat_grounded(surface_y: float, over: float) -> float:
 		_seat_y = surface_y + over
 		_fit_seat()
 		# the drawn hips-over-seat once the tree, the pelvis offset and the IK have settled: unchanged (0.5 mm) over
-		# two frames running, after at least ten frames (the tree's two, the IK's ramp) and at most forty
-		var drawn := INF
-		var calm := 0
-		for k in 40:
-			# read inside the skeleton's update: outside it the poses are the animation's, before the modifiers
-			await h.skeleton.skeleton_updated
+		# two steps running, after at least ten steps (the tree's two, the IK's ramp) and at most forty
+		var seen := {"drawn": INF, "calm": 0, "steps": 0}
+		await _each_step(40, func() -> bool:
 			var hips := (h.skeleton.global_transform * h.skeleton.get_bone_global_pose(hi)).origin.y
 			var now := hips - SeatContact.lowest(h)
-			calm = calm + 1 if absf(now - drawn) < 0.0005 else 0
-			drawn = now
-			if k >= 9 and calm >= 2:
-				break
+			seen["calm"] = int(seen["calm"]) + 1 if absf(now - float(seen["drawn"])) < 0.0005 else 0
+			seen["drawn"] = now
+			seen["steps"] = int(seen["steps"]) + 1
+			return int(seen["steps"]) >= 10 and int(seen["calm"]) >= 2)
+		var drawn: float = seen["drawn"]
 		if not is_finite(drawn) or drawn <= 0.0:
 			break
 		# both world metres, as `over` is (`SeatContact.hips_over_seat`)
