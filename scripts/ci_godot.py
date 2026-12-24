@@ -167,7 +167,9 @@ OWN_JOB_SYSTEMS = frozenset({"Linux", "Windows"})
 # failed in 0.5 s that night; its 300 s is ac15_clients' per-test cost (~45 s for each of the two clients)
 # times its three tests, an estimate until a green night measures it. A target missing here weighs
 # ci_shard.DEFAULT_WEIGHT and still lands in exactly one shard. Linux runs the Godot tests as two shards
-# because, unsharded beside the probes, the job outran its 75 minutes (nightly 40412844680).
+# because, unsharded beside the probes, the job outran its 75 minutes (nightly 40412844680), and
+# Windows since 2026-12-24, because whole they took 83 of its job's 100 minutes. A Windows runner is about twice as
+# slow, evenly enough for one table: its two shards measured 2 536 s and 2 116 s in nightly 51632827041.
 GODOT_WEIGHTS: dict[str, int] = {
     "client_settings": 1139, "client_far_field": 411, "ac13_clients": 300, "client_2d": 291, "demo_a": 227,
     "shown_parity": 170, "ac15_clients": 128, "client_2d_interact": 89, "client_2d_interact_stub": 31,
