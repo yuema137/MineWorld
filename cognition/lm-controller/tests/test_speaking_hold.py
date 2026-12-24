@@ -303,6 +303,15 @@ def test_at_scale_12_a_reply_is_held_until_an_observation_reaches_the_lines_end(
     prompt = backend.requests[0].messages[1].text
     assert "Bob is still speaking (until 00:00:20)." in prompt
     assert "When that line ends I can talk to: Bob" in prompt
+    # Issue #874: the rules let the model choose him from the list he stands on, and never tell it to stay silent.
+    rules = backend.requests[0].messages[0].text
+    both = '"I can talk to" or "When that line ends I can talk to"'
+    assert f'"to" (a name copied exactly from {both}, or null)' in rules
+    assert (
+        f'speak to someone listed under {both}; when neither names anybody, choose "nothing".'
+        in rules
+    )
+    assert "when it says nobody" not in rules
     assert _counters(tmp_path)["held_replies"] == 1
 
 
@@ -367,6 +376,13 @@ def test_lockstep_consults_a_line_at_the_first_step_that_reaches_its_end(tmp_pat
     assert record.input.observation.at == 60
     assert record.record.outcome == "acted"
     assert "is still speaking" not in backend.requests[0].messages[1].text
+    # Nobody on the second list: the rules read as they always did, so recorded requests still replay.
+    rules = backend.requests[0].messages[0].text
+    assert (
+        'Use "say" only to speak to someone listed under "I can talk to"; when it says nobody, choose "nothing".'
+        in rules
+    )
+    assert "When that line ends" not in rules
     assert _counters(tmp_path)["held_replies"] == 1
 
 
