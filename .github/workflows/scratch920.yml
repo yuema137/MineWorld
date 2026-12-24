@@ -5,37 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
-  measure:
+  verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        rev: [a66b44637, 4496950d7]
-    env:
-      TOOL: ${{ github.workspace }}/tool/scratch920
-      OUT: ${{ github.workspace }}/out
-    defaults:
-      run:
-        working-directory: repo
-        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { path: tool, persist-credentials: false }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { path: repo, fetch-depth: 0, persist-credentials: false }
-      - run: git checkout -q ${{ matrix.rev }} && mkdir -p "$OUT" && bash "$TOOL/patch.sh"
-      - run: cargo test --release --locked -p mineworld-cli --test station_visit --test facts_dump --no-run
-      - run: |
-          for s in 4 5 6 8 9 10 11 12; do SV_SEED=$s cargo test --release --locked -p mineworld-cli --test station_visit -- --ignored --nocapture people_meet_at_the_station 2>&1 | tee "$OUT/station-$s.txt" || true; done
-      - name: The facts of Social Cafe, as the station test runs it
-        run: |
-          set -x
-          M=target/release/mineworld; S="$RUNNER_TEMP/saves"; mkdir -p "$S"
-          for s in 1 2 7; do
-            $M run worlds/social-cafe --headless --seed $s --days 30 --packs entities --packs presentation/mineworld-default --save "$S/c$s" > "$OUT/run-c$s.txt" 2>&1
-            DUMP_SAVE="$S/c$s" DUMP_OUT="$OUT/c$s.jsonl" cargo test --release --locked -p mineworld-cli --test facts_dump -- --ignored; gzip -9 "$OUT/c$s.jsonl"
-          done
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with: { name: "m-${{ matrix.rev }}", path: out/ }
+        with: { ref: test/920-limits, persist-credentials: false }
+      - run: git rev-parse HEAD && cargo clippy --locked -p mineworld-cli --test station_visit --test bodies_yard -- -D warnings
+      - run: cargo test --release --locked -p mineworld-cli --test bodies_yard -- --ignored --nocapture thirty_days_of_bodies_yard_at_seeds_7_8_and_9 2>&1 | tail -40
+        if: always()
+        shell: bash
+      - run: cargo test --release --locked -p mineworld-cli --test station_visit -- --ignored --nocapture people_meet_at_the_station 2>&1 | grep -v " day " | tail -30
+        if: always()
+        shell: bash
