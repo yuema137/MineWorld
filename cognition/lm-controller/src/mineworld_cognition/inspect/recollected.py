@@ -97,7 +97,7 @@ class LeftOut(CognitionModel):
     lasting: bool
     """Whether the slot's owner keeps such rows for longer, as a vote."""
     held: int = Field(ge=0)
-    """Rows held, over every consult with the section."""
+    """Rows held, over every consult: shown, left out, or given up to the whole memory part, which was full."""
     left_out: int = Field(ge=0)
     in_question: int = Field(ge=0)
     """Of those left out, the ones about something present, on offer or named in the words just heard."""
@@ -256,10 +256,10 @@ class RecollectionReport(CognitionModel):
             ("their own act", self.own, "; the prompt asks people not to quote these"),
         ):
             out.append(
-                f"decisions that cited a row of {what}: {_share(use.cited, use.on_page)} {bound}{note}"
+                f"decisions that cited a row of {what} that alone stated the fact: {_share(use.cited, use.on_page)} {bound}{note}"
             )
             out.append(
-                f"  another part of the page stated the fact too: {_share(use.cited_shown_twice, use.on_page)};"
+                f"  cited one, and another part of the page stated the fact too: {_share(use.cited_shown_twice, use.on_page)};"
                 f" unclear which row: {use.unclear}; quoted for something it does not state: {use.misquoted}"
             )
         if not any(use.cited + use.cited_shown_twice for use in (self.seen, self.own)):
@@ -333,7 +333,8 @@ class Page:
     bytes: int
     out: tuple[tuple[Row, bool], ...]
     """The rows that found no room, and whether each was about what the moment was about."""
-    squeezed: int
+    squeezed: tuple[Row, ...]
+    """The rows that would have fitted the section, but the whole memory part was full."""
     unnamed: bool
 
     @property
@@ -404,7 +405,7 @@ def _page(record: DecisionRecord, names: NameBook) -> Page:
         shown=tuple(shown),
         bytes=used,
         out=tuple((row, now.holds(row.subject)) for row in out),
-        squeezed=len(left) - len(out),
+        squeezed=tuple(row for row, line in left if _size(line.render()) <= room),
         unnamed=_unnamed(rows, names, kinds),
     )
 
@@ -618,7 +619,7 @@ def _fullness(pages: Sequence[Page]) -> Iterator[Fullness]:
             largest_bytes=max(sizes, default=0),
             no_room=sum(page.no_room > 0 for page in some),
             rows_without_room=max(page.no_room for page in some),
-            squeezed=sum(page.squeezed > 0 for page in some),
+            squeezed=sum(bool(page.squeezed) for page in some),
             unnamed=sum(page.unnamed for page in some),
         )
 
@@ -638,8 +639,8 @@ def _left_out(pages: Sequence[Page]) -> Iterator[LeftOut]:
     kept: Counter[SlotKey] = Counter()
     gone: dict[SlotKey, list[tuple[int, bool]]] = defaultdict(list)
     for page in pages:
-        for each in page.shown:
-            kept[each.row.slot, _whose(each.row), each.row.lasting] += 1
+        for row in (*(each.row for each in page.shown), *page.squeezed):
+            kept[row.slot, _whose(row), row.lasting] += 1
         for row, asked in page.out:
             age = (page.at - row.last_at) // 3_600
             gone[row.slot, _whose(row), row.lasting].append((age, asked))

@@ -9,6 +9,7 @@ newest price in her section and quotes its line; Bob tells a dollar more and quo
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -22,7 +23,9 @@ from binary import REPOSITORY, mineworld
 from test_lockstep_closings import Lane
 from test_memory_quality import tool
 
+from mineworld_cognition.controller.recollection import without_recollection
 from mineworld_cognition.inspect.recollected import RecollectionReport
+from mineworld_cognition.memory.retrieve import MemorySection
 
 pytestmark = pytest.mark.real_binary
 
@@ -237,6 +240,26 @@ def test_a_row_left_out_is_in_question_when_it_was_just_spoken_of(session: Sessi
     assert not any(row.in_question for row in _of(session, "bob").left_out)
 
 
+def test_the_log_of_a_real_session_says_what_gave_way(session: Session) -> None:
+    """Each line a row of the person's own replaced under "The last day" is in the log, and no such line is missing:
+    putting it back gives the sections in their order and that day newest first, with nothing of mine left."""
+    levels = ["with", "L3", "L2", "L1", "L0"]
+    put_back = 0
+    for each in session.raw("alice"):
+        memory = MemorySection.model_validate_json(json.dumps(each["input"]["memory"]))
+        page = without_recollection(memory)
+        order = [levels.index(line.level) for line in page.lines]
+        last_day = [int(line.citation.ranges[0].first) for line in page.lines if line.level == "L0"]
+        assert order == sorted(order) and last_day == sorted(last_day, reverse=True)
+        assert len(page.lines) == len(memory.lines) - len(_section(each)) + len(memory.gave_way)
+        for gone in memory.gave_way:
+            put_back += 1
+            assert gone.line.level == "L3" or any(
+                _token(one).strip() == gone.line.citation.token() for one in _section(each)
+            )
+    assert put_back
+
+
 def test_a_quoted_row_is_counted_by_slot_and_apart_when_the_page_said_it_elsewhere(
     session: Session,
 ) -> None:
@@ -310,7 +333,7 @@ def test_the_share_stands_beside_the_words_lower_bound_and_no_use_is_said_to_be_
     assert "lower bound" in share and "NO USE FOUND" not in everybody.stdout
     bob = _run(session.streams.values(), session.logs["bob"])
     assert (
-        "cited a row of what they saw or were told: 0 of" in bob.stdout
+        "cited a row of what they saw or were told that alone stated the fact: 0 of" in bob.stdout
         and "NO USE FOUND" in bob.stdout
     )
     assert _of(session, "bob").shares_are == "lower bound"
@@ -338,8 +361,13 @@ def test_a_row_that_would_have_fitted_is_not_one_without_room(session: Session) 
         each["input"]["memory"]["lines"].remove(_section(each)[-1])
         return [each]
 
-    [row] = _rewritten(session, squeezed).fullness
+    report = _rewritten(session, squeezed)
+    [row] = report.fullness
     assert (row.no_room, row.squeezed) == (0, 1)
+    # Held all the same: the row is one of its slot's.
+    [each] = squeezed(session.raw("bob"))
+    assert sum(slot.held for slot in report.left_out) == len(_rows(each)) == len(_section(each)) + 1
+    assert not any(slot.left_out for slot in report.left_out)
 
 
 def test_a_row_about_a_thing_the_log_cannot_name_is_said_to_be_unnamed(session: Session) -> None:
@@ -353,6 +381,41 @@ def test_a_row_about_a_thing_the_log_cannot_name_is_said_to_be_unnamed(session: 
 
     [row] = _rewritten(session, nameless).fullness
     assert (row.shown, row.no_room, row.squeezed, row.unnamed) == (1, 0, 0, 1)
+
+
+def _first_row(change: Callable[[Raw], None]) -> Callable[[list[Raw]], list[Raw]]:
+    """The first decision with a seen price on the page alone, that price's row changed."""
+
+    def changed(raw: list[Raw]) -> list[Raw]:
+        for each in raw:
+            shown = {_token(line) for line in _section(each)}
+            for row in _rows(each):
+                if row["slot"] == "economy.price-at" and f" [#{row['cites'][1]}]" in shown:
+                    change(row)
+                    return [each]
+        raise AssertionError("the session shows a seen price")
+
+    return changed
+
+
+def test_a_slot_kept_longer_says_so(session: Session) -> None:
+    def lasting(row: Raw) -> None:
+        row["lasting"] = True
+
+    path, plain = session.root / "changed.jsonl", _rewritten(session, _first_row(lambda _: None))
+    assert not any(row.lasting for row in plain.left_out)
+    kept = [row for row in _rewritten(session, _first_row(lasting)).left_out if row.lasting]
+    assert [row.slot for row in kept] == ["economy.price-at"]
+    printed = _run(session.streams.values(), [path]).stdout.splitlines()
+    assert any(re.match(r"economy\.price-at +seen or told +yes ", line) for line in printed)
+
+
+def test_what_somebody_told_about_me_is_called_so(session: Session) -> None:
+    def about_me(row: Raw) -> None:
+        row["subject"] = "myself"
+
+    found = [row.whose for row in _rewritten(session, _first_row(about_me)).left_out]
+    assert found.count("about me") == 1
 
 
 def test_a_quote_for_something_the_row_does_not_state_is_no_use_of_it(session: Session) -> None:
