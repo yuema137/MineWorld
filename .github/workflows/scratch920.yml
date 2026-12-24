@@ -13,6 +13,20 @@ jobs:
         with: { ref: test/920-limits, persist-credentials: false }
       - run: git rev-parse HEAD && cargo clippy --locked -p mineworld-cli --test station_visit --test bodies_yard -- -D warnings
       - run: |
+          cargo test --release --locked -p mineworld-cli --test station_visit -- a_month_at a_shove_into
+          cargo test --release --locked -p mineworld-cli --test bodies_yard -- an_action_that
+      - run: |
+          cp tools/cli/tests/bodies/mod.rs /tmp/mod.rs; cp tools/cli/tests/station_visit.rs /tmp/sv.rs
+          mutant() { git diff --quiet && { echo "MUTANT $1: nothing changed"; return; }; cargo test --release --locked -p mineworld-cli --test $2 -- $3 > /tmp/out 2>&1 && echo "MUTANT $1: survives" || echo "MUTANT $1: $(grep -E 'test result|^error' /tmp/out | head -1)"; git checkout -q tools; }
+          sed -i 's/sum > 0 || OVER_THE_RUN.contains(&what)/sum > 0 || index > 0/' tools/cli/tests/bodies/mod.rs; mutant index bodies_yard an_action_that
+          sed -i 's/if talked < DAYS_WITH_TALK {/if talked + 1 < DAYS_WITH_TALK {/' tools/cli/tests/station_visit.rs; mutant twenty station_visit a_month_at
+          sed -i 's/if talked < DAYS_WITH_TALK_IN_TEN/if talked + 1 < DAYS_WITH_TALK_IN_TEN/' tools/cli/tests/station_visit.rs; mutant block station_visit a_month_at
+          sed -i 's/self.geometry_stops > WALL_STOPS/self.geometry_stops > WALL_STOPS + 1/' tools/cli/tests/station_visit.rs; mutant walls station_visit a_month_at
+          sed -i 's/if shoved == Some((at, person))/if shoved.is_some()/' tools/cli/tests/station_visit.rs; mutant pairing station_visit a_shove_into
+        shell: bash
+      - run: |
           sed -i '/^        "--seed",$/{n;s/"7",/Box::leak(std::env::var("SV_SEED").unwrap().into_boxed_str()),/}' tools/cli/tests/station_visit.rs
-          for s in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "== seed $s"; SV_SEED=$s cargo test --release --locked -p mineworld-cli --test station_visit -- --ignored --nocapture people_meet_at_the_station 2>&1 | grep -E "stops on|panicked|speaks|test result" || true; done
+          for s in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "== seed $s"; SV_SEED=$s cargo test --release --locked -p mineworld-cli --test station_visit -- --ignored --nocapture people_meet_at_the_station 2>&1 | grep -E "stops inside|panicked|asked|allowed|test result" || true; done
+        shell: bash
+      - run: cargo test --release --locked -p mineworld-cli --test bodies_yard -- --ignored --nocapture thirty_days_of_bodies_yard_at_seeds_7_8_and_9 2>&1 | grep -E "summed over|panicked|test result"
         shell: bash
