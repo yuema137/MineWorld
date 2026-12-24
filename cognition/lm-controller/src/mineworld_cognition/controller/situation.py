@@ -741,7 +741,8 @@ def learn_from(observation: Observation, names: NameBook) -> None:
     """Teaches every disclosed display name first (R-P6-2), in observation order; then the name over each
     doorway of the observer's place (`door-names`, ARC-363); then labels each place that has no name yet by
     its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's `to_tags`. A name always
-    wins over a tag label, and a tag label never replaces a name. The default name is taught, never a form
+    wins over a tag label, and a tag label never replaces a name. What each kind of thing in the place's catalogue is
+    called is taught too, so a purchase remembered elsewhere still says what was bought. The default name is taught, never a form
     in another language: a seat has no language setting yet (pr-pdn OQ-3).
 
     A host calls it before it absorbs facts perceived with the observation: a remembered line is stored as text, so a
@@ -757,6 +758,8 @@ def learn_from(observation: Observation, names: NameBook) -> None:
         names.learn(door.to, door.name)
     for unit, symbol, scale in _units(observation):
         names.learn_unit(unit, symbol, scale)
+    for kind, name in _item_names(observation).items():
+        names.learn_kind(kind, name)
     for entity in observation.entities:
         if entity.entity_type == PLACE:
             _learn_tags(names, entity.id, entity.tags)

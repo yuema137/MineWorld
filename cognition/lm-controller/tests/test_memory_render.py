@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ac10_harness import unlabelled_digits
 from memory_fixtures import (
     ALICE,
@@ -387,6 +389,29 @@ def test_a_sale_is_remembered_by_the_buyer_the_seller_and_a_witness() -> None:
     assert gists["12"] == "Carol Mensah bought an item from Bob Achterberg for 120"
     assert not any(FLOWERS in gist for gist in gists.values())
     assert report.decode_fallbacks == 0
+
+
+def test_a_worded_sale_changes_the_line_and_nothing_else_about_the_record() -> None:
+    from mineworld_cognition.memory.render import render
+
+    said: dict[str, JsonValue] = {
+        "text": "I bought {0} for {1} at {2}.",
+        "refs": [
+            {"kind": str(FLOWERS)},
+            {"amount": {"value": 267, "unit": "money"}},
+            {"entity": {"id": str(CAFE), "as": "place"}},
+        ],
+    }
+    plain = _sold(10, BOB, ALICE, 267)
+    worded = PerceivedEvent.model_validate({**plain.model_dump(mode="json"), "wording": said})
+    with seat_view() as store:
+        names = NameBook(store, {CAFE: "The Daily Bean"})
+        names.learn_unit("money", "$", 2)
+        names.learn_kind(FLOWERS, "Flowers")
+        before, after = render(plain, ALICE, names), render(worded, ALICE, names)
+    assert before.gist == "I bought an item from someone for 267"
+    assert after.gist == "I bought Flowers for $2.67 at The Daily Bean."
+    assert replace(after, gist=before.gist) == before
 
 
 def test_ask_changes_are_remembered_with_their_prices() -> None:

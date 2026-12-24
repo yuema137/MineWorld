@@ -2,10 +2,18 @@
 # systems/installed/tests/wordings.rs; a run manifest records the SHA-256 of this file.
 economy deduction-unpaid actor	I could not pay the {0} deducted from my pay.
 economy deduction-unpaid other	{0} could not pay the {1} deducted from their pay.
+economy listed actor	I put {0} on sale for {1}.
+economy listed other	{0} put {1} on sale for {2}.
 economy money-transferred actor	I paid {0}.
 economy money-transferred other	{0} paid {1}.
+economy price-set actor	I changed the price of {0} from {1} to {2}.
+economy price-set other	{0} changed the price of {1} from {2} to {3}.
+economy sold actor	I bought {0} for {1} at {2}.
+economy sold other	{0} bought {1} for {2} at {3}.
 economy wage-unpaid actor	My employer could not pay me {0} for my shift.
 economy wage-unpaid other	{0} was not paid {1} for a shift.
+economy withdrawn actor	I took {0} off sale.
+economy withdrawn other	{0} took {1} off sale.
 employment hired actor	I was hired to work at {0}.
 employment hired other	{0} was hired to work at {1}.
 employment late-for-shift actor	I was {0} late for my shift.
@@ -30,6 +38,8 @@ governance provision-repealed actor	The provision lateness-fines is no longer in
 governance provision-repealed other	The provision lateness-fines is no longer in force from {0}, repealed by ballot 1. [rule lateness-fines]
 governance voted actor	I voted yes on ballot 1.
 governance voted other	{0} voted on ballot 1.
+inventory items-transferred actor	I handed {0} to {1}.
+inventory items-transferred other	{0} handed me {1}.
 notices notice-published actor	I posted on staff.rules until {0}: «The market opens late tomorrow.»
 notices notice-published other	{0} posted on staff.rules until {1}: «The market opens late tomorrow.»
 notices notice-withdrawn actor	A notice on staff.rules was taken down: My employer's rule: a shift started late costs {0} for each started minute.

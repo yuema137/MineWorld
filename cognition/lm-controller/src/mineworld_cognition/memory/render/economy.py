@@ -1,5 +1,9 @@
 """Economy's sale and ask facts (`ARC-112`; pr-s31g §5.9): `sold`, `listed`, `price-set` and `withdrawn`.
 
+The pack words these facts itself now (`ARC-396`, `systems/economy/src/wording.rs`), and `render_worded` reads its
+sentence. This module still says how much such a fact matters and whose it is, and gives a line to a fact recorded
+before it carried words.
+
 Payloads as the merged pack states them (`systems/economy/src/event.rs`): the seller and the buyer are bare
 entity ids, the item a typed `ItemId`, the place a typed `PlaceId`. A sale or an ask change is remembered so a
 person knows what things cost and who sold what (step-31 §7.3).
