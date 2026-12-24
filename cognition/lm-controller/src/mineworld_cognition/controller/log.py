@@ -233,9 +233,10 @@ class PassLine(CognitionModel):
 
 class UnaskedRecord(CognitionModel):
     """One line spoken to the seat that ended without a decision of its own, so that every line can be accounted for: a
-    `decision` names it as its trigger, or this row does. No model answered it. A lockstep seat resumed at an instant it
-    had begun steps that instant again and may repeat a row; `event` tells them apart. Lines still waiting when the
-    process ends have none."""
+    `decision` names it as its trigger, or this row does. A `preempted` line may still have been answered: its reply was
+    sent before the speaker's newer words arrived. A lockstep seat resumed at an instant it had begun steps that instant
+    again and may repeat a row; `event` tells them apart. The line being asked about and the lines still waiting when
+    the process ends have none."""
 
     kind: Literal["unasked"] = "unasked"
     seat: str
