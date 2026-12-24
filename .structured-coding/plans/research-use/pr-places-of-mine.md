@@ -1,6 +1,6 @@
 # PR PM: what I can do at places that are mine, and a prompt that leaves the choice open
 
-**Lifecycle:** `DRAFT` (r2, 2026-12-24, after a red-team review of r1; what it changed is in §12). Not frozen. Slice a has code behind a switch that is off (branch `feat/open-choice`, not merged). Slice b has none.
+**Lifecycle:** `DRAFT` (r3, 2026-12-24, after two red-team reviews; what they changed is in §12). Not frozen. Slice a has code behind a switch that is off (branch `feat/open-choice`, not merged). Slice b has none.
 **Audit base:** `origin/main @ 77d9ea4c7`. Open work read at: #871, #939, #912, #935, #937, #906.
 **A public contract changes (slice b):** `mineworld_presence::PerceptionProvider`, which every System Pack implements, gains two methods with empty defaults, and presence discloses one new record. No pack must change. The kernel, `contracts/`, the wire frames, the protocol version and saves do not change.
 **Relates to:** `ARC-34`, `ARC-281`, `ARC-363`, `ARC-396`, `ARC-402`; #945; [`audit-emergence.md`](audit-emergence.md) Q-EM-3, Q-EM-5; [`mt-conversation.md`](mt-conversation.md) Q-MC-5 and §7; [`pr-lm-daily-life.md`](pr-lm-daily-life.md) D-LDL-1. Slice b needs an ARC record; its number is taken when the code starts.
@@ -77,7 +77,7 @@ The knowledge has two owners: one pack knows that a place is mine, another what 
   - `you may answer them or do nothing. Conversations end; you need not reply to every line.` becomes `the acts listed are open to you.`
   - The form of a recall stays, and so do the two lines on whose words may be quoted.
 - **a-5.** The two-part form (`ARC-402`) shares the list and these rules, so a-2 and a-4 hold there. Its own `when it says nobody, "talk" is "none"` stays: it closes only the half that needs a listener.
-- **The dialogue-memory rubric** (`../mvp0/pr-playable-dialogue-memory.md` §6) is amended in the same PR, as both rulings ask: what the removed lines ordered is reported and is no condition of a pass.
+- **The dialogue-memory rubric** (`../mvp0/pr-playable-dialogue-memory.md` §6) is amended in the same PR, as both rulings ask. One half of one condition changes: in (e), "cited by valid recalls" becomes a reported number, and "are in the shown context" stays. (a) to (d) and (f) stay, since the player asks for the place and the code and a right answer is no order of ours. A gate run with `open_choice` is not comparable with one without it. The rubric is frozen, so the amendment waits for the operator (Q6), and C1 does not merge before the answer.
 
 Of MC-3 there remain, and are not done here: the recall rule and `Choose only among …` worded as form, the `about` key, and its lint over the prompt.
 
@@ -202,10 +202,10 @@ The first five change in slice a, the others do not. Counted over the 11,915 req
 | AC-2 | `sleep`'s `uses` equals its verdict on a request, for every person and place of Market Town, the generated town, and a town whose list forbids sleep in `residential` and permits it on a bench | slice b |
 | AC-3 | Alice at the park reads two entries: the café, `I work there`, and her home, `I can sleep there`. At home, the café alone; at the café, her home alone. A housemate and a bystander read nothing of hers. Wes reads The Flats. With `sleep`, `home` or `employment` left out of the world, their entries are gone; **with each of them disabled in a running world, too.** Planted defects: the filter of own places gone, the filter of uses gone, `place-uses` undeclared | slice b |
 | AC-4 | A test pack that answers `uses` with an invented action appears in the prompt with no edit in presence, `sleep` or cognition. No source of cognition holds `sleep there` or `work there` | slice b |
-| AC-5 | **Replay on the final text** (a-1 to a-5, b-4, the brackets of #939) of the same 239 night and 148 midday prompts, and Wes's: about 1,060 calls to the same model, about US$0.26, hard stop US$0.50. Pass at night: at least 10 points above "as stored", interval above 0. Pass at midday: **the upper end of the interval below 5 points.** Reported beside it: the share that sets out for the workplace, at night and at midday | needs a paid grant; after slice b's text is fixed |
-| AC-6 | **Midday, free.** From the next smoke run's log: the share of thoughts between 11:00 and 14:00, rested, not spoken to, away from home, that set out for home, against the seven stored sessions | reading only |
-| AC-7 | **Sleep in the first 24 hours** in the next smoke run, against 67 of 115 without | reported, no pass mark: 24 of 63 never went in the replay |
-| AC-8 | **What a-4 changes, free.** From the next smoke run's log: the share of lines spoken to a person that they answer, and the share of answers that quote a memory, against the seven stored sessions | reported, no pass mark; a fall is a result about the model (Q-EM-5) |
+| AC-5 | **Replay on the final text** (a-1 to a-5, b-4, the brackets of #939) of the same 239 night and 148 midday prompts, and Wes's: about 1,060 calls to the same model, about US$0.26, hard stop US$0.50. Pass at night: at least 10 points above "as stored", interval above 0. Pass at midday: **the upper end of the interval below 5 points.** **"I work there":** setting out for the workplace at night rises by less than 5 points, upper end; at midday it is reported. **If any mark fails,** slice b's text goes back to review and is not put into the starting prompt | needs a paid grant; after slice b's text is fixed |
+| AC-6 | **Midday, free.** From the next smoke run's log: the share of thoughts between 11:00 and 14:00, rested, not spoken to, away from home, that set out for home, against the seven stored sessions. Before and after, not the effect of this change alone: the smoke run also has #871, #901, #910 and more | reading only |
+| AC-7 | **Sleep in the first 24 hours** in the next smoke run, against 67 of 115 in the stored sessions. Before and after, as AC-6 | reported, no pass mark: 24 of 63 never went in the replay |
+| AC-8 | **Answers and quotes, before and after, free.** Not the effect of a-4 alone, as AC-6. From the next smoke run's log: the share of lines spoken to a person that they answer, and the share of answers that quote a memory, against the seven stored sessions | reported, no pass mark; a fall is a result about the model (Q-EM-5) |
 
 ## 10. Commits
 
@@ -226,6 +226,7 @@ The first five change in slice a, the others do not. Counted over the 11,915 req
 - **Q3. Somebody without a home, like Wes, has The Flats in his plan for the night. May he read that he can sleep there?** Recommended: yes; it is true by the town's rule, and his own plan names the place. In the replay it did not make him go. Places that are neither his home nor in his plan are not told to him.
 - **Q4. Our prompt lists what a person can do and forgets walking to a place. Repair it in the same change?** Recommended: yes. It is a mistake, and the prompt then changes only once.
 - **Q5. May we test the final wording on stored prompts for at most US$0.50 (about US$0.26 expected)?** Recommended: yes. It passes if at night going home rises by at least 10 points, and at midday clearly by less than 5.
+- **Q6. Our dialogue test today passes only if the resident also quotes the memories it used. We now stop ordering that. May the test report how often memories are quoted, and no longer fail because of it?** Recommended: yes. The resident must still give the right place and the right code, must not give the old place as the current one, and must have been shown both memories. Cost: results of this test before and after cannot be compared.
 
 **Gaps.** G-PM-1: `I mean to be there` and `(480 for a night)` stay until #906. G-PM-2: nobody knows why the model chooses nothing. G-PM-3: a town with more than 32 places in reach may leave a place of one's day off the list; home is always added. G-PM-4: the replay of r1 had neither a-3 nor a-4 nor `I work there`; AC-5 is the first measurement of the text that would be merged.
 
@@ -239,3 +240,5 @@ The first five change in slice a, the others do not. Counted over the 11,915 req
 | AC-5 measured another prompt than the one to be merged, and its midday rule rewarded noise | the final text; upper end below 5 points |
 | Figures said too much: the line's effect, promises, food, contentment; the 22 who slept and Wes's zero were missing | §1, §2, §5.1 |
 | Timing and earlier decisions were not named | §6, §7 |
+| r2: the rubric's re-freeze was not asked for, nor said which condition changes | §4, Q6 |
+| r2: AC-5 did not say what a failure means, nor judge "I work there"; AC-6 to AC-8 read like effects | §9 |
