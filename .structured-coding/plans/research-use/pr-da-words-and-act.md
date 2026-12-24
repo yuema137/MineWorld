@@ -1,9 +1,20 @@
 # PR DA: a decision may hold words and an act, and a person keeps their own reasons
 
-## DRAFT r3: for the operator's rulings. Not frozen; nothing here is implemented.
+## DESIGN FROZEN (operator, 2026-12-23)
+
+**Rulings**, relayed by the coordinator, every question of §8 as recommended:
+
+| Q | Ruling |
+| --- | --- |
+| Q-DA-1 | Yes: one decision may both say something and do something |
+| Q-DA-2 | Yes: a person may leave a short reason in their own words, shown later to nobody but themselves |
+| Q-DA-3 | Yes: getting an item makes a person think again, for every item alike |
+| Q-DA-4 | Yes: about US$14, hard stop US$17, for the tests of §6. Five pairs of runs can show only a large effect |
+
+Frozen are the scope, the rules of §2, the acceptance of §§5 and 6 and the stops of §7. Nothing here is implemented yet. The decision record `ARC-402` is written with DA-1.
 
 **Audit base:** `origin/main @ 2c77c55f5` (with #884: citations no longer stop an act that says nothing). **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
-**Owner:** the language-model Controller (`cognition/lm-controller`). No System changes. **Decision record:** `ARC-402`, proposed.
+**Owner:** the language-model Controller (`cognition/lm-controller`). No System changes. **Decision record:** `ARC-402`.
 **Independent of** the felt-needs drafts (#882: hunger, company): it can be ruled, frozen, built and tested without them.
 **Neighbours, not repeated here:** *what may be said* belongs to `pr-spoken-claims.md` (#886); *what a person remembers of their acts, and which act came from which decision* belongs to `person-memory.md` (#885).
 **Binding:** `ENGINEERING_RULES.md` §23; `CORE_CONCEPTS.md` INV-4, INV-10, §4.6 (kind iv), §9.2; `ARC-72`, `ARC-393`;
@@ -54,15 +65,15 @@ Taking leave belongs to speaking, so "goodbye, I'm off home" is one answer (`tal
 | --- | --- |
 | Citations (#881, #884) | Those of the answer judge its **words**, whether by today's check or by #886's. They never refuse or drop the act half. **One exception:** a `fill` publishes text of its own (a notice), so that text is judged, as #884 and #886 keep it. A `fill` is judged by its own text only, never by the words spoken beside it |
 | Order | The words first. In a lockstep run both halves are sent at one world instant. In a hosted world they are two requests, one after the other |
-| Acts of the hands: `attempt`, `fill` | Sent **at once**. They do not wait for a line to end, nor for words that are asked again |
-| `go` and `sleep` | Sent **once the words are settled**: accepted, refused for the last time, or dropped. Otherwise the person would walk off and their farewell would be dropped as stale (`hold.py`, `MOVED_ON_ACTS`). They wait for the words but are never lost because of them. With no words, or a farewell without words, there is nothing to wait for |
+| When the act goes: **every act but those of the next row** | Sent **at once**. It does not wait for a line to end, nor for words that are asked again |
+| An act whose type is in `MOVED_ON_ACTS` (`walk-to`, `sleep`, `sleep-until`), **whatever form it came in** (`go`, `sleep`, or an `attempt` of an offer of that type) | Sent **once the words are settled**: accepted, refused for the last time, or dropped. Otherwise the person would walk off and their farewell would be dropped as stale (`hold.py`). They wait for the words but are never lost because of them. With no words, or a farewell without words, there is nothing to wait for |
 | Waiting for a line to end (`ARC-393`) | Only **words** wait for it. If they go stale meanwhile, or the speaker has said something newer, the words are dropped and counted, and the act stands |
-| Running out of time | If the deadline, the call cap or the budget ends the words, they are settled as not sent, and a `go` or `sleep` already decided is then sent. That needs no model call. Only a lost connection leaves it unsent |
+| Running out of time | If the deadline, the call cap or the budget ends the words, they are settled as not sent, and an act that waited for them is then sent. That needs no model call. Only a lost connection leaves it unsent |
 | A half comes back | because the Controller cannot send it (an unknown offer, words too long) or the world refuses it. Only that half is asked again, within today's retry settings |
 | What the re-ask holds | What happened, plainly ("I said that. Buying the bread was refused: the shop is closed."), and a schema with only the open half. **A half that was accepted cannot be answered again, so it cannot happen twice** |
 | Not readable at all | As today: the whole answer is asked again. Nothing has been sent |
 | A field that belongs to no part | Ignored and counted (`unused_field`), **never refused**. An offer that names the same act as the answer (a farewell with the number of its own `end-conversation`, 120 of 244 accepted ones; a sleep with that of `sleep-until`, 22 of 95) is not even counted |
-| `sleep` with words | The world always refuses sleep while one is speaking. If the words were accepted, the Controller does not send the sleep but asks the act half again, with that reason. If they were refused or dropped, the sleep is sent. A farewell without words goes with sleep. None of the 95 accepted sleeps had words |
+| `sleep` or `sleep-until` with words, whatever form it came in | The world always refuses sleep while one is speaking. If the words were accepted, the Controller does not send the sleep but asks the act half again, with that reason. If they were refused or dropped, the sleep is sent. A farewell without words goes with sleep. None of the 95 accepted sleeps had words |
 
 **Every outcome**, after the last permitted try:
 
@@ -177,7 +188,7 @@ The three switches are Controller settings, default **off** until the experiment
 | T-10 | switches off: prompts, schemas and requests are byte-identical to those before the PR on the recorded sessions | a changed default |
 | T-11 | kill and resume between setting out and arriving: the arrival still shows the reason; no other prompt, no Observation and no fact holds a `why` | the reason kept in process memory, or put in the payload |
 | T-12 | a purchase, a gift and a pick-up each give one `received`; eating and unchanged holdings give none; two items gained while asleep give one on waking, and none before | the comparison by count only; the holdings taken as seen while asleep |
-| T-13 | **hosted:** a reply with `go` is decided while the other person is still speaking: the words are said when that line ends, and then the walk starts. The same when the words are asked again for their citations, and when they are finally refused or dropped: the walk still starts, once | the walk sent first; the walk lost with the words |
+| T-13 | **hosted:** a reply with `go` is decided while the other person is still speaking: the words are said when that line ends, and then the walk starts. The same when the words are asked again for their citations, and when they are finally refused or dropped: the walk still starts, once. All of it again with `walk-to` chosen as an `attempt` of a listed offer; and `sleep-until` chosen as an offer beside accepted words is not sent but asked again | the walk sent first; the walk lost with the words; the rule read from the answer's `act` instead of the request's type |
 | T-14 | a `fill` whose own text fails its check is asked again while the words beside it are said; a sound `fill` stands when the words fail | the `fill` exempt from its own check, or judged by the words |
 
 ## 6. The experiment
@@ -197,7 +208,7 @@ further, never a finding about people. A result between the bounds is INCONCLUSI
 
 A **mistaken gift** is one given beside words that do not mention the item. Arms 3 and 4 rest on about 18 and 6 events a session.
 
-**Cost.** At US$0.69 a session, four arms of five sessions are **about US$14, hard stop US$17**. Nothing is spent before Q-DA-4 is answered. All four arms run on one build; if #886 lands first, on that one.
+**Cost.** At US$0.69 a session, four arms of five sessions are **about US$14, hard stop US$17**. Q-DA-4 approves this and no more; it is spent only after DA-1 to DA-3 are merged and the runs are registered. All four arms run on one build; if #886 lands first, on that one.
 
 ## 7. Change amplification, order and stops
 
@@ -224,7 +235,7 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | G-DA-3 | One act at a time: "buy two things and leave" still takes three decisions |
 | G-DA-4 | A noisy `act` half is now carried out. If somebody names a gift by mistake, the gift is given. The experiment counts it |
 
-## 8. Questions for the operator
+## 8. Questions for the operator (all ruled as recommended, 2026-12-23)
 
 | Q | In plain words | Recommendation | Cost |
 | --- | --- | --- | --- |
@@ -237,6 +248,10 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 
 | Item | State |
 | --- | --- |
-| Red-team review | [ ] r1 not ready; r2 passes after corrections A1 to A3 (2026-12-23); r3 makes them, and the reviewer has yet to see the new rows |
-| Operator rulings (§8) | [ ] open |
-| Freeze | [ ] not frozen |
+| Red-team review | [x] r1 not ready; r2 passes after corrections; r3 "freeze" with one line changed, which is made here (2026-12-23) |
+| Operator rulings (§8) | [x] Q-DA-1 to Q-DA-4 as recommended, 2026-12-23 |
+| Freeze | [x] 2026-12-23 |
+| DA-1 | [ ] implementation · [ ] validation · [ ] logic review; waits for #845 and #861 |
+| DA-3 | [ ] implementation · [ ] validation · [ ] logic review |
+| DA-2 | [ ] implementation · [ ] validation · [ ] logic review |
+| The paid arms (§6) | [ ] registered · [ ] run · [ ] read |
