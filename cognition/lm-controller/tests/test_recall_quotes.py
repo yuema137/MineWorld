@@ -195,6 +195,27 @@ def test_the_same_line_shown_twice_is_one_citation_and_a_range_line_cites_its_ra
     assert _recalls(memory, "9 notable moments") == ("[#9-75]",)
 
 
+def test_a_fact_on_two_lines_is_checked_against_the_line_that_was_quoted() -> None:
+    """Who bought it stands under "The last day", what it cost under "What I did and know": one fact, two lines."""
+    who = _line("L0", "Day 2 17:00: Erin bought Cake at The Daily Bean", "647")
+    cost = _line("recollection", "Day 2 17:00: I saw Cake for $4.25 at The Daily Bean.", "647")
+    memory = MemorySection(lines=(who, cost))
+    price = _say("The Cake costs $4.25.", ("Cake $4.25", cost.text))
+    kept = _checked(validate(price, memory=memory, situation=_situation()))
+    assert (kept.recalls, kept.quoted[0].outcome) == (("[#647]",), "resolved")
+    # The other line of the fact does not lend its price to a quote of this one.
+    other = _say("The Cake costs $4.25.", ("Cake $4.25", who.text))
+    kept = _checked(validate(other, memory=memory, situation=_situation()))
+    assert (kept.recalls, kept.quoted[0].outcome) == ((), "value_missing")
+    # A trace through my own earlier line names the fact, so either line may state it.
+    mine = _said("700", "The Cake costs $4.25.", ("[#647]",))
+    again = _say("The Cake costs $4.25.", ("Cake $4.25", "The Cake costs $4.25."))
+    kept = _checked(
+        validate(again, memory=MemorySection(lines=(who, mine, cost)), situation=_situation())
+    )
+    assert (kept.recalls, kept.quoted[0].outcome) == (("[#647]",), "traced")
+
+
 def test_the_model_sees_no_token_and_every_other_reader_sees_every_token() -> None:
     memory = _gate4()
     shown = memory.render(for_model=True)
