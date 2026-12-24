@@ -339,6 +339,9 @@ posture-state disappears
   person is) the eye stays where it was; it once followed those poses, down by up to 55 cm and up again. The player's
   look is measured by a hidden copy from joining on, like everybody's (`SliceFigures.premeasure_look`); a sit asked for
   before the copy is done does not wait for it but measures its one seat itself.
+  This is about the eye's height. Along the ground the view still jumps to the seat and turns in one frame, as before
+  (#930). A player who stands up while the body is still measured is let go at once: the measuring ends there, nothing
+  of it is kept, and no getting-up clip plays, because nobody saw the body sit.
 - **Camera.** First person: the eye follows the `Head` bone, so the seated eye height is whatever the body
   gives. Third person: unchanged rig. Both are presentation only.
 - Refusals arrive as today (`_on_refused`) and are said in the HUD in the player's language: "that seat is
