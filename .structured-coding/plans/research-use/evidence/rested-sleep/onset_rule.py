@@ -1,5 +1,5 @@
-"""Rule H: falling asleep is refused at S+C+U >= 11.38, or within 2 h of waking while it is >= 10.0. Beside it: one level of 11.38, one of 10.0, and the
-published 8.38 with two hours and no waking in the first hour. Waking is always 11.38. Minute steps, arithmetic only; nothing of the repository is run."""
+"""Rule H: falling asleep is refused at S+C+U >= 11.38, or within 2 h of waking while it is >= 10.0; nobody wakes by themselves in the first 60 minutes. Beside
+it: H without that hour (r2), one level of 11.38, one of 10.0, and the published 8.38 with two hours and the hour. Waking is always 11.38. Minute steps, arithmetic only; nothing of the repository is run."""
 import sys; from pathlib import Path; sys.path[:0]=[str(Path(__file__).parent)]
 from count import awake, asleep, cu
 from body import inbed, hm, M
@@ -8,8 +8,8 @@ class Rule:
     """`near` holds for `wait` minutes after waking, `far` at any other time; nobody wakes by themselves in the `first` minutes."""
     def __init__(self,far,near,wait=120,first=0): self.far,self.near,self.wait,self.first=far,near,wait,first
     def can(self,v,up): return v<(self.far if up is None or up>=self.wait else self.near)
-H=Rule(WAKE,10.0); FLAT=Rule(10.0,10.0); ONE=Rule(WAKE,WAKE); PUB=Rule(8.38,-99,first=60)
-NAMES=(("one level, 11.38",ONE),("one level, 10.0 (r1)",FLAT),("H",H),("published: 8.38, 2 h, 1 h",PUB))
+H=Rule(WAKE,10.0,first=60); H0=Rule(WAKE,10.0); FLAT=Rule(10.0,10.0); ONE=Rule(WAKE,WAKE); PUB=Rule(8.38,-99,first=60)
+NAMES=(("one level, 11.38",ONE),("one level, 10.0 (r1)",FLAT),("H without the hour (r2)",H0),("H",H),("published: 8.38, 2 h, 1 h",PUB))
 def sim(r,wants,days,wake=WAKE):
     """Each sleep as (from, to). Starts at 07:00, fully rested, nobody just woken."""
     s=14.3; t=7*3600; end=t+days*86400; z=None; up=None; out=[]
@@ -50,11 +50,11 @@ def main():
         print(f"  {name:27s} in bed 18-08: {f(a)}; asleep after {(first-bed)/60:.0f} min, {hm(first)}\n{'':30s}21-09 and 13-17: {f(b)}; between 13 and 17: {day:.1f} h\n{'':30s}whenever possible: {f(sim(r,allday,14))}")
     print("2. Up at 07:00 after so many hours of sleep: when falling asleep is possible; lying down at 14:00")
     for h in (8,7,6,5.5,5,4.5,4):
-        for name,r in NAMES[1:3]:
+        for name,r in NAMES[1:4]:
             v,z=lie(r,morning(h),7*3600,14*3600); print(f"  {h:3} h  {name:22s} {spans(r,morning(h),7*3600):32s} at 14:00 {v:.2f}: {'refused' if z is None else '%.0f min'%(z*60)}")
     print("3. A night worker: awake since 07:00 the day before, bed at 07:30, up at 12:42 (5.2 h)")
     s=asleep(awake(14.0,24.5),5.2); up=12*3600+42*60
-    for name,r in NAMES[1:3]:
+    for name,r in NAMES[1:4]:
         v,z=lie(r,s,up,19*3600+1800); print(f"  {name:22s} possible {spans(r,s,up)}; at 19:30 {v:.2f}: {'refused' if z is None else '%.1f h'%z}")
     print("4. Bed at 23:00 after a normal day, woken by somebody: possible again five minutes later? H: when else")
     s0=awake(14.0,16)
@@ -63,5 +63,5 @@ def main():
     print("5. Rested, up at 07:00 (8 h of sleep): asks at 07:04, 14:00, 19:00, 20:30, 21:30: "+"  ".join(f"{hm(t)} {'yes' if lie(H,morning(8),7*3600,t)[1] else 'no'}" for t in (7*3600+240,14*3600,19*3600,20*3600+1800,21*3600+1800)))
     print("6. The numbers moved, H: in bed 18-08; 21-09 and 13-17; whenever possible (h a day)")
     for w in (10.88,11.38,11.88):
-        for near in (9.5,10.0,10.5): print(f"  wakes and refuses at {w}, just woken {near}: "+"  ".join("%.1f"%last7(sim(Rule(w,near),x,14,w),14)[0] for x in (n14,n124,allday)))
+        for near in (9.5,10.0,10.5): print(f"  wakes and refuses at {w}, just woken {near}: "+"  ".join("%.1f"%last7(sim(Rule(w,near,first=60),x,14,w),14)[0] for x in (n14,n124,allday)))
 if __name__=="__main__": main()

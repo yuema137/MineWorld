@@ -1,6 +1,9 @@
 generated town, LM   one level, 10.0 (r1)   1.6 / 3.3 / 4.4 / 5.5 / 7.0 mean 4.3; over 10 h 0, under 6 h 57 of 60; lay down 273, refused 102 (of them below 11.38: 36), woke before the alarm 45
-generated town, LM   H                      1.6 / 3.3 / 4.4 / 5.5 / 7.0 mean 4.3; over 10 h 0, under 6 h 55 of 60; lay down 273, refused 96 (of them below 11.38: 30), woke before the alarm 52
+generated town, LM   H without the hour (r2) 1.6 / 3.3 / 4.4 / 5.5 / 7.0 mean 4.3; over 10 h 0, under 6 h 55 of 60; lay down 273, refused 96 (of them below 11.38: 30), woke before the alarm 52
+generated town, LM   H                      1.6 / 3.3 / 4.4 / 5.5 / 7.0 mean 4.4; over 10 h 0, under 6 h 55 of 60; lay down 273, refused 96 (of them below 11.38: 31), woke before the alarm 52
 Market Town, LM      one level, 10.0 (r1)   1.4 / 2.8 / 4.0 / 5.4 / 7.7 mean 4.2; over 10 h 0, under 6 h 48 of 55; lay down 125, refused 12 (of them below 11.38: 5), woke before the alarm 48
+Market Town, LM      H without the hour (r2) 1.4 / 2.8 / 4.2 / 5.4 / 7.7 mean 4.3; over 10 h 0, under 6 h 47 of 55; lay down 125, refused 12 (of them below 11.38: 5), woke before the alarm 48
 Market Town, LM      H                      1.4 / 2.8 / 4.2 / 5.4 / 7.7 mean 4.3; over 10 h 0, under 6 h 47 of 55; lay down 125, refused 12 (of them below 11.38: 5), woke before the alarm 48
 Market Town, drive   one level, 10.0 (r1)   2.8 / 6.8 / 6.9 / 6.9 / 6.9 mean 6.5; over 10 h 0, under 6 h 3 of 33; lay down 93, refused 0 (of them below 11.38: 0), woke before the alarm 3
+Market Town, drive   H without the hour (r2) 2.8 / 6.8 / 6.9 / 6.9 / 6.9 mean 6.5; over 10 h 0, under 6 h 3 of 33; lay down 93, refused 0 (of them below 11.38: 0), woke before the alarm 3
 Market Town, drive   H                      2.8 / 6.8 / 6.9 / 6.9 / 6.9 mean 6.5; over 10 h 0, under 6 h 3 of 33; lay down 93, refused 0 (of them below 11.38: 0), woke before the alarm 3

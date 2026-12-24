@@ -5,42 +5,54 @@
   one level, 10.0 (r1)        in bed 18-08: 8.7 h in 1.0, longest 8.7 h; asleep after 196 min, 21:16
                               21-09 and 13-17: 8.7 h in 1.0, longest 8.7 h; between 13 and 17: 0.0 h
                               whenever possible: 8.7 h in 1.0, longest 8.7 h
-  H                           in bed 18-08: 8.7 h in 2.0, longest 8.7 h; asleep after 100 min, 19:40
+  H without the hour (r2)     in bed 18-08: 8.7 h in 2.0, longest 8.7 h; asleep after 100 min, 19:40
                               21-09 and 13-17: 8.9 h in 1.0, longest 8.9 h; between 13 and 17: 0.0 h
                               whenever possible: 8.7 h in 2.0, longest 8.7 h
+  H                           in bed 18-08: 8.8 h in 2.0, longest 7.8 h; asleep after 99 min, 19:39
+                              21-09 and 13-17: 8.9 h in 1.0, longest 8.9 h; between 13 and 17: 0.0 h
+                              whenever possible: 8.8 h in 2.0, longest 7.8 h
   published: 8.38, 2 h, 1 h   in bed 18-08: 7.8 h in 1.0, longest 7.8 h; asleep after 284 min, 22:44
                               21-09 and 13-17: 7.8 h in 1.0, longest 7.8 h; between 13 and 17: 0.0 h
                               whenever possible: 7.8 h in 1.0, longest 7.8 h
 2. Up at 07:00 after so many hours of sleep: when falling asleep is possible; lying down at 14:00
     8 h  one level, 10.0 (r1)   from 21:25                       at 14:00 12.20: refused
+    8 h  H without the hour (r2) from 19:54                       at 14:00 12.20: refused
     8 h  H                      from 19:54                       at 14:00 12.20: refused
     7 h  one level, 10.0 (r1)   from 21:15                       at 14:00 11.97: refused
+    7 h  H without the hour (r2) from 19:39                       at 14:00 11.97: refused
     7 h  H                      from 19:39                       at 14:00 11.97: refused
     6 h  one level, 10.0 (r1)   from 20:58                       at 14:00 11.61: refused
+    6 h  H without the hour (r2) 09:00-12:27 from 19:09           at 14:00 11.61: refused
     6 h  H                      09:00-12:27 from 19:09           at 14:00 11.61: refused
   5.5 h  one level, 10.0 (r1)   from 20:45                       at 14:00 11.35: refused
-  5.5 h  H                      09:00-14:11 from 18:41           at 14:00 11.35: 2 min
+  5.5 h  H without the hour (r2) 09:00-14:11 from 18:41           at 14:00 11.35: 2 min
+  5.5 h  H                      09:00-14:11 from 18:41           at 14:00 11.35: 60 min
     5 h  one level, 10.0 (r1)   from 20:27                       at 14:00 11.02: refused
-    5 h  H                      09:00-16:05 from 17:37           at 14:00 11.02: 18 min
+    5 h  H without the hour (r2) 09:00-16:05 from 17:37           at 14:00 11.02: 18 min
+    5 h  H                      09:00-16:05 from 17:37           at 14:00 11.02: 60 min
   4.5 h  one level, 10.0 (r1)   07:00-09:22 from 20:03           at 14:00 10.63: refused
-  4.5 h  H                      from 07:00                       at 14:00 10.63: 36 min
+  4.5 h  H without the hour (r2) from 07:00                       at 14:00 10.63: 36 min
+  4.5 h  H                      from 07:00                       at 14:00 10.63: 60 min
     4 h  one level, 10.0 (r1)   07:00-12:51 from 19:34           at 14:00 10.23: refused
-    4 h  H                      from 07:00                       at 14:00 10.23: 55 min
+    4 h  H without the hour (r2) from 07:00                       at 14:00 10.23: 55 min
+    4 h  H                      from 07:00                       at 14:00 10.23: 60 min
 3. A night worker: awake since 07:00 the day before, bed at 07:30, up at 12:42 (5.2 h)
   one level, 10.0 (r1)   possible from 21:12; at 19:30 11.41: refused
+  H without the hour (r2) possible from 19:34; at 19:30 11.41: refused
   H                      possible from 19:34; at 19:30 11.41: refused
 4. Bed at 23:00 after a normal day, woken by somebody: possible again five minutes later? H: when else
   one level, 10.0 (r1)       00:00 yes  01:00 yes  02:00 yes  03:00 yes  04:00 yes  05:00 no  06:00 no
+  H without the hour (r2)    00:00 yes  01:00 yes  02:00 yes  03:00 yes  04:00 yes  05:00 no  06:00 no
   H                          00:00 yes  01:00 yes  02:00 yes  03:00 yes  04:00 yes  05:00 no  06:00 no
   published: 8.38, 2 h, 1 h  00:00 no  01:00 no  02:00 no  03:00 no  04:00 no  05:00 no  06:00 no
   H, possible: woken 04:00: from 04:00; woken 05:00: 07:00-14:56 from 18:21; woken 06:00: 08:00-10:49 from 19:19
 5. Rested, up at 07:00 (8 h of sleep): asks at 07:04, 14:00, 19:00, 20:30, 21:30: 07:04 no  14:00 no  19:00 no  20:30 yes  21:30 yes
 6. The numbers moved, H: in bed 18-08; 21-09 and 13-17; whenever possible (h a day)
-  wakes and refuses at 10.88, just woken 9.5: 7.8  8.0  7.8
-  wakes and refuses at 10.88, just woken 10.0: 8.0  8.0  8.0
-  wakes and refuses at 10.88, just woken 10.5: 8.4  8.0  8.4
-  wakes and refuses at 11.38, just woken 9.5: 8.4  8.9  8.4
-  wakes and refuses at 11.38, just woken 10.0: 8.7  8.9  8.7
+  wakes and refuses at 10.88, just woken 9.5: 7.9  8.8  7.9
+  wakes and refuses at 10.88, just woken 10.0: 8.1  8.8  8.1
+  wakes and refuses at 10.88, just woken 10.5: 8.9  8.8  8.9
+  wakes and refuses at 11.38, just woken 9.5: 8.5  8.9  8.5
+  wakes and refuses at 11.38, just woken 10.0: 8.8  8.9  8.8
   wakes and refuses at 11.38, just woken 10.5: 9.1  8.9  9.1
   wakes and refuses at 11.88, just woken 9.5: 9.5  9.8  9.5
   wakes and refuses at 11.88, just woken 10.0: 9.5  9.8  9.5

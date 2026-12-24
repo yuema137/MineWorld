@@ -1,6 +1,6 @@
 # PR RS: a rested body wakes by itself and does not fall asleep
 
-**Lifecycle:** `DRAFT` (r2, 2026-12-24): a review of r1 changed RS-2 from one level to way H (§5.2), the claims about our sources, the order against paid runs, and the tests. Not frozen. Nothing is implemented.
+**Lifecycle:** `DRAFT` (r3, 2026-12-24). r3: the body wakes nobody in the first hour of a sleep (§5.1). r2: a review of r1 changed RS-2 from one level to way H (§5.2), the claims about our sources, the order against paid runs, and the tests. Not frozen. Nothing is implemented.
 **Audit base:** `origin/main @ 70be0c839`. Open work read at: #871 (`drive`), #905 (what a sleeper perceives), #906 (own alarm), #909 (what a sleeper can do), #915 (felt needs), #935 §8 (where this began).
 **Changes:** `systems/needs`, `systems/needs-facts`, `systems/sleep`. **Kernel:** nothing of its own; RS-2 uses `Restrains`, which #909 proposes, or a fact of `needs-facts` (§5.2).
 **Relates to:** `pr-ps1-sleep-pressure.md` (frozen; not amended), `person-states.md`, #730. It needs a new ARC record; the number is taken when the code starts.
@@ -85,7 +85,8 @@ feel `sleepy` from about midnight and choose something else. That needs a findin
 
 ### 5.1 RS-1 · A body that has slept enough wakes
 
-- While a person sleeps, `needs` predicts the first minute at which S + C + U reaches `wakes_from`. At that minute it states `slept-enough { person }` (system-internal, in `needs-facts`). `sleep` answers with `woke { reason: rested }`. That is the path of `overcome-by-sleep`, in the other direction.
+- While a person sleeps, `needs` predicts the first minute at which S + C + U has reached `wakes_from` (11.38) **and at least `first_sleep_minutes` (60) have passed since falling asleep**. At that minute it states `slept-enough { person }` (system-internal, in `needs-facts`). `sleep` answers with `woke { reason: rested }`. That is the path of `overcome-by-sleep`, in the other direction.
+- **The first hour** is the published generator's other guard [I14]. It holds only for this waking: an alarm, a voice and one's own act still wake at any time.
 - **The alarm stays.** Whichever comes first ends the sleep. Nobody sleeps longer than they asked.
 - It holds for every sleep, a collapse too. A collapse at 02:30 ends after 8.5 hours instead of 9.5, and one rule replaces two. `wake` during a collapse stays refused.
 - The time of day is in the sum, so a night's sleep ends in the morning and a day sleep after a night awake is short, without a line about either.
@@ -94,13 +95,13 @@ feel `sleepy` from about midnight and choose something else. That needs a findin
 ### 5.2 RS-2 · A rested person does not fall asleep
 
 - **The rule (way H).** `sleep` and `sleep-until` are refused only
-  - while S + C + U is `wakes_from` (11.38) or more: such a sleeper would wake at once; or
+  - while S + C + U is `wakes_from` (11.38) or more: the level at which the body ends a sleep; or
   - within 2 hours of waking, while S + C + U is `just_woken_below` (10.0) or more: they have just slept.
 - It applies in the offer and at dispatch, with a code of its own, `not-sleepy-enough`. The words, for everybody: **"I am not sleepy enough to fall asleep."** A client shows the closed act with this reason.
 - Inertia is left out, as the collapse leaves it out: a groggy but rested person cannot go back to sleep.
 - It needs no new state. `needs` already keeps when a person woke, because inertia needs it. At the start of a world it takes the person's routine waking, as inertia does.
 - It ends with time alone, as `Restrains` demands. It can also **begin** with time alone, by day: after 5.5 hours of sleep the body passes 11.38 at about 14:11. If that happens between choosing and dispatch, the act is refused with the same words, and the refusal is no occasion to ask the person again at once.
-- **What each part does.** The first condition alone (one level, 11.38) lets somebody who keeps trying fall asleep 18 times a day for minutes at a time. The published two hours prevent that, but they also refuse a tired person woken in the night. 10.0 does that one job: it lets such a person go back to sleep.
+- **What each part does.** The first condition alone (one level, 11.38) lets somebody who keeps trying fall asleep 18 times a day for minutes at a time. The published two hours prevent that, but they also refuse a tired person woken in the night. 10.0 does that one job: it lets such a person go back to sleep. The two hours have no exception for a short sleep or for waking by oneself: either one brings the 18 sleeps a day back.
 
 **How `sleep` learns it.** `sleep` cannot read `needs` (`needs` depends on it). Two ways:
 
@@ -120,18 +121,19 @@ W's size is *not* changed: PS-1 froze the published value. That [I14] calls it e
 
 ```yaml
 # configure/needs.yaml, three-process only; absent by default
-rested: { wakes_from_milli: 11380, just_woken_below_milli: 10000, just_woken_minutes: 120 }
+rested: { wakes_from_milli: 11380, just_woken_below_milli: 10000, just_woken_minutes: 120, first_sleep_minutes: 60 }
 ```
 
-**11.38 and the two hours are published [I14] and were not fitted by us. 10.0 is ours**, chosen so that the laboratory's long nights come out, and not from anything our people did. The published level for falling asleep is 8.38: where sleep comes by itself.
+**11.38, the two hours and the first hour are published [I14] and were not fitted by us. 10.0 is ours**, chosen so that the laboratory's long nights come out, and not from anything our people did. The published level for falling asleep is 8.38: where sleep comes by itself.
 
 Fourteen simulated days, the last seven (`onset_rule.py`); hours asleep a day:
 
 | Rule for falling asleep | 14 h in bed a night [K21: 8.6] | 12 h + 4 h [K21, KD08: 8.9] | Tries all day | Sleeps a day, trying | Nap at 14:00 after 4.5 h of sleep |
 | --- | --- | --- | --- | --- | --- |
-| below 11.38, one level | 9.7 | 8.9 | 9.7 | 18 | 36 min |
-| below 10.0, one level (r1) | 8.7 | 8.7 | 8.7 | 1 | refused |
-| **H** | **8.7** | **8.9** | **8.7** | **2** | **36 min** |
+| below 11.38, one level, no first hour | 9.7 | 8.9 | 9.7 | 18 | 36 min |
+| below 10.0, one level, no first hour (r1) | 8.7 | 8.7 | 8.7 | 1 | refused |
+| H without the first hour (r2) | 8.7 | 8.9 | 8.7 | 2 | 36 min |
+| **H** | **8.8** | **8.9** | **8.8** | **2** | **60 min** |
 | published: below 8.38, two hours, no waking in the first hour | 7.8 | 7.8 | 7.8 | 1 | refused |
 
 **After a short night, H opens the day.** Up at 07:00:
@@ -141,19 +143,21 @@ Fourteen simulated days, the last seven (`onset_rule.py`); hours asleep a day:
 | 8 h | from 19:54 | refused |
 | 7 h | from 19:39 | refused |
 | 6 h | 09:00–12:27, from 19:09 | refused |
-| 5.5 h | 09:00–14:11, from 18:41 | 2 min |
-| 5 h | 09:00–16:05, from 17:37 | 18 min |
-| 4.5 h | at any time | 36 min |
+| 5.5 h | 09:00–14:11, from 18:41 | 60 min |
+| 5 h | 09:00–16:05, from 17:37 | 60 min |
+| 4.5 h | at any time | 60 min |
+
+The nap ends then unless something else ends it sooner.
 
 A night worker who slept 5.2 hours by day can sleep again from about 19:10 to 19:40, depending on the day before; under r1 from about 21:00 to 21:20.
 
 **What H does not repair.** Its total for the long nights is right, and its course is not:
-- With bed at 18:00 the person falls asleep at 19:40, wakes two minutes later, because the body stands at 11.38, and is then held awake by the two hours until 21:18. That is the second sleep a day in the table. So the long wait is 3 h 18 min, as in r1. [K21]'s people lay awake 90 to 120 minutes.
+- With bed at 18:00 the person dozes from 19:39 to 20:39 and is then awake until 22:11: a night in two parts, where the laboratory's people slept in one. The first sleep comes after 99 minutes, inside [K21]'s 90 to 120.
 - In the 12 h + 4 h study nobody sleeps between 13:00 and 17:00, under H as under every other rule in the table. In the laboratory they did.
 
 Both come from having no time to fall asleep (way F, G-RS-4).
 
-**How sensitive it is** (long nights / 12 h + 4 h): 11.38 moved by 0.5 gives 8.0 / 8.0 and 9.5 / 9.8 hours; 10.0 moved by 0.5 gives 8.4 / 8.9 and 9.1 / 8.9. So 11.38 is the sensitive number. It belongs to the S + C + U that we use; the better generator in [I14] uses another sum and other levels.
+**How sensitive it is** (long nights / 12 h + 4 h): 11.38 moved by 0.5 gives 8.1 / 8.8 and 9.5 / 9.8 hours; 10.0 moved by 0.5 gives 8.5 / 8.9 and 9.1 / 8.9. So 11.38 is the sensitive number. It belongs to the S + C + U that we use; the better generator in [I14] uses another sum and other levels.
 
 Checks of waking that were not used to choose:
 
@@ -164,7 +168,7 @@ Checks of waking that were not used to choose:
 
 The last figure is weak support: the model's makers knew such data. With bed at 23:00, somebody woken at 04:00 can fall asleep again at once. Woken at 05:00 they cannot; they can from 07:00, for a short sleep.
 
-**Replayed on the recorded sleeps** (`replay_rule.py`; arithmetic: same lying down, same alarm; awake longer, people would have chosen differently): in the generated town nobody passes 7.0 hours, and 96 of 273 sleeps do not begin. The mean falls from 9.2 to 4.3 hours, because
+**Replayed on the recorded sleeps** (`replay_rule.py`; arithmetic: same lying down, same alarm; awake longer, people would have chosen differently): in the generated town nobody passes 7.0 hours, and 96 of 273 sleeps do not begin. The mean falls from 9.2 to 4.4 hours, because
 in the recording those people did not go to bed again later. In Market Town it falls from 4.9 to 4.3, with 12 of 125 refused. This is no forecast. It shows that long sleep came from the missing rule, and that short sleep has another cause. `drive`: 6.5 hours before and after, nothing refused.
 
 ### 5.5 Ways compared
@@ -182,7 +186,7 @@ in the recording those people did not go to bed again later. In Market Town it f
 
 ### 5.6 Against §23
 
-E-1: no behaviour is named and no hour is written. E-2: three parameters; two are published, and 10.0 is ours and says so. E-3: waking and the refusal both reach the person as plain words. E-4: no new occasion; waking is one today. E-5: no advice. E-8: one rule, judged by the server. E-7: without the section nothing changes.
+E-1: no behaviour is named and no hour is written. E-2: four parameters; three are published, and 10.0 is ours and says so. E-3: waking and the refusal both reach the person as plain words. E-4: no new occasion; waking is one today. E-5: no advice. E-8: one rule, judged by the server. E-7: without the section nothing changes.
 
 ## 6. How it meets the others
 
@@ -215,15 +219,15 @@ E-1: no behaviour is named and no hour is written. E-2: three parameters; two ar
 | | What must hold | Mutant to catch |
 | --- | --- | --- |
 | AC-1 | Up since 07:00 and rested; bed at 22:00, 23:00, 00:00, no early alarm: `woke`, `rested`, at 06:05, 06:27, 06:53, each ± 2 min | time of day left out; inertia counted |
-| AC-2 | A test controller in bed 18:00–08:00 for 14 days: 8.7 ± 0.2 h a day over the last 7. With 21:00–09:00 and 13:00–17:00: 8.9 ± 0.2 h | the pressure not recovering while asleep |
+| AC-2 | A test controller in bed 18:00–08:00 for 14 days: 8.8 ± 0.2 h a day over the last 7. With 21:00–09:00 and 13:00–17:00: 8.9 ± 0.2 h | the pressure not recovering while asleep |
 | AC-3 | Bed at 07:00 after 24 h awake: 5.0 h ± 5 min | |
 | AC-4 | An alarm before that minute wakes as today; an alarm and a rested body in one second give one `woke` | two wakings; the alarm ignored |
-| AC-5 | A test controller that asks to sleep at every consult for 14 days: 8.7 ± 0.2 h a day over the last 7, at most two sleeps a day, none over 9 h. After a full night, up at 07:00: refused at 07:04, 14:00 and 19:00 with the words of §5.2, accepted at 20:30. Bed at 23:00, woken at 03:00: accepted | one level for both; the two hours left out; inertia counted |
+| AC-5 | A test controller that asks to sleep at every consult for 14 days: 8.8 ± 0.2 h a day over the last 7, at most two sleeps a day, none over 9 h. After a full night, up at 07:00: refused at 07:04, 14:00 and 19:00 with the words of §5.2, accepted at 20:30. Bed at 23:00, woken at 03:00: accepted | one level for both; the two hours left out; inertia counted; **the first hour left out** (a sleep of two minutes) |
 | AC-6 | Rested, woken at 07:00: `just-woken`, then `alert`, and never `drowsy`. Bed at 23:00 and woken at 00:00: `drowsy`, as today. The KSS number is unchanged | the word shown whenever inertia is there |
 | AC-7 | A player in the 2D and in the 3D client, an MCP agent, `rule`, `drive` and a model with canned answers get the same refusal and the same waking. Skipping the night ends at `rested` | the rule in a client or controller |
 | AC-8 | A world without the section: facts, saves and prompts byte-identical apart from the two version numbers | on by default |
 | AC-9 | Restart in mid-sleep: the same waking second. A collapse ends by itself at the predicted minute | the watch lost |
-| AC-11 | A nap at 14:00, up since 07:00: after 4.5 h of sleep accepted, and `rested` after 36 ± 3 min; after a full night refused | r1's one level of 10.0 |
+| AC-11 | A nap at 14:00, up since 07:00: after 4.5 h of sleep accepted, and `rested` after 60 ± 1 min; after a full night refused | r1's one level of 10.0; the first hour left out |
 | AC-12 | A night worker, awake since 07:00 the day before, in bed at 07:30, up after 5.2 h: refused at 18:00, accepted at 20:00 | the same |
 | AC-13 | The refusal begins by day: after 5.5 h of sleep the offer is open at 14:00 and closed at 14:30. Chosen while open and dispatched after it closed: refused with the words of §5.2, and the person is not asked again at once | the offer and the dispatch judged by different rules; a loop of refusals |
 | AC-10 | Free runs, Market Town with three-process, 3 seeds, 7 days, `drive`: 6.5 to 7.5 h a day for everybody with a home, no sleep begun between 08:00 and 20:00. `rule` and `motivated` are reported without a bar: they need new thresholds first | |
@@ -251,10 +255,10 @@ E-1: no behaviour is named and no hour is written. E-2: three parameters; two ar
 
 ## 11. Invariants
 
-- **I-RS-1** No hour of the day, no most or least number of hours asleep and no behaviour is named. The two hours after waking are the published guard.
+- **I-RS-1** No hour of the day, no most or least number of hours asleep and no behaviour is named. The two hours after waking and the first hour of a sleep are the published guards.
 - **I-RS-2** `sleep` does not learn what tiredness is; `needs` never writes `Asleep`.
 - **I-RS-3** The body can only end a sleep earlier than the alarm.
-- **I-RS-4** 11.38 and the two hours stay what [I14] gives. 10.0 is ours and rests on the laboratory's long nights (§5.4). None of them is fitted to our runs.
+- **I-RS-4** 11.38, the two hours and the first hour stay what [I14] gives. 10.0 is ours and rests on the laboratory's long nights (§5.4). None of them is fitted to our runs.
 - **I-RS-5** Integer arithmetic, the same second on every platform.
 
 ## 12. Gaps
@@ -262,7 +266,7 @@ E-1: no behaviour is named and no hour is written. E-2: three parameters; two ar
 - **G-RS-1** People who stay up: 67 of 115 without sleep in the first 24 hours, nearly all of them away from home at night. Causes are being looked into; it comes next.
 - **G-RS-2** No afternoon nap after a full night, and hardly one after 5.5 hours of sleep: the model's dip after lunch is too small for one. [M23] and [P09] say that real people can.
 - **G-RS-3** Inertia as large after a natural waking as after an alarm.
-- **G-RS-4** Falling asleep takes no time, and nobody lies awake. Way F would repair this, and then it **replaces H**. It also carries the two faults of H's course in §5.4: the sleep of two minutes at 19:40, and no sleep in a 13:00–17:00 rest.
+- **G-RS-4** Falling asleep takes no time, and nobody lies awake. Way F would repair this, and then it **replaces H**. It also carries the two faults of H's course in §5.4: a night in two parts with bed at 18:00, and no sleep in a 13:00–17:00 rest.
 - **G-RS-5** One body for all. [KD08] gives older people 1.5 hours less; `circadian_peak_minute` is the only personal value today.
 - **G-RS-6** `rule` and `motivated` have no thresholds for three-process tiredness.
 - **G-RS-7** `linear` worlds keep today's sleep.
