@@ -38,7 +38,7 @@ pub const LISTED_EXTERNAL: &str =
 /// What the server says about an external model's seat: it runs the fallback until the model joins.
 pub const SERVER_FALLBACK: &str = "in-server until the model's process takes the seat over";
 
-/// The acts `world`'s Systems declare as the person's own will (`ARC-399`).
+/// The acts `world`'s Systems declare as the person's own will (`ARC-407`).
 pub fn own_will(world: &World) -> Vec<ActionTypeId> {
     world.systems().own_will().cloned().collect()
 }

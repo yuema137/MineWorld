@@ -213,7 +213,7 @@ impl System for EmploymentSystem {
         )
     }
 
-    /// A fine is the manager's own decision: nobody makes it in their name (`ARC-399`).
+    /// A fine is the manager's own decision: nobody makes it in their name (`ARC-407`).
     fn own_will(&self) -> OwnWillActs {
         OwnWillActs::none().with::<Penalize>()
     }

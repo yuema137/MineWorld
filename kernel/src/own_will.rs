@@ -1,4 +1,4 @@
-//! The acts that count only because they are the actor's own choice (`DECISIONS.md` `ARC-399`).
+//! The acts that count only because they are the actor's own choice (`DECISIONS.md` `ARC-407`).
 //!
 //! A statement of what the person wants, for example. The System that provides such an act says so through
 //! [`System::own_will`](crate::System::own_will); a host then lets nobody make it for a person. The kernel keeps the answer and acts on

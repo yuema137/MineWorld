@@ -63,7 +63,7 @@ use crate::system::{DynSystem, SystemDeclaration};
 /// calls it through.
 struct Entry {
     declaration: SystemDeclaration,
-    /// Its acts of the actor's own will: beside the declaration, which a save holds (`ARC-399`).
+    /// Its acts of the actor's own will: beside the declaration, which a save holds (`ARC-407`).
     own_will: OwnWillActs,
     system: Box<dyn DynSystem>,
     enabled: bool,

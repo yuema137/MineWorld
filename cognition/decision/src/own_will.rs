@@ -1,9 +1,9 @@
-//! A model that decides in a person's place leaves the person's own will alone (`DECISIONS.md` `ARC-399`).
+//! A model that decides in a person's place leaves the person's own will alone (`DECISIONS.md` `ARC-407`).
 //!
 //! ```text
 //! who      a seat assigned an external model, driven by its fallback; a seat a connection has driven and left
 //! what     the acts the installed Systems declare (`System::own_will`): this crate names none of them
-//! how      `decide` and `step` see the observation without those offers, so the model makes its next choice
+//! how      `decide` sees the observation without those offers, so the model makes its next choice
 //! same     id, busiest_draw and addressed are the model's own: when the seat is consulted does not move
 //! ```
 
@@ -54,20 +54,6 @@ impl LeavesOwnWill {
     fn is_declared(&self, offer: &Affordance<Value>) -> bool {
         self.acts.contains(offer.action_type())
     }
-
-    fn asked(
-        &self,
-        consult: &Consult<'_>,
-        ask: impl Fn(&Consult<'_>) -> Option<ActionRequest>,
-    ) -> Option<ActionRequest> {
-        match self.without(consult.observation) {
-            None => ask(consult),
-            Some(observation) => ask(&Consult {
-                observation: &observation,
-                ..*consult
-            }),
-        }
-    }
 }
 
 impl SeatModel for LeavesOwnWill {
@@ -76,11 +62,13 @@ impl SeatModel for LeavesOwnWill {
     }
 
     fn decide(&self, consult: &Consult<'_>) -> Option<ActionRequest> {
-        self.asked(consult, |consult| self.model.decide(consult))
-    }
-
-    fn step(&self, consult: &Consult<'_>) -> Option<ActionRequest> {
-        self.asked(consult, |consult| self.model.step(consult))
+        match self.without(consult.observation) {
+            None => self.model.decide(consult),
+            Some(observation) => self.model.decide(&Consult {
+                observation: &observation,
+                ..*consult
+            }),
+        }
     }
 
     fn busiest_draw(&self) -> PerHour {

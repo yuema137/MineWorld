@@ -465,7 +465,7 @@ impl<const PROVIDED: bool> System for Pledges<PROVIDED> {
     }
 }
 
-/// `ARC-399`: a host reads the declared acts from the world, and a save never holds them — neither the act's
+/// `ARC-407`: a host reads the declared acts from the world, and a save never holds them — neither the act's
 /// declaration nor any other field of the composition says more than it did.
 #[test]
 fn an_act_of_own_will_is_told_to_the_host_and_kept_out_of_the_composition() {

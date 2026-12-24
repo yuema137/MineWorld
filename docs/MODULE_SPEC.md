@@ -3055,7 +3055,7 @@ property, and it never changes who a Person is (INV-1).
   through the existing take-over path (S11-B). `run --cognition -- CMD` reverses QS24-12 for that run only
   (`ARC-383`): it spawns CMD and drives each such seat through it in lockstep, world time waiting for every
   consult; the header says `; alice: lm (lockstep cognition)`, and a handed-back instant runs the fallback.
-- **Acts of the person's own will (`ARC-399`).** A System declares, through `System::own_will`, the acts it provides
+- **Acts of the person's own will (`ARC-407`).** A System declares, through `System::own_will`, the acts it provides
   that count only because they are that person's choice: `vote` and `propose` (governance), `penalize` (employment). A
   model that decides in a person's place is never shown their offers, so it makes its next choice and the act stays
   undone. That is the fallback of a seat assigned an out-of-process model, whatever the reason it runs, and, on a

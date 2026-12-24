@@ -20,7 +20,7 @@ the pack, the seed and this script, whatever the wall time:
     --mode handback     every --every-th step is handed back, its cause cycling budget, content, disconnected,
                         stale and its consult number the step's ordinal (the host journals both)
     --mode vote-late    every step is handed back until a `vote` has been offered in three of them; in the next one that
-                        offers it, the yes vote is submitted, and nothing is handed back from then on (ARC-399)
+                        offers it, the yes vote is submitted, and nothing is handed back from then on (ARC-407)
     --latency S         wall seconds slept before each step that submits is done (a model's latency)
     --stall S           wall seconds slept before reading every --stall-every-th step (a slow child)
     --cursor ID         the cursor `ready` reports for every seat (default: none)

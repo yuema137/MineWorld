@@ -253,7 +253,7 @@ pub enum KernelError {
         claimed_by: SystemId,
     },
 
-    /// A system declared an act as the actor's own will that it does not provide (`ARC-399`).
+    /// A system declared an act as the actor's own will that it does not provide (`ARC-407`).
     #[error("system '{system}' declares '{action_type}' as own will but does not provide it")]
     OwnWillActNotProvided {
         /// The system being installed.

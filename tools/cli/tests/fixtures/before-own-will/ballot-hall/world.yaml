@@ -1,7 +1,7 @@
-# Ballot Hall — the World Pack of the save beside it (`pr-own-will-acts.md` §7 item 6, `ARC-399`).
+# Ballot Hall — the World Pack of the save beside it (`pr-own-will-acts.md` §7 item 6, `ARC-407`).
 #
 # Only `presence` and `governance`, so that a new version of another System does not make the save outdated. The save
-# was made by the build of `3402ec52d`, before `ARC-399`: `mineworld run ballot-hall --headless --seed 7 --days 1
+# was made by the build of `3402ec52d`, before `ARC-407`: `mineworld run ballot-hall --headless --seed 7 --days 1
 # --save saved`. Do not remake it with a later build: that is what the test must not depend on.
 
 world:

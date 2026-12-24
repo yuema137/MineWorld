@@ -1,4 +1,4 @@
-//! `LeavesOwnWill`: the declared offers are gone, and everything else is the model's own (`ARC-399`).
+//! `LeavesOwnWill`: the declared offers are gone, and everything else is the model's own (`ARC-407`).
 
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ const PLEDGE: ActionTypeId = ActionTypeId::from_static("pledge");
 const EAT: ActionTypeId = ActionTypeId::from_static("eat");
 const BUSIEST: PerHour = PerHour::per_consult(20, 900);
 
-/// Takes the first complete offer it sees; its walk takes the last.
+/// Takes the first complete offer it sees.
 #[derive(Default)]
 struct Eager;
 
@@ -29,11 +29,6 @@ impl DecisionModel for Eager {
 
     fn decide(&self, (): &(), consult: &Consult<'_>) -> Option<ActionRequest> {
         let offer = consult.observation.affordances().first()?;
-        offer.request(consult.observation.observer(), encode)
-    }
-
-    fn step(&self, (): &(), consult: &Consult<'_>) -> Option<ActionRequest> {
-        let offer = consult.observation.affordances().last()?;
         offer.request(consult.observation.observer(), encode)
     }
 
@@ -67,7 +62,6 @@ fn asked(observation: &Observation<Value>) -> Consult<'_> {
         seed: Seed::new(7),
         elapsed: second,
         period: second,
-        stride: second,
         observation,
     }
 }
@@ -90,9 +84,6 @@ fn the_declared_act_is_left_alone_and_the_next_choice_is_made() {
     let first = offers(&[PLEDGE, EAT]);
     assert_eq!(chosen(plain().decide(&asked(&first))), Some(PLEDGE));
     assert_eq!(chosen(model.decide(&asked(&first))), Some(EAT));
-    let last = offers(&[EAT, PLEDGE]);
-    assert_eq!(chosen(plain().step(&asked(&last))), Some(PLEDGE));
-    assert_eq!(chosen(model.step(&asked(&last))), Some(EAT));
     assert_eq!(chosen(model.decide(&asked(&offers(&[PLEDGE])))), None);
 }
 

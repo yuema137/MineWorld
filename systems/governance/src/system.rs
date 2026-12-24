@@ -152,7 +152,7 @@ impl System for GovernanceSystem {
             .subscribing_to::<ProvisionRepealed>()
     }
 
-    /// A vote and a proposal count as this Person's voice and as nothing else (`ARC-399`).
+    /// A vote and a proposal count as this Person's voice and as nothing else (`ARC-407`).
     fn own_will(&self) -> OwnWillActs {
         OwnWillActs::none().with::<Vote>().with::<Propose>()
     }

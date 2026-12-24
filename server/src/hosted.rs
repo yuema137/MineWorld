@@ -72,7 +72,7 @@ pub struct HostedBinding {
     /// World seconds per wall second in force at the binding.
     pub scale: NonZeroU32,
     /// Whether a connection has driven this seat since the server started: this controller then acts in the
-    /// place of whoever left (`ARC-399`). Host state, so a restarted server does not know of earlier ones.
+    /// place of whoever left (`ARC-407`). Host state, so a restarted server does not know of earlier ones.
     pub joined: bool,
 }
 

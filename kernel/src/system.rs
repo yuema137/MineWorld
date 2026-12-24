@@ -555,7 +555,7 @@ pub trait System: SystemIdentity + Sized + 'static {
     fn declaration(&self) -> SystemDeclaration;
 
     /// The acts I provide that count only because they are the actor's own choice
-    /// (`ARC-399`): a host lets no fallback make them for a person. None by default. Installation
+    /// (`ARC-407`): a host lets no fallback make them for a person. None by default. Installation
     /// refuses an act this system does not provide. Kept beside the declaration, never in a save.
     fn own_will(&self) -> OwnWillActs {
         OwnWillActs::none()

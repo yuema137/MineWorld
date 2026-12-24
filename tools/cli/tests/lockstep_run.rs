@@ -366,7 +366,7 @@ fn a_handback_runs_the_fallback_at_the_same_instant() {
     journal_agrees_with_the_save(&handed, &alice);
 }
 
-/// `ARC-399`, in the Ballot Room: Ada's fallback, asked at every handback and in favour of the ballot, acts and never
+/// `ARC-407`, in the Ballot Room: Ada's fallback, asked at every handback and in favour of the ballot, acts and never
 /// votes. Handed back for a while and then answering, her model casts the one vote that is hers.
 #[test]
 #[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]

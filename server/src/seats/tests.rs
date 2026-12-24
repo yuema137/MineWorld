@@ -638,7 +638,7 @@ fn a_rescale_reschedules_hosted_seats_and_later_bindings_use_the_scale_in_force(
     );
 }
 
-/// `ARC-399`: a controller is told whether a connection has driven its seat since the server started, however that
+/// `ARC-407`: a controller is told whether a connection has driven its seat since the server started, however that
 /// connection ended, and only for that seat.
 #[test]
 fn a_controller_is_told_that_somebody_drove_its_seat_and_left() {

@@ -340,7 +340,7 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                                 scale: bound.scale,
                                 ..pacing
                             };
-                            // For a model, or for whoever drove the seat and left: not their own will (`ARC-399`).
+                            // For a model, or for whoever drove the seat and left: not their own will (`ARC-407`).
                             let model = if external || bound.joined {
                                 &in_their_place
                             } else {

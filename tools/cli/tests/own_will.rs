@@ -1,4 +1,4 @@
-//! Nobody makes an act of a person's own will for them (`docs/DECISIONS.md` `ARC-399`; `pr-own-will-acts.md` §7),
+//! Nobody makes an act of a person's own will for them (`docs/DECISIONS.md` `ARC-407`; `pr-own-will-acts.md` §7),
 //! through the real binary. A fallback that is asked in every `--cognition` step is in `lockstep_run.rs`.
 //!
 //! ```text
@@ -6,7 +6,7 @@
 //! no ballot  where no such act is offered, the fallback's history is the model's own
 //! fine       a manager on `lm`: her fallback, which has a strict policy, fines nobody; on `rule` she fines
 //! server     the same for Ada with no process joined; and Bo, on `rule`, does not vote once a player has left him
-//! old save   a save made before `ARC-399` opens and runs on; its composition is the one written today
+//! old save   a save made before `ARC-407` opens and runs on; its composition is the one written today
 //! ```
 
 mod headless;
@@ -231,7 +231,7 @@ async fn the_server_votes_for_nobody_on_lm_and_for_nobody_a_player_has_left() {
     );
 }
 
-/// The save beside `ballot-hall` was made before `ARC-399`. The declaration is in no save, so the old one opens, and
+/// The save beside `ballot-hall` was made before `ARC-407`. The declaration is in no save, so the old one opens, and
 /// one made today says the same of its systems, byte for byte. If a later change makes `presence` or `governance`
 /// outdated on purpose, or changes the save format, this test goes with the old save; the kernel's
 /// `an_act_of_own_will_is_told_to_the_host_and_kept_out_of_the_composition` stays.
