@@ -108,7 +108,6 @@ fn a_line_is_answerable_at_its_end_and_only_there() {
                 7,
                 SimDuration::from_seconds(1),
                 PACE,
-                STRIDE,
                 &observation,
             )
             .is_some_and(|request| {
