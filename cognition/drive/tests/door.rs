@@ -41,6 +41,41 @@ fn a_sold_out_shop_is_found_out_by_going_there() {
     assert_eq!(inside.chosen(), did("walk-to", Some(STORE)));
 }
 
+/// Whoever has just woken is still sleepy, and the next morning is too far off for `sleep-until`. They stay in:
+/// with company alone to choose by they would go out, be sent home by sleepiness, and go out again.
+#[test]
+fn somebody_sleepy_at_home_stays_there_though_no_sleep_is_offered() {
+    let groggy = |sleep| {
+        Scene::at(HOME)
+            .in_a("residential")
+            .urge("sleep", sleep)
+            .urge("company", 1)
+            .refused("sleep-until", None)
+            .door(PARK, &["park"])
+    };
+    assert_eq!(groggy(1).chosen(), None);
+    assert_eq!(groggy(0).chosen(), did("walk-to", Some(PARK)));
+    let hungry = groggy(1)
+        .urge("food", 2)
+        .door(STORE, &["grocery"])
+        .shop(STORE, true, &[]);
+    assert_eq!(hungry.chosen(), did("walk-to", Some(STORE)));
+}
+
+/// Staying keeps nobody from what they can do where they are; it keeps them from walking out for less.
+#[test]
+fn whoever_stays_still_does_what_a_weaker_need_asks_if_they_need_not_leave() {
+    let sleepier = Scene::at(HOME)
+        .in_a("residential")
+        .urge("sleep", 3)
+        .urge("food", 2)
+        .refused("sleep-until", None)
+        .door(STORE, &["grocery"])
+        .shop(STORE, true, &[SOUP]);
+    assert_eq!(sleepier.chosen(), None);
+    assert_eq!(sleepier.item_offer("eat", SOUP).chosen(), did("eat", None));
+}
+
 #[test]
 fn home_is_ones_own_and_only_when_it_is_disclosed() {
     let tired = Scene::at(STREET)

@@ -34,6 +34,6 @@ pub const PACKAGE: mineworld_packages::Package = mineworld_packages::package!();
 pub use choice::{Act, choose};
 pub use model::{Drive, decide};
 pub use motive::{Motive, PerMotive};
-pub use parameters::{Cadence, Choice, DriveParameters};
+pub use parameters::{Cadence, Choice, DriveParameters, Unwanted};
 pub use serves::{EFFECTS, Entry, WalkTo};
 pub use view::{Offered, View};

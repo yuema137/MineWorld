@@ -12,14 +12,13 @@ impl WalkTo {
     /// pass.
     pub(crate) fn matches(&self, view: &View, place: PlaceId) -> bool {
         let sign = view.shops.get(&place).copied();
-        let shop_only = self.home.is_none() && self.tags.is_empty() && self.people.is_none();
+        let shop_only = self.home.is_none() && self.tags.is_empty();
         (self.home.is_none() || view.home == Some(place))
             && (self.tags.is_empty()
                 || view
                     .tags
                     .get(&place)
                     .is_some_and(|tags| self.tags.iter().any(|tag| tags.contains(tag))))
-            && (self.people.is_none() || view.peopled.contains(&place))
             && (self.shop.is_none() || sign.unwrap_or(!shop_only))
     }
 

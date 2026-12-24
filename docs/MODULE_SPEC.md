@@ -3248,7 +3248,7 @@ passages, movement's `ways`, home's own-home disclosure, the offers with their a
 nothing else. **No dice, no clock, no rate, no continuous quantity** (E-6): its decision is a function of its
 parameters, the run seed, the seat's Person and the decision view `V` (bands per motive; the Person's own engaged
 Processes; offers with `available` and `complete`; the Person's place; per disclosed place its tags, the own-home
-flag and, for a shop, its `open` sign; people present). It never reads `Consult::elapsed`, `period`, `stride`, the
+flag and, for a shop, its `open` sign; who here sleeps, and whom here only the distance keeps from being invited). It never reads `Consult::elapsed`, `period`, `stride`, the
 Observation's instant, the calendar record or a wall clock (a grep test).
 
 ```yaml
@@ -3260,11 +3260,12 @@ models:
         act_from:   { company: 1, solitude: 1, food: 2, sleep: 1 }        # 0-based band per motive
         precedence: [sleep, food, solitude, company]                       # ties within a band (prepotency)
         keep_margin_bands: 1                                               # an engaged act is kept unless out-banded by this
+        unwanted_invitations: decline                                      # or ignore: leave them unanswered
         serves:
-          company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
+          company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
           food:     [eat, drink, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
-          sleep:    [sleep-until, { walk-to: { home: own } }]
+          sleep:    [sleep-until, { walk-to: { home: own, stay: true } }]
       consult: { lattice: off }
 ```
 
@@ -3276,25 +3277,40 @@ models:
   walk under way, sleep, eating) serves the motive whose `serves` list contains it (a walk: the motive its destination
   serves, recomputed from `V`). It is kept — the model returns nothing — unless the top candidate's band exceeds the
   engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
-  has turned to closed is ended (`move` to where they stand) when nothing else is chosen.
+  has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
+  the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
 - **What feeds.** `eat`, `drink` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
   has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
   are tried. `drive` never invites somebody it holds an entry for, open or declined. `invite` names its `kind`.
+  Nobody disclosed asleep is invited.
+- **Saying no** (operator, 2026-12-23). A Person who holds an invitation, for whom nothing above chose an act, declines
+  it: they do not want company now, or something more pressing has them. So a more pressing act comes first, and the
+  refusal when it is under way. It depends on the Person's own motives and never on who asked or how often. The inviter
+  sees the refusal until the invitation would have lapsed, and may ask again after that. `unwanted_invitations: ignore`
+  leaves such invitations unanswered.
+- **`approach`** (operator, 2026-12-23): walk up to somebody here whom only the distance keeps from being invited
+  (`invite` refused `TooFarAway`), who is not asleep, not in an activity and whom the Person holds no entry for. It is
+  submitted as `walk-to` a person, under `movement`'s ordinary rules. Nothing is decided by it: once there the Person
+  chooses again, and may invite them, or not.
+- **Where a Person without a home sleeps.** `sleep` lets nobody choose to sleep outside a place the world permits, and
+  `drive` adds no rule of its own. In a world with the three-process model and `overcome_from_kss_tenths` set, whoever
+  can no longer keep awake falls asleep where they are, whatever drives them (operator, 2026-12-23). Without it, a Person
+  with no home and no permitted place at hand stays awake.
 - **`walk-to` filters**, all read from the Observation: `home: own` (the Person's own home as `home` discloses it);
-  `tags` (a destination's disclosed tags, any of them: every place in `ways` discloses them, `ARC-281`); `people:
-  present` (somebody disclosed there; nobody is told who is in another place, so today it matches none);
+  `tags` (a destination's disclosed tags, any of them: every place in `ways` discloses them, `ARC-281`);
   `shop: open` (where the destination is a shop, its posted hours say open now: `shop-stock`'s `open`; a non-shop
   destination passes). No filter reads another place's `stocked` list (E-9): whether a shop has food is learned on
   arrival, where `buy` is offered or not. The current place is never a destination.
 - **`stay: true` on a `walk-to`** (operator ruling, 2026-12-22): being at a place that matches the entry's filters serves
-  the motive, so the Person stays. The entries after it, and every candidate ordered after its motive, are not tried;
-  the entries before it are, so somebody lonely in the café accepts an invitation and invites whoever comes. A candidate
+  the motive, so the Person stays. The entries after it are not tried, and of every candidate ordered after its
+  motive only what can be done without walking to another place; the entries before it are, so somebody lonely in the café accepts an invitation and invites whoever comes. A candidate
   ordered before it (a higher band, or the same band earlier in `precedence`) takes the Person away, and when the place
   stops matching, as a café that closes does, the walk goes on to another. It is no filter: alone it is refused
   (`FilterMissing`). By default company goes to an open café or a park and stays, without knowing whether anybody is
-  there: that is learned by going.
+  there: that is learned by going. Somebody sleepy at home stays there, also when no sleep is offered, as just after
+  waking.
 - **Ties** between equal options: the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
   key is a stable id (place, activity, offer) and holds no instant.
 - **Refused at load**, with file, line and column: `act_from` beyond a motive's bands (`ActFromOutOfRange`); an unknown

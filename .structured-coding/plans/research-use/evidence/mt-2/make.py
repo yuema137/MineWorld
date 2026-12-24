@@ -40,10 +40,16 @@ for base,name in((T,'traits'),(D3/'market-town','traits3')):
         f=X/f'market-town/people/{p}.yaml'; t=f.read_text(); assert "\nattributes:" not in t
         f.write_text(t.rstrip()+f"\n\nattributes: {{ traits-mbti.ei: {(o-5)/5} }}\n")
 
+# The town of the second run: `traits3`, and whoever cannot keep awake falls asleep where they are (PS-1).
+X=D/'town2'
+if X.exists(): shutil.rmtree(X)
+shutil.copytree(D/'traits3',X); n=X/'market-town/configure/needs.yaml'; t=n.read_text(); a="    tiredness_model: three-process\n"; assert t.count(a)==1
+n.write_text(t.replace(a,a+"    overcome_from_kss_tenths: 95\n"))
+
 (D/'run.sh').write_text(f"""# usage: sh run.sh, in this directory. WORLDS, SEEDS and ARMS narrow it.
-for w in ${{WORLDS:-linear three traits traits3}}; do for seed in ${{SEEDS:-1 2 3}}; do for arm in ${{ARMS:-drive rule motivated}}; do
+for w in ${{WORLDS:-town2}}; do for seed in ${{SEEDS:-1 2 3}}; do for arm in ${{ARMS:-drive rule motivated}}; do
   case $w in linear) d=market-town;; *) d=$w/market-town;; esac
   o=$w-$arm-$seed; rm -rf "$o"
-  {W}/target/debug/mineworld run $d --packs {W}/entities --headless --seed $seed --days 3 --decisions $arm.yaml --save $o > $o.txt 2>&1; echo "$o rc=$?"
+  {W}/target/debug/mineworld run $d --packs {W}/entities --headless --seed $seed --days ${{DAYS:-3}} --decisions $arm.yaml --save $o > $o.txt 2>&1; echo "$o rc=$?"
 done; done; done
 """)

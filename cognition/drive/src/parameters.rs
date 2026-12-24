@@ -38,8 +38,21 @@ pub struct Choice {
     /// How many bands stronger another motive must be to interrupt what the person is doing, 0 … 3.
     #[schemars(range(min = 0, max = 3))]
     pub keep_margin_bands: u8,
+    /// What becomes of an invitation the person holds and is not going to take.
+    pub unwanted_invitations: Unwanted,
     /// What serves each motive, in the order tried.
     pub serves: PerMotive<Vec<Entry>>,
+}
+
+/// What a person does about an invitation they are not going to take: they do not want company now, or they do
+/// and something more pressing has them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Unwanted {
+    /// They say no, once nothing else is to be done.
+    Decline,
+    /// They leave it unanswered until it lapses.
+    Ignore,
 }
 
 /// When a host asks `drive`.
@@ -75,9 +88,10 @@ impl Default for Cadence {
 impl Default for Choice {
     fn default() -> Self {
         let offered = |act: &str| Entry::Offered(act.to_owned());
-        let home = || {
+        let home = |stay| {
             Entry::WalkTo(WalkTo {
                 home: Some(Own::Own),
+                stay,
                 ..WalkTo::default()
             })
         };
@@ -101,11 +115,13 @@ impl Default for Choice {
                 Motive::Company,
             ],
             keep_margin_bands: 1,
+            unwanted_invitations: Unwanted::Decline,
             serves: PerMotive {
                 company: vec![
                     offered("accept-invitation"),
                     offered("join-group-activity"),
                     Entry::Invite(ActivityKind::new("coffee").expect("a default kind is one")),
+                    Entry::Approach,
                     Entry::WalkTo(WalkTo {
                         tags: tags(&["cafe", "park"]),
                         shop: Some(Open::Open),
@@ -116,7 +132,7 @@ impl Default for Choice {
                 solitude: vec![
                     offered("leave-group-activity"),
                     offered("end-conversation"),
-                    home(),
+                    home(false),
                 ],
                 food: vec![
                     offered("eat"),
@@ -128,7 +144,7 @@ impl Default for Choice {
                         ..WalkTo::default()
                     }),
                 ],
-                sleep: vec![offered("sleep-until"), home()],
+                sleep: vec![offered("sleep-until"), home(true)],
             },
         }
     }
@@ -214,11 +230,19 @@ impl<'de> Visitor<'de> for ChoiceBlock {
     type Value = Choice;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a mapping (act_from, precedence, keep_margin_bands, serves)")
+        formatter.write_str(
+            "a mapping (act_from, precedence, keep_margin_bands, unwanted_invitations, serves)",
+        )
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Choice, A::Error> {
-        const KEYS: &[&str] = &["act_from", "precedence", "keep_margin_bands", "serves"];
+        const KEYS: &[&str] = &[
+            "act_from",
+            "precedence",
+            "keep_margin_bands",
+            "unwanted_invitations",
+            "serves",
+        ];
         let mut choice = Choice::default();
         let mut seen = Seen::default();
         while let Some(key) = map.next_key::<String>()? {
@@ -230,6 +254,7 @@ impl<'de> Visitor<'de> for ChoiceBlock {
                 "keep_margin_bands" => {
                     choice.keep_margin_bands = map.next_value::<Margin>()?.0;
                 }
+                "unwanted_invitations" => choice.unwanted_invitations = map.next_value()?,
                 _ => return Err(A::Error::unknown_field(&key, KEYS)),
             }
         }

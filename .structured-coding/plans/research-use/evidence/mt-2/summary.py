@@ -1,6 +1,6 @@
 """What eleven residents did, read from the facts alone. usage: summary.py DAYS SAVE...
 time lonely is recomputed from the contact facts by MT-1's published rule (alone: to +1000, half-life 378 min;
-in contact: to -1000, 90 min; lonely from 600, awake). A save whose path holds "traits" is read with the half-lives of EI."""
+in contact: to -1000, 90 min; lonely from 600, awake). A save whose path holds "traits" or "town2" is read with the half-lives of EI."""
 import sqlite3,json,sys,re,statistics as st
 from collections import Counter,defaultdict
 DAY=86400
@@ -68,7 +68,7 @@ def one(save,days):
     for w,(b,x) in bed.items(): sleep[w].append((b,end))
     pd=len(who)*days
     slept={w:sum(b-a for a,b in sleep[w])/3600/days for w in who}
-    lone={w:lonely(contact[w],begin,end,sleep[w],EI.get(names[w].split()[0],0) if 'traits' in save else 0) for w in who}
+    lone={w:lonely(contact[w],begin,end,sleep[w],EI.get(names[w].split()[0],0) if 'traits' in save or 'town2' in save else 0) for w in who}
     def where(w,t):
         x=None
         for a,v,y in entered:
@@ -95,7 +95,26 @@ def one(save,days):
      "places entered/person-day":sum(vis.values())/pd,"visits":dict(vis.most_common()),"hours by place":{k:round(v,1) for k,v in out.most_common()},
      "lonely by person":{names[w].split()[0]:round(lone[w][0]/3600/days,1) for w in who}}
     return r
+def invitations(save):
+    """what became of every invitation, the longest run of one person asking another, and the walks up to somebody"""
+    names={};open_={};c=Counter();run={};longest=(0,"");pairs=Counter();again=0;last={};up=Counter();beds=defaultdict(list);place={}
+    for t,k,s,p,f in facts(save):
+        if k=="named": names[ent(p["person"])]=p["name"].split()[0]
+        elif k=="place-named": place[ent(p["place"])]=p["name"]
+        elif k=="invited":
+            a,b=ent(p["inviter"]),ent(p["invitee"]); c["sent"]+=1; pairs[a,b]+=1
+            if (a,b) in open_: c["ignored"]+=1
+            open_[a,b]=t; run[a]=(b,run[a][1]+1) if run.get(a,(0,0))[0]==b else (b,1)
+            if last.get((a,b)): c["sent again after "+last[a,b]]+=1
+            longest=max(longest,(run[a][1],names[a]+" asking "+names[b]))
+        elif k in("invitation-accepted","invitation-declined"):
+            a,b=ent(p["inviter"]),ent(p["invitee"]); open_.pop((a,b),None); c[k[11:]]+=1; last[a,b]="a "+k[11:].replace("accepted","yes").replace("declined","no")
+            if k[11:]=="accepted": run.pop(a,None)
+        elif k=="walk-ended" and "person" in p["destination"]: up[p["outcome"]]+=1
+        elif k=="fell-asleep": beds[names[ent(p["person"])]].append("%05.2f %s%s"%(t%DAY/3600,place[ent(p["place"])]," overcome" if p.get("how") else ""))
+    c["ignored"]+=len(open_)
+    return {"invitations":dict(c),"longest run, no yes between":longest,"most by one to one":[(names[a]+" to "+names[b],n) for (a,b),n in pairs.most_common(3)],"walks up to somebody":dict(up),"bedtimes":dict(beds)}
 days=int(sys.argv[1])
 for save in sys.argv[2:]:
     print("==",save)
-    for k,v in one(save,days).items(): print("  %-38s %s"%(k,round(v,2) if isinstance(v,float) else v))
+    for k,v in {**one(save,days),**invitations(save)}.items(): print("  %-38s %s"%(k,round(v,2) if isinstance(v,float) else v))

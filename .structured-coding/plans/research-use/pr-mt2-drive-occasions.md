@@ -461,6 +461,31 @@ where they differ.
    band that `precedence` puts first counts as stronger. `stay` alone is refused (`FilterMissing`). The filter `people:
    present` stays in the vocabulary and matches no place while nobody is told who is elsewhere.
 
+**Third amendment, 2026-12-23 (operator's rulings of that date on F-MT2-43, F-MT2-44 and F-MT2-45; the coordinator's on
+`people: present`).** It replaces the text above where they differ.
+
+1. **Saying no.** Whoever holds an invitation and is not going to take it declines, once nothing else is to be done:
+   they do not want company now, or something more pressing has them. The inviter sees it and may ask again once the
+   invitation would have lapsed. **Classification (`ENGINEERING_RULES.md` §23): family M policy, in data**
+   (`unwanted_invitations: decline | ignore`). It reads the Person's own bands and what they are doing; no term of it
+   counts invitations or names an inviter, so it is no brake on repeated asking, which may still happen.
+2. **An invitation met on the way.** A Person who walks to find company, or is in a conversation, takes an invitation up,
+   and then ends the walk. Without this they would have refused the very thing they were looking for.
+3. **`approach`** stands between `invite` and the walk out: walk up to somebody here whom only the distance keeps from
+   being invited, then choose again. Ordinary `walk-to` a person; no new act and no new disclosure.
+4. **Without a home.** No rule in `drive`. PS-1's *overcome by sleep* is the ruling's "when they cannot stay awake, where
+   they are", as a rule of the body for every Controller. Research worlds with `drive` therefore use the three-process
+   model with `overcome_from_kss_tenths: 95`. A hotel comes later.
+5. **`people: present` is removed**; it matched nothing.
+6. **Nobody disclosed asleep is invited or walked up to**, as in `motivated`.
+
+7. **Somebody sleepy at home stays there** (F-MT2-46): sleep's walk home carries `stay: true`. For most of an hour after
+   waking the three-process model still says sleepy, and at 07:00 the next morning is beyond the longest sleep, so
+   `sleep-until` is not offered. Sleep sent them home, the weaker want for company out, and so on every 40 s. To stay is
+   not to walk away: a weaker motive is still served by what can be done there, such as eating what one holds. This
+   **replaces** "no candidate ordered after the motive is tried" in the second amendment, for every `stay`, the café and
+   the park included (accepted by the coordinator, 2026-12-24; the red team checks it in the PR).
+
 **Known limit (operator informed):** a shift starting does not end the wait, nor anything else `drive` does, before MT-4's
 commitment motive (G-MT2-1).
 
@@ -852,9 +877,10 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | **F-MT2-40** | F-MT2-15, F-MT2-27: an LM seat's own triggers decide whether it calls the model at an extra step | they fire on a line that has ended, so two LM seats answer at each line's end instead of at the next 30 s step. Scripted Market Town pair, one world day, consults other than the rhythm's: fixed thank-yous 81 (RP-a: 140), farewells 65 (RP-a: 108). The unbudgeted, never-repeating loop: 454 in 0.3 world hours when the test's 600 s ran out (RP-a: 743 in 6.2), so `test_a_wording_varied_loop_…` fails | **Settled 2026-12-23 (coordinator): kept.** People answer when the other person stops talking. **Every paid run sets `consult_minutes` and a call budget.** The test's first lane has a 20-minute budget instead of none, so that it ends; its claim (the loop itself outlasts 11 minutes, and `consult_minutes = 11` bounds it) is unchanged |
 | F-MT2-41 | C7: the rhythm is off by default | `test_daily_seat.py` relied on the old default and failed on the pushed head `9e53a0c2e` too | the test asks for 60; no assertion changed. The farewell test counts a goodbye dropped from the hold (`dropped_held`) with one suppressed on arrival: a seat stepped at a line's end is holding it when the pair parts |
 | F-MT2-42 | T-3: frequency follows from `ei` alone | group-activity ends an activity after `activity_length` (3 600 s) if nobody left before. Two reserved people part by themselves after 46 min; everybody else is parted by the hour | the reference models the rule. How often people meet still follows from `ei`; how long, only for the reserved. Two rules were missing from the first reference table and were found by the run: this one, and that each stride is a perceived fact, so a walker is asked in the second they arrive |
-| **F-MT2-43** | D-MT2-8: ties are broken by a hash with no instant in it; an unanswered invitation is forgotten when it lapses | a person asks the same person again every 30 min: 59 times in three days in one run, with willing people beside them (`evidence/mt-2/town-run.md`) | open: whoever does not want company could decline, which the inviter sees and `drive` already respects |
-| **F-MT2-44** | D-MT2-8: `invite` when the other is free in the same place | an invitation reaches 3 m, and no entry walks up to somebody | open: an entry that approaches a person here, before `invite` |
-| **F-MT2-45** | D-MT2-8: sleep is `walk-to` home, then `sleep-until` | a person with no home never sleeps | open |
+| **F-MT2-43** | D-MT2-8: ties are broken by a hash with no instant in it; an unanswered invitation is forgotten when it lapses | a person asks the same person again every 30 min: 59 times in three days in one run, with willing people beside them (`evidence/mt-2/town-run.md`) | **Ruled 2026-12-23 (operator): they may decline.** Built: D-MT2-8, third amendment, 1 and 2 |
+| **F-MT2-44** | D-MT2-8: `invite` when the other is free in the same place | an invitation reaches 3 m, and no entry walks up to somebody | **Ruled 2026-12-23 (operator): walk up, then decide.** Built: `approach`, after `invite` in the list, for whoever is in reach is asked first |
+| **F-MT2-45** | D-MT2-8: sleep is `walk-to` home, then `sleep-until` | a person with no home never sleeps | **Ruled 2026-12-23 (operator): where they are, when the need is extreme.** PS-1's overcome by sleep does it; no code in `drive` |
+| **F-MT2-46** | D-MT2-8: `sleep: [sleep-until, walk-to home]` | under three-process sleep, people walked between home and the café or the park for up to an hour after waking (14 round trips in one run of the first town run, unnoticed then) | corrected: `stay: true` on that walk (third amendment, 7) |
 | D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
 | D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
 | D-3 | the run report names each sampled attribute's status | a sampled world has dozens | counts by status, and one line per unverified source; nothing for a world that samples nobody, so bundled worlds' summaries do not move |

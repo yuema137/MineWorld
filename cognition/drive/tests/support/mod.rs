@@ -52,6 +52,8 @@ pub struct Scene {
     /// Shops: place, open, stocked kinds.
     pub shops: Vec<(u64, bool, Vec<u64>)>,
     pub people: Vec<u64>,
+    /// Records about somebody else.
+    pub theirs: Vec<(u64, &'static str, u32, Value)>,
     pub offers: Vec<Offer>,
     /// Further records about me.
     pub mine: Vec<(&'static str, u32, Value)>,
@@ -68,6 +70,7 @@ impl Scene {
             tagged: "here",
             shops: Vec::new(),
             people: Vec::new(),
+            theirs: Vec::new(),
             offers: vec![("walk-to", None, None, None)],
             mine: vec![("home", 1, json!({ "place": typed(HOME, "place") }))],
         }
@@ -107,6 +110,29 @@ impl Scene {
     pub fn open_offer(mut self, act: &'static str, target: Option<u64>) -> Self {
         self.offers.push((act, target, None, None));
         self
+    }
+
+    /// Somebody here, too far off to invite.
+    pub fn across_the_room(mut self, person: u64) -> Self {
+        self.people.push(person);
+        self.offers
+            .push(("invite", Some(person), None, Some(Rejection::TooFarAway)));
+        self
+    }
+
+    /// Something disclosed about somebody else here.
+    pub fn about(mut self, person: u64, component: &'static str, payload: Value) -> Self {
+        self.theirs.push((person, component, 1, payload));
+        self
+    }
+
+    /// I walk up to `person`.
+    pub fn walking_up_to(self, person: u64) -> Self {
+        self.record(
+            "walking",
+            3,
+            json!({ "destination": { "person": typed(person, "person") }, "next": [] }),
+        )
     }
 
     pub fn refused(mut self, act: &'static str, target: Option<u64>) -> Self {
@@ -226,11 +252,18 @@ impl Scene {
                 .at(here)
                 .with_components(mine),
         ];
-        entities.extend(
-            self.people
-                .iter()
-                .map(|raw| PerceivedEntity::new(id(*raw), EntityType::Person).at(here)),
-        );
+        entities.extend(self.people.iter().map(|raw| {
+            let known = self.theirs.iter().filter(|(who, ..)| who == raw);
+            PerceivedEntity::new(id(*raw), EntityType::Person)
+                .at(here)
+                .with_components(
+                    known
+                        .map(|(who, component, schema, payload)| {
+                            record(*who, component, *schema, payload)
+                        })
+                        .collect(),
+                )
+        }));
         let affordances = self
             .offers
             .iter()
@@ -272,8 +305,9 @@ impl Scene {
         let act = request.payload().action_type().as_str().to_owned();
         let to = request.target().map(EntityId::raw).or_else(|| {
             let payload: Value = serde_json::from_slice(request.payload().payload()).ok()?;
-            let place = payload.pointer("/to/place/place/entity")?.as_str()?;
-            place.parse().ok()
+            let place = payload.pointer("/to/place/place/entity");
+            let to = place.or_else(|| payload.pointer("/to/person/entity"))?;
+            to.as_str()?.parse().ok()
         });
         Some((act, to))
     }

@@ -3,11 +3,13 @@
 //! ```text
 //! asleep                         nothing: a sleeper decides nothing; their alarm or their body wakes them
 //! motives at or past act_from,   band descending, then precedence
-//!   what I am doing serves m     stop unless this motive is `keep_margin_bands` stronger than m
+//!   what I am doing serves m     stop unless this motive is `keep_margin_bands` stronger than m; an
+//!                                invitation that serves m too is accepted first
 //!   I await an answer            stop at a motive ordered after `invite`'s; in `invite`'s, stop at `invite`
-//!   a place to `stay` in, here    stay: nothing after it in this list, and no weaker motive, is tried
+//!   a place to `stay` in, here    nothing after it in this list is tried; a weaker motive is, but not its walks
 //!   the first entry offered      do it; ties by a hash of (seed, person, option), which holds no instant
-//! nothing chosen                 stop a walk into a shop that has closed; else nothing
+//! nothing chosen                 stop a walk into a shop that has closed, or to company I have found on the
+//!                                way; else decline an invitation I hold; else nothing
 //! ```
 
 use core::cmp::Reverse;
@@ -17,7 +19,7 @@ use mineworld_decision::{Seed, mix};
 use mineworld_group_activity::ActivityKind;
 
 use crate::motive::Motive;
-use crate::parameters::Choice;
+use crate::parameters::{Choice, Unwanted};
 use crate::serves::Entry;
 use crate::view::View;
 
@@ -40,11 +42,16 @@ pub enum Act {
         /// To do what.
         kind: ActivityKind,
     },
+    /// Walk up to somebody here.
+    Approach(EntityId),
     /// Walk to a place.
     WalkTo(PlaceId),
     /// Stop walking.
     Stop,
 }
+
+/// The act that takes an invitation up.
+const ACCEPT: &str = "accept-invitation";
 
 /// This model's salt: "drive" in ASCII, so its choices are independent of every other model's draws.
 const DRIVE_SALT: u64 = 0x64_7269_7665;
@@ -57,21 +64,52 @@ pub fn choose(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<
     if view.asleep {
         return None;
     }
-    chosen(choice, seed, me, view).or_else(|| {
-        // The sign turned while I walked, and there is nothing else to do: I do not walk in.
-        let closed = view
-            .heading
-            .is_some_and(|to| view.shops.get(&to) == Some(&false));
-        closed.then_some(Act::Stop)
-    })
+    chosen(choice, seed, me, view)
+        .or_else(|| pointless_walk(choice, view).then_some(Act::Stop))
+        .or_else(|| declined(choice, seed, me, view))
+}
+
+/// Whether nothing is left to walk for: the sign turned while I walked, and I do not walk in; or I walked to
+/// find company and am in company.
+fn pointless_walk(choice: &Choice, view: &View) -> bool {
+    let closed = view
+        .heading
+        .is_some_and(|to| view.shops.get(&to) == Some(&false));
+    let found = view.taking_part
+        && walk_serves(choice, view).is_some_and(|motive| {
+            choice
+                .serves
+                .of(motive)
+                .iter()
+                .any(|entry| entry.act() == ACCEPT)
+        });
+    closed || found
+}
+
+/// An invitation I hold and have not taken: nothing in my list took it, so I do not want company now, or
+/// something more pressing has me. It says nothing about who asked, nor how often.
+fn declined(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
+    if choice.unwanted_invitations == Unwanted::Ignore {
+        return None;
+    }
+    offered("decline-invitation", seed, me, view, |_| true)
 }
 
 fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
     let engaged = engaged(choice, view);
     let awaiting = awaiting(choice, view);
+    let mut staying = false;
     for (motive, band) in candidates(choice, view) {
-        if engaged.is_some_and(|with| band < with.saturating_add(choice.keep_margin_bands)) {
-            return None;
+        if let Some((doing, with)) = engaged
+            && band < with.saturating_add(choice.keep_margin_bands)
+        {
+            let joins = with >= *choice.act_from.of(doing)
+                && choice
+                    .serves
+                    .of(doing)
+                    .iter()
+                    .any(|entry| entry.act() == ACCEPT);
+            return joins.then(|| offered(ACCEPT, seed, me, view, |_| true))?;
         }
         let asking = awaiting == Some(motive);
         if let Some(asker) = awaiting
@@ -83,8 +121,11 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
             if asking && matches!(entry, Entry::Invite(_)) {
                 return None;
             }
-            if matches!(entry, Entry::WalkTo(filters) if filters.keeps_me_here(view)) {
-                return None;
+            if let Entry::WalkTo(filters) = entry {
+                staying |= filters.keeps_me_here(view);
+                if staying {
+                    break;
+                }
             }
             if let Some(act) = option(entry, seed, me, view) {
                 return Some(act);
@@ -113,31 +154,39 @@ fn candidates(choice: &Choice, view: &View) -> Vec<(Motive, u8)> {
     found
 }
 
-/// The band of the strongest motive that something I am doing serves.
-fn engaged(choice: &Choice, view: &View) -> Option<u8> {
-    let serves = |test: &dyn Fn(&Entry) -> bool| {
-        Motive::ALL
-            .into_iter()
-            .filter(|motive| choice.serves.of(*motive).iter().any(test))
-            .filter_map(|motive| *view.bands.of(motive))
-            .max()
-    };
-    let together = |entry: &Entry| {
-        matches!(
-            entry.act(),
-            "accept-invitation" | "join-group-activity" | "invite"
-        )
-    };
-    let mut doing = Vec::new();
-    if view.taking_part || view.conversing {
-        doing.push(serves(&together));
-    }
-    if let Some(to) = view.heading {
-        doing.push(serves(
-            &|entry| matches!(entry, Entry::WalkTo(filters) if filters.matches(view, to)),
-        ));
-    }
-    doing.into_iter().flatten().max()
+/// The strongest motive that something I am doing serves, and its band.
+fn engaged(choice: &Choice, view: &View) -> Option<(Motive, u8)> {
+    let together = (view.taking_part || view.conversing)
+        .then(|| {
+            strongest(choice, view, |entry| {
+                matches!(entry.act(), ACCEPT | "join-group-activity" | "invite")
+            })
+        })
+        .flatten();
+    let doing = [together, walk_serves(choice, view)];
+    let motive = doing
+        .into_iter()
+        .flatten()
+        .min_by_key(|motive| rank(choice, view, *motive))?;
+    Some((motive, (*view.bands.of(motive))?))
+}
+
+/// The strongest motive my walk serves: the one that would choose where, or to whom, it goes.
+fn walk_serves(choice: &Choice, view: &View) -> Option<Motive> {
+    strongest(choice, view, |entry| match entry {
+        Entry::WalkTo(filters) => view.heading.is_some_and(|to| filters.matches(view, to)),
+        Entry::Approach => view.approaching.is_some(),
+        _ => false,
+    })
+}
+
+/// The strongest motive I have whose list holds an entry that passes `test`.
+fn strongest(choice: &Choice, view: &View, test: impl Fn(&Entry) -> bool) -> Option<Motive> {
+    Motive::ALL
+        .into_iter()
+        .filter(|motive| view.bands.of(*motive).is_some())
+        .filter(|motive| choice.serves.of(*motive).iter().any(&test))
+        .min_by_key(|motive| rank(choice, view, *motive))
 }
 
 /// The motive that has me waiting for an answer: the strongest whose list holds `invite`.
@@ -145,16 +194,7 @@ fn awaiting(choice: &Choice, view: &View) -> Option<Motive> {
     if !view.waiting() {
         return None;
     }
-    Motive::ALL
-        .into_iter()
-        .filter(|motive| view.bands.of(*motive).is_some())
-        .filter(|motive| {
-            let entries = choice.serves.of(*motive);
-            entries
-                .iter()
-                .any(|entry| matches!(entry, Entry::Invite(_)))
-        })
-        .min_by_key(|motive| rank(choice, view, *motive))
+    strongest(choice, view, |entry| matches!(entry, Entry::Invite(_)))
 }
 
 /// The option `entry` names that is open to me now, if any.
@@ -175,11 +215,20 @@ fn option(entry: &Entry, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
                 .iter()
                 .filter(|offer| offer.act == "invite")
                 .filter_map(|offer| offer.target)
-                .filter(|person| !view.asked.contains_key(person));
+                .filter(|person| {
+                    !view.asked.contains_key(person) && !view.sleeping.contains(person)
+                });
             first(seed, me, free, |person| person.raw()).map(|to| Act::Invite {
                 to,
                 kind: kind.clone(),
             })
+        }
+        Entry::Approach => {
+            view.offers.iter().find(|offer| offer.act == "walk-to")?;
+            let free = view.out_of_reach.iter().copied().filter(|person| {
+                !view.asked.contains_key(person) && !view.sleeping.contains(person)
+            });
+            first(seed, me, free, |person| person.raw()).map(Act::Approach)
         }
         Entry::WalkTo(filters) => {
             view.offers.iter().find(|offer| offer.act == "walk-to")?;

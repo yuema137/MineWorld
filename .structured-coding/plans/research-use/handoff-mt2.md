@@ -38,11 +38,14 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
   `7ad32fd3c` (2D panel, agent adapter, LM prompt; the 3D client shows no invitations).
 - **C6 is done** on top of `6f576bf3d`: tags on ways (F-MT2-36), `stay` (F-MT2-37), T-3, T-16, the town run
   (`evidence/mt-2/town-run.md`).
+- **The operator's rulings of 2026-12-23 are built** (design D-MT2-8, third amendment): saying no (F-MT2-43), `approach`
+  (F-MT2-44), overcome by sleep as the answer for people without a home (F-MT2-45, world data only), `people: present`
+  removed, and the morning livelock (F-MT2-46).
 
 ## Waiting on
 
 1. **RP-a #845** on main, to push: then merge `origin/main` and check that the tree difference is only MT-2's.
-2. **The coordinator on F-MT2-43, F-MT2-44, F-MT2-45**: each adds to `drive`'s frozen default list.
+2. Nothing on F-MT2-43 to F-MT2-45: ruled and built.
 3. **The red team's reading** of F-MT2-21 and of `mineworld_persistence::world_before` (F-MT2-39).
 4. Golden order: #862 and #859 (merged), #845, #861, then MT-2.
 

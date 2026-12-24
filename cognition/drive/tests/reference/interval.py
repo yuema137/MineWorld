@@ -15,7 +15,8 @@ The world is written here a second time, from the specifications, and stepped se
   occasions   (docs/decisions/ARC-398.md) a person decides one second after a fact they perceive, and at the second
               their own band turns or an invitation of theirs lapses; the second kind is put off a second when they
               have perceived a fact at that very second. Ivy is asked before Ed.
-  invitation  open for 1800 s, gone a second later
+  invitation  open for 1800 s, gone a second later. Whoever holds one, does not want company and has nothing else to
+              do declines it; it can then no longer be accepted, and the inviter asks nobody they see an entry for
   activity    (`activity_length`, group-activity's default) over 3600 s after it started, if nobody left before
   walk        (ARC-391) a stride of at most 1340 mm each second after the start, and one second for the doorway;
               each stride is a fact its walker perceives, so whoever enters the café is asked in that second
@@ -64,6 +65,7 @@ class Person:
         self.at_cafe = False
         self.arrives: int | None = None
         self.asked: int | None = None  # when I invited the other, while that stands
+        self.declined = False  # whether the other said no to it
         self.band = 0
         self.saw = BEGINS - 1  # the last second at which I perceived a fact
 
@@ -110,30 +112,31 @@ def run(case: str, ivy: str, ed: str) -> None:
             band = 1 if balance >= 300 else -1 if balance <= -300 else 0
             changed, me.band = band != me.band, band
             if me.asked is not None and now > me.asked + OPEN_FOR:
-                me.asked, changed = None, True
+                me.asked, me.declined, changed = None, False, True
             if not told and (not changed or me.saw == now):
                 continue
-            if band == 1 and not me.together and me.arrives is None:
-                if (
-                    other.asked is not None
-                    and now <= other.asked + OPEN_FOR
-                    and other.at_cafe
-                ):
-                    other.asked, over = None, now + LASTS
-                    for person in pair:
-                        person.turn(now, True)
-                    fact(now, me, "group-activity-started")
-                elif me.asked is None and me.at_cafe and other.at_cafe:
-                    me.asked = now
-                    fact(now, me, "invited")
-                elif not me.at_cafe:
-                    me.arrives = now + WALK
-                    fact(now, me, None)
+            open_still = other.asked is not None and now <= other.asked + OPEN_FOR
+            held = open_still and not other.declined and me.at_cafe and other.at_cafe
+            wants = band == 1 and not me.together
+            if wants and held:
+                other.asked, over = None, now + LASTS
+                for person in pair:
+                    person.turn(now, True)
+                fact(now, me, "group-activity-started")
+            elif wants and me.at_cafe and other.at_cafe and me.asked is None:
+                me.asked = now
+                fact(now, me, "invited")
+            elif wants and not me.at_cafe and me.arrives is None:
+                me.arrives = now + WALK
+                fact(now, me, None)
             elif band == -1 and me.together:
                 over = None
                 for person in pair:
                     person.turn(now, False)
                 fact(now, me, "group-activity-ended")
+            elif held:
+                other.declined = True
+                fact(now, me, "invitation-declined")
 
 
 print("case,at,fact,who")

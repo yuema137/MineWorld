@@ -1,10 +1,12 @@
 //! One consult: the view, the choice, the request.
 
-use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope, Observation, WorldTime};
+use mineworld_contracts::{
+    ActionRequest, EntityId, EntityType, EventEnvelope, Observation, PersonId, WorldTime,
+};
 use mineworld_decision::{Consult, DecisionModel, Lattice, Occasions, PerHour, Seed};
 use mineworld_group_activity::Invite;
-use mineworld_movement::Move;
-use mineworld_rule_controller::act::{head_for, request};
+use mineworld_movement::{Destination, Move};
+use mineworld_rule_controller::act::{head_for, request, walk_to};
 use mineworld_rule_controller::read::addresses;
 use serde_json::Value;
 
@@ -69,6 +71,10 @@ pub fn decide(
             })
         }
         Act::Invite { to, kind } => Some(request(me, &Invite::new(kind)).with_target(to)),
+        Act::Approach(person) => {
+            let person = PersonId::new(person, EntityType::Person).ok()?;
+            walk_to(observation, Destination::Person(person))?.request()
+        }
         Act::WalkTo(place) => head_for(observation, place)?.request(),
         Act::Stop => Some(request(me, &Move::new(*observation.self_location()?))),
     }

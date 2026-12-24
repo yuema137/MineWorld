@@ -7,12 +7,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mineworld_contracts::{
-    Action, Affordance, EntityId, EntityType, ItemId, Observation, PlaceId, Tag,
+    Action, Affordance, EntityId, ItemId, Observation, PerceivedEntity, PlaceId, Rejection, Tag,
 };
 use mineworld_conversation::EndConversation;
-use mineworld_group_activity::{Participation, SentInvitations};
+use mineworld_group_activity::{Invite, Participation, SentInvitations};
 use mineworld_movement::{Destination, Ways};
-use mineworld_rule_controller::needs::{i_sleep, own};
+use mineworld_rule_controller::needs::{i_sleep, own, sleeping};
 use mineworld_rule_controller::read::{destination_tags, disclosed, doorways, heading};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -53,6 +53,8 @@ pub struct View {
     pub conversing: bool,
     /// Where my walk goes, when I walk to a place.
     pub heading: Option<PlaceId>,
+    /// Whom I am walking up to.
+    pub approaching: Option<EntityId>,
     /// Whom I have invited: `true` while they have not answered, `false` when they declined.
     pub asked: BTreeMap<EntityId, bool>,
     /// What I am offered and may do now, in a fixed order.
@@ -67,8 +69,10 @@ pub struct View {
     pub tags: BTreeMap<PlaceId, BTreeSet<Tag>>,
     /// Every shop, and whether its posted hours say it is open.
     pub shops: BTreeMap<PlaceId, bool>,
-    /// The places somebody else is disclosed in.
-    pub peopled: BTreeSet<PlaceId>,
+    /// The people here who sleep.
+    pub sleeping: BTreeSet<EntityId>,
+    /// The people here whom only the distance keeps me from inviting.
+    pub out_of_reach: BTreeSet<EntityId>,
     /// The kinds that nourish me.
     pub nourishing: BTreeSet<ItemId>,
 }
@@ -131,6 +135,11 @@ impl View {
                 tags.insert(here.place(), place.tags().iter().cloned().collect());
             }
         }
+        let walk = heading(observation);
+        let here_too = |person: &EntityId| {
+            let entity = observation.entity(*person);
+            entity.is_some_and(|entity| entity.location().map(|at| at.place()) == here)
+        };
         Self {
             asleep: i_sleep(observation),
             bands: bands(observation),
@@ -139,8 +148,12 @@ impl View {
                 .affordances()
                 .iter()
                 .any(|offer| *offer.action_type() == EndConversation::ACTION_TYPE),
-            heading: match heading(observation) {
+            heading: match walk {
                 Some(Destination::Place(to)) => Some(to.place()),
+                _ => None,
+            },
+            approaching: match walk {
+                Some(Destination::Person(to)) => Some(to.entity_id()),
                 _ => None,
             },
             asked: mine
@@ -167,11 +180,27 @@ impl View {
                         .collect()
                 })
                 .unwrap_or_default(),
-            peopled: observation
+            sleeping: observation
                 .entities()
                 .iter()
-                .filter(|entity| entity.entity_type() == EntityType::Person && entity.id() != me)
-                .filter_map(|entity| entity.location().map(|at| at.place()))
+                .map(PerceivedEntity::id)
+                .filter(|person| *person != me && sleeping(observation, *person))
+                .collect(),
+            out_of_reach: observation
+                .affordances()
+                .iter()
+                .filter(|offer| {
+                    *offer.action_type() == Invite::ACTION_TYPE
+                        && offer.unavailable_reason() == Some(&Rejection::TooFarAway)
+                })
+                .filter_map(Affordance::target)
+                .filter(here_too)
+                .filter(|person| {
+                    let theirs = observation
+                        .entity(*person)
+                        .and_then(disclosed::<Participation>);
+                    theirs.is_none()
+                })
                 .collect(),
             nourishing: own(observation)
                 .map(|felt| {

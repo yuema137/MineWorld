@@ -173,6 +173,168 @@ mod waiting {
     }
 }
 
+/// The operator's ruling of 2026-12-23 (F-MT2-43): who does not want to may say no.
+mod declining {
+    use super::*;
+    use serde_json::json;
+
+    fn invited() -> Scene {
+        Scene::at(CAFE)
+            .in_a("cafe")
+            .shop(CAFE, true, &[])
+            .offer("accept-invitation", Some(BO))
+            .offer("decline-invitation", Some(BO))
+    }
+
+    #[test]
+    fn whoever_does_not_want_company_says_no_and_whoever_does_accepts() {
+        assert_eq!(
+            invited().urge("company", 0).chosen(),
+            did("decline-invitation", Some(BO))
+        );
+        assert_eq!(
+            invited().urge("company", 1).chosen(),
+            did("accept-invitation", Some(BO))
+        );
+    }
+
+    #[test]
+    fn a_more_pressing_need_comes_first_and_the_answer_when_it_is_under_way() {
+        let hungry = invited()
+            .urge("company", 1)
+            .urge("food", 2)
+            .door(STORE, &["grocery"])
+            .shop(STORE, true, &[]);
+        let on_the_way = hungry.clone().walking(STORE);
+        assert_eq!(
+            hungry.item_offer("eat", SOUP).chosen(),
+            did("eat", None),
+            "one act at a time"
+        );
+        assert_eq!(on_the_way.chosen(), did("decline-invitation", Some(BO)));
+    }
+
+    /// On the way to look for company, an invitation is what they were looking for.
+    #[test]
+    fn an_invitation_met_on_the_way_to_company_is_accepted_and_the_walk_ends() {
+        let looking = |scene: Scene| scene.urge("company", 1).door(support::PARK, &["park"]);
+        let met = looking(invited()).walking(support::PARK);
+        assert_eq!(met.chosen(), did("accept-invitation", Some(BO)));
+        let together = looking(Scene::at(CAFE))
+            .walking(support::PARK)
+            .taking_part();
+        assert_eq!(together.chosen(), did("move", None));
+        let fetching = together
+            .urge("food", 2)
+            .door(STORE, &["grocery"])
+            .shop(STORE, true, &[]);
+        let mut fetching = fetching;
+        fetching
+            .mine
+            .retain(|(component, ..)| *component != "walking");
+        assert_eq!(
+            fetching.walking(STORE).chosen(),
+            None,
+            "a walk for something else goes on"
+        );
+    }
+
+    #[test]
+    fn who_asked_and_how_often_is_nothing_to_it() {
+        let two = invited()
+            .urge("company", 0)
+            .offer("decline-invitation", Some(CY));
+        let first = two.chosen().expect("one of them is answered");
+        assert_eq!(first.0, "decline-invitation");
+    }
+
+    #[test]
+    fn a_list_may_leave_them_unanswered() {
+        let silent =
+            parameters(r#"{"choice": {"unwanted_invitations": "ignore"}}"#).expect("accepted");
+        let scene = invited().urge("company", 0);
+        assert_eq!(scene.chosen_with(&silent, support::SEED), None);
+        assert!(parameters(r#"{"choice": {"unwanted_invitations": "scold"}}"#).is_err());
+    }
+
+    #[test]
+    fn somebody_asleep_is_not_asked() {
+        let mut night = Scene::at(HOME)
+            .urge("company", 1)
+            .open_offer("invite", Some(BO));
+        night.people.push(BO);
+        assert_eq!(night.chosen(), did("invite", Some(BO)));
+        let asleep = night.about(BO, "asleep", json!({ "asleep": true, "since": 80_000 }));
+        assert_eq!(asleep.chosen(), None);
+    }
+}
+
+/// The operator's ruling of 2026-12-23 (F-MT2-44): somebody lonely may walk up to somebody here.
+mod approaching {
+    use super::*;
+    use serde_json::json;
+
+    fn room() -> Scene {
+        Scene::at(CAFE)
+            .in_a("cafe")
+            .urge("company", 1)
+            .door(support::PARK, &["park"])
+            .shop(CAFE, true, &[])
+            .across_the_room(BO)
+    }
+
+    #[test]
+    fn somebody_too_far_off_to_invite_is_walked_up_to_and_then_it_is_decided() {
+        assert_eq!(room().chosen(), did("walk-to", Some(BO)));
+        assert_eq!(
+            room().walking_up_to(BO).chosen(),
+            None,
+            "one walk is enough"
+        );
+        let near = Scene::at(CAFE)
+            .in_a("cafe")
+            .urge("company", 1)
+            .open_offer("invite", Some(BO));
+        assert_eq!(near.chosen(), did("invite", Some(BO)));
+        let mut content = near;
+        content.urges[0].1 = 0;
+        assert_eq!(content.chosen(), None, "nothing obliges them to ask");
+    }
+
+    #[test]
+    fn somebody_within_reach_is_invited_first() {
+        let both = room().open_offer("invite", Some(CY));
+        assert_eq!(both.chosen(), did("invite", Some(CY)));
+    }
+
+    #[test]
+    fn nobody_is_walked_up_to_who_declined_sleeps_or_is_with_others() {
+        assert_eq!(room().asked(BO, true).chosen(), None);
+        let asleep = json!({ "asleep": true, "since": 80_000 });
+        assert_eq!(room().about(BO, "asleep", asleep).chosen(), None);
+        let busy = json!({ "activity": "77", "kind": "coffee", "since": 86_000 });
+        let with_others = room().about(BO, "participation", busy);
+        assert_eq!(with_others.clone().chosen(), None);
+        assert_eq!(
+            with_others.offer("join-group-activity", Some(BO)).chosen(),
+            did("join-group-activity", Some(BO)),
+            "they are joined instead, from where one stands"
+        );
+    }
+
+    #[test]
+    fn whoever_wants_no_company_or_has_a_stronger_need_does_not_go() {
+        let mut content = room();
+        content.urges[0].1 = 0;
+        assert_eq!(content.chosen(), None);
+        let hungry = room()
+            .walking_up_to(BO)
+            .urge("food", 2)
+            .item_offer("eat", SOUP);
+        assert_eq!(hungry.chosen(), did("eat", None));
+    }
+}
+
 /// T-5.
 #[test]
 fn ties_are_broken_by_person_and_seed_and_never_by_the_instant() {
@@ -219,6 +381,11 @@ fn the_block_is_refused_by_name_where_it_is_wrong() {
         ),
         (serves("{ \"walk-to\": {} }"), "FilterMissing", 5),
         (serves("\"walk-to\""), "FilterMissing", 5),
+        (
+            serves("{ \"walk-to\": { \"people\": \"present\" } }"),
+            "people",
+            5,
+        ),
         (
             serves("{ \"walk-to\": { \"stay\": true } }"),
             "FilterMissing",

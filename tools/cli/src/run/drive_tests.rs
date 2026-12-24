@@ -368,7 +368,7 @@ fn copy(from: &Path, to: &Path) {
 }
 
 /// T-3, AC-MT2-3: no parameter of `drive` says how often people meet. It follows from how fast being alone and being
-/// together change them, and that from `traits-mbti.ei`: every invitation, gathering and parting of four days is at
+/// together change them, and that from `traits-mbti.ei`: every invitation, refusal, gathering and parting of four days is at
 /// the second the reference table says, for two reserved people, two outgoing ones, two in between, and one of each.
 /// **How long** they stay is theirs only while it is under group-activity's `activity_length` (an hour): the reserved
 /// leave before it, and the others are parted by it.
@@ -398,7 +398,10 @@ fn how_often_two_people_meet_follows_from_how_they_are() {
                 let kind = fact.event_type().as_str();
                 matches!(
                     kind,
-                    "invited" | "group-activity-started" | "group-activity-ended"
+                    "invited"
+                        | "invitation-declined"
+                        | "group-activity-started"
+                        | "group-activity-ended"
                 )
             })
             .map(|fact| format!("{case},{},{}", fact.at().seconds(), fact.event_type()))

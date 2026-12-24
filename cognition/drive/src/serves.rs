@@ -4,6 +4,7 @@
 //! - eat                                    # an act the world offers complete
 //! - { buy: { nourishes: true } }
 //! - { invite: { kind: coffee } }
+//! - approach                               # walk up to somebody here I would have to come nearer to invite
 //! - { walk-to: { home: own } }
 //! - { walk-to: { tags: [cafe, park], shop: open, stay: true } }
 //! ```
@@ -20,8 +21,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// The act audit (`docs/decisions/ARC-398.md`): every act `drive` may submit, and what an accepted one
 /// changes in the actor's own Observation. An act that changed nothing there would be chosen again at the
 /// next consult, for ever.
-pub const EFFECTS: [(&str, &str); 10] = [
+pub const EFFECTS: [(&str, &str); 11] = [
     ("accept-invitation", "participation"),
+    ("decline-invitation", "invitations"),
     ("join-group-activity", "participation"),
     ("leave-group-activity", "participation"),
     ("invite", "sent-invitations"),
@@ -34,10 +36,13 @@ pub const EFFECTS: [(&str, &str); 10] = [
 ];
 
 /// Acts this build has that the audit names no effect for, or that nothing here could complete.
-const UNAUDITED: [&str; 5] = ["decline-invitation", "move", "sleep", "talk", "wake"];
+const UNAUDITED: [&str; 4] = ["move", "sleep", "talk", "wake"];
 
 /// The most tags one `walk-to` may list.
 const TAGS_AT_MOST: usize = 8;
+
+/// How a list writes [`Entry::Approach`]. Not an act of its own: it is submitted as `walk-to` a person.
+const APPROACH: &str = "approach";
 
 /// One entry of a motive's list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +53,9 @@ pub enum Entry {
     Buy,
     /// Ask somebody here to do this with me.
     Invite(ActivityKind),
+    /// Walk up to somebody here whom I could invite if I stood nearer. Nothing is decided about them by it:
+    /// once there I choose again.
+    Approach,
     /// Walk to a place the filters match.
     WalkTo(WalkTo),
 }
@@ -59,7 +67,7 @@ impl Entry {
             Self::Offered(act) => act,
             Self::Buy => "buy",
             Self::Invite(_) => "invite",
-            Self::WalkTo(_) => "walk-to",
+            Self::Approach | Self::WalkTo(_) => "walk-to",
         }
     }
 }
@@ -75,10 +83,6 @@ pub struct WalkTo {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(with = "Vec<String>")]
     pub tags: Vec<Tag>,
-    /// `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one
-    /// could walk to matches.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub people: Option<Present>,
     /// `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must
     /// be a shop.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -95,14 +99,6 @@ pub struct WalkTo {
 pub enum Own {
     /// My own home.
     Own,
-}
-
-/// `people`'s one value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum Present {
-    /// Somebody is there.
-    Present,
 }
 
 /// `shop`'s one value.
@@ -149,7 +145,7 @@ fn audited<E: DeError>(act: &str) -> Result<(), E> {
 }
 
 fn names() -> String {
-    EFFECTS.map(|(act, _)| act).join(", ")
+    format!("{}, {APPROACH}", EFFECTS.map(|(act, _)| act).join(", "))
 }
 
 impl<'de> Deserialize<'de> for Entry {
@@ -168,6 +164,9 @@ impl<'de> Visitor<'de> for EntryVisitor {
     }
 
     fn visit_str<E: DeError>(self, act: &str) -> Result<Entry, E> {
+        if act == APPROACH {
+            return Ok(Entry::Approach);
+        }
         audited::<E>(act)?;
         match act {
             "invite" => Err(refused(
@@ -180,7 +179,7 @@ impl<'de> Visitor<'de> for EntryVisitor {
             )),
             "walk-to" => Err(refused(
                 "FilterMissing: 'walk-to' does not say where",
-                "{ walk-to: { … } } with home, tags, people or shop",
+                "{ walk-to: { … } } with home, tags or shop",
             )),
             _ => Ok(Entry::Offered(act.to_owned())),
         }
@@ -208,7 +207,7 @@ impl<'de> Visitor<'de> for EntryVisitor {
                 if filters == nowhere {
                     return Err(refused(
                         "FilterMissing: 'walk-to' does not say where",
-                        "home, tags, people or shop",
+                        "home, tags or shop",
                     ));
                 }
                 if filters.tags.len() > TAGS_AT_MOST {
@@ -235,12 +234,14 @@ impl<'de> Visitor<'de> for EntryVisitor {
 
 impl Serialize for Entry {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        if let Self::Offered(act) = self {
-            return serializer.serialize_str(act);
+        match self {
+            Self::Offered(act) => return serializer.serialize_str(act),
+            Self::Approach => return serializer.serialize_str(APPROACH),
+            _ => {}
         }
         let mut map = serializer.serialize_map(Some(1))?;
         match self {
-            Self::Offered(_) => {}
+            Self::Offered(_) | Self::Approach => {}
             Self::Buy => map.serialize_entry("buy", &BuyFilter { nourishes: true })?,
             Self::Invite(kind) => {
                 map.serialize_entry("invite", &InviteFilter { kind: kind.clone() })?;
@@ -265,10 +266,11 @@ impl JsonSchema for Entry {
             .iter()
             .map(|(act, _)| *act)
             .filter(|act| !matches!(*act, "invite" | "buy" | "walk-to"))
+            .chain([APPROACH])
             .collect();
         let walk = <WalkTo as JsonSchema>::json_schema(generator);
         schemars::json_schema!({
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`.",
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`.",
             "anyOf": [
                 { "type": "string", "enum": complete },
                 { "type": "object", "properties": {
