@@ -553,6 +553,19 @@
           "description": "Overrides `[controller]` name_check for this seat.",
           "title": "Name Check"
         },
+        "notice_received": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` notice_received for this seat.",
+          "title": "Notice Received"
+        },
         "reask_minutes": {
           "anyOf": [
             {

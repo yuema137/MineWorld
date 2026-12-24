@@ -368,6 +368,35 @@ def test_lockstep_killed_while_the_refused_act_is_asked_again_it_resumes(tmp_pat
     assert len(again.requests) == 1, "the instant of the kill is not decided again"
 
 
+@pytest.mark.usefixtures("shop")
+def test_a_gain_told_before_a_kill_inside_the_decision_is_saved_as_told(tmp_path: Path) -> None:
+    """The model has read of the gain and answered; the save made between its two requests says so (`received`)."""
+
+    def holding(frame: dict[str, Any], count: int) -> dict[str, Any]:
+        entry = {"item": {"entity": "19", "entity_type": "item"}, "count": count}
+        held = {"held": [entry] if count else []}
+        record = {"entity": OBSERVER, "component_type": "holdings", "schema_version": 1}
+        bob = frame["observation"]["entities"][0]
+        me = bob | {"id": OBSERVER, "components": [record | {"payload": held}]}
+        frame["observation"]["entities"].append(me)
+        return frame
+
+    saved: list[dict[str, Any]] = []
+
+    class _Looks(_Answers):
+        async def complete(self, request: CompletionRequest) -> Completion:
+            if len(self.requests) == 1:
+                path = tmp_path / "store" / "alice.lockstep.json"
+                saved.append(json.loads(path.read_text(encoding="utf-8"))["received"])
+            return await super().complete(request)
+
+    frames = [hello(), holding(_step(30), 0), holding(_step(60), 1), {"t": "bye"}]
+    model = _Looks(_both(BUY))
+    serve(tmp_path, frames, model, controller=ON | {"notice_received": True})
+    assert "I now have: an item." in model.requests[0].messages[1].text
+    assert [(each["gained"], each["telling"]) for each in saved] == [({}, None)]
+
+
 def test_only_the_words_facts_rest_on_what_they_cite(tmp_path: Path) -> None:
     frames = [hello(), _step(30, _line("2", at=30, ends=None)), {"t": "bye"}]
     serve(tmp_path, frames, _Answers(_both(BUY)), accept=True, controller=ON)

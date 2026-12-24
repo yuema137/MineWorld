@@ -303,20 +303,29 @@ class Pending:
                 return
         self._set([Waiting(trigger, heard_at, received_at)])
 
-    def add(self, trigger: Trigger, heard_at: int, received_at: float, instead_of: str) -> None:
-        """What I notice beside anything else (`received`): it displaces nothing. When nothing waits it waits; when a
+    def add(
+        self,
+        trigger: Trigger,
+        heard_at: int,
+        received_at: float,
+        instead_of: str,
+        *,
+        joins: bool = False,
+    ) -> None:
+        """What I notice beside anything else (`received`): it displaces nothing. When nothing waits it waits, unless it
+        only `joins`; when a
         trigger that is told in words waits, its line joins that one, in place of `instead_of`, the line it said before.
         Behind a person's words, or a kind that has no line of its own, it is not taken: the caller offers it again.
         Without words it only takes back `instead_of`."""
         if not self._waiting:
-            if trigger.words:
+            if trigger.words and not joins:
                 self._set([Waiting(trigger, heard_at, received_at)])
             return
         first = self._waiting[0]
         if first.trigger.kind not in WORDED_KINDS:
             return
         lines = [line for line in first.trigger.words.split("\n") if line != instead_of]
-        if trigger.words and trigger.words not in lines:
+        if trigger.words:
             lines.append(trigger.words)
         if not lines:
             self.take_waiting()

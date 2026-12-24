@@ -8,6 +8,8 @@ none      eating, unchanged holdings, the first observation, and the switch off
 asleep    what came in the night is told once, on waking, in the one thought that waking prompts
 waits     a person's line goes first; the gain is told after it, and not when it is gone by then
 kept      a run or a hosted seat that starts again compares with what it last saw
+giver     named only for all of the gain, and never from a history that is sent again
+untold    a consult that is abandoned, killed or not answered has told nothing
 ```
 """
 
@@ -19,19 +21,30 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mineworld_sdk.wire.contract import Observation
-from mineworld_sdk.wire.ids import EventId
-from scripted_seat import OBSERVER, PLACE, FakeClock, Link, ScriptedServer, spoke, until
+from mineworld_sdk.wire.contract import Observation, PerceivedEvent
+from mineworld_sdk.wire.ids import EntityId, EventId
+from scripted_seat import (
+    OBSERVER,
+    PLACE,
+    FakeClock,
+    Link,
+    ScriptedServer,
+    perceived,
+    spoke,
+    until,
+)
 from support import completion, run
 from test_lockstep_seat import NOTHING, hello, serve, step
 from test_speaking_hold import (
+    _counters,  # pyright: ignore[reportPrivateUsage]
     _runner,  # pyright: ignore[reportPrivateUsage]
     _settle,  # pyright: ignore[reportPrivateUsage]
     _stop,  # pyright: ignore[reportPrivateUsage]
+    _talk_to_bob,  # pyright: ignore[reportPrivateUsage]
     _welcome_at_scale,  # pyright: ignore[reportPrivateUsage]
 )
 
-from mineworld_cognition.backend.model import Completion, CompletionRequest
+from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
 from mineworld_cognition.controller.log import read_decisions
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.received import Received
@@ -49,7 +62,7 @@ class _Model:
         self.told: list[str] = []
         """What each consult said had just happened."""
 
-    async def complete(self, request: CompletionRequest) -> Completion:
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
         self.told.append(request.messages[1].text.rsplit("WHAT JUST HAPPENED\n", 1)[1])
         return completion(NOTHING)
 
@@ -102,17 +115,31 @@ def _seen(
     return frame
 
 
-def _handed(event: str, item: str, giver: str, at: int) -> dict[str, Any]:
-    """`items-transferred`: `giver` handed me one `item`."""
+def _handed(
+    event: str, item: str, giver: str, at: int, *, count: int = 1, to: str = OBSERVER
+) -> dict[str, Any]:
+    """`items-transferred`: `giver` handed me, or `to`, so many of `item`."""
     payload = {
         "from": {"entity": giver, "entity_type": "person"},
-        "to": {"entity": OBSERVER, "entity_type": "person"},
+        "to": {"entity": to, "entity_type": "person"},
         "item": _item(item),
-        "count": 1,
+        "count": count,
     }
     body = {"event_type": "items-transferred", "schema_version": 1, "payload": payload}
     fact = spoke(event, speaker=giver, at=at)
     return fact | {"event_type": "items-transferred", "payload": body}
+
+
+def _observed(at: int, held: dict[str, int]) -> Observation:
+    return Observation.model_validate(_seen(step(at), held)["observation"])
+
+
+def _facts(*facts: dict[str, Any]) -> list[PerceivedEvent]:
+    return [PerceivedEvent.model_validate(fact) for fact in facts]
+
+
+def _got(words: str) -> Trigger:
+    return Trigger(event=EventId("2"), kind="received", speaker=None, words=words)
 
 
 def _lockstep(
@@ -138,8 +165,34 @@ def _lockstep(
         ([], {SOUP: 1, BREAD: 2}, "I now have: Bread (2)."),
         # One eaten and another kind got in the same half minute: as many things as before, not the same ones.
         ([], {BREAD: 1}, "I now have: Bread."),
+        ([_handed("2", BREAD, SHOP, 60, count=2)], {BREAD: 2}, "I now have: Bread (2) from Mart."),
+        ([_handed("2", BREAD, SHOP, 60)], {BREAD: 2}, "I now have: Bread (2)."),
+        (
+            [_handed("2", BREAD, SHOP, 60), _handed("4", BREAD, BOB, 60)],
+            {BREAD: 2},
+            "I now have: Bread (2) from Mart and Bob.",
+        ),
+        ([_handed("2", BREAD, BOB, 60, to="77")], {BREAD: 1}, "I now have: Bread."),
+        (
+            [_handed("2", BREAD, BOB, 60)],
+            {BREAD: 1, SOUP: 2},
+            "I now have: Bread from Bob; Soup (1 more, 2 in all).",
+        ),
     ],
-    ids=["a purchase", "a gift", "a pick-up", "a stranger", "two kinds", "two of one", "swapped"],
+    ids=[
+        "a purchase",
+        "a gift",
+        "a pick-up",
+        "a stranger",
+        "two kinds",
+        "two of one",
+        "swapped",
+        "two bought",
+        "one bought and one picked up",
+        "one from each",
+        "handed to somebody else",
+        "one handed over beside one picked up",
+    ],
 )
 def test_getting_an_item_is_told_once(
     tmp_path: Path, facts: list[dict[str, Any]], gained: dict[str, int], line: str
@@ -196,6 +249,123 @@ def test_a_line_said_to_me_goes_first_and_what_is_gone_by_then_is_not_told(
     assert told[1:] == lines
 
 
+@pytest.mark.parametrize(
+    ("facts", "then", "line"),
+    [
+        # Given and gone again within one step: Bob is not the giver of what I pick up later.
+        ([_handed("2", BREAD, BOB, 60)], 0, "I now have: Bread."),
+        # Two bought, one eaten, one picked up: what I have is not all from the shop.
+        ([_handed("2", BREAD, SHOP, 60, count=2)], 2, "I now have: Bread (2)."),
+        # One from each, one eaten: nobody can tell whose is left.
+        ([_handed("2", BREAD, SHOP, 60), _handed("4", BREAD, BOB, 60)], 2, "I now have: Bread."),
+    ],
+    ids=["never seen", "one eaten, one picked up", "one of two eaten"],
+)
+def test_a_giver_is_not_named_for_what_i_got_another_way(
+    facts: list[dict[str, Any]], then: int, line: str
+) -> None:
+    received = Received()
+    people = {EntityId(SHOP): "Mart", EntityId(BOB): "Bob"}
+    names = NameBook(cast(Any, None), dict[Any, Any](people))
+    grows = 2 if line.startswith("I now have: Bread (2)") else 1
+    told = ""
+    for at, held in ((30, 0), (60, then), (90, min(then, 1)), (120, grows)):
+        if at == 60:
+            received.heard(_facts(*facts), EntityId(OBSERVER))
+        notice = received.observed(_observed(at, {BREAD: held} if held else {}), names)
+        told = "" if notice is None else notice.words
+    assert told == line
+
+
+def test_a_fact_that_runs_ahead_of_its_item_names_nobody_until_the_item_is_there() -> None:
+    received, names = Received(), NameBook(cast(Any, None), dict[Any, Any]({EntityId(BOB): "Bob"}))
+    received.observed(_observed(30, {}), names)
+    received.heard(_facts(_handed("2", BREAD, BOB, 61)), EntityId(OBSERVER))
+    # One I picked up myself is there first.
+    picked = received.observed(_observed(60, {BREAD: 1}), names)
+    assert picked is not None
+    assert picked.words == "I now have: Bread."
+    both = received.observed(_observed(62, {BREAD: 2}), names)
+    assert both is not None
+    assert both.words == "I now have: Bread (2)."
+
+
+def test_a_greeting_goes_before_what_i_got_and_displaces_nothing(tmp_path: Path) -> None:
+    comes = spoke("4", speaker=BOB, at=90)
+    comes |= {"event_type": "person-entered-place"}
+    payload = {"person": {"entity": BOB, "entity_type": "person"}}
+    comes["payload"] = {
+        "event_type": "person-entered-place",
+        "schema_version": 1,
+        "payload": payload,
+    }
+    arrives = _seen(step(90, comes), {BREAD: 1})
+    arrives["observation"]["affordances"] = [_talk_to_bob(True)]
+    told = _lockstep(
+        tmp_path,
+        _seen(step(30, spoke("2", speaker=BOB, at=30)), {}),
+        _seen(step(60), {}),
+        arrives,
+        _seen(step(120), {BREAD: 1}),
+    )
+    assert [line.splitlines()[0] for line in told[1:]] == [
+        "Someone I know came into this place.",
+        "I now have: Bread.",
+    ]
+    assert _counters(tmp_path)["superseded_triggers"] == 0
+
+
+def test_without_an_answer_the_gain_waits_for_my_next_thought(tmp_path: Path) -> None:
+    """The model's calls for the day are used up: what I got is not told, and it does not ask again at every step."""
+    model, on = _Model(), ON | {"think_every_minutes": 0}
+    held = {BREAD: 1}
+    steps = [
+        _seen(step(30, spoke("2", speaker=BOB, at=30)), {}),
+        *(_seen(step(60 + 30 * n), held) for n in range(4)),
+    ]
+    frames = [hello(), *steps, {"t": "bye"}]
+    status, _ = serve(tmp_path, frames, model, controller=on, budgets={"calls_per_world_day": 1})
+    assert (status, len(model.told)) == (0, 1)
+    outcomes = [
+        record.record.outcome
+        for record in read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
+    ]
+    assert outcomes == ["chose", "budget"], "asked once, not at each step"
+
+    # The next day I wake, and there is one thought.
+    again = [
+        hello() | {"since": {"alice": "2"}},
+        _seen(step(86_430), held, asleep=True),
+        _seen(step(86_460), held),
+        _seen(step(86_490), held),
+        {"t": "bye"},
+    ]
+    serve(tmp_path, again, model, controller=on, budgets={"calls_per_world_day": 1})
+    assert model.told[1:] == ["I notice that I am awake again.\nI now have: Bread."]
+
+
+def test_what_an_unanswered_consult_held_joins_a_thought_and_a_new_gain_raises_one() -> None:
+    received, names = Received(), NameBook(cast(Any, None), {})
+    received.observed(_observed(30, {}), names)
+    first = received.observed(_observed(60, {BREAD: 1}), names)
+    assert first is not None
+    assert not first.joins
+    received.consulted(_got(first.words))
+    assert received.observed(_observed(61, {BREAD: 1}), names) is None, "it is being told"
+    received.ended(answered=False)
+    again = received.observed(_observed(90, {BREAD: 1}), names)
+    assert again is not None
+    assert again == ("I now have: Bread.", "", True)
+    pending = Pending()
+    pending.add(_got(again.words), 90, 0.0, instead_of="", joins=True)
+    assert pending.held() == ()
+    pending.offer(_got("").model_copy(update={"kind": "feeling", "words": "Hungry."}), 90, 0.0)
+    pending.add(_got(again.words), 90, 0.0, instead_of="", joins=True)
+    assert [waiting.trigger.words for waiting in pending.held()] == ["Hungry.\nI now have: Bread."]
+    more = received.observed(_observed(120, {BREAD: 1, SOUP: 1}), names)
+    assert more == ("I now have: Bread; Soup.", "I now have: Bread.", False)
+
+
 @pytest.mark.parametrize("while_away", [False, True])
 def test_a_run_that_starts_again_compares_with_what_it_last_saw(
     tmp_path: Path, while_away: bool
@@ -210,33 +380,27 @@ def test_a_run_that_starts_again_compares_with_what_it_last_saw(
 def test_a_gain_that_grows_or_goes_while_it_waits_is_told_as_it_is_then() -> None:
     """A consult is running, so what I got waits; what else I notice keeps its place in the same thought."""
 
-    def got(words: str) -> Trigger:
-        return Trigger(event=EventId("2"), kind="received", speaker=None, words=words)
-
     pending = Pending()
-    pending.offer(got("").model_copy(update={"kind": "feeling", "words": "Hungry."}), 0, 0.0)
-    pending.add(got("One."), 0, 0.0, instead_of="")
-    pending.add(got("Two."), 30, 0.0, instead_of="One.")
+    pending.offer(_got("").model_copy(update={"kind": "feeling", "words": "Hungry."}), 0, 0.0)
+    pending.add(_got("One."), 0, 0.0, instead_of="")
+    pending.add(_got("Two."), 30, 0.0, instead_of="One.")
     assert [waiting.trigger.words for waiting in pending.held()] == ["Hungry.\nTwo."]
-    pending.add(got(""), 60, 0.0, instead_of="Two.")
+    pending.add(_got(""), 60, 0.0, instead_of="Two.")
     assert [waiting.trigger.words for waiting in pending.held()] == ["Hungry."]
     assert pending.superseded == 0
 
     received, names = Received(), NameBook(cast(Any, None), {})
-    seen = [
-        Observation.model_validate(_seen(step(30 * n), held)["observation"])
-        for n, held in enumerate(({}, {BREAD: 1}, {}, {}))
-    ]
+    seen = [_observed(30 * n, held) for n, held in enumerate(({}, {BREAD: 1}, {}, {}))]
     assert [received.observed(each, names) for each in seen] == [
         None,
-        ("I now have: Bread.", ""),
-        ("", "I now have: Bread."),
+        ("I now have: Bread.", "", False),
+        ("", "I now have: Bread.", False),
         None,
     ]
 
     alone = Pending()
     for words, earlier in (("One.", ""), ("", "One."), ("", "")):
-        alone.add(got(words), 0, 0.0, instead_of=earlier)
+        alone.add(_got(words), 0, 0.0, instead_of=earlier)
     assert alone.held() == ()
 
 
@@ -248,21 +412,141 @@ def _frame(seq: int, at: int, held: dict[str, int]) -> str:
     return json.dumps(head | {"observation": _seen(step(at), held)["observation"]})
 
 
-def test_a_hosted_seat_tells_a_gain_once_and_remembers_what_it_saw(tmp_path: Path) -> None:
-    async def life(*frames: str) -> list[str]:
-        model = _Model()
-        link = Link(_welcome_at_scale(12), frames[0])
-        runner = _runner(tmp_path, ScriptedServer(link), model, FakeClock(), notice_received=True)
-        task = asyncio.create_task(runner.run())
-        await until(lambda: "join" in link.kinds(), "the join")
-        await _settle()
-        for frame in frames[1:]:
+async def _hosted(tmp_path: Path, model: _Model, *frames: str) -> list[str]:
+    """One life of a hosted seat, which ends with the last frame; `_Stuck` lets go of its first call then."""
+    link = Link(_welcome_at_scale(12), frames[0])
+    runner = _runner(tmp_path, ScriptedServer(link), model, FakeClock(), notice_received=True)
+    task = asyncio.create_task(runner.run())
+    await until(lambda: "join" in link.kinds(), "the join")
+    await _settle()
+    for frame in frames[1:]:
+        if frame == ANSWER:
+            assert isinstance(model, _Stuck)
+            model.answer.set()
+        else:
             link.say(frame)
-            await _settle()
-        await _stop(task)
-        return model.told
+        await _settle()
+    await _stop(task)
+    return model.told
 
-    bread, both = {BREAD: 1}, {BREAD: 1, SOUP: 1}
-    first = life(_frame(1, 30, {}), _frame(2, 60, bread), _frame(3, 90, bread))
-    assert run(first) == ["I now have: Bread."]
-    assert run(life(_frame(1, 120, both), _frame(2, 150, both))) == ["I now have: Soup."]
+
+ANSWER = "the model answers"
+
+
+class _Stuck(_Model):
+    """Its first call waits until `answer` is set; the others answer at once."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.answer = asyncio.Event()
+
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        done = await super().complete(request)
+        if len(self.told) == 1:
+            await self.answer.wait()
+        return done
+
+
+ONE, TWO, BOTH = {BREAD: 1}, {BREAD: 2}, {BREAD: 1, SOUP: 1}
+GOT_BREAD = "I now have: Bread."
+
+
+def test_a_hosted_seat_tells_a_gain_once_and_remembers_what_it_saw(tmp_path: Path) -> None:
+    # The first life ends right after the answer: that it was told is kept then, not at some later observation.
+    first = _hosted(tmp_path, _Model(), _frame(1, 30, {}), _frame(2, 60, ONE))
+    assert run(first) == [GOT_BREAD]
+    second = _hosted(tmp_path, _Model(), _frame(1, 120, BOTH), _frame(2, 150, BOTH))
+    assert run(second) == ["I now have: Soup."]
+
+
+def test_a_hosted_seat_keeps_what_it_saw_though_it_told_nothing(tmp_path: Path) -> None:
+    assert run(_hosted(tmp_path, _Model(), _frame(1, 30, ONE))) == []
+    assert run(_hosted(tmp_path, _Model(), _frame(1, 60, BOTH))) == ["I now have: Soup."]
+
+
+def test_a_hosted_gift_names_its_giver_also_when_the_history_is_sent_again(tmp_path: Path) -> None:
+    bought, given = _handed("2", BREAD, SHOP, 50), _handed("4", BREAD, BOB, 125)
+    first = _hosted(
+        tmp_path,
+        _Model(),
+        _frame(1, 30, {}),
+        perceived("2", bought),
+        _frame(2, 45, {}),  # the fact runs ahead of the observation that shows the bread
+        _frame(3, 60, ONE),
+    )
+    assert run(first) == ["I now have: Bread from Mart."]
+    second = _hosted(
+        tmp_path,
+        _Model(),
+        _frame(1, 120, ONE),
+        perceived("4", bought, given),
+        _frame(2, 130, TWO),
+    )
+    assert run(second) == ["I now have: Bread (1 more, 2 in all) from Bob."]
+
+
+def test_a_giver_heard_of_just_before_the_process_ended_is_still_known(tmp_path: Path) -> None:
+    given = perceived("2", _handed("2", BREAD, BOB, 50))
+    assert run(_hosted(tmp_path, _Model(), _frame(1, 30, {}), given)) == []
+    assert run(_hosted(tmp_path, _Model(), _frame(1, 60, ONE))) == ["I now have: Bread from Bob."]
+
+
+def test_a_history_from_before_i_looked_names_nobody(tmp_path: Path) -> None:
+    long_ago = perceived("2", _handed("2", BREAD, SHOP, 10))
+    told = _hosted(tmp_path, _Model(), _frame(1, 30, {}), long_ago, _frame(2, 60, ONE))
+    assert run(told) == [GOT_BREAD]
+
+
+class _Down(_Model):
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        await super().complete(request)
+        return BackendFailure(reason="unauthorized")
+
+
+def test_a_hosted_model_that_does_not_answer_is_asked_once_and_the_gain_is_kept(
+    tmp_path: Path,
+) -> None:
+    frames = [_frame(1, 30, {}), *(_frame(2 + n, 60 + n, ONE) for n in range(5))]
+    assert run(_hosted(tmp_path, _Down(), *frames)) == [GOT_BREAD]
+    # Another gain is news again, and what was not told is told with it.
+    told = _hosted(tmp_path, _Model(), _frame(1, 90, ONE), _frame(2, 120, BOTH))
+    assert run(told) == ["I now have: Bread; Soup."]
+
+
+def test_what_an_interrupted_thought_held_is_told_after_the_words_that_interrupted_it(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> list[str]:
+        return await _hosted(
+            tmp_path,
+            _Stuck(),
+            _frame(1, 30, {}),
+            _frame(2, 60, ONE),
+            _frame(3, 61, ONE),
+            perceived("2", spoke("2", speaker=BOB, at=62)),
+            _frame(4, 63, ONE),
+            _frame(5, 64, ONE),
+        )
+
+    told = run(scenario())
+    assert "Bob said to me" in told[1]
+    assert [told[0], *told[2:]] == [GOT_BREAD, GOT_BREAD]
+
+
+def test_what_is_being_told_is_not_queued_again(tmp_path: Path) -> None:
+    async def scenario() -> list[str]:
+        gain, meanwhile = _frame(2, 60, ONE), _frame(3, 61, ONE)
+        after = _frame(4, 62, ONE)
+        return await _hosted(tmp_path, _Stuck(), _frame(1, 30, {}), gain, meanwhile, ANSWER, after)
+
+    assert run(scenario()) == [GOT_BREAD]
+
+
+def test_a_process_that_dies_while_it_tells_has_not_told(tmp_path: Path) -> None:
+    async def dies() -> list[str]:
+        frames = _frame(1, 30, {}), _frame(2, 60, ONE), _frame(3, 61, BOTH)
+        return await _hosted(tmp_path, _Stuck(), *frames)
+
+    assert run(dies()) == [GOT_BREAD]
+    after = _hosted(tmp_path, _Model(), _frame(1, 90, BOTH), _frame(2, 120, BOTH))
+    assert run(after) == ["I now have: Bread; Soup."]

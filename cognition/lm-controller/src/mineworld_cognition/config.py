@@ -598,6 +598,9 @@ class ControllerOverrides(ConfigModel):
     answer_tokens: Annotated[int, Field(ge=128, le=2048)] | None = Field(
         default=None, description="Overrides `[controller]` answer_tokens for this seat."
     )
+    notice_received: bool | None = Field(
+        default=None, description="Overrides `[controller]` notice_received for this seat."
+    )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."
     )

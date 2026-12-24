@@ -76,7 +76,7 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
-from mineworld_cognition.controller.parts import decide, unmet_after
+from mineworld_cognition.controller.parts import decide, unmet_after, was_answered
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.reach import Reach
@@ -508,8 +508,10 @@ class LockstepSeat:
         told = self._received.observed(observation, NameBook.load(store))
         if told is not None:
             event = store.cursor() or EventId("0")
-            trigger = Trigger(event=event, kind="received", speaker=None, words=told[0])
-            self._pending.add(trigger, observation.at, 0.0, instead_of=told[1])
+            trigger = Trigger(event=event, kind="received", speaker=None, words=told.words)
+            self._pending.add(
+                trigger, observation.at, 0.0, instead_of=told.instead_of, joins=told.joins
+            )
 
     # ── One consult ───────────────────────────────────────────────────────────────────────────────
 
@@ -557,6 +559,8 @@ class LockstepSeat:
                     self._daily = daily.armed(self._daily, request)
                 if self._controller.words_with_act:
                     self._unmet = ()  # this decision's prompt has said them
+                    if self._received is not None:
+                        self._received.ended(answered=True)
                     self._save_state(store.cursor(), at=observation.at)
             return answer
 
@@ -602,6 +606,8 @@ class LockstepSeat:
             ),
         )
         self._unmet = unmet_after(self._unmet, record)
+        if self._received is not None:
+            self._received.ended(was_answered(record))
         self._daily = daily.consulted(self._daily, observation.at)
         self._account(prepared.decision, record, tuple(answers), tuple(said))
         return record
