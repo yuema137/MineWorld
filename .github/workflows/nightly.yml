@@ -496,15 +496,14 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',acceptance,')
     runs-on: ubuntu-24.04
-    # Not measured on a hosted runner yet; the longest recorded test took 924 s alone on a developer's machine.
-    # Tighten after the first night.
-    timeout-minutes: 240
+    # The first run took 26 minutes with a cold build, 5 of them the build (scratch run 51620265279).
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/layer
-        timeout-minutes: 230
+        timeout-minutes: 65
         with:
           layer: acceptance
       - name: Verdict

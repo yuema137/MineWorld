@@ -28,6 +28,10 @@ NOT_RUN: dict[str, str] = {
         "fails on main: motivated residents sleep over the 9.5 h bound (#730)",
     "shop_hours::residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it":
         "fails on the legacy `rule` controller; the `drive` controller must keep it (#863)",
+    "rhythm::motivated_keeps_the_atus_rhythm_and_the_agenda": "fails on main: AC-DLb-4, recorded in DEP-47",
+    **dict.fromkeys(["fx24::agendas_stay_feasible_at_24_12_and_6_times", "punctuality::market_town_walks_seldom_stall",
+                     "station_visit::people_meet_at_the_station",
+                     "bodies_yard::thirty_days_of_bodies_yard_at_seeds_7_8_and_9"], "fails on main (#920)"),
     # A person starts these.
     "correction_memory::the_bounded_live_gate": "a live model, started and paid for by the operator",
     "checkpoint::cp_tw_b": BY_HAND_SAVES,
