@@ -384,7 +384,7 @@ harness, write `timings(...)`, and assert `check(...) == []`. The checks:
 | S-7c | The café only: exactly one daily pass for each world day after the first on which the seat absorbed a fact | AS28-12′ (c) |
 | S-7w | The per-PR probe (café, 70 days): R-W0 and R-W1, each covering a non-zero count | step-28 §15.1.6 |
 | S-8 | The café only, sampled seats: no L2-empty day from day 8; the most-met counterpart is in L3 | C-8 **[QS28g-5]** |
-| S-9 | The café only, sampled seats: 0 unexplained of 1 000 ids; every id is held, merged or forgotten. Until 2026-12-24 only `never-perceived` was counted, which a drawn id can never be, so the check could not fail | C-7 **[QS28g-5]** |
+| S-9 | The café only, sampled seats: 0 unexplained of 1 000 ids; every id is held, merged or forgotten. It finds an id that no record, episode, chapter or forgotten range accounts for, not every lost record: one whose episode survives reads merged. Until 2026-12-24 only `never-perceived` was counted, which a drawn id can never be, so the check could not fail | C-7 **[QS28g-5]** |
 
 Printed beside the checks (advisory, in the timings file, never asserted): ρ (distinct held ÷ held copies),
 expected physical by §7.3's formula against measured, the anchored shared-index bytes against

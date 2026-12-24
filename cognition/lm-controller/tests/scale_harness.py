@@ -60,7 +60,8 @@ EXPLAINED: frozenset[ExplanationKind] = frozenset(
     {"held", "merged", "forgotten", "forgotten-below-watermark"}
 )
 """S-9's sound answers for an id that the seat perceived and absorbed. Any other is a defect of memory, above all
-`incoherent`: delivered, and neither held, merged nor forgotten."""
+`incoherent`: no record, episode, chapter or forgotten range accounts for it. S-9 does not see every lost record: one
+that is gone while its episode survives reads `merged`, and one below the watermark reads forgotten."""
 SAMPLE_SEED = 7
 FILE_SLACK = 8 * MIB
 SHARED_STATE = 0.70

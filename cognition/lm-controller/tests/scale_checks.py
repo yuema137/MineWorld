@@ -100,7 +100,7 @@ def check(run: ScaleRun) -> list[str]:
 
 
 def seat_explained(seat: SeatResult) -> list[str]:
-    """S-9: every drawn id is held, merged or forgotten."""
+    """S-9: memory accounts for every drawn id, as held, merged or forgotten (what it cannot see: `EXPLAINED`)."""
     found = seat.explained_as or {}
     if sum(found.values()) != EXPLAINED_IDS:
         return [

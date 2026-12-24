@@ -158,7 +158,8 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     assert any(m.startswith("S-9") and "'incoherent': 3" in m for m in messages)
 
 
-def test_s9_sees_a_record_that_memory_lost() -> None:
+def test_s9_sees_a_record_that_nothing_in_memory_accounts_for() -> None:
+    # The record and its episode are both gone. With the episode left, the answer would be `merged` (`EXPLAINED`).
     # Every drawn id was perceived, so `never-perceived` cannot be the answer: a loss reads `incoherent`.
     facts = [spoke(n, 9 * 3600 + n, BOB, ALICE, "Hi.", CAFE) for n in range(10, 20)]
     perceived = frozenset(one.id for one in facts)
