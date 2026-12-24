@@ -1386,4 +1386,18 @@ The red team passed `704c1f346` with nits. **R1:** `main` @ `31d5ce1a8` (#859, #
 says that a hosted seat learns names from the observation first only at its first observation. No code of FR-1 changed.
 Results on the pushed head are in the PR description.
 
-**RED TEAM: PASS-WITH-NITS, nits addressed — merge is the coordinator's.**
+### 15.14 The merge of #845 (2026-12-24)
+
+`main` @ `5b9cbc329` merged as `2360037ed`, rehearsed first on a scratch branch that the red team read (PASS).
+
+- **Conflicts.** `lockstep.py`, `situation.py`, `seat.py`, `lockstep/mod.rs`, `run.rs`: RP-a's removals taken (the stride,
+  the pacer, `_paused`); FR-1's `learn_from` before `absorb`, worded refusals and the live wording of a begun world kept.
+  #879's reset at each take of the seat stays, so the wait for the first observation applies there again (`ARC-396`, Limits);
+  `test_after_a_handback_a_worded_fact_waits_for_the_new_seats_first_observation` is red without the wait or the reset.
+- **The gate** found `movement-configured` and `gait-declared` unworded. Both are always `SystemInternal`: declared internal.
+  `movement` stays v5 with a new declaration, so a save written by `main` between #845 and this PR does not open afterwards.
+- **Re-recorded:** the two `visitor-in-flats` saves (reason, build and hashes in their SOURCE.md). Other recordings compared on
+  the rehearsal, unmoved: posture_life, decisions, lakeside, pre-n2-market-town, item names, layout, station furnishings, the
+  reference pages, `s28a_renders.json`, `wordings.fingerprint` (so no new Gate; spend unchanged at US$0.4706).
+
+**RED TEAM: PASS — merge is the coordinator's.** Results on the pushed head are in the PR description.
