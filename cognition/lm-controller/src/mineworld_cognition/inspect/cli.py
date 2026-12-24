@@ -262,7 +262,7 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         action="append",
         metavar="FILE",
-        help="a seat's decision log, `.1` files included (repeatable)",
+        help="a seat's decision log (repeatable); a log over its bound leaves an older part, `<log>.1`, to give as well",
     )
     said.add_argument("--json", action="store_true", help="print the report as JSON")
     said.set_defaults(run=_claims)

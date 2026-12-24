@@ -27,7 +27,9 @@ def _report(lane: Lane) -> ClaimsReport:
             mineworld("perceived", MARKET, "--save", lane.save, "--person", seat, "--json"),
             encoding="utf-8",
         )
-        options += ["--perceived", stream, "--log", lane.store / f"{seat}.decisions.jsonl"]
+        options += ["--perceived", stream]
+        for log in sorted(lane.store.glob(f"{seat}.decisions.jsonl*")):
+            options += ["--log", log]
     done = run_claims(*options)
     assert done.returncode == 0, done.stderr
     return ClaimsReport.model_validate(json.loads(done.stdout), strict=False)
@@ -43,7 +45,7 @@ def test_a_false_price_told_on_is_flagged_and_traced_to_its_first_speaker(tmp_pa
     config = lane.config()
     lane.run(1, config)
     before = _report(lane)
-    lane.run(1, config)  # stopped after a day, and resumed from the save
+    lane.run(2, config)  # stopped after a day, and resumed from the save up to the second
     after = _report(lane)
 
     first, *rest = _prices(after)
