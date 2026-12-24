@@ -86,7 +86,7 @@ impl System for Teller {
         world: &mut WorldView<'_, Self>,
         intent: &ActionIntent,
     ) -> Result<Vec<Emission>, KernelError> {
-        let bytes = intent.action().payload_for::<Tell>().expect("a tell");
+        let bytes = intent.payload().payload_for::<Tell>().expect("a tell");
         let Tell(told) = serde_json::from_slice(bytes).expect("decodes");
         let read = world.read();
         let room = mineworld_presence::audience::Whereabouts::from_world(&read)
