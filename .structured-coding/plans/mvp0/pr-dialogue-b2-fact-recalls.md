@@ -23,6 +23,9 @@ not Qwen. A structured recall with a value check passed luna on the first try an
 probes). This design turns that probe into the controller's contract: attribution checked mechanically and
 independently of the model, **and tied to what is actually said**.
 
+> **Dated note, 2026-12-24.** For words said to somebody, the refusals of §§3 to 5 no longer apply: the checks still run and are recorded, and no line is refused, asked again or handed to the fallback for its
+> citations or its numbers ([`pr-spoken-claims.md`](../research-use/pr-spoken-claims.md), DESIGN FROZEN 2026-12-24, `ARC-404`). They still judge a `fill`. The text below is kept as it was frozen.
+
 ## 1. Answer schema
 
 `recalls` items change from `{"quote": "<words>"}` (DM-20261128-4 A2′) to:
