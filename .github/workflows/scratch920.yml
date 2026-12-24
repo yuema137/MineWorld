@@ -1,0 +1,44 @@
+name: scratch-920
+on:
+  push:
+    branches: [scratch/920-causes]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        rev: [a66b44637, 5b9cbc329, 2c77c55f5, 4496950d7]
+    env:
+      TOOL: ${{ github.workspace }}/tool/scratch920
+      OUT: ${{ github.workspace }}/out
+    defaults:
+      run:
+        working-directory: repo
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: tool, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: repo, fetch-depth: 0, persist-credentials: false }
+      - run: git checkout -q ${{ matrix.rev }} && mkdir -p "$OUT" && bash "$TOOL/patch.sh"
+      - run: cargo test --release --locked -p mineworld-cli --test fx24 --test punctuality --test station_visit --test bodies_yard --test facts_dump --no-run
+      - run: cargo test --release --locked -p mineworld-cli --test fx24 -- --ignored --nocapture 2>&1 | tee "$OUT/fx24.txt" || true
+      - run: cargo test --release --locked -p mineworld-cli --test punctuality -- --ignored --nocapture market_town_walks_seldom_stall 2>&1 | tee "$OUT/stalls.txt" || true
+      - run: |
+          for s in 7 1 2 3; do SV_SEED=$s cargo test --release --locked -p mineworld-cli --test station_visit -- --ignored --nocapture people_meet_at_the_station 2>&1 | tee "$OUT/station-$s.txt" || true; done
+      - run: cargo test --release --locked -p mineworld-cli --test bodies_yard -- --ignored --nocapture thirty_days_of_bodies_yard_at_seeds 2>&1 | tee "$OUT/bodies.txt" || true
+      - name: The facts of a few runs
+        run: |
+          set -x
+          dump() { DUMP_SAVE="$1" DUMP_OUT="$OUT/$2.jsonl" cargo test --release --locked -p mineworld-cli --test facts_dump -- --ignored; gzip -9 "$OUT/$2.jsonl"; }
+          M=target/release/mineworld; S="$RUNNER_TEMP/saves"; mkdir -p "$S"
+          $M run worlds/market-town --headless --seed 1 --days 7 --pace 120 --save "$S/fx120" > "$OUT/run-fx120.txt" 2>&1; dump "$S/fx120" fx120
+          $M run worlds/market-town --headless --seed 7 --days 30 --save "$S/m7" > "$OUT/run-m7.txt" 2>&1; dump "$S/m7" m7
+          ls -la "$S"; tar czf "$OUT/fx120-save.tgz" -C "$S" fx120
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: "m-${{ matrix.rev }}", path: out/ }
