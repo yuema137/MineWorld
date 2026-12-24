@@ -377,6 +377,11 @@ def _acts(situation: Situation, fill: bool = False) -> str:
     return ", ".join(acts) + " or nothing"
 
 
+def to_fill_text(fillables: tuple[Fillable, ...]) -> str:
+    """The `TO FILL` section as the decision log keeps it; empty when no filler is listed."""
+    return "\n".join(_to_fill(fillables))
+
+
 def _to_fill(fillables: tuple[Fillable, ...]) -> list[str]:
     """The `TO FILL` section: each listed filler's line and block (S31-d §5.8.3). Nothing when none is listed."""
     if not fillables:

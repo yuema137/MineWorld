@@ -1779,6 +1779,7 @@ its trigger, or one `unasked` row: `{"kind": "unasked", "seat", "event", "reason
 | `closed`, `repeat`, `budget` | the guard (G4, G5, D-CC-10) | `suppressed_*` |
 | `late` | hosted: the reply deadline passed before the model was asked | `stale_triggers`, likewise |
 | `preempted` | hosted: its consult was abandoned for the speaker's newer words; a started call is charged. A reply it had already sent may still have been said: the row means no decision was logged, not that nothing was answered | `preempted_consults`, likewise |
+| `handed-back` (2026-12-24, ARC-404) | hosted: the breaker was open when its turn came, so the seat went to the fallback, which has the line; the model is not asked about it after the rejoin | none |
 
 No row: the line being asked about and the lines still waiting when the process ends, and a hosted seat's lines from
 before a restart (§15.4). A lockstep

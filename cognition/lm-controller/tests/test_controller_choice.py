@@ -80,7 +80,7 @@ def _answer(**fields: JsonValue) -> str:
 REASON_TABLE: list[tuple[str, Completion, str]] = [
     ("not JSON", _completion("hello there"), "not_json"),
     ("a schema mismatch", _completion('{"act": "say"}'), "schema"),
-    ("truncated", _completion(_answer(), finish="length"), "truncated"),
+    ("truncated", _completion(_answer()[:30], finish="length"), "truncated"),
     ("refused", _completion("", finish="refused"), "refused"),
     (
         "an unknown person",
