@@ -11,6 +11,7 @@ import pytest
 from memory_fixtures import INSTANCE, seat_view
 from mineworld_sdk.wire.contract import Observation
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, JsonValue
+from test_memory_render import _economy  # pyright: ignore[reportPrivateUsage]
 
 from mineworld_cognition.controller.recollection import (
     HEADER,
@@ -20,6 +21,7 @@ from mineworld_cognition.controller.recollection import (
 )
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import Citation, StoreIdentity
+from mineworld_cognition.memory.render import render
 from mineworld_cognition.memory.retrieve import SECTION_BYTES as MEMORY_BYTES
 from mineworld_cognition.memory.retrieve import MemorySection
 from mineworld_cognition.memory.scopes.interface import SectionLine
@@ -209,15 +211,61 @@ def test_of_what_i_ate_only_the_last_is_shown(names: NameBook) -> None:
     assert shown(names, rows) == ["Day 2 09:00: I ate coffee."]
 
 
-def test_a_fact_shown_as_a_line_of_its_own_is_not_shown_twice(names: NameBook) -> None:
-    """A line that stands for several facts is a summary, and does not hide the row."""
-    alone = SectionLine(level="L0", text="I paid $2.67.", citation=Citation.of(EventId("95")))
+def _sale(names: NameBook, buyer: EntityId, observer: EntityId = ANN) -> SectionLine:
+    """The memory home's own line about fact 95, somebody buying the bread, as `observer` reads it."""
+    shop = EntityId("48")
+    place: JsonValue = {"entity": str(MART), "entity_type": "place"}
+    item: JsonValue = {"entity": BREAD, "entity_type": "item"}
+    payload: dict[str, JsonValue] = {"seller": str(shop), "buyer": str(buyer), "item": item}
+    payload |= {"count": 1, "price": 267, "place": place}
+    fact = _economy(95, "sold", payload, [shop, buyer])
+    text = render(fact, observer, names).gist
+    cite = Citation.of(fact.id)
+    return SectionLine(level="L0", text=text, citation=cite, mine=buyer == observer)
+
+
+def test_my_own_act_is_shown_once_in_its_owners_words(names: NameBook) -> None:
+    """The home knows no more than "an item"; the row names it. Mutants: the row gives way; both are shown; a
+    summary over many facts goes with it."""
+    line = _sale(names, ANN)
+    assert line.text.startswith("I bought an item"), line.text
     summary = SectionLine(
-        level="L2", text="A morning out.", citation=Citation.span(EventId("90"), EventId("99"))
+        level="L2",
+        text="A morning out.",
+        citation=Citation.span(EventId("90"), EventId("99")),
+        mine=True,
     )
-    rows = [bought(BREAD, 95)]
-    assert shown(names, rows, memory=MemorySection(lines=(alone,))) == []
-    assert len(shown(names, rows, memory=MemorySection(lines=(summary,)))) == 1
+    memory = MemorySection(lines=(summary, line))
+    text = with_recollection(memory, observation([bought(BREAD, 95)]), names, "").render()
+    assert "an item" not in text and "A morning out." in text
+    assert text.count("I bought bread for $2.67.") == 1
+    # Another purchase's row leaves this line alone.
+    other = with_recollection(memory, observation([bought(BREAD, 96)]), names, "").render()
+    assert line.render() in other and "I bought bread" in other
+
+
+def test_a_sale_i_only_witnessed_may_stand_in_both(names: NameBook) -> None:
+    """One says who bought, the other what it cost. Mutant: whose act it was is not looked at."""
+    line = _sale(names, EntityId("12"))
+    memory = MemorySection(lines=(line,))
+    text = with_recollection(memory, observation([saw(BREAD, 95)]), names, "").render()
+    assert line.render() in text and "I saw bread for $2.67 at the mart." in text
+
+
+def test_a_row_without_room_leaves_the_homes_line_where_it_was(names: NameBook) -> None:
+    """The page has room for the newer row alone. Mutant: the home's lines are left out before the rows are cut."""
+    line = _sale(names, ANN)
+    long = bought(BREAD, 95)
+    long["wording"] = {"text": "I bought {0}. " + "x" * 120, "refs": [{"kind": BREAD}]}
+    newer = thing(1)
+    alone = with_recollection(MemorySection(lines=(line,)), observation([newer]), names, "")
+    filler = SectionLine(level="L0", text="", citation=Citation.of(EventId("7")))
+    free = MEMORY_BYTES - len(alone.render().encode()) - len(filler.render()) - 1
+    filler = filler.model_copy(update={"text": "y" * free})
+    memory = MemorySection(lines=(filler, line))
+    text = with_recollection(memory, observation([newer, long]), names, "").render()
+    assert len(text.encode()) == MEMORY_BYTES, "full to the last byte"
+    assert line.render() in text and "far thing 001" in text and "xxx" not in text
 
 
 def test_what_is_here_has_room_of_its_own_and_so_have_i(names: NameBook) -> None:

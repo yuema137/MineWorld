@@ -13,8 +13,9 @@ rest   anything else I know, newest first, where room is left
 ```
 
 What one part leaves, the next may use. A slot its owner declares `newest_only` has one row at most (when I last ate).
-Two rows of one subject taught by one fact are one line, and my own act is the one shown. A fact another section
-already shows as a line of its own is not shown twice. The rows are world state and the memory home is not, so a row
+Two rows of one subject taught by one fact are one line, and my own act is the one shown. Where the memory home has a
+line of the same act of mine, the row is the one shown: it is in its owner's words. What I only witnessed may stand in
+both, for the two say different things (who bought it; what it cost). The rows are world state and the memory home is not, so a row
 is shown, and may be cited, also when the home has forgotten its fact.
 
 A person without the component, so every person of a world without the pack, keeps the memory part they had, to the
@@ -131,18 +132,19 @@ def with_recollection(
     memory: MemorySection, observation: Observation, names: NameBook, words: str
 ) -> MemorySection:
     """`memory` with the section added after its others, still at most `MEMORY_BYTES` in all: where the rows need the
-    room, the last of "People I know" gives way. Unchanged when there is nothing to add."""
+    room, the last of "People I know" gives way. A line about an act of mine that a row states is left out, and stays
+    where that row found no room. Unchanged when there is nothing to add."""
     kinds = item_names(observation)
-    lines = chosen(
-        rows_of(observation), memory.lines, here(observation, names, kinds, words), names, kinds
-    )
+    lines = chosen(rows_of(observation), here(observation, names, kinds, words), names, kinds)
     if not lines:
         return memory
     heading = SectionHeading(key=KEY, header=HEADER)
     kept = list(memory.lines)
     while True:
+        stated = [line.citation for line in lines if line.mine]
+        others = [line for line in kept if not (line.mine and line.citation in stated)]
         grown = memory.model_copy(
-            update={"lines": (*kept, *lines), "sections": (*memory.sections, heading)}
+            update={"lines": (*others, *lines), "sections": (*memory.sections, heading)}
         )
         if len(grown.render().encode("utf-8")) <= MEMORY_BYTES:
             return grown
@@ -201,22 +203,13 @@ def here(
 
 def chosen(
     rows: Sequence[Row],
-    shown: Iterable[SectionLine],
     now: Here,
     names: NameBook,
     kinds: Mapping[EntityId, str],
 ) -> list[SectionLine]:
     """The section's lines, newest first."""
-    single = {
-        str(line.citation.ranges[0].first)
-        for line in shown
-        if len(line.citation.ranges) == 1
-        and line.citation.ranges[0].first == line.citation.ranges[0].last
-    }
     held = [
-        (row, line)
-        for row in _distinct(rows)
-        if str(row.newest) not in single and (line := _line(row, names, kinds)) is not None
+        (row, line) for row in _distinct(rows) if (line := _line(row, names, kinds)) is not None
     ]
     held.sort(key=lambda pair: pair[0].age, reverse=True)
     about = [pair for pair in held if now.holds(pair[0].subject)]
