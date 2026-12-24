@@ -147,7 +147,7 @@ Print what a Person held in memory at an instant of a save (ARC-405). Reads the 
 | `<world>` | yes | — | The World Pack the save was created from (it names people by their keys) |
 | `--save DIR` | yes | — | The save to read. |
 | `--person KEY` … | yes | — | The Person, by authoring key, such as alice; may be repeated. |
-| `--at SECONDS` | yes | — | The world time to look at, in seconds. |
+| `--at SECONDS` | yes | — | The world time to look at, in seconds. An instant after the save's last is refused. |
 | `--forgotten` | no | `false` | What they had held by then and hold no more, instead of what they hold. |
 | `--json` | no | `false` | One JSON object per Person: rows, forgotten rows, and what they perceived at that instant. |
 | `--packs DIR` … | no | — | A directory whose immediate subdirectories are packs, searched for the world's requires:. Repeat it for more; MINEWORLD_PACKS adds more after these. |

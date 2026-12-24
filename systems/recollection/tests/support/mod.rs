@@ -166,7 +166,12 @@ fn with_sleep(scratch: Scratch) -> Scratch {
         world.replacen("configure:\n", "  - sleep\nconfigure:\n", 1),
     )
     .expect("writable");
-    std::fs::write(root.join("places/mart.yaml"), "tags: [shop, residential]\n").expect("writable");
+    for place in ["mart", "home"] {
+        let file = root.join(format!("places/{place}.yaml"));
+        let text = std::fs::read_to_string(&file).expect("readable");
+        std::fs::write(&file, text.replacen("tags: [", "tags: [residential, ", 1))
+            .expect("writable");
+    }
     scratch
 }
 
