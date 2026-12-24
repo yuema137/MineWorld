@@ -1028,7 +1028,7 @@ The most notices one publisher may post on a topic in any 24 hours of world time
 
 #### `Publishers`
 
-The people who may post on a topic: 1 to 16 person keys, none twice.
+The people who may post on a topic: 0 to 16 person keys, none twice; none for a topic only requested notices are posted on (FR-1).
 
 **Type:** list of [EntityKey](#configure-notices-entitykey). **Bounds:** 1 to 16 entries; no entry twice.
 
@@ -1052,7 +1052,7 @@ One topic, as `configure/notices.yaml` declares it.
 | --- | --- | --- | --- | --- | --- |
 | `body` | [BodyKind](#configure-notices-bodykind) | yes | — | — | What its notices carry: `prices` (item and amount lines) or `text` (one line). |
 | `per_day` | [PerDay](#configure-notices-perday) | yes | — | — | The most notices one publisher may post on it in any 24 hours of world time, 1 to 96. |
-| `publishers` | [Publishers](#configure-notices-publishers) | yes | — | — | Who may post on it: 1 to 16 person keys. |
+| `publishers` | [Publishers](#configure-notices-publishers) | yes | — | — | Who may post on it: 0 to 16 person keys. |
 | `valid_for` | [ValidFor](#configure-notices-validfor) | yes | — | — | How long a notice on it may stay valid: `{ min, max }`, each "<n>m", "<n>h" or "<n>d". |
 
 <a id="configure-notices-topicid"></a>

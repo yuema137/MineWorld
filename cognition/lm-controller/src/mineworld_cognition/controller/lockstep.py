@@ -60,6 +60,7 @@ from mineworld_cognition.controller.consult import (
     LayerPolicies,
     NewestState,
     consult,
+    refusal_note,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.daily import DailyState
@@ -84,7 +85,7 @@ from mineworld_cognition.controller.scheduled import (
     submitted_from_logs,
 )
 from mineworld_cognition.controller.seat import layer_policies
-from mineworld_cognition.controller.situation import Situation, observer_asleep
+from mineworld_cognition.controller.situation import Situation, learn_from, observer_asleep
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
@@ -106,6 +107,7 @@ from mineworld_cognition.gateway import GateOutcome, Router
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import StoreIdentity, event_key
+from mineworld_cognition.memory.render import worded
 from mineworld_cognition.memory.retention.absorb import absorb
 from mineworld_cognition.memory.retention.registry import PolicyRegistry
 from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE, Retention, resolve
@@ -278,7 +280,7 @@ class LockstepSeat:
         fresh = tuple(
             fact for fact in frame.perceived if held is None or event_key(fact.id) > event_key(held)
         )
-        await self._take_in(store, frame.perceived, frame.through)
+        await self._take_in(store, frame.perceived, frame.through, observation)
 
         async def answered(request: ActionRequest) -> Answered | RefusedRequest:
             """The frame round trip; what the dispatch let the seat perceive is absorbed before the answer is
@@ -287,7 +289,9 @@ class LockstepSeat:
             await self._take_in(store, answer.perceived, answer.through)
             result = answer.result
             if isinstance(result, ActionAnswer):
-                reply = Answered(action_id=result.action_id, result=result.result)
+                reply = Answered(
+                    action_id=result.action_id, result=result.result, wording=result.wording
+                )
                 self._moved_on.acted(request, _accepted(reply), store.cursor())
                 return reply
             return RefusedRequest(code=result.code, detail=result.detail)
@@ -406,14 +410,21 @@ class LockstepSeat:
         )
 
     async def _take_in(
-        self, store: SeatView, facts: list[PerceivedEvent], through: EventId | None
+        self,
+        store: SeatView,
+        facts: list[PerceivedEvent],
+        through: EventId | None,
+        observation: Observation | None = None,
     ) -> None:
         """One `absorb` of the step's or the answer's facts under the home's lock, its passes logged; then the
-        speakers' newest lines are noted (the consult's supersession check)."""
+        speakers' newest lines are noted (the consult's supersession check). The step's `observation` is learned from
+        first: its names and units are what the step's facts are remembered in. An answer brings none."""
         if not facts or through is None:
             return
         assert self._held is not None, "the store is held before the seat steps"
         async with self._held.lock:
+            if observation is not None:
+                learn_from(observation, NameBook.load(store))
             report = await absorb(store, tuple(facts), through, self._retention)
             if report.passes:
                 self._log.passes(str(self._key), report.passes)
@@ -529,6 +540,9 @@ class LockstepSeat:
                 limits=ConsultLimits(expiry=NEVER, max_calls=self._controller.max_calls),
                 affordable=lambda request: self._gateway.affords(
                     self._key, request, world_at=world_at, world_instance=self._instance
+                ),
+                refusal=lambda answer: refusal_note(
+                    answer, lambda wording: worded.read(wording, NameBook.load(store)).text
                 ),
             ),
         )

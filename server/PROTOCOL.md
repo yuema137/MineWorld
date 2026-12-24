@@ -402,6 +402,28 @@ The example abbreviates; the exact form of every field, including how a `PlaceId
 are written, is the contract's, and `server/tests/frames/perceived.json` holds one as the Rust types
 write it.
 
+**A fact's, an offer's and a refusal's wording (FR-1, `docs/DECISIONS.md` `ARC-396`).** A `PerceivedEvent`, an
+entry of `observation.affordances` and a `result` (§5.4) may carry a `wording`: the owning pack's one-line
+sentence about that fact, offer or refusal **for this connection's observer**, with the entities and quantities it
+mentions as typed references:
+
+```json
+"wording": { "text": "{0} deducted {1} from my pay for being {2} late for my shift on {3}.",
+             "refs": [ { "entity": { "id": "48", "as": "organization" } },
+                       { "amount": { "value": 165, "unit": "money" } },
+                       { "duration": 1921 }, { "instant": 39600 } ],
+             "rule": { "provision": "lateness-fines", "title": "Fines for lateness" } }
+```
+
+`text` is at most 280 bytes, one line; each `{n}` is replaced by the reader with `refs[n]`: an `entity` by the name
+the observer has learned (or "someone", "somewhere", "an item" by `as`), a `kind` by the item catalogue's name, an
+`amount` by its unit's disclosed format, an `instant` as a world time, a `duration` as a length of time. `rule` is
+present when a rule produced the fact or refusal. The field is **absent**, not `null`, when the pack words nothing,
+so an unworded fact is byte-identical to one sent before the field existed. A wording is presentation, never a fact:
+it is computed when the fact is learned, for each observer separately, and a fact read back from history (the
+`perceived` backfill of §5.8 and `mineworld perceived`) carries none, because the world as it was at that fact is not
+at hand.
+
 Every pack in this repository encodes its payloads as JSON, but that is each pack's convention, not a
 contract (`DEP-5`). A payload whose bytes are not JSON is delivered with `payload.payload: null`, and the
 server says so once per event type on its own output. A client names an `event_type` from `/status`'s
@@ -478,6 +500,8 @@ applier against.
 `result` is the contract's `ActionResult`: `accepted` with the events the request caused,
 `rejected` with a `Rejection`, or `unavailable` when no enabled system provides the action type at
 all (`INV-10` — a different statement from a rejection, and a client should say so differently).
+A `rejected` result may carry a `wording` (§5.2): the resolving pack's sentence about the refusal, for the actor,
+naming the rule that caused it where one did; absent otherwise.
 
 The `ActionId` is here and not inside `ActionResult` deliberately: `contracts/src/action.rs` records
 that correlation belongs to the protocol frame, and that a client which needs to recognize *later*
@@ -896,6 +920,7 @@ server whose `PROTOCOL.md` lists it as landed.
 | `POST /admin/stop` (a graceful stop as a host command, §11.2) | TW-e (`pr-tw-e-set-c-world-clock-clients.md` §5.6; `ARC-268`) — **landed** | `404`, as any unknown path; the server stops only on Ctrl-C (and on Windows Ctrl-Break, console close, logoff, shutdown) |
 | seat grants (`mineworld server --grant`, presented in `join.invite`, §4.1); refusal `not_granted` (checks 4a and 6); `credential` in `GET /admin/sessions` (§11.2) | S27-a (`ARC-97`) — **landed** | no grant exists, so `not_granted` is never sent; no `credential` field |
 | the per-seat request budget (§8, `--request-budget`); refusal `rate_limited`; `refused.retry_after_ms`, on `rate_limited` only | S27-a (`ARC-97`) — **landed** | no budget: `rate_limited` is never sent and no `refused` frame carries `retry_after_ms` |
+| `wording` on a `PerceivedEvent`, an `Affordance` and a `result` (§§5.2, 5.4) | FR-1 (`pr-fr-worded-facts.md`, `ARC-396`) — **landed** | absent: no pack words anything |
 
 **Within revision 2, an additive refusal code reaches only a client that causes it.** S27-a's two codes
 are added to revision 2 rather than raising `protocol`, because neither can reach a client that keeps

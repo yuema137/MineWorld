@@ -7,7 +7,7 @@
     {
       "parameters": [
         {
-          "cap_per_shift": 600
+          "announce_topic": ""
         }
       ]
     }
@@ -79,6 +79,11 @@
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
             "type": "string"
+          },
+          "announce_topic": {
+            "$ref": "#/$defs/AnnounceTopic",
+            "default": "",
+            "description": "The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`."
           },
           "cap_per_shift": {
             "default": 600,
@@ -208,6 +213,11 @@
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
+                },
+                "announce_topic": {
+                  "$ref": "#/$defs/AnnounceTopic",
+                  "default": "",
+                  "description": "The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`."
                 },
                 "cap_per_shift": {
                   "default": 600,

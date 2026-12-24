@@ -63,6 +63,7 @@ from mineworld_cognition.controller.consult import (
     NewestState,
     breaker_outcome,
     consult,
+    refusal_note,
     stale_streak_record,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
@@ -121,6 +122,7 @@ from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.home.errors import HolderInvariantBroken
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import StoreIdentity, event_key
+from mineworld_cognition.memory.render import worded
 from mineworld_cognition.memory.retention.absorb import absorb
 from mineworld_cognition.memory.retention.registry import PolicyRegistry
 from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE, Retention, resolve
@@ -475,6 +477,11 @@ class SeatRunner:
                 for fact in batch.events
                 if held is None or event_key(fact.id) > event_key(held)
             )
+            if self._newest is None and any(fact.wording is not None for fact in batch.events):
+                # A worded fact is live, and the server sends the first observation right after the backfill (whose
+                # facts are never worded). Wait for it: `_watch` learns its units and names (`Situation.of`) before it
+                # yields, and a remembered line is stored as text in what is known when it is absorbed (FR-1 B5).
+                await self._observed.wait()
             await self._absorb(store, batch.events, batch.through)
             self._note_lines(batch.events)
             here, now_at = self._here()
@@ -821,6 +828,7 @@ class SeatRunner:
             affordable=lambda request: self._gateway.affords(
                 self._key, request, world_at=world_at, world_instance=seat.instance
             ),
+            refusal=lambda answer: _read_refusal(self._store_or_raise(), answer),
             hold=hold,
         )
         record = await consult(prepared.consult, deps)
@@ -975,6 +983,11 @@ def _bind(
 
 def _accepted(answer: Answered | RefusedRequest) -> bool:
     return isinstance(answer, Answered) and isinstance(answer.result, Accepted)
+
+
+def _read_refusal(store: SeatView, answer: Answered) -> str:
+    """The re-ask's refusal note, a refusal wording read with this seat's names (FR-1 §4.6)."""
+    return refusal_note(answer, lambda wording: worded.read(wording, NameBook.load(store)).text)
 
 
 def _answer_kind(answer: Answered | RefusedRequest) -> str:

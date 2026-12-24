@@ -312,6 +312,20 @@ pub enum KernelError {
         event_type: EventTypeId,
     },
 
+    /// A system emitted a kind of fact its declaration calls internal
+    /// ([`SystemDeclaration::emitting_internal`](crate::SystemDeclaration::emitting_internal)) with an audience
+    /// other than `SystemInternal`: a fact declared to reach nobody may not be stated to somebody (`ARC-396`).
+    #[error(
+        "system '{system}' emitted event type '{event_type}', which its declaration calls internal, \
+         with an audience other than system_internal"
+    )]
+    InternalEventEmittedVisibly {
+        /// The emitting system.
+        system: SystemId,
+        /// The kind of fact it emitted.
+        event_type: EventTypeId,
+    },
+
     /// A system declares that it emits a kind of fact whose vocabulary another system owns, and does
     /// not declare a dependency on that owner (`DECISIONS.md` `ARC-26`).
     ///

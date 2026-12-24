@@ -19,6 +19,26 @@ use mineworld_contracts::{EventEnvelope, EventId, EventTypeId, PerceivedEvent};
 use serde_json::Value;
 
 use super::ServerFrame;
+use crate::perception::{Perception, PerceptionContext};
+
+/// Who a fact is written for, and so whether it can be worded (`ARC-396`, I-FR-3).
+///
+/// Every path that writes a fact for an observer goes through [`wire_fact`] with one of these, so the
+/// in-server, joined, lockstep and `mineworld perceived` paths word a fact by the same function.
+#[derive(Clone, Copy)]
+pub enum FactReader<'a> {
+    /// A fact learned now, by the context's observer, worded by the world's packs through `perception`.
+    Live {
+        /// The observer, the world and the instant.
+        context: &'a PerceptionContext<'a>,
+        /// The world's perception, which routes the wording to the fact's owning pack.
+        perception: &'a dyn Perception,
+    },
+    /// A fact read back from history (a backfill or a catch-up from a save): the world as it was when the
+    /// fact was recorded is not at hand, so the fact is written unworded rather than worded against a
+    /// different world (the PR design's §15 discovery D-1).
+    History,
+}
 
 /// The most facts one backfill `perceived` frame carries (`PROTOCOL.md` §5.8).
 pub(crate) const BACKFILL_FRAME: usize = 256;
@@ -48,7 +68,7 @@ impl BackfillFrames {
     /// Adds `fact`, and hands back the frame before it once that frame is full and known not to be
     /// the last.
     pub(crate) fn push(&mut self, fact: &EventEnvelope) -> Option<ServerFrame> {
-        let event = match wire_fact(fact) {
+        let event = match wire_fact(fact, FactReader::History) {
             Ok((event, form)) => {
                 if form == PayloadForm::NotJson {
                     report_not_json(fact.event_type());
@@ -104,8 +124,8 @@ pub enum PayloadForm {
     NotJson,
 }
 
-/// `fact` in the form a `perceived` frame and `observation.events` carry it, and whether its payload
-/// was JSON.
+/// `fact` in the form a `perceived` frame and `observation.events` carry it, worded for its reader when
+/// the reader is live and the owning pack words it, and whether its payload was JSON.
 ///
 /// # Errors
 ///
@@ -113,6 +133,7 @@ pub enum PayloadForm {
 /// envelope the contract built, so a caller treats it as a defect, not as a client's problem.
 pub fn wire_fact(
     fact: &EventEnvelope,
+    reader: FactReader<'_>,
 ) -> Result<(PerceivedEvent<Value>, PayloadForm), serde_json::Error> {
     let (payload, form) = match serde_json::from_slice::<Value>(fact.payload().payload()) {
         Ok(value) => (value, PayloadForm::Json),
@@ -123,7 +144,14 @@ pub fn wire_fact(
         record.insert("payload".to_owned(), payload);
     }
     let envelope: EventEnvelope<Value> = serde_json::from_value(whole)?;
-    Ok((PerceivedEvent::new(envelope), form))
+    let wording = match reader {
+        FactReader::Live {
+            context,
+            perception,
+        } => perception.word_fact(context, fact),
+        FactReader::History => None,
+    };
+    Ok((PerceivedEvent::new(envelope).worded(wording), form))
 }
 
 #[cfg(test)]
@@ -135,6 +163,12 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    fn wire_fact_history(
+        fact: &EventEnvelope,
+    ) -> Result<(PerceivedEvent<Value>, PayloadForm), serde_json::Error> {
+        wire_fact(fact, FactReader::History)
+    }
 
     #[derive(serde::Serialize, serde::Deserialize)]
     struct Rang;
@@ -162,7 +196,8 @@ mod tests {
 
     #[test]
     fn a_json_payload_is_carried_as_its_value_in_the_contract_envelope() {
-        let (event, form) = wire_fact(&fact(br#"{"bell":"low","times":3}"#)).expect("renders");
+        let (event, form) =
+            wire_fact_history(&fact(br#"{"bell":"low","times":3}"#)).expect("renders");
         assert_eq!(form, PayloadForm::Json);
         let written = serde_json::to_value(&event).expect("serializes");
         let expected = json!({
@@ -189,7 +224,7 @@ mod tests {
 
     #[test]
     fn a_payload_that_is_not_json_is_null_and_said_so() {
-        let (event, form) = wire_fact(&fact(b"\x00\x01 not json")).expect("renders");
+        let (event, form) = wire_fact_history(&fact(b"\x00\x01 not json")).expect("renders");
         assert_eq!(form, PayloadForm::NotJson);
         assert_eq!(event.envelope().payload().payload(), &Value::Null);
         assert_eq!(event.envelope().event_type().as_str(), "rang");
@@ -197,7 +232,7 @@ mod tests {
 
     #[test]
     fn the_contract_still_refuses_an_envelope_whose_halves_disagree() {
-        let (event, _) = wire_fact(&fact(b"{}")).expect("renders");
+        let (event, _) = wire_fact_history(&fact(b"{}")).expect("renders");
         let mut tampered = serde_json::to_value(&event).expect("serializes");
         tampered["event_type"] = json!("tolled");
         assert!(serde_json::from_value::<PerceivedEvent<Value>>(tampered).is_err());

@@ -21,8 +21,11 @@ use std::fmt;
 use std::ops::ControlFlow;
 use std::sync::atomic::AtomicBool;
 
-use mineworld_contracts::{EntityId, EventEnvelope, EventId, Observation, WorldTime};
+use mineworld_contracts::{
+    EntityId, EventEnvelope, EventId, Observation, Rejection, Wording, WorldTime,
+};
 use mineworld_kernel::{World, WorldRead};
+pub use mineworld_sdk::wording::RefusedRequest;
 
 use crate::protocol::WireObservation;
 
@@ -107,8 +110,29 @@ impl<'a> PerceptionContext<'a> {
 /// inside the world's own thread, together with the world it perceives, and never crosses a thread
 /// boundary (see [`WorldHost::spawn`](crate::WorldHost::spawn)).
 pub trait Perception: 'static {
-    /// The observation this observer is entitled to, and nothing else.
+    /// The observation this observer is entitled to, and nothing else — its affordances worded by the
+    /// packs that provide them when the world's packs word offers (`ARC-396`).
     fn observe(&self, context: &PerceptionContext<'_>) -> WireObservation;
+
+    /// The owning pack's wording of `fact` for the context's observer (`ARC-396`), read against the
+    /// world as it is at the context's instant. Presentation only: it changes no fact. By default, and
+    /// in a world whose packs word nothing, `None`.
+    fn word_fact(&self, context: &PerceptionContext<'_>, fact: &EventEnvelope) -> Option<Wording> {
+        let _ = (context, fact);
+        None
+    }
+
+    /// The resolving pack's wording of a refusal of the context observer's own `request`
+    /// (`ARC-396`). By default `None`.
+    fn word_refusal(
+        &self,
+        context: &PerceptionContext<'_>,
+        rejection: &Rejection,
+        request: RefusedRequest<'_>,
+    ) -> Option<Wording> {
+        let _ = (context, rejection, request);
+        None
+    }
 }
 
 /// A world whose observers perceive nothing: the default, and the safe one.

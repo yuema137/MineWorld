@@ -39,6 +39,11 @@ def _vote(choice: str) -> dict[str, Any]:
             "requires_target_available": False,
         },
         "payload": {"ballot": 1, "choice": choice},
+        # The wording governance gives the offer since FR-1 (`systems/governance/src/wording.rs`).
+        "wording": {
+            "text": f'vote {choice} on ballot 1: enact the provision "Fines for lateness"',
+            "refs": [],
+        },
     }
 
 
@@ -96,18 +101,18 @@ def _user(situation: Situation) -> str:
     return request.messages[1].text
 
 
-def test_the_prompt_states_the_provisions_the_ballot_and_two_distinct_votes() -> None:
+def test_the_prompt_states_the_ballot_and_two_distinct_worded_votes_and_no_provision_label() -> (
+    None
+):
     observation = _observation(governed=True)
     situation = Situation.of(observation, NameBook.load(open_view()))
-    assert [offer.detail for offer in situation.offers] == [
-        "yes on ballot 1: enact lateness-fines",
-        "no on ballot 1: enact lateness-fines",
-    ]
+    assert [offer.detail for offer in situation.offers] == [None, None]
     user = _user(situation)
-    assert "Provision Fines for lateness (lateness-fines): not in force" in user
+    # A-3 (FR-1 §6.3): no static `Provision … in force` line, whatever the record says.
+    assert "Provision " not in user and "in force" not in user.replace('"Fines for lateness"', "")
     assert "Ballot 1 open until 09:00: enact lateness-fines; I have not voted" in user
-    assert "1. vote (yes on ballot 1: enact lateness-fines)" in user
-    assert "2. vote (no on ballot 1: enact lateness-fines)" in user
+    assert '1. vote yes on ballot 1: enact the provision "Fines for lateness"' in user
+    assert '2. vote no on ballot 1: enact the provision "Fines for lateness"' in user
 
 
 def test_a_world_without_governance_renders_as_before() -> None:

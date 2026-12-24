@@ -113,6 +113,11 @@ pub struct SystemDeclaration {
     /// off [`Event::OWNER`] by [`emitting`](SystemDeclaration::emitting), never supplied. Installation
     /// requires every owner listed here to be a declared dependency (`ARC-26`).
     emits_owned_by_others: Vec<(EventTypeId, SystemId)>,
+    /// The emitted kinds of fact that reach no Person: every emission of one is `SystemInternal`, which
+    /// dispatch checks (`ARC-396`). Read by the installed set's wording gate: an internal kind needs no
+    /// wording.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    internal: Vec<EventTypeId>,
     subscribes: Vec<EventTypeId>,
 }
 
@@ -133,6 +138,7 @@ impl SystemDeclaration {
             provides: Vec::new(),
             emits: Vec::new(),
             emits_owned_by_others: Vec::new(),
+            internal: Vec::new(),
             subscribes: Vec::new(),
         }
     }
@@ -174,6 +180,15 @@ impl SystemDeclaration {
             self.emits_owned_by_others.push((E::EVENT_TYPE, E::OWNER));
         }
         self
+    }
+
+    /// Declares a kind of fact this system emits that reaches no Person: as [`emitting`](Self::emitting), and
+    /// every emission of it must be `Visibility::SystemInternal`, which dispatch refuses otherwise (`ARC-396`).
+    /// A configuration fact, a bookkeeping fact, a request between systems that nobody perceives.
+    #[must_use]
+    pub fn emitting_internal<E: Event>(mut self) -> Self {
+        self.internal.push(E::EVENT_TYPE);
+        self.emitting::<E>()
     }
 
     /// Declares a kind of fact this system reacts to, including its own — which is how a system
@@ -251,6 +266,16 @@ impl SystemDeclaration {
     /// Whether this system provides that action.
     pub fn provides_action(&self, action_type: &ActionTypeId) -> bool {
         self.provides.iter().any(|provided| provided == action_type)
+    }
+
+    /// The kinds of fact this system emits that reach no Person ([`emitting_internal`](Self::emitting_internal)).
+    pub fn internal(&self) -> &[EventTypeId] {
+        &self.internal
+    }
+
+    /// Whether this system declared that kind of fact internal.
+    pub fn is_internal(&self, event_type: &EventTypeId) -> bool {
+        self.internal.iter().any(|internal| internal == event_type)
     }
 
     /// Whether this system declared that it emits that kind of fact.

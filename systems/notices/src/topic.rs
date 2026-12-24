@@ -235,7 +235,8 @@ impl TryFrom<u8> for PerDay {
     }
 }
 
-/// The people who may post on a topic: 1 to 16 person keys, none twice.
+/// The people who may post on a topic: 0 to 16 person keys, none twice; none for a topic only requested notices
+/// are posted on (FR-1).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 #[serde(try_from = "Vec<EntityKey>")]
 #[schemars(
@@ -255,9 +256,11 @@ impl TryFrom<Vec<EntityKey>> for Publishers {
     type Error = String;
 
     fn try_from(keys: Vec<EntityKey>) -> Result<Self, Self::Error> {
-        if keys.is_empty() || keys.len() > PUBLISHERS_MAX {
+        // Empty since FR-1 (`ARC-396`): a topic only requested notices are posted on — an employer's staff rules —
+        // names no person publisher, so nobody is offered `publish-notice` on it.
+        if keys.len() > PUBLISHERS_MAX {
             return Err(format!(
-                "publishers lists 1 to {PUBLISHERS_MAX} person keys, not {}",
+                "publishers lists 0 to {PUBLISHERS_MAX} person keys, not {}",
                 keys.len()
             ));
         }
@@ -277,7 +280,7 @@ impl TryFrom<Vec<EntityKey>> for Publishers {
 pub struct Topic {
     /// What its notices carry: `prices` (item and amount lines) or `text` (one line).
     body: BodyKind,
-    /// Who may post on it: 1 to 16 person keys.
+    /// Who may post on it: 0 to 16 person keys.
     publishers: Publishers,
     /// How long a notice on it may stay valid: `{ min, max }`, each "<n>m", "<n>h" or "<n>d".
     valid_for: ValidFor,

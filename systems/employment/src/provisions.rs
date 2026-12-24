@@ -56,6 +56,10 @@ pub struct ProvisionsState {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     in_force_at_genesis: BTreeSet<Condition>,
     in_force: BTreeSet<Condition>,
+    /// The standing notices this pack asked `notices` to post for each provision in force, per employer (FR-1,
+    /// `src/terms.rs`), so a lift withdraws exactly those. Absent from the encoding when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    posted: Vec<crate::terms::Posted>,
 }
 
 impl ProvisionsState {
@@ -155,13 +159,21 @@ pub(crate) fn react(
         return Some(answer(&world.read(), event));
     }
     if *kind == ProvisionApplied::EVENT_TYPE {
-        return Some(fold(world, event, |state, provision| {
-            state.in_force.insert(provision);
+        return Some(fold(world, event, |read, state, provision| {
+            state.in_force.insert(provision.clone());
+            let (requests, posted) = crate::terms::posted(read, &provision, &state.in_force);
+            state.posted.extend(posted);
+            requests
         }));
     }
     if *kind == ProvisionLifted::EVENT_TYPE {
-        return Some(fold(world, event, |state, provision| {
+        return Some(fold(world, event, |read, state, provision| {
+            let requests = crate::terms::lifted(read, &provision, &state.posted);
+            state
+                .posted
+                .retain(|posted| posted.provision() != &provision);
             state.in_force.remove(&provision);
+            requests
         }));
     }
     None
@@ -186,6 +198,7 @@ fn configured(
             .map(|provision| provision.id.condition().clone())
             .collect(),
         in_force: BTreeSet::new(),
+        posted: Vec::new(),
     };
     world.start_process(
         ProcessStart::<ProvisionsProcess>::new(codec::encode(&state)).uninterruptible(),
@@ -310,11 +323,12 @@ fn applied(provision: Condition) -> Emission {
     )
 }
 
-/// `provision-applied` or `provision-lifted` folded into the process by `change`.
+/// `provision-applied` or `provision-lifted` folded into the process by `change`, which answers with the notice
+/// requests the change makes (`src/terms.rs`).
 fn fold(
     world: &mut WorldView<'_, EmploymentSystem>,
     event: &EventEnvelope,
-    change: impl FnOnce(&mut ProvisionsState, Condition),
+    change: impl FnOnce(&WorldRead<'_>, &mut ProvisionsState, Condition) -> Vec<Emission>,
 ) -> Result<Vec<Emission>, KernelError> {
     #[derive(Deserialize)]
     struct Named {
@@ -333,9 +347,9 @@ fn fold(
             reason: Rejection::PreconditionFailed,
         });
     };
-    change(&mut state, named.provision);
+    let requests = change(&world.read(), &mut state, named.provision);
     world.set_process_state::<ProvisionsProcess>(id, codec::encode(&state))?;
-    Ok(Vec::new())
+    Ok(requests)
 }
 
 #[cfg(test)]

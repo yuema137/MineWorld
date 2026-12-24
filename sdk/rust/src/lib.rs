@@ -42,6 +42,7 @@ mod installed;
 pub mod interactions;
 mod pack;
 mod section;
+pub mod wording;
 
 pub use mineworld_packages::{Package, package};
 pub use pack::SystemPack;
@@ -61,6 +62,8 @@ pub mod __private {
         data_context, decode_data_file, resolve_erased,
     };
     pub use mineworld_contracts::{EventTypeId, SystemId};
-    pub use mineworld_kernel::{KernelError, System, SystemIdentity, SystemVersion, World};
+    pub use mineworld_kernel::{
+        KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, World,
+    };
     pub use serde::de::{DeserializeSeed, Deserializer, Error as DeError, MapAccess};
 }

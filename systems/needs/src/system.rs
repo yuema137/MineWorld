@@ -70,7 +70,7 @@ impl System for NeedsSystem {
                 .owning::<Needs>()
                 .owning::<Nourishment>()
                 .emitting::<NeedsAssigned>()
-                .emitting::<NourishmentAssigned>()
+                .emitting_internal::<NourishmentAssigned>()
                 .subscribing_to::<NeedsAssigned>()
                 .subscribing_to::<NourishmentAssigned>()
                 .subscribing_to::<ItemsConsumed>()
