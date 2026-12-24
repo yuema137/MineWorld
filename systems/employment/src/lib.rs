@@ -38,6 +38,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod clause;
 mod codec;
 mod lateness;
 mod section;

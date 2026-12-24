@@ -21,10 +21,9 @@ use mineworld_kernel::{Emission, WorldRead};
 use mineworld_sdk::interactions::Condition;
 use serde::{Deserialize, Serialize};
 
+use crate::clause::{Terms, staff};
 use crate::codec;
 use crate::component::Employment;
-use crate::interactions::{EmploymentParameters, parameters_held};
-use crate::wording::MONEY;
 
 /// How long the notice that a provision no longer applies stays on the board: one world day.
 const LIFTED_FOR: u64 = 86_400;
@@ -45,54 +44,13 @@ impl Posted {
     }
 }
 
-/// The terms a provision may change, compared to group employees (§6.2 C2).
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct Terms {
-    enabled: bool,
-    grace_minutes: u32,
-    per_late_minute: u64,
-    cap_per_shift: u64,
-}
-
-impl Terms {
-    fn of(parameters: &EmploymentParameters) -> Self {
-        Self {
-            enabled: parameters.deduction_enabled,
-            grace_minutes: parameters.grace_minutes,
-            per_late_minute: parameters.per_late_minute,
-            cap_per_shift: parameters.cap_per_shift,
-        }
-    }
-
-    /// The notice's words, in the employees' own perspective, from these resolved terms.
-    fn words(&self, title: &str) -> (String, Vec<WordingRef>) {
-        let money = |value: u64| WordingRef::Amount {
-            value: i64::try_from(value).unwrap_or(i64::MAX),
-            unit: MONEY.to_owned(),
-        };
-        if !self.enabled {
-            return (
-                format!(
-                    "My employer's rule: while \"{title}\" is in force, lateness costs no money."
-                ),
-                Vec::new(),
-            );
-        }
-        let mut refs = vec![money(self.per_late_minute), money(self.cap_per_shift)];
-        let late = if self.grace_minutes == 0 {
-            "a shift started late".to_owned()
-        } else {
-            refs.push(WordingRef::Duration(u64::from(self.grace_minutes) * 60));
-            "a shift started late by more than {2}".to_owned()
-        };
-        (
-            format!(
-                "My employer's rule: while \"{title}\" is in force, {late} costs {{0}} for each started minute, \
-                 at most {{1}} a shift."
-            ),
-            refs,
-        )
-    }
+/// The notice's words, in the employees' own perspective.
+fn words(terms: &Terms, title: &str) -> (String, Vec<WordingRef>) {
+    let (clause, refs) = terms.clause();
+    (
+        format!("My employer's rule: while \"{title}\" is in force, {clause}."),
+        refs,
+    )
 }
 
 /// One group of employees with the same resolved terms under the provision, and the topic they are told on.
@@ -106,27 +64,16 @@ struct Group {
 /// The groups `provision` binds while `held` (which includes it) holds: per employer, employees whose terms differ
 /// with and without it, by their resolved terms, in employee-id order; only where `announce_topic` names a topic.
 fn groups(world: &WorldRead<'_>, provision: &Condition, held: &BTreeSet<Condition>) -> Vec<Group> {
-    let mut without = held.clone();
-    without.remove(provision);
     let mut groups: Vec<Group> = Vec::new();
-    for (person, employment) in world.components::<Employment>() {
-        let job = employment.job();
-        if job.manages() {
-            continue;
-        }
-        let with = parameters_held(world, person, job, held);
-        let before = parameters_held(world, person, job, &without);
-        let Some(topic) = with.announce_topic.topic().map(str::to_owned) else {
+    for bound in staff(world, provision, held) {
+        let Some(topic) = bound.with.announce_topic.topic().map(str::to_owned) else {
             continue;
         };
-        let terms = Terms::of(&with);
-        if terms == Terms::of(&before) {
+        let terms = Terms::of(&bound.with);
+        if terms == Terms::of(&bound.without) {
             continue;
         }
-        let Ok(person) = PersonId::new(person, EntityType::Person) else {
-            continue;
-        };
-        let employer = job.employer();
+        let (person, employer) = (bound.person, bound.employer);
         match groups.iter_mut().find(|group| {
             group.employer == employer && group.topic == topic && group.terms == terms
         }) {
@@ -173,7 +120,7 @@ pub(crate) fn posted(
                 1
             }
         };
-        let (text, refs) = group.terms.words(&title);
+        let (text, refs) = words(&group.terms, &title);
         emissions.push(internal(&NoticeRequested::standing(
             group.topic,
             group.employer,
