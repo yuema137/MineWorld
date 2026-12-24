@@ -12,7 +12,8 @@
 `gate` builds the section "What I did and know" exactly as a language-model seat would get it, for every person of a
 world that needs no such seat, so it starts from an empty memory home: a line another section would have shown already
 still counts here, in this section. `agree` shares no code with the pack: it reads `mineworld perceived` and applies the
-rules as `ARC-405` states them, with the shipped 30 and 180 days. The thresholds stood before the first run and are not
+rules as `ARC-405` states them, with the shipped 30 and 180 days. It covers purchases, meals and votes, and is
+INCONCLUSIVE when nothing was forgotten by the last day compared (T-10). The thresholds stood before the first run and are not
 moved afterwards; `held_days` is never tuned on them.
 """
 
@@ -56,6 +57,7 @@ ballots:
 GATE_DAYS = (8, 30)
 """World days counted from 1, as people read them."""
 GATE_HOURS = (12, 18)
+AGREE_DAYS = (2, 8, 30, 40)
 
 type Fact = dict[str, JsonValue]
 
@@ -269,9 +271,10 @@ def _over(slot: str, kept: Kept, today: int) -> bool:
 
 def expected(
     facts: Iterable[Fact], me: str, food: frozenset[str], people: frozenset[str], until: int
-) -> Held:
-    """The rows `ARC-405` gives a person who perceived `facts`."""
+) -> tuple[Held, int]:
+    """The rows `ARC-405` gives a person who perceived `facts`, and how many rows time took from them."""
     held: Held = {}
+    forgotten = 0
     cleared: int | None = None
     for fact in facts:
         at, event = _int(fact["at"]), _int(fact["id"])
@@ -279,7 +282,10 @@ def expected(
             continue
         today = at // DAY
         if cleared != today:
-            held = {place: kept for place, kept in held.items() if not _over(place[0], kept, today)}
+            over = [place for place, kept in held.items() if _over(place[0], kept, today)]
+            for place in over:
+                del held[place]
+            forgotten += len(over)
             cleared = today
         for slot, subject, value in _taught(fact, me, food, people):
             old = held.get((slot, subject))
@@ -288,7 +294,7 @@ def expected(
             else:
                 days = old.days + (old.last_at // DAY != today)
                 held[slot, subject] = Kept(value, at, days, old.first, event)
-    return held
+    return held, forgotten
 
 
 def _taught(
@@ -482,10 +488,24 @@ def gate(binary: Binary, world: Path, saves: Sequence[Path]) -> bool:
     return met
 
 
-def agree(binary: Binary, world: Path, saves: Sequence[Path], days: Sequence[int]) -> bool:
+def agreement(rows: int, wrong: Sequence[str], forgotten: int, last: int) -> tuple[int, list[str]]:
+    """The exit code of `agree` (0 PASS, 1 FAIL, 2 INCONCLUSIVE) and what it says. A difference is a failure whatever
+    else is missing."""
+    lines = [
+        f"{rows} rows expected, {len(wrong)} difference(s); {forgotten} row(s) forgotten by day {last}",
+        *wrong[:20],
+    ]
+    if wrong:
+        return 1, ["FAIL", *lines]
+    if rows == 0 or forgotten == 0:
+        return 2, ["INCONCLUSIVE (nothing was done, or nothing forgotten)", *lines]
+    return 0, ["PASS", *lines]
+
+
+def agree(binary: Binary, world: Path, saves: Sequence[Path], days: Sequence[int]) -> int:
     people, food_called = population(world), food_names(world)
     wrong: list[str] = []
-    compared = 0
+    rows, forgotten = 0, 0
     for save in saves:
         streams = {person: perceived(binary, world, save, person) for person in people}
         for day in days:
@@ -494,16 +514,16 @@ def agree(binary: Binary, world: Path, saves: Sequence[Path], days: Sequence[int
             food = _food(answers, food_called)
             everybody = frozenset(answer.me for answer in answers)
             for answer in answers:
-                ours = expected(streams[answer.who], answer.me, food, everybody, at)
-                compared += len(ours)
+                ours, gone = expected(streams[answer.who], answer.me, food, everybody, at)
+                rows += len(ours)
+                forgotten += gone if day == max(days) else 0
                 wrong += differences(
                     f"{save.name} day {day} {answer.who}", ours, disclosed(answer.rows)
                 )
-    print(f"{compared} rows expected, {len(wrong)} difference(s)")
-    print("\n".join(wrong[:20]))
-    if compared == 0:
-        print("INCONCLUSIVE: nobody did anything")
-    return compared > 0 and not wrong
+    code, lines = agreement(rows, wrong, forgotten, max(days))
+    print(f"T-10 over {len(saves)} save(s), {len(people)} people, days {sorted(days)}")
+    print("\n".join(lines))
+    return code
 
 
 @dataclass(frozen=True)
@@ -596,7 +616,9 @@ def arguments() -> argparse.ArgumentParser:
         command.add_argument("--save", type=Path, action="append", required=True)
         command.add_argument("--mineworld", type=Path, required=True)
         if name == "agree":
-            command.add_argument("--day", type=int, action="append", required=True)
+            command.add_argument(
+                "--day", type=int, action="append", help="1, 2, …; 2, 8, 30 and 40"
+            )
     spend = commands.add_parser("cost", help="one world with the pack and without it")
     spend.add_argument("source", type=Path)
     spend.add_argument("--out", type=Path, required=True)
@@ -607,7 +629,7 @@ def arguments() -> argparse.ArgumentParser:
 
 
 def main(given: Sequence[str] | None = None) -> int:
-    """0: done, or every threshold met. 1: a threshold missed or a row that differs. 2: not measured."""
+    """0: done, or PASS. 1: a threshold missed or a row that differs. 2: not measured, or INCONCLUSIVE."""
     args = arguments().parse_args(given)
     try:
         if args.command == "town":
@@ -617,7 +639,7 @@ def main(given: Sequence[str] | None = None) -> int:
         if args.command == "gate":
             return 0 if gate(binary, args.world, args.save) else 1
         if args.command == "agree":
-            return 0 if agree(binary, args.world, args.save, args.day) else 1
+            return agree(binary, args.world, args.save, args.day or AGREE_DAYS)
         cost(binary, args.source, args.out, args.days, args.seed)
     except Unmeasured as why:
         print(f"INCONCLUSIVE: {why}", file=sys.stderr)

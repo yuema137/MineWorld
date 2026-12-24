@@ -10,6 +10,7 @@ import sqlite3
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 import yaml
@@ -68,6 +69,10 @@ def vote(number: int, at: int, voter: str = ME) -> Fact:
     return fact(number, at, "voted", {"ballot": 1, "voter": person, "choice": "yes"})
 
 
+def _rows(stream: list[Fact], *given: object) -> dict[tuple[str, str], Any]:
+    return tool.expected(stream, *given)[0]
+
+
 def test_an_own_act_is_mine_the_newest_of_its_subject_and_not_after_the_question() -> None:
     stream = [
         sold(1, NINE),
@@ -123,6 +128,31 @@ def test_acts_are_counted_by_age_and_a_vote_of_the_first_day_apart() -> None:
     assert counted == {"week": (1, 1), "month": (1, 0), "vote": (1, 1), "shop": (0, 0)}
 
 
+def test_newer_prices_do_not_push_an_own_act_off_the_page() -> None:
+    """T-10b. Forty prices seen after the purchase: the purchase is still stated, as gate M-1 asks. Mutant: the
+    section is filled newest first."""
+    from memory_fixtures import seat_view
+
+    from mineworld_cognition.memory.names import NameBook
+
+    prices = [saw(COFFEE, 200 + n, at=NINE + n * 60) for n in range(40)]
+    with seat_view() as store:
+        seen = observation([bought(BREAD, 95), *prices], bread_here=False)
+        page = tool.page_of(seen, NameBook.load(store))
+    shares = _shares()
+    tool.judge(shares, [tool.Act("bought", BREAD, NINE, 95)], page, "ann", DAY)
+    assert (shares["week"].asked, shares["week"].shown) == (1, 1)  # pyright: ignore
+
+
+def test_agreement_needs_rows_and_something_forgotten_and_a_difference_always_fails() -> None:
+    assert tool.agreement(50, [], 3, 40)[0] == 0
+    assert tool.agreement(50, [], 0, 40)[0] == 2
+    assert tool.agreement(0, [], 3, 40)[0] == 2
+    code, lines = tool.agreement(50, ["ann: differs"], 0, 40)
+    assert code == 1 and "ann: differs" in lines
+    assert "3 row(s) forgotten by day 40" in tool.agreement(50, [], 3, 40)[1][1]
+
+
 def test_a_missed_threshold_fails_and_names_who_and_nothing_asked_is_not_a_pass() -> None:
     shares = _shares()
     assert tool.verdict(shares)[0] is False
@@ -142,31 +172,29 @@ def test_the_oracle_counts_days_restarts_on_another_shop_and_forgets() -> None:
     """The rules of ARC-405 by hand: two days at one shop are two days; another shop starts again; what is over
     leaves at the next taught fact, also one that teaches me nothing of my own."""
     two = [sold(1, NINE), sold(2, NINE + 60), sold(3, DAY)]
-    held = tool.expected(two, ME, FOOD, PEOPLE, DAY)
+    held = _rows(two, ME, FOOD, PEOPLE, DAY)
     key = ("economy.i-bought", BREAD)
     assert (held[key].days, held[key].first, held[key].newest) == (2, 1, 3)
-    moved = tool.expected([*two, sold(4, 2 * DAY, place=KIOSK)], ME, FOOD, PEOPLE, 2 * DAY)
+    moved = _rows([*two, sold(4, 2 * DAY, place=KIOSK)], ME, FOOD, PEOPLE, 2 * DAY)
     assert (moved[key].days, moved[key].first) == (1, 4)
 
     stream = [vote(1, NINE), sold(2, NINE + 60)]
-    on_the_last_day = tool.expected(
-        [*stream, sold(9, 30 * DAY, buyer=BEN)], ME, FOOD, PEOPLE, 99 * DAY
-    )
+    on_the_last_day = _rows([*stream, sold(9, 30 * DAY, buyer=BEN)], ME, FOOD, PEOPLE, 99 * DAY)
     assert set(on_the_last_day) == {key, ("governance.my-vote", "1")}
-    after = tool.expected([*stream, sold(9, 31 * DAY, buyer=BEN)], ME, FOOD, PEOPLE, 99 * DAY)
+    after = _rows([*stream, sold(9, 31 * DAY, buyer=BEN)], ME, FOOD, PEOPLE, 99 * DAY)
     assert set(after) == {("governance.my-vote", "1")}
+    gone = tool.expected([*stream, sold(9, 31 * DAY, buyer=BEN)], ME, FOOD, PEOPLE, 99 * DAY)[1]
+    assert gone == 1
     # A fact of a kind that teaches nothing clears nothing.
     quiet = [*stream, fact(9, 31 * DAY, "weather-changed", {})]
-    assert key in tool.expected(quiet, ME, FOOD, PEOPLE, 99 * DAY)
+    assert key in _rows(quiet, ME, FOOD, PEOPLE, 99 * DAY)
 
 
 def test_the_packs_rows_are_read_in_the_oracles_shape_and_a_difference_is_named() -> None:
     row = {**bought(BREAD, 3), "value": [267, MART], "last_at": DAY, "days": 2, "cites": ["1", "3"]}
     mine = {**voted(1, 8), "value": "yes"}
     theirs = tool.disclosed([row, saw(COFFEE, 5), mine])
-    ours = tool.expected(
-        [sold(1, NINE), sold(3, DAY), vote(8, DAY + 60)], ME, FOOD, PEOPLE, 2 * DAY
-    )
+    ours = _rows([sold(1, NINE), sold(3, DAY), vote(8, DAY + 60)], ME, FOOD, PEOPLE, 2 * DAY)
     key = ("economy.i-bought", BREAD)
     assert theirs[key] == ours[key]
     assert tool.differences("ann", {key: ours[key]}, {key: theirs[key]}) == []
