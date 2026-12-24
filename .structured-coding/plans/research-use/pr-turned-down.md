@@ -2,12 +2,14 @@
 
 ## DRAFT. Not frozen; nothing here is implemented
 
-**Date:** 2026-12-24. **Audit base:** `origin/main @ fb1660030`; `drive` and the evidence on #871 (`763cba136`); `recollection` on
+**Date:** 2026-12-24, r2. **Audit base:** `origin/main @ fb1660030`; `drive` and the evidence on #871 (`763cba136`); `recollection` on
 #912 (`110279953`). Neither is merged.
+**r2** answers the red team's D1 to D8 (§12): the first PR is the feeling alone, the line that held `drive` back is gone, and nothing about `drive` is
+sized before #871's separate threshold has run.
 **The finding:** `evidence/mt-2/town-run.md`, "What a refusal changes" (#871). In a town where everybody is on `drive`, one
 person asks up to ten others within a minute, the next one a median of 1 s after a refusal.
-**Not in this design:** one threshold for seeking company and for accepting it. That is the first cause of the 84 to 86 % refusals, and
-#871 is trying a separate one. Every baseline below is taken again after that change.
+**Not in this design:** one threshold for seeking company and for accepting it. #871 is trying a separate one. **It comes first:** 98 % of the refusals
+(395 of 398, 391 of 404, 396 of 402) came from people who wanted neither company nor solitude and were in no activity. Such a threshold may turn many of them into a yes.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1 to E-9); `ARC-28`; INV-4, INV-13. No cap, no quota, no hint to a model.
 **Decision records:** one per part when it is frozen; no number is reserved here.
 
@@ -15,45 +17,53 @@ person asks up to ten others within a minute, the next one a median of 1 s after
 
 ## 1. In short
 
-| Part | What is missing | What it would change | Recommendation |
+| Part | What is missing | What it would change | State |
 | --- | --- | --- | --- |
-| **(b)** a refusal is felt, and passes | being turned down leaves no trace in the person | when they ask again, and what they do instead | **first PR (TD-1)**, off by default |
-| **(a)** asking and answering take time | a question and its answer are over within a second | what a player sees; **not** how many are asked | second (TD-2) |
-| **(c1)** a refusal is remembered | after 30 minutes nothing says who said no | whom they ask first | third (TD-3), after #912 |
+| **(b)** a refusal is felt, and passes | being turned down leaves no trace in the person | what the person perceives of themselves. **By itself it does not change what `drive` does** | **first PR (TD-1)**, off by default |
+| `drive`'s answer to the feeling | `drive` reads no such feeling | when it asks again | decided after the new baseline (§4.5) |
+| **(a)** asking and answering take time | a question and its answer are over within a second | what a player sees; **not** how many are asked | later (TD-2) |
+| **(c1)** a refusal is remembered | after 30 minutes nothing says who said no | whom they ask first | later (TD-3), after #912 |
 | **(c2)** willingness can be perceived | nobody can see who would like company | whether they ask at all | a design of its own |
 
-The arithmetic of §2 gives this order. **It corrects an expectation:** letting a question take its real time, about 5 s,
-leaves "nine or ten people asked in a minute" exactly as it is.
+**It corrects an expectation:** letting a question take its real time, about 5 s, leaves "nine or ten people asked in a minute" exactly as it is.
 
 ## 2. What the recorded towns say about each part
 
 The three `drive` towns of #871 (seeds 1 / 2 / 3, eleven residents, three days), read again by
-[`evidence/turned-down/replay.py`](evidence/turned-down/replay.py). It is arithmetic on asks that were made, not a run: nobody in it acts
-differently, and an ask that would only come later counts as withheld. So it says how often a rule would act, not what a town would do.
-EXPLORATORY.
+[`evidence/turned-down/replay.py`](evidence/turned-down/replay.py). It is arithmetic on asks that were made, not a run: the answers stay as recorded, and who is
+where is ignored. So it says how often a rule would act, not what a town would do. EXPLORATORY, and **to be taken again after #871's threshold**, which may change every row.
 
 | | seeds 1 / 2 / 3 |
 | --- | --- |
 | invitations; most by one person in 60 s | 475 / 469 / 471; 10 / 9 / 10 |
 | **(a)** the same, if a question and its answer take 5 s | 10 / 9 / 10 |
 | … if they take 10 s; 30 s | 6 / 6 / 6; 2 / 2 / 2 |
-| **(b)** invitations left, if one refusal is felt at 300 of 1 000 and halves in 6 min (§4.2) | 37 / 35 / 38 % |
-| … most by one person in 60 s | 2 / 3 / 2 |
-| … acceptances left of those recorded, of 50 / 43 / 53 | 23 / 17 / 26 |
 | **(c1)** invitations to somebody whose last answer was no | 65 / 68 / 68 % |
 | yes, when the last answer was no; when never asked before | 9 / 8 / 7 %; 15 / 13 / 16 % |
 | yes, when the last answer was yes | 11 / 9 / 33 %, of 43 / 33 / 42 asks |
 | **(c2)** refusals at which somebody else there did want company (#871's table) | 12 / 21 / 15 % |
 
+**(b), if a person asked only while their wish for company is in a higher band than the feeling.** Two ends: a withheld ask is lost, or it is made as soon as the
+feeling allows, if the person still wants company then.
+
+| Strength, half-life; the words begin at | Invitations left, lost … retried | Acceptances left of 50 / 43 / 53, lost … retried |
+| --- | --- | --- |
+| 300, 6 min; 200 | 37 / 35 / 38 … 65 / 55 / 59 % | 23 / 17 / 26 … 20 / 17 / 23 |
+| 300, 6 min; 100 | 36 / 35 / 38 … 56 / 48 / 51 % | 20 / 16 / 25 … 19 / 16 / 23 |
+| 300, 6 min; 400 | 60 / 54 / 59 … 82 / 73 / 76 % | 32 / 24 / 37 … 32 / 24 / 36 |
+| 150, 6 min; 200 | 60 / 55 / 59 … 81 / 71 / 75 % | 32 / 24 / 37 … 32 / 24 / 36 |
+| 300, 45 min; 200 | 33 / 31 / 31 … 38 / 35 / 35 % | 18 / 15 / 21 … 17 / 11 / 20 |
+
 What follows from it:
 
 1. **(a) is honest physics and no cure.** Only an unrealistic 30 s would slow the burst.
-2. **(b) is the only part that touches the burst, and it has a price.** About half of the recorded acceptances came to an ask it would
-   have held back. Some would come later instead, some not at all. People may be lonelier with it. That is measured (§8), not assumed away.
-3. **(c1) says whom, not whether.** Somebody who said no is about half as likely to say yes as somebody never asked. With ten others in
-   town there is soon nobody left who was never asked.
-4. **(c2) can redirect only one refusal in five to eight.** At the others there was nobody willing. Its larger effect would be not asking.
-5. Most first asks come in the very second the want reaches its first band (300). A refusal leaves the want where it is, so the next ask follows one second later.
+2. **(b) with such a rule spreads asking out, and may not make up the lost meetings.** Retrying brings invitations back, but no acceptances.
+3. **The strength matters through one step:** whether one refusal is enough for the first word, or two are needed. 150 at a threshold of 200 does what 300 does at 400.
+4. **A plain pause does the same.** The red team replaced the feeling by "no ask for 60 s after a no, unless lonely" and kept 178 / 177 / 184 asks, against 176 / 167 / 181 with the feeling,
+   among them every ask that the feeling keeps. In these towns such a rule adds nothing that a timer would not.
+5. **(c1) says whom, not whether.** Somebody who said no is about half as likely to say yes as somebody never asked.
+6. **(c2) can redirect only one refusal in five to eight.** At the others there was nobody willing. Its larger effect would be not asking.
+7. Most first asks come in the very second the want reaches its first band (300). A refusal leaves the want where it is, so the next ask follows one second later.
 
 ## 3. What the literature supports
 
@@ -75,19 +85,17 @@ invitation and asks once, so it gives neither a size of the change nor a duratio
 
 What the design takes from it, and what it does not:
 
-- **Supported:** it is felt; it is weaker within minutes; it is directed at whoever refused more than at others.
+- **Supported:** it is felt, and it is weaker within minutes. That it is directed at whoever refused more than at others rests on one small study (Maner et al., Study 4, 34 people).
 - **Weakly supported: how long.** −1.36 to −0.76 in 4.85 min is a half-life of about 6 min, if the two measures count as one scale and the
-  fall as exponential. Both are assumptions, the study itself found no clear effect of time, and distraction may do part of it. So: minutes, not days. The 45 min of anxious people is the long arm.
-- **Weakly supported: how strong.** Mild, by Givi & Kirk. No source gives a number for our scale. Ours is authored and always run beside zero.
+  fall as exponential. Both are assumptions, the study itself found no clear effect of time, and distraction may do part of it. So: minutes, not days. The 45 min of anxious people is known only at second hand, so that arm counts as authored.
+- **Weakly supported: how strong.** Mild, by Givi & Kirk, mostly from imagined invitations. No source gives a number for our scale. Ours is authored and always run beside zero.
 - **What it does to asking somebody else: the nearest evidence speaks against holding back after one mild refusal.** This was corrected on 2026-12-24, after reading the two papers
   in full. The first draft said that the laboratory finds more interest in new people and the diaries find withdrawal. Büttner et al. offer one account of both: withdrawal goes with strong threat, approach with weak threat.
   A declined invitation is the weak case, and inviters say they would invite again. The studies are correlational here, and concern friends, partners and family rather than somebody asked at the next table.
 - **How often.** Residents in the recorded towns are turned down about twelve times a day each. People in the diaries note being ignored or excluded, for any reason, two to three times a week. The two are not the same event, but a
   person refused twelve times a day is outside what these studies saw.
 
-**Consequence for the review.** §4.4's policy line, at one refusal and a mild wish, holds a person back where the evidence suggests approach. That meets this design's own stop condition (§9). What the evidence does fit is holding back
-only once the feeling is strong, that is `hurt`, after several refusals in a short time. §§4 to 10 are left as they were for the red team; Q-TD-2's recommendation is **open** until then.
-
+**So no rule that holds a person back is part of TD-1** (§4.5).
 
 ## 4. (b) A refusal is felt, and passes — TD-1
 
@@ -115,7 +123,7 @@ words       from 200 "a little let down", from 500 "hurt"
 | --- | --- | --- | --- |
 | `turned_down_by` | **0: off** | 0 … 1 000 | authored. Arms 150, 300, 600 |
 | `turned_down_half_life_minutes` | 6 | 1 … 1 440 | §3, weak. Arms 3 and 45 |
-| `turned_down_thresholds` | [200, 500] | two, increasing | authored |
+| `turned_down_thresholds` | [200, 500] | two, increasing | authored. Arms [100, 500] and [400, 700]: whether one refusal has a word, or only the second (§2, 3) |
 
 - The first two may be scoped by the person (`actor`), so a class, or later a trait such as fear of negative evaluation, can feel more or for longer.
 - One refusal at 300 reads "a little let down" for 3.5 min. Two at once make 510, "hurt". Nothing counts refusals or names a person.
@@ -129,23 +137,33 @@ One more entry in `felt`, to the holder only: the word, in the server's wording 
 without knowing its entries. Nobody else is told. When the word changes is an occasion to think, as for every felt state: the state only falls
 between facts, so `next_band_change` finds the second by the bisection it already uses. The half-life and the instant are told to nobody.
 
-### 4.4 What each Controller does with it
+### 4.4 What changes, and what does not
 
-| Controller | |
+| Controller | With the feeling on |
 | --- | --- |
-| people played by a human, outside agents, models | read the word and do as they like |
-| `drive` | one line of policy data, absent by default: `held_back_by: { invite: let-down, approach: let-down }`. Such an entry is passed over while the wish it serves is in no higher band than the feeling. The next entries of the list stand: accept, join, go where people are |
-| `rule`, `motivated` | read nothing; their facts do not change |
+| people played by a human, outside agents, models | read the word, and do as they like |
+| `drive`, `rule`, `motivated` | **do what they do today.** `drive` reads `motives`, not `felt`; its acts stay the same, at the most it is asked at more instants |
 
-This is a conflict of two felt states, not a brake on asking: somebody lonely asks although they are a little let down, and it holds for whoever
-is asked. It is a policy of family M in data (E-7), and removing the line gives today's `drive`.
+**§23.5, answered.** It is one declared rule of its owner, the same for everybody, told in plain words, and it asks nothing of anybody. With the perception held fixed, no act changes.
 
-**§23.5, answered.** The world rule changes only what the person perceives; the Controller decides. With the perception held fixed, nothing else
-acts on behaviour. Point 4 is the one to press: the policy line names `invite`. It names the *act the feeling is about*, as `serves` names acts. **The red team should say whether that passes.**
+**What a player notices:** after Ann turns you down, your own panel says "a little let down", and a few minutes later it is gone. Nothing else.
 
-### 4.5 What a player notices
+### 4.5 `drive`'s answer: later, and not by naming `invite`
 
-After Ann turns you down, your panel says "a little let down", and a few minutes later it is gone. Vera, turned down at the next table, does not turn to you in the same second. She drinks her coffee, and may ask later.
+r1 had a line of policy data, `held_back_by: { invite: …, approach: … }`. **It is withdrawn.** It named the acts to suppress, which §23.5 calls a patch; it did what a timer does (§2, 4);
+and for one mild refusal the literature points the other way (§3). Whatever comes later:
+
+1. is decided only after #871's threshold and a new baseline: there may be few refusals left;
+2. is keyed on a **property that an action's contract declares**, "another person can refuse this", and names no act;
+3. is an authored assumption of family M, off by default, and says so;
+4. is compared with a plain pause of 60 s. If the two cannot be told apart, the report says so and it is not kept.
+
+It would change `drive`'s decision schema and give `drive` a new input, the feeling's band.
+
+### 4.6 Public changes and saves
+
+- `motives.felt` gains a possible entry. The section `configure/motivation.yaml` gains three keys, and `motivation-interactions-configured` the same three fields. `motivation` newly reduces `invitation-declined`.
+- A new stored component, so `motivation`'s version rises: a save of a world with `motivation` is refused by name. **No bundled world and no saved fixture uses `motivation` today**, on main or on #871 (only test worlds, built when the test runs). Checked again before the merge.
 
 ## 5. (a) Asking somebody, and waiting for the answer, take time — TD-2
 
@@ -214,11 +232,10 @@ quality of the other figures. So it is **not** part of TD-1 to TD-3.
 | Arm | For |
 | --- | --- |
 | base | everything off; must repeat the base build's facts, but for the configured facts |
-| `turned_down_by` 300 without `drive`'s line | the control: the feeling alone must change no act of `drive`, only its occasions |
-| 150, 300, 600 at 6 min; 300 at 3 and 45 min, with the line | TD-1 |
-| `ask_seconds` 2, `answer_seconds` 2, `wait_seconds` 30 | TD-2, alone and with TD-1 at 300 |
+| the feeling at 150, 300, 600; 3, 6, 45 min; thresholds from 100, 200, 400 | TD-1: every act of `drive`, `rule` and `motivated` is the base's. Read: how long and how often a day each person has a word, and which |
+| `drive`'s later answer; a plain pause of 60 s | §4.5, only after the new baseline |
+| `ask_seconds` 2, `answer_seconds` 2, `wait_seconds` 30 | TD-2 |
 | `prefer` absent, `regard`, `remembered` | TD-3 |
-| `rule` and `motivated` in the TD-1 world | their facts are unchanged |
 
 **Read for each:** invitations per person and waking hour; the time from a refusal to the next question; most different people asked in a minute; the share accepted; how often the same person is asked after a no; hours in a shared activity; hours awake and lonely; how unevenly invitations fall on people.
 `refusals.py`, `summary.py`, `asks.py` and `replay.py` give all but the last.
@@ -226,7 +243,7 @@ quality of the other figures. So it is **not** part of TD-1 to TD-3.
 **What counts, written before the run:**
 
 - Fewer invitations is **not** a success. It is what the rule does (E-6), and no arm is chosen for its number.
-- **Against TD-1:** in all three seeds, hours in a shared activity fall by a tenth or more **and** hours awake and lonely rise by a tenth or more, and by 0.25 h a day or more. Then it stays off, and the report says that the feeling costs people company. These limits are authored.
+- **Against `drive`'s later answer:** in all three seeds, hours in a shared activity fall by a tenth or more **and** hours awake and lonely rise by a tenth or more, and by 0.25 h a day or more. Then it is not kept, and the report says that holding back costs people company. These limits are authored.
 - **Against a claim:** whatever holds only at one strength or one half-life is reported as a property of that number.
 - Three seeds of eleven people show large differences only. No claim about real people follows.
 
@@ -236,14 +253,14 @@ A paid run with models is **not** asked for here.
 
 | PR | Content | Needs | Touches |
 | --- | --- | --- | --- |
-| **TD-1** | §4: one state, three parameters, two words, one policy line in `drive` | #871 merged | `motivation`, `cognition/drive`, label packs, MODULE_SPEC, reference |
+| **TD-1** | §4.1 to §4.4: one state, three parameters, two words | nothing; its use in the towns is judged after #871 | `motivation`, label packs, MODULE_SPEC, reference |
+| — | the new baseline, then §4.5 | #871's threshold on three seeds | `cognition/drive` |
 | TD-2 | §5 | #871 merged | `group-activity`; no rule in a client, the offers carry it |
 | TD-3 | §6 | #912 merged | `group-activity`, `cognition/drive` |
 | — | §7, W-2 | its own design | |
 
-**TD-1 is the smallest useful one:** it is one state in a pack that already owns such states, it reaches the people who read `felt` with no change in a reader, and it is the only part that touches the finding. TD-3 with `prefer: regard` is smaller still, but would change little.
-
-Saves: TD-1 raises `motivation`'s version and TD-2 `group-activity`'s, so older saves of worlds with those packs are refused by name, as with every such change.
+**TD-1 is the smallest useful one:** one state in a pack that already owns such states, read by people and models with no change in a reader. **It does not cure the burst.** TD-2 raises `group-activity`'s version, so it too refuses older saves by name;
+`visitor-in-flats` (both towns) must then be recorded again.
 
 **TD-1's tests, in outline:**
 
@@ -254,19 +271,20 @@ Saves: TD-1 raises `motivation`'s version and TD-2 `group-activity`'s, so older 
 | T-3 | only the inviter, only for a refusal; the decliner and those present are told nothing | read from the decliner's side; disclosed to others |
 | T-4 | killed and resumed while it fades: the same words at the same seconds | fading counted from the restart |
 | T-5 | off: stored bytes, records and facts as in the base build, but for the configured fact | a default other than 0 |
-| T-6 | `drive` with the line: let down and wanting company, joins or waits; lonely, asks. Without the line: today's acts | the line read without comparing bands |
+| T-6 | on, in a `drive` town: every act and its second are the base's | `drive` reading the feeling |
 
-**Stop and return to the operator if** the red team finds that §4.4's line is a patch under §23; if a world with it off changes; or if a source, read in full, contradicts §3.
+**Stop and return to the operator if** a world with it off changes; if with it on an act of `drive`, `rule` or `motivated` changes; or if a source, read in full, contradicts §3.
 
 ## 10. Questions for the operator
 
+**One question now:**
+
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| Q-TD-1 | Should somebody who is turned down feel it for a few minutes ("a little let down"), and then get over it? That people feel it is well supported. How strongly after one polite "no" is not, so the strength is ours | **Yes, off by default**, and always tried beside "no feeling at all" |
-| Q-TD-2 | Should a self-driven resident who is let down hold back from asking the next person, unless they are really lonely? In daily life people withdraw after a strong hurt, but after a mild one they rather turn to others (§3). People may meet less often because of it | **Open until the review.** The first draft said yes, as a switch of its own. The evidence supports it at most after several refusals in a short time |
-| Q-TD-3 | Should asking and answering take a few seconds, for everybody, players too? It looks more natural, but does not make people ask less | **Yes, as the second step**, off by default |
-| Q-TD-4 | Should people remember for about a month who said yes or no, and ask first whoever said yes? Nobody is ever ruled out | **Yes, as the third step**, once the memory of #912 is in |
-| Q-TD-5 | Should one be able to see that somebody would like company before asking? | **Only if that person chooses to show it.** A design of its own later; never by reading a private feeling |
+| Q-TD-1 | Should somebody who is turned down feel it for a few minutes ("a little let down"), and then get over it? By itself it does not change what self-driven residents do. That people feel it is well supported. How strongly after one polite "no" is not, so the strength is ours | **Yes, off by default**, and always tried beside "no feeling at all" |
+
+**Not asked yet:** whether self-driven residents should hold back after a no (after the new accepting rule has been tried); whether asking takes a few seconds (TD-2; we lean to yes); whether people remember who said yes or no (TD-3; we lean to yes);
+whether somebody can show that they would like company (§7; we lean to yes, only by their own choice).
 
 ## 11. Gaps
 
@@ -275,15 +293,16 @@ Saves: TD-1 raises `motivation`'s version and TD-2 `group-activity`'s, so older 
 | G-TD-1 | An invitation that runs out unanswered is not felt: no fact states it. MC-1 handles being ignored in a conversation |
 | G-TD-2 | Being refused by a friend hurts more (Nezlek et al.), with no size here. TD-1 treats everybody alike |
 | G-TD-3 | Regard falls by 30 for each refusal and never recovers by default. Counting invitations alone, most pairs in the recorded towns end below zero (#871). Fewer refusals soften that; the number itself is F-MT2-49's question |
-| G-TD-4 | Gerber & Wheeler, Blackhart et al. and Nezlek et al. were read only as abstracts, Zadro et al. at second hand (§3). Givi & Kirk and Büttner et al. are read; not their online supplements |
-| G-TD-5 | `replay.py` needs `summary.py` and `asks.py`, which arrive with #871. It recomputes the wish for company, up to 2 points low at a threshold, and allows for that |
+| G-TD-4 | Gerber & Wheeler, Blackhart et al. and Nezlek et al. were read only as abstracts, Zadro et al. at second hand. Givi & Kirk's five studies and Büttner et al. up to the general discussion are read; not their online supplements |
+| G-TD-5 | `replay.py` takes functions out of the text of `summary.py` and `asks.py`, which arrive with #871; then it imports them. It recomputes the wish for company, up to 2 points low at a threshold, and allows for that |
 
 ## 12. Ledger (live)
 
 | Item | State |
 | --- | --- |
-| Red-team review | [ ] |
-| Operator rulings Q-TD-1 to Q-TD-5 | [ ] |
-| G-TD-4, the two papers in full | [x] 2026-12-24; §3 corrected, Q-TD-2 reopened |
+| Red-team review of r1 (`75b46cbb4`): D1 to D8 | [x] folded in r2: D1 §4.4; D2 §4.5; D3 header, §8, §9; D4, D5 §2, §4.2; D6, D7 §3; D8 §4.6 |
+| Red-team review of r2 | [ ] |
+| Two nearest papers read (D6) | [x] §3: a mild threat goes with approach, a strong one with withdrawal |
+| Operator ruling Q-TD-1 | [ ] |
 | Baseline again after #871's separate threshold | [ ] |
 | Freeze of TD-1 | [ ] |
