@@ -432,6 +432,22 @@ class ControllerConfig(ConfigModel):
             " the older is replaced, so a run whose log must be whole for the `claims` report needs it large enough."
         ),
     )
+    words_with_act: bool = Field(
+        default=False,
+        description=(
+            "Whether one answer may hold words and an act (`ARC-402`): the person speaks and does one thing, each"
+            " judged and settled alone. `false`, the default, keeps one act per answer and the request byte for byte."
+            " In a lockstep run a seat with it needs `1 + 2 x attempts` of its `semantic` retry layer to be at most"
+            " the requests one step allows, 5."
+        ),
+    )
+    answer_tokens: Annotated[int, Field(ge=128, le=2048)] = Field(
+        default=256,
+        description=(
+            "The most tokens the model may write in one answer, from 128 to 2048. A longer answer is cut and asked"
+            " again. An answer with words, an act and several citations needs more than the default: 512 is enough."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -567,6 +583,12 @@ class ControllerOverrides(ConfigModel):
     )
     decision_log_mib: Annotated[int, Field(ge=1, le=1024)] | None = Field(
         default=None, description="Overrides `[controller]` decision_log_mib for this seat."
+    )
+    words_with_act: bool | None = Field(
+        default=None, description="Overrides `[controller]` words_with_act for this seat."
+    )
+    answer_tokens: Annotated[int, Field(ge=128, le=2048)] | None = Field(
+        default=None, description="Overrides `[controller]` answer_tokens for this seat."
     )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."
