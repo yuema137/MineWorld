@@ -40,9 +40,9 @@ MODULES = (
 )
 
 
-KNOWN_PLACES = 2
-"""A café block has nine places, so this limit makes a person forget the oldest within the two days. In the nightly
-gates nobody reaches the shipped limit of 256 (S-6)."""
+KNOWN_PLACES = 9
+"""Some people meet more places than this within the two days, so they forget some; the others keep a good number of
+rows, which S-5 compares. In the nightly gates nobody reaches the shipped limit of 256 (S-6)."""
 
 
 @pytest.fixture(scope="module")

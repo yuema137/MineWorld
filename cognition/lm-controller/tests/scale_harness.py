@@ -100,7 +100,8 @@ class ScaleSpec:
     plateau_day: int | None = None
     """AS28-12' (b) (S-7b): the day, counted from each seat's first fact, its private bytes are measured at."""
     anchors_max: int | None = None
-    """A smaller limit on known places and things than the fixture's, so that S-6 sees the oldest being forgotten."""
+    """A smaller limit on known places and things than the fixture's, so that S-6 sees the limit at work;
+    which row goes is `test_scope_tables.py`'s."""
     window_checks: bool = False
     """The probe's R-W0 and R-W1 (S-7w, step-28 §15.1.6): `consolidate` only."""
 
