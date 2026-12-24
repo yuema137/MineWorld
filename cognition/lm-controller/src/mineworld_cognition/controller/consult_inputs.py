@@ -55,9 +55,11 @@ def prepare(
     trigger: Trigger,
     heard_at: int,
     holding: bool = False,
+    unmet: tuple[str, ...] = (),
 ) -> Prepared:
     """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory.
-    `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`)."""
+    `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`).
+    `unmet`: as `ConsultInput.unmet`."""
     names = NameBook.load(store)
     trigger = with_talking(store, trigger)
     situation = Situation.of(observation, names, locale=controller.locale, holding=holding)
@@ -96,6 +98,9 @@ def prepare(
             locale=controller.locale,
             shuffle_people=controller.shuffle_people,
             name_check=names_checked,
+            words_with_act=controller.words_with_act,
+            answer_tokens=controller.answer_tokens,
+            unmet=unmet,
         ),
         decision=DecisionInput(
             persona=persona,
@@ -109,6 +114,9 @@ def prepare(
             name_check=names_checked,
             locale=controller.locale,
             to_fill=to_fill_text(fillables),
+            words_with_act=controller.words_with_act,
+            answer_tokens=controller.answer_tokens,
+            unmet=unmet,
         ),
         world_at=world_at,
         defects=tuple(recalled.defects),
