@@ -19,6 +19,7 @@ from mineworld_sdk.wire.contract import Observation, PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue
 
 from mineworld_cognition.controller.consult import AttemptRecord, ConsultRecord
+from mineworld_cognition.controller.failures import FailureRecord
 from mineworld_cognition.controller.log import DecisionInput, DecisionRecord
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
@@ -120,6 +121,7 @@ def _decision(
     at: int = EIGHT,
     locale: str = "en",
     to_fill: str = "",
+    refusal: str = "",
 ) -> DecisionRecord:
     """The decision that said the line `event`, with what its prompt held."""
     observed: dict[str, JsonValue] = {"observer": who, "at": at, "self_location": None}
@@ -140,7 +142,10 @@ def _decision(
         recalls=(),
         quoted=(Quoted(quote="q", resolved=None, outcome=outcome),),
     )
-    attempt = AttemptRecord(layer="none", key="k", failure=None, text=words)
+    attempts = [AttemptRecord(layer="none", key="k", failure=None, text=words)]
+    if refusal:
+        failure = FailureRecord(cls="semantic", reason="rejected", retryable=True, note=refusal)
+        attempts.insert(0, AttemptRecord(layer="semantic", key="k", failure=failure, text=""))
     return DecisionRecord(
         seat="carol",
         consult=1,
@@ -165,7 +170,7 @@ def _decision(
         record=ConsultRecord(
             outcome="chose" if unsaid else "acted",
             cause=cause if unsaid else None,
-            attempts=(attempt,),
+            attempts=tuple(attempts),
             proposal=None if unsaid else said,
             request=None,
         ),
@@ -411,6 +416,14 @@ def test_a_strange_name_the_world_gives_to_somebody_is_strange_no_longer() -> No
     assert (20, True) in names, "nobody bore it yet"
     assert (22, True) not in names and (23, True) not in names
     assert not any("wes" in reason for day in report.days for reason in day.flagged)
+
+
+def test_what_the_world_refused_a_choice_with_was_shown() -> None:
+    facts = [*WORLD, _line(20, CAROL, BOB, "At most $4.00, so Marco says.")]
+    for refusal, status in (("Marco may take at most $4.00", "shown"), ("", "unshown")):
+        rows = claims(facts, [_decision(20, refusal=refusal)]).values
+        assert [r.status for r in rows if r.kind == "money"] == [status]
+        assert any(r.strange for r in rows) == (not refusal)
 
 
 def test_a_name_shown_only_among_the_fillers_was_shown() -> None:

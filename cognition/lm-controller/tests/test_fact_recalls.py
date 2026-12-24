@@ -39,6 +39,7 @@ from mineworld_cognition.controller.consult import (
     LayerPolicies,
     NewestState,
     consult,
+    refusal_note,
 )
 from mineworld_cognition.controller.deadline import Expired, Expiry
 from mineworld_cognition.controller.fill.base import (
@@ -466,8 +467,9 @@ def _consult(
     fillables: tuple[Fillable, ...] = (),
     name_check: bool = True,
     answer: Answered | RefusedRequest | None = None,
+    note: str | None = None,
 ) -> ConsultRecord:
-    """`answer`: what the world says to every request, instead of accepting it."""
+    """`answer`: what the world says to every request, instead of accepting it; `note`: how it words a refusal."""
     clock = _Clock()
     state = NewestState(situation=_situation(), observation=_observation())
 
@@ -490,6 +492,7 @@ def _consult(
         ),
         limits=ConsultLimits(expiry=Expiry(20.0), max_calls=max_calls),
         affordable=lambda _request: affordable,
+        refusal=lambda refused: note or refusal_note(refused, None),
     )
     given = ConsultInput(
         seat=EntityKey("alice"),

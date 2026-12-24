@@ -369,8 +369,11 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
                 input.fillables,
                 heard=input.trigger.words,
                 locale=input.locale,
-                # Without the re-asks: they repeat the refused answer, and would make its name a known one.
-                names_in=_shown_text(request_for(())) if input.checks_names else None,
+                # Without the re-asks that repeat a refused answer: they would make its name a known one. What the
+                # world refused with was shown to the person as anything else was.
+                names_in=_shown_text(request_for(_world_said(feedback)))
+                if input.checks_names
+                else None,
             )
         else:
             proposal = parsed
@@ -489,6 +492,10 @@ def refusal_note(answer: Answered, reader: Callable[[Wording], str] | None) -> s
         return "unavailable"
     rejection = result.rejected
     return rejection.system.code if isinstance(rejection, SystemRejection) else rejection
+
+
+def _world_said(notes: Feedback) -> Feedback:
+    return tuple(note for note in notes if note.kind == "replan")
 
 
 def _shown_text(request: CompletionRequest) -> str:

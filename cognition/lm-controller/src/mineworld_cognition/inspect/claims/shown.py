@@ -44,11 +44,13 @@ class Sources:
         )
         speech = [line for line in given.memory.lines if SPEECH in line.text]
         facts = [line.text for line in given.memory.lines if SPEECH not in line.text]
+        # What the world refused an earlier choice of this decision with, which the re-ask showed.
+        refusals = [
+            x.failure.note for x in decision.record.attempts if x.failure and x.failure.note
+        ]
+        prompt = [message.text for message in request.messages]
         texts: list[tuple[Status, str]] = [
-            (
-                "shown",
-                "\n".join([*(message.text for message in request.messages), given.to_fill, *facts]),
-            ),
+            ("shown", "\n".join([*prompt, given.to_fill, *facts, *refusals])),
             ("told", "\n".join([given.trigger.words, *(x.text for x in speech if not x.mine)])),
             ("own", "\n".join(x.text for x in speech if x.mine)),
         ]

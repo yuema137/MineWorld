@@ -258,6 +258,16 @@ def test_whatever_stops_the_decision_after_refused_words_no_fallback_is_asked(
     assert breaker_outcome(record) == counted and len(model.requests) >= 2
 
 
+@pytest.mark.parametrize(
+    ("note", "ended"), [("Marco has locked the door", "semantic"), (None, "unknown_name")]
+)
+def test_a_name_the_worlds_refusal_showed_may_be_said(note: str | None, ended: str) -> None:
+    """The re-ask shows what the world refused with (#861), and the next line may speak of it."""
+    model = _Model(_say("Good morning."), _say(MARCO), _say(MARCO))
+    record = _consult(model, max_calls=5, answer=REJECTED, note=note)
+    assert record.cause == ended
+
+
 def test_a_word_the_other_person_just_used_may_be_said() -> None:
     offer = Offer(number=1, action_type=ActionTypeId("sit-down"), target_label=None, position=0)
     situation = _open_situation().model_copy(update={"offers": (offer,)})
