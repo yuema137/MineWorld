@@ -69,7 +69,11 @@ What lets it happen, with no rule added against it:
 
 ### What a refusal changes (`refusals.py`, 2026-12-24, same nine saves)
 
-**Why 84 to 86 % are declined: company is asked for by whoever is lonely, of people who are not.** Seeds 1 / 2 / 3:
+**Why 84 to 86 % are declined: mostly our own rule, not a finding about people** (red team on #871, L1). In
+`cognition/drive/src/choice.rs`, `candidates` keeps only motives at or past `act_from`, and `accept-invitation` stands only
+in `company`'s list. So the band at which somebody goes out to look for company is also the band below which they refuse
+it. Whoever wants neither company nor quiet always says no, and 99 / 97 / 99 % of the decliners were in that state. Given
+that rule, most invitations must fail, because few people want company at any one time. Seeds 1 / 2 / 3:
 
 | `drive` | |
 | --- | --- |
@@ -90,8 +94,8 @@ What lets it happen, with no rule added against it:
   inviting is still the first entry that serves it. So the next person is asked about a second later.
 - **Does one person still ask many within a minute?** Yes, as the table says.
 
-**The mechanism** is the first entry of `company`'s list, tried again at once, with a want that a refusal leaves
-untouched. **What is missing** is on both sides: nothing shows an inviter whether somebody would like company, and a
+**The mechanism of the fast asking** is the `invite` entry of `company`'s list, tried again at once, with a want that a
+refusal leaves untouched. **What is missing** is on both sides: nothing shows an inviter whether somebody would like company, and a
 refusal carries no reason and is forgotten after 30 minutes (a person's own long-term memory is not read by `drive`).
 No cap and no rule was added against it.
 

@@ -1025,3 +1025,13 @@ coordinator's decision the open checks are left to GitHub CI on Linux and are **
 | the other packages that `scripts/ci_impact.py` selects (it selects the full suite), the other CLI tests, clippy, the Python tests that need a server, `test_milestone_d_100_days`, `test_real_resume`, Godot, removability | NOT RUN, left to CI |
 | 20 mutants on the rulings of 2026-12-23 and on `LeavesOwnWill` | NOT RUN yet; they wait for the slot |
 | AC-MT2-9, the Haiku session | NOT RUN; after the red team's PASS |
+
+**Red team on #871 at `763cba136` (2026-12-24): PASS on the code.** Recorded from it:
+
+- L1, to F-MT2-49: the largest cause of the refusals is that `act_from` for company is also the threshold for accepting.
+  The first follow-up separates the two as declared data.
+- L2: who changes without choosing `drive` is listed in the PR description (old saves of worlds with `group-activity`, LM
+  seats, outside agents, the 2D client).
+- L3, **for FN-1**: `systems/needs/src/occasion.rs` finds hunger's next change by bisection, which is right only while hunger
+  just rises. FN-1's branch does not have this file, so its merge will conflict in `motivation/src/next_change.rs` only, and
+  this one would stay wrong without a conflict (a change told too late).
