@@ -791,12 +791,56 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
+  # Windows runs the Godot tests as two shards too, `clients-windows` and `clients-windows-2`; the second also runs the
+  # agent-observer pair. Whole, the tests took 83 minutes and the job was cancelled at 100 before the pair had run
+  # (nightlies 51393370616 and 51632827041).
   clients-windows:
     name: clients-windows
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: windows-2025
-    # 100, not 75: the agent-observer layer follows the Godot tests, which took 40-56 of the 75 minutes.
+    timeout-minutes: 100
+    steps:
+      # The clients' shared modules are symbolic links (W-11); without this they check out as text files.
+      - name: Check symbolic links out as links
+        run: git config --global core.symlinks true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The shared client modules are directories
+        shell: bash
+        run: |
+          for module in clients/2d/mineworld clients/3d-spike/mineworld \
+                        clients/2d/mineworld_environment clients/3d-spike/mineworld_environment \
+                        clients/2d/mineworld_trade clients/3d-spike/mineworld_trade; do
+            if [ ! -d "$module" ]; then
+              echo "$module is not a directory: the symbolic link was checked out as a file (W-11)"
+              exit 1
+            fi
+          done
+      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/native
+        with:
+          layer: clients
+          shard: 1/2
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job clients-windows --outcome "$STATUS" --layer clients
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-clients-windows
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  clients-windows-2:
+    name: clients-windows-2
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
+    runs-on: windows-2025
     timeout-minutes: 100
     steps:
       # The clients' shared modules are symbolic links (W-11); without this they check out as text files.
@@ -827,6 +871,7 @@ jobs:
         uses: ./.github/actions/native
         with:
           layer: clients
+          shard: 2/2
       - name: Run layer agent-observer
         if: ${{ !cancelled() && (steps.clients.outcome == 'success' || steps.clients.outcome == 'failure') }}
         shell: bash
@@ -841,12 +886,12 @@ jobs:
         env:
           STATUS: ${{ job.status }}
         run: >-
-          python scripts/ci_nightly.py verdict --job clients-windows --outcome "$STATUS"
+          python scripts/ci_nightly.py verdict --job clients-windows-2 --outcome "$STATUS"
           --layer clients --layer agent-observer
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-clients-windows
+          name: nightly-clients-windows-2
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -1288,6 +1333,7 @@ jobs:
       - clients-linux-2
       - clients-mac
       - clients-windows
+      - clients-windows-2
       - farfield-linux
       - farfield-windows
       - speech-linux
