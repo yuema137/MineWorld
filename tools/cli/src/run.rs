@@ -116,17 +116,16 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         .ok()
         .filter(|days| *days >= 1 && days.checked_mul(DAY).is_some())
         .ok_or_else(|| format!("[mineworld] --days {} is out of range", request.days))?;
-    // Each seat's model, in roster order — the order `seats` is in. `None`: a chain ending at `none`.
     let resolved = decisions::resolve(&pack, &request.decisions)?;
-    let models: Vec<Option<Arc<dyn SeatModel>>> = (0..seats.len())
-        .map(|k| resolved.drives(k).map(|drives| Arc::clone(drives.model())))
-        .collect();
     // Each seat's scheduled acts, run before its model at lattice consults (`pr-scheduled-acts.md` §4.2).
     let mut schedules = scheduled::bands(&resolved);
     scheduled::check_pace(&resolved, &schedules, pace)?;
     // A pace longer than a seat's model allows would saturate its initiative chances (ARC-392, INV-RP-6).
-    mineworld_decision::check_period(models.iter().flatten().map(|model| &**model), pace)
-        .map_err(|refused| format!("[mineworld] --pace {}: {refused}", pace.seconds()))?;
+    mineworld_decision::check_period(
+        (0..seats.len()).filter_map(|k| Some(&**resolved.drives(k)?.model())),
+        pace,
+    )
+    .map_err(|refused| format!("[mineworld] --pace {}: {refused}", pace.seconds()))?;
     let external = lockstep::externals(
         &pack,
         &resolved,
@@ -137,6 +136,8 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
 
     let mut begun = Begun::new(&pack, request.save.as_deref())?;
     let genesis = begun.genesis;
+    // Each seat's model, in roster order — the order `seats` is in.
+    let models = decisions::seat_models(&resolved, begun.driven.world());
     // The decisions clause only when a list is in effect: with none, the header is what it always was
     // (`MODULE_SPEC.md` §4.1 rule 7).
     let clause = if external.is_empty() {

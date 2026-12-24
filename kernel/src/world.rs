@@ -186,6 +186,15 @@ impl World {
             });
         }
         self.systems.check_installable(&declaration)?;
+        let own_will = system.own_will();
+        for action_type in own_will.acts() {
+            if !declaration.provides_action(action_type) {
+                return Err(KernelError::OwnWillActNotProvided {
+                    system: T::ID,
+                    action_type: action_type.clone(),
+                });
+            }
+        }
 
         let token = self.access.grant(&system)?;
         let installed = InstalledSystem::new(system, token);
@@ -204,7 +213,8 @@ impl World {
             }
         }
 
-        self.systems.register(declaration, Box::new(installed));
+        self.systems
+            .register(declaration, own_will, Box::new(installed));
         Ok(())
     }
 

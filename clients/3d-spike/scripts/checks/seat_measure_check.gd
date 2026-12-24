@@ -18,6 +18,9 @@ extends SceneTree
 ## measurement must equal the gate's: reach and flexion to the gate's recorded precision (0.1 deg, `sit_gates.gd`
 ## snaps flexion so), the grounded hips-over-seat within its own settle rule (0.5 mm). Prints one `MEASURE` row per
 ## surroundings and seat, `[FAIL] ...` per disagreement, and `seat_measure_check: PASS` only when none.
+##
+## The reach is also measured with the frames slowed to `SLOW_FPS`, as a busy machine draws them, and must equal the
+## gate's too (#830: it was read after two frames, wherever the breathing loop had got to by then).
 
 ## The stature `SliceFigures` builds a look at (`NPC.make_body(rng, NPC.Pose.STAND, 1.72, ...)`).
 const FIGURE_HEIGHT_M := 1.72
@@ -25,6 +28,7 @@ const WORLDS := ["social-cafe", "lakeside"]
 ## The gate records flexion to 0.1 deg; the grounded hips-over-seat settles to 0.5 mm (`Human.seat_settled_pose`).
 const FLEX_EQUAL_DEG := 0.1
 const OVER_EQUAL_M := 0.0005
+const SLOW_FPS := 6
 
 var _stage: Node3D
 var _fails := 0
@@ -52,6 +56,35 @@ func _slab(top: float, size: Vector3, at: Vector3) -> void:
 	_stage.add_child(body)
 
 
+## The body measured, standing in `_stage`. Every one measures afresh: the look's cache would otherwise hand back the
+## first one's numbers.
+func _body() -> Human:
+	HumanSeat._seat_cache.clear()
+	await _frames(2)
+	var h := Human.build(FIGURE_HEIGHT_M, NPC.REF_SKIN, NPC.REF_HAIR, NPC.REF_TEE, NPC.REF_JEANS, NPC.REF_SHOE,
+		NPC.REF_HOODIE, NPC.REF_PACK, Human.Body.REFERENCE)
+	h.blink_hold = 0.0
+	_stage.add_child(h)
+	await _frames(30)
+	return h
+
+
+## [reach chair, reach stool] measured with the frames slowed to `SLOW_FPS`.
+func _slow_reach() -> Array:
+	_stage = Node3D.new()
+	root.add_child(_stage)
+	var h := await _body()
+	Engine.max_fps = SLOW_FPS
+	await _frames(2)
+	await h.premeasure([])
+	Engine.max_fps = 0
+	var out := [h.seat_reach("chair"), h.seat_reach("stool")]
+	print("MEASURE slow frames: reach chair %.4f stool %.4f m" % out)
+	_stage.queue_free()
+	await _frames(2)
+	return out
+
+
 ## One body built and measured on `heights` in surroundings `kind`; returns { height -> [reach chair, reach stool,
 ## grounded over, flexion] }.
 func _measure(kind: String, heights: Array) -> Dictionary:
@@ -71,14 +104,7 @@ func _measure(kind: String, heights: Array) -> Dictionary:
 		_stage.add_child(cam)
 		cam.position = Vector3(0.0, 1.6, float(FootGrounding.tunables()["ik_distance_m"]) + 5.0)
 		cam.current = true
-	# every surroundings measures afresh: the look's cache would otherwise hand back the first one's numbers
-	HumanSeat._seat_cache.clear()
-	await _frames(2)
-	var h := Human.build(FIGURE_HEIGHT_M, NPC.REF_SKIN, NPC.REF_HAIR, NPC.REF_TEE, NPC.REF_JEANS, NPC.REF_SHOE,
-		NPC.REF_HOODIE, NPC.REF_PACK, Human.Body.REFERENCE)
-	h.blink_hold = 0.0
-	_stage.add_child(h)
-	await _frames(30)
+	var h := await _body()
 	await h.premeasure(heights)
 	var out := {}
 	for height: float in heights:
@@ -116,8 +142,15 @@ func _run() -> void:
 					_fails += 1
 					print("[FAIL] %s, seat %.4f m: %s %.4f where the gate's surroundings give %.4f (equal within %s)" % [
 						kind, height, names[i], b[i], a[i], bounds[i]])
+	var slow := await _slow_reach()
+	for i in 2:
+		var at_gate := float(gate[heights[0]][i])
+		if at_gate <= 0.0 or absf(float(slow[i]) - at_gate) > OVER_EQUAL_M:
+			_fails += 1
+			print("[FAIL] slow frames: reach %s %.4f where the gate's surroundings give %.4f (equal within %s)" % [
+				["chair", "stool"][i], slow[i], at_gate, OVER_EQUAL_M])
 	if _fails == 0:
-		print("seat_measure_check: PASS (%d seat heights, 4 surroundings against the gate's)" % heights.size())
+		print("seat_measure_check: PASS (%d seat heights, 4 surroundings and slow frames against the gate's)" % heights.size())
 	else:
 		print("seat_measure_check: FAIL, %d disagreements" % _fails)
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)

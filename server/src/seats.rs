@@ -17,7 +17,7 @@
 //! seat rather than by binding so that no transition refills it. It is host state too, never saved.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -31,7 +31,7 @@ use serde::Serialize;
 
 use crate::admission::{OfferedResume, ResumeSecret, SeatRights};
 use crate::host::{RequestBudget, SubscriptionId};
-use crate::hosted::{HostedFactory, HostedSlot, NEVER};
+use crate::hosted::{HostedBinding, HostedFactory, HostedSlot, NEVER};
 use crate::protocol::{ClosingReason, Refusal, RefusalCode, SessionId, TookOver};
 
 /// What a connection asks for when it joins: a seat, and how it means to take it.
@@ -151,6 +151,8 @@ pub(crate) struct SeatTable {
     /// Each seat's bucket, made on its first spend. Keyed by seat and kept outside [`Binding`], so no
     /// join, departure, kick, release, hold or expiry refills it.
     buckets: BTreeMap<EntityKey, Bucket>,
+    /// The seats a connection has driven since the table was made ([`HostedBinding::joined`]).
+    joined: BTreeSet<EntityKey>,
 }
 
 /// One seat's token bucket: a `governor` GCRA limiter (`DEP-57`) whose clock is the instant the seat
@@ -210,6 +212,7 @@ impl SeatTable {
             scale,
             budget: None,
             buckets: BTreeMap::new(),
+            joined: BTreeSet::new(),
         };
         for seat in seats {
             let default = table.default(&seat, at);
@@ -258,7 +261,12 @@ impl SeatTable {
     /// The binding a seat returns to: its controller, built afresh at `at` with the scale in force, or nobody.
     fn default(&self, seat: &EntityKey, at: WorldTime) -> Binding {
         self.factories.get(seat).map_or(Binding::Free, |factory| {
-            Binding::Hosted(HostedSlot::bind(factory, at, self.scale))
+            let binding = HostedBinding {
+                at,
+                scale: self.scale,
+                joined: self.joined.contains(seat),
+            };
+            Binding::Hosted(HostedSlot::bind(factory, binding))
         })
     }
 
@@ -290,6 +298,7 @@ impl SeatTable {
             .get(&request.seat)
             .ok_or_else(|| Refusal::new(RefusalCode::UnknownSeat))?;
         let grant = decide(binding, request)?;
+        self.joined.insert(request.seat.clone());
         self.seats.insert(
             request.seat.clone(),
             Binding::Connected(Connected {

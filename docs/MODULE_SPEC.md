@@ -3137,11 +3137,20 @@ property, and it never changes who a Person is (INV-1).
   (step-17 §3.2): it joins a seat with the same frames as any client. Its `decisions.yaml` entry carries
   its `fallback` (and, once the PR that installs it defines them, model-specific parameters). While its
   process is absent, the seat's host runs the end of the fallback chain: `run` without `--cognition`
-  (QS24-12, and its header says so: `; alice: lm → rule (run hosts no out-of-process model)`), and
+  (QS24-12, and its header says so: `; alice: lm → rule (run hosts no out-of-process model; its fallback
+  leaves own-will acts alone)`), and
   `server --town` as the seat's in-server controller until the external process takes the seat over
   through the existing take-over path (S11-B). `run --cognition -- CMD` reverses QS24-12 for that run only
   (`ARC-383`): it spawns CMD and drives each such seat through it in lockstep, world time waiting for every
   consult; the header says `; alice: lm (lockstep cognition)`, and a handed-back instant runs the fallback.
+- **Acts of the person's own will (`ARC-407`).** A System declares, through `System::own_will`, the acts it provides
+  that count only because they are that person's choice: `vote` and `propose` (governance), `penalize` (employment). A
+  model that decides in a person's place is never shown their offers, so it makes its next choice and the act stays
+  undone. That is the fallback of a seat assigned an out-of-process model, whatever the reason it runs, and, on a
+  server, the in-server model of a seat that a connection has driven and left since the server started (a restarted
+  server does not know of earlier connections). A seat whose own model is in-process, and a seat's scheduled acts, are
+  not affected. The declaration is read once, at installation, and kept beside the
+  `SystemDeclaration`: it is in no save and on no wire, and a restored world takes it from the installed code.
 
 - **LM Controller (S10 P6b; `ARC-72`, `ARC-73`).** The `lm` model is the one out-of-process model this build
   installs (`external "lm"`). The LM Controller is a Python Controller Pack and a protocol client (`ARC-56`):
@@ -4479,8 +4488,8 @@ every invocation and never stored in the save, so a resumed run uses the list it
 
 `run` prints, in this order: one line naming the world and its seats (ending, only when a decision list
 is in effect, with the decisions clause of §4.1 rule 7, and one `; <seat>: <assigned> → <runs> (run hosts
-no out-of-process model)` clause per seat assigned an external model); one `day` line per completed
-simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
+no out-of-process model; its fallback leaves own-will acts alone)` clause per seat assigned an external model);
+one `day` line per completed simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
 this invocation recorded); a summary of consults (lattice and step), requests by action type and outcome, facts by
 event type, accepted movement requests (`move` — a `move` or a `walk-to`) and `talk` per seat in each 30-day bucket, faults, and the history
 fingerprint, which always covers the world's whole history; and last, on its own line beginning `wall`, the elapsed real time. Everything

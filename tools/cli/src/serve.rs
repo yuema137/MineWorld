@@ -86,6 +86,8 @@ enum Driver {
     Modelled {
         k: usize,
         model: Arc<dyn SeatModel>,
+        /// Whether it is the fallback of an assigned external model.
+        external: bool,
         /// The seat's scheduled acts, run before its model (`pr-scheduled-acts.md` §4.2).
         schedule: Option<hosted::SharedSchedule>,
     },
@@ -109,7 +111,13 @@ fn drivers(
             } else if town {
                 let model = Arc::clone(resolved.drives(k)?.model());
                 let schedule = schedules.get(k).cloned().flatten();
-                Driver::Modelled { k, model, schedule }
+                let external = resolved.seats().get(k)?.assigned.is_some();
+                Driver::Modelled {
+                    k,
+                    model,
+                    external,
+                    schedule,
+                }
             } else {
                 return None;
             };
@@ -286,13 +294,15 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
     let host = WorldHost::spawn(config, move || {
         let seats = SeatRoster::new(pack.seats().iter().cloned());
         let channel = pack.occasion_providers();
-        let hosted = match save {
+        let (hosted, own_will) = match save {
             None => {
                 let running = pack.load(epoch).map_err(HostError::build)?.into_running();
+                let own_will = decisions::own_will(&running.world);
                 let events = PackEventPerception::seeded(&running.world);
-                HostedWorld::new(running.world)
+                let hosted = HostedWorld::new(running.world)
                     .perceiving(PackPerception::new(running.providers, running.wordings))
-                    .perceiving_events(events)
+                    .perceiving_events(events);
+                (hosted, own_will)
             }
             Some(save) => {
                 let (persisted, perception) = persisted(&pack, &save, epoch)?;
@@ -300,11 +310,13 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                 if rebuilt.iter().any(Option::is_some) {
                     rebuild_submitted(&persisted, &save, pack.seats().iter(), &rebuilt)?;
                 }
+                let own_will = decisions::own_will(persisted.world());
                 let events = PackEventPerception::seeded(persisted.world());
-                HostedWorld::persisted(persisted, recent)?
+                let hosted = HostedWorld::persisted(persisted, recent)?
                     .perceiving(perception)
                     .perceiving_events(events)
-                    .with_history(SavedHistory::new(save))
+                    .with_history(SavedHistory::new(save));
+                (hosted, own_will)
             }
         };
         // Each seat's factory builds a fresh controller, bound at the instant it is given: at start,
@@ -317,17 +329,31 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                     Driver::Reactive => hosted.hosting(seat, move |bound| {
                         Box::new(hosted::ReactiveSeat::bound(bound.at, bound.scale, &tally))
                     }),
-                    Driver::Modelled { k, model, schedule } => hosted.hosting(seat, move |bound| {
-                        // The scale in force when this controller is bound (`ARC-69` item 2).
-                        let pacing = hosted::Pacing {
-                            scale: bound.scale,
-                            ..pacing
-                        };
-                        Box::new(
-                            hosted::PacedSeat::new(pacing, epoch, k, Arc::clone(&model), &tally)
-                                .scheduled(schedule.clone()),
-                        )
-                    }),
+                    Driver::Modelled {
+                        k,
+                        model,
+                        external,
+                        schedule,
+                    } => {
+                        let in_their_place = decisions::in_their_place(&model, &own_will);
+                        hosted.hosting(seat, move |bound| {
+                            // The scale in force when this controller is bound (`ARC-69` item 2).
+                            let pacing = hosted::Pacing {
+                                scale: bound.scale,
+                                ..pacing
+                            };
+                            // For a model, or for whoever drove the seat and left: not their own will (`ARC-407`).
+                            let model = if external || bound.joined {
+                                &in_their_place
+                            } else {
+                                &model
+                            };
+                            Box::new(
+                                hosted::PacedSeat::new(pacing, epoch, k, Arc::clone(model), &tally)
+                                    .scheduled(schedule.clone()),
+                            )
+                        })
+                    }
                 });
         // When a Person's state next changes with time alone (`ARC-398`): asked by the server for the hosted
         // controllers that notice it, and told to nobody.

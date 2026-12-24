@@ -8,6 +8,7 @@
 //! refused   no request a `drive` seat makes is refused (I-MT2-5)
 //! lives     each of the three eats at the café while it is open, never enters it closed, and sleeps at home
 //! resume    a run stopped at each midnight and resumed states the facts of the run that was not
+//! fallback  `drive` in the place of an out-of-process model that is not there: the same facts, the same occasions
 //! report    each seat's line names its model and lattice and counts its occasions by kind; no instant
 //! ```
 
@@ -146,6 +147,36 @@ fn a_run_stopped_and_resumed_states_the_same_facts() {
         run("1", day, &parts, &["--lattice", "off"]);
     }
     same_facts("stopped each midnight", &whole, &Tables::read(&parts));
+}
+
+/// `ARC-407` with `ARC-398`: a fallback is wrapped, so that it leaves the person's own will alone. The wrapper is asked
+/// when the model itself would be, so in a town with nothing to vote on the two lives are one.
+#[test]
+fn drive_as_a_fallback_is_asked_when_drive_itself_would_be() {
+    let own = fresh("drive-own");
+    let direct = run("1", "2", &own, &[]);
+    let list = fresh("drive-fallback-list").join("decisions.yaml");
+    std::fs::create_dir_all(list.parent().expect("a directory")).expect("made");
+    std::fs::write(
+        &list,
+        "models:\n  drive: {}\n  lm: { fallback: drive }\ndefault: lm\n",
+    )
+    .expect("writes");
+    let fallback = fresh("drive-fallback");
+    let list = list.to_str().expect("a printable path");
+    let replaced = run("1", "2", &fallback, &["--decisions", list]);
+    same_facts(
+        "as a fallback",
+        &Tables::read(&own),
+        &Tables::read(&fallback),
+    );
+    let asked = |printed: &str| -> Vec<String> {
+        let lines = headless::lines(printed, "occasions");
+        lines.iter().map(|line| (*line).to_owned()).collect()
+    };
+    assert_eq!(asked(&direct).len(), 3, "{direct}");
+    assert!(asked(&direct)[0].contains("lattice off"), "{direct}");
+    assert_eq!(asked(&direct), asked(&replaced));
 }
 
 /// T-20: what the report says of each seat is its model, its lattice and counts, in fixed words, so there is no
