@@ -1,6 +1,8 @@
 # PR FN-2: the wish for company eases among people and returns when they are gone
 
-## DRAFT: for the operator's ruling. Not frozen; nothing here is implemented. Not part of the freeze of `ARC-401` or `ARC-402`.
+## DRAFT. Not frozen; nothing here is implemented. Not part of the freeze of `ARC-401` or `ARC-402`.
+
+**State (2026-12-23): company is left as it is.** First we measure what the changes already approved do. The rule of §3 is kept as an option that was examined. It is not a next step, and no money or PR is planned for it.
 
 **Audit base:** `origin/main @ 3402ec52d`. **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
 **Owner:** `motivation`. **Decision record:** `ARC-403`, proposed.
@@ -30,7 +32,7 @@ This document looks for something that *happens* to the person.
 
 No source gives a size or a speed for any of these.
 
-## 3. D-FN2-1 · The proposed rule
+## 3. D-FN2-1 · The rule that was examined (option A)
 
 `motivation` keeps the social balance as it is. The word is read from a felt level:
 
@@ -52,6 +54,10 @@ among_half_life_minutes: 20        # 1 … 240     authored
 - The half-life stops one passer-by from causing two thoughts.
 - It is evaluated for every Person whatever drives them, names no act, and is removed with `level`. `drive` feels it through the same bands.
 
+**The harm it could do: people would talk less exactly where they could talk.** With these numbers a lonely person in a café drops from `lonely` to `wanting company` after a while, and one whose level is 300 to 599 can drop to `content`.
+People spoke first in 90 % of the decisions that loneliness prompted and in 15 % of the others. `drive` seeks company only from `wanting company` (300) on, so many of these people would stop seeking talk while they sit beside others, and be lonely again once they are alone.
+No size of this loss is known. It would have to be measured first if the rule were ever taken up.
+
 **What it will not do.** Replaying the five sessions' decisions ([`evidence/felt-needs/among_people.py`](evidence/felt-needs/among_people.py)), a lonely person's word would come back about **0.4 times a day** and ease as often, in 9.4 lonely waking hours.
 At an ease of 400 it would never change at all. People were mostly either among others or alone for long stretches. **So this rule is defensible and mostly leaves the silence in place.** The figure is rough: presence is known only at a person's own decisions.
 
@@ -59,32 +65,32 @@ At an ease of 400 it would never change at all. People were mostly either among 
 
 | | What it does | For | Against |
 | --- | --- | --- | --- |
-| **A. Among people** (§3) | returns when the person is alone again | caused by the world; the direction has sources | about 0.4 returns a day; two authored numbers; in one large study company did not make loneliness hurt less |
+| **A. Among people** (§3) | returns when the person is alone again | caused by the world; the direction has sources | people would talk less where they could talk (§3); about 0.4 returns a day; two authored numbers; in one large study (3,035 people) company did not make loneliness hurt less |
 | **B. An interim timer**, `company_every_minutes: 240` | returns every 4 h since the last contact | about 4 returns in a lonely day | **a timer, not a cause** (§23.2 (c)). From Hofmann's figures the average adult has a wish for contact about once in 15 waking hours; 4 h is 3.8 times that and was chosen by us. It would need an operator exception to E-4 with an end date |
 | **C. Leave company alone** | — | invents nothing | the word speaks once |
 | D. People differ in when they return, by a random draw | — | — | dice in place of a cause |
 
-**Recommended: C now, and A as the next step** after the hunger experiment has shown whether a returning feeling helps language-model people at all. If it does not, A is not worth building for them. B is not recommended.
-MT-2, MC-2 and the ruling that a `drive` person may walk up to somebody already change how lonely people find each other, and should be measured first.
+**Recommended: C, leave company alone, and first measure what the approved changes do.** A `drive` person may walk up to somebody present, goes to a café or a park for company, and may decline an invitation; and MT-2 changes when people think. All of these change how lonely people find each other.
+Neither A nor B is recommended, and A does not follow from a good result of the hunger experiment: hunger returning says nothing about the harm in §3.
 
-## 5. If A is built
+## 5. What A would cost, for the record
 
 - **Cost in calls:** about 0.8 consults, or 1.3 calls, a person-day (+2 %).
 - **Persistence:** `motivation` version 2 and component schema 2 (`among`, its instant). No bundled world installs `motivation`; only test and research worlds move.
 - **Tests:** the next change is exact against a scan of every second; a sleeping companion does not count; a kill and resume between a departure and the return changes nothing; `level` is today byte for byte.
-- **Experiment:** two arms with the method of `pr-fn-felt-needs.md` §7.2, arm 0 and A, ten sessions, about US$7, hard stop US$9. With 0.4 returns a day, 165 person-days give about 70 returns an arm. That can show a large effect only.
+- **Experiment:** two arms with the method of `pr-fn-felt-needs.md` §7.2, arm 0 and A, ten sessions, about US$7, hard stop US$9. With 0.4 returns a day, 165 person-days give about 70 returns an arm. **That is too few to carry the experiment**, so it is not proposed.
 - **Size:** one PR in `motivation`. No Controller, client, host or contract edit.
 
 ## 6. Question for the operator
 
 | Q | In plain words | Recommendation | Cost |
 | --- | --- | --- | --- |
-| Q-FN2-1 | Loneliness is felt once and then goes quiet. We found no study that says when it comes back. We can (A) let it ease among people and return when they are gone, which is realistic but by our estimate it would return only every second or third day; (B) bring it back every 4 hours by a clock, which we made up, as a declared stopgap; or (C) leave it for now | **C now, then A** if the hunger experiment shows that a returning feeling helps | C: none. A: one PR and about US$7. B: about 8 more thoughts a day for a lonely person, and an exception to the rule against timers |
+| Q-FN2-1 | Loneliness is felt once and then goes quiet. We found no study that says when it returns. Leave it as it is for now, and first measure what the changes already approved do (walking up to somebody, going to a café, declining)? | **Yes** | None |
 
 ## 7. Ledger (live)
 
 | Item | State |
 | --- | --- |
-| Red-team review | [ ] the 240-minute rule was rejected 2026-12-23; this text awaits review |
-| Operator ruling | [ ] open |
+| Red-team review | [x] 2026-12-23: the 240-minute rule rejected; agrees with C; A must not be promised, and its harm is named (§3) |
+| Operator ruling | [ ] Q-FN2-1 open. The coordinator leaves company alone for now (2026-12-23) |
 | Freeze | [ ] not frozen |

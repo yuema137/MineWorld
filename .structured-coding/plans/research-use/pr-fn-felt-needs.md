@@ -12,8 +12,15 @@
 | D-FN-5 | Yes: a changed feeling is told with the word before. Off by default |
 | Q-FN-5 | Thirst: deferred by the coordinator, not ruled |
 
-Frozen are the scope, the rules of §3, the acceptance of §§7 and 8 and the stops of §9. Nothing here is implemented yet. The definition of "food in reach" (§7.1) is accepted and gets one more look from the red team before the first run.
+Frozen are the scope, the rules of §3, the acceptance of §§7 and 8 and the stops of §9. Nothing here is implemented yet. The definition of "food in reach" (§7.1) is accepted; the red team looked at it again on 2026-12-23, and two corrections followed (below).
 Company ([`pr-fn2-company.md`](pr-fn2-company.md)) is not part of this freeze and stays a DRAFT. The decision record `ARC-401` is written with FN-1.
+
+**Corrections after the freeze.** Made before any run, from the red team's review; accepted by the coordinator.
+
+| Date | Where | Correction | Why |
+| --- | --- | --- | --- |
+| 2026-12-23 | §7.1, third criterion (R1) | More hours at an empty reserve count against a setting only if they are 10 % or more **and** at least 0.25 h a person-day more than with ebb 0. Before, 10 % alone was enough | `drive` people eat from `hungry`, hours before the reserve is empty, so the hours with ebb 0 may be close to none. Then one late meal would be more than 10 % and would fail a sound setting. The 0.25 h is chosen; it has no source |
+| 2026-12-23 | §7.1 (R2) | The same hours are also reported without the "food in reach" filter, and the pairing of the arms is stated | What is in reach depends on stock and money, which the setting itself can change |
 
 **Audit base:** `origin/main @ 3402ec52d`. **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
 **Owner:** `needs`. **Decision record:** `ARC-401`.
@@ -271,8 +278,11 @@ Fixed before the runs, each of these counts against a setting:
 
 - a word changes at an instant the provider did not name (this counts against the rule itself);
 - more than one spell of 15 min or less a person-day on average;
-- people **with food in reach** spend more hours at an empty reserve than with ebb 0, by 10 % or more. Food is in reach at an instant when the person is awake and either holds an item with food energy, or a Place they can walk to (or stand in) has one for sale then, in stock, at a price they can pay. The harness reads this from the world; it does not ask whether the person knows it;
+- people **with food in reach** spend more hours a person-day at an empty reserve than with ebb 0: by 10 % or more **and** by at least 0.25 h (corrected 2026-12-23; the 0.25 h is chosen, without a source). Food is in reach at an instant when the person is awake and either holds an item with food energy, or a Place they can walk to (or stand in) has one for sale then, in stock, at a price they can pay. The harness reads this from the world; it does not ask whether the person knows it;
 - after 14 days fewer than half of the people who eat daily have a usual time of strength 0.5 or more.
+
+**How the settings are compared** (added 2026-12-23). They are paired by seed: a setting and ebb 0 run the same five seeds, and the criterion reads the mean of the five differences, in hours and as a share of ebb 0's mean. The report also gives the same hours for everybody, **without** the food-in-reach filter,
+because stock and money, which decide what is in reach, can themselves move with the setting. The unfiltered hours are reported and decide nothing.
 
 **Meal hours** are compared with the American Time Use Survey and no parameter is changed afterwards to come closer. The rule itself is given no hour. The world is: work parts and shop hours are authored and shape when `drive` can eat. The report lists every authored hour beside the meal hours, and claims no more than the part they do not explain.
 
@@ -363,9 +373,9 @@ the hours at which LM people eat. The file is the only way to give a person a us
 | --- | --- |
 | Red-team review | [x] r2: the rule can be frozen after H1 to H3 (2026-12-23); r3: "freeze, after three lines", which are made here (2026-12-23) |
 | Operator rulings (§10) | [x] Q-FN-1, Q-FN-2, Q-FN-4 and D-FN-5, 2026-12-23; Q-FN-5 deferred |
-| Freeze | [x] 2026-12-23 |
+| Freeze | [x] 2026-12-23; corrections R1 and R2 the same day, before any run |
 | FN-1 | [ ] implementation · [ ] validation · [ ] logic review |
-| FN-4 (free runs) | [ ] "food in reach" reviewed · [ ] run · [ ] read |
+| FN-4 (free runs) | [x] "food in reach" reviewed 2026-12-23 (R1, R2) · [ ] run · [ ] read |
 | FN-5 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-3 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-6 (paid arms) | [ ] registered · [ ] run · [ ] read |
