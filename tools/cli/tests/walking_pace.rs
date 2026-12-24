@@ -117,12 +117,13 @@ fn median(mut values: Vec<f64>) -> f64 {
 }
 
 /// One scale's walk as the watcher saw it: the median speed in mm per world second, the walk's world
-/// duration (first to last position), its wall speed over the whole walk (mm per wall second), and how
-/// many positions were seen.
+/// duration (first to last position), its wall speed over the whole walk (mm per wall second), the ground
+/// covered between those two positions in mm, and how many positions were seen.
 struct Walked {
     world_speed: f64,
     world_duration: i64,
     wall_speed: f64,
+    travelled: f64,
     positions: usize,
 }
 
@@ -186,6 +187,7 @@ async fn walk_at(pack: &Path, scale: u32) -> Walked {
         world_speed: median(speeds),
         world_duration: last.world - first.world,
         wall_speed: travelled_total / wall,
+        travelled: travelled_total,
         positions: seen.len(),
     }
 }
@@ -215,13 +217,14 @@ async fn a_hosted_walker_walks_at_the_world_s_speed_at_every_time_scale() {
             "scale {scale}: median {:.0} mm per world second, not 1 340 ± 10 % — every scale: {summary:?}",
             walked.world_speed
         );
-        // Frames come at 10 Hz: at scale s each end of the walk is seen up to s / 10 world seconds late.
-        let sampled = 2 + 2 * i64::from(*scale) / 10;
+        // The whole walk, not only its median stride: a pause anywhere shows. Measured from the first position
+        // seen to the last, ground over world time, so a watcher whose first frame comes late (a slow runner at
+        // 24×: 7 world seconds) shortens both and changes nothing.
+        #[allow(clippy::cast_precision_loss)]
+        let whole = walked.travelled / walked.world_duration as f64;
         assert!(
-            (walked.world_duration - walks[0].1.world_duration).abs() <= sampled,
-            "scale {scale}: the walk took {} world seconds, at 1× {}: {summary:?}",
-            walked.world_duration,
-            walks[0].1.world_duration
+            (whole - EXPECTED_MM_PER_S).abs() <= EXPECTED_MM_PER_S * 0.10,
+            "scale {scale}: {whole:.0} mm per world second over the whole walk, not 1 340 ± 10 %: {summary:?}"
         );
         if *scale <= 6 {
             let expected = EXPECTED_MM_PER_S * f64::from(*scale);

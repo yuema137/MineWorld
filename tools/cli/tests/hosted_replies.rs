@@ -205,6 +205,9 @@ async fn spoken_to(scale: &str, cadence: &str, model: Option<&str>, lasts: i64, 
     }
     server.interrupt();
     drop(server);
+    if model.is_some() {
+        std::fs::remove_file(&list).expect("the decision list is removed");
+    }
     let facts = social::facts_of(&Tables::read(Path::new(save.path())));
     let answered: Vec<(i64, i64, i64)> = replies(&facts)
         .into_iter()

@@ -209,25 +209,18 @@ const ELEVEN_PM: i64 = 23 * 3_600;
 /// 07:00 the next morning.
 const NEXT_SEVEN: i64 = 24 * 3_600 + 7 * 3_600;
 
-/// The residential place a passage from where the observer stands leads to, read from what it perceives.
-fn residential_passage(observation: &Value) -> Option<EntityId> {
-    let entities = observation["entities"].as_array()?;
-    entities
+/// Where the observer lives, from its own `home` record.
+fn home_of(observation: &Value, me: EntityId) -> Option<EntityId> {
+    let id = json!(me);
+    let entity = observation["entities"]
+        .as_array()?
         .iter()
-        .flat_map(|entity| entity["components"].as_array().into_iter().flatten())
-        .filter(|component| component["component_type"] == json!("passages"))
-        .flat_map(|component| {
-            component["payload"]["leads_to"]
-                .as_array()
-                .into_iter()
-                .flatten()
-        })
-        .find(|passage| {
-            passage["to_tags"]
-                .as_array()
-                .is_some_and(|tags| tags.contains(&json!("residential")))
-        })
-        .and_then(|passage| serde_json::from_value(passage["to"]["entity"].clone()).ok())
+        .find(|entity| entity["id"] == id)?;
+    let home = entity["components"]
+        .as_array()?
+        .iter()
+        .find(|component| component["component_type"] == json!("home"))?;
+    serde_json::from_value(home["payload"]["place"]["entity"].clone()).ok()
 }
 
 fn act(actor: EntityId, action: &str, payload: Value) -> Value {
@@ -298,11 +291,13 @@ async fn a_market_town_night_runs_to_morning_within_a_minute() {
     // Awake, whatever her controller decided before she was taken over, then to bed by the offer.
     let _ = carol.submit(act(me, "wake", json!({}))).await;
     let seen = carol.observation().await;
-    if let Some(home) = residential_passage(&serde_json::to_value(&seen).expect("json"))
-        && seen
-            .self_location()
-            .map(|location| location.place().entity_id())
-            != Some(home)
+    // Home may be more than one door away: a walk takes world time (`ARC-391`), so the hurried day leaves her
+    // where it leaves her, and `walk-to` crosses the town.
+    let home = home_of(&serde_json::to_value(&seen).expect("json"), me).expect("carol's own home");
+    if seen
+        .self_location()
+        .map(|location| location.place().entity_id())
+        != Some(home)
     {
         carol.walk_there(me, home, None).await;
     }

@@ -829,6 +829,15 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   | `sdk/python/tests/test_real_server.py::test_two_seats…` | main (6 of 6 fail there): since #862 a second line straight after the first is `busy` |
   | `sdk/python/tests/test_real_resume.py` | main, same cause: `Speaker.say` spins forever waiting for the second line. Not run here, stopped after 23 minutes. |
   | `test_controller_server::test_b…` | main, intermittent: 1 of 6 fails there, 3 of 8 here. Too few runs to compare the rates; cause unknown. |
+- **CI on `24a885afd` (run 51469983393).** PASS: `fast`, farfield, every `seat3d` job, platforms, python 4/4 on all three systems.
+  - This PR's, corrected after that head: `advance` `a_market_town_night…` looked for a home one door away, and Carol was
+    in the café, two doors from hers (it now uses her disclosed `home`); `walking_pace` on Windows at 24x timed the walk from the watcher's
+    first frame, 7 world seconds late (it now checks ground over world time between the first and last positions seen, within 10 %).
+  - #877's: `hosted_replies` left its decision list behind (`check_scratch`); it removes it now.
+  - Open: `social_composition` (above).
+  - Main's, with an owner: `test_six_lm_people…` (#880); `price_reporter_lm`, the launcher's living probe and
+    `test_real_resume.py` (#887). The python 2/4 shards and removability lm 1/6 hit their 75-minute limit; lm 1/6 stopped in
+    `sdk/python`, where that file hangs. So they give no result.
 - **Fewer kicks and throws: less time beside the objects, the same rate (red team R4, 2026-12-23).** Social Café, 30 days,
   seeds 7 to 15, main `e2a54383c` against `efd1b15a7` (`evidence/research-parity/rp-a/loose_objects.py` over the saves):
 
