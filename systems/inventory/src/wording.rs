@@ -100,17 +100,25 @@ pub(crate) fn fact(
     }
 }
 
-/// Ada hands Ben one loaf, for the installed set's wording gate (I-FR-6).
+/// Ada hands Ben one loaf, puts one down and picks one up, for the installed set's wording gate (I-FR-6).
 pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
-    let (world, [ada, ben, _, _, bread]) = town();
-    let fact = handed(ada, ben, bread, 1);
-    vec![mineworld_sdk::wording::WordingSample {
-        world,
-        fact,
-        actor: ada,
-        other: ben,
-        perspectives_differ: true,
-    }]
+    let sample = |holders: fn([EntityId; 5]) -> (EntityId, EntityId)| {
+        let (world, town) = town();
+        let (from, to) = holders(town);
+        let [ada, ben, _, _, bread] = town;
+        mineworld_sdk::wording::WordingSample {
+            world,
+            fact: handed(from, to, bread, 1),
+            actor: ada,
+            other: ben,
+            perspectives_differ: true,
+        }
+    };
+    vec![
+        sample(|[ada, ben, ..]| (ada, ben)),
+        sample(|[ada, _, kitchen, ..]| (ada, kitchen)),
+        sample(|[ada, _, kitchen, ..]| (kitchen, ada)),
+    ]
 }
 
 /// Ada, Ben, a kitchen, a shop's operator and bread, in a world with no state.

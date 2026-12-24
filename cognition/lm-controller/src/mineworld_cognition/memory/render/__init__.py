@@ -1,7 +1,8 @@
 """Renderers: one perceived fact → one L0 gist, by event type, with a generic default (D-P4-6; I-9).
 
-A fact its owning pack worded (`ARC-396`) is read by `worded` first and never reaches a plug-in or `generic`'s
-line; D-P4-6's plug-ins are deleted pack by pack as their packs word their own facts (FR-1 … FR-5).
+The line of a fact its owning pack worded (`ARC-396`) is that pack's sentence, read by `worded`. A plug-in or
+`generic` still says the rest of its record (whose act it is, how much it matters), and gives the line of a fact that
+carries no words: a hosted seat's backfill, or a recording from before. D-P4-6's plug-ins go when neither is needed.
 
 A renderer is a pure function of `(fact, me, names)`. A plug-in exists for the event types whose
 payloads memory reads; it decodes the payload with its own small model and, when that fails, returns

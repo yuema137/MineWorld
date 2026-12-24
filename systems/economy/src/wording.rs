@@ -299,8 +299,9 @@ pub(crate) fn offer(offer: &Affordance<Value>) -> Option<Wording> {
     }
 }
 
-/// One sample per worded kind, for the installed set's wording gate (I-FR-6): Ada (the actor), Ben (another
-/// perceiver) and an employer, in a world with no state.
+/// Samples of every worded kind, for the installed set's wording gate (I-FR-6): Ada (the actor), Ben (another
+/// perceiver) and an employer, in a world with no state. A sale and an ask have one more each, where the sentence is
+/// another for a person's own goods or for a shop nobody was seen to act for.
 pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
     vec![
         sample(|ada, _, employer| {
@@ -311,7 +312,13 @@ pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
         sample_of(|ada, _, employer, item, place| {
             Sold::new(employer.entity_id(), ada.entity_id(), item, 267, place)
         }),
+        sample_of(|ada, ben, _, item, place| {
+            Sold::new(ben.entity_id(), ada.entity_id(), item, 267, place)
+        }),
         sample_of(|ada, _, _, item, _| Listed::new(ada.entity_id(), item, 267)),
+        sample_by(By::Shop, |_, _, employer, item, _| {
+            Listed::new(employer.entity_id(), item, 267)
+        }),
         sample_of(|ada, _, _, item, _| PriceSet::new(ada.entity_id(), item, 267, 240)),
         sample_of(|ada, _, _, item, _| Withdrawn::new(ada.entity_id(), item)),
     ]
@@ -328,8 +335,29 @@ fn sample<E: mineworld_contracts::Event + serde::Serialize>(
     sample_of(|ada, ben, employer, _, _| make(ada, ben, employer))
 }
 
-/// [`sample`] with a kind of thing and a shop's place as well. The fact is about Ada, who acted.
+/// [`sample`] with a kind of thing and a shop's place as well.
 fn sample_of<E: mineworld_contracts::Event + serde::Serialize>(
+    make: impl FnOnce(
+        mineworld_contracts::PersonId,
+        mineworld_contracts::PersonId,
+        mineworld_contracts::OrganizationId,
+        ItemId,
+        PlaceId,
+    ) -> E,
+) -> mineworld_sdk::wording::WordingSample {
+    sample_by(By::Ada, make)
+}
+
+/// Whom a sample's fact is about.
+enum By {
+    /// Ada, who acted: the others read of her.
+    Ada,
+    /// The shop at its place, with nobody seen to act: everybody reads the same.
+    Shop,
+}
+
+fn sample_by<E: mineworld_contracts::Event + serde::Serialize>(
+    by: By,
     make: impl FnOnce(
         mineworld_contracts::PersonId,
         mineworld_contracts::PersonId,
@@ -362,19 +390,26 @@ fn sample_of<E: mineworld_contracts::Event + serde::Serialize>(
         ItemId::new(bread, EntityType::Item).expect("an item"),
         PlaceId::new(store, EntityType::Place).expect("a place"),
     );
-    let fact = mineworld_sdk::wording::sample_fact::<E>(
+    let (subject, perspectives_differ) = match by {
+        By::Ada => (ada, true),
+        By::Shop => (employer, false),
+    };
+    let mut fact = mineworld_sdk::wording::sample_fact::<E>(
         crate::codec::encode(&event),
         WorldTime::from_seconds(11 * 3_600 + 1_921),
         Visibility::Participants,
-        vec![ada],
+        vec![subject],
         vec![ada, ben],
     );
+    if let By::Shop = by {
+        fact = fact.at_place(PlaceId::new(store, EntityType::Place).expect("a place"));
+    }
     mineworld_sdk::wording::WordingSample {
         world,
         fact,
         actor: ada,
         other: ben,
-        perspectives_differ: true,
+        perspectives_differ,
     }
 }
 

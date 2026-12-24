@@ -409,7 +409,7 @@ def test_a_worded_sale_changes_the_line_and_nothing_else_about_the_record() -> N
         names.learn_unit("money", "$", 2)
         names.learn_kind(FLOWERS, "Flowers")
         before, after = render(plain, ALICE, names), render(worded, ALICE, names)
-    assert before.gist == "I bought an item from someone for 267"
+    assert before.gist == "I bought Flowers from someone for 267"
     assert after.gist == "I bought Flowers for $2.67 at The Daily Bean."
     assert replace(after, gist=before.gist) == before
 
@@ -485,6 +485,25 @@ def test_a_sale_names_the_item_when_the_seat_knows_it_and_is_mine_only_when_i_tr
     assert (bought.mine, bought.importance, bought.salience) == (True, 400, "notable")
     assert (seen.mine, seen.importance) == (False, 300)
     assert any(anchor.entity == FLOWERS for anchor in bought.anchors)
+
+
+def test_an_ask_changed_in_the_shop_i_keep_is_my_own_act() -> None:
+    # The shop's operator is the seller. The fact is about the keeper too, who only so is the one who did it.
+    from mineworld_cognition.memory.render import render
+
+    operator, item = EntityId("48"), _item(FLOWERS)
+    asks: list[tuple[str, dict[str, JsonValue]]] = [
+        ("listed", {"seller": operator, "item": item, "price": 120}),
+        ("price-set", {"seller": operator, "item": item, "from": 120, "to": 150}),
+        ("withdrawn", {"seller": operator, "item": item}),
+    ]
+    with seat_view() as store:
+        names = NameBook.load(store)
+        for kind, payload in asks:
+            kept = _economy(10, kind, payload, [operator, ALICE])
+            mine, seen = render(kept, ALICE, names), render(kept, CAROL, names)
+            assert (mine.mine, mine.importance) == (True, 400), kind
+            assert (seen.mine, seen.importance) == (False, 300), kind
 
 
 def test_an_economy_fact_that_does_not_decode_falls_back_and_is_counted() -> None:

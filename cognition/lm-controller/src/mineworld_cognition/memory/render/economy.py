@@ -26,7 +26,7 @@ from mineworld_cognition.memory.render import Payload, Rendered, counterparts, d
 
 SALE_WITH_ME = 400
 SALE_WITHOUT_ME = 300
-"""Base importance of a sale or an ask change: 400 when I bought or sold (or it is my ask), 300 when I only saw
+"""Base importance of a sale or an ask change: 400 when I bought or sold (or changed the ask), 300 when I only saw
 it — between the generic 300 and 500 (pr-s31g §5.9; structural constants beside pr-fg-b §5.4's table, never
 fitted, ARC-23)."""
 
@@ -66,11 +66,16 @@ class Withdrawn(Payload):
 
 
 def _item(item: ItemRef, names: NameBook) -> str:
-    return one_line(names.name(item.entity) or AN_ITEM)
+    return one_line(names.kind(item.entity) or names.name(item.entity) or AN_ITEM)
 
 
 def _who(entity: EntityId, me: EntityId, names: NameBook) -> str:
     return "I" if entity == me else names.person(entity)
+
+
+def _my_ask(fact: PerceivedEvent, seller: EntityId, me: EntityId) -> bool:
+    """My own goods, or a shop's that I keep: its operator is the seller, and the fact is about me too."""
+    return seller == me or me in fact.subjects
 
 
 def _rendered(fact: PerceivedEvent, me: EntityId, gist: str, mine: bool) -> Rendered:
@@ -103,7 +108,7 @@ def listed(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         return fallback(fact, me, names)
     who = _who(payload.seller, me, names)
     gist = f"{who} put {_item(payload.item, names)} on sale at {payload.price}"
-    return _rendered(fact, me, gist, payload.seller == me)
+    return _rendered(fact, me, gist, _my_ask(fact, payload.seller, me))
 
 
 def price_set(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
@@ -113,7 +118,7 @@ def price_set(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         return fallback(fact, me, names)
     who = _who(payload.seller, me, names)
     gist = f"{who} changed {_item(payload.item, names)} from {payload.from_} to {payload.to}"
-    return _rendered(fact, me, gist, payload.seller == me)
+    return _rendered(fact, me, gist, _my_ask(fact, payload.seller, me))
 
 
 def withdrawn(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
@@ -123,4 +128,4 @@ def withdrawn(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         return fallback(fact, me, names)
     who = _who(payload.seller, me, names)
     gist = f"{who} took {_item(payload.item, names)} off sale"
-    return _rendered(fact, me, gist, payload.seller == me)
+    return _rendered(fact, me, gist, _my_ask(fact, payload.seller, me))
