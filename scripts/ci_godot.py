@@ -135,8 +135,8 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                # 2026-12-24, so #852 broke all six tests unseen
                "client_advance"]
 # Godot test files that only the nightly's two Linux `clients` shards run (#913: no job ran them until 2026-12-24). Not
-# per pull request, where jobs are the bottleneck, and not on macOS and Windows, whose `clients` jobs have no minutes
-# left. A pull request that changes one of them says so in its plan (ci_impact.py) and runs it by hand. That every
+# per pull request, where jobs are the bottleneck; not on macOS, whose `clients` job has no minutes left; and not yet on
+# Windows, whose `clients` split of 2026-12-24 has not been timed. A pull request that changes one of them says so in its plan (ci_impact.py) and runs it by hand. That every
 # ignored test is in a job or on a list of reasons is ci_ignored.py's check, run by this file's self-test.
 GODOT_NIGHTLY = ["client_2d_bodies", "client_2d_many", "client_2d_occupancy", "client_2d_station", "client_3d_market",
                  "client_3d_undrawn", "client_trade", "drawn_speed_3d", "label_declutter", "label_declutter_2d",
@@ -1095,9 +1095,10 @@ def self_test() -> int:
         *[(f"the nightly clients job on {system} leaves client_far_field out ({how})",
            (lambda t: t[1] and t[0] is not None and "client_far_field" not in t[0])(tests_targets(system, shard, False)))
           for system in ("Linux", "Windows") for how, shard in (("unsharded", None), ("shard 2/2", "2/2"))],
-        ("the nightly's Linux shards hold every other target and the nightly list exactly once",
-         sorted(tests_targets("Linux", "1/2", False)[0] + tests_targets("Linux", "2/2", False)[0])
-         == sorted(t for t in GODOT_TESTS + GODOT_NIGHTLY if t not in IMPACT_OWN_JOB)),
+        *[(f"the nightly's {system} shards hold every other target{and_more} exactly once",
+           sorted(tests_targets(system, "1/2", False)[0] + tests_targets(system, "2/2", False)[0])
+           == sorted(t for t in GODOT_TESTS + more if t not in IMPACT_OWN_JOB))
+          for system, and_more, more in (("Linux", " and the nightly list", GODOT_NIGHTLY), ("Windows", "", []))],
         ("no impact shard and no other OS takes the nightly list",
          not set(GODOT_NIGHTLY) & {t for system, shard, impact in (("Linux", "1,2,3/3", True), ("Windows", "1/1", False),
                                                                  ("Darwin", "1/1", False))

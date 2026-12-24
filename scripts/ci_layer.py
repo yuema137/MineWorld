@@ -760,8 +760,8 @@ def result(layer: str, line: str) -> None:
 # Layers that may run as shards (ARC-110): `core`'s cargo commands become shard K's, and the scratch check
 # still closes the layer, so each shard leaves nothing behind. `core-repeat` shards the same partition
 # (ARC-149): shard K builds its targets, then samples its tests twice through ci_repeat.py.
-# `clients` shards its Godot test targets by ci_godot.py's GODOT_WEIGHTS (the nightly's Linux jobs, which
-# outran 75 minutes unsharded beside the probes); its build, coverage and scratch checks run in every shard.
+# `clients` shards its Godot test targets by ci_godot.py's GODOT_WEIGHTS (the nightly's Linux and Windows jobs, which
+# outran 75 and 100 minutes unsharded); its build, coverage and scratch checks run in every shard.
 # `removability-3d` and `removability-lm` pass the shard to ci_removability.py, which runs `core`'s partition of
 # the workspace's tests in its copy (#610). `python` shards its area commands and lm-controller's test files by
 # ci_python_shard.py's weights (#611: one Windows job outran 75 minutes).

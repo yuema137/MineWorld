@@ -792,7 +792,7 @@ jobs:
           if-no-files-found: warn
 
   # Windows runs the Godot tests as two shards too, `clients-windows` and `clients-windows-2`; the second also runs the
-  # agent-observer pair. Whole, the tests took 83 minutes and the job was cancelled at 100 before the pair had run
+  # agent-observer pair. Whole, the tests took 83 minutes and the job was cancelled at 100 before the pair had finished
   # (nightlies 51393370616 and 51632827041).
   clients-windows:
     name: clients-windows
