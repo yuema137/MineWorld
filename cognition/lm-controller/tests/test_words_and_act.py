@@ -47,12 +47,14 @@ from mineworld_cognition.controller.consult import (
     ConsultRecord,
     NewestState,
     breaker_outcome,
+    unsaid_for,
 )
 from mineworld_cognition.controller.deadline import EXPIRED, Expired, Expiry
 from mineworld_cognition.controller.fill.base import Fillable, FillPayload, FillShown, answered_text
 from mineworld_cognition.controller.parts import decide
 from mineworld_cognition.controller.parts_choice import unused_fields
 from mineworld_cognition.controller.parts_prompt import TOGETHER
+from mineworld_cognition.controller.retry import RetryRegistry
 from mineworld_cognition.controller.situation import Offer, Person, Place, Situation
 from mineworld_cognition.controller.validate import Proposal, Say
 from mineworld_cognition.gateway import Failed, GateOutcome, ModelUnavailable, Refused
@@ -349,6 +351,36 @@ def test_words_that_are_never_said_leave_the_purchase_standing() -> None:
     assert [str(request.action_type) for request in world.sent] == ["purchase"]
     assert ends(record) == {"act": ("accepted", 1), "words": ("failed", 2)}
     assert record.outcome == "acted" and breaker_outcome(record) == "success"
+    assert unsaid_for(record) == "unknown_name", "counted as not said, though the act stands"
+
+
+def _cut(text: str) -> GateOutcome:
+    return as_gate(completion(text).model_copy(update={"finish": "length"}))
+
+
+def test_an_answer_cut_inside_its_recalls_is_used_and_one_cut_earlier_is_not() -> None:
+    whole = answer(HELLO, BUY)
+    cut = whole[: whole.index("[")] + '[{"fact": "I am'
+    world = World([lambda: _cut(cut)])
+    record = world.decide()
+    assert world.log == ["ask", "talk", "purchase"]
+    assert [attempt.recalls_cut for attempt in record.attempts] == [True]
+
+    early = json.dumps(HELLO | {"recalls": []})[:-2] + '{"fact": "I am'  # its act was still to come
+    world = World([lambda: _cut(early), answer(QUIET, NOTHING)])
+    record = world.decide()
+    assert [attempt.recalls_cut for attempt in record.attempts] == [False, False]
+    assert record.attempts[0].failure is not None
+    assert record.attempts[0].failure.reason == "truncated"
+
+
+def test_words_that_are_never_said_are_asked_for_once_more_and_not_a_third_time() -> None:
+    world = World([answer(UNKNOWN, NOTHING)])
+    patient = replace(
+        _policies(), content=RetryRegistry.installed().bind("fixed", {"attempts": 4}, "content")
+    )
+    record = run(decide(_two_part(), replace(world.deps(), policies=patient)))
+    assert world.log == ["ask", "ask"] and record.cause == "unknown_name"
 
 
 def test_an_unreadable_answer_is_asked_for_again_whole() -> None:

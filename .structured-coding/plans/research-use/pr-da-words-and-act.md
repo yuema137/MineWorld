@@ -93,7 +93,7 @@ Taking leave belongs to speaking, so "goodbye, I'm off home" is one answer (`tal
 
 - **One accepted half means `acted`: no handback, and the breaker counts a success.** The same holds when the deadline, the call cap, the budget or the connection ends the consult after one half was accepted. A half still waiting then is settled first, as above. So nobody else ever acts for a person who has already spoken or acted in this decision.
 - The person learns the end of both halves from their own memory and from the next prompt ("My buying of the bread did not happen: …").
-- The decision record gains `parts: [{part, request, end, tries}]`. `request` stays and holds the first accepted request, for older readers. #885's link from an act to its decision uses these rows.
+- The decision record gains `parts: [{part, request, end, tries}]` (as built, also `events` and `cause`, and `refusals`: see the ledger, §9). `request` stays and holds the first accepted request, for older readers. #885's link from an act to its decision uses these rows.
 
 **The lockstep limit is `1 + 2 × tries`: 5 at the defaults.** Once #845 is merged a step holds no stride, only one scheduled act and two tries of two halves. `MAX_SUBMITS` lives only in the run's host (`tools/cli/src/lockstep/frames.rs`) and goes from 4 to 5. The number of tries is
 configurable per seat, so a seat whose `1 + 2 × tries` is above the limit is refused at start with both numbers. DA-1 waits for #845, so the limit moves once.
@@ -258,7 +258,8 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | Operator rulings (§8) | [x] Q-DA-1 to Q-DA-4 as recommended, 2026-12-23 |
 | Freeze | [x] 2026-12-23 |
 | **Bounded addition: the answer's length is its own setting** (coordinator, 2026-12-23) | `[controller] answer_tokens`, default 256, so a seat with nothing switched on sends the same bytes as before. In the five Market Town sessions of v2.3, **1,233 of 10,909 decision calls (11 %) were cut at 256 tokens, every one inside its citations** ([`evidence/words-and-act/answer_length.py`](evidence/words-and-act/answer_length.py)). The two-part form is estimated to need up to about 384, and more with `why`; 512 leaves room. If the length came with `words_with_act`, arm 2 would change two things |
-| DA-1 | [ ] implementation · [ ] validation · [ ] logic review; waits for #845 and #861 |
+| **As built beside the frozen record** (bounded, 2026-12-24) | A row of `parts` also holds `events`, the facts its request caused, which tell the words' facts from the act's; and `cause`, what ended the half: without it, words that were never said beside an accepted act could not be counted. `refusals` holds what the world said to each refused request, because one answer can be refused twice and an attempt keeps one failure; a replay reads it. All are left out when empty |
+| DA-1 | [x] implementation, on the code of `pr-spoken-claims.md` · [ ] validation · [ ] logic review |
 | DA-3 | [ ] implementation · [ ] validation · [ ] logic review |
 | DA-2 | [ ] implementation · [ ] validation · [ ] logic review |
 | The paid arms (§6) | [ ] registered · [ ] run · [ ] read |
