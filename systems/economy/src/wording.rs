@@ -381,8 +381,8 @@ fn sample_of<E: mineworld_contracts::Event + serde::Serialize>(
 #[cfg(test)]
 mod tests {
     use mineworld_contracts::{
-        Affordance, EntityId, EntityType, EventEnvelope, ItemId, PlaceId, SpatialRequirement,
-        WordingRef,
+        Affordance, EntityId, EntityRole, EntityType, EventEnvelope, ItemId, PlaceId,
+        SpatialRequirement, WordingRef,
     };
 
     use crate::action::Buy;
@@ -410,6 +410,11 @@ mod tests {
                 .create_entity(EntityKey::new(key).expect("a key"), kind)
                 .expect("an entity")
         });
+        let named = [
+            (ada, "ada", EntityRole::Person),
+            (ben, "ben", EntityRole::Person),
+            (store, "store", EntityRole::Place),
+        ];
         let read = world.read();
         let item = ItemId::new(bread, EntityType::Item).expect("an item");
         let place = PlaceId::new(store, EntityType::Place).expect("a place");
@@ -445,43 +450,55 @@ mod tests {
         );
         let gone = stated(&Withdrawn::new(operator, item), vec![operator, ben], place);
         let mine = stated(&Listed::new(ben, item, 300), vec![ben], place);
+        // Each line with its references written out, so that no two can change places.
+        let read_out = |fact: &EventEnvelope, observer| {
+            let wording = super::fact(fact, observer, &read).expect("worded");
+            let mut text = wording.text().to_owned();
+            for (n, reference) in wording.refs().iter().enumerate() {
+                let said = match reference {
+                    WordingRef::Entity { id, role } => {
+                        let (_, key, expected) = named
+                            .iter()
+                            .find(|(known, ..)| known == id)
+                            .expect("a known entity");
+                        assert_eq!(role, expected, "{key}");
+                        (*key).to_owned()
+                    }
+                    WordingRef::Kind(kind) => {
+                        assert_eq!(*kind, bread.raw().to_string());
+                        "bread".to_owned()
+                    }
+                    WordingRef::Amount { value, unit } => format!("{value} {unit}"),
+                    other => panic!("a trade refers to {other:?}"),
+                };
+                text = text.replace(&format!("{{{n}}}"), &said);
+            }
+            text
+        };
         for (fact, observer, expected) in [
-            (&shop, ada, "I bought {0} for {1} at {2}."),
-            (&shop, cid, "{0} bought {1} for {2} at {3}."),
-            (&own, ada, "I bought {0} for {1} from {2}."),
-            (&own, ben, "I sold {0} to {1} for {2}."),
-            (&own, cid, "{0} bought {1} for {2} from {3}."),
-            (&genesis, cid, "{0} went on sale for {1} at {2}."),
+            (&shop, ada, "I bought bread for 267 money at store."),
+            (&shop, cid, "ada bought bread for 267 money at store."),
+            (&own, ada, "I bought bread for 267 money from ben."),
+            (&own, ben, "I sold bread to ada for 267 money."),
+            (&own, cid, "ada bought bread for 267 money from ben."),
+            (&genesis, cid, "bread went on sale for 267 money at store."),
             (
                 &kept,
                 ben,
-                "I changed the price of {0} from {1} to {2} at {3}.",
+                "I changed the price of bread from 267 money to 240 money at store.",
             ),
             (
                 &kept,
                 cid,
-                "{0} changed the price of {1} from {2} to {3} at {4}.",
+                "ben changed the price of bread from 267 money to 240 money at store.",
             ),
-            (&gone, ben, "I took {0} off sale at {1}."),
-            (&gone, cid, "{0} took {1} off sale at {2}."),
-            (&mine, ben, "I put {0} on sale for {1}."),
-            (&mine, cid, "{0} put {1} on sale for {2}."),
+            (&gone, ben, "I took bread off sale at store."),
+            (&gone, cid, "ben took bread off sale at store."),
+            (&mine, ben, "I put bread on sale for 300 money."),
+            (&mine, cid, "ben put bread on sale for 300 money."),
         ] {
-            assert_eq!(
-                super::fact(fact, observer, &read).expect("worded").text(),
-                expected
-            );
+            assert_eq!(read_out(fact, observer), expected);
         }
-        let bought = super::fact(&shop, cid, &read).expect("worded");
-        assert_eq!(
-            bought.refs(),
-            [
-                super::person(ada),
-                WordingRef::Kind(bread.raw().to_string()),
-                super::money(267),
-                super::at(place),
-            ]
-        );
     }
 
     /// A-4 / M9 (G-28): a `buy` offer names the kind it buys and its price, by reference; the shop is "here".
