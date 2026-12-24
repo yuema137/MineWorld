@@ -298,6 +298,26 @@ fn a_vote_is_held_for_180_days_and_not_one_longer() {
     assert_eq!(town.row("ann", &ballot, &MY_VOTE), None);
 }
 
+/// What a passed ballot put in force is held as long as the vote that put it there; how the ballot closed is not. The
+/// town's second ballot, to repeal it, gets no votes, so the rule stands.
+#[test]
+fn a_rule_in_force_is_held_for_180_days_and_not_one_longer() {
+    let mut town = Town::begun("recollection-rule", Some(""));
+    for (minutes, who) in (1..).zip(["ann", "ben", "carl"]) {
+        town.votes(who, 1, Choice::Yes, HOUR + minutes * MINUTE);
+    }
+    let fines = Referent::named("provision", "fines");
+    town.buys("ann", "bread", BREAD, 180 * DAY + HOUR);
+    let force = town
+        .row("ann", &fines, &PROVISION_IN_FORCE)
+        .expect("still in force");
+    assert_eq!(force.value(), &LessonValue::of(&true));
+    let ballot = Referent::named("ballot", "1");
+    assert_eq!(town.row("ann", &ballot, &BALLOT_RESULT), None);
+    town.buys("ann", "bread", BREAD, 181 * DAY + 9 * HOUR);
+    assert_eq!(town.row("ann", &fines, &PROVISION_IN_FORCE), None);
+}
+
 /// T-4: rows are state. No read of them, at any instant between two facts, sees anything else, and
 /// forgetting asks for no wake-up: the next due instant is the one of the same town without the pack.
 #[test]
