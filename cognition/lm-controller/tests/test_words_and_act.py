@@ -103,10 +103,10 @@ def _affordance(
     return offer if payload is None else offer | {"payload": payload}
 
 
-def _observation(*, bread: bool = True) -> Observation:
+def _observation(*, bread: bool = True, bob: bool = True) -> Observation:
     walk: JsonValue = {"to": {"place": {"place": {"entity": str(PARK), "entity_type": "place"}}}}
     offers = [
-        _affordance("talk", BOB),
+        *([_affordance("talk", BOB)] if bob else []),
         *([_affordance("purchase", None, {"item": "bread"})] if bread else []),
         _affordance("walk-to", None, walk),
         _affordance("sleep-until", None, {"until": 28800}),
@@ -705,6 +705,18 @@ def test_the_walk_goes_once_when_the_deadline_passes_at_the_words(walk: dict[str
                 "Day 1 01:08: What I wanted to say to Bob was not said: they had said something else by then.",
             ),
         ),
+        # They still speak, so that no talk is offered either, and no call is left: the reason is their newer words.
+        (
+            World(
+                [answer(HELLO, NOTHING)],
+                current=[False],
+                max_calls=1,
+                observation=_observation(bob=False),
+            ),
+            (
+                "Day 1 01:08: What I wanted to say to Bob was not said: they had said something else by then.",
+            ),
+        ),
         (
             World([answer(HELLO, BUY)], speaking=True, held=None),
             ("Day 1 01:08: What I wanted to say to Bob was not said: the moment had passed.",),
@@ -744,6 +756,18 @@ def test_what_did_not_happen_is_kept_for_the_next_prompt(
 def test_what_did_not_happen_waits_for_a_prompt_that_a_model_answers() -> None:
     record = World([lambda: Refused(OVER)]).decide()
     assert unmet_after(("Old.",), record) == ("Old.",)
+
+
+def test_words_that_wait_for_the_request_rate_are_dropped_if_the_other_speaks_meanwhile() -> None:
+    world = World(
+        [answer(HELLO, NOTHING)], {"talk": ["refused:rate_limited"]}, current=[True, False]
+    )
+    record = world.decide()
+    assert world.log == ["ask", "talk"]
+    assert (record.outcome, ends(record)) == (
+        "dropped",
+        {"words": ("dropped", 1), "act": ("none", 1)},
+    )
 
 
 def test_an_act_that_ended_while_the_words_are_asked_again_says_why() -> None:

@@ -40,6 +40,7 @@ from test_speaking_hold import (
     _stop,  # pyright: ignore[reportPrivateUsage]
     _submits,  # pyright: ignore[reportPrivateUsage]
     _welcome_at_scale,  # pyright: ignore[reportPrivateUsage]
+    watch_wakes_last,
 )
 
 from mineworld_cognition.backend.model import Completion, CompletionRequest
@@ -172,6 +173,24 @@ def test_hosted_the_walk_waits_for_the_words_and_the_words_for_the_line(tmp_path
 
     run(hosted.serves(then))
     assert hosted.sent == ["talk", "walk-to"]
+
+
+@pytest.mark.parametrize(
+    ("act", "sent"), [(BUY, ["purchase", "talk"]), (WALK, ["talk", "walk-to"])]
+)
+def test_hosted_held_words_are_built_from_the_observation_that_released_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, act: dict[str, Any], sent: list[str]
+) -> None:
+    delayed = watch_wakes_last(monkeypatch)
+    hosted = _Hosted(tmp_path, _Answers(_both(act)))
+
+    async def then() -> None:
+        hosted.link.say(hosted.frame(2, LINE_ENDS, speaking_until=None))
+        await hosted.answered()
+
+    run(hosted.serves(then))
+    assert delayed == [1, 2]
+    assert hosted.sent == sent
 
 
 @pytest.mark.parametrize(("act", "sent"), [(BUY, "purchase"), (WALK, "walk-to")])
@@ -394,7 +413,7 @@ def test_a_gain_told_before_a_kill_inside_the_decision_is_saved_as_told(tmp_path
     model = _Looks(_both(BUY))
     serve(tmp_path, frames, model, controller=ON | {"notice_received": True})
     assert "I now have: an item." in model.requests[0].messages[1].text
-    assert [(each["gained"], each["telling"]) for each in saved] == [({}, None)]
+    assert [(each["waiting"], each["telling"]) for each in saved] == [([], [])]
 
 
 def test_only_the_words_facts_rest_on_what_they_cite(tmp_path: Path) -> None:

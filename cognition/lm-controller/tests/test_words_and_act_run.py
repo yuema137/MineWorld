@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,8 @@ def test_one_decision_speaks_and_acts_in_a_real_world_and_after_a_resume(tmp_pat
     lane = Lane(tmp_path, script="lockstep_two_part.py")
     config = lane.config()
     config.write_text(
-        config.read_text(encoding="utf-8") + "words_with_act = true\n", encoding="utf-8"
+        config.read_text(encoding="utf-8") + "words_with_act = true\nnotice_received = true\n",
+        encoding="utf-8",
     )
     lane.run(1, config)
     first_day = len(lane.decisions("alice"))
@@ -49,3 +51,29 @@ def test_one_decision_speaks_and_acts_in_a_real_world_and_after_a_resume(tmp_pat
         assert len({fact["at"] for fact in (*spoken, *acted)}) == 1, "at one world instant"
         assert max(int(fact["id"]) for fact in spoken) < min(int(fact["id"]) for fact in acted)
     assert seen, "Alice perceived both facts of some decision"
+    _each_item_is_told_once(lane)
+
+
+def _each_item_is_told_once(lane: Lane) -> None:
+    """`notice_received`: what Alice was handed is what she was told she got, over both runs, and from whom."""
+    told, last = 0, 0
+    for decision in lane.decisions("alice"):
+        trigger = decision["input"]["trigger"]
+        for line in trigger["words"].split("\n"):
+            if not line.startswith("I now have: "):
+                continue
+            last = decision["input"]["observation"]["at"]
+            for item in line.removeprefix("I now have: ").rstrip(".").split("; "):
+                assert " from " in item, line
+                count = re.search(r" \((\d+)", item)
+                told += 1 if count is None else int(count[1])
+    me = lane.decisions("alice")[0]["input"]["observation"]["observer"]
+    handed = [
+        fact["payload"]["payload"]["count"]
+        for fact in lane.facts()
+        if fact["event_type"] == "items-transferred"
+        and fact["payload"]["payload"]["to"]["entity"] == me
+        and fact["at"] <= last
+    ]
+    assert told, "she was told of something"
+    assert told == sum(handed)
