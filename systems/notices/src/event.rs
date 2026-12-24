@@ -7,7 +7,10 @@
 //! subscribed             a person adds a topic             to that person only
 //! unsubscribed           a person drops a topic            to that person only
 //! notice-published       a publisher posts a notice        to the topic's subscribers then, and the
-//!                                                          publisher
+//!                                                          publisher; a requested notice only to those of
+//!                                                          its audience
+//!                        (a requested notice answers employment's `notice-requested`, FR-1)
+//! notice-withdrawn       a standing notice is taken down   to its audience who subscribe to the topic
 //! ```
 
 use std::collections::BTreeSet;
@@ -269,5 +272,35 @@ impl NoticePublished {
         Emission::new::<Self>(codec::encode(self), Visibility::Entities(audience))
             .about(vec![publisher])
             .with_participants(vec![publisher])
+    }
+}
+
+/// A standing notice was taken down at its requester's request (FR-1): to the notice's audience who subscribe to the
+/// topic now. The board no longer shows it; inboxes and memory keep it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoticeWithdrawn {
+    notice: Notice,
+}
+
+impl Event for NoticeWithdrawn {
+    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("notice-withdrawn");
+    const OWNER: SystemId = NoticesSystem::ID;
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+}
+
+impl NoticeWithdrawn {
+    pub(crate) const fn new(notice: Notice) -> Self {
+        Self { notice }
+    }
+
+    /// The notice taken down.
+    pub const fn notice(&self) -> &Notice {
+        &self.notice
+    }
+
+    pub(crate) fn emission(&self, audience: BTreeSet<EntityId>) -> Emission {
+        Emission::new::<Self>(codec::encode(self), Visibility::Entities(audience.clone()))
+            .about(audience.iter().copied().collect())
+            .with_participants(audience.into_iter().collect())
     }
 }

@@ -1,5 +1,8 @@
 """Renderers: one perceived fact → one L0 gist, by event type, with a generic default (D-P4-6; I-9).
 
+A fact its owning pack worded (`ARC-396`) is read by `worded` first and never reaches a plug-in or `generic`'s
+line; D-P4-6's plug-ins are deleted pack by pack as their packs word their own facts (FR-1 … FR-5).
+
 A renderer is a pure function of `(fact, me, names)`. A plug-in exists for the event types whose
 payloads memory reads; it decodes the payload with its own small model and, when that fails, returns
 the generic rendering marked `fallback`, never an exception. Every other event type — including one
@@ -124,7 +127,6 @@ def _registry() -> dict[str, Renderer]:
         economy,
         movement,
         naming,
-        notices,
         presence,
         relationships,
     )
@@ -140,7 +142,6 @@ def _registry() -> dict[str, Renderer]:
         "named": naming.named,
         "walk-started": movement.walk_started,
         "walk-ended": movement.walk_ended,
-        "notice-published": notices.notice_published,
         "sold": economy.sold,
         "listed": economy.listed,
         "price-set": economy.price_set,
@@ -156,6 +157,12 @@ def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
     """The fact's renderer's result, with its payload anchors: one generic scan, the same for every renderer,
     so no renderer declares anchors and no gist changes. The seat's own entity is never its anchor, even under a
     reference that types it as a place or a thing (pr-s28d §5.6.3)."""
-    rendered = RENDERERS.get(fact.event_type, generic)(fact, me, names)
+    if fact.wording is not None:
+        # The owning pack worded it (ARC-396): its sentence, read, before any plug-in (FR-1 C3).
+        from mineworld_cognition.memory.render.worded import render_worded
+
+        rendered = render_worded(fact, me, names)
+    else:
+        rendered = RENDERERS.get(fact.event_type, generic)(fact, me, names)
     anchors = tuple(anchor for anchor in payload_anchors(fact) if anchor.entity != me)
     return replace(rendered, anchors=anchors)

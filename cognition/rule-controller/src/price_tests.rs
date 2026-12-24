@@ -757,3 +757,45 @@ fn the_slots_fire_once_per_window() {
         .collect();
     assert_eq!(indices, (0..16).chain(0..1).collect::<Vec<u64>>());
 }
+
+/// FR-1 N4 (I-FR-4): an employer's notice (an Organization publisher, `ARC-396`) never moves a price, even one that
+/// carried price lines and is newer than every person's notice.
+#[test]
+fn an_employers_notice_never_moves_a_price() {
+    let at = index(2);
+    let market = Market {
+        board: vec![(
+            "prices.ingredients",
+            PUBLISHER,
+            at - 900,
+            vec![(BREAD, 320, 3)],
+        )],
+        ..Market::keeper(at)
+    };
+    let mut observation = serde_json::to_value(market.build()).expect("encodes");
+    let employer_notice = json!({
+        "id": 99, "topic": "prices.ingredients",
+        "publisher": { "entity": "48", "entity_type": "organization" },
+        "body": { "prices": [ { "item": BREAD.to_string(), "price": 999, "basis": 9 } ] },
+        "issued_at": at - 1, "valid_until": at - 1, "standing": "lateness-fines.1",
+        "audience": [ person(ME) ]
+    });
+    for entity in observation["entities"].as_array_mut().expect("entities") {
+        for component in entity["components"].as_array_mut().expect("components") {
+            if component["component_type"] == "notice-board" {
+                component["payload"]["notices"]
+                    .as_array_mut()
+                    .expect("notices")
+                    .push(employer_notice.clone());
+            }
+        }
+    }
+    let observation: mineworld_contracts::Observation<Value> =
+        serde_json::from_value(observation).expect("decodes");
+    let suggested = price::suggestion(
+        &observation,
+        serde_json::from_value(item(BREAD)).expect("an item"),
+    )
+    .expect("the person's suggestion stands");
+    assert_eq!((suggested.price, suggested.basis), (320, 3));
+}

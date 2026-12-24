@@ -28,7 +28,7 @@ from mineworld_cognition.controller.attributes import NO_ATTRIBUTES, SelfAttribu
 from mineworld_cognition.controller.choice import choice_schema, with_fill
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.situation import Person, Situation, clock
+from mineworld_cognition.controller.situation import Offer, Person, Situation, clock
 from mineworld_cognition.memory.retrieve import MemorySection
 
 REASK_PREVIOUS_BYTES = 2048
@@ -293,16 +293,7 @@ def _user(
 ) -> str:
     people = ", ".join(_present(person) for person in situation.present) or "nobody"
     talk = ", ".join(situation.talk_to) or "nobody"
-    offers = (
-        "\n".join(
-            f"{offer.number}. {offer.action_type}"
-            + ("" if offer.target_label is None else f" with {offer.target_label}")
-            + ("" if offer.up_to is None else f" (up to {offer.up_to})")
-            + ("" if offer.detail is None else f" ({offer.detail})")
-            for offer in situation.offers
-        )
-        or "none"
-    )
+    offers = "\n".join(_offer_line(offer) for offer in situation.offers) or "none"
     heard = _heard(trigger, situation)
     return "\n".join(
         [
@@ -394,6 +385,21 @@ def _to_fill(fillables: tuple[Fillable, ...]) -> list[str]:
     for item in fillables:
         lines.extend(item.filler.section(item.number, item.shown))
     return [*lines, ""]
+
+
+def _offer_line(offer: Offer) -> str:
+    """`<n>. <the providing pack's wording>` when the pack words the offer (`ARC-396`), else the action type with
+    its target and details as before. `(up to N)` is the decision schema's bound on `amount` (interface, not
+    wording), so it follows a worded offer too."""
+    if offer.wording is not None:
+        bound = "" if offer.up_to is None else f" (up to {offer.up_to})"
+        return f"{offer.number}. {offer.wording}{bound}"
+    return (
+        f"{offer.number}. {offer.action_type}"
+        + ("" if offer.target_label is None else f" with {offer.target_label}")
+        + ("" if offer.up_to is None else f" (up to {offer.up_to})")
+        + ("" if offer.detail is None else f" ({offer.detail})")
+    )
 
 
 def _present(person: Person) -> str:

@@ -7,7 +7,7 @@ Continuation aid only. The authority is `pr-research-parity.md` (§4, §13); thi
 | PROJECT / PR | MineWorld, RP-a: walking speed as a world rule (commits a1 … a6) |
 | PRIMARY DESIGN DOC | `.structured-coding/plans/research-use/pr-research-parity.md` (DESIGN FROZEN r2, RP-a and RP-b1, 2026-12-13) |
 | RELATED / BINDING DOCS | `CLAUDE.md`; `docs/CORE_CONCEPTS.md` §10, §17; `docs/ENGINEERING_RULES.md` §§5–6; `docs/ENGINEERING_STANDARDS.md`; ARC-26, ARC-61, ARC-67, ARC-75, ARC-281, ARC-333, ARC-341; step-19 §4; `pr-lm-daily-life.md` D-LDL-7 |
-| Worktree / branch | `/Users/yuema137/mineworld-worktrees/impl-rp-a`, `impl/rp-a-walking-speed` |
+| Branch | `impl/rp-a-walking-speed` |
 | Implementation base | `origin/main @ ce6b9dec0` (#828 merged) |
 | Current HEAD | see `git log -1` (updated at each milestone below) |
 | Approved scope | §4 (a1–a6), with Q-RP-1 (B) `time_scale` 12 → 1 in a6 |
@@ -39,7 +39,7 @@ Continuation aid only. The authority is `pr-research-parity.md` (§4, §13); thi
   probe + M-a6; (3) a6 golden re-recordings (§4.10) and the behavioural CLI tests that read them (lateness,
   punctuality, motivated_town, lakeside_bodies, posture_life, sleep_until, food_energy, decision summaries),
   trial-a free checks; (4) full `mineworld-cli` package run by package through with-slot.
-- `target/` kept for the primary's mutant. Base build: `/Users/yuema137/mineworld-worktrees/impl-rp-a-base` (detached
+- `target/` kept for the primary's mutant. Base build: a second worktree (detached
   ce6b9dec0) — remove after RP-a.
 
 ## Coordination
@@ -70,7 +70,7 @@ Continuation aid only. The authority is `pr-research-parity.md` (§4, §13); thi
   reply consults one second after an invitation, a 60 s lifetime no longer lapses any invitation) and
   `cognition/lm-controller/tests/test_lockstep_run.py::test_record_then_replay_…` (iv) (nobody speaks to Alice in the
   two days, so the scripted model never acts). Brought to the coordinator; RP-b1's / LDL's scope.
-- Base worktree `/Users/yuema137/mineworld-worktrees/impl-rp-a-base` now sits on detached `ed429d7a5` (main) with a
+- The base worktree now sits on detached `ed429d7a5` (main) with a
   debug build; remove after RP-a.
 
 ## Red-team conditions on #845 (`_reviews/845-20261214.md`), 2026-12-14
@@ -123,7 +123,7 @@ Next (in order):
 5. Ledger (§4.12) and this handoff; push once; report the head. The coordinator plants a mutant and merges.
 
 Exact next command:
-`cd /Users/yuema137/mineworld-worktrees/impl-rp-a && /Users/yuema137/mineworld-worktrees/cast-slots/with-slot.sh target/debug/mineworld run worlds/social-cafe --headless --seed 7 --days 30`
+`target/debug/mineworld run worlds/social-cafe --headless --seed 7 --days 30`
 
 ## Checkpoint 2026-12-22 (second session) — merged main again; everything that needs no golden is run
 
@@ -134,7 +134,7 @@ Exact next command:
 - 3D shell probes (`client_3d_undrawn -- --ignored`): the two committed saves are refused (`movement` v4 -> v5, expected);
   3/3 PASS with saves re-recorded on this head by the SOURCE.md steps. Those saves are **not committed**: #862 makes
   `conversation` v8, which refuses them again. Re-record once, after #862.
-- Helper scripts in `/Users/yuema137/mineworld-worktrees/_scratch/rp-a/`: `goldens.sh` (all summaries), `flats.sh <new dir>`
+- Helper scripts, kept outside the repository: `goldens.sh` (all summaries), `flats.sh <new dir>`
   (the 3D saves), `c1.sh`, `c1b.sh`, `worldgen.sh`, `poll.sh` (waits for #862 and #859).
 - Next, once #862 and #859 are merged: merge main (known #862 conflicts: lm-controller `consult_inputs`, `lockstep`,
   `seat`, `situation`; `hosted.rs`, `main.rs`, `inspect.rs`, `social_composition.rs`; ARC-67; `cli.md`; the goldens. RP-a

@@ -1285,9 +1285,37 @@ Observation
     self_location     where the observer itself is
     entities          the entities exposed to it, each with only the
                       components this observer is entitled to
-    events            the Events this observer is entitled to have learned of
-    affordances       what this observer may attempt, and the world's answer
+    events            the Events this observer is entitled to have learned of,
+                      each optionally with its Wording
+    affordances       what this observer may attempt, and the world's answer,
+                      each optionally with its Wording
 ```
+
+**Wording** (`ARC-396`). A perceived Event, an Affordance and the refusal an outcome carries may each carry a
+**Wording**: the owning System Pack's plain, factual English sentence about that one fact, offer or refusal, *as this
+observer perceives it*, with the entities and quantities it mentions kept as typed references rather than spelled
+into the text:
+
+```text
+Wording
+    text      one line, at most 280 bytes; references written {0}, {1}, …
+    refs      in order, each one of:
+                entity   { id, as: person | place | organization | item }   named by the reader from what the
+                                                                             observer perceived, else
+                                                                             "someone" / "somewhere" / "an item"
+                kind     item kind id                                         named from the item catalogue
+                amount   { value, unit }                                      formatted by the unit's disclosed record
+                instant  world time                                           "Day n HH:MM"
+                duration seconds                                              "33 minutes"
+    rule      optional: the rule that produced the fact or refusal — { provision id, title }
+```
+
+The owner of the fact (the System whose vocabulary the event type is), the System that provides the offered
+action, or the System that resolved a refused action writes the sentence and its perspective; no Controller, client
+or kernel composes domain text (I-FR-1). A reader only substitutes the references, which needs no domain meaning.
+A Wording is presentation under `ARC-129`'s rules: it is never a fact, never part of a payload, a digest, a save or
+a resume comparison. It is still a language-model Controller's input, so changing one is a prompt change. A fact
+with no Wording is the same bytes as before the term existed.
 
 For example, a perceived Person's entry carries, among its components, the `traits` component filtered for
 this observer (§4.5): the holder's own observation lists every non-hidden attribute value, and another
@@ -1324,10 +1352,11 @@ contracts rather than conventions:
 1. **The reason is carried, not just the refusal.** A client told only *that* something is
    unavailable can grey it out; one told `TooFarAway` can say so, and a player who is told
    nothing learns nothing.
-2. **No display text.** The Affordance names the action type and the target; the client maps the
-   type to its own wording and reads the target's *name* from a component of that target in the
-   same Observation. A name is world data and must not be invented by a client, while wording and
-   language are presentation and must not be invented by the kernel.
+2. **No display text but the owner's Wording.** The Affordance names the action type and the target;
+   a client maps the type to its own wording, or shows the optional Wording the providing System
+   wrote (§15.1), and reads the target's *name* from a component of that target in the same
+   Observation. A name is world data and must not be invented by a client, while wording and
+   language are presentation and must not be invented by the kernel or by a client.
 3. **The requirement travels unevaluated.** A client can show what an action needs — a reach, a
    place — without checking it. Checking remains the server's, in one implementation shared by
    every client (§6.2).

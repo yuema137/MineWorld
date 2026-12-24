@@ -47,6 +47,7 @@ use mineworld_contracts::{
 };
 use mineworld_kernel::{Emission, World, WorldRead};
 use mineworld_presence::PerceptionProvider;
+use mineworld_sdk::wording::Wordings;
 
 use crate::catalog::{self, Capability};
 use crate::configure;
@@ -138,6 +139,7 @@ pub struct LoadedWorld {
     ids: BTreeMap<EntityKey, EntityId>,
     genesis: Vec<EventEnvelope>,
     providers: Vec<Box<dyn PerceptionProvider>>,
+    wordings: Wordings,
 }
 
 /// A loaded world handed over to whatever will run it.
@@ -151,6 +153,8 @@ pub struct RunningWorld {
     pub world: World,
     /// The packs that answer for their own actions, in the order the pack composed them.
     pub providers: Vec<Box<dyn PerceptionProvider>>,
+    /// The packs' wordings of facts, offers and refusals (`ARC-396`), built from the same contexts.
+    pub wordings: Wordings,
 }
 
 impl LoadedWorld {
@@ -194,6 +198,7 @@ impl LoadedWorld {
         RunningWorld {
             world: self.world,
             providers: self.providers,
+            wordings: self.wordings,
         }
     }
 }
@@ -208,6 +213,8 @@ pub struct ComposedWorld {
     pub world: World,
     /// The packs that answer for their own actions, in the order the pack composed them.
     pub providers: Vec<Box<dyn PerceptionProvider>>,
+    /// The packs' wordings of facts, offers and refusals (`ARC-396`), built from the same contexts.
+    pub wordings: Wordings,
 }
 
 /// A world assembled from this pack — systems installed, entities created — that has **not** begun:
@@ -222,6 +229,8 @@ pub struct AssembledWorld {
     pub facts: Vec<Emission>,
     /// The packs that answer for their own actions.
     pub providers: Vec<Box<dyn PerceptionProvider>>,
+    /// The packs' wordings of facts, offers and refusals (`ARC-396`), built from the same contexts.
+    pub wordings: Wordings,
 }
 
 impl WorldPack {
@@ -244,6 +253,7 @@ impl WorldPack {
         Ok(ComposedWorld {
             world,
             providers: self.providers(),
+            wordings: self.wordings(),
         })
     }
 
@@ -252,6 +262,7 @@ impl WorldPack {
         let ComposedWorld {
             mut world,
             providers,
+            wordings,
         } = self.compose()?;
 
         let mut ids = BTreeMap::new();
@@ -300,6 +311,7 @@ impl WorldPack {
             ids,
             facts,
             providers,
+            wordings,
         })
     }
 
@@ -314,6 +326,7 @@ impl WorldPack {
             ids,
             facts,
             providers,
+            wordings,
         } = self.assemble()?;
         let genesis = world.genesis(at, facts)?;
 
@@ -322,7 +335,25 @@ impl WorldPack {
             ids,
             genesis,
             providers,
+            wordings,
         })
+    }
+
+    /// The packs' wording answers (`ARC-396`), one per enabled pack, built from the same owner contexts as
+    /// [`providers`](Self::providers) so a wording reads the presentation data its provider reads.
+    fn wordings(&self) -> Wordings {
+        let contexts = ProviderContexts::new(
+            self.systems()
+                .iter()
+                .filter_map(|capability| self.context(*capability))
+                .map(|context| &**context),
+        );
+        Wordings::new(
+            self.systems()
+                .iter()
+                .map(|capability| (capability.id(), Capability::wording(*capability, &contexts)))
+                .collect(),
+        )
     }
 
     /// The packs that answer for their own actions, in the order the pack composed them.
