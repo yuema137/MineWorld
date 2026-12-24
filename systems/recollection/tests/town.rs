@@ -185,6 +185,86 @@ fn another_shop_starts_the_days_of_a_purchase_again_and_not_of_a_price() {
     assert_eq!(days_of_prices(&town), [Some(4), Some(4)]);
 }
 
+/// Ann buys a loaf in the shop, offers it for 260, asks 250 instead, and Ben buys it of her while Dee looks on.
+fn a_loaf_sold_on(name: &str) -> Town {
+    let mut town = Town::begun(name, Some(""));
+    town.buys("ann", "bread", BREAD, 9 * HOUR);
+    town.offers("ann", "bread", 260, 9 * HOUR + MINUTE);
+    town.asks("ann", "bread", 250, 9 * HOUR + 2 * MINUTE);
+    town.buys_from("ben", "ann", "bread", 250, 9 * HOUR + 3 * MINUTE);
+    town
+}
+
+/// Being paid is the receiver's alone: whoever paid, and whoever looked on, was not paid.
+#[test]
+fn only_whoever_was_paid_remembers_being_paid() {
+    let town = a_loaf_sold_on("recollection-paid");
+    let [paid] = &town.in_slot("ann", &I_WAS_PAID)[..] else {
+        panic!("{:?}", town.in_slot("ann", &I_WAS_PAID));
+    };
+    assert_eq!(paid.subject(), &town.about("ben"), "the payer");
+    assert_eq!(paid.value(), &price(250));
+    assert_eq!(paid.source(), LessonSource::HappenedToMe);
+    for who in ["ben", "dee", "carl"] {
+        assert_eq!(town.in_slot(who, &I_WAS_PAID), [], "{who}");
+    }
+}
+
+/// A purchase is the buyer's alone, also where the seller is a person: she keeps her own, of the shop.
+#[test]
+fn only_the_buyer_remembers_buying() {
+    let town = a_loaf_sold_on("recollection-bought");
+    for (who, bought) in [
+        ("ann", (BREAD, town.id("mart"))),
+        ("ben", (250, town.id("ann"))),
+    ] {
+        let [row] = &town.in_slot(who, &I_BOUGHT)[..] else {
+            panic!("{who}: {:?}", town.in_slot(who, &I_BOUGHT));
+        };
+        assert_eq!(row.value(), &LessonValue::of(&bought), "{who}");
+        assert_eq!(row.source(), LessonSource::Mine);
+    }
+    assert_eq!(town.in_slot("dee", &I_BOUGHT), []);
+}
+
+/// The price somebody asks is their own act to them and something seen to everybody else, for a shop as for
+/// one's own goods; and selling at it tells the seller no price.
+#[test]
+fn only_whoever_set_a_price_holds_it_as_their_own() {
+    let mut town = a_loaf_sold_on("recollection-asked");
+    town.reprices("coffee", 170, 10 * HOUR);
+    let asked = |who: &str, item: &str, seller: &str| {
+        let row = town
+            .in_slot(who, &PRICE_AT)
+            .into_iter()
+            .find(|row| {
+                *row.subject() == town.about(item) && row.key() == Some(&town.about(seller))
+            })
+            .unwrap_or_else(|| panic!("{who} knows what {seller} asks for {item}"));
+        (
+            row.source(),
+            row.value().clone(),
+            row.cites()[0] == row.cites()[1],
+        )
+    };
+    assert_eq!(
+        asked("ann", "bread", "ann"),
+        (LessonSource::Mine, price(250), true)
+    );
+    assert_eq!(
+        asked("ben", "bread", "ann"),
+        (LessonSource::Witnessed, price(250), false)
+    );
+    assert_eq!(
+        asked("dee", "coffee", "mart"),
+        (LessonSource::Mine, price(170), true)
+    );
+    assert_eq!(
+        asked("ann", "coffee", "mart"),
+        (LessonSource::Witnessed, price(170), true)
+    );
+}
+
 /// While a shop's prices are adjusted, the price its keeper writes is one nobody pays: it teaches nothing. A
 /// sale teaches what was paid.
 #[test]

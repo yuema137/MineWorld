@@ -19,7 +19,7 @@ use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, ComponentRecord, EntityId,
     EntityKey, EntityType, EventEnvelope, ItemId, LifecycleState, Location, PlaceId, WorldTime,
 };
-use mineworld_economy::action::{Buy, SetPrice, ShopSide};
+use mineworld_economy::action::{Buy, ListForSale, SetPrice, ShopSide};
 use mineworld_governance::{BallotId, Choice, Vote};
 use mineworld_kernel::World;
 use mineworld_movement::Move;
@@ -252,8 +252,22 @@ impl Town {
 
     /// `who` does `action` at `at`; it must be accepted.
     pub fn act<A: Action + serde::Serialize>(&mut self, who: &str, action: &A, at: i64) {
+        self.act_on(who, None, action, at);
+    }
+
+    /// As [`Self::act`], aimed at the person `target` when one is named.
+    pub fn act_on<A: Action + serde::Serialize>(
+        &mut self,
+        who: &str,
+        target: Option<&str>,
+        action: &A,
+        at: i64,
+    ) {
         self.advance(at);
-        let intent = intent(self.next, self.id(who), action, at);
+        let mut intent = intent(self.next, self.id(who), action, at);
+        if let Some(target) = target {
+            intent = intent.with_target(self.id(target));
+        }
         self.next += 1;
         let done = self
             .world
@@ -269,6 +283,21 @@ impl Town {
 
     pub fn buys(&mut self, who: &str, item: &str, price: u64, at: i64) {
         self.act(who, &Buy::new(self.item(item), price), at);
+    }
+
+    /// `who` buys one from the person `seller`.
+    pub fn buys_from(&mut self, who: &str, seller: &str, item: &str, price: u64, at: i64) {
+        self.act_on(who, Some(seller), &Buy::new(self.item(item), price), at);
+    }
+
+    /// `who` offers one of their own for `price`.
+    pub fn offers(&mut self, who: &str, item: &str, price: u64, at: i64) {
+        self.act(who, &ListForSale::new(self.item(item), price, None), at);
+    }
+
+    /// `who` asks another price for one of their own.
+    pub fn asks(&mut self, who: &str, item: &str, price: u64, at: i64) {
+        self.act(who, &SetPrice::new(self.item(item), price, None), at);
     }
 
     pub fn eats(&mut self, who: &str, item: &str, at: i64) {
@@ -296,6 +325,13 @@ impl Town {
 
     pub fn rows(&self, who: &str) -> Vec<Row> {
         rows_of(&self.world.read(), self.id(who)).to_vec()
+    }
+
+    /// Every row `who` holds in `slot`.
+    pub fn in_slot(&self, who: &str, slot: &SlotId) -> Vec<Row> {
+        let mut rows = self.rows(who);
+        rows.retain(|row| row.slot() == slot);
+        rows
     }
 
     /// `who`'s row about `subject` in `slot`.
