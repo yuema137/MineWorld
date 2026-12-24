@@ -6,8 +6,16 @@
     cost   one world run with the pack and without it: time per fact, save growth, snapshot size
 
     uv run --locked python cognition/lm-controller/tools/memory_quality.py town worlds/market-town --out /somewhere/town
-    mineworld run /somewhere/town --headless --seed 101 --days 30 --save /somewhere/s101
+    mineworld run /somewhere/town --headless --seed 101 --days 40 --save /somewhere/s101
     uv run --locked python … gate /somewhere/town --mineworld target/release/mineworld --save /somewhere/s101 …
+    uv run --locked python … agree /somewhere/town --mineworld target/release/mineworld --save /somewhere/s101 …
+
+`gate` needs saves of 30 days and `agree` of 40, from three different seeds or more: with fewer they are INCONCLUSIVE,
+and an instant after a save's end is refused. `cost` (T-11) is asked of a town of 100, which no shipped world is:
+
+    uv run --locked python tools/worldgen/town.py --spec worlds/_specs/larkfield.yaml --residents 100 \\
+        --occupancy ibc --binary target/release/mineworld --out /somewhere/larkfield
+    uv run --locked python … cost /somewhere/larkfield --mineworld target/release/mineworld --out /somewhere/cost
 
 `gate` builds the section "What I did and know" exactly as a language-model seat would get it, for every person of a
 world that needs no such seat, so it starts from an empty memory home: a line another section would have shown already
@@ -20,6 +28,7 @@ moved afterwards; `held_days` is never tuned on them.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import sqlite3
@@ -34,7 +43,7 @@ import yaml
 from mineworld_sdk.wire.contract import Observation
 from mineworld_sdk.wire.ids import EntityId, EntityKey, JsonValue, WorldInstanceId
 
-from mineworld_cognition.controller.recollection import here, rows_of, with_recollection
+from mineworld_cognition.controller.recollection import here, with_recollection
 from mineworld_cognition.controller.situation import item_names, learn_from
 from mineworld_cognition.memory.home import MemoryHome
 from mineworld_cognition.memory.names import NameBook
@@ -58,6 +67,12 @@ GATE_DAYS = (8, 30)
 """World days counted from 1, as people read them."""
 GATE_HOURS = (12, 18)
 AGREE_DAYS = (2, 8, 30, 40)
+SEEDS = 3
+"""Fewer different runs than this are no verdict."""
+GROWTH_MIB_PER_DAY = 0.5
+"""`AC-SAVE-1`, as `scripts/ci_stability.py` holds the shipped worlds to it."""
+OWN_FACTS = "recollection-"
+"""How the kinds of fact begin that only the arm with the pack states."""
 
 type Fact = dict[str, JsonValue]
 
@@ -176,8 +191,9 @@ class Page:
     bytes: int
 
 
-def page_of(observation: Observation, names: NameBook) -> Page:
-    """The section as the seat of this observation would get it, beside an empty memory home."""
+def page_of(observation: Observation, rows: Iterable[JsonValue], names: NameBook) -> Page:
+    """The section as the seat of this observation would get it, beside an empty memory home. `rows` are what the
+    person holds, as the pack has them: a row that reached the seat without a sentence is still asked about."""
     learn_from(observation, names)
     section = with_recollection(MemorySection(lines=()), observation, names, "")
     cited = frozenset(
@@ -189,9 +205,11 @@ def page_of(observation: Observation, names: NameBook) -> Page:
     if buys:
         shop = observation.model_copy(update={"entities": [], "affordances": buys})
         now = here(shop, names, item_names(observation), "")
-        about = [row for row in rows_of(observation) if now.holds(row.subject)]
-        held = {str(_dict(row.subject).get("entity")) for row in about}
-        shown = any(int(row.newest) in cited for row in about)
+        for value in rows:
+            row = _dict(value)
+            if now.holds(row["subject"]):
+                held.add(str(_dict(row["subject"])["entity"]))
+                shown = shown or _int(_list(row["cites"])[1]) in cited
     return Page(cited, frozenset(held), shown, len(section.render().encode("utf-8")))
 
 
@@ -210,10 +228,11 @@ def judge(shares: dict[str, Share], acts: Sequence[Act], page: Page, who: str, a
         shares["shop"].add(page.offered_shown, f"{who} at {at}: {sorted(page.offered)}")
 
 
-def verdict(shares: dict[str, Share]) -> tuple[bool, list[str]]:
-    """Whether every threshold is met, and a line for each. Nothing asked is never a pass."""
+def verdict(shares: dict[str, Share], runs: int) -> tuple[int, list[str]]:
+    """The exit code of `gate` (0 PASS, 1 FAIL, 2 INCONCLUSIVE) and a line for each threshold. One missed is a failure
+    whatever else is missing; nothing asked, or fewer than `SEEDS` different runs, is never a pass."""
     lines: list[str] = []
-    met = True
+    said: set[str] = set()
     for threshold in THRESHOLDS:
         share = shares[threshold.key]
         if share.asked == 0:
@@ -222,14 +241,34 @@ def verdict(shares: dict[str, Share]) -> tuple[bool, list[str]]:
             says = "PASS"
         else:
             says = "FAIL"
-        met = met and says == "PASS"
+        said.add(says)
         lines.append(
             f"{says}  {threshold.says}: {share.shown} of {share.asked} ({share.percent:.0f} %, "
             f"at least {threshold.least} %)"
         )
         if says == "FAIL":
             lines += [f"        not shown: {what}" for what in share.missing[:10]]
-    return met, lines
+    if runs < SEEDS:
+        lines.append(_too_few(runs))
+    if "FAIL" in said:
+        return 1, lines
+    return (0 if said == {"PASS"} and runs >= SEEDS else 2), lines
+
+
+def _too_few(runs: int) -> str:
+    return f"INCONCLUSIVE  {runs} different run(s); {SEEDS} different seeds are needed"
+
+
+def history(streams: dict[str, list[Fact]], until: int) -> str:
+    """What tells one run from another: a digest of all that its people perceived by `until`. A save does not keep its
+    seed; two saves with one history are one run, however often it was made."""
+    told = hashlib.sha256()
+    for person, facts in sorted(streams.items()):
+        told.update(person.encode())
+        for fact in facts:
+            if _int(fact["at"]) <= until:
+                told.update(json.dumps(fact, sort_keys=True).encode())
+    return told.hexdigest()
 
 
 # --- The pack's rows against an oracle ---------------------------------------------------------------------------
@@ -461,12 +500,14 @@ def _with_names[T](answer: Asked, use: Callable[[NameBook], T]) -> T:
 # --- Commands ----------------------------------------------------------------------------------------------------
 
 
-def gate(binary: Binary, world: Path, saves: Sequence[Path]) -> bool:
+def gate(binary: Binary, world: Path, saves: Sequence[Path]) -> int:
     shares = {threshold.key: Share() for threshold in THRESHOLDS}
+    runs: set[str] = set()
     largest = 0
     people, food_called = population(world), food_names(world)
     for save in saves:
         streams = {person: perceived(binary, world, save, person) for person in people}
+        runs.add(history(streams, GATE_DAYS[-1] * DAY))
         for day in GATE_DAYS:
             for hour in GATE_HOURS:
                 at = (day - 1) * DAY + hour * HOUR
@@ -474,21 +515,24 @@ def gate(binary: Binary, world: Path, saves: Sequence[Path]) -> bool:
                 food = _food(answers, food_called)
                 for answer in answers:
                     page = _with_names(
-                        answer, lambda names, seen=answer.observation: page_of(seen, names)
+                        answer,
+                        lambda names, seen=answer: page_of(seen.observation, seen.rows, names),
                     )
                     largest = max(largest, page.bytes)
                     acts = acts_of(streams[answer.who], answer.me, food, at)
                     judge(shares, acts, page, f"{save.name} {answer.who}", at)
-    met, lines = verdict(shares)
+    code, lines = verdict(shares, len(runs))
     print(
         f"M-1 over {len(saves)} save(s), {len(people)} people, days {GATE_DAYS}, hours {GATE_HOURS}"
     )
     print("\n".join(lines))
     print(f"the largest section: {largest} bytes")
-    return met
+    return code
 
 
-def agreement(rows: int, wrong: Sequence[str], forgotten: int, last: int) -> tuple[int, list[str]]:
+def agreement(
+    rows: int, wrong: Sequence[str], forgotten: int, last: int, runs: int
+) -> tuple[int, list[str]]:
     """The exit code of `agree` (0 PASS, 1 FAIL, 2 INCONCLUSIVE) and what it says. A difference is a failure whatever
     else is missing."""
     lines = [
@@ -499,6 +543,8 @@ def agreement(rows: int, wrong: Sequence[str], forgotten: int, last: int) -> tup
         return 1, ["FAIL", *lines]
     if rows == 0 or forgotten == 0:
         return 2, ["INCONCLUSIVE (nothing was done, or nothing forgotten)", *lines]
+    if runs < SEEDS:
+        return 2, [_too_few(runs), *lines]
     return 0, ["PASS", *lines]
 
 
@@ -506,8 +552,10 @@ def agree(binary: Binary, world: Path, saves: Sequence[Path], days: Sequence[int
     people, food_called = population(world), food_names(world)
     wrong: list[str] = []
     rows, forgotten = 0, 0
+    runs: set[str] = set()
     for save in saves:
         streams = {person: perceived(binary, world, save, person) for person in people}
+        runs.add(history(streams, max(days) * DAY))
         for day in days:
             at = (day - 1) * DAY + 12 * HOUR
             answers = asked(binary, world, save, people, at)
@@ -520,7 +568,7 @@ def agree(binary: Binary, world: Path, saves: Sequence[Path], days: Sequence[int
                 wrong += differences(
                     f"{save.name} day {day} {answer.who}", ours, disclosed(answer.rows)
                 )
-    code, lines = agreement(rows, wrong, forgotten, max(days))
+    code, lines = agreement(rows, wrong, forgotten, max(days), len(runs))
     print(f"T-10 over {len(saves)} save(s), {len(people)} people, days {sorted(days)}")
     print("\n".join(lines))
     return code
@@ -529,9 +577,14 @@ def agree(binary: Binary, world: Path, saves: Sequence[Path], days: Sequence[int
 @dataclass(frozen=True)
 class Run:
     seconds: float
-    facts: int
+    kinds: dict[str, int]
+    """How many facts of each kind the save holds."""
     bytes: int
     snapshot: int
+
+    @property
+    def facts(self) -> int:
+        return sum(self.kinds.values())
 
 
 def _size(save: Path) -> int:
@@ -551,33 +604,59 @@ def timed(binary: Binary, world: Path, save: Path, days: int, seed: int) -> Run:
     seconds = time.monotonic() - started
     connection = sqlite3.connect(f"file:{save / 'world.sqlite'}?mode=ro", uri=True)
     try:
-        facts, snapshot = facts_and_snapshot(connection)
+        snapshot = newest_snapshot(connection)
     finally:
         connection.close()
-    return Run(seconds, facts, _size(save), snapshot)
+    kinds = kinds_of(binary.ask("inspect", str(save), "--last", "0"))
+    return Run(seconds, kinds, _size(save), snapshot)
 
 
-def facts_and_snapshot(connection: sqlite3.Connection) -> tuple[int, int]:
-    """How many facts the save logged, sealed ones included, and the stored bytes of its newest snapshot."""
-    facts = connection.execute(
-        "SELECT MAX(last) FROM (SELECT MAX(event_id) AS last FROM facts "
-        "UNION ALL SELECT MAX(last_event_id) FROM sealed)"
-    ).fetchone()[0]
-    snapshot = connection.execute(
+def newest_snapshot(connection: sqlite3.Connection) -> int:
+    """The stored bytes of the save's newest snapshot."""
+    found = connection.execute(
         "SELECT LENGTH(snapshot) FROM snapshots ORDER BY revision DESC LIMIT 1"
     ).fetchone()
-    return int(facts or 0), int(snapshot[0]) if snapshot else 0
+    return int(found[0]) if found else 0
 
 
-def compared(with_pack: Run, without: Run, days: int) -> list[str]:
-    """The two arms side by side. The pack states only its configured fact and what it drops, so the fact counts
-    are close; a large difference means the arms are not one world."""
+def kinds_of(inspected: str) -> dict[str, int]:
+    """The facts of each kind, from what `mineworld inspect` prints: `facts <n>`, then an indented line a kind."""
+    kinds: dict[str, int] = {}
+    total: int | None = None
+    for line in inspected.splitlines():
+        words = line.split()
+        if total is None:
+            total = int(words[1]) if words[:1] == ["facts"] else None
+        elif line.startswith(" ") and len(words) == 2:
+            kinds[words[0]] = int(words[1])
+        else:
+            break
+    if total is None or total != sum(kinds.values()):
+        raise Unmeasured(f"the facts of a save could not be read: {total} and {kinds}")
+    return kinds
+
+
+def compared(with_pack: Run, without: Run, days: int) -> tuple[int, list[str]]:
+    """The exit code of `cost` and the two arms side by side. 1: the save with the pack grows by more than `AC-SAVE-1`
+    allows. 2: the arms are not one world, for they differ in more than the facts the pack itself states."""
 
     def each(run: Run) -> tuple[float, float]:
         return 1e6 * run.seconds / max(run.facts, 1), run.bytes / days / 1024**2
 
     (slow, grown), (quick, plain) = each(with_pack), each(without)
-    return [
+    shared = {k: n for k, n in with_pack.kinds.items() if not k.startswith(OWN_FACTS)}
+    apart = sorted(
+        kind
+        for kind in shared.keys() | without.kinds.keys()
+        if shared.get(kind) != without.kinds.get(kind)
+    )
+    over = grown > GROWTH_MIB_PER_DAY
+    if apart:
+        says = f"INCONCLUSIVE (the arms differ in {', '.join(apart)})"
+    else:
+        says = "FAIL" if over else "PASS"
+    return 2 if apart else int(over), [
+        f"{says}  AC-SAVE-1: {grown:.4f} MiB a day with the pack, at most {GROWTH_MIB_PER_DAY}",
         f"facts                {with_pack.facts} with, {without.facts} without",
         f"wall time per fact   {slow:.1f} µs with, {quick:.1f} µs without ({slow - quick:+.1f})",
         f"save growth per day  {grown:.4f} MiB with, {plain:.4f} MiB without ({grown - plain:+.4f})",
@@ -586,7 +665,7 @@ def compared(with_pack: Run, without: Run, days: int) -> list[str]:
     ]
 
 
-def cost(binary: Binary, source: Path, out: Path, days: int, seed: int) -> None:
+def cost(binary: Binary, source: Path, out: Path, days: int, seed: int) -> int:
     """Both arms from one source pack, the arm without first; then twice more, so the spread is seen."""
     runs: dict[bool, list[Run]] = {False: [], True: []}
     worlds = {False: out / "without", True: out / "with"}
@@ -598,9 +677,11 @@ def cost(binary: Binary, source: Path, out: Path, days: int, seed: int) -> None:
             runs[remembering].append(timed(binary, world, save, days, seed))
     quickest = {arm: min(done, key=lambda run: run.seconds) for arm, done in runs.items()}
     print(f"{len(population(source))} people, {days} days, seed {seed}; the quickest of three runs")
-    print("\n".join(compared(quickest[True], quickest[False], days)))
+    code, lines = compared(quickest[True], quickest[False], days)
+    print("\n".join(lines))
     for arm, done in runs.items():
         print(f"seconds {'with' if arm else 'without'}: {[round(run.seconds, 1) for run in done]}")
+    return code
 
 
 def arguments() -> argparse.ArgumentParser:
@@ -629,7 +710,8 @@ def arguments() -> argparse.ArgumentParser:
 
 
 def main(given: Sequence[str] | None = None) -> int:
-    """0: done, or PASS. 1: a threshold missed or a row that differs. 2: not measured, or INCONCLUSIVE."""
+    """0: done, or PASS. 1: a threshold missed, a row that differs or a save that grows too fast. 2: not measured, or
+    INCONCLUSIVE."""
     args = arguments().parse_args(given)
     try:
         if args.command == "town":
@@ -637,14 +719,13 @@ def main(given: Sequence[str] | None = None) -> int:
             return 0
         binary = Binary(args.mineworld.resolve())
         if args.command == "gate":
-            return 0 if gate(binary, args.world, args.save) else 1
+            return gate(binary, args.world, args.save)
         if args.command == "agree":
             return agree(binary, args.world, args.save, args.day or AGREE_DAYS)
-        cost(binary, args.source, args.out, args.days, args.seed)
+        return cost(binary, args.source, args.out, args.days, args.seed)
     except Unmeasured as why:
         print(f"INCONCLUSIVE: {why}", file=sys.stderr)
         return 2
-    return 0
 
 
 if __name__ == "__main__":

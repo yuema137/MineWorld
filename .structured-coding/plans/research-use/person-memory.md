@@ -383,7 +383,7 @@ day 40, no bread since → the bread rows are gone from her Observation; the pur
 | T-9 | the component's type is private to the pack, and a dependency test fails when any other System names it or depends on the crate | an added dependency |
 | T-10 (corrected 2026-12-24) | `memory_quality.py agree`, on saves of this build, `rule` people, at least 3 seeds and 40 days, compared on days 2, 8, 30 and 40: every `i-bought`, `i-ate` and `my-vote` row equals the one worked out from `mineworld perceived`, with no code shared with the pack. At least one row must have been forgotten by day 40, else INCONCLUSIVE. Not covered here: other slots, votes' 180 days, the 128-row limit, language-model people | a day counted twice; a row not dropped after its days; another shop not starting the days again |
 | T-10b (split off 2026-12-24) | the section still states an own act when a crowd of newer prices is held: `test_newer_prices_do_not_push_an_own_act_off_the_page` in `cognition/lm-controller/tests/test_memory_quality.py`, judged as gate M-1 judges it | the section filled newest first with prices |
-| T-11 | 100 people, 30 days: time per fact, save growth and snapshot size, against `AC-SAVE-1` | — |
+| T-11 | 100 people, 30 days: time per fact, save growth and snapshot size, against `AC-SAVE-1` (0.5 MiB a day). The town is made by `tools/worldgen/town.py` from `worlds/_specs/larkfield.yaml`, for no shipped world has 100 people. Two arms that differ in any fact but the pack's own are INCONCLUSIVE | — |
 | T-12 | gate M-1 on 30-day `rule` runs (§7) | the 200 reserved bytes given to own acts |
 | T-13 | a purchase the home has forgotten is still shown from its row, and a citation of it resolves; one that neither holds does not | the row filtered by the home's forgotten set |
 
@@ -528,7 +528,8 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | Revision 4: that addition; from #883: the one row a reading leaves, the slot for terms that bind a person (MA-2b), one CORE_CONCEPTS edit | [x] §§3.3, 3.4, 3.8, 3.10, 5.1, 7. Relayed by the coordinator; no ruling of §9 changes |
 | Operator rulings (Q-RM-1 to Q-RM-4) | [x] 2026-12-23, §9 |
 | Freeze | [x] 2026-12-23 |
-| K-1 | [ ] written, #894; not merged |
+| K-1 | [x] merged 2026-12-24, #894 |
 | T-10 corrected: a test that cannot be run is replaced by a narrower one, and T-10b split off | [x] 2026-12-24, §§5.1, 7, 10; coordinator, wording by the red team. No ruling of §9 and no threshold changes |
-| MA-2a | [ ] written; waits for #861 and K-1 |
+| MA-2a | [ ] written, on `main` after #861 and K-1; T-1 to T-9 and T-10b run, T-10 to T-12 not yet run |
+| Red-team review of MA-2a's code | [ ] 2026-12-24: the world part matches this design; three corrections (an instant after a save's end, fewer than three seeds, a thing met again after its time) and three smaller ones made, to be checked |
 | MA-1, reduced | [ ] |

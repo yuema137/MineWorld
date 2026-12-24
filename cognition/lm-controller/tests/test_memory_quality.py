@@ -97,11 +97,15 @@ def test_the_page_a_person_is_asked_with_is_the_section_itself() -> None:
 
     crowd = [thing(n, source="mine") for n in range(40)]
     with seat_view() as store:
-        page = tool.page_of(observation([*crowd, saw(BREAD, 95)]), NameBook.load(store))
-        elsewhere = tool.page_of(
-            observation([*crowd, saw(BREAD, 95)], bread_here=False), NameBook.load(store)
-        )
-        nothing = tool.page_of(observation([saw(COFFEE, 96)]), NameBook.load(store))
+        names = NameBook.load(store)
+        rows = [*crowd, saw(BREAD, 95)]
+        page = tool.page_of(observation(rows), rows, names)
+        elsewhere = tool.page_of(observation(rows, bread_here=False), rows, names)
+        nothing = tool.page_of(observation([saw(COFFEE, 96)]), [saw(COFFEE, 96)], names)
+        # A price that lost its sentence is asked about all the same, and is not shown.
+        mute = [{**saw(BREAD, 95), "wording": None}]
+        speechless = tool.page_of(observation(mute), mute, names)
+    assert speechless.offered == {BREAD} and not speechless.offered_shown
     assert page.offered == {BREAD} and page.offered_shown and 95 in page.cited
     assert elsewhere.offered == frozenset() and nothing.offered == frozenset()
     assert 0 < page.bytes <= 600
@@ -138,32 +142,68 @@ def test_newer_prices_do_not_push_an_own_act_off_the_page() -> None:
     prices = [saw(COFFEE, 200 + n, at=NINE + n * 60) for n in range(40)]
     with seat_view() as store:
         seen = observation([bought(BREAD, 95), *prices], bread_here=False)
-        page = tool.page_of(seen, NameBook.load(store))
+        page = tool.page_of(seen, [], NameBook.load(store))
     shares = _shares()
     tool.judge(shares, [tool.Act("bought", BREAD, NINE, 95)], page, "ann", DAY)
     assert (shares["week"].asked, shares["week"].shown) == (1, 1)  # pyright: ignore
 
 
 def test_agreement_needs_rows_and_something_forgotten_and_a_difference_always_fails() -> None:
-    assert tool.agreement(50, [], 3, 40)[0] == 0
-    assert tool.agreement(50, [], 0, 40)[0] == 2
-    assert tool.agreement(0, [], 3, 40)[0] == 2
-    code, lines = tool.agreement(50, ["ann: differs"], 0, 40)
+    assert tool.agreement(50, [], 3, 40, 3)[0] == 0
+    assert tool.agreement(50, [], 0, 40, 3)[0] == 2
+    assert tool.agreement(0, [], 3, 40, 3)[0] == 2
+    assert tool.agreement(50, [], 3, 40, 2)[0] == 2
+    code, lines = tool.agreement(50, ["ann: differs"], 0, 40, 1)
     assert code == 1 and "ann: differs" in lines
-    assert "3 row(s) forgotten by day 40" in tool.agreement(50, [], 3, 40)[1][1]
+    assert "3 row(s) forgotten by day 40" in tool.agreement(50, [], 3, 40, 3)[1][1]
+
+
+def test_the_same_run_saved_again_is_one_run() -> None:
+    """A save does not keep its seed, so runs are told apart by what happened. A longer save of one seed is that run."""
+    ann, ben = [sold(1, NINE), sold(3, DAY)], [vote(2, NINE + 60, BEN)]
+    once = tool.history({"ann": ann, "ben": ben}, DAY)
+    assert tool.history({"ben": ben, "ann": [*ann, sold(9, 2 * DAY)]}, DAY) == once
+    assert tool.history({"ann": [sold(1, NINE), sold(3, DAY, price=9)], "ben": ben}, DAY) != once
+    assert tool.history({"ann": ann, "ben": []}, DAY) != tool.history({"ann": [], "ben": ann}, DAY)
+
+
+def _run(kinds: dict[str, int], mib: float) -> object:
+    return tool.Run(1.0, kinds, int(mib * 1024**2), 10)
+
+
+def test_cost_fails_over_the_growth_bound_and_compares_only_one_world_with_itself() -> None:
+    plain = {"sold": 9, "voted": 2}
+    ours = {**plain, "recollection-interactions-configured": 1, "recollection-dropped": 4}
+    without = _run(plain, 4)
+    assert tool.compared(_run(ours, 5), without, 10)[0] == 0
+    code, lines = tool.compared(_run(ours, 5.1), without, 10)
+    assert code == 1 and lines[0].startswith("FAIL  AC-SAVE-1")
+    code, lines = tool.compared(_run({**ours, "sold": 10}, 5.1), without, 10)
+    assert code == 2 and "the arms differ in sold)" in lines[0]
+
+
+def test_the_facts_of_a_save_are_read_from_what_inspect_prints() -> None:
+    printed = "journal    advance 3\nfacts      11\n           sold 9\n           voted 2\ncauses     tick 4\n"
+    assert tool.kinds_of(printed) == {"sold": 9, "voted": 2}
+    for broken in ("nothing", printed.replace("11", "12")):
+        with pytest.raises(tool.Unmeasured):
+            tool.kinds_of(broken)
 
 
 def test_a_missed_threshold_fails_and_names_who_and_nothing_asked_is_not_a_pass() -> None:
     shares = _shares()
-    assert tool.verdict(shares)[0] is False
+    assert tool.verdict(shares, 3)[0] == 2
     for key in shares:
         for _ in range(100):
             shares[key].add(True, "")  # pyright: ignore
-    assert tool.verdict(shares)[0] is True
+    assert tool.verdict(shares, 3)[0] == 0
+    code, lines = tool.verdict(shares, 1)
+    assert code == 2 and "1 different run(s)" in lines[-1]
     for number in range(30):
         shares["week"].add(False, f"ann {number}")  # pyright: ignore
-    met, lines = tool.verdict(shares)
-    assert not met
+    shares["vote"] = tool.Share()
+    code, lines = tool.verdict(shares, 1)
+    assert code == 1, "a missed threshold is a failure, whatever else was not asked"
     assert lines[0].startswith("FAIL") and "100 of 130 (77 %, at least 80 %)" in lines[0]
     assert "ann 0" in lines[1]
 
@@ -222,17 +262,12 @@ def test_the_two_towns_differ_by_the_pack_alone(tmp_path: Path, remembering: boo
         tool.town(WORLDS / "market-town", into)
 
 
-def test_facts_sealed_and_not_sealed_are_counted_and_the_newest_snapshot_measured() -> None:
+def test_the_newest_snapshot_is_the_one_measured() -> None:
     connection = sqlite3.connect(":memory:")
-    connection.executescript(
-        "CREATE TABLE facts (event_id INTEGER); CREATE TABLE sealed (last_event_id INTEGER);"
-        "CREATE TABLE snapshots (revision INTEGER, snapshot BLOB);"
-        "INSERT INTO sealed VALUES (900);"
-        "INSERT INTO snapshots VALUES (1, x'0000'), (7, x'000000');"
-    )
-    assert tool.facts_and_snapshot(connection) == (900, 3)
-    connection.execute("INSERT INTO facts VALUES (905)")
-    assert tool.facts_and_snapshot(connection) == (905, 3)
+    connection.execute("CREATE TABLE snapshots (revision INTEGER, snapshot BLOB)")
+    assert tool.newest_snapshot(connection) == 0
+    connection.execute("INSERT INTO snapshots VALUES (7, x'000000'), (1, x'0000')")
+    assert tool.newest_snapshot(connection) == 3
 
 
 def test_a_failing_binary_is_not_a_verdict(
