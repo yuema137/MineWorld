@@ -19,7 +19,8 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from itertools import chain
@@ -37,7 +38,7 @@ from scale_relations import home_share, private_bytes, shareable_bytes, windows
 from mineworld_cognition.controller.assignment import ResolvedDecisions
 from mineworld_cognition.forgetting.consolidate import ConsolidateParameters
 from mineworld_cognition.memory.config import MemoryConfig
-from mineworld_cognition.memory.explain import explain
+from mineworld_cognition.memory.explain import ExplanationKind, explain
 from mineworld_cognition.memory.home import MemoryHome, SeatView
 from mineworld_cognition.memory.records import StoreIdentity
 from mineworld_cognition.memory.retention.absorb import absorb
@@ -55,6 +56,11 @@ DAY = 86_400
 REBUILD_FRAME = 256
 CONTINUITY_FROM_DAY = 8
 EXPLAINED_IDS = 1_000
+EXPLAINED: frozenset[ExplanationKind] = frozenset(
+    {"held", "merged", "forgotten", "forgotten-below-watermark"}
+)
+"""S-9's sound answers for an id that the seat perceived and absorbed. Any other is a defect of memory, above all
+`incoherent`: delivered, and neither held, merged nor forgotten."""
 SAMPLE_SEED = 7
 FILE_SLACK = 8 * MIB
 SHARED_STATE = 0.70
@@ -109,7 +115,8 @@ class SeatResult:
     """Sampled seats only."""
     l2_empty_days: tuple[int, ...] = ()
     most_met_in_l3: bool | None = None
-    unexplained: int | None = None
+    explained_as: Mapping[str, int] | None = None
+    """How many of the drawn ids `explain` gave each class (S-9); followed seats only."""
     shareable: int = 0
     """`l0` + `l0_who` bytes at the end (AS28-12' (a))."""
     private_at_plateau: int | None = None
@@ -449,6 +456,13 @@ def _counterpart(facts: Counter[EntityId], me: EntityId) -> EntityId | None:
     return facts.most_common(1)[0][0] if facts else None
 
 
+def explained_as(
+    view: SeatView, drawn: Iterable[EventId], perceived: AbstractSet[EventId]
+) -> dict[str, int]:
+    """How many of the drawn ids this seat's memory gives each class."""
+    return dict(Counter(explain(view, event, perceived).kind for event in drawn))
+
+
 def absorb_group(job: GroupJob) -> HomeResult:
     """Every person of the group, seat-major in key order, into one home (runs in a worker)."""
     spec = job.spec
@@ -524,7 +538,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                             if not any(line.level == "L2" for line in section.lines):
                                 empty_days.append(day)
                 most_met_in_l3: bool | None = None
-                unexplained: int | None = None
+                explained: dict[str, int] | None = None
                 if watched:
                     most = _counterpart(met, identity.self_entity)
                     section = recall(
@@ -540,9 +554,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                         if ids
                         else []
                     )
-                    unexplained = sum(
-                        explain(view, event, perceived).kind == "never-perceived" for event in drawn
-                    )
+                    explained = explained_as(view, drawn, perceived)
                 dump = hashlib.sha256(view.dump()).hexdigest() if sampled else None
                 found = (
                     windows(
@@ -564,7 +576,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                         dump_sha256=dump,
                         l2_empty_days=tuple(empty_days),
                         most_met_in_l3=most_met_in_l3,
-                        unexplained=unexplained,
+                        explained_as=explained,
                         shareable=shareable_bytes(view),
                         private_at_plateau=private_at_plateau,
                         private_end=private_bytes(view),

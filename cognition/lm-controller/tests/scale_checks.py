@@ -13,6 +13,7 @@ from typing import cast
 
 from binary import REPOSITORY
 from scale_harness import (
+    EXPLAINED,
     EXPLAINED_IDS,
     FILE_SLACK,
     K_FILE,
@@ -69,10 +70,7 @@ def check(run: ScaleRun) -> list[str]:
                     out.append(f"S-8 {seat.seat}: L2 empty on days {list(seat.l2_empty_days)}")
                 if seat.most_met_in_l3 is False:
                     out.append(f"S-8 {seat.seat}: the most-met counterpart is not in L3")
-                if seat.unexplained:
-                    out.append(
-                        f"S-9 {seat.seat}: {seat.unexplained} of {EXPLAINED_IDS} ids unexplained"
-                    )
+                out.extend(seat_explained(seat))
             out.extend(_seat_steady(run.spec, seat))
         seats = len(home.seats)
         if not home.physical <= home.logical <= seats * bounds.bound:
@@ -99,6 +97,21 @@ def check(run: ScaleRun) -> list[str]:
                 f"S-7a {home.path}: shared part {home.shared_physical} B > {SHARED_STATE} * {shareable} B"
             )
     return out
+
+
+def seat_explained(seat: SeatResult) -> list[str]:
+    """S-9: every drawn id is held, merged or forgotten."""
+    found = seat.explained_as or {}
+    if sum(found.values()) != EXPLAINED_IDS:
+        return [
+            f"S-9 {seat.seat}: INCONCLUSIVE, {sum(found.values())} of {EXPLAINED_IDS} ids asked"
+        ]
+    defects = {kind: count for kind, count in sorted(found.items()) if kind not in EXPLAINED}
+    if defects:
+        return [
+            f"S-9 {seat.seat}: {sum(defects.values())} of {EXPLAINED_IDS} ids unexplained: {defects}"
+        ]
+    return []
 
 
 def _seat_steady(spec: ScaleSpec, seat: SeatResult) -> list[str]:
@@ -189,6 +202,11 @@ def timings(run: ScaleRun) -> dict[str, object]:
                     ]
                     for seat in home.seats
                     if seat.rw0_covered is not None
+                },
+                "explained": {
+                    seat.seat: dict(seat.explained_as)
+                    for seat in home.seats
+                    if seat.explained_as is not None
                 },
                 "file_bytes": home.file_bytes,
                 "file_over_physical": home.file_bytes / home.physical if home.physical else None,
