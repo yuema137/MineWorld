@@ -210,14 +210,19 @@ midnight, also in the clerk's sleep. The new rule replaces that trigger for ever
 - The last day handled is saved with the seat: in `SeatState` for lockstep, beside the other daily state, and in the seat's `meta`
   table for a hosted seat. A restart between midnight and waking therefore neither loses the prompt nor repeats it.
 
-**D11. Two thoughts in sleep remain, and are accepted by name.**
+**D11. Three kinds of consult while asleep remain, and are accepted by name.** Counted with `evidence/asleep-perception/consults_asleep.py`
+from what each consult's own Observation said about sleep:
 
 | Consult while asleep | When | How often in the 15 sessions |
 | --- | --- | --- |
-| `complaint` | `late-for-shift` names me, as the employee or as the manager, while I sleep | 3, all of them employees asleep at the start of their own shift |
+| `upcoming` | a part of my day that I must be on time for is near, and I am not there. It is asked again at intervals. Nothing in `upcoming_due` (`triggers.py`) looks at sleep | 218, of 575 in all |
+| `complaint` | `late-for-shift` names me, as the employee or as the manager, while I sleep | 2. The fact reached a sleeper 3 times, each time an employee asleep at the start of their own shift |
 | `spoken_to` | a line to me in a world where `woken_by_talk` is false | 0: no bundled world sets it to false |
 
-We looked for a way to make both wait until waking by the general rule. That rule would be: *asleep, I learn nothing, and on waking I
+**`upcoming` is not changed here.** It comes from the Observation, not from a learned fact, so D1 cannot stop it. Its owner is Q-EM-3
+(`audit-emergence.md`), which removes the trigger as a whole.
+
+We looked for a way to make the other two wait until waking by the general rule. That rule would be: *asleep, I learn nothing, and on waking I
 see what the world still shows*. It is simpler than D1 and closer to §23.2. It is not in this version, because not everything addressed
 to a person is still there in the morning:
 
@@ -229,6 +234,9 @@ to a person is still there in the morning:
 | a deduction for it, and the rule that caused it | **no**. An employee who sleeps through a shift would be fined and never told why, against E-3 |
 | the complaint, as the manager | only as the open lateness I may penalize, so nothing where deductions are off |
 | what was said to me | no, and it should not be |
+
+Holding the thought back in the controller until waking is no way out either: that is suppression in a controller, the kind of patch
+this PR removes (§23.2 (c), form 3).
 
 The strict rule therefore needs a standing record of the last lateness and its cost in `employment`, and a decision on what
 `recollection` keeps of a wage paid in the night. That is a change in two more packs. It is the natural next step (§7).
@@ -301,7 +309,7 @@ can then close the person's senses through the same catalog.
 | Order of work (coordinator) | Built after MA-2a and #871 are on main, and before the first arm of the next language-model comparison, never between two arms. Rows are state computed from this rule, so a later change of the rule needs a new `sleep` version |
 | Experiments | Sessions before and after cannot be compared on who knew what. Reports state the switch |
 | Specifications | `ARC-408`; `ARC-43` gets a pointer; `CORE_CONCEPTS.md` (Visibility): one sentence that senses can be closed; `MODULE_SPEC.md` §8.1 and `server/PROTOCOL.md` §5.8: the table of §3.1; the reference of `sleep.yaml` |
-| Audit | Row D-7 asked for "consults while asleep = 0". It is restated: **consults while asleep caused by something the person has no part in = 0, with the drop removed**; `complaint` and `spoken_to` while asleep are counted and reported by name. The row closes on that measure and stays linked to the next step of D11 |
+| Audit | Row D-7 asked for "consults while asleep = 0". It becomes: "Consults while asleep of any kind other than `complaint`, `spoken_to` and `upcoming` = 0, with the drop removed. Those three are counted and reported by kind." The row closes on that measure and stays linked to the next step of D11 |
 
 **Emergence rules (§23).** The rule is class (a), owned by one pack and declared with its parameter (E-2). It chooses nothing for the
 person. A person perceives the effect as an ordinary consequence of sleep (E-3). It removes a patch (E-1).
@@ -325,7 +333,7 @@ One PR, four commits, in the order of work of §4:
 | T4 | A sleeper who is moved aside learns it. Their wage and a subscribed notice reach them | subjects or `Entities` cut |
 | T5 | One history with a sleeping surveyor, sleeps, wakes, an involuntary sleep and a restart in mid-sleep: live server, lockstep, resumed stream and `mineworld perceived` give the same facts to every person, and the seed equals the fold after every fact | `closed_in` returns nobody |
 | T6 | `perceives_while_asleep: true` gives today's perceived facts and an `alarm-set` with today's bytes. A scoped entry closes one class only | the scope ignored |
-| T7 | LM seat, scripted model: arrivals beside a sleeper cause no consult and are not in the seat's memory, with the controller's drop gone. A complaint and, with `woken_by_talk: false`, a line to the sleeper are counted by kind | the rule off by default |
+| T7 | LM seat, scripted model: arrivals beside a sleeper cause no consult and are not in the seat's memory, with the controller's drop gone. With a complaint, a near part of the day and, with `woken_by_talk: false`, a line to the sleeper: only the three kinds of D11 are consulted asleep, and each is counted | the rule off by default |
 | T8 | A clerk asleep at midnight is prompted exactly once after waking, also with a restart between midnight and waking, in lockstep and hosted. A clerk awake at midnight is prompted exactly once, also with a restart just after | the last day handled not saved; the fact kept as a second trigger |
 | T9 | `mineworld perceived` on a save made before this change prints what it printed before | an absent field read as closed |
 | T10 | Removability: a world without `sleep` runs and gives today's bytes | |
@@ -335,7 +343,8 @@ One PR, four commits, in the order of work of §4:
 **On the first session after the merge**, `mineworld perceived --person KEY --json` is exported for each person, and
 `evidence/asleep-perception/check_asleep.py` reads the files. It counts what a sleeper was given that names them in no way, from what
 they really learned, and it must be 0. On the 15 old sessions it gives 7,623. (`count_asleep.py` cannot serve here: it judges again by the old
-rule.) No paid model run is needed.
+rule.) `consults_asleep.py` on the next language-model session gives D-7's measure: it
+fails if any kind other than the three was consulted asleep. No paid model run is made for this PR.
 
 **Stop and ask** if a fact is found that a sleeper must learn and that names them neither as participant nor as subject; if the
 kernel would have to change; or if a client turns out to draw state from public events instead of the Observation. The
@@ -381,7 +390,7 @@ readers known today are the `day-began` filler of D8 and the client readers list
 
 | Item | State |
 | --- | --- |
-| Red-team review at `78c14178a` | [x] L1 … L5 and three smaller points, all taken in. L3: the two consults are accepted by name (D11) |
-| Short re-read of the corrections | [ ] |
+| Red-team review at `78c14178a` | [x] L1 … L5 and three smaller points, all taken in. L3: the consults that remain are accepted by name (D11) |
+| Re-read at `47724d6b0` | [x] one correction (`upcoming`, D11), taken in; then ready for the operator's answers |
 | Operator rulings Q1 … Q3 | [ ] |
 | Implementation (§5) | [ ] |

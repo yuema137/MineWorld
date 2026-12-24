@@ -1,0 +1,2 @@
+21149 consults (0 logged twice) [('spoken_to', 9902), ('feeling', 6579), ('agenda', 1658), ('arrived', 1403), ('reached', 1029), ('upcoming', 575), ('complaint', 3)]
+220 while asleep [('upcoming', 218), ('complaint', 2)]

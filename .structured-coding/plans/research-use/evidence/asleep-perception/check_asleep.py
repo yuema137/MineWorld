@@ -5,8 +5,8 @@
 
 Each file holds what that person really learned, so nothing is judged again here. `alarm-set` reaches the sleeper
 alone, so it also tells whose file it is. A file may hold several exports one after the other (a session's
-`all.jsonl.gz`): a new export begins where the fact ids stop rising. Exit code 1 if the count is not 0; use it only
-for a world whose `perceives_while_asleep` is false. Standard library only.
+`all.jsonl.gz`): a new export begins where the fact ids stop rising. Exit code 1 if the count is not 0, and 2 if nobody
+slept, which is not a pass. Use it only for a world whose `perceives_while_asleep` is false. Standard library only.
 """
 
 import collections
@@ -50,7 +50,7 @@ def main():
                     kinds[fact["event_type"]] += 1
     print(f"{sleeps} sleeps, {learned} facts learned asleep, {sum(kinds.values())} without a part in them")
     print(kinds.most_common())
-    sys.exit(1 if kinds else 0)
+    sys.exit(2 if not sleeps else 1 if kinds else 0)
 
 
 main()
