@@ -526,6 +526,7 @@ class _Parts:
             fillables=self._input.fillables,
             answer_tokens=self._input.answer_tokens,
             unmet=self._input.unmet,
+            open_choice=self._input.open_choice,
         )
 
     def _attempt(

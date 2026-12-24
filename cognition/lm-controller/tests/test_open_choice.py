@@ -1,5 +1,5 @@
-"""`[controller] open_choice`: the rules leave the choice open when nobody can be talked to, and the list of places to walk
-to leaves out the place one stands in (#945). Off, the request is what it was (the recorded fixtures pin that).
+"""`[controller] open_choice`: the rules say what exists and leave the choice to the person, `go` stands among the acts, and
+the list of places to walk to leaves out the place one stands in (#945). Off, the request is what it was (the recorded fixtures pin that).
 
 The observations are literals in the wire's shape, and every expected line is written out."""
 
@@ -36,6 +36,7 @@ from test_speaking_hold import (  # pyright: ignore[reportPrivateUsage]
     _talk_to_bob,  # pyright: ignore[reportPrivateUsage]
 )
 
+from mineworld_cognition.config import CognitionConfig, ControllerConfig, controller_for
 from mineworld_cognition.controller.log import read_decisions, replay_log
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request
@@ -51,6 +52,24 @@ NEW = (
     'Use "say" only to speak to someone listed under "I can talk to"; when it says nobody, there is nobody you can'
     " speak to. "
 )
+LEANS = (
+    "When someone has just spoken to you, you may answer them or do nothing. Conversations end; you need not reply to"
+    " every line."
+)
+OPEN = "When someone has just spoken to you, the acts listed are open to you."
+TAKE_UP = (
+    "When you answer someone, answer as yourself, using what you remember of them, and quote the memories you used.\n"
+    "If WHAT I REMEMBER begins with what you and that person said to each other before, your answer must take it up: in"
+    " your words, mention what they told you there, and quote those lines in recalls.\n"
+)
+FORM = (
+    "Choose only among the people and offers listed. Never invent people, events or numbers.\n"
+    'When you say what someone told you, quote the lines under "What <that person> and I said to each other before" that'
+    " hold those facts, not the words they just said to you.\n"
+    'Lines where "I said" something, or did something, are your own: they are there to remind you, never quote them in'
+    " recalls."
+)
+"""What stays of the rules under the example: how a memory is quoted."""
 NOTHING = '{"act": "nothing", "to": null, "words": "", "offer": null, "recalls": []}'
 
 
@@ -110,11 +129,33 @@ def _texts(raw: dict[str, Any], *, on: bool) -> tuple[str, str]:
     return request.messages[0].text, request.messages[1].text
 
 
-def test_away_from_home_only_the_rule_about_whom_i_can_talk_to_changes() -> None:
+def test_the_switch_is_off_unless_asked_for_and_one_seat_can_have_it_alone() -> None:
+    assert ControllerConfig().open_choice is False
+    config = CognitionConfig.model_validate(
+        {
+            "recording": {"mode": "scripted"},
+            "seat_overrides": {"alice": {"controller": {"open_choice": True}}},
+        }
+    )
+    assert controller_for(config, "alice").open_choice is True
+    assert controller_for(config, "bob").open_choice is False
+
+
+def test_away_from_home_only_the_sentences_that_tell_me_what_to_choose_change() -> None:
     raw = _observation(PLACE, ways=(PARK, FLATS))
     (rules, told), (open_rules, open_told) = _texts(raw, on=False), _texts(raw, on=True)
-    assert rules.count(OLD) == 1
-    assert open_rules == rules.replace(OLD, NEW)
+    changes = (
+        ("(say, attempt or nothing)", "(say, attempt, go or nothing)"),
+        (OLD, NEW),
+        (LEANS, OPEN),
+        (TAKE_UP, ""),
+    )
+    expected = rules
+    for old, new in changes:
+        assert expected.count(old) == 1, old
+        expected = expected.replace(old, new)
+    assert open_rules == expected
+    assert open_rules.endswith(FORM)
     assert open_told == told
     assert "Places I can walk to: Pocket Park, The Flats (my home)\n" in told
 
@@ -137,13 +178,14 @@ def test_with_nowhere_else_to_walk_i_still_read_my_day_and_no_way_to_go() -> Non
     rules, told = _texts(raw, on=True)
     assert "MY DAY\nNow: 22:00\nMy home: The Flats (my home).\n" in told
     assert "Places I can walk to" not in told and '"go"' not in rules
+    assert "(say, attempt or nothing)" in rules, "no place, no `go` among the acts"
 
 
 @pytest.mark.parametrize("parts", [False, True])
 def test_a_seat_takes_the_switch_and_its_log_replays(tmp_path: Path, parts: bool) -> None:
     """The lockstep seat at home, spoken to: its request has the switch's form, and the logged decision replays to the
     same request. An answer that may hold words and an act has its own rules, which never told anybody to choose nothing;
-    there the switch changes the list of places alone."""
+    there the rest of the switch holds alike."""
     answer = (
         '{"talk": "none", "to": null, "words": "", "act": "nothing", "offer": null, "recalls": []}'
     )
@@ -182,6 +224,9 @@ def test_a_seat_takes_the_switch_and_its_log_replays(tmp_path: Path, parts: bool
     assert home_listed in asked[False] and home_listed not in asked[True]
     assert (NEW in asked[True], OLD in asked[False]) == (not parts, not parts)
     assert OLD not in asked[True]
+    for told_what_to_do in (LEANS, TAKE_UP):
+        assert told_what_to_do in asked[False] and told_what_to_do not in asked[True]
+    assert OPEN in asked[True] and FORM in asked[True]
 
 
 def test_a_lockstep_seat_asked_again_after_a_refusal_still_has_the_shorter_list(

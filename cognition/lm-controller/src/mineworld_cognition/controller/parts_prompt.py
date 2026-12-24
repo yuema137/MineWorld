@@ -15,6 +15,7 @@ from mineworld_cognition.controller.parts_choice import acts, parts_schema
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import (
     ANSWER_RULES,
+    OPEN_ANSWER_RULES,
     REASK_PREVIOUS_BYTES,
     RECALL_RULE,
     Trigger,
@@ -54,11 +55,14 @@ def parts_request(
     fillables: tuple[Fillable, ...],
     answer_tokens: int,
     unmet: tuple[str, ...],
+    open_choice: bool = False,
 ) -> CompletionRequest:
-    """The request for the halves that are open."""
+    """The request for the halves that are open. `open_choice` as `prompt.build_request`."""
     schema = parts_schema(situation, fillables, words=words, act=act)
     messages = [
-        Message(role="system", text=_rules(persona, attributes, situation, bool(fillables))),
+        Message(
+            role="system", text=_rules(persona, attributes, situation, bool(fillables), open_choice)
+        ),
         Message(
             role="user",
             text=told(situation, memory, trigger, fillables, possible=(TOGETHER,), unmet=unmet),
@@ -76,7 +80,13 @@ def parts_request(
     return decision_request(seat, trigger, tuple(messages), schema, answer_tokens)
 
 
-def _rules(persona: Persona, attributes: SelfAttributes, situation: Situation, fill: bool) -> str:
+def _rules(
+    persona: Persona,
+    attributes: SelfAttributes,
+    situation: Situation,
+    fill: bool,
+    open_choice: bool,
+) -> str:
     listed, nobody = reachable(situation)
     lines = who_i_am(persona, attributes, situation)
     if situation.places:
@@ -105,13 +115,13 @@ def _rules(persona: Persona, attributes: SelfAttributes, situation: Situation, f
             f'"act" ({", ".join(some)} or {last}) is what you do: "offer" is a number from the list, or null.',
             '"recalls" are the memories your words rely on, or [].',
             f'Use "say" only to speak to someone listed under {listed}; when {nobody}, "talk" is "none". '
-            + answering(situation)
+            + answering(situation, open_choice)
             + ' Use "attempt" only with a number listed under Offers.',
             RECALL_RULE,
             'For example: {"talk": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
             ' "act": "nothing", "offer": null, "recalls": [<{"fact": "<a fact you state>", "quote": "<words'
             ' copied from the line that states it>"} for each fact>]}',
-            *ANSWER_RULES,
+            *(OPEN_ANSWER_RULES if open_choice else ANSWER_RULES),
         ]
     )
     return "\n".join(lines)
