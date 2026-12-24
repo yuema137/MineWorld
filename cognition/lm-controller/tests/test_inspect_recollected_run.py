@@ -153,8 +153,8 @@ def _telling(decision: Raw) -> str | None:
     return words if proposal.get("kind") == "say" and " costs $" in words else None
 
 
-def _elsewhere(decision: Raw, words: str) -> bool:
-    """Whether the page has the price beside the thing's name outside the section."""
+def _elsewhere(decision: Raw, words: str, *, named: bool = True) -> bool:
+    """Whether the page has the price outside the section: beside the thing's name, or, unless `named`, anywhere."""
     what, price = words.removeprefix("The ").removesuffix(".").split(" costs ")
     given = decision["input"]
     texts = [line["text"] for line in given["memory"]["lines"] if line["level"] != "recollection"]
@@ -163,7 +163,7 @@ def _elsewhere(decision: Raw, words: str) -> bool:
         *(offer.get("wording") or "" for offer in given["situation"]["offers"]),
     ]
     first = what.split()[0].lower()
-    return any(price in text and first in text.lower() for text in texts)
+    return any(price in text and (not named or first in text.lower()) for text in texts)
 
 
 def _day(decision: Raw) -> int:
@@ -240,7 +240,7 @@ def test_a_price_said_is_held_against_the_row_and_a_false_one_is_listed(session:
         ]
         for seat in ("alice", "bob")
     }
-    twice = sum(_elsewhere(each, words) for each, words in said["alice"])
+    twice = sum(_elsewhere(each, words, named=False) for each, words in said["alice"])
     assert (report.said.agrees, report.said.agrees_shown_twice) == (
         len(said["alice"]) - twice,
         twice,
