@@ -5,6 +5,7 @@ copy of the results with one planted violation. The 300-day gates are the nightl
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -13,7 +14,7 @@ import pytest
 from binary import REPOSITORY
 from memory_fixtures import ALICE, BOB, CAFE, INSTANCE, spoke
 from mineworld_sdk.wire.ids import EntityKey
-from scale_checks import RSS_PEAKS, check, rss_bound, seat_explained
+from scale_checks import RSS_PEAKS, check, rss_bound, seat_explained, timings
 from scale_harness import (
     EXPLAINED_IDS,
     ScaleRun,
@@ -23,6 +24,7 @@ from scale_harness import (
     run_scale,
     tiled_world,
 )
+from scale_losses import Losses, Rule
 
 from mineworld_cognition.memory.home import MemoryHome
 from mineworld_cognition.memory.ingest import ingest
@@ -30,7 +32,12 @@ from mineworld_cognition.memory.records import StoreIdentity, event_key
 
 TESTS = Path(__file__).resolve().parent
 HARNESS = TESTS / "scale_harness.py"
-MODULES = (HARNESS, TESTS / "scale_checks.py", TESTS / "scale_relations.py")
+MODULES = (
+    HARNESS,
+    TESTS / "scale_checks.py",
+    TESTS / "scale_relations.py",
+    TESTS / "scale_losses.py",
+)
 
 
 @pytest.fixture(scope="module")
@@ -87,6 +94,12 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     assert _one(with_home(physical=home.logical + 1), "S-2")
     assert _one(with_home(file_bytes=home.physical * 10 + 9 * 1_048_576), "S-3")
     assert _one(with_home(peak_rss=10 * 1024**3), "S-4")
+    # S-9b: one seat lost a fact; and rules that a forced pass kept from being judged for every followed seat.
+    sound = Losses(Rule(1), Rule(1), Rule(1), Rule(1))
+    assert _one(with_seat(losses=replace(sound, covered=Rule(1, ("7",)))), "S-9b")
+    unjudged = with_seat(losses=replace(sound, covered=None, keepsakes=None))
+    assert len(_one(unjudged, "S-9b")) == 2
+    assert "not judged, forced pass" in json.dumps(timings(unjudged))
     sampled = next(key for key in smoke.rebuilt)
     owner = next(one for one in smoke.homes if any(s.seat == sampled for s in one.seats))
     planted = tuple(
@@ -94,6 +107,8 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     )
     others = tuple(one for one in smoke.homes if one is not owner)
     assert _one(replace(smoke, homes=(replace(owner, seats=planted), *others)), "S-5")
+    unbuilt = {key: digest for key, digest in smoke.rebuilt.items() if key != sampled}
+    assert any("INCONCLUSIVE" in m for m in _one(replace(smoke, rebuilt=unbuilt), "S-5"))
     assert _one(with_home(anchor_rows_max=home.anchors_max + 1), "S-6")
     cafe = replace(smoke, spec=replace(smoke.spec, continuity=True))
     # AS28-12' (a): sharing lost, the shared lines as large as the seats' own copies would be.
@@ -154,6 +169,7 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
         replace(cafe, homes=(replace(home, seats=(marked, *home.seats[1:])), *smoke.homes[1:]))
     )
     assert any(m.startswith("S-8") and "L2 empty" in m for m in messages)
+    assert any(m.startswith("S-8") and "INCONCLUSIVE" in m for m in messages)
     assert any(m.startswith("S-8") and "most-met" in m for m in messages)
     assert any(m.startswith("S-9") and "'incoherent': 3" in m for m in messages)
 
