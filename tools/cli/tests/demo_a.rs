@@ -421,14 +421,11 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         .clone();
     // Step 1. `--town`: an agent drives every seat no client holds (R-S10-1). `--hold 0`: a seat
     // whose client dies goes back to the town at once, so the relaunched client takes it back.
-    // Pinned to 12x, the scale the story was written at: step 10 needs somebody nobody plays to set out while it
-    // runs. At the packs' real time (`ARC-391`) nobody may set out for minutes, longer than the story lasts.
+    // It runs at the pack's own time scale, real time (`ARC-391`); step 10 has a faster town of its own.
     let arguments = [
         "server",
         pack,
         "--town",
-        "--time-scale",
-        "12",
         "--save",
         save.path(),
         "--hold",
@@ -793,17 +790,6 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         }),
         "{tag}: A's acquaintances panel lists {x_name}"
     );
-    // Step 10: somebody no client drove walked on their own while the story ran (the town's agents).
-    let players = [
-        a_id.as_str(),
-        b_id.as_str(),
-        taken["observer"].as_str().unwrap_or(""),
-    ];
-    assert!(
-        all.iter()
-            .any(|(t, p)| t == "walk-started" && !players.contains(&id(&p["person"]).as_str())),
-        "{tag}: an agent-driven person walked on their own"
-    );
     match item {
         Use::Buy => {
             let price = tagged(&a_lines, "PANELS ")
@@ -840,6 +826,44 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
             && id(&p["invitee"]) == b_id
             && p["kind"] == KIND),
         "{tag}: the save records B accepting A's invitation"
+    );
+    somebody_walks_on_their_own(pack, tag).await;
+}
+
+/// Step 10: in a town nobody has joined, an agent-driven person sets out within half a world hour.
+///
+/// A town of its own, at 24x: at real time (`ARC-391`) nobody may set out for minutes, longer than the story lasts.
+async fn somebody_walks_on_their_own(pack: &str, tag: &str) {
+    let save = SaveDir::new(&format!("demo-a-alone-{tag}"));
+    let arguments = [
+        "server",
+        pack,
+        "--town",
+        "--time-scale",
+        "24",
+        "--save",
+        save.path(),
+    ];
+    let mut world = World::start(&arguments, None).await;
+    let at = |status: &Value| status["at"].as_i64().expect("the world's instant");
+    let until = at(&world.status().await) + 1_800;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(300);
+    while at(&world.status().await) < until {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "{tag}: the town did not reach {until}"
+        );
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    world.kill();
+    let walks = facts(&save)
+        .iter()
+        .filter(|(t, _)| t == "walk-started")
+        .count();
+    println!("{tag}: {walks} walks in half a world hour with nobody joined");
+    assert!(
+        walks > 0,
+        "{tag}: an agent-driven person walked on their own"
     );
 }
 
