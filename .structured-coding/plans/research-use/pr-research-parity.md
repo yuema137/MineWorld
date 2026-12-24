@@ -859,6 +859,16 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   - Main's, with an owner: `test_six_lm_people…` (#880); `price_reporter_lm`, the launcher's living probe and
     `test_real_resume.py` (#887). The python 2/4 shards and removability lm 1/6 hit their 75-minute limit; lm 1/6 stopped in
     `sdk/python`, where that file hangs. So they give no result.
+- **CI on `a477c71e8` (run 51525657646): two causes, in five shards of tests and one of leftovers.** Every other job passed,
+  `walking_pace`, `advance` and `worldpack` `social_cafe` among them, and all python shards on the three systems.
+  - This PR's: the launcher's living probe expected the welcome to say scale 12; #887's repair let it reach that line. It
+    expects 1 now. The probe sets 6, 12 and 24 itself before Bob's reply and Carol's trip.
+  - Main's (#860), Windows only: `mineworld-motivation` `removal` dropped its scratch before the world whose save was open in it, so
+    the folder stayed (`check_scratch`; main's nightly on `dd8501f95` leaves it too). Fixed here: the scratch is dropped last.
+  - Found by looking for more of the first kind: `admin` `a_paused_town…` (30 s) and `client_2d_many` `the_town_lives…` (120 s)
+    wait wall seconds for a resident to act. Both towns hosted at real time, five seeds each: the first act came after 13 to 55 s, and
+    with seed 4 not within 130 s. They are pinned to 24x and 12x. PASS after the change: `launcher` 10, `admin` 6,
+    `the_town_lives…`, `removal`.
 - **Fewer kicks and throws: less time beside the objects, the same rate (red team R4, 2026-12-23).** Social Café, 30 days,
   seeds 7 to 15, main `e2a54383c` against `efd1b15a7` (`evidence/research-parity/rp-a/loose_objects.py` over the saves):
 
