@@ -130,9 +130,9 @@ the returned seat is not marked.
 
 ## 8. Execution contract
 
-One PR from main, branch `impl/own-will-acts`, worktree `/Users/yuema137/mineworld-worktrees/impl-own-will`. Paths: `kernel`,
+One PR from main, branch `impl/own-will-acts`. Paths: `kernel`,
 `cognition/decision`, `server` (seat binding), `systems/{governance,employment}` (the declaration only), `tools/cli`, and the
-documents with their record `ARC-399`. No model calls and no spending. Rust builds run in the shared slot, one package at
+documents with their decision record. No model calls and no spending. Rust builds run in the shared slot, one package at
 a time, when the coordinator gives it.
 
 | Item | Implementation | Validation | Logic review |
