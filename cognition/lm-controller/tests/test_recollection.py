@@ -18,6 +18,7 @@ from mineworld_cognition.controller.recollection import (
     RESERVED,
     SECTION_BYTES,
     with_recollection,
+    without_recollection,
 )
 from mineworld_cognition.memory.ingest import ingest
 from mineworld_cognition.memory.names import NameBook
@@ -237,8 +238,11 @@ def test_my_own_act_is_shown_once_in_its_owners_words(names: NameBook) -> None:
         mine=True,
     )
     memory = MemorySection(lines=(summary, line))
-    text = with_recollection(memory, observation([bought(BREAD, 95)]), names, "").render()
+    page = with_recollection(memory, observation([bought(BREAD, 95)]), names, "")
+    text = page.render()
     assert "an item" not in text and "A morning out." in text
+    assert [each.line for each in page.gave_way or ()] == [line]
+    assert without_recollection(page) == memory
     assert text.count("I bought bread for $2.67.") == 1
     # Another purchase's row leaves this line alone.
     other = with_recollection(memory, observation([bought(BREAD, 96)]), names, "").render()
@@ -375,6 +379,48 @@ def test_the_section_and_the_page_keep_their_bounds(names: NameBook) -> None:
     assert SECTION_BYTES - 60 < len(own.encode()) <= SECTION_BYTES
     kept = [line for line in page.lines if line.level == "L3"]
     assert 0 < len(kept) < len(people) and tuple(kept) == people[: len(kept)]
+    assert without_recollection(page) == memory
+
+
+def test_what_gave_way_is_in_the_log_and_puts_the_page_back(names: NameBook) -> None:
+    """Lines cut for room and a line that a row of mine states, from the middle of the page, in one decision. Mutants: the places are those of the smaller page; the cut lines are not
+    recorded; the section stays."""
+    sale = _sale(names, ANN)
+    people = tuple(
+        SectionLine(
+            level="L3", text=f"Person {n:03} " + "x" * 80, citation=Citation.of(EventId(str(n + 1)))
+        )
+        for n in range(57)
+    )
+    after = SectionLine(
+        level="L0", text="I heard a bell.", citation=Citation.of(EventId("99")), mine=False
+    )
+    memory = MemorySection(lines=(*people, sale, after))
+    rows = [bought(BREAD, 95), *(thing(n) for n in range(60))]
+    page = with_recollection(memory, observation(rows), names, "")
+    gone = [each.line for each in page.gave_way or ()]
+    assert sale in gone and len(gone) > 2 and after in page.lines
+    logged = MemorySection.model_validate_json(page.model_dump_json())
+    assert without_recollection(logged) == memory
+    assert not any(line.text in page.render() for line in gone), "logged, never shown"
+
+
+def test_a_page_that_lost_nothing_is_told_from_one_logged_before_the_record(
+    names: NameBook,
+) -> None:
+    """Mutants: an empty record is left out of the log; an older page is put back as if nothing had given way."""
+    page = with_recollection(EMPTY, observation([bought(BREAD, 95)]), names, "")
+    logged = page.model_dump_json()
+    assert page.gave_way == () and '"gave_way":[]' in logged
+    assert without_recollection(MemorySection.model_validate_json(logged)) == EMPTY
+
+    older = MemorySection.model_validate_json(logged.replace(',"gave_way":[]', ""))
+    assert older.lines == page.lines and older.gave_way is None
+    with pytest.raises(ValueError, match="before what gave way"):
+        without_recollection(older)
+
+    # A page without the section has nothing to say, and its log is as it always was.
+    assert without_recollection(EMPTY) == EMPTY and "gave_way" not in EMPTY.model_dump_json()
 
 
 def test_a_row_that_cannot_be_named_or_read_is_left_out(names: NameBook) -> None:

@@ -41,6 +41,7 @@ from mineworld_cognition.memory.retrieve import (
     SECTION_BYTES as MEMORY_BYTES,
 )
 from mineworld_cognition.memory.retrieve import (
+    GaveWay,
     MemorySection,
     SectionHeading,
     cut,
@@ -135,30 +136,56 @@ def with_recollection(
     """`memory` with the section added after its others, still at most `MEMORY_BYTES` in all: where the rows need the
     room, the last of "People I know" gives way. A line of "The last day" about a fact that a row of my own states is
     left out, and stays where that row found no room. A summary never is, even one that rests on that fact alone.
-    Unchanged when there is nothing to add."""
+    Unchanged when there is nothing to add. What gave way is recorded (`MemorySection.gave_way`)."""
     kinds = item_names(observation)
     picked = chosen(rows_of(observation), here(observation, names, kinds, words), names, kinds)
     if not picked:
         return memory
     heading = SectionHeading(key=KEY, header=HEADER)
-    kept = list(memory.lines)
+    kept = list(enumerate(memory.lines))
     while True:
         # `Row.own`, not the line's `mine`: that a wage came to me is my own, and is not a record of my own act.
         stated = [line.citation for row, line in picked if row.own]
-        others = [line for line in kept if line.level != "L0" or line.citation not in stated]
+        others = [
+            (at, line) for at, line in kept if line.level != "L0" or line.citation not in stated
+        ]
+        stayed = {at for at, _ in others}
         lines = [line for _, line in picked]
         grown = memory.model_copy(
-            update={"lines": (*others, *lines), "sections": (*memory.sections, heading)}
+            update={
+                "lines": (*(line for _, line in others), *lines),
+                "sections": (*memory.sections, heading),
+                "gave_way": tuple(
+                    GaveWay(at=at, line=line)
+                    for at, line in enumerate(memory.lines)
+                    if at not in stayed
+                ),
+            }
         )
         if len(grown.render().encode("utf-8")) <= MEMORY_BYTES:
             return grown
-        last = next((i for i in range(len(kept) - 1, -1, -1) if kept[i].level == "L3"), None)
+        last = next((i for i in range(len(kept) - 1, -1, -1) if kept[i][1].level == "L3"), None)
         if last is not None:
             del kept[last]
         elif len(picked) > 1:
             picked = picked[:-1]
         else:
             return memory
+
+
+def without_recollection(memory: MemorySection) -> MemorySection:
+    """The page `with_recollection` was given: the section leaves, and what gave way to it returns to its place. For the
+    question what the section changes, asked of a logged decision (`person-memory.md` §7). Refuses a page logged before
+    that record existed: it may lack a line, and nothing says so."""
+    sections = tuple(heading for heading in memory.sections if heading.key != KEY)
+    if sections == memory.sections:
+        return memory
+    if memory.gave_way is None:
+        raise ValueError("this page was logged before what gave way to its section was recorded")
+    lines = [line for line in memory.lines if line.level != KEY]
+    for each in memory.gave_way:
+        lines.insert(each.at, each.line)
+    return memory.model_copy(update={"lines": tuple(lines), "sections": sections, "gave_way": None})
 
 
 @dataclass(frozen=True)
@@ -205,6 +232,17 @@ def here(
     return Here(frozenset(entities), heard)
 
 
+def held(
+    rows: Sequence[Row], names: NameBook, kinds: Mapping[EntityId, str]
+) -> list[tuple[Row, SectionLine]]:
+    """Every row the section could show, each with its line, newest first."""
+    pairs = [
+        (row, line) for row in _distinct(rows) if (line := _line(row, names, kinds)) is not None
+    ]
+    pairs.sort(key=lambda pair: pair[0].age, reverse=True)
+    return pairs
+
+
 def chosen(
     rows: Sequence[Row],
     now: Here,
@@ -212,21 +250,18 @@ def chosen(
     kinds: Mapping[EntityId, str],
 ) -> list[tuple[Row, SectionLine]]:
     """The rows the section shows, each with its line, newest first."""
-    held = [
-        (row, line) for row in _distinct(rows) if (line := _line(row, names, kinds)) is not None
-    ]
-    held.sort(key=lambda pair: pair[0].age, reverse=True)
-    about = [pair for pair in held if now.holds(pair[0].subject)]
-    own = sorted((pair for pair in held if pair[0].own), key=lambda pair: not pair[0].lasting)
+    pairs = held(rows, names, kinds)
+    about = [pair for pair in pairs if now.holds(pair[0].subject)]
+    own = sorted((pair for pair in pairs if pair[0].own), key=lambda pair: not pair[0].lasting)
 
     room = SECTION_BYTES - len(HEADER.encode("utf-8")) - 1
     taken: dict[EventId, list[tuple[Row, SectionLine]]] = {}
     picked: list[tuple[Row, SectionLine]] = []
     used = 0
 
-    def fill(pairs: Iterable[tuple[Row, SectionLine]], most: int) -> None:
+    def fill(some: Iterable[tuple[Row, SectionLine]], most: int) -> None:
         nonlocal used
-        for pair in pairs:
+        for pair in some:
             size = len(pair[1].render().encode("utf-8")) + 1
             if pair not in taken.get(pair[0].newest, []) and used + size <= most:
                 taken.setdefault(pair[0].newest, []).append(pair)
@@ -234,8 +269,8 @@ def chosen(
                 used += size
 
     fill(about, RESERVED)
-    for pairs in (own, about, held):
-        fill(pairs, room)
+    for part in (own, about, pairs):
+        fill(part, room)
     picked.sort(key=lambda pair: pair[0].age, reverse=True)
     return picked
 

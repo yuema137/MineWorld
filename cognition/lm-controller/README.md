@@ -127,7 +127,10 @@ what a consult would read and traces every line to its facts; `access`, `forgott
 person holds and why, what was forgotten and by which policy, and where the bytes are. It never writes the
 home. `export` and `import` move one seat between homes of the same world instance. `mineworld-memory claims`
 reads files only: from people's `mineworld perceived --json` streams and seats' decision logs it lists the prices,
-hours and names people said, who said each first, and which ones the world's own facts contradict. Specification:
+hours and names people said, who said each first, and which ones the world's own facts contradict.
+`mineworld-memory recollection` reads the same files of a world whose people have the `recollection` pack: how full
+"What I did and know" was at each decision, how often a held row found no room in it, and how often decisions cited a
+row (a lower bound: a use that was not cited is not seen). Specification:
 [`pr-s28e-memory-inspect.md`](../../.structured-coding/plans/mvp0/pr-s28e-memory-inspect.md).
 
 **Forgetting** (`memory/retention/`, `forgetting/`; `ARC-87`). Once per simulated day a pass lets a

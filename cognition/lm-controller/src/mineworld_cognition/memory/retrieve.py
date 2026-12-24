@@ -27,9 +27,10 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
 from mineworld_sdk.wire.ids import EventId
+from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.chapters import chapters
@@ -103,6 +104,18 @@ class SectionHeading(CognitionModel):
     header: str
 
 
+class GaveWay(CognitionModel):
+    """A line left off the page for a section that stated it better or needed its room."""
+
+    at: Annotated[int, Field(ge=0)]
+    """Its place among the lines of the page it was left off."""
+    line: SectionLine
+
+
+def _not_recorded(value: tuple[GaveWay, ...] | None) -> bool:
+    return value is None
+
+
 class MemorySection(CognitionModel):
     lines: tuple[SectionLine, ...]
     speaker: str | None = None
@@ -110,6 +123,11 @@ class MemorySection(CognitionModel):
     sections: tuple[SectionHeading, ...] = ()
     """The stack's other sections, in render order, after the person scope's five (F-S28c-2). Empty under the
     default stack, so a logged section parses and renders as before."""
+    gave_way: tuple[GaveWay, ...] | None = Field(default=None, exclude_if=_not_recorded)
+    """What `controller.recollection` left off, in order: never rendered, never citable. It is here for the decision log,
+    so that the page can be put back as it was without the section (`without_recollection`). Empty when the section took
+    nothing away. `None`, and left out of the log, when the page has no such section, or was logged before this record
+    existed and cannot say."""
 
     def render(self, *, for_model: bool = False) -> str:
         """One header per non-empty section, one line per entry: the person scope's five in `BUDGETS`'
@@ -134,14 +152,14 @@ class MemorySection(CognitionModel):
         """The distinct tokens of the citable lines (`citable`) that `holds` the quote (DM-20261128-4 A2', §11.12
         to §11.14, §11.17). Empty when none does, and for a quote of fewer than `QUOTE_MIN_WORDS` words; more than
         one when the quote does not tell lines apart."""
+        return tuple(dict.fromkeys(line.citation.token() for line in self.holding(quote)))
+
+    def holding(self, quote: str) -> tuple[SectionLine, ...]:
+        """The citable lines that `holds` the quote, in render order: another line of the same fact is not one."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
-        tokens: dict[str, None] = {}
-        for line in self.lines:
-            if citable(line) and holds(line.text, wanted):
-                tokens.setdefault(line.citation.token(), None)
-        return tuple(tokens)
+        return tuple(line for line in self.lines if citable(line) and holds(line.text, wanted))
 
     def quotes_my_own(self, quote: str) -> bool:
         """Whether the quote is held only by lines of my own acts or words (`SectionLine.mine`), which are never

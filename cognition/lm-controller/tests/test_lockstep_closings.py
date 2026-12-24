@@ -53,6 +53,7 @@ class Lane:
     root: Path
     script: str = "lockstep_polite.py"
     """The scripted model's cognition process."""
+    world: str | Path = MARKET
     _logs: dict[str, list[dict[str, Any]]] = field(
         default_factory=dict[str, list[dict[str, Any]]], repr=False
     )
@@ -71,7 +72,7 @@ class Lane:
         decisions_yaml.write_text(DECISIONS, encoding="utf-8")
         seats = self.root / "seats.json"
         seats.write_text(
-            mineworld("decisions", MARKET, "--decisions", decisions_yaml, "--json"),
+            mineworld("decisions", self.world, "--decisions", decisions_yaml, "--json"),
             encoding="utf-8",
         )
         lines = [
@@ -101,7 +102,7 @@ class Lane:
         command = [
             str(binary()),
             "run",
-            MARKET,
+            str(self.world),
             "--headless",
             "--seed",
             "7",
@@ -166,7 +167,9 @@ class Lane:
     def facts(self) -> list[dict[str, Any]]:
         """Every fact Alice perceived (`mineworld perceived`), which holds every fact between the two seats; the
         save's `facts` table alone holds only the history after its last sealed block."""
-        printed = mineworld("perceived", MARKET, "--save", self.save, "--person", "alice", "--json")
+        printed = mineworld(
+            "perceived", self.world, "--save", self.save, "--person", "alice", "--json"
+        )
         return [json.loads(line) for line in printed.splitlines() if line]
 
 
