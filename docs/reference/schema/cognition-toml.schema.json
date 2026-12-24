@@ -343,6 +343,12 @@
           "title": "Name Check",
           "type": "boolean"
         },
+        "notice_received": {
+          "default": false,
+          "description": "Whether getting an item asks the model to think (the `received` trigger, `ARC-402`): once for each gain in what the seat holds, however it came, and on waking for what came while asleep. `false`, the default, tells nothing; the prompt says what the seat holds either way.",
+          "title": "Notice Received",
+          "type": "boolean"
+        },
         "reask_minutes": {
           "default": 15,
           "description": "World minutes between two `upcoming` asks while the seat has not set out, arrived, or seen the part begin, from 5 to 120.",
@@ -546,6 +552,19 @@
           "default": null,
           "description": "Overrides `[controller]` name_check for this seat.",
           "title": "Name Check"
+        },
+        "notice_received": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` notice_received for this seat.",
+          "title": "Notice Received"
         },
         "reask_minutes": {
           "anyOf": [
