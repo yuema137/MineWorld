@@ -1,6 +1,6 @@
 # PR KB-1: a place where people can look up the town's records (the `archive` pack)
 
-**Lifecycle:** `DRAFT` (r1, 2026-12-24). Not frozen, and nothing is implemented.
+**Lifecycle:** `DRAFT` (r2, 2026-12-24: the design review's B1 to B3, and §9 completed). Not frozen, and nothing is implemented.
 **Direction:** `shared-knowledge.md` (`DIRECTION FROZEN`, operator, 2026-12-24, #883), cited as *SK*. This document decides how
 KB-1 is built. Where it departs from SK, §9 says so.
 **Audit base:** `origin/main @ a4ecefa15`; FR-1 (#861, open) at `704c1f346`, cited as `[FR-1]`; K-1 (#894, open) at `d713fb9c9`.
@@ -100,6 +100,9 @@ which holds private terms and is on no list. This is a rule of the archive, not 
 is not a Place's or an Organization's, so **no person is ever named**; a value that is an entity; a text over 215 bytes, of more
 than one line, or with a stray brace.
 
+**What files nothing:** a filing that says exactly what the entry's current version says, and a withdrawal of an entry that was never
+filed. A pack may therefore state its whole position again without making new versions.
+
 **Kinds.** The archive's declaration lists the union of all `kinds()`, through `subscribing_to_kinds` (K-1). `install` panics, by
 name, if no catalog was registered, as `posture` does.
 
@@ -153,6 +156,8 @@ This is an exception to I-FR-5 (no names in a wording's text), only for the arch
 
 - **An entry moves to the newest page when it gets a new version.** Pages therefore run from old to new, and a look-up reads only
   the newest ones, whatever the size of the archive. Within a page the order is newest filing first, then the higher entry number.
+- **An empty page is removed.** Entries that move leave gaps in old pages. A page with none left is ended, and leaves its heading's
+  list.
 - **`keep_entries`** (default 1,000 per heading): beyond it the entry with the oldest filing leaves the shelf. The log keeps
   everything (INV-11).
 - All three Processes belong to the archive alone (INV-7).
@@ -227,8 +232,13 @@ value the title, its source `read`, held as an ordinary thing. The provider retu
 | `governance.ballots` | `ballot-opened` | `ballot/<number>` | "Ballot 1: *title*" | "It asks to enact it. Open until {0}." |
 | | `ballot-closed` | same | same | "It asked to enact it. It passed, 3 for and 0 against." (or "failed", or "did not reach its quorum") |
 
-`voted` is on no list. The proposer is left out, since no person is named. `governance-configured` holds nothing private: titles,
-who may vote, the quorum, and what is in force, which everybody is already shown.
+`voted` is on no list. The proposer is left out, since no person is named. A provision without a title is printed by its id, as in
+every other wording of `governance`.
+
+**`governance-configured` holds more than may be told.** Besides titles, electorates, quorums and what is in force, it holds the
+author's **schedule of future ballots**, which nobody in the world has been told. The filer reads only each provision's id, title and
+state. A scheduled ballot is on record from `ballot-opened` on, and before that no entry, title or count hints at it (T-23). The
+kind is needed all the same: no Public fact says which provisions are in force when the world begins.
 
 ### 5.2 `economy`
 
@@ -249,9 +259,23 @@ too. Whoever lands first adds it. Eight intervals, the most allowed, fit in the 
 switch it on for one employer. It is separate from `show_effects` (#895). Its documentation says: "Anybody may read these terms.
 Where a rule applies to a single employee, readers may recognise that person."
 
-**The fact.** `terms-published`, system-internal and on the for-the-record list: {provision, employer, workplace, number, employees,
-manager decides, the terms, or withdrawn}. Values, no words. One for each group: same employer, workplace, terms and manager case.
-It never lists the employees.
+**The fact.** `terms-published`, system-internal and on the for-the-record list. One for each provision, employer and workplace:
+
+| Field | Holds |
+| --- | --- |
+| `groups` | for each group whose clauses differ with and without the provision: its number, how many employees, whether a manager decides, and the terms |
+| `gone` | the numbers of groups that no longer exist |
+| `complete` | false when the provision also changes something there that no clause says, by #895's rule: the grace while there is no fine, the window, or the warning thresholds |
+
+Values, no words. It never lists the employees. Only employees with `publish_terms` count, for all three fields. **When the clauses
+do not differ, there is no group**, and so no entry with terms.
+
+**The number of a group** is its identity on the record, so an entry's earlier versions always speak of the same people:
+- New groups are numbered 1, 2, 3 … in the order of their lowest employee id. That employee is the group's *lead*.
+- Later, a group keeps its number as long as its lead is in it, also when its terms or its size change.
+- When two groups become one, the number of the lead with the lowest id stays, and the other is `gone`. When a group splits, the part
+  with the lead keeps the number, and the other part gets a new one.
+- A number is never used again. `employment` keeps the leads and the next number; neither is in the fact.
 
 **When.** For every provision the section names, **in force or not**, so that it can be read before a vote. The core of #895 gives
 the terms with and without the provision.
@@ -260,12 +284,18 @@ the terms with and without the provision.
    genesis facts, when everybody is hired, and the terms are then worked out.
 2. *When a provision is applied or lifted*, all groups are worked out again, since one provision can change what another means.
 
-`employment` keeps what it last published and states only differences. A group that no longer exists is published as withdrawn. If
-hiring during a run is added one day, its PR adds that occasion here.
+`employment` keeps what it last published and states the fact again only when something in it changed. If hiring during a run is
+added one day, its PR adds that occasion here.
 
-**The filing.** Topic `employment.terms`. Key `terms/<provision>/<employer>/<workplace>/<number>`. Title: "*Fines for lateness* at
-*The Daily Bean*", with " (2)" for a second group there. Text: "While it is in force, for 2 employees: *clause*." The clause is
-#895's, unchanged. The longest text has 212 bytes, with a four-digit number of employees.
+**The filing.** Topic `employment.terms`. Key `terms/<provision>/<employer>/<workplace>/<number>`. Title: "*Fines for lateness*
+at *The Daily Bean*", followed by " (2)" for group 2, and so on. A number in `gone` withdraws its entry. Text: "While it is in
+force, for 2 employees: *clause*." The clause is #895's, unchanged. The longest text has 212 bytes, with a four-digit number of
+employees.
+
+**What the terms do not say.** When `complete` is false, there is one more entry, with key
+`terms/<provision>/<employer>/<workplace>/other` and title "*Fines for lateness* at *The Daily Bean*: other rules". Text: "It also
+changes rules for the staff that are not described here." Without any group it begins "It changes rules …". The terms' own text has
+no room for this sentence. When `complete` becomes true again, the entry is withdrawn.
 
 **The notice to the staff stays as it is.** It still goes to exactly the people it binds, and is never filed. `notices` has no filer,
 so no text by a person can be filed either (I-K9).
@@ -342,29 +372,41 @@ one Place; a value out of its bounds; more than 16 collections.
 | T-20 | Removing the archive changes no other pack's facts (I-K3) | — |
 | T-21 | The same look-up by `rule`, by a scripted language-model seat and by an outside agent gives the same facts | — |
 | T-22 | A save with a look-up under way, resumed: the same facts at the same instants, byte for byte, on three platforms | — |
+| T-23 | **A scheduled ballot stays unknown:** one is scheduled for the next day. Until it opens, no entry, title, count or `collections-here` differs from the same world without it; from then on it is on record | the filer files the schedule |
+| T-24 | **What is not described:** a provision that also changes `warning_at` gives the terms and the "other rules" entry; one that changes only `warning_at` gives that entry alone, without "also"; one that changes only an amount while there is no fine gives neither | `complete` ignored; a terms entry for equal clauses |
+| T-25 | **Group numbers:** after further provisions two groups swap order by size, then merge, then split: each entry's versions speak of the same lead throughout, and a number that is gone never returns | groups numbered by size; a free number used again |
+| T-26 | A pack states the same position twice: one version. A withdrawal of something never filed: no entry | every filing stored |
 
 T-1 to T-3 need filers of their own. The catalog is written once per process, so they live in their own test binary, as
 `relationships/tests/curve_catalog.rs` does. Expected texts and times are written by hand in the tests.
 
-**Cost check:** 5,000 entries under one heading, each with 8 versions. A look-up takes at most 5 ms and a filing at most 20 ms on
-the slowest CI machine. The filing's limit is new and is a guess to be measured in C1. If either fails, stop and report.
+**Cost check:** 5,000 entries under one heading, each with 8 versions, measured twice: with full pages, and after so many new
+versions that most old pages hold one entry. A look-up takes at most 5 ms and a filing at most 20 ms on the slowest CI machine.
+The filing's limit is new and is a guess to be measured in C1. If either fails, stop and report.
 
 ## 9. Departures from the direction
 
+Two of these change a **frozen technical line** of the direction, and need approval together with KB-1's freeze. They come first.
+
 | SK | Here | Why |
 | --- | --- | --- |
-| §2.1: a text has at most 200 bytes | **215** | The longest clause of #895 makes a text of 212. **§2 is frozen, so this needs approval together with KB-1's freeze** |
-| §2.1: the reader sees the author | In the fact, not in the words | Organizations have no names until FR-3. "By somebody" says nothing |
+| **§2.1 (frozen): a text has at most 200 bytes** | **215 for texts filed by a pack.** Entries written by people keep 200 (KB-4) | The longest clause of #895 makes a text of 212 |
+| **§3.1 (frozen): `terms-published` is KB-1's only for-the-record kind** | **`governance-configured` is a second one** | Nothing Public says which provisions are in force at the start. Its schedule of ballots is never filed (§5.1, T-23) |
+| §2.1, §4.2: the reader sees who filed it ("by an employer") | In the fact as `by`, not in the words | Organizations have no names until FR-3, and the title already names the workplace |
 | §3.1: `file` returns at most one filing | A list | `governance-configured` holds all provisions |
-| #895 §3.3: one public sentence with provision, place and terms | Provision and place in the title, terms in the text; the clause is unchanged | Names are printed only in titles |
 | §3.1: refuse a world that lists `archive` late | Any order works (§3.3) | Better for authors, and it needs no check |
 | §3.1: names stand in the text | In the title only (§3.4) | A name can then never push out a number |
+| §4.1: dying ends a look-up | Left out | No pack states a death today. The PR that adds one adds this |
+| §6.1: `entry-withdrawn` is a fact of its own | A state of `entry-filed` | One way in, one rule for versions |
 | §6.3: a title over the limit is refused | A pack's title is shortened (§3.4) | An author's long provision title would stop the world. For people's own titles KB-4 keeps the refusal |
 | §7: `keeper`, `readers`, `writers`, `filed_after`, `show_withdrawn` | Left out | Nothing in KB-1 uses them. Each is added by the PR that needs it |
 | §6.2: `keep` 5,000 entries by default, and by days | 1,000 by default, 5,000 at most, no days | A town's records number in the hundreds |
+| #895 §3.3: one public sentence with provision, place and terms | Provision and place in the title, terms in the text; the clause is unchanged | Names are printed only in titles |
 
-**Limit to know:** without words to search for, a look-up reads the newest `results` entries of a heading. Older ones cannot be
-reached until KB-2. A town with more than five ballots will notice this.
+**Limits to know**
+- Without words to search for, a look-up reads the newest `results` entries of a heading. Older ones cannot be reached until KB-2. A
+  town with more than five ballots will notice this.
+- Terms that hold **without any provision** are not recorded. An employer that has always fined lateness has no entry.
 
 ## 10. Acceptance
 
@@ -386,7 +428,7 @@ Every commit: `[ ]` implementation · `[ ]` validation · `[ ]` logic review. Ev
 - **Goal.** Facts become entries. Nobody can read them yet.
 - **Scope.** The filing crate; configuration; `archive-configured` and `entry-filed`; pages; printed names; the installed line,
   catalog line and gates; `ARC-410`, `ARC-411`, `DEP-180`. No act, and no edit to another pack.
-- **Validation.** T-1 to T-4, T-14, T-17; every refusal of §6 by name; the filing part of the cost check.
+- **Validation.** T-1 to T-4, T-14, T-17, T-26; every refusal of §6 by name; the filing part of the cost check.
 - **Accepted when** a test filer's facts are found in the Processes after a restart, and nothing is filed from a fact that §3.2
   excludes.
 - **Failure cases.** Catalog not registered: panic by name. Configuration missing: refused by name. A filing against the rules:
@@ -402,13 +444,13 @@ Every commit: `[ ]` implementation · `[ ]` validation · `[ ]` logic review. Ev
 ### C3. Governance's and economy's filers
 - **Goal.** Rules, ballots and hours are in the records.
 - **Scope.** One `Filer` in each pack; `Hours::words()`. No fact, payload or declaration of either pack changes.
-- **Validation.** Every row of §§5.1 and 5.2 as exact text; T-8 for names; saves of worlds without the archive still resume.
+- **Validation.** Every row of §§5.1 and 5.2 as exact text; T-8 for names; T-23; saves of worlds without the archive still resume.
 - **Accepted when** the diff shows no change to either pack's declaration.
 
 ### C4. Employment's terms
 - **Goal.** Staff terms are public where the author says so.
 - **Scope.** `publish_terms`, `terms-due`, `terms-published`, the kept state, the filer. The notice is not touched.
-- **Validation.** T-5 to T-9 and T-19. The notice's recorded texts are unchanged.
+- **Validation.** T-5 to T-9, T-19, T-24 and T-25. The notice's recorded texts are unchanged.
 - **Accepted when** T-9 shows exactly the exception of §7 and nothing more.
 - **Failure cases.** A section that names no `while:`: no `terms-due`. A world without `governance`: the same.
 
@@ -436,11 +478,11 @@ read an entry; a filer needs a fact that is neither Public nor on the list; T-9 
 
 ## 13. Open points
 
-**For the operator, with the freeze:** nothing new to decide in the world. The rulings of 2026-12-24 cover it.
+**For the operator, with the freeze:** nothing new to decide in the world; the rulings of 2026-12-24 cover it. The two frozen
+technical lines that change are the first two rows of §9.
 
-**For the coordinator:**
-1. The 215 bytes of §9, a small change to a frozen section.
-2. When to land C4, so that older saves are refused only once (§7).
+**For the coordinator:** when to land C4, so that older saves are refused only once (§7). No commit of BT-a can carry it: BT-a
+leaves employment's parameters and declaration alone.
 
 Execution contract: to be filled when the freeze is approved. Expected: one PR from `main`, the paths of §11, no paid calls, one
 heavy build at a time.
