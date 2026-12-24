@@ -38,7 +38,7 @@ from __future__ import annotations
 import hashlib
 import random
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Literal
 
@@ -81,10 +81,18 @@ from mineworld_cognition.controller.prompt import (
     build_request,
     shown_situation,
 )
+from mineworld_cognition.controller.reasons import Sending, ToldReasons
 from mineworld_cognition.controller.retry import BoundRetry
-from mineworld_cognition.controller.said import checks_names
+from mineworld_cognition.controller.said import checks_names, invented_name
 from mineworld_cognition.controller.situation import Situation
-from mineworld_cognition.controller.validate import Proposal, Unattributed, validate
+from mineworld_cognition.controller.validate import (
+    End,
+    Fill,
+    Proposal,
+    Say,
+    Unattributed,
+    validate,
+)
 from mineworld_cognition.gateway import Completed, Failed, GateOutcome, Refused
 from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -165,6 +173,8 @@ class ConsultDeps:
     """Two halves: sends an act that waited for the words, whatever the deadline says."""
     begun: Callable[[], None] = lambda: None
     """Two halves: an act was decided, so the consult is no longer abandoned for newer words; only its words are."""
+    sending: Callable[[Sending], None] = lambda _sending: None
+    """Told of each request just before it is sent, and why (D-DA-2). Only for a consult with `reasons`."""
 
 
 async def _unheld() -> float | None:
@@ -197,10 +207,40 @@ class ConsultInput:
     """The most tokens of one answer (`[controller] answer_tokens`)."""
     unmet: tuple[str, ...] = ()
     """What of the last decision did not happen, and why (`parts.unmet_after`): said in this prompt, and in no other."""
+    reasons: ToldReasons | None = None
+    """The person's own reasons that this prompt says (`[controller] keep_reasons`, D-DA-2); `None` with the switch off,
+    and then none is asked for either."""
 
     @property
     def checks_names(self) -> bool:
         return self.name_check and checks_names(self.locale)
+
+    def for_names(self) -> ConsultInput:
+        """This input as the name check reads it: a name the person made up in a reason is not known from reading it."""
+        if self.reasons is None:
+            return self
+        lines = tuple(
+            line.model_copy(update={"reason": None})
+            if line.reason is not None and line.reason.invented
+            else line
+            for line in self.memory.lines
+        )
+        memory = self.memory.model_copy(update={"lines": lines})
+        return replace(self, reasons=self.reasons.known(), memory=memory)
+
+    def sending(
+        self, request: ActionRequest, proposal: Proposal, why: str | None, shown: str | None
+    ) -> Sending:
+        """`shown`: everything the person was shown, for the name check; `None` where names are not checked."""
+        return Sending(
+            request=request,
+            why=why,
+            invented=why is not None
+            and shown is not None
+            and invented_name(why, shown, self.locale) is not None,
+            recalls=proposal.recalls if isinstance(proposal, Say | End | Fill) else (),
+            speech=isinstance(proposal, Say | End),
+        )
 
 
 class AttemptRecord(CognitionModel):
@@ -346,17 +386,18 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             shown_situation(input.seat, input.trigger, current) if input.shuffle_people else current
         )
 
-    def request_for(notes: Feedback) -> CompletionRequest:
+    def request_for(notes: Feedback, given: ConsultInput = input) -> CompletionRequest:
         return build_request(
-            input.seat,
-            input.persona,
+            given.seat,
+            given.persona,
             shown_of(situation),
-            input.memory,
-            input.trigger,
+            given.memory,
+            given.trigger,
             notes,
-            attributes=input.attributes,
-            fillables=input.fillables,
-            answer_tokens=input.answer_tokens,
+            attributes=given.attributes,
+            fillables=given.fillables,
+            answer_tokens=given.answer_tokens,
+            reasons=given.reasons,
         )
 
     async def retry_or_end(layer: Layer, failure: FailureRecord) -> ConsultRecord | None:
@@ -422,11 +463,20 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             # The answer came at or after the expiry: it is not acted on, whatever it says.
             attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
             return _end("fell_back", "deadline", attempts)
-        parsed = parse_choice(gate.completion, fillers=bool(input.fillables))
+        parsed = parse_choice(
+            gate.completion, fillers=bool(input.fillables), reasons=input.reasons is not None
+        )
         cut = gate.completion.finish == "length" and isinstance(parsed, SocialChoice)
         attempt = partial(AttemptRecord, key=key, text=text, recalls_cut=cut)
         proposal: Proposal | ContentFailure | Unattributed
+        why: str | None = None
+        names_in: str | None = None
         if isinstance(parsed, SocialChoice):
+            why = parsed.why
+            if input.checks_names:
+                # Without the re-asks that repeat a refused answer: they would make its name a known one. What the
+                # world refused with was shown to the person as anything else was.
+                names_in = shown_text(request_for(_world_said(feedback), input.for_names()))
             proposal = validate(
                 parsed,
                 shown,
@@ -434,11 +484,7 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
                 input.fillables,
                 heard=input.trigger.words,
                 locale=input.locale,
-                # Without the re-asks that repeat a refused answer: they would make its name a known one. What the
-                # world refused with was shown to the person as anything else was.
-                names_in=shown_text(request_for(_world_said(feedback)))
-                if input.checks_names
-                else None,
+                names_in=names_in,
             )
         else:
             proposal = parsed
@@ -503,6 +549,8 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
                 return ended
             continue
 
+        if input.reasons is not None:
+            deps.sending(input.sending(built, proposal, why, names_in))
         while True:
             if not deps.current():
                 attempts.append(attempt(layer="none", failure=None))

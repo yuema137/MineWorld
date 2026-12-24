@@ -323,6 +323,12 @@
           "title": "Horizon Minutes",
           "type": "integer"
         },
+        "keep_reasons": {
+          "default": false,
+          "description": "Whether the person may say why they do something, and is shown it again later (`ARC-402`): when that walk ends, beside an item they still hold, and beside the memory of the act. It stays in the seat's own memory. `false`, the default, asks for no reason and keeps the request byte for byte.",
+          "title": "Keep Reasons",
+          "type": "boolean"
+        },
         "locale": {
           "default": "en",
           "description": "The language the seat reads people's attribute text in (who I am, how I speak, who I see), such as `zh_Hans` (`zh-Hans` is accepted): the world's offered locale of it, else English. The prompt's own frame stays English.",
@@ -511,6 +517,19 @@
           "default": null,
           "description": "Overrides `[controller]` horizon_minutes for this seat.",
           "title": "Horizon Minutes"
+        },
+        "keep_reasons": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` keep_reasons for this seat.",
+          "title": "Keep Reasons"
         },
         "locale": {
           "anyOf": [

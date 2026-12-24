@@ -22,6 +22,7 @@ from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Talking, Trigger, to_fill_text
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.repeats import exchange
 from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
 from mineworld_cognition.controller.situation import Situation, anchors_of
@@ -56,10 +57,11 @@ def prepare(
     heard_at: int,
     holding: bool = False,
     unmet: tuple[str, ...] = (),
+    reasons: ToldReasons | None = None,
 ) -> Prepared:
     """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory.
     `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`).
-    `unmet`: as `ConsultInput.unmet`."""
+    `unmet` and `reasons`: as `ConsultInput`'s."""
     names = NameBook.load(store)
     trigger = with_talking(store, trigger)
     situation = Situation.of(observation, names, locale=controller.locale, holding=holding)
@@ -81,6 +83,7 @@ def prepare(
             speaker=trigger.speaker,
             heard=trigger.event if trigger.kind == "spoken_to" else None,
             anchors=anchors_of(observation),
+            reasons=reasons is not None,
         ),
         controller.recall_episodes,
     )
@@ -101,6 +104,7 @@ def prepare(
             words_with_act=controller.words_with_act,
             answer_tokens=controller.answer_tokens,
             unmet=unmet,
+            reasons=reasons,
         ),
         decision=DecisionInput(
             persona=persona,
@@ -117,6 +121,7 @@ def prepare(
             words_with_act=controller.words_with_act,
             answer_tokens=controller.answer_tokens,
             unmet=unmet,
+            reasons=reasons,
         ),
         world_at=world_at,
         defects=tuple(recalled.defects),

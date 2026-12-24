@@ -36,9 +36,10 @@ from mineworld_cognition.compress.chapters import chapters
 from mineworld_cognition.compress.episodes import load_episodes
 from mineworld_cognition.compress.stable import stable_facts, stable_text
 from mineworld_cognition.compress.summarize import DAY_S, clock, day_number
-from mineworld_cognition.memory import fts
+from mineworld_cognition.memory import fts, provenance
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.provenance import Reason
 from mineworld_cognition.memory.records import (
     Citation,
     Episode,
@@ -125,7 +126,7 @@ class MemorySection(CognitionModel):
 
     def _render(self, out: list[str], key: str, heading: str, for_model: bool) -> None:
         mine = [
-            line.text if for_model else line.render() for line in self.lines if line.level == key
+            line.shown if for_model else line.render() for line in self.lines if line.level == key
         ]
         if mine:
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
@@ -146,21 +147,22 @@ class MemorySection(CognitionModel):
     def quotes_my_own(self, quote: str) -> bool:
         """Whether the quote is held only by lines of my own acts or words (`SectionLine.mine`), which are never
         evidence of what someone told me (§11.17): the audit's reason for refusing it."""
-        wanted = normal_words(quote).split()
-        return len(wanted) >= QUOTE_MIN_WORDS and any(
-            line.mine and line.level not in UNCITED and holds(line.text, wanted)
-            for line in self.lines
-        )
+        return bool(self.own_lines_holding(quote))
 
     def own_lines_holding(self, quote: str) -> tuple[SectionLine, ...]:
-        """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token."""
+        """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token. A quote that needs
+        the line's reason comes back without citations: what I cited then supports what I said, never why I did it."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
         found: dict[str, SectionLine] = {}
         for line in self.lines:
-            if line.mine and line.level not in UNCITED and holds(line.text, wanted):
+            if not line.mine or line.level in UNCITED:
+                continue
+            if holds(line.text, wanted):
                 found.setdefault(line.citation.token(), line)
+            elif line.reason is not None and _within(line.shown, wanted):
+                found.setdefault(line.citation.token(), line.model_copy(update={"cites": ()}))
         return tuple(found.values())
 
     def trace(self, line: SectionLine) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -258,6 +260,12 @@ def holds(text: str, wanted: list[str]) -> bool:
     return False
 
 
+def _within(text: str, wanted: list[str]) -> bool:
+    """Whether `wanted` is a whole run of the text's words."""
+    words, size = normal_words(text).split(), len(wanted)
+    return any(words[at : at + size] == wanted for at in range(len(words) - size + 1))
+
+
 def said_span(text: str) -> tuple[int, int]:
     """The word positions `[first, end)` of the words said in a line, in `normal_words(text)`: those inside `«…»` (to
     the end of the line when it was cut before `»`); a line that reports no speech (an episode, a fact) is all
@@ -272,10 +280,12 @@ def said_span(text: str) -> tuple[int, int]:
     return first, first + len(normal_words(said).split())
 
 
-def cut(text: str, citation: Citation) -> str:
-    """`text`, shortened at a character boundary with an ellipsis so that the line with its citation
+def cut(text: str, citation: Citation, reason: Reason | None = None) -> str:
+    """`text`, shortened at a character boundary with an ellipsis so that the line with its reason and its citation
     token is at most `LINE_BYTES` bytes."""
     room = LINE_BYTES - len(citation.token().encode("utf-8")) - 1
+    if reason is not None:
+        room -= len(f" ({reason.beside()})".encode())
     if len(text.encode("utf-8")) <= room:
         return text
     room -= len(ELLIPSIS.encode("utf-8"))
@@ -291,11 +301,14 @@ class _Section:
         self.lines: list[SectionLine] = []
         self.full = False
 
-    def offer(self, text: str, citation: Citation, *, mine: bool = False) -> bool:
+    def offer(
+        self, text: str, citation: Citation, *, mine: bool = False, reason: Reason | None = None
+    ) -> bool:
         """Adds the line if it fits the section's bounds; once one does not, the section is full."""
         if self.full:
             return False
-        line = SectionLine(level=self.level, text=cut(text, citation), citation=citation, mine=mine)
+        text = cut(text, citation, reason)
+        line = SectionLine(level=self.level, text=text, citation=citation, mine=mine, reason=reason)
         size = len(line.render().encode("utf-8")) + 1
         if len(self.lines) == self.budget.lines or self.used + size > self.budget.bytes:
             self.full = True
@@ -312,18 +325,24 @@ def retrieve(
     today's, so every statement runs as before); headers are always `BUDGETS`'s."""
     names = NameBook.load(store)
     speaker = None if query.speaker is None else names.person(query.speaker)
-    lines: list[SectionLine] = _with(store, query, speaker, budgets)
+    why = provenance.reasons(store) if query.reasons else {}
+    lines: list[SectionLine] = _with(store, query, speaker, budgets, why)
     lines += _stable(store, names, budgets)
     lines += _chapters(store, budgets)
     shown = _episodes(store, query, budgets)
     lines += shown.lines
     said = [event_key(line.citation.ranges[0].first) for line in lines if line.level == "with"]
-    lines += _recent(store, query, shown.covered + [(key, key) for key in said], budgets, window_s)
+    covered = shown.covered + [(key, key) for key in said]
+    lines += _recent(store, query, covered, budgets, window_s, why)
     return MemorySection(lines=tuple(lines), speaker=speaker if said else None)
 
 
 def _with(
-    store: SeatView, query: RecallQuery, speaker: str | None, budgets: Budgets
+    store: SeatView,
+    query: RecallQuery,
+    speaker: str | None,
+    budgets: Budgets,
+    why: Mapping[EventKey, Reason],
 ) -> list[SectionLine]:
     """The first `WITH_FIRST` and then the newest exchanges with the speaker, shown oldest first. Two
     bounded reads of the seat's held records (`access ⋈ fact`) whose participants (`fact_who` roles 1
@@ -362,7 +381,10 @@ def _with(
     ).fetchall()
     for key, at, gist, mine in sorted(set(rows)):
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event_of(key)), mine=bool(mine)
+            f"Day {day_number(at)} {clock(at)}: {gist}",
+            Citation.of(event_of(key)),
+            mine=bool(mine),
+            reason=why.get(EventKey(key)),
         ):
             break
     return section.lines
@@ -476,6 +498,7 @@ def _recent(
     covered: list[tuple[EventKey, EventKey]],
     budgets: Budgets,
     window_s: int,
+    why: Mapping[EventKey, Reason],
 ) -> list[SectionLine]:
     section = _Section("L0", budgets)
     rows: list[tuple[str, int, str, int]] = store.connection.execute(
@@ -489,7 +512,10 @@ def _recent(
             continue
         event = event_of(key)
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event), mine=bool(mine)
+            f"Day {day_number(at)} {clock(at)}: {gist}",
+            Citation.of(event),
+            mine=bool(mine),
+            reason=why.get(EventKey(key)),
         ):
             break
     return section.lines
