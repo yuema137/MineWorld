@@ -35,7 +35,7 @@ _AFTER_CHOSE = "chose;"
 _SPACE = re.compile(r"\s+")
 _SAFE = str.maketrans({**dict.fromkeys('«»“”"', "'"), "<": chr(0x2039), ">": chr(0x203A)})
 """A reason is quoted in lines that mark speech and heard words with these."""
-_MORE = re.compile(r"[!?;。！？；：()（）\[\]]|[.:]\s")  # noqa: RUF001
+_MORE = re.compile(r"[!?;,/—–。！？；：，、()（）\[\]]|[.:…-]\s")  # noqa: RUF001
 """What can end the purpose and begin something else: "to eat. The shop is closed" would state the rest as a fact."""
 
 

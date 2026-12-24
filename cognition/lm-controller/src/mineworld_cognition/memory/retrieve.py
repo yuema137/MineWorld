@@ -104,6 +104,11 @@ class SectionHeading(CognitionModel):
     header: str
 
 
+REASONS_BYTES = 640
+"""All reasons beside memories together (`with_reasons`), in UTF-8 bytes with their brackets: over and above the section's
+budgets, so that a reason never costs a memory. A proposed exception to ARC-59's bound (`ARC-402`, item 9)."""
+
+
 class MemorySection(CognitionModel):
     lines: tuple[SectionLine, ...]
     speaker: str | None = None
@@ -280,12 +285,10 @@ def said_span(text: str) -> tuple[int, int]:
     return first, first + len(normal_words(said).split())
 
 
-def cut(text: str, citation: Citation, reason: Reason | None = None) -> str:
-    """`text`, shortened at a character boundary with an ellipsis so that the line with its reason and its citation
+def cut(text: str, citation: Citation) -> str:
+    """`text`, shortened at a character boundary with an ellipsis so that the line with its citation
     token is at most `LINE_BYTES` bytes."""
     room = LINE_BYTES - len(citation.token().encode("utf-8")) - 1
-    if reason is not None:
-        room -= len(f" ({reason.beside()})".encode())
     if len(text.encode("utf-8")) <= room:
         return text
     room -= len(ELLIPSIS.encode("utf-8"))
@@ -301,14 +304,11 @@ class _Section:
         self.lines: list[SectionLine] = []
         self.full = False
 
-    def offer(
-        self, text: str, citation: Citation, *, mine: bool = False, reason: Reason | None = None
-    ) -> bool:
+    def offer(self, text: str, citation: Citation, *, mine: bool = False) -> bool:
         """Adds the line if it fits the section's bounds; once one does not, the section is full."""
         if self.full:
             return False
-        text = cut(text, citation, reason)
-        line = SectionLine(level=self.level, text=text, citation=citation, mine=mine, reason=reason)
+        line = SectionLine(level=self.level, text=cut(text, citation), citation=citation, mine=mine)
         size = len(line.render().encode("utf-8")) + 1
         if len(self.lines) == self.budget.lines or self.used + size > self.budget.bytes:
             self.full = True
@@ -325,24 +325,44 @@ def retrieve(
     today's, so every statement runs as before); headers are always `BUDGETS`'s."""
     names = NameBook.load(store)
     speaker = None if query.speaker is None else names.person(query.speaker)
-    why = provenance.reasons(store) if query.reasons else {}
-    lines: list[SectionLine] = _with(store, query, speaker, budgets, why)
+    lines: list[SectionLine] = _with(store, query, speaker, budgets)
     lines += _stable(store, names, budgets)
     lines += _chapters(store, budgets)
     shown = _episodes(store, query, budgets)
     lines += shown.lines
     said = [event_key(line.citation.ranges[0].first) for line in lines if line.level == "with"]
     covered = shown.covered + [(key, key) for key in said]
-    lines += _recent(store, query, covered, budgets, window_s, why)
+    lines += _recent(store, query, covered, budgets, window_s)
     return MemorySection(lines=tuple(lines), speaker=speaker if said else None)
 
 
+def with_reasons(section: MemorySection, store: SeatView) -> MemorySection:
+    """`section` with my own reasons beside the acts it already remembers, the newest first, while they fit
+    `REASONS_BYTES`. Called after the memories are chosen, which are then the same with a reason or without."""
+    why, left = provenance.reasons(store), REASONS_BYTES
+    beside: dict[str, Reason] = {}
+    acts = [line for line in section.lines if line.mine and line.level not in UNCITED]
+    for line in sorted(acts, key=_first_key, reverse=True):
+        reason = why.get(_first_key(line))
+        if reason is None:
+            continue
+        left -= len(f" ({reason.beside()})".encode())
+        if left < 0:
+            break
+        beside[line.citation.token()] = reason
+    lines = tuple(
+        line.model_copy(update={"reason": beside.get(line.citation.token())}) if line.mine else line
+        for line in section.lines
+    )
+    return section.model_copy(update={"lines": lines})
+
+
+def _first_key(line: SectionLine) -> EventKey:
+    return event_key(line.citation.ranges[0].first)
+
+
 def _with(
-    store: SeatView,
-    query: RecallQuery,
-    speaker: str | None,
-    budgets: Budgets,
-    why: Mapping[EventKey, Reason],
+    store: SeatView, query: RecallQuery, speaker: str | None, budgets: Budgets
 ) -> list[SectionLine]:
     """The first `WITH_FIRST` and then the newest exchanges with the speaker, shown oldest first. Two
     bounded reads of the seat's held records (`access ⋈ fact`) whose participants (`fact_who` roles 1
@@ -384,7 +404,6 @@ def _with(
             f"Day {day_number(at)} {clock(at)}: {gist}",
             Citation.of(event_of(key)),
             mine=bool(mine),
-            reason=why.get(EventKey(key)),
         ):
             break
     return section.lines
@@ -498,7 +517,6 @@ def _recent(
     covered: list[tuple[EventKey, EventKey]],
     budgets: Budgets,
     window_s: int,
-    why: Mapping[EventKey, Reason],
 ) -> list[SectionLine]:
     section = _Section("L0", budgets)
     rows: list[tuple[str, int, str, int]] = store.connection.execute(
@@ -515,7 +533,6 @@ def _recent(
             f"Day {day_number(at)} {clock(at)}: {gist}",
             Citation.of(event),
             mine=bool(mine),
-            reason=why.get(EventKey(key)),
         ):
             break
     return section.lines

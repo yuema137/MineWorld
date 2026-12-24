@@ -28,7 +28,7 @@ from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
 from mineworld_cognition.controller.situation import Situation, anchors_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
-from mineworld_cognition.memory.retrieve import RecallQuery
+from mineworld_cognition.memory.retrieve import RecallQuery, with_reasons
 from mineworld_cognition.memory.scopes.host import ScopeDefect
 from mineworld_cognition.memory.scopes.stack import MemoryStack
 
@@ -83,11 +83,12 @@ def prepare(
             speaker=trigger.speaker,
             heard=trigger.event if trigger.kind == "spoken_to" else None,
             anchors=anchors_of(observation),
-            reasons=reasons is not None,
         ),
         controller.recall_episodes,
     )
     memory = said_from.annotate(recalled.section)
+    if reasons is not None:
+        memory = with_reasons(memory, store)
     fillables = fill.listed(observation, names, fill_config)
     return Prepared(
         consult=ConsultInput(

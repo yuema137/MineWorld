@@ -59,9 +59,9 @@ def _to(place: str) -> dict[str, Any]:
     return {"place": {"place": where, "local": None, "facing": None}}
 
 
-def walk_started(event: str, at: int) -> dict[str, Any]:
+def walk_started(event: str, at: int, who: str = OBSERVER) -> dict[str, Any]:
     """As movement states it (`systems/movement/src/event.rs`): a typed person and where they go."""
-    payload = {"person": person(OBSERVER), "destination": _to(STREET)}
+    payload = {"person": person(who), "destination": _to(STREET)}
     return fact(event, "walk-started", payload, at)
 
 
@@ -76,10 +76,10 @@ def sold(event: str, at: int) -> dict[str, Any]:
     return fact(event, "sold", payload, at)
 
 
-def handed(event: str, at: int, giver: str = SHOP) -> dict[str, Any]:
+def handed(event: str, at: int, giver: str = SHOP, to: str = OBSERVER) -> dict[str, Any]:
     """As inventory states it (`systems/inventory/src/event.rs`): the two holders are bare ids."""
     item = {"entity": BREAD, "entity_type": "item"}
-    payload = {"from": giver, "to": OBSERVER, "item": item, "count": 1}
+    payload = {"from": giver, "to": to, "item": item, "count": 1}
     return fact(event, "items-transferred", payload, at)
 
 

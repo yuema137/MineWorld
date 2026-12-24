@@ -54,8 +54,6 @@ class RecallQuery(CognitionModel):
     anchors: tuple[Anchor, ...] = ()
     """The places, items and organizations the person is with now (pr-s28d §5.7): the anchored scopes' targets.
     The person scope never reads it."""
-    reasons: bool = False
-    """Whether the memory of an act of mine shows the reason I gave (`[controller] keep_reasons`)."""
 
 
 def _not_mine(value: bool) -> bool:

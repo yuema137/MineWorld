@@ -59,6 +59,8 @@ class Got(CognitionModel):
     """A kind of item the person got by an act of theirs and still holds."""
 
     item: EntityIdField
+    act: EventIdField
+    """The first fact of the act it came by, as in its row (`memory.provenance.Chosen`)."""
     name: str = "an item"
     reason: Reason
     at: int

@@ -21,7 +21,8 @@ from typing import Any
 
 import pytest
 import test_lockstep_seat
-from mineworld_sdk.wire.contract import PerceivedEvent
+from memory_fixtures import seat_view
+from mineworld_sdk.wire.contract import ActionRequest, Observation, PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, WorldInstanceId
 from reasons_town import (
     BOB,
@@ -54,7 +55,7 @@ from mineworld_cognition.controller.choice import SocialChoice, parse_choice
 from mineworld_cognition.controller.log import read_decisions, replay_log
 from mineworld_cognition.controller.parts_choice import PartsChoice, parse_parts
 from mineworld_cognition.controller.reason_keeper import ReasonKeeper, ReasonsState
-from mineworld_cognition.controller.reasons import HOLDING_BYTES, Got, ToldReasons
+from mineworld_cognition.controller.reasons import HOLDING_BYTES, Got, Sending, ToldReasons
 from mineworld_cognition.inspect.claims.shown import Sources
 from mineworld_cognition.memory import MemoryHome, StoreIdentity, ingest
 from mineworld_cognition.memory.provenance import (
@@ -67,7 +68,13 @@ from mineworld_cognition.memory.provenance import (
     reasons,
 )
 from mineworld_cognition.memory.records import Citation
-from mineworld_cognition.memory.retrieve import LINE_BYTES, MemorySection, SectionLine
+from mineworld_cognition.memory.retrieve import (
+    LINE_BYTES,
+    REASONS_BYTES,
+    MemorySection,
+    SectionLine,
+    with_reasons,
+)
 from mineworld_cognition.record import RecordingBackend
 
 HOME = WorldInstanceId(INSTANCE)
@@ -167,6 +174,11 @@ def test_the_words_are_mine_and_without_them_it_says_how_i_felt(
         "to eat. The shop is closed today",
         "to eat) The shop is closed today (",
         "to eat; the shop is closed today",
+        "to eat, the shop is closed today",
+        "to eat - the shop is closed today",
+        "to eat — the shop is closed today",
+        "to eat … the shop is closed today",
+        "to eat/the shop is closed today",
     ],
 )
 @both_forms
@@ -232,10 +244,74 @@ def test_a_line_i_said_shows_a_reason_but_never_a_feeling(tmp_path: Path) -> Non
     assert "famished then" not in model.prompts[2]
 
 
+def test_an_item_i_give_away_brings_no_reason_for_the_ones_i_keep(tmp_path: Path) -> None:
+    """`items-transferred` is stated for a gift of mine too."""
+    keeper = ReasonKeeper()
+    observation = Observation.model_validate(seen(30, bread=2))
+    request = ActionRequest.model_validate(
+        {
+            "actor": OBSERVER,
+            "action_type": "give",
+            "target": BOB,
+            "actor_location": None,
+            "payload": {"action_type": "give", "payload": {}},
+        }
+    )
+    sending = Sending(request, "to cheer Bob up", invented=False, recalls=(), speech=False)
+    keeper.accepted(sending, [EventId("100")], ToldReasons(), observation, "en", 1)
+    gift = PerceivedEvent.model_validate(handed("100", 30, giver=OBSERVER, to=BOB))
+    with seat_view() as store:
+        keeper.heard([gift], EntityId(OBSERVER), store)
+    assert keeper.state.got == ()
+
+
+def test_a_reason_never_takes_the_place_of_a_memory(tmp_path: Path) -> None:
+    """Twenty purchases while Bob talks: the memories are the same with reasons as without, and the reasons beside them
+    keep their own bound, the newest first."""
+    shown: list[list[SectionLine]] = []
+    for name, why in (("with", "to have for lunch with Bob"), ("without", None)):
+        model = Model(ONE_ACT, *[answer(ONE_ACT, "buy", why)] * 20)
+        frames = [step(30 * n, bob_says(str(100 * n - 50), 30 * n)) for n in range(1, 21)]
+        _serve(tmp_path / name, ONE_ACT, model, *frames)
+        shown.append(list(read_decisions(_log(tmp_path / name))[-1].input.memory.lines))
+    reasoned, plain = shown
+    assert [line.text for line in reasoned] == [line.text for line in plain]
+    beside = [line for line in reasoned if line.reason is not None]
+    room = sum(len(line.shown.encode()) - len(line.text.encode()) for line in beside)
+    assert beside and room <= REASONS_BYTES
+    bought = [line for line in reasoned if "I bought" in line.text]
+    assert bought[: len(beside)] == beside, "the newest stand first in the last day"
+
+
+def test_reasons_beside_memories_stop_at_their_own_bound() -> None:
+    long = Reason(why="to " + "x" * 110)
+    alice = StoreIdentity(
+        world_instance=HOME, seat=EntityKey("alice"), self_entity=EntityId(OBSERVER)
+    )
+    with seat_view(alice) as store:
+        facts = [
+            PerceivedEvent.model_validate(
+                spoke(str(n), speaker=OBSERVER, listener=BOB, utterance=f"Line {n}.", at=n)
+            )
+            for n in range(1, 9)
+        ]
+        ingest(store, facts, facts[-1].id)
+        keep(store, [Chosen(event=f.id, act=f.id, consult=1, reason=long) for f in facts])
+        section = MemorySection(
+            lines=tuple(
+                SectionLine(level="L0", text=f"line {f.id}", citation=Citation.of(f.id), mine=True)
+                for f in reversed(facts)
+            )
+        )
+        beside = [line.reason is not None for line in with_reasons(section, store).lines]
+    assert beside == [True] * 5 + [False] * 3
+
+
 def test_a_long_list_of_things_keeps_its_bound_and_whole_entries() -> None:
     reason = Reason(why="to have for lunch with Bob")
     got = tuple(
-        Got(item=EntityId(str(n)), name=f"Loaf {n}", reason=reason, at=n) for n in range(40)
+        Got(item=EntityId(str(n)), act=EventId(str(n)), name=f"Loaf {n}", reason=reason, at=n)
+        for n in range(40)
     )
     (line,) = ToldReasons(got=got).holding()
     assert len(line.encode()) <= HOLDING_BYTES + 1
@@ -257,6 +333,13 @@ def test_another_walk_ends_the_first_ones_reason(tmp_path: Path, form: str) -> N
     driven = step(60, walk_started("150", 60), walking=True)
     _serve(tmp_path / "driven", form, model, _sets_out(), driven, step(90, place=STREET))
     assert model.happened[1] == ARRIVED
+
+
+def test_somebody_else_setting_out_leaves_my_walks_reason(tmp_path: Path) -> None:
+    model = Model(ONE_ACT, answer(ONE_ACT, "walk", TO_EAT))
+    others = step(60, walk_started("150", 60, who=BOB), walking=True)
+    _serve(tmp_path, ONE_ACT, model, _sets_out(), others, step(90, place=STREET))
+    assert model.happened[-1] == CAME
 
 
 @both_forms
@@ -481,6 +564,10 @@ def test_hosted_an_item_finds_its_reason_whichever_comes_first(
 
     run(hosted.lives(then, **_hosted(form)))
     assert "I still have: Bread (I got it to have for lunch)." in model.prompts[1]
+    said = read_decisions(_log(tmp_path))[1].input.reasons
+    assert said is not None and [got.act for got in said.got] == ["100"], (
+        "the purchase, not the handing-over"
+    )
 
 
 def test_hosted_an_act_whose_thought_is_interrupted_keeps_its_reason(tmp_path: Path) -> None:
@@ -797,6 +884,17 @@ def test_reading_my_own_reason_makes_no_name_known(tmp_path: Path, form: str) ->
     assert "unknown_name" in model.requests[2].messages[-1].text
 
 
+@both_forms
+def test_an_invented_name_beside_an_item_stays_unknown(tmp_path: Path, form: str) -> None:
+    says = {"to": "Bob", "words": "Have you met Zorblax here?"}
+    says |= {"talk": "say", "act": "nothing"} if form == TWO_PARTS else {"act": "say"}
+    invents = json.dumps(json.loads(answer(form)) | says)
+    model = Model(form, answer(form, "buy", SECRET), invents, invents)
+    _serve(tmp_path, form, model, _sets_out(), step(60, bob_says("200", 60), bread=1))
+    assert "I still have: Bread (I got it to hide from Zorblax)." in model.prompts[1]
+    assert "unknown_name" in model.requests[2].messages[-1].text
+
+
 def test_a_name_i_knew_when_i_gave_my_reason_stays_known(tmp_path: Path) -> None:
     for name, made_up in (("Bob", False), ("Zorblax", True)):
         model = Model(ONE_ACT, answer(ONE_ACT, "walk", f"to wait for {name}"))
@@ -904,6 +1002,17 @@ def test_switched_off_nothing_changes(tmp_path: Path, form: str) -> None:
 
 
 @both_forms
+def test_rows_from_a_time_with_the_switch_on_are_not_shown_with_it_off(
+    tmp_path: Path, form: str
+) -> None:
+    _serve(tmp_path, form, Model(form, answer(form, "buy", "to have for lunch")), _sets_out())
+    off = {key: value for key, value in FORMS[form].items() if key != "keep_reasons"}
+    model = Model(form)
+    _serve(tmp_path, form, model, resumed("101"), _sets_out(60, "150"), controller=off)
+    assert "I bought" in model.prompts[0] and "to have for lunch" not in model.prompts[0]
+
+
+@both_forms
 def test_the_log_replays_with_the_reasons_the_prompt_said(tmp_path: Path, form: str) -> None:
     cassette = tmp_path / "cassette.jsonl"
     model = Model(form, answer(form, "walk", TO_EAT), answer(form, "buy", "to have for lunch"))
@@ -914,14 +1023,20 @@ def test_the_log_replays_with_the_reasons_the_prompt_said(tmp_path: Path, form: 
     said = [record.input.reasons for record in records]
     assert said[0] == ToldReasons()
     assert said[1] is not None and said[1].walk is not None and said[1].walk.reason.why == TO_EAT
-    assert said[2] is not None and [got.name for got in said[2].got] == ["Bread"]
+    assert said[2] is not None and [(got.name, got.act) for got in said[2].got] == [
+        ("Bread", "200")
+    ]
     report = run(replay_log(_log(tmp_path), cassette))
     assert (report.checked, report.mismatches) == (3, ())
 
 
-def test_the_claims_report_counts_a_reason_as_my_own_word(tmp_path: Path) -> None:
+@pytest.mark.parametrize("arrives", [True, False])
+def test_the_claims_report_counts_a_reason_as_my_own_word(tmp_path: Path, arrives: bool) -> None:
+    """Where a walk ends, and on the way, where it stands beside the memory alone."""
     model = Model(ONE_ACT, answer(ONE_ACT, "walk", "to pay $7.35 to Wilhelmina"))
-    _serve(tmp_path, ONE_ACT, model, _sets_out(), step(60, place=STREET))
+    on_the_way = step(60, bob_says("150", 60), walking=True)
+    later = step(60, place=STREET) if arrives else on_the_way
+    _serve(tmp_path, ONE_ACT, model, _sets_out(), later)
     texts = dict(Sources(read_decisions(_log(tmp_path))[1])._texts)  # pyright: ignore[reportPrivateUsage]
     assert {status: "Wilhelmina" in text for status, text in texts.items()} == {
         "shown": False,

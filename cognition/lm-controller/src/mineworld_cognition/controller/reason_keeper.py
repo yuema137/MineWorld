@@ -84,7 +84,7 @@ class ReasonKeeper:
                 self._rows[event] = self._rows[event].model_copy(update={"reason": Reason()})
         for event, item, at in self._handed:
             if event in events:
-                self._got(item, reason, at)
+                self._got(item, events[0], reason, at)
         self._handed = [each for each in self._handed if each[0] not in events]
 
     def heard(self, facts: Sequence[PerceivedEvent], me: EntityId, store: SeatView) -> None:
@@ -96,7 +96,7 @@ class ReasonKeeper:
                     continue
                 item, row = body.item.entity, self._row(store, fact.id)
                 if row is not None:
-                    self._got(item, row.reason, fact.at)
+                    self._got(item, row.act, row.reason, fact.at)
                 else:
                     self._handed = [*self._handed, (fact.id, item, fact.at)][-HANDED_KEPT:]
             elif fact.event_type == WALK_STARTED:
@@ -184,10 +184,10 @@ class ReasonKeeper:
     def _row(self, store: SeatView, event: EventId) -> Chosen | None:
         return self._rows.get(event) or provenance.chosen(store, event)
 
-    def _got(self, item: EntityId, reason: Reason, at: int) -> None:
+    def _got(self, item: EntityId, act: EventId, reason: Reason, at: int) -> None:
         if reason.said("I got it", "when I got it"):
             others = tuple(each for each in self.state.got if each.item != item)
-            self._now(got=(Got(item=item, reason=reason, at=at), *others))
+            self._now(got=(Got(item=item, act=act, reason=reason, at=at), *others))
 
     def _now(self, **changed: object) -> None:
         self.state = self.state.model_copy(update=changed)
