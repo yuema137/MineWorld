@@ -233,7 +233,9 @@ that body:
 drawn seated in one frame, no clip played through it. **The measurement is taken on the body's own level floor at
 any camera distance** (`FootGrounding.reference_floor`), the surroundings the seat gate (`tools/sit_gates.gd`)
 measures in, so the client and the gate cannot disagree about a seat (a look once measured on a 0.14 m pavement read
-138.7° where the gate reads 116.5°; `scripts/checks/seat_measure_check.gd` pins it). The joint-limit, ground and
+138.7° where the gate reads 116.5°; `scripts/checks/seat_measure_check.gd` pins it). A set's reach and
+hips-over-seat are read at the first instant of its seated loop, so they do not depend on the frame rate (#830; same check).
+The joint-limit, ground and
 contact gates over every frame of the three clips on every cast body are `cast.py sit-gates`, re-checked in CI by
 `check_cast.py` CC-14 (`tools/character_pipeline/PIPELINE.md` §15.4).
 
