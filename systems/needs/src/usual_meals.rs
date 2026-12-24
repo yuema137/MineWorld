@@ -93,7 +93,7 @@ impl UsualTime {
     }
 
     /// Seconds from this time of day to `at`, on the circle.
-    fn from_here(&self, at: WorldTime) -> i64 {
+    fn offset_to(&self, at: WorldTime) -> i64 {
         gap(at.seconds(), i64::from(self.second_of_day))
     }
 
@@ -125,7 +125,7 @@ impl UsualTime {
     /// This time after a meal at `start`, near it.
     fn drawn_to(self, start: WorldTime, learning: i64) -> Self {
         let clock = i64::from(self.second_of_day);
-        let moved = (self.from_here(start) * learning).div_euclid(WHOLE);
+        let moved = (self.offset_to(start) * learning).div_euclid(WHOLE);
         let held = i64::from(self.strength);
         Self {
             second_of_day: second_of_day(clock + moved),
@@ -135,7 +135,7 @@ impl UsualTime {
 
     /// This time's part in the swell at `at`: its strength, less with the distance, none from `side` on.
     fn swell(&self, at: WorldTime, side: i64) -> i64 {
-        let near = (WHOLE - WHOLE * self.from_here(at).abs() / side).max(0);
+        let near = (WHOLE - WHOLE * self.offset_to(at).abs() / side).max(0);
         i64::from(self.strength) * near / WHOLE
     }
 }
@@ -199,8 +199,8 @@ impl UsualMeals {
             .times
             .iter_mut()
             .flatten()
-            .min_by_key(|time| time.from_here(start).abs())
-            .filter(|time| time.from_here(start).abs() <= near);
+            .min_by_key(|time| time.offset_to(start).abs())
+            .filter(|time| time.offset_to(start).abs() <= near);
         if let Some(time) = nearest {
             *time = time.drawn_to(start, learning);
         } else if learning >= i64::from(FADED_BELOW) {
