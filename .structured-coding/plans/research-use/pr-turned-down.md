@@ -116,7 +116,7 @@ moment. In `drive` that leads to more asking. The two are different feelings, so
 let_down    0 … 1 000 on a Person; absent until the first refusal
 refused     let_down += turned_down_by × (1 000 − let_down) ÷ 1 000        at invitation-declined, the inviter's
 passes      it halves every turned_down_half_life_minutes; below 1 it is gone
-words       from 200 "a little let down", from 500 "hurt"
+words       from 200 "a little let down", from 500 "let down"
 ```
 
 | `configure/motivation.yaml` | Default | Bound | Where from |
@@ -126,7 +126,10 @@ words       from 200 "a little let down", from 500 "hurt"
 | `turned_down_thresholds` | [200, 500] | two, increasing | authored. Arms [100, 500] and [400, 700]: whether one refusal has a word, or only the second (§2, 3) |
 
 - The first two may be scoped by the person (`actor`), so a class, or later a trait such as fear of negative evaluation, can feel more or for longer.
-- One refusal at 300 reads "a little let down" for 3.5 min. Two at once make 510, "hurt". Nothing counts refusals or names a person.
+- One refusal at 300 reads "a little let down" for 3.5 min. Two within seconds make 510: "let down" for about 10 s, then "a little let down", 8 min in all.
+  Ten within a minute, as in the recorded towns, make about 970: "let down" for 6 min, then "a little let down", 14 min in all. More refusals can hardly make it last longer.
+- **Not "hurt".** §3 says that a declined invitation is felt mildly, so both words are mild. "Hurt" is left for something worse, which this design does not have.
+- Nothing counts refusals or names a person.
 - With `turned_down_by: 0` no state is stored, nothing is disclosed, and no fact changes, except the configured fact.
 - A lapse is not a refusal: no fact states that an invitation ran out. That stays a gap (G-TD-1).
 - Being accepted does not undo it. I found no source for that.
@@ -281,7 +284,7 @@ A paid run with models is **not** asked for here.
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| Q-TD-1 | Should somebody who is turned down feel it for a few minutes ("a little let down"), and then get over it? By itself it does not change what self-driven residents do. That people feel it is well supported. How strongly after one polite "no" is not, so the strength is ours | **Yes, off by default**, and always tried beside "no feeling at all" |
+| Q-TD-1 | Should somebody whose invitation is declined feel it for a few minutes, and then get over it? After one "no" they feel "a little let down" for about 4 minutes. After several in a row they feel "let down" for up to 6 minutes, then "a little let down" for about 8 more. Only they see it. By itself it does not change what self-driven residents do. People feel it, mildly; how strongly and for how long is our choice | **Yes, off by default**, and always tried beside "no feeling at all" |
 
 **Not asked yet:** whether self-driven residents should hold back after a no (after the new accepting rule has been tried); whether asking takes a few seconds (TD-2; we lean to yes); whether people remember who said yes or no (TD-3; we lean to yes);
 whether somebody can show that they would like company (§7; we lean to yes, only by their own choice).
@@ -301,7 +304,7 @@ whether somebody can show that they would like company (§7; we lean to yes, onl
 | Item | State |
 | --- | --- |
 | Red-team review of r1 (`75b46cbb4`): D1 to D8 | [x] folded in r2: D1 §4.4; D2 §4.5; D3 header, §8, §9; D4, D5 §2, §4.2; D6, D7 §3; D8 §4.6 |
-| Red-team review of r2 | [ ] |
+| Red-team review of r2 (`0a620b40e`): PASS with two changes of words | [x] P1: the second word is "let down", no longer "hurt", and Q-TD-1 names both words and how long they last (§4.2). P2: "People feel it, mildly" |
 | Two nearest papers read (D6) | [x] §3: a mild threat goes with approach, a strong one with withdrawal |
 | Operator ruling Q-TD-1 | [ ] |
 | Baseline again after #871's separate threshold | [ ] |
