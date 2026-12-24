@@ -80,8 +80,8 @@ are replaced by this one and are not listed.
 `mineworld` debug binary of `impl/mt2-drive-occasions` at `55c00b482`, macOS arm64. Same command as FR-1's above, SIGINT
 after 80 s, exit 0. Market Town's stop left a single file. **Social Café's left `world.sqlite-wal` and `-shm` beside it**, and
 `world.sqlite` alone was then incomplete ("database disk image is malformed"). `mineworld perceived` on that save folded
-them into one file, and that file was copied. The steps above now
-checkpoint first. Both pass SQLite's `integrity_check`. In both saves the visitor's last `person-entered-place` is `apartments` at 07:08:27.
-Hashes above (previous `4e0cfd93…`, `380ca0d0…`). Hand edits: none.
+them into one file, and that file was copied. The steps above now checkpoint first. Both pass SQLite's `integrity_check`. In both
+saves the visitor's last `person-entered-place` is `apartments` at 07:08:27. `client_3d_undrawn`, run by hand on these two
+files (`-- --ignored --test-threads=1`): 3 passed. Hashes above (previous `4e0cfd93…`, `380ca0d0…`). Hand edits: none.
 **No CI job runs the reader of these saves** (`client_3d_undrawn` is `#[ignore]`d): run it by hand whenever a system's
 version changes.
