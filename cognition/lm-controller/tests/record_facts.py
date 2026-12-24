@@ -1,14 +1,16 @@
-"""Records `fixtures/recorded_facts.json`: one real fact of each kind that this package reads by its payload.
+"""Records `fixtures/recorded_facts.json`: one real fact of each kind that this package reads by its payload, and a
+second one of the kinds in `SECOND`, whose payload has another form too.
 
-`test_recorded_facts.py` runs every reader on them. Record them again when a pack changes a payload or a reader learns a
+`test_recorded_facts.py` runs every reader on them, and records again to compare the shapes. Record them again when a pack changes a payload or a reader learns a
 new kind, from the repository root, after `cargo build -p mineworld-cli`:
 
     uv run --locked python cognition/lm-controller/tests/record_facts.py
 
-It runs Market Town for three days with no model, which takes a few minutes, and needs no key. The town is changed so
-that each kind occurs: a rule on lateness is posted at the start and repealed on the first day, workers leave for work
-as their shift begins, and Grace, who is moved by this script (`--sell`), puts something of hers up for sale, changes
-its price and withdraws it. The third day is a Saturday, when the market changes the store's prices.
+It runs Market Town for three days with no model, which takes about ten seconds, and needs no key. The town is changed
+so that each kind occurs: a rule on lateness is posted at the start and repealed on the first day, workers leave for
+work as their shift begins, Bob has a job under Ivan that he never goes to, and Grace, who is moved by this script
+(`--grace`), puts something of hers up for sale, changes its price, withdraws it, and takes leave of whoever talks to
+her first. The third day is a Saturday, when the market changes the store's prices.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import json
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -24,11 +27,22 @@ from binary import REPOSITORY, mineworld
 
 FIXTURE = Path(__file__).parent / "fixtures" / "recorded_facts.json"
 SEATS = ("grace", "felix", "alice", "bob", "visitor")
-"""Whose facts are read. Grace sells; Felix works in the store and is late."""
+"""Whose facts are read. Grace sells and takes leave; Felix works in the store and is late; Bob stays away."""
 OF_READERS = frozenset(
     {"spoke", "arrived", "person-entered-place", "late-for-shift", "items-transferred"}
 )
 """The kinds read outside the two tables of readers: triggers, the report's lines, and its offers kept."""
+SECOND: dict[str, tuple[str, Callable[[dict[str, Any]], bool]]] = {
+    "conversation-ended, farewell": (
+        "conversation-ended",
+        lambda body: isinstance(body["how"], dict) and "farewell" in body["how"],
+    ),
+    "late-for-shift, absent": (
+        "late-for-shift",
+        lambda body: body["absent"] and body["level"] == "warning" and "manager" in body,
+    ),
+}
+"""The second facts, by their names in the fixture: the kind, and which of its payloads are of that form."""
 
 # `base: 0`: nobody is for the rule, so all vote for its repeal.
 DECISIONS = """models:
@@ -67,6 +81,15 @@ defaults:
   by_tag: { resident: [staff.rules] }
 """,
 }
+# His routine has him at the station then.
+BOBS_JOB = """
+job:
+  employer: station-news
+  workplace: workplace
+  from: "12:00"
+  until: "13:00"
+  wage: 1775
+"""
 
 
 def kinds() -> frozenset[str]:
@@ -75,6 +98,12 @@ def kinds() -> frozenset[str]:
     from mineworld_cognition.memory.render import RENDERERS
 
     return OF_READERS | RENDERERS.keys() | World.TAKES.keys()
+
+
+def _name(fact: dict[str, Any]) -> str:
+    """What `fact` is called in the fixture: a name of `SECOND`, else its kind."""
+    kind, body = fact["event_type"], fact["payload"]["payload"]
+    return next((name for name, (of, such) in SECOND.items() if of == kind and such(body)), kind)
 
 
 def _replaced(path: Path, old: str, new: str) -> None:
@@ -94,6 +123,8 @@ def _town(root: Path) -> Path:
     for person in (world / "people").glob("*.yaml"):
         if person.stem not in ("visitor", "wanderer"):
             _replaced(person, "\ntags:\n", "\ntags:\n  - resident\n")
+    _replaced(world / "people" / "ivan.yaml", "\njob:\n", "\njob:\n  manages: true\n")
+    _replaced(world / "people" / "bob.yaml", "\ntags:\n", BOBS_JOB + "\ntags:\n")
     return world
 
 
@@ -111,28 +142,30 @@ def _identity(world: Path, person: str, facts: list[dict[str, Any]]) -> str:
 
 
 def record(root: Path) -> dict[str, Any]:
-    """The first fact of each kind, for the person of `SEATS` it is about, else for whoever perceived it first."""
+    """The first fact of each name (`_name`), for the person of `SEATS` it is about, else for whoever perceived it first."""
     world, save, decisions = _town(root), root / "save", root / "decisions.yaml"
     decisions.write_text(DECISIONS, encoding="utf-8")
     mineworld(
         "run", world, "--headless", "--seed", "7", "--days", "3", "--save", save,
-        "--decisions", decisions, "--cognition", "--", sys.executable, Path(__file__), "--sell",
+        "--decisions", decisions, "--cognition", "--", sys.executable, Path(__file__), "--grace",
     )  # fmt: skip
     first: dict[str, tuple[bool, int, dict[str, Any]]] = {}
     for person in SEATS:
         facts = _facts(world, save, person)
         me = _identity(world, person, facts)
         for fact in facts:
-            kind = fact["event_type"]
+            if fact["event_type"] not in kinds():
+                continue
+            name = _name(fact)
             rank = (me not in fact["participants"], int(fact["id"]))
-            if kind in kinds() and (kind not in first or rank < first[kind][:2]):
-                first[kind] = (*rank, {"me": me, "fact": fact})
-    return {kind: first[kind][2] for kind in sorted(first)}
+            if name not in first or rank < first[name][:2]:
+                first[name] = (*rank, {"me": me, "fact": fact})
+    return {name: first[name][2] for name in sorted(first)}
 
 
-def sell() -> None:
+def grace() -> None:
     """Grace's half of the run, over standard input and output (`docs/PROTOCOL.md`'s lockstep): three requests at
-    the first steps, and nothing after."""
+    the first steps, a leave from the first conversation after them, and nothing more."""
 
     def send(frame: dict[str, Any]) -> None:
         sys.stdout.write(json.dumps(frame, separators=(",", ":")) + "\n")
@@ -146,20 +179,22 @@ def sell() -> None:
         ("set-price", {"price": 150}),
         ("withdraw", {}),
     ]
+    left = False
     while (frame := json.loads(sys.stdin.readline()))["t"] != "bye":
-        if asked:
-            action, payload = asked.pop(0)
-            observation = frame["observation"]
-            item = next(
-                offer["payload"]["item"]
-                for offer in observation["affordances"]
-                if offer["action_type"] == "put-down"
-            )
+        observation = frame["observation"]
+        offers = {offer["action_type"]: offer for offer in reversed(observation["affordances"])}
+        if asked or (not left and "end-conversation" in offers):
+            if asked:
+                action, payload = asked.pop(0)
+                target, body = None, {"item": offers["put-down"]["payload"]["item"], **payload}
+            else:
+                action, left = "end-conversation", True
+                target, body = offers[action]["target"], {"utterance": None}
             request = {
                 "actor": observation["observer"],
                 "action_type": action,
-                "target": None,
-                "payload": {"action_type": action, "payload": {"item": item, **payload}},
+                "target": target,
+                "payload": {"action_type": action, "payload": body},
                 "actor_location": None,
             }
             send({"t": "submit", "seat": frame["seat"], "request": request})
@@ -169,12 +204,12 @@ def sell() -> None:
 
 
 def main() -> None:
-    if "--sell" in sys.argv:
-        sell()
+    if "--grace" in sys.argv:
+        grace()
         return
     with tempfile.TemporaryDirectory() as scratch:
         found = record(Path(scratch))
-    missing = sorted(kinds() - found.keys())
+    missing = sorted((kinds() | SECOND.keys()) - found.keys())
     assert not missing, f"the run held no fact of {missing}: the fixture is left as it was"
     FIXTURE.parent.mkdir(exist_ok=True)
     text = json.dumps(found, indent=1, ensure_ascii=False, sort_keys=True)

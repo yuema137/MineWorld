@@ -2,24 +2,30 @@
 
 A reader decodes what it finds and passes over the rest, so one that looks for a field no pack writes reads nothing and
 says nothing. `fixtures/recorded_facts.json` holds one fact of each kind from a real run (`record_facts.py`, which says
-how to record it again).
+how to record it again). A run of the real binary checks that the packs still write those shapes, and the source is
+searched for the kinds it names, so neither a changed payload nor a new reader passes unseen.
 """
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 import pytest
+from binary import REPOSITORY
 from memory_fixtures import seat_view
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId
-from record_facts import FIXTURE, kinds
+from pydantic import JsonValue
+from record_facts import FIXTURE, SECOND, kinds, record
 
+import mineworld_cognition
 from mineworld_cognition.controller import triggers
-from mineworld_cognition.controller.triggers import detect
+from mineworld_cognition.controller.triggers import complaint_line, detect
 from mineworld_cognition.inspect.claims.lines import Line, line_of
 from mineworld_cognition.inspect.claims.owned import World, entity_of
 from mineworld_cognition.inspect.claims.promises import WITHIN_S, promises
@@ -28,25 +34,78 @@ from mineworld_cognition.memory.render import RENDERERS
 
 RECORDED: dict[str, dict[str, Any]] = json.loads(FIXTURE.read_text(encoding="utf-8"))
 FACTS = {
-    kind: PerceivedEvent.model_validate_json(json.dumps(each["fact"]))
-    for kind, each in RECORDED.items()
+    name: PerceivedEvent.model_validate_json(json.dumps(each["fact"]))
+    for name, each in RECORDED.items()
 }
+"""By their names: the kind, or a name of `SECOND`."""
+NOT_A_FACT = frozenset({"day-began"})
+"""Kinds the source names without reading a payload: a new day only makes a seller's notice due."""
 
 
-def _me(kind: str) -> EntityId:
+def _me(name: str) -> EntityId:
     """Whose fact it is in the record."""
-    return EntityId(RECORDED[kind]["me"])
+    return EntityId(RECORDED[name]["me"])
+
+
+def _shape(value: JsonValue) -> object:
+    """The field names and the types of `value`, without what it says."""
+    if isinstance(value, dict):
+        return {key: _shape(each) for key, each in value.items()}
+    if isinstance(value, list):
+        return [
+            json.loads(each)
+            for each in sorted({json.dumps(_shape(each), sort_keys=True) for each in value})
+        ]
+    return type(value).__name__
+
+
+def _shapes(recorded: dict[str, dict[str, Any]]) -> dict[str, object]:
+    return {name: _shape(each["fact"]["payload"]["payload"]) for name, each in recorded.items()}
+
+
+@pytest.mark.real_binary
+def test_the_packs_still_write_the_shapes_that_are_recorded(tmp_path: Path) -> None:
+    """A field that a pack renames, removes, adds, or gives another type is a difference here: record again, and the
+    other tests tell whether a reader misses it. What the facts say may differ."""
+    assert _shapes(record(tmp_path)) == _shapes(RECORDED)
 
 
 def test_a_fact_of_every_kind_that_is_read_is_recorded() -> None:
-    assert RECORDED.keys() == kinds()
+    assert RECORDED.keys() == kinds() | SECOND.keys()
 
 
-@pytest.mark.parametrize("kind", sorted(RENDERERS))
-def test_a_renderer_reads_the_recorded_fact(kind: str) -> None:
+def test_every_kind_that_the_source_names_is_among_the_kinds_that_are_read() -> None:
+    declared = {
+        kind
+        for source in (REPOSITORY / "systems").rglob("*.rs")
+        for kind in re.findall(
+            r'EventTypeId::from_static\(\s*"([^"]+)"', source.read_text(encoding="utf-8")
+        )
+    }
+    named = {
+        node.value
+        for source in Path(mineworld_cognition.__path__[0]).rglob("*.py")
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+    assert (declared & named) - NOT_A_FACT == kinds()
+
+
+@pytest.mark.parametrize(
+    "name", sorted(name for name, fact in FACTS.items() if fact.event_type in RENDERERS)
+)
+def test_a_renderer_reads_the_recorded_fact(name: str) -> None:
+    fact = FACTS[name]
     with seat_view() as store:
-        rendered = RENDERERS[kind](FACTS[kind], _me(kind), NameBook.load(store))
+        rendered = RENDERERS[fact.event_type](fact, _me(name), NameBook.load(store))
     assert not rendered.fallback
+
+
+def test_a_conversation_that_ended_with_a_leave_is_told_with_its_goodbye() -> None:
+    name = "conversation-ended, farewell"
+    with seat_view() as store:
+        told = RENDERERS["conversation-ended"](FACTS[name], _me(name), NameBook.load(store))
+    assert told.gist.endswith(" and I said goodbye")
 
 
 def test_every_kind_the_report_takes_changes_its_world() -> None:
@@ -89,6 +148,19 @@ def test_a_complaint_tells_how_late_and_which_time_it_is() -> None:
     with seat_view() as store:
         (told,) = detect([fact], _me("late-for-shift"), store, None, fact.at, {}, 0)
     assert re.fullmatch(r"I was \d+ minutes late for my shift — the first time\.", told.words)
+
+
+def test_an_absence_is_told_to_the_employee_and_to_the_manager() -> None:
+    name = "late-for-shift, absent"
+    body = RECORDED[name]["fact"]["payload"]["payload"]
+    with seat_view() as store:
+        names = NameBook.load(store)
+        for role, called in (("employee", "Bob"), ("employer", "Station News")):
+            names.learn(EntityId(body[role]["entity"]), called)
+        manager = EntityId(body["manager"]["entity"])
+        told = [complaint_line(body, me, names) for me in (_me(name), manager)]
+    rest = "shift at Station News — the second time. It is a warning."
+    assert told == [f"I did not come to my {rest}", f"Bob did not come to the {rest}"]
 
 
 def test_an_item_that_is_handed_over_keeps_an_offer() -> None:
