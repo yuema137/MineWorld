@@ -6,7 +6,7 @@
 recommended; final once reviewed"). Q-MT2-1 … Q-MT2-8 answered as recommended (§10), **including an explicit yes to
 Q-MT2-1's reversal of LDL r4's "one 60-minute rhythm" default for LM seats** (red team C2; LDL amendment dated
 2026-12-14 in `pr-lm-daily-life.md`). The red team passed r1 (head `9f90db4c8`) PASS-WITH-NITS
-(`/Users/yuema137/mineworld-worktrees/_reviews/865-20261214.md`); this revision (r2) folds C1, C2 and N1–N3 in (§0.3).
+(review of #865, 2026-12-14); this revision (r2) folds C1, C2 and N1–N3 in (§0.3).
 **Frozen scope:** §§0–10. Progress, evidence and bounded discoveries (§11) stay writable.
 **Lifecycle:** `DESIGN FROZEN` r2 (2026-12-14). Implementation needs a fresh session, the filled execution contract
 (§9), and the dependencies of §0.2 on `main` (RP-a for C4–C6).
@@ -14,8 +14,8 @@ Q-MT2-1's reversal of LDL r4's "one 60-minute rhythm" default for LM seats** (re
 rule as data), §4.3 (cadence invariance by construction), §4.5 (when a Person thinks), §7 (what RP-b1 becomes).
 **Sibling designs:** [`pr-mc1-conversation-world.md`](pr-mc1-conversation-world.md) (MC-1) and
 [`pr-mc2-drive-conversation.md`](pr-mc2-drive-conversation.md) (MC-2) build on this PR.
-**Audit base:** `origin/main @ 92ea967a3` (MT-1 #860 merged), 2026-12-14. Worktree
-`/Users/yuema137/mineworld-worktrees/design-mt2`, branch `docs/pr-design-mt2-mc`.
+**Audit base:** `origin/main @ 92ea967a3` (MT-1 #860 merged), 2026-12-14. Branch
+`docs/pr-design-mt2-mc`.
 **Binding:** [`CLAUDE.md`](../../../CLAUDE.md) §4 (rules 1, 3, 5, 7, 9, 10, 13); [`ENGINEERING_RULES.md`](../../../docs/ENGINEERING_RULES.md)
 §8 (offers carry dispatch's verdict), §23 (E-1 … E-9; **E-4 as amended on #849**); `CORE_CONCEPTS.md` INV-4, INV-11,
 INV-13; `ARC-27`, `ARC-341`, `ARC-383`, `ARC-392` (reply consults), `ARC-397` (motivation); `pr-research-parity.md`
@@ -795,7 +795,7 @@ its evidence; an inapplicable item is `N/A` with the audited reason.
 
 - **Base:** `origin/main` with RP-a merged for C4–C6 (C1–C3 except movement's provider, and C7, may start on the
   audit base); CC-d merged or its `reply_instant` change rebased onto `occasion_instant` (one function).
-- **Owner:** one implementation session, one worktree under `/Users/yuema137/mineworld-worktrees/`, one branch
+- **Owner:** one implementation session, one worktree, one branch
   `impl/mt2-drive-occasions`.
 - **Validation scope:** package-scoped tests through the slot wrapper; the real-binary tests of §4; CI by impact
   selection, with the one full-suite run the run-loop change triggers on the final head; no local full-workspace run.
@@ -824,8 +824,8 @@ yes to Q-MT2-1's reversal of LDL r4's rhythm default (red team C2).
 
 ## 11. Ledger (live)
 
-Implementation session: worktree `/Users/yuema137/mineworld-worktrees/impl-mt2`, branch `impl/mt2-drive-occasions`,
-base `origin/main @ cc136fb04` (2026-12-22). Handoff: [`handoff-mt2.md`](handoff-mt2.md). RP-a #845 open at start:
+Implementation session: branch `impl/mt2-drive-occasions`,
+base `origin/main @ cc136fb04` (2026-12-22). RP-a #845 open at start:
 C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4–C6 wait.
 
 | Commit | Implementation | Validation | Review | Evidence |
