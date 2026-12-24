@@ -1,15 +1,22 @@
 # PR FN: hunger swells and ebbs while it is unmet, and a missed meal is felt
 
-## DRAFT r3: not frozen; nothing here is implemented. Two questions are ruled, the cost is open.
+## DESIGN FROZEN (operator, 2026-12-23)
 
-**Ruled (operator, 2026-12-23, relayed by the coordinator):**
-- **Q-FN-1, yes:** hunger swells around the person's own learned meal times. Off by default, free runs first.
-- **Q-FN-2, the feeling only:** after about two missed meals a person feels low on energy. No penalty on thinking, work or walking within days.
+**Rulings**, relayed by the coordinator:
 
-**Open:** Q-FN-4 (the paid arms) and Q-FN-5 (thirst).
+| Q | Ruling |
+| --- | --- |
+| Q-FN-1 | Yes: hunger swells around the person's own learned meal times. Off by default, free runs first |
+| Q-FN-2 | The feeling only: after about two missed meals a person feels low on energy. No penalty on thinking, work or walking within days |
+| Q-FN-4 | Yes: about US$11, hard stop US$13, with the energy word, and only after the free runs of §7.1 have passed |
+| D-FN-5 | Yes: a changed feeling is told with the word before. Off by default |
+| Q-FN-5 | Thirst: deferred by the coordinator, not ruled |
+
+Frozen are the scope, the rules of §3, the acceptance of §§7 and 8 and the stops of §9. Nothing here is implemented yet. The definition of "food in reach" (§7.1) is accepted and gets one more look from the red team before the first run.
+Company ([`pr-fn2-company.md`](pr-fn2-company.md)) is not part of this freeze and stays a DRAFT. The decision record `ARC-401` is written with FN-1.
 
 **Audit base:** `origin/main @ 3402ec52d`. **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
-**Owner:** `needs`. **Decision record:** `ARC-401`, proposed.
+**Owner:** `needs`. **Decision record:** `ARC-401`.
 **Not in this document:** company ([`pr-fn2-company.md`](pr-fn2-company.md), a separate freeze) and words with an act, own reasons and receiving an item
 (`pr-da-words-and-act.md`, #891, which needs nothing from here). What a person remembers of their meals belongs to the memory design (`person-memory.md`, #885).
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1 to E-9); `CORE_CONCEPTS.md` INV-6, INV-11, INV-13; `ARC-28`, `ARC-86`,
@@ -327,17 +334,17 @@ the hours at which LM people eat. The file is the only way to give a person a us
 
 **Stop and return to the operator if:** a provider cannot name an exact instant; a bundled world changes beyond the configured fact; the MT-2 exactness test fails with swells on; or any source, once read in full, contradicts §2.
 
-## 10. Questions for the operator
+## 10. Questions for the operator (ruled 2026-12-23, except thirst)
 
 | Q | In plain words | Recommendation | Cost |
 | --- | --- | --- | --- |
 | Q-FN-1 | Hungry people feel hungrier around the times they usually eat, and a little less between. The times come only from their own past meals. That a hunger *hormone* does this during a fast is measured. That the *feeling* does is our inference; we found no study that followed it. For language-model people it will probably work like a reminder that the body sets. Build it? | **RULED 2026-12-23: yes**, off by default, free runs first | At most 5 more thoughts a day for a starving person, none for one who eats. Rule-driven (`drive`) people eat later between meal times. Old saves of worlds with needs stop loading, which H-1 costs anyway |
 | Q-FN-2 | After about two missed meals people feel low on energy. They do not think, work or walk worse until weeks in. For thinking, good studies support this for about two days. For work and walking we have only one small study. Is that enough consequence? | **RULED 2026-12-23: the feeling only.** Any penalty we added now would have an invented size | A small PR; and H-1, already approved, turned on in the research world |
 | Q-FN-3 | Withdrawn. It asked what to do if the rule does no more than a reminder. That is the likely result, and Q-FN-1 now says so | — | — |
-| Q-FN-4 | May we spend on testing whether it helps language-model people eat at all? If it does not help, it stays off for language-model people. Five pairs of runs can show only a large effect | **Yes, with the energy word**, after the free runs pass | About US$11, hard stop US$13. Without the energy word US$7, hard stop US$9 |
-| Q-FN-5 | Add thirst? | **Not now.** Homes have no water, so nobody could meet it well | Nothing now; later one PR and content |
+| Q-FN-4 | May we spend on testing whether it helps language-model people eat at all? If it does not help, it stays off for language-model people. Five pairs of runs can show only a large effect | **RULED 2026-12-23: yes, with the energy word**, after the free runs pass | About US$11, hard stop US$13. Without the energy word US$7, hard stop US$9 |
+| Q-FN-5 | Add thirst? | **Deferred by the coordinator, 2026-12-23.** Homes have no water, so nobody could meet it well | Nothing now; later one PR and content |
 
-**For the coordinator, not a question of principle:** D-FN-5 changes one line of the LM prompt and is off by default. The red team passed it as plain feedback on 2026-12-23.
+**D-FN-5** changes one line of the LM prompt and is off by default. The red team passed it as plain feedback, and the operator ruled yes, both on 2026-12-23.
 
 ## 11. Gaps
 
@@ -354,6 +361,11 @@ the hours at which LM people eat. The file is the only way to give a person a us
 
 | Item | State |
 | --- | --- |
-| Red-team review | [ ] r2: the rule can be frozen after H1 to H3 (2026-12-23); r3: "freeze, after three lines", which are made here (2026-12-23) |
-| Operator rulings (§10) | [x] Q-FN-1 and Q-FN-2, 2026-12-23 · [ ] Q-FN-4 and Q-FN-5 open |
-| Freeze | [ ] not frozen |
+| Red-team review | [x] r2: the rule can be frozen after H1 to H3 (2026-12-23); r3: "freeze, after three lines", which are made here (2026-12-23) |
+| Operator rulings (§10) | [x] Q-FN-1, Q-FN-2, Q-FN-4 and D-FN-5, 2026-12-23; Q-FN-5 deferred |
+| Freeze | [x] 2026-12-23 |
+| FN-1 | [ ] implementation · [ ] validation · [ ] logic review |
+| FN-4 (free runs) | [ ] "food in reach" reviewed · [ ] run · [ ] read |
+| FN-5 | [ ] implementation · [ ] validation · [ ] logic review |
+| FN-3 | [ ] implementation · [ ] validation · [ ] logic review |
+| FN-6 (paid arms) | [ ] registered · [ ] run · [ ] read |
