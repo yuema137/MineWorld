@@ -94,10 +94,17 @@ COMMAND_SECONDS: dict[str, float] = {
     "milestone_d": 54.9,
     "tools/character_pipeline/tests": 36.9,
     "sdk/python": 34.7,
+    "worded_parity": 45.8,
     "price_reporter_lm": 23.5,
+    "contact-items": 6.0,
+    "check_optional_packs": 2.8,
+    "tools/asset_generation/tests": 0.5,
+    "check-characters": 0.2,
+    "cast_director": 0.2,
 }
 """Windows seconds per other area command, keyed by a word of the command (the first key that matches counts): its
-`[ci] exit N after S s` on windows-2025 in the same run, 51562191315. `lockstep_run` is the cargo test of that name;
+`[ci] exit N after S s` on windows-2025 in the same run, 51562191315; `worded_parity` and the last five are from
+run 51581820917. `lockstep_run` is the cargo test of that name;
 the lm-controller file `test_lockstep_run.py` is LM_FILE_SECONDS'."""
 
 

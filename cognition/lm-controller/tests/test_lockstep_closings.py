@@ -365,6 +365,9 @@ def test_a_wording_varied_loop_escapes_the_repeat_guard_and_the_budget_bounds_it
     assert longest_talk(free) > 11 * 60, (
         "the known limit: without the budget the varied loop runs past 11 minutes"
     )
+    assert sum(free.counters(seat)["suppressed_repeat"] for seat in SEATS) == 0, (
+        "the repeat guard saw none of it"
+    )
     # The varied phrasing follows the line count G3 shows; after the day's retention pass memory no longer holds the
     # conversation's start (D-b7), G3 is gone, the phrasing repeats, and the repeat guard ends the loop then.
     for encounter in encounters(budgeted):

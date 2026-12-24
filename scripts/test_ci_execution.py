@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
@@ -23,6 +24,43 @@ import ci_python_shard
 import ci_removability
 import ci_results
 import ci_shard
+
+
+def fixture_readers(sources: dict[str, str], fixture: str) -> set[str]:
+    """The `test_*.py` files, among modules `{stem: source}`, whose code asks pytest for `fixture`: as a parameter, by
+    `usefixtures` or `getfixturevalue`, or through another fixture that does (conftest's, its own, an imported one)."""
+    trees = {stem: ast.parse(source) for stem, source in sources.items()}
+    reaching = {stem: set() for stem in trees}  # each module's names of fixtures that lead to `fixture`
+    shared = {fixture}  # conftest's, which every module sees
+
+    def asks(node: ast.AST, names: set[str]) -> bool:
+        for part in ast.walk(node):
+            if isinstance(part, ast.arg) and part.arg in names:
+                return True
+            asked = isinstance(part, ast.Call) and getattr(part.func, "attr", "") in ("usefixtures", "getfixturevalue")
+            if asked and any(isinstance(word, ast.Constant) and word.value in names for word in part.args):
+                return True
+        return False
+
+    grew = True
+    while grew:
+        grew = False
+        for stem, tree in trees.items():
+            found = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom):
+                    found |= {name.asname or name.name for name in node.names
+                              if name.name in reaching.get(node.module or "", ())}
+                elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    marks = {ast.unparse(mark).split("(")[0].split(".")[-1] for mark in node.decorator_list}
+                    if "fixture" in marks and asks(node, shared | reaching[stem]):
+                        found.add(node.name)
+            if not found <= reaching[stem]:
+                reaching[stem] |= found
+                grew = True
+        shared |= reaching.get("conftest", set())
+    return {f"{stem}.py" for stem, tree in trees.items()
+            if stem.startswith("test_") and asks(tree, shared | reaching[stem])}
 
 
 class ExecutionTests(unittest.TestCase):
@@ -184,17 +222,44 @@ class ExecutionTests(unittest.TestCase):
         self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
 
     def test_the_files_that_share_a_world_run_share_a_shard(self):
-        """Exactly the test files that read `social_cafe_100` land in one shard, so a full run builds that 100-day
-        world once per OS and not once per shard (#900: Windows 2/4 took 68 of its 75 minutes)."""
+        """Exactly the test files that read `social_cafe_100`, themselves or through another fixture, land in one
+        shard, so a full run builds that 100-day world once per OS and not once per shard (#900: Windows 2/4 took 68
+        of its 75 minutes)."""
         tests = ci_layer.ROOT / ci_python_shard.LM / "tests"
-        readers = {path.name for path in tests.glob("test_*.py")
-                   if "social_cafe_100" in path.read_text(encoding="utf-8")}
+        readers = fixture_readers({path.stem: path.read_text(encoding="utf-8") for path in tests.glob("*.py")},
+                                  "social_cafe_100")
         self.assertEqual(set(ci_python_shard.ONE_WORLD_RUN), readers)
         count = ci_python_shard.FULL_SHARDS
         holding = [k for k in range(1, count + 1)
                    if any(Path(part).name in readers
                           for command in ci_layer.commands_of("python", f"{k}/{count}") for part in command)]
         self.assertEqual(len(holding), 1, holding)
+
+    def test_a_fixture_is_followed_through_the_fixtures_that_ask_for_it(self):
+        """`fixture_readers` finds each way pytest hands a test a fixture, and not a namesake in another file."""
+        finds = ("direct", "through_conftest", "owner", "importer", "marked", "asked")
+        self.assertEqual(fixture_readers({
+            "conftest": "@pytest.fixture\ndef world(): ...\n@pytest.fixture(scope='session')\ndef town(world): ...\n",
+            "test_direct": "def test_a(world): ...",
+            "test_through_conftest": "class TestTown:\n    async def test_a(self, *, town): ...",
+            "test_owner": "@pytest.fixture(scope='module')\ndef run(town): ...\ndef test_a(run): ...",
+            "test_importer": "from test_owner import run as kept\ndef test_a(kept): ...",
+            "test_marked": "@pytest.mark.usefixtures('town')\ndef test_a(): ...",
+            "test_asked": "def test_a(request): request.getfixturevalue('world')",
+            "test_namesake": "@pytest.fixture\ndef run(): ...\ndef test_a(run): ...",
+            "test_mention": "NOTE = 'world and town'\ndef test_a(): ...",
+        }, "world"), {f"test_{name}.py" for name in finds})
+
+    def test_every_file_that_starts_the_binary_has_a_measured_weight(self):
+        """An unlisted file weighs DEFAULT_FILE, a few seconds; one that starts the binary can take minutes
+        (`test_lockstep_closings.py` took 1 106 s on Windows, #900). So each is in LM_FILE_SECONDS, or here because
+        it was seen to be fast. A new file that fails this: measure it, then list it in one of the two."""
+        fast = {"test_assignment.py", "test_memory_scale.py", "test_memory_scale_probe.py", "test_scope_selection.py",
+                "test_structural_isolation.py", "test_supervised_process.py"}
+        tests = ci_layer.ROOT / ci_python_shard.LM / "tests"
+        starting = {path.name for path in tests.glob("test_*.py")
+                    if re.search(r"real_binary|from binary import", path.read_text(encoding="utf-8"))}
+        self.assertEqual(starting - set(ci_python_shard.LM_FILE_SECONDS), fast)
 
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
         """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
