@@ -27,6 +27,10 @@ extends SceneTree
 ## straight, and no more than a hip bends (`JointAngles.ranges()`, AAOS). And the pose the hips-over-seat is read in has
 ## its thighs nearer to level than to upright: the lowest seat vertex is less than cos 45 deg of a thigh under the hips
 ## (a standing body's is at the knee, a whole thigh under them).
+##
+## Then the measuring cut short, at instants that fall into each of its parts: the body stands up and sits down again, it
+## stands and stays, it is freed. It must end shown, animated and where it was last asked to be, and the look's cache must
+## hold the gate's numbers or none: every later body of the look takes them from there.
 
 ## The stature `SliceFigures` builds a look at (`NPC.make_body(rng, NPC.Pose.STAND, 1.72, ...)`).
 const FIGURE_HEIGHT_M := 1.72
@@ -37,6 +41,10 @@ const OVER_EQUAL_M := 0.0005
 const SLOW_FPS := 6
 ## Half way between standing (0 deg) and a right angle at the hip.
 const SEATED_FLEX_MIN_DEG := 45.0
+
+## When the measuring is cut short, seconds after it began: in the sets' poses, the grounded seat, and the clips.
+const CUT_SHORT_S := [0.1, 0.3, 1.5, 4.0]
+const SIT_DEPTH_M := 0.4
 
 var _stage: Node3D
 var _fails := 0
@@ -135,6 +143,85 @@ func _check_seated(kind: String, height: float, h: Human, over: float, flexion: 
 			kind, height, over, level])
 
 
+func _fail(why: String) -> void:
+	_fails += 1
+	print("[FAIL] %s" % why)
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+## Nothing of the hidden measuring is left on the body, and the look's cache holds the gate's numbers `at_gate`, or none
+## (`whole`: it must hold them).
+func _check_left(case: String, h: Human, height: float, at_gate: Array, whole: bool) -> void:
+	if h.seat.measuring or not h._inst.visible:
+		_fail("%s: the body is %s" % [case, "still measured" if h.seat.measuring else "invisible"])
+	if h._tree.process_mode == Node.PROCESS_MODE_DISABLED \
+			or h.skeleton.modifier_callback_mode_process == Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL:
+		_fail("%s: the body is frozen" % case)
+	var over: Variant = h.seat._seat_grounded.get(h.seat._seat_key(height))
+	var flexion := h.seat_flexion(height)
+	if (whole or over != null) and (over == null or absf(float(over) - float(at_gate[2])) > OVER_EQUAL_M):
+		_fail("%s: hips over seat kept as %s where the gate gives %.4f" % [case, over, at_gate[2]])
+	if (whole or h.seat._bind_seat_cache()["flex"].has(h.seat._seat_key(height))) \
+			and not absf(flexion - float(at_gate[3])) <= FLEX_EQUAL_DEG:
+		_fail("%s: hip flexion kept as %.1f where the gate gives %.1f" % [case, flexion, at_gate[3]])
+
+
+## The measuring cut short at every instant of `CUT_SHORT_S`, on the seat `height`, which the gate measured as `at_gate`.
+func _cut_short(height: float, at_gate: Array) -> void:
+	_stage = Node3D.new()
+	root.add_child(_stage)
+	_slab(0.0, Vector3(20, 1, 20), Vector3.ZERO)
+	Engine.max_fps = 60   # undrawn frames would run faster, and be through before the later instants
+	for at: float in CUT_SHORT_S:
+		var h := await _body()
+		var up := [0]
+		h.seat_settled.connect(func(which: String, _offset: Vector3) -> void: up[0] += int(which == "up"))
+		h.sit_on(height, true, SIT_DEPTH_M)
+		await _wait(at)
+		if not h.seat.measuring:
+			_fail("nothing was being measured %.2f s after sitting down" % at)
+		h.stand(true, SIT_DEPTH_M)
+		var case := "stood %.2f s into the measuring" % at
+		if up[0] != 1 or h.is_sitting():
+			_fail("%s: told %d times that it stood, sitting: %s" % [case, up[0], h.is_sitting()])
+		await _wait(0.5)
+		_check_left(case, h, height, at_gate, false)
+		h.sit_on(height, true, SIT_DEPTH_M)
+		await _wait(at)
+		h.stand(true, SIT_DEPTH_M)
+		h.sit_on(height, true, SIT_DEPTH_M)
+		case = "stood %.2f s into the measuring and sat again" % at
+		var waited := 0
+		while (h.seat.measuring or h.is_settling()) and waited < 2400:
+			await process_frame
+			waited += 1
+		_check_left(case, h, height, at_gate, true)
+		if not h.is_sitting() or h.seat._seat_phase != "idle":
+			_fail("%s: not seated (phase '%s')" % [case, h.seat._seat_phase])
+		print("CUT SHORT at %.2f s: stood, sat again after %d frames, hips over seat %.4f m, hip flexion %.1f deg" % [
+			at, waited, float(h.seat._seat_grounded.get(h.seat._seat_key(height), -1.0)), h.seat_flexion(height)])
+		h.queue_free()
+		# the body goes while it is measured, as a hidden copy's or a sitting person's does with its world
+		for copy: bool in [true, false]:
+			h = await _body()
+			if copy:
+				h.premeasure([height])
+			else:
+				h.sit_on(height, true, SIT_DEPTH_M)
+			var busy: Dictionary = h.seat._bind_seat_cache()
+			await _wait(at)
+			h.free()
+			await _wait(0.2)
+			if int(busy["busy"]) != 0:
+				_fail("freed %.2f s into the measuring: its look still counts as being measured" % at)
+	Engine.max_fps = 0
+	_stage.queue_free()
+	await _frames(2)
+
+
 func _run() -> void:
 	var heights: Array = []
 	for world: String in WORLDS:
@@ -159,6 +246,7 @@ func _run() -> void:
 					_fails += 1
 					print("[FAIL] %s, seat %.4f m: %s %.4f where the gate's surroundings give %.4f (equal within %s)" % [
 						kind, height, names[i], b[i], a[i], bounds[i]])
+	await _cut_short(heights[0], gate[heights[0]])
 	if _fails == 0:
 		print("seat_measure_check: PASS (%d seat heights, 4 surroundings and slow frames against the gate's)" % heights.size())
 	else:
