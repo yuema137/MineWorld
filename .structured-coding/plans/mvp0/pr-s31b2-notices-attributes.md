@@ -401,7 +401,8 @@ the implementation worktree. No `sed -i`, no `python3 -c`, no heredoc writes. St
 
 ## 10. Requirements on other PRs
 
-- **R-S31g-b2-1 (S31-g).** `View.topics` reads the `topics` record (§5.6); fields map as SD-b2-4.
+- **R-S31g-b2-1 (S31-g).** `View.topics` reads the `topics` record (§5.6); fields map as SD-b2-4. **Done** with issue
+  #872, `issued` included.
 - **R-S31e-b2-1 (S31-e).** The board panel may list topics from the `topics` record; words for
   `subscriptions-are-attributes`.
 - **R-S31f2-b2-1 (S31-f2).** `economy.wealth-bands` uses `yields` (§5.1), not a shipped list.
