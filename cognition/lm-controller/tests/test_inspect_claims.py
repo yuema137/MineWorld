@@ -588,6 +588,21 @@ def test_the_command_joins_the_streams_and_reads_the_log(tmp_path: Path) -> None
     assert "#20 08:00 Carol Mensah (shown): opens at seven" in run_claims(*options).stdout
 
 
+def test_a_log_whose_older_part_was_not_given_is_warned_of(tmp_path: Path) -> None:
+    """Otherwise `no_log` reads as "nothing was logged". The report itself stays the same."""
+    stream, log = tmp_path / "bob.jsonl", tmp_path / "carol.decisions.jsonl"
+    stream.write_text("".join(f.model_dump_json() + "\n" for f in WORLD), encoding="utf-8")
+    log.write_text(_decision(20).model_dump_json() + "\n", encoding="utf-8")
+    options: list[str | Path] = ["--perceived", stream, "--log", log]
+    alone = run_claims(*options)
+    older = tmp_path / "carol.decisions.jsonl.1"
+    older.write_text("", encoding="utf-8")
+    forgotten, whole = run_claims(*options), run_claims(*options, "--log", older)
+    assert older.name in forgotten.stderr and "no_log" in forgotten.stderr
+    assert (alone.stderr, whole.stderr) == ("", "")
+    assert alone.returncode == forgotten.returncode == 0 and alone.stdout == forgotten.stdout
+
+
 def test_a_file_that_is_neither_is_refused_by_name(tmp_path: Path) -> None:
     wrong = tmp_path / "wrong.jsonl"
     wrong.write_text('{"kind": "decision"}\n', encoding="utf-8")

@@ -140,6 +140,15 @@ def _claims(arguments: argparse.Namespace) -> int:
     """What people said beside what the world settles, from the files alone: no home, no server, no model."""
     streams: list[Path] = arguments.perceived
     logs: list[Path] = arguments.logs or []
+    given = {path.resolve() for path in logs}
+    for path in logs:
+        older = path.with_name(f"{path.name}.1")
+        if older.exists() and older.resolve() not in given:
+            print(
+                f"warning: {older} holds this seat's older decisions and was not given: what the person said then is"
+                " reported as `no_log`, though it was logged",
+                file=sys.stderr,
+            )
     found = claims(
         [fact for path in streams for fact in read_facts(path)],
         [record for path in logs for record in read_decision_log(path)],
