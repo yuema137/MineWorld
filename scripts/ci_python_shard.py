@@ -69,14 +69,16 @@ LM_FILE_SECONDS: dict[str, float] = {
     "test_home_export.py": 26.5,
     "test_retention_forgotten.py": 23.7,
     "test_inspect_one_step.py": 23.0,
+    "test_recorded_facts.py": 22.0,
 }
 """Windows seconds per lm-controller test file: the largest over three full runs on windows-2025 (2026-12-24, all of
 #861 and #900: 51562191315, 51581820917, 51599332256), because runners differ by up to a half and the budget must hold
 on a slow one. In a run, a file's seconds are each pytest result line's GitHub timestamp minus the previous one's,
 summed. Files that stayed under 20 s weigh DEFAULT_FILE.
 
-Two are estimates, no Windows run has them yet: `test_inspect_claims_run.py` and `test_words_and_act_run.py` took 68 and
-66 s on ubuntu-latest (run 51631913086), and the files known on both take 2.1 times as long on Windows (median of 24).
+Three are estimates, no Windows run has them yet. `test_inspect_claims_run.py` and `test_words_and_act_run.py` took 68
+and 66 s on ubuntu-latest (run 51631913086), and the files known on both take 2.1 times as long on Windows (median of
+24). `test_recorded_facts.py` took 12.3 s on an M-series Mac, where `test_worded_genesis.py` (34.5 s) took 19.3 s.
 
 Three files are taken from fewer runs. `test_lockstep_closings.py` was made shorter after the first. The two retention
 files of ONE_WORLD_RUN are from the last run only, the one in which `test_ac10.py` paid for the world of all three. The
