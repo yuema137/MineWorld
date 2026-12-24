@@ -175,12 +175,17 @@ def with_recollection(
 
 def without_recollection(memory: MemorySection) -> MemorySection:
     """The page `with_recollection` was given: the section leaves, and what gave way to it returns to its place. For the
-    question what the section changes, asked of a logged decision (`person-memory.md` §7)."""
+    question what the section changes, asked of a logged decision (`person-memory.md` §7). Refuses a page logged before
+    that record existed: it may lack a line, and nothing says so."""
+    sections = tuple(heading for heading in memory.sections if heading.key != KEY)
+    if sections == memory.sections:
+        return memory
+    if memory.gave_way is None:
+        raise ValueError("this page was logged before what gave way to its section was recorded")
     lines = [line for line in memory.lines if line.level != KEY]
     for each in memory.gave_way:
         lines.insert(each.at, each.line)
-    sections = tuple(heading for heading in memory.sections if heading.key != KEY)
-    return memory.model_copy(update={"lines": tuple(lines), "sections": sections, "gave_way": ()})
+    return memory.model_copy(update={"lines": tuple(lines), "sections": sections, "gave_way": None})
 
 
 @dataclass(frozen=True)

@@ -112,8 +112,8 @@ class GaveWay(CognitionModel):
     line: SectionLine
 
 
-def _none_gave_way(value: tuple[GaveWay, ...]) -> bool:
-    return not value
+def _not_recorded(value: tuple[GaveWay, ...] | None) -> bool:
+    return value is None
 
 
 class MemorySection(CognitionModel):
@@ -123,10 +123,11 @@ class MemorySection(CognitionModel):
     sections: tuple[SectionHeading, ...] = ()
     """The stack's other sections, in render order, after the person scope's five (F-S28c-2). Empty under the
     default stack, so a logged section parses and renders as before."""
-    gave_way: tuple[GaveWay, ...] = Field(default=(), exclude_if=_none_gave_way)
+    gave_way: tuple[GaveWay, ...] | None = Field(default=None, exclude_if=_not_recorded)
     """What `controller.recollection` left off, in order: never rendered, never citable. It is here for the decision log,
-    so that the page can be put back as it was without the section (`without_recollection`). Left out when empty, so an
-    older log parses unchanged; a log written before the field cannot say what gave way."""
+    so that the page can be put back as it was without the section (`without_recollection`). Empty when the section took
+    nothing away. `None`, and left out of the log, when the page has no such section, or was logged before this record
+    existed and cannot say."""
 
     def render(self, *, for_model: bool = False) -> str:
         """One header per non-empty section, one line per entry: the person scope's five in `BUDGETS`'

@@ -251,8 +251,10 @@ def test_the_log_of_a_real_session_says_what_gave_way(session: Session) -> None:
         order = [levels.index(line.level) for line in page.lines]
         last_day = [int(line.citation.ranges[0].first) for line in page.lines if line.level == "L0"]
         assert order == sorted(order) and last_day == sorted(last_day, reverse=True)
-        assert len(page.lines) == len(memory.lines) - len(_section(each)) + len(memory.gave_way)
-        for gone in memory.gave_way:
+        assert len(page.lines) == len(memory.lines) - len(_section(each)) + len(
+            memory.gave_way or ()
+        )
+        for gone in memory.gave_way or ():
             put_back += 1
             assert gone.line.level == "L3" or any(
                 _token(one).strip() == gone.line.citation.token() for one in _section(each)
