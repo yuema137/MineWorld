@@ -421,10 +421,11 @@ One person I know: relationships' reading of them, faded by the world's decay.
 | `activities_shared` | integer | yes |  | — |
 | `exchanges` | integer | yes |  | — |
 | `familiarity` | integer | yes |  | — |
-| `first_met` | integer | yes |  | — |
+| `first_met` | integer or null | yes |  | When we first met; `null` when I knew them before the world began. |
 | `last_contact` | integer | yes |  | — |
 | `person` | string | yes | matches `^E[1-9][0-9]{0,8}$` | — |
 | `regard` | integer | yes |  | — |
+| `words` | [`WorldText`](#model-worldtext) or null | no | default `null` | How I stand with somebody I knew before the world began, in the world's own words, as it reads now. |
 
 ### Model Act
 

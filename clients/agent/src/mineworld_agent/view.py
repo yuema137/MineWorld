@@ -334,6 +334,11 @@ def render(
     words = {line.point: line.words for line in sit_points}
     known = Lexicon() if lexicon is None else lexicon
     known.learn(disclosed.currency(mine), disclosed.item_names(kinds))
+    known.people.update(
+        (entity.id, name.text)
+        for entity in observation.entities
+        if entity.entity_type == "person" and (name := _name(entity)) is not None
+    )
 
     def named(entity: EntityId) -> WorldText | None:
         """A perceived entity's display name, else an item kind's catalogue name, else a loose object's
@@ -372,7 +377,7 @@ def render(
         asleep=disclosed.asleep(mine),
         seated=disclosed.seated(mine, words),
     )
-    acquaintances = disclosed.acquaintances(refs, mine)
+    acquaintances = disclosed.acquaintances(refs, mine, known)
     invitations = disclosed.invitations(refs, mine)
     sheet = disclosed.my_attributes(mine, locale)
     my_asks = disclosed.asks(refs, mine, known)

@@ -17,6 +17,7 @@ from typing import Any
 from mineworld_sdk.wire.ids import EntityId
 from recorded import Raw, component, crowd, decoded, entity, raw
 
+from mineworld_agent.lexicon import Lexicon
 from mineworld_agent.models import DoingLine, InboxCounts, View, WorldText, json_bytes, render_text
 from mineworld_agent.refs import RefTable
 from mineworld_agent.view import Caps, Moment, Rendered, delta_of, page_of, render, view_of
@@ -264,6 +265,57 @@ def test_acquaintances_are_read_as_the_pack_wrote_them() -> None:
 
 def fits(shown: View) -> None:
     assert json_bytes(shown) <= 8192 and len(render_text(shown).encode("utf-8")) <= 8192
+
+
+CLOSE: Raw = {
+    "text": "I already knew {0} when day 1 began. I feel close to {0}.",
+    "refs": [{"entity": {"id": ALICE, "as": "person"}}],
+}
+
+
+def test_somebody_i_knew_before_the_world_is_kept_with_the_owners_words() -> None:
+    """RI-a T-10 (M-14): `first_met: null` means before the world, and the entry is not dropped for it."""
+    value = rich(acquaintances=1)
+    known = component(entity(value, ME), "acquaintances")["known"]
+    known.append(
+        {
+            "counterpart": ref(ALICE),
+            "values": {**known[0]["values"], "familiarity": 900, "regard": 600, "first_met": None},
+            "words": CLOSE,
+        }
+    )
+    shown, _, refs = view(value)
+    met, before = shown.me.acquaintances
+    assert (met.first_met, met.words) == (5, None)
+    assert "words" not in met.model_dump()
+    assert (before.person, before.first_met) == (refs.ref(EntityId(ALICE)), None)
+    alice = component(entity(value, ALICE), "display-name")["name"]
+    assert before.words is not None
+    assert before.words.text == f"I already knew {alice} when day 1 began. I feel close to {alice}."
+
+
+def test_a_tie_with_somebody_i_never_saw_named_reads_someone_and_never_an_id() -> None:
+    value = rich(acquaintances=1)
+    known = component(entity(value, ME), "acquaintances")["known"]
+    known[0]["values"]["first_met"] = None
+    known[0]["words"] = {**CLOSE, "refs": [{"entity": {"id": "30000", "as": "person"}}]}
+    shown, _, _ = view(value)
+    (tie,) = shown.me.acquaintances
+    assert tie.words is not None
+    assert tie.words.text == "I already knew someone when day 1 began. I feel close to someone."
+
+
+def test_a_tie_with_an_absent_person_keeps_the_name_i_saw() -> None:
+    value = rich(acquaintances=1)
+    known = component(entity(value, ME), "acquaintances")["known"]
+    known[0]["values"]["first_met"] = None
+    known[0]["words"] = CLOSE
+    refs, lexicon = RefTable(), Lexicon()
+    alice = component(entity(value, ALICE), "display-name")["name"]
+    render(decoded(value), refs, 1, True, lexicon=lexicon)
+    value["entities"] = [e for e in value["entities"] if e["id"] != ALICE]
+    (tie,) = render(decoded(value), refs, 2, True, lexicon=lexicon).acquaintances
+    assert tie.words is not None and alice in tie.words.text
 
 
 def test_a_self_with_the_most_acquaintances_fits_by_paging_and_page_two_is_reachable() -> None:

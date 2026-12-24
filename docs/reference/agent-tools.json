@@ -126,7 +126,15 @@
                 "type": "integer"
               },
               "first_met": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When we first met; `null` when I knew them before the world began."
               },
               "last_contact": {
                 "type": "integer"
@@ -137,6 +145,18 @@
               },
               "regard": {
                 "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "How I stand with somebody I knew before the world began, in the world's own words, as it reads now."
               }
             },
             "required": [
@@ -2404,7 +2424,15 @@
                 "type": "integer"
               },
               "first_met": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When we first met; `null` when I knew them before the world began."
               },
               "last_contact": {
                 "type": "integer"
@@ -2415,6 +2443,18 @@
               },
               "regard": {
                 "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "How I stand with somebody I knew before the world began, in the world's own words, as it reads now."
               }
             },
             "required": [
@@ -7133,7 +7173,15 @@
                 "type": "integer"
               },
               "first_met": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When we first met; `null` when I knew them before the world began."
               },
               "last_contact": {
                 "type": "integer"
@@ -7144,6 +7192,18 @@
               },
               "regard": {
                 "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "How I stand with somebody I knew before the world began, in the world's own words, as it reads now."
               }
             },
             "required": [

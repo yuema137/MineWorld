@@ -20,7 +20,7 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `employment`     | employment     | the employee         | `MeLine.job`                 |
 | `agenda`         | schedule       | the person           | `MeLine.agenda`, `MeLine.plans` |
 | `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`  |
-| `acquaintances`  | relationships  | the holder           | `MeLine.acquaintances`       |
+| `acquaintances`  | relationships  | the holder           | `MeLine.acquaintances`; the `words` of a tie from before the world are read with names I have seen |
 | `invitations`    | group-activity | the invitee          | `MeLine.invitations`         |
 | `participation`  | group-activity | anyone perceiving    | `MeLine.doing`, `PersonLine.doing` |
 | `item-catalogue` | item           | anyone in the place  | `ItemCount.name`, `AskLine.name`, `OfferLine.about_names`, `inspect(item)` |
@@ -58,7 +58,7 @@ import re
 from dataclasses import dataclass
 
 from mineworld_sdk import attributes, ways
-from mineworld_sdk.wire.contract import PerceivedEntity
+from mineworld_sdk.wire.contract import EntityRef, PerceivedEntity, Wording
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 from pydantic import ValidationError
 
@@ -543,14 +543,41 @@ def plans(refs: RefTable, me: PerceivedEntity | None) -> PlansLine | None:
     )
 
 
-def acquaintances(refs: RefTable, me: PerceivedEntity | None) -> list[AcquaintanceLine]:
+_PLACEHOLDER = re.compile(r"\{(\d+)\}")
+
+
+def _tie_words(value: JsonValue, lexicon: Lexicon) -> WorldText | None:
+    """A tie's `words` (`ARC-400`) with each person named as I have seen them named, else "someone", never an id.
+    `None` without words, or for ones that do not read."""
+    if value is None:
+        return None
+    try:
+        words = Wording.model_validate(value)
+    except ValidationError:
+        return None
+    if not all(isinstance(ref, EntityRef) for ref in words.refs):
+        return None
+
+    def name(match: re.Match[str]) -> str:
+        ref = words.refs[int(match.group(1))]
+        assert isinstance(ref, EntityRef)
+        return lexicon.people.get(ref.entity.id, "someone")
+
+    return WorldText(text=_PLACEHOLDER.sub(name, words.text), kind="label")
+
+
+def acquaintances(
+    refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon
+) -> list[AcquaintanceLine]:
+    """Whom I know. `first_met` is `None` for somebody I knew before the world began, whose entry also carries the
+    owner's words; an entry whose other numbers do not read is left out."""
     found = _obj(payload(me, "acquaintances"))
     out: list[AcquaintanceLine] = []
     for entry in _list(None if found is None else found.get("known")):
         line = _obj(entry)
         values = None if line is None else _obj(line.get("values"))
         person = None if line is None else entity_id(line.get("counterpart"))
-        if values is None or person is None:
+        if line is None or values is None or person is None:
             continue
         numbers = [
             _int(values.get(key))
@@ -559,13 +586,15 @@ def acquaintances(refs: RefTable, me: PerceivedEntity | None) -> list[Acquaintan
                 "regard",
                 "exchanges",
                 "activities_shared",
-                "first_met",
                 "last_contact",
             )
         ]
-        if any(number is None for number in numbers):
+        first = values.get("first_met")
+        if any(number is None for number in numbers) or not (
+            first is None or _int(first) is not None
+        ):
             continue
-        familiarity, regard, exchanges, shared, first, last = (n or 0 for n in numbers)
+        familiarity, regard, exchanges, shared, last = (n or 0 for n in numbers)
         out.append(
             AcquaintanceLine(
                 person=refs.ref(person),
@@ -573,8 +602,9 @@ def acquaintances(refs: RefTable, me: PerceivedEntity | None) -> list[Acquaintan
                 regard=regard,
                 exchanges=exchanges,
                 activities_shared=shared,
-                first_met=first,
+                first_met=_int(first),
                 last_contact=last,
+                words=_tie_words(line.get("words"), lexicon),
             )
         )
     return out

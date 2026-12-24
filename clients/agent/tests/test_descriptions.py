@@ -72,7 +72,6 @@ UNDOCUMENTED: frozenset[str] = frozenset(
         "AcquaintanceLine.activities_shared",
         "AcquaintanceLine.exchanges",
         "AcquaintanceLine.familiarity",
-        "AcquaintanceLine.first_met",
         "AcquaintanceLine.last_contact",
         "AcquaintanceLine.person",
         "AcquaintanceLine.regard",
