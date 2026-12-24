@@ -239,10 +239,12 @@ type NotAnswered = Literal[
     "budget",
     "late",
     "preempted",
+    "handed-back",
 ]
 """Every way a person's line to me ends without a decision of its own: `Unasked`; its speaker said something `newer`
 before its turn; a `suppression` (`closed`, `repeat`, `budget`); its reply deadline had passed before it was asked about
-(`late`, hosted); or its consult was abandoned for the speaker's newer words (`preempted`, hosted)."""
+(`late`, hosted); its consult was abandoned for the speaker's newer words (`preempted`, hosted); or the seat was given
+to the fallback before it was asked about (`handed-back`, hosted)."""
 
 type Unanswered = Callable[[Trigger, NotAnswered], None]
 """Told of each such line, once: the seat's decision log writes a row (`log.UnaskedRecord`)."""
@@ -276,6 +278,8 @@ class Pending:
         self._waiting: list[Waiting] = []
         """Lines of distinct speakers, or a single trigger of another kind; never both."""
         self._consulting = False
+        self._settling = False
+        """The consult has decided an act (`settling`), so it is no longer abandoned."""
         self._ready = asyncio.Event()
         self._changed = asyncio.Event()
         """Set by every `offer` that changes what waits; `unless_preempted` waits on it."""
@@ -348,10 +352,10 @@ class Pending:
         Either way the consult is cancelled until it has ended ([`cancel_until_done`]), not once (#703)."""
         task = asyncio.ensure_future(consult)
         changed: asyncio.Future[Any] | None = None
-        self._consulting = True
+        self._consulting, self._settling = True, False
         try:
             while True:
-                if self._preempts(current):
+                if not self._settling and self._preempts(current):
                     self.preempted += 1
                     if current.kind == "spoken_to":
                         self._unanswered(current, "preempted")
@@ -369,6 +373,11 @@ class Pending:
             self._consulting = False
             if changed is not None:
                 changed.cancel()
+
+    def settling(self) -> None:
+        """The running consult has decided an act: it goes on to the end whatever is said meanwhile, since what was
+        done is done, and drops only its words (`parts`, `ARC-402`)."""
+        self._settling = True
 
     def peek(self) -> Waiting | None:
         """The next waiting trigger, left where it is."""

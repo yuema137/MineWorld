@@ -3,7 +3,7 @@
 //! ```text
 //! refusals     --cognition without --save, or with no external seat, before the world loads; a command
 //!              that does not start
-//! supervision  a clean exit; a child that dies mid-step, hangs at hello, writes garbage, submits five times
+//! supervision  a clean exit; a child that dies mid-step, hangs at hello, writes garbage, submits six times
 //!              or reports fatal: the run stops naming it, and the save resumes without the child
 //! loop         two saved runs with one scripted child are identical; the same child slowed (a model's latency,
 //!              a stall before reading a step) leaves an identical history (A-3); two submits at one instant
@@ -655,9 +655,9 @@ fn a_broken_child_stops_the_run_by_name_and_the_save_resumes() {
             "broke the lockstep exchange: not a lockstep frame",
         ),
         (
-            "five",
-            &["--mode", "five"],
-            "seat alice submitted more than 4 requests in one step",
+            "six",
+            &["--mode", "six"],
+            "seat alice submitted more than 5 requests in one step",
         ),
         (
             "fatal",
