@@ -372,7 +372,7 @@ fn a_handback_runs_the_fallback_at_the_same_instant() {
 #[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
 fn a_handed_back_seat_votes_only_by_its_own_model() {
     let ballot = |mode: &str| {
-        let save = fresh(&format!("lockstep-{mode}"));
+        let save = fresh(&format!("lockstep-ballot-{mode}"));
         succeeded(&hosted_in(
             (BALLOT_ROOM, ADA_LM),
             &save,
