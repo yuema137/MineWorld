@@ -1,61 +1,115 @@
-"""Word changes a day under the ebb of `pr-fn-felt-needs.md` D-FN-1 to D-FN-3. Standalone arithmetic; no world, no model call.
+"""Word changes a day under `pr-fn-felt-needs.md` D-FN-1 and D-FN-2. Standalone arithmetic; no world, no model call.
 
-Usage: python3 ebb_model.py"""
+Usage: python3 ebb_model.py
 
-GRID, DAY = 60, 86_400
+The felt value is read every GRID seconds counted from the person's last meal, and at a meal; every second is scanned.
+Usual meals start empty and are learned only from the meals eaten."""
+
+import random
+
+GRID, DAY = 900, 86_400
 WORDS = ("fine", "peckish", "hungry", "famished")
-MEALS = (8 * 3600, 12 * 3600 + 1800, 18 * 3600 + 1800)
+THRESHOLDS = (400, 600, 900)
+CAPACITY = 2_000 * DAY  # kcal-seconds, so that the drain is an integer
+EBB, SIDE, LEARN, MATCH, FLOOR = 300, 7_200, 140, 5_400, 50
 
 
-def pulse(distance, rise, fall):
-    """0 … 1000 at `distance` seconds from the peak (negative: before it)."""
-    side = rise if distance <= 0 else fall
-    return max(0, 1000 - 1000 * abs(distance) // side)
+def gap(a, b):
+    """Signed seconds from b to a on the 24 h circle."""
+    return (a - b + DAY // 2) % DAY - DAY // 2
 
 
-def felt(level, height, depth):
-    return level * (1000 - depth * (1000 - height) // 1000) // 1000
+class Body:
+    def __init__(self, at, usual=()):
+        self.fold, self.reserve, self.usual = at, CAPACITY, [list(u) for u in usual]  # [clock second, strength]
+
+    def level(self, t):
+        reserve = max(0, self.reserve - 2_000 * (t - self.fold))
+        return (CAPACITY - reserve) * 1_000 // CAPACITY
+
+    def felt(self, t, ebb):
+        at = self.fold + (t - self.fold) // GRID * GRID
+        level = self.level(at)
+        relief = 0
+        if self.usual:
+            habit = max(s for _, s in self.usual)
+            swell = max(s * max(0, 1_000 - 1_000 * abs(gap(at, m)) // SIDE) // 1_000 for m, s in self.usual)
+            relief = ebb * (habit - min(habit, swell)) // 1_000
+        return level * (1_000 - relief) // 1_000
+
+    def eat(self, t, kcal):
+        self.reserve = min(CAPACITY, max(0, self.reserve - 2_000 * (t - self.fold)) + kcal * DAY)
+        self.fold = t
+        near = min(self.usual, key=lambda u: abs(gap(t, u[0])), default=None)
+        if near is not None and abs(gap(t, near[0])) <= MATCH:
+            near[0] = (near[0] + gap(t, near[0]) * LEARN // 1_000) % DAY
+            near[1] += (1_000 - near[1]) * LEARN // 1_000
+        else:
+            self.usual.append([t % DAY, LEARN])
+
+    def forget(self, t, eaten):
+        """Once a day per usual time, MATCH after it: weaker when no meal came near it, gone below FLOOR."""
+        for u in list(self.usual):
+            if (t - u[0] - MATCH) % DAY == 0 and not any(abs(e - (t - MATCH)) <= MATCH for e in eaten):
+                u[1] -= u[1] * LEARN // 1_000
+                if u[1] < FLOOR:
+                    self.usual.remove(u)
 
 
-def band(value, thresholds):
-    return sum(value >= t for t in thresholds)
-
-
-def hunger(depth, meals, days=4, capacity=2000):
-    """Rises and falls of the hunger word, awake 07:00 to 23:00, from a full reserve at 18:30."""
-    reserve, start, last = capacity, MEALS[2], None
-    rises, falls, log = [0] * days, [0] * days, []
-    for t in range(start, start + days * DAY, GRID):
-        clock = t % DAY
-        reserve = max(0, reserve - capacity * GRID / DAY)
-        reserve = min(capacity, reserve + sum(kcal for at, kcal in meals if at == clock))
-        height = max(pulse((clock - m + DAY // 2) % DAY - DAY // 2, 7200, 7200) for m in MEALS)
-        now = band(felt(int(1000 * (capacity - reserve) / capacity), height, depth), (400, 600, 900))
-        if last is not None and now != last and 7 * 3600 <= clock < 23 * 3600:
-            (rises if now > last else falls)[(t - start) // DAY] += 1
-            log.append(f"{clock // 3600:02d}:{clock % 3600 // 60:02d} {WORDS[now]}")
-        last = now
-    return rises, falls, log
-
-
-def company(period, depth=500, side=2400, awake=16 * 3600):
-    """Rises and falls of the company word in 16 waking hours of a person alone since the day before."""
-    counts, last = [0, 0], None
-    for t in range(0, awake, GRID):
-        level = int(1000 - 1000 * 0.5 ** ((t + awake) / (378 * 60)))
-        phase = t % period
-        now = band(felt(level, pulse(phase - period if phase > period // 2 else phase, side, side), depth), (300, 600))
+def run(meals, days, ebb, body=None, start=0):
+    """`meals(day)` gives (clock second, kcal). Returns changes a day awake 07:00 to 23:00, the shortest spell, the body."""
+    body = body or Body(start)
+    plan = {start + d * DAY + s: k for d in range(days) for s, k in meals(d)}
+    eaten, changes, last, since, shortest = [], [[0, 0] for _ in range(days)], None, start, DAY
+    for t in range(start, start + days * DAY):
+        if t in plan:
+            body.eat(t, plan[t])
+            eaten = [e for e in eaten if t - e < 2 * DAY] + [t]
+        if body.usual:
+            body.forget(t, eaten)
+        if (t - body.fold) % GRID and last is not None:
+            continue  # constant between grid instants: checked by `exact`
+        now = sum(body.felt(t, ebb) >= x for x in THRESHOLDS)
         if last is not None and now != last:
-            counts[now < last] += 1
+            if t not in plan and since not in plan:
+                shortest = min(shortest, t - since)
+            since = t
+            if 7 * 3_600 <= t % DAY < 23 * 3_600:
+                changes[(t - start) // DAY][now < last] += 1
         last = now
-    return counts
+    return changes, shortest, body
+
+
+def exact(states):
+    """In random states: no word changes off the grid, and the shortest time between two changes without a meal."""
+    draw, off, shortest = random.Random(1), 0, DAY
+    for _ in range(states):
+        body = Body(draw.randrange(DAY), [(draw.randrange(DAY), draw.randrange(50, 1_001)) for _ in range(draw.randrange(5))])
+        body.reserve = draw.randrange(CAPACITY + 1)
+        ebb, last, since = draw.randrange(0, 1_001), None, None
+        for t in range(body.fold, body.fold + DAY):
+            now = sum(body.felt(t, ebb) >= x for x in THRESHOLDS)
+            if last is not None and now != last:
+                off += (t - body.fold) % GRID != 0
+                if since is not None:
+                    shortest = min(shortest, t - since)
+                since = t
+            last = now
+    return off, shortest
+
+
+def three(day, jitter=random.Random(7)):
+    return [(m + jitter.randrange(-1_800, 1_801), 667) for m in (27_000, 45_000, 66_600)]
 
 
 if __name__ == "__main__":
-    for name, meals in (("no food", ()), ("three meals of 667 kcal", tuple((m, 667) for m in MEALS)), ("500 kcal at lunch", ((MEALS[1], 500),))):
-        for depth in (0, 300, 400):
-            rises, falls, log = hunger(depth, meals)
-            print(f"{name}; ebb {depth}: rises by day {rises}, falls by day {falls}")
-        print("   last 6 at ebb 400:", ", ".join(log[-6:]))
-    for hours in (2, 4, 8):
-        print(f"company every {hours} h: rises {company(hours * 3600)[0]}, falls {company(hours * 3600)[1]} a day")
+    *_, learned = run(three, 14, EBB)
+    print("usual meals after 14 days at three times:", [(f"{m // 3600:02d}:{m % 3600 // 60:02d}", s) for m, s in learned.usual])
+    for name, meals in (("three full meals", three), ("nothing eaten", lambda d: []), ("500 kcal at 12:30", lambda d: [(45_000, 500)])):
+        for ebb in (0, EBB):
+            body = Body(0, learned.usual)
+            changes, shortest, after = run(meals, 4, ebb, body)
+            print(f"{name}; ebb {ebb}: [rises, falls] by day {changes}; shortest spell without a meal {shortest} s; strengths after {[s for _, s in after.usual]}")
+    changes, *_ = run(lambda d: [], 4, EBB)
+    print("nobody's habit, nothing eaten:", changes)
+    print("random states: changes off the grid, shortest spell in seconds:", exact(120))
