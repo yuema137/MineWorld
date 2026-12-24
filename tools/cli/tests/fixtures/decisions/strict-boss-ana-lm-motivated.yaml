@@ -1,0 +1,17 @@
+# `strict-boss-ana-motivated.yaml` with the manager on `lm`: her fallback is the same `motivated`, and fines nobody in
+# her name (`ARC-407`; `tools/cli/tests/own_will.rs`).
+models:
+  lm: { fallback: motivated }
+  rule:
+    parameters:
+      commute:
+        mode: at-boundary
+  motivated:
+    parameters:
+      base:
+        penalize: 1000
+      curve:
+        strictness: [[0, 1000], [20, 1000]]
+default: rule
+assign:
+  - { seat: ana, model: lm }

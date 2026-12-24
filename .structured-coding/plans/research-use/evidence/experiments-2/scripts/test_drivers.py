@@ -10,7 +10,7 @@ fell back on content, and the one at 3000 was the model's. Checked:
   journal   with save/drivers.jsonl, the request id decides: a row for the vote at 3000 makes it fallback:stale
             although the decision log says the model chose, and the vote at 1000, with no row, is `lm`
   tables    decisions.py's total counts 3 consults, 1 budget refusal; voting.py prints the controller column and
-            the split per controller, and an open ballot's yes/no from its votes
+            the split per controller, an open ballot's yes/no from its votes, and the eligible people who did not vote
   daylife   daylife_controllers.py prints what the frozen daylife.py prints, and writes the rows it writes, each with
             one more column: Alice's three consults by controller, `-` for Dev, who has no decision record
 """
@@ -95,6 +95,15 @@ def main():
         check("ballot\t1\t900\tNone\topen\t2\t2\t2\tn/a" in text, "an open ballot counts yes/no from its votes")
         check("vote\t1\t10\tno\t1000\t-\tfallback:budget" in text, "a vote row carries its controller")
         check("controllers\t1\tlm\t1\t1\t0\tinferred" in text, "the split per controller names its source")
+        check("absent\t1\tn/a\tn/a\tn/a\tn/a" in text, "without --electorate, who did not vote is not claimed")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            voting.main([str(folder / "facts.tsv.gz"), "--electorate", "10,13,9,21"])
+        check("absent\t1\t4\t2\t2\t9,21" in out.getvalue(), "the eligible people who did not vote, counted and named")
+        check(err.getvalue() == "", "every voter is on the list: no warning")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            voting.main([str(folder / "facts.tsv.gz"), "--electorate", "10,9"])
+        check("ballot 1: 13 voted but is not in --electorate" in err.getvalue(), "a voter not on the list is named")
 
         # The column beside the frozen check: its own lines and rows, each with one more field. The same three consults,
         # moved into world day 0, which begins at 07:00.
