@@ -98,9 +98,14 @@ fn described(staff: &[Bound], change: Change) -> Effects {
     }
     // Largest first. The sort is stable: groups of one size at one workplace stay in the order of their first employee.
     groups.sort_by_key(|group| (Reverse(group.employees), group.employer, group.workplace));
+    told(lines(&groups), complete)
+}
+
+/// The answer made of `lines`: a line that could not be built is a change nobody was told, so it is not complete.
+fn told(lines: Vec<Option<Wording>>, complete: bool) -> Effects {
     Effects {
-        lines: lines(&groups),
-        complete,
+        complete: complete && lines.iter().all(Option::is_some),
+        lines: lines.into_iter().flatten().collect(),
     }
 }
 
@@ -122,29 +127,33 @@ fn undescribed(bound: &Bound) -> bool {
     let with = &bound.with;
     let grace_told =
         !bound.manages && Terms::of(&bound.without).cost_money() && Terms::of(with).cost_money();
-    (*window_days, *warning_at, *final_at) != (with.window_days, with.warning_at, with.final_at)
+    // `final_at` is read as at least `warning_at` (`EmploymentParameters::level`), so it is compared as it is read.
+    (*window_days, *warning_at, (*final_at).max(*warning_at))
+        != (
+            with.window_days,
+            with.warning_at,
+            with.final_at.max(with.warning_at),
+        )
         || (*grace_minutes != with.grace_minutes && !grace_told)
 }
 
-fn lines(groups: &[Group]) -> Vec<Wording> {
+/// The lines for `groups`, in order; [`None`] in place of one that cannot be built.
+fn lines(groups: &[Group]) -> Vec<Option<Wording>> {
     if groups.is_empty() {
-        return words(
+        return vec![words(
             "If it passes, the cost of lateness stays the same for every employee.",
             Vec::new(),
-        )
-        .into_iter()
-        .collect();
+        )];
     }
-    let mut lines: Vec<Wording> = groups
+    let mut lines: Vec<Option<Wording>> = groups
         .iter()
         .take(GROUPS_MAX)
         .flat_map(|group| [passes(group), stands(group)])
-        .flatten()
         .collect();
     let more = groups.len().saturating_sub(GROUPS_MAX);
     if more > 0 {
         let noun = if more == 1 { "group" } else { "groups" };
-        lines.extend(words(
+        lines.push(words(
             format!("If it passes, the cost of lateness also changes for {more} more {noun} of employees."),
             Vec::new(),
         ));
@@ -221,6 +230,7 @@ pub fn terms_wordings() -> Vec<(String, Wording)> {
         .chain(
             lines(&[])
                 .into_iter()
+                .flatten()
                 .map(|line| ("ballot unchanged".to_owned(), line)),
         )
         .collect()
@@ -256,7 +266,7 @@ mod tests {
     /// The longest pair: a manager and a grace on both sides, and ten thousand employees. Nothing is cut.
     #[test]
     fn the_longest_lines_fit_whole() {
-        for line in lines(&[group(2, 10_000)]) {
+        for line in told(lines(&[group(2, 10_000)]), true).lines {
             assert!(line.text().len() <= MAX_WORDING_BYTES);
             assert!(line.text().ends_with("at most {1} a shift."), "{line}");
         }
@@ -267,7 +277,14 @@ mod tests {
     fn further_groups_are_counted_in_one_line() {
         let groups = |n: u64| (0..n).map(|at| group(2 + at, 3)).collect::<Vec<_>>();
         assert_eq!(lines(&groups(4)).len(), 8);
-        let last = |n| lines(&groups(n)).last().expect("a line").text().to_owned();
+        let last = |n| {
+            told(lines(&groups(n)), true)
+                .lines
+                .last()
+                .expect("a line")
+                .text()
+                .to_owned()
+        };
         assert_eq!(lines(&groups(5)).len(), 9);
         assert_eq!(
             last(5),
@@ -277,5 +294,15 @@ mod tests {
             last(7),
             "If it passes, the cost of lateness also changes for 3 more groups of employees."
         );
+    }
+
+    /// A line that cannot be built is not silently missing.
+    #[test]
+    fn a_missing_line_is_not_complete() {
+        assert!(told(lines(&[]), true).complete);
+        let mut broken = lines(&[group(2, 1)]);
+        broken[1] = None;
+        let answer = told(broken, true);
+        assert_eq!((answer.lines.len(), answer.complete), (1, false));
     }
 }

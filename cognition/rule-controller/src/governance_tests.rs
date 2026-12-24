@@ -309,3 +309,29 @@ fn a_rule_block_without_governance_encodes_as_before_arc_380() {
         serde_json::to_vec(&voting).expect("encodes")
     );
 }
+
+/// What a ballot would change (`effects`, `ARC-412`) is for reading: with and without it a seat decides the same,
+/// request for request, over seeds that vote both ways.
+#[test]
+fn the_effects_of_a_ballot_change_no_decision() {
+    let even = policy(r#"{ "stances": [ { "provision": "fines", "base": 500 } ] }"#);
+    let mut chosen = std::collections::BTreeSet::new();
+    for seed in 0..40 {
+        let controller = controller(seed, even.clone());
+        for change in ["enact", "repeal"] {
+            let plain = observation(7, change, false, 0);
+            let mut told = serde_json::to_value(&plain).expect("encodes");
+            let ballot = told
+                .pointer_mut("/entities/0/components/0/payload/0")
+                .expect("the ballot");
+            ballot["effects"] = json!([
+                { "text": "If it passes, for 1 employee: lateness costs no money.", "refs": [] }
+            ]);
+            let told: Observation<Value> = serde_json::from_value(told).expect("decodes");
+            assert_ne!(told, plain);
+            assert_eq!(controller.decide(&told), controller.decide(&plain));
+            chosen.insert(choice(&controller, &told));
+        }
+    }
+    assert!(chosen.contains(&Some("yes".to_owned())) && chosen.contains(&Some("no".to_owned())));
+}

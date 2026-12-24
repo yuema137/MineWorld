@@ -878,7 +878,7 @@ One provision as written.
 | `pass_permille` | whole number | yes | — | at least 0 | Yes votes needed, per mille of votes cast, 1 … 1 000: passed when yes × 1 000 ≥ this × cast. |
 | `proposers` | [RawSelection](#configure-governance-rawselection) | no | — | — | Who may propose a ballot on it: the Persons carrying this tag; the electorate when unsaid. |
 | `quorum` | whole number | yes | — | at least 0 | Votes cast a ballot needs to count, 1 … 10 000; abstentions do not count. |
-| `show_effects` | true or false | no | `false` | — | Whether every eligible voter reads, while a ballot is open, what the provision would change, such as what lateness would cost and for how many employees; false when unsaid. Where a rule applies to a single employee, voters may recognise that person. |
+| `show_effects` | true or false | no | `false` | — | Whether every eligible voter reads, while a ballot on it is open, what it would change, in the words of the packs whose rules change; false when unsaid. Where a rule applies to a single employee, voters may recognise that person. |
 | `title` | text | no | `null` | — | A title for display, at most 80 bytes; no System reads it. |
 | `voting_minutes` | whole number | yes | — | at least 0 | How long a ballot is open, in minutes, 15 … 43 200. |
 

@@ -15,6 +15,7 @@ from mineworld_cognition.controller.intent import build
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request
 from mineworld_cognition.controller.situation import Situation
+from mineworld_cognition.controller.triggers import feeling_due, felt_of
 from mineworld_cognition.controller.validate import Attempt, validate
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -171,4 +172,20 @@ def test_a_ballot_without_effects_reads_as_before() -> None:
     situation = Situation.of(_observation(governed=True), NameBook.load(open_view()))
     assert situation.governance == (
         "Ballot 1 open until 09:00: enact lateness-fines; I have not voted",
+    )
+
+
+def test_a_changed_line_is_no_occasion_to_think() -> None:
+    names = NameBook.load(open_view())
+    said = [
+        {"text": f"Now, for the same {n} employees: lateness costs no money.", "refs": []}
+        for n in (2, 3)
+    ]
+    before, after = (
+        Situation.of(_observation(governed=True, effects=[line]), names) for line in said
+    )
+    assert before.governance != after.governance
+    assert feeling_due(felt_of(after), felt_of(before)) is None
+    assert before.next == after.next, (
+        "the next part of my day, the other thing a seat watches, is untouched"
     )

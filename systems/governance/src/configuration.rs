@@ -7,7 +7,7 @@
 //!   lateness-fines:
 //!     title: Fines for lateness        # display only; no System reads it
 //!     in_force: false                  # at genesis
-//!     show_effects: false              # true: voters read what it would change, staff terms included
+//!     show_effects: false              # true: voters read what a ballot on it would change
 //!     electorate: { tag: resident }    # Persons carrying this tag; omitted = every Person
 //!     proposers:  { tag: resident }    # who may `propose`; omitted = the electorate
 //!     quorum: 3                        # votes cast, 1 … 10 000
@@ -168,9 +168,9 @@ struct RawProvision {
     /// Whether the provision is in force when the world begins; false when unsaid.
     #[serde(default)]
     in_force: bool,
-    /// Whether every eligible voter reads, while a ballot is open, what the provision would change, such as what
-    /// lateness would cost and for how many employees; false when unsaid. Where a rule applies to a single employee,
-    /// voters may recognise that person.
+    /// Whether every eligible voter reads, while a ballot on it is open, what it would change, in the words of the
+    /// packs whose rules change; false when unsaid. Where a rule applies to a single employee, voters may recognise
+    /// that person.
     #[serde(default)]
     show_effects: bool,
     /// Who may vote: the Persons carrying this tag; every Person when unsaid.

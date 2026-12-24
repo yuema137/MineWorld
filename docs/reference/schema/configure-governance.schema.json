@@ -97,7 +97,7 @@
         },
         "show_effects": {
           "default": false,
-          "description": "Whether every eligible voter reads, while a ballot is open, what the provision would change, such as what lateness would cost and for how many employees; false when unsaid. Where a rule applies to a single employee, voters may recognise that person.",
+          "description": "Whether every eligible voter reads, while a ballot on it is open, what it would change, in the words of the packs whose rules change; false when unsaid. Where a rule applies to a single employee, voters may recognise that person.",
           "type": "boolean"
         },
         "title": {

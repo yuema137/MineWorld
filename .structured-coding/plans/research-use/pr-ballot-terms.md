@@ -166,6 +166,7 @@ the catalog, only for an open ballot on a provision with `show_effects`.
   | The grace changes and there is no fine before, after or both | also `complete: false`: the grace still decides who is recorded as late, and no clause says so |
   | `window_days`, `warning_at` or `final_at` changes | also `complete: false` |
   | Only `announce_topic` changes | nothing. It says where terms are posted, and is no rule for staff |
+  | A **manager's** own grace, window or thresholds change | also `complete: false`, even where the lines for staff state the new grace: no line is about the manager (*clarified 2026-12-24*) |
 
   The comparison names every field of `EmploymentParameters`, so a field added later does not compile until it is placed in this
   table.
@@ -174,6 +175,8 @@ the catalog, only for an open ballot on a provision with `show_effects`.
   `motivation` return no lines and `complete: false` until they have words of their own.
 - **No pack answers.** The line is "No rule in this world is tied to it." It is true only while every pack that can answer is in
   the catalog, so BT-a includes the gate of §6.
+  *Clarified 2026-12-24:* a host that registers no catalog cannot know this. There the line is "It changes rules that are not
+  described here."
 - **`governance` knows no employees.** Every sentence that speaks of employees or lateness comes from `employment`.
 - **Names.** A place is a typed reference. A voter who never learned its name reads "somewhere", as in every wording. The
   documentation of `show_effects` says: "Where a rule applies to a single employee, voters may recognise that person." The count
@@ -193,6 +196,8 @@ gone, unless the person spoke of them. Reading terms later is the archive's part
 
 None of these needs words on the ballot.
 
+- **Two employers at one workplace** (*recorded 2026-12-24*). Their groups stay apart, in the order of §3.4, but the line names
+  the place and not the employer, because Organizations have no names until FR-3. A voter then reads two groups at one place.
 - **The rule in force when somebody is late applies,** not the one in force at the vote.
 - **Another provision may pass after somebody has voted.** The "Now" line follows; the vote is already cast.
 - **A fine that cannot be paid moves no money.** `economy` states `deduction-unpaid`.

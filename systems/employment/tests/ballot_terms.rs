@@ -405,6 +405,14 @@ fn what_counts_as_a_change() {
         ),
         [fines[0], fines[1], ALSO]
     );
+    // `final_at` below `warning_at` is read as `warning_at` (3 here, before and after): nothing changes.
+    assert_eq!(
+        read(
+            r#"{ "warning_at": 3, "final_at": 3 },
+               { "while": "lateness-fines", "final_at": 2 }"#
+        ),
+        [SAME]
+    );
     // The grace decides who is recorded as late, also where lateness costs nothing, before or after.
     assert_eq!(
         read(r#"{ "while": "lateness-fines", "grace_minutes": 10 }"#),
@@ -442,6 +450,31 @@ fn a_change_for_the_manager_alone_is_not_hidden() {
             "It also changes rules that are not described here.",
         ]
     );
+}
+
+/// The same with a fine before and after: for staff the clauses would tell the new grace, for a manager nothing does.
+#[test]
+fn a_managers_new_grace_is_not_described_even_beside_a_fine() {
+    let section = r#"{ "parameters": [ { "deduction_enabled": true, "per_late_minute": 5, "cap_per_shift": 300 },
+        { "while": "lateness-fines", "grace_minutes": 10 } ] }"#;
+    let read = |jobs: &[(&str, &str)]| {
+        let mut town = town(jobs, section, ENACT);
+        town.advance(READING);
+        lines(&town, "alice", 0)
+    };
+    const ALSO: &str = "It also changes rules that are not described here.";
+    assert_eq!(
+        read(&[("carol", MANAGER)]),
+        [
+            "If it passes, the cost of lateness stays the same for every employee.",
+            ALSO
+        ]
+    );
+    let with_staff = read(&[("carol", MANAGER), ("dave", EIGHT_HOURS)]);
+    assert_eq!(with_staff.len(), 3);
+    assert!(with_staff[0].starts_with("If it passes, for 1 employee at the cafe: "));
+    assert!(with_staff[0].contains("more than 10 minutes late"));
+    assert_eq!(with_staff[2], ALSO);
 }
 
 /// The section does not name the provision.

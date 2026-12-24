@@ -365,7 +365,11 @@ fn unsaid_effects_leave_no_trace() {
         String::from_utf8(fact.payload().payload().to_vec()).expect("JSON")
     };
     let plain = file(1, 501, "");
-    assert!(!configured(&plain).contains("show_effects"));
+    // The bytes this pack wrote before the key existed, so a save from then is read as it was and compares equal.
+    assert_eq!(
+        configured(&plain),
+        r#"{"provisions":[{"id":"fines","title":"Fines for lateness","in_force":false,"electorate":{"tag":"resident"},"proposers":{"tag":"resident"},"quorum":1,"pass_permille":501,"voting_minutes":60}],"ballots":[{"provision":"fines","change":"enact","opens_at":3600,"entry":0}]}"#
+    );
     assert!(
         configured(&plain.replace("    quorum", "    show_effects: true\n    quorum"))
             .contains("\"show_effects\":true")
