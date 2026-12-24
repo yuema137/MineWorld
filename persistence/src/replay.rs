@@ -5,7 +5,7 @@
 //! compared, **as bytes**, with what the save recorded (`ARC-25`). A single differing byte refuses the
 //! load and names the revision; nothing is repaired.
 
-use mineworld_contracts::EventEnvelope;
+use mineworld_contracts::{EventEnvelope, WorldTime};
 use mineworld_kernel::{Advanced, Dispatched, InstalledSystemRecord, KernelError, World};
 
 use crate::backend::{FactRow, PersistenceBackend, StoredRevision};
@@ -215,6 +215,50 @@ pub fn verify(
     let manifest = manifest(backend)?;
     check_composition(&manifest.composition, &composed.composition())?;
     reexecute(backend, &mut composed, WorldRevision::from_raw(0))
+}
+
+/// The world of a save as it stood at `at`: the journal re-executed from genesis into `composed`, with
+/// [`verify`]'s comparison of every revision, up to and including what happened at `at`.
+///
+/// For a tool that asks what somebody held on a day gone by. `after_each` sees the world after every
+/// revision applied, and once more at the end. Of an advance that ran past `at`, only what was due up to
+/// `at` is applied, and that part is not compared: the save has no answer of its own for it. Reads the save
+/// and writes nothing.
+pub fn replay_until(
+    backend: &dyn PersistenceBackend,
+    mut composed: World,
+    at: WorldTime,
+    mut after_each: impl FnMut(&World),
+) -> Result<World, PersistError> {
+    let manifest = manifest(backend)?;
+    check_composition(&manifest.composition, &composed.composition())?;
+    let mut expected = WorldRevision::GENESIS;
+    let mut begun = false;
+    for stored in backend.revisions_after(WorldRevision::from_raw(0))? {
+        let stored = stored?;
+        if stored.revision != expected {
+            return Err(PersistError::Damaged {
+                detail: format!(
+                    "the journal has {} where {expected} should be",
+                    stored.revision
+                ),
+            });
+        }
+        let entry: JournalEntry = decode(&stored.entry, "journal entry")?;
+        if entry.input.at() > at {
+            break;
+        }
+        reproduce(&mut composed, &stored)?;
+        begun = true;
+        after_each(&composed);
+        expected = expected.next();
+    }
+    if !begun {
+        return Err(PersistError::NotBegun { at });
+    }
+    let _ = composed.advance_to(at)?;
+    after_each(&composed);
+    Ok(composed)
 }
 
 /// Re-executes a save from a snapshot it holds — a retained anchor, typically — to its head, with

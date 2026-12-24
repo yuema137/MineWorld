@@ -1,6 +1,6 @@
 //! Every way creating, resuming, driving or verifying a persisted world can refuse.
 
-use mineworld_contracts::SystemId;
+use mineworld_contracts::{SystemId, WorldTime};
 use mineworld_kernel::{KernelError, SystemVersion};
 use thiserror::Error;
 
@@ -106,6 +106,13 @@ pub enum PersistError {
         revision: WorldRevision,
         /// The revisions the save does hold a snapshot at, in order.
         retained: Vec<WorldRevision>,
+    },
+
+    /// The world was asked for as it stood before it began.
+    #[error("the world had not begun at second {}", .at.seconds())]
+    NotBegun {
+        /// The instant asked for.
+        at: WorldTime,
     },
 
     /// A commit failed after the world had applied the input, so the world in memory is ahead of
