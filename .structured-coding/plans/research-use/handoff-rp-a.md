@@ -155,3 +155,10 @@ Exact next command:
 - Open: (1) re-run alone `test_controller_{resilience,server,unconfirmed_leave}.py`; (2) read CI on the pushed head against
   main's known reds; (3) `scripts/baselines.txt`: the long record was stopped (memory; it saves nothing until the end).
   Record it again one world at a time once the lanes are quiet, as a second push or a follow-up PR.
+
+## Checkpoint 2026-12-23 — merged #859, #876, #878 and #877; everything recorded once
+
+- Goldens, 3D saves and the guide are recorded once, on `042c23dc8` (Rust unchanged since but for one test fix in `motivated`).
+- `guide` write mode aligns lines by position: with moved numbers it replaced asserted lines by `wall` and `history` ones. Update the
+  asserted lines from a failing check's output instead, and the prose that quotes them, in both languages.
+- Open: the naming comparison's floor (ledger, a6); `scripts/baselines.txt` one world at a time, as a follow-up.

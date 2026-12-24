@@ -805,6 +805,30 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   The bound was set for RP-a alone and is not widened. The two-day file's `relationship-changed` 0 -> 19 (16 before
   #877) follows accepted activities 26 -> 37: most of these facts are caused by an activity ending. Main's own
   three-day file has 13. The per-kind and town bounds PASS wherever they are judged.
+- **The naming comparison parts sooner (2026-12-23, OPEN for the red team).** `social_composition`
+  `without_naming_every_other_system_…` FAILS on this merge: the two worlds part after 3 443 facts and 42 replies, under
+  the floor of 4 000 and 100 that #862's red team fixed. The cause is the documented one: "someone else" and a name cut a
+  quotation at different places, so a line lasts another second. Where that first happens is chance. Seeds 7 to 14 part at
+  3 443/42, 3 083/20, 1 679/7, 6 980/265, 2 989/37, 4 026/130, 3 885/103, 2 945/25 (facts/replies): 6 of 8 are under the floor, and
+  #862's 8 394/254 was one draw. In each seed everything compared before the parting is the same. The floor is not lowered here and no
+  passing seed is picked. Recommended: compare several seeds and put the floor on their total.
+- **Validation of that merge (2026-12-23).** Two tests that other PRs added still used the removed stride (`motivated` from #877,
+  `price-reporter` from #869): git merged both without a conflict and only workspace clippy found the second.
+  On `ac08ee1de` and its parents; the commits after the merges change only test code, the guide and Markdown.
+  - PASS, Rust: `decisions`, `lakeside_bodies`, `posture_life`, `sleep_until`, `reply_consults`, `run_restart`, `hosted_replies`, `interaction_runs`, `lockstep_run` (with its ignored tests), `run`, `cadence_invariance`, `walk_parity`, `hosted_town`, `lateness`, `punctuality`, `motivated_town`, `reference`, `server_command`, `host_clock`, `perceived`; `client_3d_undrawn` on the new saves; the crates `rule-controller`, `motivated`, `decision`, `conversation`, `movement`, `bodies`, `price-reporter`; `worldpack` `social_cafe`; `guide` 59 of 59; workspace clippy with `-D warnings`.
+  - PASS, Python: `test_lockstep_run` 6, `test_lockstep_closings` 4, second-speaker, seat, daily, scheduled, leave-early and lockstep gateway/scheduled/seat 94, `sdk/python/tests` 168 without `test_real_resume.py`; ruff, pyright.
+  - PASS before today's merges, not repeated: the 12x gait checks at 1x and 12x, `conversation_and_presence`, `configure`, `client_text`, `run.sh admin`; Larkfield with bodies, 0 stranded.
+  - FAIL: the tests in the table above.
+  - NOT RUN locally: the 2D client tests, the other 3D tests, the rest of the Python tests, `cargo deny`.
+
+  Failing on main `bebee38d4` as well:
+
+  | Test | Finding |
+  | --- | --- |
+  | `test_lockstep_daily_life::test_six_lm_people…` | main: #855 edited the frozen `daylife.py`, so its hash check fails |
+  | `sdk/python/tests/test_real_server.py::test_two_seats…` | main (6 of 6 fail there): since #862 a second line straight after the first is `busy` |
+  | `sdk/python/tests/test_real_resume.py` | main, same cause: `Speaker.say` spins forever waiting for the second line. Not run here, stopped after 23 minutes. |
+  | `test_controller_server::test_b…` | main, intermittent: 1 of 6 fails there, 3 of 8 here. Too few runs to compare the rates; cause unknown. |
 - **Fewer kicks and throws: less time beside the objects, the same rate (red team R4, 2026-12-23).** Social Café, 30 days,
   seeds 7 to 15, main `e2a54383c` against `efd1b15a7` (`evidence/research-parity/rp-a/loose_objects.py` over the saves):
 

@@ -393,7 +393,6 @@ fn publishes(observation: &Observation<Value>, elapsed: i64) -> bool {
                 seed: Seed::new(7),
                 elapsed: SimDuration::from_seconds(elapsed),
                 period: SimDuration::from_seconds(PACE),
-                stride: SimDuration::from_seconds(30),
                 observation,
             },
         )
