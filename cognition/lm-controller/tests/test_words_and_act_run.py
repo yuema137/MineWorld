@@ -82,8 +82,8 @@ def _the_reason_stays_with_the_person(lane: Lane, first_day: int) -> None:
 
 
 def _each_item_is_told_once(lane: Lane) -> None:
-    """`notice_received`: what Alice was handed is what she was told she got, over both runs. The shop she buys from has
-    no name that anybody perceives in this town, so the line names nobody; who handed her what is read from the facts."""
+    """`notice_received`: what Alice was handed is what she was told she got, over both runs, and from where. What she
+    gave Bob, he was told he has from her."""
     told, last = 0, 0
     for decision in lane.decisions("alice"):
         trigger = decision["input"]["trigger"]
@@ -92,10 +92,19 @@ def _each_item_is_told_once(lane: Lane) -> None:
                 continue
             last = decision["input"]["observation"]["at"]
             for item in line.removeprefix("I now have: ").rstrip(".").split("; "):
-                assert " from " not in item, line
+                assert item.partition(" from ")[2] == "The Daily Bean", line
                 count = re.search(r" \((\d+)", item)
                 told += 1 if count is None else int(count[1])
     me = lane.decisions("alice")[0]["input"]["observation"]["observer"]
+    gifts = [
+        item
+        for decision in lane.decisions("bob")
+        for line in decision["input"]["trigger"]["words"].split("\n")
+        if line.startswith("I now have: ")
+        for item in line.removeprefix("I now have: ").rstrip(".").split("; ")
+        if item.endswith(" from Alice Moreau")
+    ]
+    assert gifts, "Bob was told what Alice gave him, and by her name"
     facts = [PerceivedEvent.model_validate(fact) for fact in lane.facts()]
     received = Received()
     received.heard([fact for fact in facts if fact.at <= last], EntityId(me))

@@ -54,10 +54,15 @@ def person(entity: str) -> dict[str, str]:
     return {"entity": entity, "entity_type": "person"}
 
 
+def _to(place: str) -> dict[str, Any]:
+    where = {"entity": place, "entity_type": "place"}
+    return {"place": {"place": where, "local": None, "facing": None}}
+
+
 def walk_started(event: str, at: int) -> dict[str, Any]:
     """As movement states it (`systems/movement/src/event.rs`): a typed person and where they go."""
-    to = {"place": {"place": {"entity": STREET, "entity_type": "place"}}}
-    return fact(event, "walk-started", {"person": person(OBSERVER), "destination": to}, at)
+    payload = {"person": person(OBSERVER), "destination": _to(STREET)}
+    return fact(event, "walk-started", payload, at)
 
 
 def sold(event: str, at: int) -> dict[str, Any]:
@@ -116,7 +121,7 @@ def seen(
         ]
         mine.append(_record(OBSERVER, "needs", {"felt": entries}))
     if walking:
-        mine.append(_record(OBSERVER, "walking", {"to": to}))
+        mine.append(_record(OBSERVER, "walking", {"destination": _to(to), "next": []}))
     if asleep:
         mine.append(_record(OBSERVER, "asleep", {"asleep": True, "since": 0}))
     name = {PLACE: "Bakery", STREET: "High Street"}[place]
@@ -138,7 +143,6 @@ def seen(
             "payload": payload,
         }
 
-    there = {"to": {"place": {"place": {"entity": to, "entity_type": "place"}}}}
     return {
         "observer": OBSERVER,
         "at": at,
@@ -158,7 +162,7 @@ def seen(
         "affordances": [
             offer("talk", BOB, None),
             offer("purchase", None, {"item": item}),
-            offer("walk-to", None, there),
+            offer("walk-to", None, {"to": _to(to)}),
         ],
     }
 
