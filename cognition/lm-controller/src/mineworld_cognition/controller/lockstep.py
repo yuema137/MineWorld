@@ -68,6 +68,7 @@ from mineworld_cognition.controller.deadline import NEVER, Expired
 from mineworld_cognition.controller.hold import MovedOn, stale, turn_lost, waits
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
+    MIB,
     Counters,
     DecisionInput,
     DecisionLog,
@@ -206,7 +207,9 @@ class LockstepSeat:
         self._homes = homes
         self._fill = config.fill
         self._store_dir = store_dir
-        self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
+        self._log = DecisionLog(
+            store_dir / f"{key}.decisions.jsonl", self._controller.decision_log_mib * MIB
+        )
         self._state_path = store_dir / f"{key}.lockstep.json"
         self._said_from = SaidFrom()
         self._held: HeldSeat | None = None
