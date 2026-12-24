@@ -471,9 +471,10 @@ static func take_order() -> Array:
 	return order
 
 
-## Measure, once per set on this body, the seated loop's hips height and hips-over-seat: the loop is started hidden
-## for the two frames the tree needs to write the pose. Selects the set. Returns the hips-over-seat (world metres),
-## or -1.
+## Measure, once per set on this body, the seated loop's hips height, hips-over-seat and reach, hidden, at the loop's
+## first instant. The loop breathes, so a pose read after some frames depended on how long those frames took (#830:
+## the stool's reach differed by up to 5 mm between frame rates). Selects the set. Returns the hips-over-seat (world
+## metres), or -1.
 func _measure_seat(kind: String) -> float:
 	_seat_set = kind
 	if not _seat_over.has(kind):
@@ -485,13 +486,13 @@ func _measure_seat(kind: String) -> float:
 		if h._feet:
 			h._feet.set_enabled(false)
 		h._play("%s_idle" % kind, true)
-		await h.get_tree().process_frame
-		await h.get_tree().process_frame
+		# the tree writes the started loop's pose now, at 0 s, whatever the frame rate
+		h._tree.advance(0.0)
 		_seat_hips[kind] = h.skeleton.get_bone_global_pose(h.skeleton.find_bone("Hips")).origin.y
 		_seat_over[kind] = SeatContact.hips_over_seat(h)
 		_take_seat_m[kind] = _reach_now()
 		# back to standing, so a transition starts from the standing state the body was drawn in: still hidden, and
-		# with the IK still off, until the tree has written the standing pose again (two frames, as above), so
+		# with the IK still off, until the tree has written the standing pose again (two frames), so
 		# neither the drawing nor the IK's carried residual keeps anything of the measured seated pose
 		h._play(Human.MOVE_STATE, true)
 		await h.get_tree().process_frame

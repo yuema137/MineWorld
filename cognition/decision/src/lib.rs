@@ -7,6 +7,7 @@
 //! Seed, Consult                          what a consult is given besides the parameters
 //! Draw, mix                              the seeded, counter-based draws (draw.rs)
 //! PerHour, chance_ppm, check_period      initiative as a world-time rate, and its consult bound (rate.rs)
+//! LeavesOwnWill                          a model that decides in a person's place (own_will.rs)
 //! ModelParameters, bounded               typed, bounded parameters (parameters.rs)
 //! file_schema                            decisions.yaml as JSON Schema, for the reference (schema.rs)
 //! ActAdapter, ScheduledAct, Act          a scheduled act's adapter and its decoded runtime (act.rs)
@@ -27,6 +28,7 @@ mod format;
 mod json;
 mod model;
 mod models;
+mod own_will;
 mod parameters;
 mod rate;
 mod read;
@@ -48,6 +50,7 @@ pub use model::{
     reply_lookback,
 };
 pub use models::{Catalog, Decoded};
+pub use own_will::LeavesOwnWill;
 pub use parameters::{ModelParameters, bounded};
 pub use rate::{CadenceTooSlow, MILLION, PerHour, chance_ppm, check_period, longest_gap};
 pub use read::{CHAIN_LINKS, DecisionList, DecisionsError, Fallback, MemoryChoice};
@@ -69,6 +72,9 @@ pub mod __private {
 
 #[cfg(test)]
 mod draw_tests;
+
+#[cfg(test)]
+mod own_will_tests;
 
 #[cfg(test)]
 mod parameters_tests;

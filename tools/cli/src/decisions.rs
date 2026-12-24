@@ -13,19 +13,22 @@
 //! here, so they read one list the same way.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use mineworld_contracts::{EntityKey, EntityType};
+use mineworld_contracts::{ActionTypeId, EntityKey, EntityType};
 use mineworld_decision::{
-    ClassRef, DecisionList, Origin, ResolvedDecisions, Roster, ScheduledActJson, SeatEntry,
-    SeatOverride,
+    ClassRef, DecisionList, LeavesOwnWill, Origin, ResolvedDecisions, Roster, ScheduledActJson,
+    SeatEntry, SeatModel, SeatOverride,
 };
 use mineworld_installed_models::Model;
+use mineworld_kernel::World;
 use mineworld_worldpack::{ClassName, Classed, PackRoots, WorldPack};
 
 use crate::described;
 
 /// What `run`'s header and the server's `town:` statement say about an external model's seat.
-pub const RUN_HOSTS_NONE: &str = "run hosts no out-of-process model";
+pub const RUN_HOSTS_NONE: &str =
+    "run hosts no out-of-process model; its fallback leaves own-will acts alone";
 
 /// What `mineworld decisions` says about an external model's seat: `run` runs the fallback unless `--cognition`
 /// hosts the model in lockstep (`ARC-383`, which reverses QS24-12 under that flag only).
@@ -34,6 +37,36 @@ pub const LISTED_EXTERNAL: &str =
 
 /// What the server says about an external model's seat: it runs the fallback until the model joins.
 pub const SERVER_FALLBACK: &str = "in-server until the model's process takes the seat over";
+
+/// The acts `world`'s Systems declare as the person's own will (`ARC-407`).
+pub fn own_will(world: &World) -> Vec<ActionTypeId> {
+    world.systems().own_will().cloned().collect()
+}
+
+/// `model` when it decides in a person's place: it leaves the acts `own_will` alone.
+pub fn in_their_place(model: &Arc<dyn SeatModel>, own_will: &[ActionTypeId]) -> Arc<dyn SeatModel> {
+    Arc::new(LeavesOwnWill::new(
+        Arc::clone(model),
+        own_will.iter().cloned(),
+    ))
+}
+
+/// Each seat's in-process model in roster order, `None` where a chain ends at `none`: a seat assigned an external
+/// model runs its fallback in that person's place.
+pub fn seat_models(resolved: &ResolvedDecisions, world: &World) -> Vec<Option<Arc<dyn SeatModel>>> {
+    let own_will = own_will(world);
+    resolved
+        .seats()
+        .iter()
+        .map(|seat| {
+            let model = seat.drives.as_ref()?.model();
+            Some(match seat.assigned {
+                Some(_) => in_their_place(model, &own_will),
+                None => Arc::clone(model),
+            })
+        })
+        .collect()
+}
 
 /// The operator's decision-list flags.
 #[derive(Debug, Clone, Default)]
