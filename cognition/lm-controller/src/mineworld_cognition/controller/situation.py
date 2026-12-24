@@ -29,18 +29,20 @@ from collections.abc import Sequence
 from typing import Any, NamedTuple, cast
 
 from mineworld_sdk import door_names, ways
-from mineworld_sdk.wire.contract import Observation, PlaceId
+from mineworld_sdk.wire.contract import Observation, PlaceId, Wording
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
 from mineworld_cognition.memory.names import NameBook, tag_label
 from mineworld_cognition.memory.render import worded
+from mineworld_cognition.memory.scopes.interface import Tie
 
 DISPLAY_NAME_COMPONENT = "display-name"
 PASSAGES_COMPONENT = "passages"
+ACQUAINTANCES_COMPONENT = "acquaintances"
 PLACE = "place"
 AGENDA_COMPONENT = "agenda"
 HOME_COMPONENT = "home"
@@ -849,6 +851,28 @@ def anchors_of(observation: Observation) -> tuple[Anchor, ...]:
         if kind in ANCHOR_KINDS and entity.id not in found:
             found[entity.id] = Anchor(entity.id, kind)
     return tuple(found.values())[:QUERY_ANCHORS]
+
+
+def ties_of(observation: Observation) -> tuple[Tie, ...]:
+    """My own ties that my `acquaintances` record puts in words (`ARC-400`), in the record's order: whom, and the
+    owner's words as they read now. Never another person's record. An entry without words, or one that does not read,
+    is left out."""
+    record = _component(observation, ACQUAINTANCES_COMPONENT)
+    known = record.get("known") if isinstance(record, dict) else None
+    ties: list[Tie] = []
+    for entry in known if isinstance(known, list) else []:
+        if not isinstance(entry, dict) or entry.get("words") is None:
+            continue
+        counterpart = entry.get("counterpart")
+        whom = counterpart.get("entity") if isinstance(counterpart, dict) else None
+        if not isinstance(whom, str):
+            continue
+        try:
+            words = Wording.model_validate(entry["words"])
+        except ValidationError:
+            continue
+        ties.append(Tie(entity=EntityId(whom), words=words))
+    return tuple(ties)
 
 
 def _is_at(observation: Observation, entity: EntityId, place: PlaceId | None) -> bool:

@@ -153,6 +153,13 @@ RENDERERS: dict[str, Renderer] = _registry()
 """Event type → renderer. A pack's renderer is registered here; any other type renders generically."""
 
 
+STANDING: frozenset[str] = frozenset({"acquaintance-authored"})
+"""Facts that state how things already stood when the world began, whose owner also discloses that state to me
+(`ARC-400`). Held and citable, but `ambient`: the state is read where it stands, as it is now, and a line fixed at
+genesis would soon contradict it, or name "someone" whose name came later."""
+STANDING_IMPORTANCE = 50
+
+
 def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
     """The fact's renderer's result, with its payload anchors: one generic scan, the same for every renderer,
     so no renderer declares anchors and no gist changes. The seat's own entity is never its anchor, even under a
@@ -162,6 +169,8 @@ def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         from mineworld_cognition.memory.render.worded import render_worded
 
         rendered = render_worded(fact, me, names)
+        if fact.event_type in STANDING:
+            rendered = replace(rendered, salience="ambient", importance=STANDING_IMPORTANCE)
     else:
         rendered = RENDERERS.get(fact.event_type, generic)(fact, me, names)
     anchors = tuple(anchor for anchor in payload_anchors(fact) if anchor.entity != me)
