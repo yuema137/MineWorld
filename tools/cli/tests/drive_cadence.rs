@@ -155,8 +155,9 @@ fn a_run_stopped_and_resumed_states_the_same_facts() {
 fn drive_as_a_fallback_is_asked_when_drive_itself_would_be() {
     let own = fresh("drive-own");
     let direct = run("1", "2", &own, &[]);
-    let list = fresh("drive-fallback-list").join("decisions.yaml");
-    std::fs::create_dir_all(list.parent().expect("a directory")).expect("made");
+    let lists = fresh("drive-fallback-list");
+    std::fs::create_dir_all(&lists).expect("made");
+    let list = lists.join("decisions.yaml");
     std::fs::write(
         &list,
         "models:\n  drive: {}\n  lm: { fallback: drive }\ndefault: lm\n",
