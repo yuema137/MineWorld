@@ -255,6 +255,14 @@
       "additionalProperties": false,
       "description": "The `[controller]` table: the consult's bounds and the seat's timing (pr-s10-p6 \u00a75.13).",
       "properties": {
+        "answer_tokens": {
+          "default": 256,
+          "description": "The most tokens the model may write in one answer, from 128 to 2048. A longer answer is cut and asked again. An answer with words, an act and several citations needs more than the default: 512 is enough.",
+          "maximum": 2048,
+          "minimum": 128,
+          "title": "Answer Tokens",
+          "type": "integer"
+        },
         "consult_deadline_s": {
           "default": 20,
           "description": "Wall seconds from a trigger's receipt to the submit, from 1 to 120.",
@@ -276,6 +284,14 @@
           "description": "Whether the seat is consulted on its own life's turns (pr-lm-daily-life r5): when a walk it chose ends (`reached`), when a part of its own agenda begins (`agenda`), and on the interim rhythm (`think_every_minutes`). `false` pins all three off, as a bounded live check or a counterfactual does; the home and day lines of the prompt stay, since they only state disclosed facts.",
           "title": "Daily Life",
           "type": "boolean"
+        },
+        "decision_log_mib": {
+          "default": 8,
+          "description": "The size in MiB, from 1 to 1024, at which a seat's decision log starts a new file. Two files are kept and the older is replaced, so a run whose log must be whole for the `claims` report needs it large enough.",
+          "maximum": 1024,
+          "minimum": 1,
+          "title": "Decision Log Mib",
+          "type": "integer"
         },
         "feeling": {
           "default": true,
@@ -320,6 +336,12 @@
           "minimum": 1,
           "title": "Max Calls",
           "type": "integer"
+        },
+        "name_check": {
+          "default": true,
+          "description": "Whether words that name a person or a place nothing shown to the seat names are asked again once and, named again, not said; nobody speaks or acts instead. English only: a seat of another `locale` is not checked. A wrong price, hour or rule is never refused.",
+          "title": "Name Check",
+          "type": "boolean"
         },
         "reask_minutes": {
           "default": 15,
@@ -366,6 +388,12 @@
           "minimum": 0,
           "title": "Think Every Minutes",
           "type": "integer"
+        },
+        "words_with_act": {
+          "default": false,
+          "description": "Whether one answer may hold words and an act (`ARC-402`): the person speaks and does one thing, each judged and settled alone. `false`, the default, keeps one act per answer and the request byte for byte. In a lockstep run a seat with it needs `1 + 2 x attempts` of its `semantic` retry layer to be at most the requests one step allows, 5.",
+          "title": "Words With Act",
+          "type": "boolean"
         }
       },
       "title": "ControllerConfig",
@@ -375,6 +403,21 @@
       "additionalProperties": false,
       "description": "The same keys as `[controller]`, each optional: a `[seat_overrides.<key>.controller]` table.",
       "properties": {
+        "answer_tokens": {
+          "anyOf": [
+            {
+              "maximum": 2048,
+              "minimum": 128,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` answer_tokens for this seat.",
+          "title": "Answer Tokens"
+        },
         "consult_deadline_s": {
           "anyOf": [
             {
@@ -402,6 +445,21 @@
           "default": null,
           "description": "Overrides `[controller]` daily_life for this seat.",
           "title": "Daily Life"
+        },
+        "decision_log_mib": {
+          "anyOf": [
+            {
+              "maximum": 1024,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` decision_log_mib for this seat.",
+          "title": "Decision Log Mib"
         },
         "greet_cooldown_s": {
           "anyOf": [
@@ -476,6 +534,19 @@
           "description": "Overrides `[controller]` max_calls for this seat.",
           "title": "Max Calls"
         },
+        "name_check": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` name_check for this seat.",
+          "title": "Name Check"
+        },
         "reask_minutes": {
           "anyOf": [
             {
@@ -548,6 +619,19 @@
           "default": null,
           "description": "Overrides `[controller]` think_every_minutes for this seat.",
           "title": "Think Every Minutes"
+        },
+        "words_with_act": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` words_with_act for this seat.",
+          "title": "Words With Act"
         }
       },
       "title": "ControllerOverrides",

@@ -536,6 +536,9 @@ const NAMING_DAYS: u64 = 3;
 /// quotation is cut and so makes the line a second longer. That is chance. Seeds 7 to 14 parted after 3 443, 3 083, 1 679,
 /// 6 980, 2 989, 4 026, 3 885 and 2 945 facts, so one seed's count says little, and a floor under it fails whenever anything
 /// moves the conversations. (#862 set 4 000 facts and 100 replies on seed 7, which then reached 8 394 and 254.)
+///
+/// The replies are uneven: seed 10 alone reached 265 of the 629. If that floor ever fails while the facts floor holds,
+/// look at the seeds one by one before touching the number.
 const MIN_COMPARED: usize = 8 * 2_000;
 const MIN_SUBSTITUTED: usize = 8 * 25;
 /// How far, in percent, the day-level fact counts, the requests and the consults may stray after the worlds part.

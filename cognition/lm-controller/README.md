@@ -89,6 +89,12 @@ also stops consults on lines later than that many minutes into one conversation.
 skipped line by reason (`suppressed_closed`, `suppressed_repeat`, `suppressed_budget`). Specification:
 [`pr-conversation-closings.md`](../../.structured-coding/plans/research-use/pr-conversation-closings.md) D-CC-9, D-CC-10.
 
+**Words and an act.** By default one answer holds one act: a person says something, or does something. With
+`[controller] words_with_act = true` one answer may hold both ("I'll have the soup", and buying it), and each half is
+judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 256, cuts long answers. The decision log
+says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
+[`ARC-402`](../../docs/decisions/ARC-402.md).
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 
@@ -125,7 +131,9 @@ to a stack lets people remember the places and things they perceived.
 cognition process stopped, `mineworld-memory inspect HOME --seat alice recall --at T --trace` prints exactly
 what a consult would read and traces every line to its facts; `access`, `forgotten` and `bytes` say what a
 person holds and why, what was forgotten and by which policy, and where the bytes are. It never writes the
-home. `export` and `import` move one seat between homes of the same world instance. Specification:
+home. `export` and `import` move one seat between homes of the same world instance. `mineworld-memory claims`
+reads files only: from people's `mineworld perceived --json` streams and seats' decision logs it lists the prices,
+hours and names people said, who said each first, and which ones the world's own facts contradict. Specification:
 [`pr-s28e-memory-inspect.md`](../../.structured-coding/plans/mvp0/pr-s28e-memory-inspect.md).
 
 **Forgetting** (`memory/retention/`, `forgetting/`; `ARC-87`). Once per simulated day a pass lets a

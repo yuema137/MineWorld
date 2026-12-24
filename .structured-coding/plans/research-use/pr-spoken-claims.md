@@ -371,3 +371,8 @@ smoke (1), mt1 Market Town (5) and Larkfield (2). §2.2 and the rest of §6 leav
 The replays use the v2.3 trial code, whose `validate.py` equals `origin/main`'s before #881, and disagree with the recorded reasons in 14 of about 24 200 answers. Costs use the recorded token counts at the
 prices of the spend script. Cache writes are included where recorded. Not reproduced here: the hand-read sample was read once by the author of this
 draft; §4's two blind readers replace it.
+
+**Found by the pull request's CI: a reply lost at the end of a hold.** A hosted seat holds its reply until the other person's line has ended. Two tasks wait for the observation that shows it, and either may
+wake first. When the hold woke first, the request was built from the observation before it, where `talk` was still `busy`: the answer ended `not_offered` and was not said. The hold is older than this
+change. The B2 dry cases met it now because a wrong citation no longer causes a second model call, which had delayed the reply past the end of the line. A diagnostic run of one case showed it at all three holds that
+ended. The request is now built from the observation that ended the hold (`seat.py` `_hold`; test: `test_a_held_reply_is_built_from_the_observation_that_released_it`).
