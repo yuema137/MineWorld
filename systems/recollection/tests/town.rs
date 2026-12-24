@@ -276,6 +276,27 @@ fn a_world_says_how_long_and_what() {
     assert!(short.row("ben", &coffee, &PRICE_AT).is_some());
 }
 
+/// Meeting a thing again counts up to eight days: seen on nine, at two days each, it is held for sixteen.
+/// Mutant: every day counts.
+#[test]
+fn days_count_up_to_eight() {
+    let mut town = Town::begun(
+        "recollection-eight",
+        Some("parameters:\n  - { held_days: 2 }\n"),
+    );
+    let bread = town.about("bread");
+    for day in 0..9 {
+        town.buys("ann", "bread", BREAD, day * DAY + 9 * HOUR);
+        town.eats("ann", "bread", day * DAY + 10 * HOUR);
+    }
+    // Any taught fact: the row is asked about on the sixteenth day after the last sight, and on the next.
+    town.buys("ann", "coffee", 150, (8 + 16) * DAY + 9 * HOUR);
+    let held = town.row("ann", &bread, &PRICE_AT).expect("sixteen days");
+    assert_eq!(held.days(), 9);
+    town.buys("ann", "coffee", 150, (8 + 17) * DAY + 9 * HOUR);
+    assert_eq!(town.row("ann", &bread, &PRICE_AT), None);
+}
+
 /// Nothing is held longer than the world's most, however often it was met and whatever its slot says.
 /// Mutant: the most is not applied.
 #[test]
