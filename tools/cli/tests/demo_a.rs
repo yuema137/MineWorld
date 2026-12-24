@@ -369,15 +369,17 @@ fn marked(lines: &[String], person: &str) -> bool {
     })
 }
 
-/// Whether `person` has a `walking` record of its own in a raw observation `frame`.
-fn is_walking(frame: &Value, person: &str) -> bool {
-    let entities = frame["entities"].as_array().cloned().unwrap_or_default();
-    entities.iter().any(|e| {
-        id(&e["id"]) == person
-            && e["components"]
-                .as_array()
-                .is_some_and(|all| all.iter().any(|c| c["component_type"] == "walking"))
-    })
+/// The place `person` is walking to, by their own `walking` record in a raw observation `frame`; none: they stand.
+fn walking_to(frame: &Value, person: &str) -> Option<String> {
+    let me = frame["entities"]
+        .as_array()?
+        .iter()
+        .find(|e| id(&e["id"]) == person)?;
+    let walking = me["components"]
+        .as_array()?
+        .iter()
+        .find(|c| c["component_type"] == "walking")?;
+    Some(id(&walking["payload"]["destination"]["place"]["place"]))
 }
 
 /// The Demo A story on one world (§4.1, AC-f-1/2/3/6). Seats come from `GET /status`: the first two
@@ -659,6 +661,13 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
             })
     })
     .await;
+    let asked = tagged(&a2.lines(), "REQUEST ")
+        .into_iter()
+        .rev()
+        .find(|r| r["request"]["action_type"] == "walk-to")
+        .expect("A asked to walk");
+    let far = id(&asked["request"]["payload"]["payload"]["to"]["place"]["place"]);
+    assert!(!far.is_empty(), "{tag}: A walks to a place: {asked}");
     assert!(!a2.kill().success(), "{tag}: A died, not exited");
     let before = world.status().await;
     tokio::time::sleep(Duration::from_secs(5)).await;
@@ -698,9 +707,11 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
     })
     .await;
     let frame = tagged(&a3.lines(), "FRAME ")[0].clone();
-    assert!(
-        is_walking(&frame, &a_id),
-        "{tag}: the world still walks A when A comes back: {frame}"
+    // The destination too: with nobody in the seat the town plays A, and may start a walk of its own.
+    assert_eq!(
+        walking_to(&frame, &a_id),
+        Some(far),
+        "{tag}: the world still walks A where A was going: {frame}"
     );
 
     // Step 13: the server is SIGKILLed and restarted on the same save; both clients come back.
