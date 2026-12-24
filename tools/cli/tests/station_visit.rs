@@ -34,6 +34,12 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const DAY: i64 = 86_400;
 /// The inset of every doorway point from its wall (12d; `CORE_CONCEPTS.md` §6.1).
 const INSET: i32 = 400;
+/// Of a town's 30 days, on how many somebody must speak at the station (AC-a-7 as restated for #920; it was all 30).
+/// Three or so people pass through a day and talk is theirs to start, so a silent day is ordinary: about one town-day
+/// in twelve, one in seven in `lakeside` (12 runs of `a66b44637`, seeds 1, 2, 3 and 7; the most in one run was 7).
+/// Were every day silent by itself at `lakeside`'s share, a run would miss 20 days about once in 600; at the towns'
+/// mean share, once in 60 000. A town where six days in ten are silent fails 99.7 % of the time, a silent one always.
+const DAYS_WITH_TALK: usize = 20;
 
 fn world(name: &str) -> PathBuf {
     Path::new(ROOT).join("worlds").join(name)
@@ -532,11 +538,14 @@ fn people_meet_at_the_station() {
                 seen.entered.get(&day).map_or(0, BTreeSet::len) >= 3,
                 "{town} day {day}: at least three people come to the station"
             );
-            assert!(
-                seen.spoken.get(&day).copied().unwrap_or(0) >= 1,
-                "{town} day {day}: someone speaks at the station"
-            );
         }
+        let talked = (0..30)
+            .filter(|day| seen.spoken.get(day).copied().unwrap_or(0) >= 1)
+            .count();
+        assert!(
+            talked >= DAYS_WITH_TALK,
+            "{town}: someone speaks at the station on {talked} of 30 days, at least {DAYS_WITH_TALK} asked"
+        );
         assert!(
             seen.geometry_stops * 10 <= seen.arrivals,
             "{town}: geometry-caused stops ≤ 10 % of arrivals"

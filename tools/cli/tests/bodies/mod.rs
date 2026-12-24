@@ -1094,13 +1094,16 @@ pub fn print_objects_activity(report: &Report) {
 }
 
 /// The five actions AO-2′ counts, in one bucket.
+const PUSH: &str = "push";
+const STOPPED_BY_OBJECT: &str = "stopped-short by an object";
+
 fn actions(bucket: &Bucket) -> [(&'static str, u64); 5] {
     [
         ("kick", bucket.kicks),
         ("throw", bucket.throws),
         ("shove", bucket.shoves),
-        ("push", bucket.pushes),
-        ("stopped-short by an object", bucket.stopped_by_object),
+        (PUSH, bucket.pushes),
+        (STOPPED_BY_OBJECT, bucket.stopped_by_object),
     ]
 }
 
@@ -1193,8 +1196,15 @@ pub fn assert_reachable(report: &Report) {
     assert!(failures.is_empty(), "AO-2′ (b′): {failures:#?}");
 }
 
-/// AO-2′ (a), aggregate activity (the AO-2 ruling): each action occurs at least once in every bucket,
-/// summed over the seeds' reports. Prints the sums.
+/// The actions of AO-2′ (a) judged over the whole run, not in every ten days (#920). Once people walk where they mean
+/// to (planned walks, `ARC-391`'s strides), nearly all of them happen in the first ten days, before the objects have
+/// been moved out of the ways: 3 stops by an object in days 11-20 over six seeds of `a66b44637` together, none in four of
+/// them. A block of ten days without one says where the objects lie, not that bodies stopped working.
+/// [`assert_day_one`] asks for each of them in days 1-10 of every seed, which is the stronger claim.
+const OVER_THE_RUN: [&str; 2] = [PUSH, STOPPED_BY_OBJECT];
+
+/// AO-2′ (a), aggregate activity (the AO-2 ruling, restated for #920): each action occurs at least once in every bucket,
+/// or over the run for [`OVER_THE_RUN`], summed over the seeds' reports. Prints the sums.
 pub fn assert_aggregate(reports: &[Report]) {
     let buckets = reports
         .iter()
@@ -1220,10 +1230,19 @@ pub fn assert_aggregate(reports: &[Report]) {
         );
         for (what, sum) in sums {
             assert!(
-                sum > 0,
+                sum > 0 || OVER_THE_RUN.contains(&what),
                 "AO-2′ (a): no {what} in bucket {index} over the seeds"
             );
         }
+    }
+    for what in OVER_THE_RUN {
+        let sum: u64 = reports
+            .iter()
+            .flat_map(|report| &report.buckets)
+            .flat_map(actions)
+            .filter_map(|(name, count)| (name == what).then_some(count))
+            .sum();
+        assert!(sum > 0, "AO-2′ (a): no {what} in the run over the seeds");
     }
 }
 
