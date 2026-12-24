@@ -73,8 +73,8 @@ class Server:
                 str(hold),
                 "--cadence",
                 str(pace),
-                # Pinned, 1x unless a test says otherwise: these tests were written at 1x, and social-cafe's `hosting:` default is 12x
-                # (TW-c C6), at which a one-frame observation lag drops a line from recall.
+                # Pinned, 1x unless a test says otherwise: these tests were written at 1x, whatever the pack's
+                # `hosting:` says; at 12x a one-frame observation lag drops a line from recall.
                 "--time-scale",
                 str(scale),
                 "--listen",

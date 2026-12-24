@@ -757,7 +757,7 @@ requires:                  # optional; every pack this world uses that is not bu
   mineworld-default-3d: "^0.1"   # found in a directory named by --packs or MINEWORLD_PACKS (ARC-54)
 
 hosting:                   # optional; how a host paces this world when it serves it (ARC-69). Host
-  time_scale: 12           #   pacing only: never seeded, never read by a pack, ignored by `run`. World
+  time_scale: 1            #   pacing only: never seeded, never read by a pack, ignored by `run`. World
                            #   seconds per wall second, 1 … 24 (a day lasts 24 h ÷ time_scale); refused
                            #   at load otherwise, naming this file and key. Absent: 1.
 
