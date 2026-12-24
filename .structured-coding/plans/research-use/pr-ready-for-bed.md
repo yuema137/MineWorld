@@ -2,7 +2,8 @@
 
 **Lifecycle:** `DRAFT r2` (2026-12-24). Not frozen, nothing is implemented. The operator's questions are in §9. r2, after a review of r1: the
 body no longer tells a predicted length of sleep (D1); `rule` has one level at every hour (§3, D3), which changes an earlier ruling (Q3); the
-limits of the source are stated; #937 is quoted from its r3; new runs with a prototype of this rule (§5).
+limits of the source are stated; #937 is quoted from its r3; new runs with a prototype of this rule (§5). A second review passed the
+design with changes of the text: what is set and what is found (§5), who was counted, `sleep_until: rested` (D3).
 **Base:** `origin/main` at `77d9ea4c7`. **Branch:** `docs/plan-ready-for-bed` (this note and its evidence; no code).
 **Carries out:** the controller part of stage PS-2 of `person-states.md` §8, and gap G-RS-6 of #937.
 **Does not change:** what a body does (#937), the alarm (#906), `drive` (#871), or any `linear` world.
@@ -130,7 +131,8 @@ pub fn past_ready(felt: &Felt, linear_level: i64) -> i64
 
 - `rule`: to bed when `past_ready` is 0 or more, **at any hour**. A sleep begun in the night (22:00 to 06:00) runs to the night's end plus the wake
   offset, as today. A sleep begun outside it lasts `usual_sleep_minutes`, not until the next end of a night, which could be 14 hours. The alarm for work
-  ends both. The bedtime offset has no work left in `three-process`, because the body says when.
+  ends both. The bedtime offset has no work left in `three-process`, because the body says when. With `sleep_until: rested` a sleep lasts `usual_sleep_minutes` at
+  every hour in `three-process`; the formula of `linear` is not used there (§2).
 - `motivated`: it can choose sleep only when `past_ready` is 0 or more, and then the choice weighs as it does today at the level. The door home and the
   appetite for company read `past_ready` through the same curve as today, so people go home and grow quiet in the hours before. A sleep lasts
   `usual_sleep_minutes`, or until the alarm for work. *Why sleep needs the plain level:* today's curve already gives sleep a part of its weight 100 points early.
@@ -150,11 +152,24 @@ pub fn past_ready(felt: &Felt, linear_level: i64) -> i64
 
 ## 5. What it gives
 
-**Measured with a prototype.** A throwaway build of `main` at `0130d6da2` with D1 to D3 put in by hand
-(`prototype.patch`, as it was after the repair below, not meant to be merged; it has no new setting and no line at start). Market Town with `three-process` and collapse at 9.5, 14 days, seeds 1, 2 and 3, no language
-model, 2026-12-24. The same program ran both sides. Market Town has no night shift, so in this copy Grace works 22:00 to 06:00.
+**Measured with a prototype.** `main` at `0130d6da2` with D1 to D3 put in by hand (`prototype.patch`, as it was after the repair below, not meant to be
+merged; it has no new setting, no line at start, and leaves `sleep_until: rested` as it is). Market Town with `three-process` and collapse at 9.5, 14 days, seeds 1, 2 and 3, no
+language model, 2026-12-24. Three of the four rows ran from one program; `motivated` changed ran from a second build, after the repair. Market Town has no night
+shift, so in this copy Grace works 22:00 to 06:00. Otto is not counted: no controller drives him, so he collapses every second night with or without this change.
 
-| Residents with a home, no night work (30 each) | Slept in the first night | Middle hours on day 1, 2, 3, 7, 14 | Hours a day: least, average, most | Asleep at 03:00, of 1,000 | At 14:00 |
+**What is found and what is set.** The runs find *when* people go to bed, and that they do so from the first evening. *How long* they sleep is our setting and
+no result: `motivated` sleeps the 480 minutes of its setting (312 of 396 finished sleeps, the others are shorter), and `rule` until its own time to get up (06:00 and up to
+three hours of its own, from ATUS, older than this design) or its alarm. What speaks for the length is the arithmetic below: with #937 the body alone gives about
+7.7 hours, without a number of ours.
+
+| Goes to bed | One in ten before | Middle | Nine in ten before |
+| --- | --- | --- | --- |
+| `rule` today | 22:30 | 23:15 | 04:45; 359 finished sleeps in 420 nights, 154 of them under five hours |
+| `rule` changed | 22:45 | 23:15 | 23:30 |
+| `motivated` today | 21:15 | 22:00 | 00:00; 222 finished sleeps in 420 nights |
+| `motivated` changed | 22:45 | 23:00 | 23:15 |
+
+| The ten residents with a controller and no night work, three seeds each | Slept in the first night | Middle hours on day 1, 2, 3, 7, 14 | Hours a day: least, average, most | Asleep at 03:00, of 1,000 | At 14:00 |
 | --- | --- | --- | --- | --- | --- |
 | `rule` today | 0 | 0.0, 7.8, 3.2, 3.5, 7.2 | 4.5, 4.9, 5.2 | 635 | 0 |
 | `rule` changed | 30 | 7.5, 8.2, 8.2, 8.2, 8.4 | 6.6, 8.1, 9.1 | 1,000 | 0 |
@@ -171,13 +186,14 @@ Nobody of them begins a sleep between 08:00 and 20:00, and nobody collapses. The
 | `motivated` changed | at 06:15, for eight hours | 7.5 | 0 |
 
 *Beside ATUS "Sleeping"* (Table A-3, 2025), the share asleep in each hour of the day is off by 94 of 1,000 on average for `rule` (150 today) and by 97 for
-`motivated` (173 today). It is too high at 02:00 (1,000 against 944) and too low at 22:00 (69 and 63 against 471) and at 09:00 (0 against 136): everybody has the same body, so
+`motivated` (173 today). The table's own sum is 8.8 hours a day; ours on days 2 to 14 are 8.0 and 7.8. The share is too high at 02:00 (1,000 against 944) and too low at 22:00 (69 and 63 against 471) and at 09:00 (0 against 136): everybody has the same body, so
 almost everybody goes to bed within an hour. This repairs that people do not sleep; it does not give a town the spread of real bedtimes.
 
 *A first prototype showed a fault of this design,* now repaired in D3: `motivated` weighed sleep by today's gradual curve, went to bed at about 20:45, slept 8.5 hours a
-day on average, and in the three runs 39 sleeps began between 05:00 and 20:00, most of them eight hours long after a full night.
+day on average, and in the three runs 39 sleeps began between 05:00 and 20:00, most of them eight hours long after a full night. The repair was tested on the same seeds that
+showed the fault. **Seeds 4, 5 and 6: not run yet.**
 
-`count.py` counts the hours and `count.txt` is its output; the saves are not in the repository.
+`count.py` counts and `count.txt` is its output; the saves are not in the repository.
 
 **By arithmetic**, from the published curves with a decision every 15 minutes and nobody disturbed (`sim.py`):
 
@@ -242,8 +258,8 @@ changes the body, not the controllers; either may come first, and the second one
 | | What must hold | A mutant to catch |
 | --- | --- | --- |
 | AC-RB-1 | In `linear`, every decision and golden of both controllers is unchanged | the reader using the KSS table in `linear` |
-| AC-RB-2 | Market Town with `three-process`, seeds 1, 2 and 3, 14 days, `rule` and `motivated`: everybody with a home sleeps in the first night | 600 left in place |
-| AC-RB-3 | The same runs keep the sleep bounds of AC-S35-8: at 03:00 at least 850 of 1,000 asleep, at 14:00 at most 100, 7.0 to 9.5 hours a day on average | the length by the `linear` formula |
+| AC-RB-2 | Market Town with `three-process`, seeds 1 to 6, 14 days, `rule` and `motivated`: everybody whom a controller drives sleeps in the first night | 600 left in place |
+| AC-RB-3 | The same runs keep the sleep bounds of AC-S35-8: at 03:00 at least 850 of 1,000 asleep, at 14:00 at most 100, 7.0 to 9.5 hours a day on average; the middle one goes to bed between 22:30 and 23:45. For `motivated` the hours are met almost by the setting alone, so the other three are the test | the length by the `linear` formula; `sleep_until: rested` left on it |
 | AC-RB-4 | Rested and woken at 07:00: nobody of the two kinds lies down again before the evening. In bed at 23:00 and woken at 01:00 after two hours: they do, at their next decision | inertia left in; the curve of `pressure` for sleep in place of the level |
 | AC-RB-5 | A `rule` night worker in a small world of the test's own, at work 22:00 to 06:00: in bed before 08:00, for no more than 480 minutes, on each of five days. Market Town has no night shift | 8.5 by day; the length to the next end of the night |
 | AC-RB-6 | A decisions file that writes `tired_from` for a `three-process` world gives one line that names it; the same file in a `linear` world, and a file without it, give none | the line for defaults that nobody wrote |
@@ -257,9 +273,11 @@ If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 
 - **Q1. In the research worlds, residents driven by rules or needs hardly sleep, because they wait for a level of tiredness made for the simpler
   tiredness model. Should they go to bed at the level at which the published body model falls asleep?**
-  Recommended: yes. In test runs of 14 days they then slept 6.5 to 9.1 hours a day, about 8 on average; today it is 4 to 5. The same holds for a
-  model-controlled person whenever the model does not answer and rules act for them. Cost: the level is the published default, but its authors tested it little; old free runs of such residents in these worlds
-  must be made again. Worlds with the simpler model do not change.
+  Recommended: yes. In test runs of 14 days they then went to bed at about 23:00 from the first evening on; today none of them sleeps in the first
+  night. How long they sleep is our setting, not a result: until each one's own time to get up between 06:00 and 09:00, or for eight hours, or until
+  the alarm for work. The same holds for a model-controlled person whenever the model does not answer and rules act for them. Cost: the level is the
+  published default, but its authors tested it little; old free runs of such residents in these worlds must be made again. Worlds with the simpler
+  model do not change.
 - **Q2. When?**
   Recommended: before the first or after the last run of a paid comparison, never in between.
 - **Q3. Should residents driven by rules also go to bed by day when they are that tired, for example after a night shift? You decided earlier that
@@ -274,8 +292,8 @@ If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 - The level is for sleep that comes by itself. A person who chooses to go to bed earlier can; these two kinds do not.
 - A person kept awake for long sleeps the usual length and no longer, until the body itself wakes its sleeper (#937).
 - One phase for all: bedtimes are much closer together than those of real people (§5).
-- What wakes a sleeper is not changed here. In one run an early riser's night was broken three times in 14 days: somebody walking by shoved her awake,
-  and the world recorded that she woke because she "acted".
+- What wakes a sleeper is not changed here. Alice, who goes to bed first, was woken four times on three nights in seed 1 and once in seed 2: other `rule`
+  residents, who were still up, chose the act `shove` on her, and the world recorded that she woke because she "acted" (#957).
 - `drive` still reads a KSS with inertia; #937 answers that in the world.
 
 ## 11. Ledger
@@ -283,5 +301,5 @@ If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 | Item | Implementation | Validation | Logic review |
 | --- | --- | --- | --- |
 | Cause (§2) | N/A: text | [x] 12 runs of 14 days, 2026-12-24: PASS, 0 of 33 against 33 of 33 (§2) | [x] red team, 2026-12-24: the cause holds |
-| Prototype of D1 to D3 (§5) | N/A: throwaway, kept as `prototype.patch` | [x] 12 runs of 14 days and three again after the repair, 2026-12-24: PASS for AC-RB-2 and for the bounds of AC-RB-3; the night worker as AC-RB-5 asks. The other criteria were not run | [ ] |
+| Prototype of D1 to D3 (§5) | N/A: throwaway, kept as `prototype.patch` | [x] 12 runs of 14 days and three again after the repair, 2026-12-24: PASS for the marks of AC-RB-2 and AC-RB-3 on seeds 1 to 3; the night worker as AC-RB-5 asks. Seeds 4 to 6 and the other criteria: NOT RUN | [x] red team, 2026-12-24: PASS with changes of the text, made here |
 | C1 to C3 | [ ] | [ ] | [ ] |
