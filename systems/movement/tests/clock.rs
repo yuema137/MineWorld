@@ -245,6 +245,25 @@ fn the_clock_exists_while_somebody_walks() {
     assert_eq!(ticks(&town.world), 0, "nobody walks: no clock");
 }
 
+/// A walker who arrives ends a tick, and never the one another walker is still to stride by at that instant: the
+/// visitor (first in rank) arrives at the second second, 2 680 mm away, before Alice's stride of that second. Alice,
+/// 6 800 mm from where she goes, still strides at every second from the first to the sixth.
+#[test]
+fn a_walker_who_arrives_costs_the_next_walker_no_second() {
+    let mut town = Town::joined(|town| at(town.cafe, 500, 5_000));
+    let (cafe, visitor, alice) = (town.cafe, town.visitor, town.alice);
+    walk_to(&mut town, visitor, at(cafe, 3_180, 5_000));
+    walk_to(&mut town, alice, at(cafe, 8_000, 1_000));
+    let mut events = Vec::new();
+    for _ in 0..7 {
+        events.extend(town.tick());
+    }
+    assert_eq!(instants(&events, "arrived", visitor), [1, 2]);
+    assert_eq!(instants(&events, "walk-ended", visitor), [2]);
+    assert_eq!(instants(&events, "arrived", alice), [1, 2, 3, 4, 5, 6]);
+    assert_eq!(instants(&events, "walk-ended", alice), [6]);
+}
+
 /// The stride clock, run uninterrupted from a save, as the trail of the visitor's positions.
 struct Scratch(mineworld_test_support::Scratch);
 
