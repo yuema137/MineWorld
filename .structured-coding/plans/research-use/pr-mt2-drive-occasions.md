@@ -1035,3 +1035,10 @@ coordinator's decision the open checks are left to GitHub CI on Linux and are **
 - L3, **for FN-1**: `systems/needs/src/occasion.rs` finds hunger's next change by bisection, which is right only while hunger
   just rises. FN-1's branch does not have this file, so its merge will conflict in `motivation/src/next_change.rs` only, and
   this one would stay wrong without a conflict (a change told too late).
+
+**The two errors of `test_milestone_d_100_days`: cause found, not MT-2's.** The test's scripted model read only the prompt
+line `I can talk to:`. Since CC-d (`e2a54383c`, `ARC-393`) somebody who has just begun to speak is named in `When that line
+ends I can talk to:`, so the model answered nobody and the shared setup of both tests failed. It happens on unmodified
+`e2a54383c` too (`pr-conversation-closings.md` §15.6). #859 (`3402ec52d`) taught the model the second line. The revisions
+that failed here (`aaf0456ba`, `c1005e6f5`) had `e2a54383c` and lacked #859; `763cba136` has both. CI run 51614046858 shows
+whether that is all.
