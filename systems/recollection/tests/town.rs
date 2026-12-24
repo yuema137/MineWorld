@@ -159,6 +159,8 @@ fn another_shop_starts_the_days_of_a_purchase_again_and_not_of_a_price() {
             town.goes("ann", shop, day * DAY + 8 * HOUR);
         }
         town.buys("ann", "bread", BREAD, day * DAY + 9 * HOUR);
+        // Eaten, or she could not carry the seventh.
+        town.eats("ann", "bread", day * DAY + 10 * HOUR);
     }
     let bread = town.about("bread");
     let days_of_prices = |town: &Town| {
@@ -178,6 +180,24 @@ fn another_shop_starts_the_days_of_a_purchase_again_and_not_of_a_price() {
     town.advance(41 * DAY);
     assert_eq!(town.row("ann", &bread, &I_BOUGHT), None);
     assert_eq!(days_of_prices(&town), [Some(4), Some(4)]);
+}
+
+/// While a shop's prices are adjusted, the price its keeper writes is one nobody pays: it teaches nothing. A
+/// sale teaches what was paid.
+#[test]
+fn a_price_nobody_pays_teaches_nothing() {
+    let mut town = Town::begun_with_market_days("recollection-market-day");
+    let bread = town.about("bread");
+    town.reprices("bread", 300, 2 * DAY + 9 * HOUR);
+    assert_eq!(town.row("ben", &bread, &PRICE_AT), None);
+    town.buys("ann", "bread", 270, 2 * DAY + 10 * HOUR);
+    let paid = town.row("ben", &bread, &PRICE_AT).expect("he saw the sale");
+    assert_eq!(paid.value(), &price(270));
+    town.reprices("bread", 310, 2 * DAY + 15 * HOUR);
+    let after = town
+        .row("ben", &bread, &PRICE_AT)
+        .expect("the market is over");
+    assert_eq!(after.value(), &price(310));
 }
 
 /// A vote is held 180 days and not one longer; a purchase of the same day is long gone. Ann meets a taught
@@ -219,7 +239,11 @@ fn forgetting_wakes_nobody_and_no_read_moves_it() {
 #[test]
 fn a_world_says_how_long_and_what() {
     let plain = {
-        let mut town = Town::begun("recollection-plain", Some(""));
+        // A section of its own too, saying nothing new: a section is one fact at genesis, and rows cite ids.
+        let mut town = Town::begun(
+            "recollection-plain",
+            Some("parameters:\n  - { held_days: 30 }\n"),
+        );
         town.buys("ann", "bread", BREAD, 9 * HOUR);
         town.rows("ann")
     };

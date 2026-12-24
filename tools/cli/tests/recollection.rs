@@ -116,7 +116,7 @@ fn asked(world: &Path, save: &Path, at: i64, more: &[&str]) -> String {
 fn what_people_heard_is_kept_resumed_and_printed_and_changes_nothing_else() {
     let saves = fresh("recollection-pair");
     std::fs::create_dir_all(&saves).expect("writable");
-    let world = town(saves.join("with"), true);
+    let world = town(saves.join("with/motivation-pair"), true);
 
     let control = saves.join("a");
     run_to(&world, "2", &control);
@@ -131,7 +131,7 @@ fn what_people_heard_is_kept_resumed_and_printed_and_changes_nothing_else() {
     );
     assert_eq!(c.journal, a.journal);
 
-    let bare = town(saves.join("without"), false);
+    let bare = town(saves.join("without/motivation-pair"), false);
     let removed = saves.join("r");
     run_to(&bare, "2", &removed);
     assert_eq!(others(&Tables::read(&removed)), others(&a));
@@ -184,7 +184,7 @@ fn what_people_heard_is_kept_resumed_and_printed_and_changes_nothing_else() {
 fn an_instant_before_the_world_or_a_stranger_is_refused_by_name() {
     let saves = fresh("recollection-refused");
     std::fs::create_dir_all(&saves).expect("writable");
-    let world = town(saves.join("with"), true);
+    let world = town(saves.join("with/motivation-pair"), true);
     let save = saves.join("a");
     run_to(&world, "1", &save);
     for (person, at, says) in [

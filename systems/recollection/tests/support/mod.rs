@@ -125,6 +125,38 @@ pub fn pack(name: &str, recollection: Option<&str>) -> Scratch {
     scratch
 }
 
+/// `scratch`'s town with a market in the mart on Saturdays, 08:00 to 14:00, when everything there costs a
+/// tenth less. Day 2 is a Saturday.
+fn with_market_days(scratch: Scratch) -> Scratch {
+    let root = scratch.path();
+    let world = std::fs::read_to_string(root.join("world.yaml")).expect("readable");
+    let write = |file: &str, text: &str| std::fs::write(root.join(file), text).expect("writable");
+    write(
+        "world.yaml",
+        &world
+            .replace("configure:\n", "  - calendar\n  - happenings\nconfigure:\n")
+            .replace(
+                "  - classes\n",
+                "  - classes\n  - calendar\n  - happenings\n",
+            ),
+    );
+    write(
+        "configure/calendar.yaml",
+        "epoch: 2026-10-08\nutc_offset: -08:00\nlatitude: 32.7157\nlongitude: -117.1611\n",
+    );
+    write(
+        "configure/happenings.yaml",
+        "seed: 7\nkinds:\n  - { id: market-day, places: [mart], hours: \"08:00-14:00\" }\ncalendar:\n  \
+         - { kind: market-day, place: mart, weekdays: [saturday] }\n",
+    );
+    write(
+        "configure/economy.yaml",
+        "currency: { name: test coin, symbol: tc, exponent: 2, symbol_at: after }\nprice_modifiers:\n  \
+         - { during: market-day, shop: mart, permille: 900 }\n",
+    );
+    scratch
+}
+
 /// The town begun, driven by the test.
 pub struct Town {
     _scratch: Scratch,
@@ -136,7 +168,14 @@ pub struct Town {
 
 impl Town {
     pub fn begun(name: &str, recollection: Option<&str>) -> Self {
-        let scratch = pack(name, recollection);
+        Self::of(pack(name, recollection))
+    }
+
+    pub fn begun_with_market_days(name: &str) -> Self {
+        Self::of(with_market_days(pack(name, Some(""))))
+    }
+
+    fn of(scratch: Scratch) -> Self {
         let loaded = WorldPack::read(scratch.path())
             .expect("reads")
             .load(WorldTime::EPOCH)
