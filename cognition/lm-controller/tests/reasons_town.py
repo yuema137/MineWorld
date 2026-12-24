@@ -26,6 +26,8 @@ ONE_ACT, TWO_PARTS = "one act", "two parts"
 ON: dict[str, object] = {"keep_reasons": True, "think_every_minutes": 0}
 FORMS: dict[str, dict[str, object]] = {ONE_ACT: ON, TWO_PARTS: ON | {"words_with_act": True}}
 TO_EAT = "to get something to eat"
+ROUNDS = 100
+"""How often a hosted seat gets the loop after each thing that happens."""
 FELT: dict[str, int] = {"famished": 3}
 """Hunger at its last value: the pack's word and its band."""
 
@@ -267,11 +269,11 @@ class Hosted:
         self._seq += 1
         acted = self._acted if reflects else None
         self.link.say(self._frame(self._seq, observation, acted))
-        await _settle()
+        await _settle(ROUNDS)
 
     async def hears(self, *facts: dict[str, Any]) -> None:
         self.link.say(perceived(facts[-1]["id"], *facts))
-        await _settle()
+        await _settle(ROUNDS)
 
     def requested(self) -> list[dict[str, Any]]:
         return [frame for frame in self.link.sent if frame["t"] == "submit"]
@@ -289,7 +291,7 @@ class Hosted:
         if facts_first:
             await self.hears(*facts)
         self.link.say(json.dumps(answer | {"action_id": self._acted}))
-        await _settle()
+        await _settle(ROUNDS)
         if not facts_first:
             await self.hears(*facts)
 
@@ -298,13 +300,13 @@ class Hosted:
         self.runner = _runner(self._tmp_path, server, self.model, FakeClock(), **controller)
         task = asyncio.create_task(self.runner.run())
         await until(lambda: "join" in self.link.kinds(), "the join")
-        await _settle()
+        await _settle(ROUNDS)
         await then()
         await self._stops(task)
 
     async def _stops(self, task: asyncio.Task[None]) -> None:
         stopping = asyncio.create_task(_stop(task))
-        await _settle()
+        await _settle(ROUNDS)
         self.at_stop()
         await stopping
 
