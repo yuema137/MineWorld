@@ -212,8 +212,16 @@ further, never a finding about people. A result between the bounds is INCONCLUSI
 | --- | --- | --- | --- |
 | 0 | the build, nothing turned on | — | its lost replies and dropped offers are counted too |
 | 2 | words and act | decisions that buy, eat or drink, a person-day, are above arm 0 in at least 4 of 5 seeds | `reply_out_of_reach` above 10 % of the lines said **and** above arm 0's share in at least 4 of 5 seeds; **or** a share of mistaken gifts above 48 % (27 of 56 in F-DA-2), judged only if at least 20 gifts were made beside words. Below 20 the number is reported without a judgement |
-| 3 | own reason | arrivals of a hungry person where food is for sale that end in nothing or talk are at least 10 points below arm 0 (74 of 88 in §1) in at least 4 of 5 seeds | — |
-| 4 | `received` | food bought while famished and eaten within 6 h is at least 10 points above arm 0 (9 of 31 in §1) in at least 4 of 5 seeds | — |
+| 3 | own reason | arrivals of a hungry person where food is for sale that end in nothing or talk are at least 10 points below arm 0 (74 of 77; corrected below, 74 of 88 in §1) in at least 4 of 5 seeds | — |
+| 4 | `received` | food bought while famished and eaten within 6 h is at least 10 points above arm 0 (2 of 31; corrected below, was 9 of 31) in at least 4 of 5 seeds | — |
+
+**Correction of two baselines, 2026-12-24, before any paid run. Arms, thresholds and harms are unchanged.** Only decisions made by the language model count in this experiment, not those of the rule that stands in for it. Two figures did not follow that:
+
+- **Arm 4: 2 of 31, not 9 of 31.** The purchases are the model's, but whoever ate was counted. Within 6 h the model ate 2, the rule 7, and 22 were not eaten. The sessions by seed: 1, 0, 1, 0, 0 of 8, 5, 9, 6, 3.
+- **Arm 3: 74 of 77, not 74 of 88.** At 11 of the 88 arrivals the model gave no usable decision, so they are not in what is divided by. The 74 were the model's already.
+
+A food the rule ate first can no longer be eaten by the model. So each arm also reports the foods the rule ate, those nobody ate in 6 h, and, deciding nothing, the model's share among the foods the rule did not eat first (2 of 24).
+**What the thresholds can show from here**, by simulation with independent purchases: with no effect arm 4 passes in about 1 % of cases; it passes in 56 % if the true share is 30 %, 79 % at 40 % and 92 % at 50 %. Arm 3 passes in 52 % if the share falls to 80 %, 77 % at 75 % and 91 % at 70 %. The 19 % above is for arm 2.
 
 A **mistaken gift** is one given beside words that do not mention the item. Arms 3 and 4 rest on about 18 and 6 events a session.
 
@@ -260,6 +268,7 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | Red-team review | [x] r1 not ready; r2 passes after corrections; r3 "freeze" with one line changed, which is made here (2026-12-23) |
 | Operator rulings (§8) | [x] Q-DA-1 to Q-DA-4 as recommended, 2026-12-23 |
 | Freeze | [x] 2026-12-23 |
+| Baselines of arms 3 and 4 | [x] corrected 2026-12-24 (§6), before any paid run; no threshold changed |
 | **Bounded addition: the answer's length is its own setting** (coordinator, 2026-12-23) | `[controller] answer_tokens`, default 256, so a seat with nothing switched on sends the same bytes as before. In the five Market Town sessions of v2.3, **1,233 of 10,909 decision calls (11 %) were cut at 256 tokens, every one inside its citations** ([`evidence/words-and-act/answer_length.py`](evidence/words-and-act/answer_length.py)). The two-part form is estimated to need up to about 384, and more with `why`; 512 leaves room. If the length came with `words_with_act`, arm 2 would change two things |
 | **As built beside the frozen record** (bounded, 2026-12-24) | A row of `parts` also holds `events`, the facts its request caused, which tell the words' facts from the act's; and `cause`, what ended the half: without it, words that were never said beside an accepted act could not be counted. `refusals` holds what the world said to each refused request, because one answer can be refused twice and an attempt keeps one failure; a replay reads it. All are left out when empty |
 | **What the next prompt says of a half that did not come about** (2026-12-24, red team R1) | The one line of D-DA-1 is built as `What I chose to do ("Buy Bread for $4") did not happen: <the world's reason>.` and `What I wanted to say to Bob was not said: <reason>.` In front stands the decision's own time, `Day 2 21:40:`, as on a remembered line, since the next prompt may be a night later. The act is quoted as the person read it in their list: an offer's wording is the pack's own text, and turning it into "my buying of" would need a grammar for each language. It is said once, stays until a model has answered a prompt that held it, and is logged with the decision's input. A lockstep seat keeps it in its state file; a hosted seat in memory only, so if the cognition process restarts first, the person is not told |
