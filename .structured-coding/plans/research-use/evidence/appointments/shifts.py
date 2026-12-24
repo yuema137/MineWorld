@@ -187,6 +187,8 @@ def main():
     alone = [row for row in awake if row["left_on"] == "upcoming"]
     print("awake, left on upcoming:", len(alone), "of them with another thought in the hour before leave-by:",
           sum(row["other"] > 0 for row in alone))
+    missed = [row for row in awake if row["result"] != "on time"]
+    print("awake, late or absent:", len(missed), "of them asked by upcoming at least once:", sum(row["asked"] > 0 for row in missed))
     print("present at the start but asleep:", sum(row["asleep_at_start"] and row["result"] == "on time" for row in rows))
     in_time = sum(row["alarm_min_before_leaving"] >= 0 for row in slept)
     print("asleep an hour before, alarm set early enough for the walk:", in_time, "of", len(slept))

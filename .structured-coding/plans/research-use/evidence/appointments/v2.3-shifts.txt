@@ -37,6 +37,7 @@ woken by upcoming, how the sleep began
   woken by upcoming, their own alarm more than 20 min too late: 34, {'chosen': 20, 'overcome': 14}
   woken by upcoming, on time, own alarm too late: 49 {'chosen': 36, 'overcome': 13} of them at most 20 min: 18
 awake, left on upcoming: 25 of them with another thought in the hour before leave-by: 25
+awake, late or absent: 45 of them asked by upcoming at least once: 45
 present at the start but asleep: 22
 asleep an hour before, alarm set early enough for the walk: 18 of 100
 accepted `sleep` acts: 237 of exactly 480 minutes: 161
@@ -84,6 +85,7 @@ woken by upcoming, how the sleep began
   woken by upcoming, their own alarm more than 20 min too late: 16, {'chosen': 14, 'overcome': 2}
   woken by upcoming, on time, own alarm too late: 4 {'overcome': 2, 'chosen': 2} of them at most 20 min: 0
 awake, left on upcoming: 10 of them with another thought in the hour before leave-by: 5
+awake, late or absent: 25 of them asked by upcoming at least once: 23
 present at the start but asleep: 14
 asleep an hour before, alarm set early enough for the walk: 1 of 40
 accepted `sleep` acts: 250 of exactly 480 minutes: 153
