@@ -859,7 +859,7 @@ def ties_of(observation: Observation) -> tuple[Tie, ...]:
     """My own ties that my `acquaintances` record puts in words (`ARC-400`), in the record's order: whom, and the
     owner's words as they read now. Never another person's record. An entry without words, or one that does not read,
     is left out."""
-    record = _component(observation, ACQUAINTANCES_COMPONENT)
+    record = component(observation, ACQUAINTANCES_COMPONENT)
     known = record.get("known") if isinstance(record, dict) else None
     ties: list[Tie] = []
     for entry in known if isinstance(known, list) else []:
