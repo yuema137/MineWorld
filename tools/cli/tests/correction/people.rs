@@ -112,10 +112,17 @@ impl Player {
                     .await;
                 tokio::time::sleep(SETTLE).await;
                 let request = talk(held.id, alice, words);
-                held.client.submit_accepted(request).await;
+                held.client.talk_accepted(request, alice).await;
             }
             Self::Agent(agent) => {
-                let said = agent.ask(&json!({ "say": words }));
+                // `still_speaking` asks for the line again once the speaker has finished (CC-d §4.4): the agent does
+                // what a window's client does while the world answers `Busy`.
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+                let mut said = agent.ask(&json!({ "say": words }));
+                while said["said"] == "still_speaking" && std::time::Instant::now() < deadline {
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    said = agent.ask(&json!({ "say": words }));
+                }
                 assert_eq!(said["said"], "accepted", "the agent's line is accepted");
             }
         }

@@ -206,6 +206,8 @@ async fn a_shared_world_never_advances() {
 
 /// Seconds of world time at 23:00 on the first day of a world that begins at midnight's instant 0.
 const ELEVEN_PM: i64 = 23 * 3_600;
+/// 18:00 on the same day.
+const SIX_PM: i64 = 18 * 3_600;
 /// 07:00 the next morning.
 const NEXT_SEVEN: i64 = 24 * 3_600 + 7 * 3_600;
 
@@ -221,6 +223,22 @@ fn home_of(observation: &Value, me: EntityId) -> Option<EntityId> {
         .iter()
         .find(|component| component["component_type"] == json!("home"))?;
     serde_json::from_value(home["payload"]["place"]["entity"].clone()).ok()
+}
+
+/// Sets the world's pace (`POST /admin/clock`).
+async fn rescale(server: &Server, scale: u32) {
+    let body = json!({ "time_scale": scale }).to_string();
+    let answer = admin(server.address, "POST", "/admin/clock", Some(TOKEN), &body).await;
+    assert_eq!(answer.status, 200, "{:?}", answer.body);
+}
+
+/// Waits until the world's clock reads `at`.
+async fn until_at(server: &Server, at: i64) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while server.status().await["at"].as_i64().expect("at") < at {
+        assert!(std::time::Instant::now() < deadline, "the day did not pass");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
 }
 
 fn act(actor: EntityId, action: &str, payload: Value) -> Value {
@@ -261,30 +279,19 @@ async fn a_market_town_night_runs_to_morning_within_a_minute() {
     // Fast-forward the day (a solo world may), then the ordinary 12x for the night. The town cannot start at
     // 3 600x: `--cadence 5` there is an 18 000 s consult period, which `run`'s bound refuses (ARC-392, INV-RP-6);
     // a live rescale is not refused and saturates each initiative chance at one (RP-b1 D-b-9), which a day passed
-    // over on the way to the night may do.
-    let hurried = admin(
-        server.address,
-        "POST",
-        "/admin/clock",
-        Some(TOKEN),
-        r#"{"time_scale": 3600}"#,
-    )
-    .await;
-    assert_eq!(hurried.status, 200, "{:?}", hurried.body);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
-    while server.status().await["at"].as_i64().expect("at") < ELEVEN_PM {
-        assert!(std::time::Instant::now() < deadline, "the day did not pass");
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    }
-    let slowed = admin(
-        server.address,
-        "POST",
-        "/admin/clock",
-        Some(TOKEN),
-        r#"{"time_scale": 12}"#,
-    )
-    .await;
-    assert_eq!(slowed.status, 200, "{:?}", slowed.body);
+    // over on the way to the night may do. The evening runs at a quarter of that: at 3 600x a loaded machine is
+    // near what it can simulate, so the rescale to 12x is answered seconds late, and eight late seconds were the
+    // whole night (run 51272752675 slowed down at 07:23, past the alarm).
+    rescale(&server, 3_600).await;
+    until_at(&server, SIX_PM).await;
+    rescale(&server, 900).await;
+    until_at(&server, ELEVEN_PM).await;
+    rescale(&server, 12).await;
+    let bedtime = server.status().await["at"].as_i64().expect("at");
+    assert!(
+        bedtime < ELEVEN_PM + 2 * 3_600,
+        "the day was to stop at about 23:00 and stopped at {bedtime} s: this machine cannot keep up with 900x"
+    );
 
     let mut carol = Client::connect(server.address).await;
     let (me, _) = carol.join("carol").await;

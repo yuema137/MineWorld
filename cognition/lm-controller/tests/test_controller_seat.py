@@ -376,6 +376,36 @@ def test_a_fallback_at_a_hosted_seat_hands_it_back_and_rejoins_after_the_handbac
     assert [record.record.outcome for record in _decisions(tmp_path)] == ["fell_back"]
 
 
+def test_after_a_handback_the_rejoined_seat_sees_the_new_connections_frames(tmp_path: Path) -> None:
+    """#879: the first seat served 500 frames; the rejoined one starts again at frame 1 of connection 1. A consult
+    there reads that frame. Keeping the old frame as the newest blinded the seat until the new connection had sent
+    500 of its own, and a reply held for a line's end waited as long."""
+    refusals = iter([True])
+
+    async def scenario() -> None:
+        first = Link(welcome(resume=1, took_over="hosted"), observation(500, at=10))
+        second = Link(welcome(resume=2, took_over="hosted"), observation(1, at=60))
+        server = ScriptedServer(first, second)
+        backend = ScriptedAnswers(
+            lambda request: REFUSING if next(refusals, False) else _nothing(request)
+        )
+        task = asyncio.create_task(
+            _runner(tmp_path, server, FakeClock(), backend, daily_life=False).run()
+        )
+        await until(lambda: "join" in first.kinds(), "the first join")
+        first.say(perceived("2", spoke("2", speaker="5", at=11)))
+        await until(lambda: len(second.joins()) == 1, "the rejoin after the handback")
+        second.say(perceived("3", spoke("3", speaker="5", utterance="again", at=61)))
+        await _logged(tmp_path, 2)
+        await _cancel(task)
+
+    run(scenario())
+    assert [
+        (record.input.trigger.event, record.input.observation.at, record.record.outcome)
+        for record in _decisions(tmp_path)
+    ] == [("2", 10, "fell_back"), ("3", 60, "chose")]
+
+
 def _world_day_capped_seat(where: Path, backend: ModelBackend) -> list[str]:
     """MA-3a C-a2: a hosted seat with `calls_per_world_day = 1`. Day 3 brings two lines and day 4 one. Returns the
     kinds the first connection sent."""
