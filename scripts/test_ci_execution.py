@@ -27,40 +27,55 @@ import ci_shard
 
 
 def fixture_readers(sources: dict[str, str], fixture: str) -> set[str]:
-    """The `test_*.py` files, among modules `{stem: source}`, whose code asks pytest for `fixture`: as a parameter, by
-    `usefixtures` or `getfixturevalue`, or through another fixture that does (conftest's, its own, an imported one)."""
+    """The `test_*.py` files, among modules `{stem: source}`, that can reach `fixture`: by a parameter, by any string
+    equal to its name (`usefixtures`, `getfixturevalue`, a parametrized name), or through a fixture, function or class
+    that does so, in conftest, in the file, or imported (`import *` too). An `autouse` fixture of conftest that reaches
+    it reaches every file. It rather names a file too many than one too few. Its limit: a name put together at run time,
+    and a pytest plugin or conftest outside `sources`, are not seen."""
     trees = {stem: ast.parse(source) for stem, source in sources.items()}
-    reaching = {stem: set() for stem in trees}  # each module's names of fixtures that lead to `fixture`
-    shared = {fixture}  # conftest's, which every module sees
+    reaching = {stem: set() for stem in trees}  # each module's names that lead to `fixture`
+    shared = {fixture}  # conftest's fixtures, which every module sees by name
+    everywhere = False  # an autouse fixture of conftest leads to it
 
-    def asks(node: ast.AST, names: set[str]) -> bool:
-        for part in ast.walk(node):
-            if isinstance(part, ast.arg) and part.arg in names:
-                return True
-            asked = isinstance(part, ast.Call) and getattr(part.func, "attr", "") in ("usefixtures", "getfixturevalue")
-            if asked and any(isinstance(word, ast.Constant) and word.value in names for word in part.args):
-                return True
-        return False
+    def asks(node: ast.AST, own: set[str]) -> bool:
+        return any(isinstance(part, ast.arg) and part.arg in shared | own
+                   or isinstance(part, ast.Constant) and isinstance(part.value, str) and part.value in shared | own
+                   or isinstance(part, ast.Name) and part.id in own for part in ast.walk(node))
+
+    def imported(tree: ast.AST) -> set[str]:
+        found = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                there = reaching.get((node.module or "").split(".")[-1], set())
+                for name in node.names:
+                    found |= there if name.name == "*" else {name.asname or name.name} if name.name in there else set()
+            elif isinstance(node, ast.Import):
+                found |= {name.asname or name.name for name in node.names if reaching.get(name.name.split(".")[-1])}
+        return found
 
     grew = True
     while grew:
-        grew = False
+        before = (sum(map(len, reaching.values())), len(shared), everywhere)
         for stem, tree in trees.items():
-            found = set()
+            reaching[stem] |= imported(tree)
             for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom):
-                    found |= {name.asname or name.name for name in node.names
-                              if name.name in reaching.get(node.module or "", ())}
-                elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    marks = {ast.unparse(mark).split("(")[0].split(".")[-1] for mark in node.decorator_list}
-                    if "fixture" in marks and asks(node, shared | reaching[stem]):
-                        found.add(node.name)
-            if not found <= reaching[stem]:
-                reaching[stem] |= found
-                grew = True
-        shared |= reaching.get("conftest", set())
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    continue
+                if not asks(node, reaching[stem]):
+                    continue
+                reaching[stem].add(node.name)
+                for mark in node.decorator_list:
+                    if ast.unparse(mark).split("(")[0].split(".")[-1] != "fixture":
+                        continue
+                    given = {word.arg: word.value for word in getattr(mark, "keywords", ())}
+                    name = getattr(given.get("name"), "value", node.name)
+                    reaching[stem].add(name)
+                    if stem == "conftest":
+                        shared.add(name)
+                        everywhere |= "autouse" in given
+        grew = before != (sum(map(len, reaching.values())), len(shared), everywhere)
     return {f"{stem}.py" for stem, tree in trees.items()
-            if stem.startswith("test_") and asks(tree, shared | reaching[stem])}
+            if stem.startswith("test_") and (everywhere or reaching[stem] or asks(tree, set()))}
 
 
 class ExecutionTests(unittest.TestCase):
@@ -237,28 +252,51 @@ class ExecutionTests(unittest.TestCase):
 
     def test_a_fixture_is_followed_through_the_fixtures_that_ask_for_it(self):
         """`fixture_readers` finds each way pytest hands a test a fixture, and not a namesake in another file."""
-        finds = ("direct", "through_conftest", "owner", "importer", "marked", "asked")
-        self.assertEqual(fixture_readers({
-            "conftest": "@pytest.fixture\ndef world(): ...\n@pytest.fixture(scope='session')\ndef town(world): ...\n",
+        finds = ("direct", "through_conftest", "owner", "importer", "marked", "asked", "named", "variable", "parametrized",
+                 "keyword", "helped", "wrapped", "starred", "inherited", "module")
+        modules = {
+            "conftest": "@pytest.fixture\ndef world(): ...\n@pytest.fixture(scope='session')\ndef town(world): ...\n"
+                        "@pytest.fixture(name='village')\ndef make(town): ...\n",
+            "helper": "def use(request): return request.getfixturevalue('town')",
             "test_direct": "def test_a(world): ...",
             "test_through_conftest": "class TestTown:\n    async def test_a(self, *, town): ...",
             "test_owner": "@pytest.fixture(scope='module')\ndef run(town): ...\ndef test_a(run): ...",
             "test_importer": "from test_owner import run as kept\ndef test_a(kept): ...",
             "test_marked": "@pytest.mark.usefixtures('town')\ndef test_a(): ...",
             "test_asked": "def test_a(request): request.getfixturevalue('world')",
+            "test_named": "def test_a(village): ...",
+            "test_variable": "WANTED = 'world'\ndef test_a(request): request.getfixturevalue(WANTED)",
+            "test_parametrized": "@pytest.mark.parametrize('n', ['town'])\ndef test_a(request, n): ...",
+            "test_keyword": "def test_a(request): request.getfixturevalue(argname='world')",
+            "test_helped": "from helper import use\ndef test_a(request): use(request)",
+            "test_wrapped": "from test_helped import test_a as base\ndef test_b(request): base(request)",
+            "test_starred": "from helper import *\ndef test_a(request): use(request)",
+            "test_inherited": "from test_through_conftest import TestTown\nclass TestMore(TestTown): ...",
+            "test_module": "import helper\ndef test_a(request): helper.use(request)",
             "test_namesake": "@pytest.fixture\ndef run(): ...\ndef test_a(run): ...",
             "test_mention": "NOTE = 'world and town'\ndef test_a(): ...",
-        }, "world"), {f"test_{name}.py" for name in finds})
+        }
+        self.assertEqual(fixture_readers(modules, "world"), {f"test_{name}.py" for name in finds})
+        modules["conftest"] += "@pytest.fixture(autouse=True)\ndef always(town): ...\n"
+        self.assertEqual(fixture_readers(modules, "world"), {f"{name}.py" for name in modules if name[:5] == "test_"})
 
     def test_every_file_that_starts_the_binary_has_a_measured_weight(self):
         """An unlisted file weighs DEFAULT_FILE, a few seconds; one that starts the binary can take minutes
         (`test_lockstep_closings.py` took 1 106 s on Windows, #900). So each is in LM_FILE_SECONDS, or here because
-        it was seen to be fast. A new file that fails this: measure it, then list it in one of the two."""
-        fast = {"test_assignment.py", "test_memory_scale.py", "test_memory_scale_probe.py", "test_scope_selection.py",
+        it was seen to be fast. "Starts" is read as: takes `real_binary`, or imports `binary` or a helper module that does.
+        A file that is slow without the binary is not caught. A new file that fails this: measure it, then list it in one of the two."""
+        fast = {"test_anchored_c3.py", "test_assignment.py", "test_home_bound.py", "test_home_gc.py",
+                "test_home_read_only.py", "test_home_transparency_large.py", "test_memory_render.py",
+                "test_memory_scale.py", "test_memory_scale_probe.py", "test_scope_selection.py",
                 "test_structural_isolation.py", "test_supervised_process.py"}
         tests = ci_layer.ROOT / ci_python_shard.LM / "tests"
-        starting = {path.name for path in tests.glob("test_*.py")
-                    if re.search(r"real_binary|from binary import", path.read_text(encoding="utf-8"))}
+        sources = {path.stem: path.read_text(encoding="utf-8") for path in tests.glob("*.py")}
+        starting, grew = {"binary"}, True
+        while grew:
+            named = re.compile(rf"real_binary|^\s*(?:from|import) (?:{'|'.join(sorted(starting))})\b", re.MULTILINE)
+            found = starting | {stem for stem, source in sources.items() if stem != "conftest" and named.search(source)}
+            grew, starting = found != starting, found
+        starting = {f"{stem}.py" for stem in starting if stem.startswith("test_")}
         self.assertEqual(starting - set(ci_python_shard.LM_FILE_SECONDS), fast)
 
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
