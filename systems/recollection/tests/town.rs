@@ -180,6 +180,21 @@ fn another_shop_starts_the_days_of_a_purchase_again_and_not_of_a_price() {
     assert_eq!(days_of_prices(&town), [Some(4), Some(4)]);
 }
 
+/// A vote is held 180 days and not one longer; a purchase of the same day is long gone. Ann meets a taught
+/// fact, her own purchase, on day 180 and on day 181.
+#[test]
+fn a_vote_is_held_for_180_days_and_not_one_longer() {
+    let mut town = Town::begun("recollection-lasting", Some(""));
+    town.votes("ann", 1, Choice::Yes, HOUR + MINUTE);
+    town.buys("ann", "coffee", 150, 9 * HOUR);
+    let ballot = Referent::named("ballot", "1");
+    town.buys("ann", "bread", BREAD, 180 * DAY + 9 * HOUR);
+    assert!(town.row("ann", &ballot, &MY_VOTE).is_some());
+    assert_eq!(town.row("ann", &town.about("coffee"), &I_BOUGHT), None);
+    town.buys("ann", "bread", BREAD, 181 * DAY + 9 * HOUR);
+    assert_eq!(town.row("ann", &ballot, &MY_VOTE), None);
+}
+
 /// T-4: rows are state. No read of them, at any instant between two facts, sees anything else, and
 /// forgetting asks for no wake-up: the next due instant is the one of the same town without the pack.
 #[test]
