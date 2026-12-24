@@ -243,7 +243,7 @@ class Situation(CognitionModel):
         speaking = _speaking(observation, labels)
         talk_after = _talk_after(observation, labels, speaking) if holding else ()
         ballots = _ballots(observation)
-        kinds = _item_names(observation)
+        kinds = item_names(observation)
         offers = tuple(
             Offer(
                 number=number,
@@ -561,7 +561,7 @@ def _opened(observation: Observation) -> tuple[OpenedFood, ...]:
     entries = record.get("opened") if isinstance(record, dict) else None
     if not isinstance(entries, list):
         return ()
-    names = _item_names(observation)
+    names = item_names(observation)
     found: list[OpenedFood] = []
     for entry in entries:
         if not isinstance(entry, dict):
@@ -577,7 +577,7 @@ def _opened(observation: Observation) -> tuple[OpenedFood, ...]:
     return tuple(found[:OPENED_MOST])
 
 
-def _item_names(observation: Observation) -> dict[EntityId, str]:
+def item_names(observation: Observation) -> dict[EntityId, str]:
     """Every kind's name from the first `item-catalogue` record perceived (a place's)."""
     for entity in observation.entities:
         for record in entity.components:
