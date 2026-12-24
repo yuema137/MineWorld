@@ -7,7 +7,9 @@ Sections printed (tab-separated):
              open ballot's yes and no are counted from its votes (MC-0: `ballot-closed` alone printed 0 and 0)
   absent     per ballot: eligible, voted, did_not_vote (n/a without --electorate) and who they are. Since ARC-407 a
              fallback never votes for a person, so a model seat that did not answer is counted here, and turnout is
-             not comparable with a run made before it. An open ballot's absent may still vote
+             not comparable with a run made before it. An open ballot's absent may still vote.
+             `--electorate` is one list for every ballot: where provisions have different electorates, run it once for
+             each and read only its ballots. A voter who is not on the list is named on stderr
   vote       each vote: ballot, voter, choice, at, the voter's employer (from wage-due / late-for-shift)
              and, with --controllers, who drove it (drivers.py: the seat's model, `lm`, `fallback:<cause>`)
   controllers with --controllers: votes per ballot and controller, and the source (`journal` or `inferred`)
@@ -81,6 +83,9 @@ def main(argv):
             print(f"absent\t{b}\tn/a\tn/a\tn/a\tn/a")
             continue
         absent = sorted(electorate - voters, key=int)
+        if voters - electorate:
+            unlisted = ",".join(sorted(voters - electorate, key=int))
+            print(f"warning: ballot {b}: {unlisted} voted but is not in --electorate", file=sys.stderr)
         print(f"absent\t{b}\t{len(electorate)}\t{len(electorate & voters)}\t{len(absent)}\t{','.join(absent) or '-'}")
     print("section\tballot\tvoter\tchoice\tat\temployer" + ("\tcontroller" if drivers else ""))
     for b, v, c, at, who in votes:

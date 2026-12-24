@@ -96,10 +96,14 @@ def main():
         check("vote\t1\t10\tno\t1000\t-\tfallback:budget" in text, "a vote row carries its controller")
         check("controllers\t1\tlm\t1\t1\t0\tinferred" in text, "the split per controller names its source")
         check("absent\t1\tn/a\tn/a\tn/a\tn/a" in text, "without --electorate, who did not vote is not claimed")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             voting.main([str(folder / "facts.tsv.gz"), "--electorate", "10,13,9,21"])
         check("absent\t1\t4\t2\t2\t9,21" in out.getvalue(), "the eligible people who did not vote, counted and named")
+        check(err.getvalue() == "", "every voter is on the list: no warning")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            voting.main([str(folder / "facts.tsv.gz"), "--electorate", "10,9"])
+        check("ballot 1: 13 voted but is not in --electorate" in err.getvalue(), "a voter not on the list is named")
 
         # The column beside the frozen check: its own lines and rows, each with one more field. The same three consults,
         # moved into world day 0, which begins at 07:00.
