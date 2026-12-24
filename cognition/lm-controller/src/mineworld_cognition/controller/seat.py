@@ -885,7 +885,8 @@ class SeatRunner:
             if seen.after(self._newest):
                 # `_watch` waits for the same observation and may wake after me. The request is built from the newest
                 # one I know (`_newest_state`): built from the one before, it would still find the line in flight.
-                # `_watch` skips nothing: it asks for what comes after the last one it handled itself.
+                # `_watch` skips nothing: it asks for what comes after the last one it handled itself. That holds
+                # because its body awaits nothing between setting `_newest` and asking again.
                 self._newest = seen
 
     def _observation(self) -> Observation:

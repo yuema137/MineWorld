@@ -330,11 +330,13 @@ def test_a_held_reply_is_built_from_the_observation_that_released_it(
     # the watch always comes last. Built from the watch's older observation, the reply finds `talk` still `busy`, and
     # nobody says anything.
     changed = ResumingSeat.changed
+    delayed: list[int] = []
 
     async def watch_last(self: ResumingSeat, after: Seen | None = None) -> Seen:
         seen = await changed(self, after)
         task = asyncio.current_task()
         if task is not None and getattr(task.get_coro(), "__name__", "") == "_watch":
+            delayed.append(seen.frame.seq)
             await _settle(20)
         return seen
 
@@ -354,7 +356,9 @@ def test_a_held_reply_is_built_from_the_observation_that_released_it(
         await _stop(task)
         return len(_submits(link))
 
-    assert run(scenario()) == 1
+    said = run(scenario())
+    assert delayed == [1, 2], "the watch was found by its name and came late to both observations"
+    assert said == 1
 
 
 def test_a_held_reply_is_dropped_when_the_conversation_ends_before_the_line_does(

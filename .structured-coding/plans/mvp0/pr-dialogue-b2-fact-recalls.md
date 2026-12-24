@@ -177,6 +177,7 @@ correction):
    - **the digit safety rule removed** (a wrong code is spoken);
    - plural normalization removed (the "keys" case is refused).
 3. **Dry scripted cases** (`correction_memory.rs`, new stub variants):
+   - (`ARC-404` changed what these cases check: see commit 4 of the commit plan below.)
    - (i) turn 7 first gives the code with a mention-only quote; the controller refuses it (`unsupported_fact`) and
      re-asks; the stub answers correctly; (e) holds; 2 calls charged for turn 7.
    - (ii) the stub's words state a code its fact does not support, both times: the act is invalid and handed back;
