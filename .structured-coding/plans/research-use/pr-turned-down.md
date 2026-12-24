@@ -57,8 +57,8 @@ What follows from it:
 
 ## 3. What the literature supports
 
-**I found no size that can be used for a declined invitation.** The large sizes are for being excluded by a group, mostly in one computer
-game. Being told "not now" is probably milder; by how much, I found no measurement.
+**A declined invitation is felt mildly.** The one source that measures it puts the inviter's reaction near the lower end of its scale. It has no comparison with an accepted
+invitation and asks once, so it gives neither a size of the change nor a duration. The large sizes below are for being excluded by a group, mostly in one computer game.
 
 | Source | How far read | What it supports |
 | --- | --- | --- |
@@ -66,10 +66,10 @@ game. Being told "not now" is probably milder; by how much, I found no measureme
 | Gerber & Wheeler 2009, *Perspect Psychol Sci* 4:468 | abstract | 88 experiments: mood d = −0.50; belonging frustrated, d = 0.69. Disputed by Baumeister, DeWall & Vohs in the same journal as a biased sample |
 | Blackhart et al. 2009, *Pers Soc Psychol Rev* 13:269 | abstract | 192 studies: a shift toward worse mood, but typically ending **neutral**, not distressed |
 | Maner et al. 2007, *JPSP* 92:42 | abstract; results of Study 4 | After rejection, more interest in **new** partners, not in whoever rejected them. Study 4 (N = 34): the rejecter seen as more hostile, d = 1.18, the new partner not. People high in fear of negative evaluation did **not** turn to the new partner |
-| Büttner et al. 2025, *JPSP* 129:870 | abstract, at second hand | Diaries. 323 people noted 1 107 experiences in 14 days, about one in four days. In daily life the reaction is **withdrawal** |
+| Büttner et al. 2025, *JPSP* 129:870 | text, up to the general discussion | Two diary studies. Being ignored or excluded: 3.43 times in 14 days (N = 323), 2.92 times in 7 days (N = 272), very unevenly spread. The strongest **wish** afterwards is to withdraw, the next to talk to somebody. In reported **behaviour** (Study 2) withdrawal is more frequent at such times (b = 1.32, logistic), talking to others is not significantly changed (b = −0.07, p = .138). **The more it threatens, the more withdrawal; the less it threatens, the more people approach others** |
 | Nezlek et al. 2012, *Group Dyn* 16:91 | abstract | 40 adults, two weeks: it threatens needs more when friends do it than when acquaintances or strangers do |
 | Zadro, Boland & Richardson 2006 | secondary only | Still felt after 45 min by socially anxious people |
-| Givi & Kirk, *JPSP* (doi 10.1037/pspi0000443) | a digest of it | **The nearest case: declined invitations.** Those who decline overestimate how much the inviter minds, also for real invitations between partners. I could not reach the sizes |
+| Givi & Kirk 2024, *JPSP* 126:1103 | text, Studies 1 to 5 | **The nearest case: declined invitations.** On a scale from 1 “not at all” to 7 “very”, inviters rate their anger, disappointment, sense of not mattering and harm to the relationship at 2.2 to 2.5 when they imagine a friend's no (Studies 1, 3, 4, 5). In 80 couples with a real invitation and a real no it is 2.91 (SD 1.64), right after reading it (Study 2, without the harm item). That they would invite less, or accept less, is rated 2.2 to 2.9. Those who decline expect worse. Every no came with a reason such as “I just want to stay home and relax” |
 | Kendrick & Torreira 2015, *Discourse Process* | results | 195 answers to invitations, offers and requests on the telephone: most begin between −0.1 and 0.5 s after the question. After 0.75 s refusals are over-represented |
 | Yen et al. 2026, *J Happiness Stud* 27:81 | abstract and results | An online sample of 1 738 adults in England, shown photographs. A badge "Happy to Chat" raises the interest others see (means 3.84 against 3.44, SD 0.86 and 0.74), but **not** significantly their intention to start a conversation |
 
@@ -78,9 +78,16 @@ What the design takes from it, and what it does not:
 - **Supported:** it is felt; it is weaker within minutes; it is directed at whoever refused more than at others.
 - **Weakly supported: how long.** −1.36 to −0.76 in 4.85 min is a half-life of about 6 min, if the two measures count as one scale and the
   fall as exponential. Both are assumptions, the study itself found no clear effect of time, and distraction may do part of it. So: minutes, not days. The 45 min of anxious people is the long arm.
-- **Not supported: how strong** a single polite refusal is. Our number is authored and always run beside zero.
-- **Contradictory: what it does to asking somebody else.** The laboratory says more interest in new people, the diaries say withdrawal. We build
-  the feeling as a world rule. What follows from it is left to the Controller, and `drive`'s answer to it is a switch of its own.
+- **Weakly supported: how strong.** Mild, by Givi & Kirk. No source gives a number for our scale. Ours is authored and always run beside zero.
+- **What it does to asking somebody else: the nearest evidence speaks against holding back after one mild refusal.** This was corrected on 2026-12-24, after reading the two papers
+  in full. The first draft said that the laboratory finds more interest in new people and the diaries find withdrawal. Büttner et al. offer one account of both: withdrawal goes with strong threat, approach with weak threat.
+  A declined invitation is the weak case, and inviters say they would invite again. The studies are correlational here, and concern friends, partners and family rather than somebody asked at the next table.
+- **How often.** Residents in the recorded towns are turned down about twelve times a day each. People in the diaries note being ignored or excluded, for any reason, two to three times a week. The two are not the same event, but a
+  person refused twelve times a day is outside what these studies saw.
+
+**Consequence for the review.** §4.4's policy line, at one refusal and a mild wish, holds a person back where the evidence suggests approach. That meets this design's own stop condition (§9). What the evidence does fit is holding back
+only once the feeling is strong, that is `hurt`, after several refusals in a short time. §§4 to 10 are left as they were for the red team; Q-TD-2's recommendation is **open** until then.
+
 
 ## 4. (b) A refusal is felt, and passes — TD-1
 
@@ -256,7 +263,7 @@ Saves: TD-1 raises `motivation`'s version and TD-2 `group-activity`'s, so older 
 | ID | Question | Recommendation |
 | --- | --- | --- |
 | Q-TD-1 | Should somebody who is turned down feel it for a few minutes ("a little let down"), and then get over it? That people feel it is well supported. How strongly after one polite "no" is not, so the strength is ours | **Yes, off by default**, and always tried beside "no feeling at all" |
-| Q-TD-2 | Should a self-driven resident who is let down hold back from asking the next person, unless they are really lonely? Studies disagree: in the laboratory people turn to somebody new, in daily life they withdraw. People may meet less often because of it | **Yes, as a switch of its own**, off by default, kept only if the free towns do not show people clearly lonelier |
+| Q-TD-2 | Should a self-driven resident who is let down hold back from asking the next person, unless they are really lonely? In daily life people withdraw after a strong hurt, but after a mild one they rather turn to others (§3). People may meet less often because of it | **Open until the review.** The first draft said yes, as a switch of its own. The evidence supports it at most after several refusals in a short time |
 | Q-TD-3 | Should asking and answering take a few seconds, for everybody, players too? It looks more natural, but does not make people ask less | **Yes, as the second step**, off by default |
 | Q-TD-4 | Should people remember for about a month who said yes or no, and ask first whoever said yes? Nobody is ever ruled out | **Yes, as the third step**, once the memory of #912 is in |
 | Q-TD-5 | Should one be able to see that somebody would like company before asking? | **Only if that person chooses to show it.** A design of its own later; never by reading a private feeling |
@@ -268,7 +275,7 @@ Saves: TD-1 raises `motivation`'s version and TD-2 `group-activity`'s, so older 
 | G-TD-1 | An invitation that runs out unanswered is not felt: no fact states it. MC-1 handles being ignored in a conversation |
 | G-TD-2 | Being refused by a friend hurts more (Nezlek et al.), with no size here. TD-1 treats everybody alike |
 | G-TD-3 | Regard falls by 30 for each refusal and never recovers by default. Counting invitations alone, most pairs in the recorded towns end below zero (#871). Fewer refusals soften that; the number itself is F-MT2-49's question |
-| G-TD-4 | Several sources were read only as abstracts or at second hand (§3). Before a freeze, Givi & Kirk and Büttner et al. are read in full: they are the nearest cases |
+| G-TD-4 | Gerber & Wheeler, Blackhart et al. and Nezlek et al. were read only as abstracts, Zadro et al. at second hand (§3). Givi & Kirk and Büttner et al. are read; not their online supplements |
 | G-TD-5 | `replay.py` needs `summary.py` and `asks.py`, which arrive with #871. It recomputes the wish for company, up to 2 points low at a threshold, and allows for that |
 
 ## 12. Ledger (live)
@@ -277,6 +284,6 @@ Saves: TD-1 raises `motivation`'s version and TD-2 `group-activity`'s, so older 
 | --- | --- |
 | Red-team review | [ ] |
 | Operator rulings Q-TD-1 to Q-TD-5 | [ ] |
-| G-TD-4, the two papers in full | [ ] |
+| G-TD-4, the two papers in full | [x] 2026-12-24; §3 corrected, Q-TD-2 reopened |
 | Baseline again after #871's separate threshold | [ ] |
 | Freeze of TD-1 | [ ] |
