@@ -4,6 +4,7 @@
 (S1 and S2, "stop both", with the restart limit named) are the operator's. Option A of §3 is the coordinator's choice: it
 changes nothing a player or a save can see. The red team confirmed r2 freezable (`_reviews/892-893-882r3-20261223.md`, W1
 and W2 applied). Scope, invariants and acceptance are frozen; progress and evidence stay writable.
+**Implemented:** #901, merged 2026-12-24 as `dc0273b48`.
 **Base:** `origin/main` at `4824a74ab`. **Branches:** `docs/plan-own-will-acts` (this note),
 `impl/own-will-acts` (the code, one PR from main).
 
@@ -137,7 +138,7 @@ a time, when the coordinator gives it.
 
 | Item | Implementation | Validation | Logic review |
 | --- | --- | --- | --- |
-| Declaration, wrapper, both hosts, S1, S2, tests, documents | [ ] | [ ] | [ ] |
+| Declaration, wrapper, both hosts, S1, S2, tests, documents | [x] #901, squash-merged as `dc0273b48`; record `ARC-407` | [x] PASS on `687885555` (later commits change test comments, two report scripts and the changelog only): `mineworld-kernel`, `-decision`, `-governance`, `-employment` and `-server` in full; `mineworld-cli` `own_will`, `governance_vote`, `lateness`, `lockstep_run` with its 11 ignored tests; clippy; `test_drivers.py`; all 12 planted mutants caught. CI run `51584374612` on `567fabc42`: `a_handed_back_seat_votes_only_by_its_own_model` ran and passed in the Python layer; the whole run finished with success | [x] red team PASS at `687885555`; the coordinator's own mutant (the server ignores `bound.joined`) caught |
 
 Notes to the ledger:
 
