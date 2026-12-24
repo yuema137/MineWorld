@@ -220,6 +220,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure |
 | [ARC-396](ARC-396.md) | The owning pack words its facts, offers and refusals for each observer; readers substitute references |
 | [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
+| [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
 
 ## DEP — Dependencies, and building our own instead
 

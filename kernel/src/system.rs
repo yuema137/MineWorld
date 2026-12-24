@@ -56,6 +56,7 @@ use serde::{Deserialize, Serialize};
 use crate::access::{SystemIdentity, WriteToken};
 use crate::components::ComponentStore;
 use crate::error::KernelError;
+use crate::own_will::OwnWillActs;
 use crate::process::{InterruptRequest, Process};
 use crate::relations::RelationStore;
 use crate::view::{Declarations, WorldParts, WorldRead, WorldView};
@@ -552,6 +553,13 @@ pub trait System: SystemIdentity + Sized + 'static {
     /// Called once, at installation, and the value is kept: a world's composition must not be
     /// able to change under it while it runs.
     fn declaration(&self) -> SystemDeclaration;
+
+    /// The acts I provide that count only because they are the actor's own choice
+    /// (`ARC-407`): a host lets no fallback make them for a person. None by default. Installation
+    /// refuses an act this system does not provide. Kept beside the declaration, never in a save.
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none()
+    }
 
     /// Declares the tables this system owns, once, as it joins a world.
     ///

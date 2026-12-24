@@ -138,3 +138,12 @@ a time, when the coordinator gives it.
 | Item | Implementation | Validation | Logic review |
 | --- | --- | --- | --- |
 | Declaration, wrapper, both hosts, S1, S2, tests, documents | [ ] | [ ] | [ ] |
+
+Notes to the ledger:
+
+- **Acceptance 5 holds by construction and was not compared with an older build.** A seat with no assigned external
+  model, and that no connection has driven, gets the unwrapped model (`decisions::seat_models`; `serve.rs`). The mutant
+  that wraps a `rule` seat is caught. What was compared is 7: without a declared offer, the wrapped and the unwrapped
+  history are identical.
+- **§4, reports.** `evidence/experiments-2/scripts/voting.py` prints `absent` per ballot: eligible, voted, did not vote,
+  and who. It needs `--electorate`; without it the row says `n/a`.
