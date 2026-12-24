@@ -1,6 +1,6 @@
 # PR design: a ballot says in plain words what the rule would do (BT)
 
-**Lifecycle:** `DRAFT` (r3, 2026-12-24: the design review's B1 to B4; what the staff notice must say, §8). Not frozen, and nothing is implemented.
+**Lifecycle:** `DESIGN FROZEN (operator, 2026-12-24)`, with the number of employees shown. Nothing is implemented yet.
 **Requested by:** the operator, 2026-12-24, ruling on the cheaper rival named in `shared-knowledge.md` §2.4 (#883): a ballot
 should say in plain words what the rule would do, as a small design of its own.
 **Audit base:** `origin/main @ 9111f067d`, and FR-1 (#861, open) at `704c1f346`, cited as `[FR-1]`. FR-1 must be merged first.
@@ -124,9 +124,11 @@ frame it. Its only choice of voice is "their manager" or, in a notice to the sta
 
 **Length.** A wording holds 280 bytes. The longest clause has 169. The longest ballot lines have 211 and 204 bytes, so they fit.
 The notice does not always: with a title of 80 bytes, the most `governance` allows, it reaches 292, and a notice over the limit
-is refused. The notice as read also begins "Posted on *topic*: ". So the notice shortens the **title**, ending in "…", to the room
-that is left. With no room for ten bytes of it, the frame is "My employer's rule: *clause*." The clause, its numbers and the
-counts are never shortened. KB-1 gives its frame the same rule.
+is refused. As read, the notice also has a frame of its own: "Posted on *topic*: ", or, 17 bytes longer, "A notice on *topic*
+was taken down: ". The room is reckoned with the **longer** one, since both hold the same text. So the notice shortens the
+**title**, ending in "…", to the room that is left. With no room for ten bytes of it, the frame is "My employer's rule:
+*clause*.", which with a topic of 64 bytes, the longest allowed, reaches exactly 280. The clause, its numbers and the counts are
+never shortened. KB-1 gives its frame the same rule.
 
 **The grouping is shared too.** The core returns, for each employee, the terms with and without the provision, and whether a
 manager decides.
@@ -231,7 +233,7 @@ All run without a model.
 | A voter without a job reads the terms; a Person outside the electorate gets no record; nobody sees them after the close | electorate check removed for effects |
 | **Meaning, no grace:** 15 minutes late at $0.05 costs $0.75, by the sentence and by the rule | the lines computed from the provisions now in force |
 | **Meaning, grace 10:** 15 minutes late costs $0.25, not $0.75; 10 minutes late costs nothing | "after that" left out, or the grace not shown |
-| **Missed shift**, without and with a manager, cap out of reach: charged, or offered to the manager, for the whole shift; a 40-minute shift with a grace of 10 costs $2.00, not $1.50 | "or missed" left out; the grace taken off a missed shift |
+| **Missed shift**, without and with a manager, cap out of reach: charged, or offered to the manager, for the whole shift; a 40-minute shift with a grace of 10 costs $2.00, not $1.50. Eight hours at $0.05 reach the cap and cost $3.00 | the cap ignored; "or missed" left out; the grace taken off a missed shift |
 | Repeal: "Now" holds the fine, "If it passes" holds none | the clauses not exchanged |
 | An employer with a manager: "may deduct"; the manager is not counted | the manager case ignored; managers counted |
 | A café and a street with different amounts: two lines, each with its own count and amount | the first employee's terms used for all |
@@ -239,7 +241,7 @@ All run without a model.
 | Another provision passes while the ballot is open: "Now" follows it | effects stored at opening |
 | **What counts as a change:** each row of the table in §3.4 | raw fields compared; `complete` always true; `announce_topic` counted as a rule |
 | A provision answered only by `conversation`: "It changes rules …", without "also", and not "No rule …" | the pack left out of the catalog; "also" always written |
-| **Longest case of every frame** (ballot, notice), with an 80-byte title and the longest clause: at most 280 bytes, with every number still in it | the notice's title not shortened; the end of the sentence cut instead |
+| **Longest case of every frame** (ballot, notice), with an 80-byte title and the longest clause; the notice both as **posted** and as **withdrawn**, with a topic of 64 bytes: at most 280 bytes, with every number still in it | room reckoned with "Posted on" only; the notice's title not shortened; the end of the sentence cut instead |
 | A changed line gives no thinking occasion | the record compared whole when looking for occasions |
 | The rule and drive golden decisions are unchanged with the switch on | a Controller reading `effects` |
 | **Notice:** exact text for each of the five clauses; the same people get it as before | one case left on the old words |
@@ -284,9 +286,9 @@ the switch-off case is not byte-identical.
 
 ## 8. Decisions
 
-**For the operator:** only the freeze of this design. Its reach was already ruled: per world, off by default, plain information.
-One consequence to know: where a rule applies to a single employee, voters may recognise that person. It is off unless the
-world's author switches it on.
+**Approved by the operator, 2026-12-24:** this design, with the number of employees shown. Per world, off by default, plain
+information. One consequence was named in the question: where a rule applies to a single employee, voters may recognise that
+person. It is off unless the world's author switches it on.
 
 **Settled by the coordinator, 2026-12-24: the staff notice is corrected here.** FR-1 (#861) merges as it is. BT-a's commit 2 then
 puts the shared clause into the notice and corrects all three errors of §2:
