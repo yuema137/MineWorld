@@ -1778,9 +1778,10 @@ its trigger, or one `unasked` row: `{"kind": "unasked", "seat", "event", "reason
 | `newer` | the same speaker's newer line took its turn | `superseded_triggers`, which also counts other kinds of trigger |
 | `closed`, `repeat`, `budget` | the guard (G4, G5, D-CC-10) | `suppressed_*` |
 | `late` | hosted: the reply deadline passed before the model was asked | `stale_triggers`, likewise |
-| `preempted` | hosted: its consult was abandoned for the speaker's newer words; a started call is charged | `preempted_consults`, likewise |
+| `preempted` | hosted: its consult was abandoned for the speaker's newer words; a started call is charged. A reply it had already sent may still have been said: the row means no decision was logged, not that nothing was answered | `preempted_consults`, likewise |
 
-No row: lines still waiting when the process ends, and a hosted seat's lines from before a restart (§15.4). A lockstep
+No row: the line being asked about and the lines still waiting when the process ends, and a hosted seat's lines from
+before a restart (§15.4). A lockstep
 seat resumed at an instant it had begun steps it again and may repeat a row, with the same `event`. No behaviour and no
 counter changes; logs written before this have no such rows. N2's three behaviours have tests in
 `test_second_speaker.py`.
