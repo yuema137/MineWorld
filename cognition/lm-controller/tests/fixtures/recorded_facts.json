@@ -1,0 +1,1327 @@
+{
+ "arrived": {
+  "fact": {
+   "at": 25200,
+   "caused_by": "world_genesis",
+   "event_type": "arrived",
+   "id": "9",
+   "participants": [
+    "10"
+   ],
+   "payload": {
+    "event_type": "arrived",
+    "payload": {
+     "location": {
+      "facing": {
+       "pitch": null,
+       "yaw": 180000
+      },
+      "local": {
+       "x": 6000,
+       "y": 8000,
+       "z": 0
+      },
+      "place": {
+       "entity": "2",
+       "entity_type": "place"
+      }
+     },
+     "person": {
+      "entity": "10",
+      "entity_type": "person"
+     }
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "2",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "presence"
+   },
+   "subjects": [
+    "10"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "2",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "10"
+ },
+ "became-acquainted": {
+  "fact": {
+   "at": 26107,
+   "caused_by": {
+    "event": "574"
+   },
+   "event_type": "became-acquainted",
+   "id": "575",
+   "participants": [
+    "17",
+    "20"
+   ],
+   "payload": {
+    "event_type": "became-acquainted",
+    "payload": {
+     "counterpart": {
+      "entity": "20",
+      "entity_type": "person"
+     },
+     "person": {
+      "entity": "17",
+      "entity_type": "person"
+     }
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "1",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": "19",
+    "emitted_by": "relationships"
+   },
+   "subjects": [
+    "17"
+   ],
+   "visibility": "participants"
+  },
+  "me": "20"
+ },
+ "conversation-ended": {
+  "fact": {
+   "at": 26415,
+   "caused_by": {
+    "process": "40"
+   },
+   "event_type": "conversation-ended",
+   "id": "586",
+   "participants": [
+    "17",
+    "20"
+   ],
+   "payload": {
+    "event_type": "conversation-ended",
+    "payload": {
+     "first_line_at": 26107,
+     "how": "silence",
+     "last_line_at": 26114,
+     "lines": 2,
+     "listener": {
+      "entity": "20",
+      "entity_type": "person"
+     },
+     "speaker": {
+      "entity": "17",
+      "entity_type": "person"
+     }
+    },
+    "schema_version": 2
+   },
+   "place": {
+    "entity": "1",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "conversation"
+   },
+   "subjects": [
+    "17",
+    "20"
+   ],
+   "visibility": "participants"
+  },
+  "me": "20"
+ },
+ "conversation-ended, farewell": {
+  "fact": {
+   "at": 44106,
+   "caused_by": {
+    "action": "211"
+   },
+   "event_type": "conversation-ended",
+   "id": "1509",
+   "participants": [
+    "13",
+    "16"
+   ],
+   "payload": {
+    "event_type": "conversation-ended",
+    "payload": {
+     "first_line_at": 44103,
+     "how": {
+      "farewell": {
+       "by": {
+        "entity": "16",
+        "entity_type": "person"
+       }
+      }
+     },
+     "last_line_at": 44105,
+     "lines": 1,
+     "listener": {
+      "entity": "16",
+      "entity_type": "person"
+     },
+     "speaker": {
+      "entity": "13",
+      "entity_type": "person"
+     }
+    },
+    "schema_version": 2
+   },
+   "place": {
+    "entity": "9",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": "211",
+    "emitted_by": "conversation"
+   },
+   "subjects": [
+    "13",
+    "16"
+   ],
+   "visibility": "participants"
+  },
+  "me": "16"
+ },
+ "conversation-started": {
+  "fact": {
+   "at": 26107,
+   "caused_by": {
+    "action": "19"
+   },
+   "event_type": "conversation-started",
+   "id": "573",
+   "participants": [
+    "17",
+    "20"
+   ],
+   "payload": {
+    "event_type": "conversation-started",
+    "payload": {
+     "listener": {
+      "entity": "20",
+      "entity_type": "person"
+     },
+     "speaker": {
+      "entity": "17",
+      "entity_type": "person"
+     }
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "1",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": "19",
+    "emitted_by": "conversation"
+   },
+   "subjects": [
+    "17",
+    "20"
+   ],
+   "visibility": "participants"
+  },
+  "me": "20"
+ },
+ "hired": {
+  "fact": {
+   "at": 25200,
+   "caused_by": "world_genesis",
+   "event_type": "hired",
+   "id": "131",
+   "participants": [
+    "10"
+   ],
+   "payload": {
+    "event_type": "hired",
+    "payload": {
+     "employee": {
+      "entity": "10",
+      "entity_type": "person"
+     },
+     "job": {
+      "employer": {
+       "entity": "46",
+       "entity_type": "organization"
+      },
+      "from": "05:30",
+      "produces": [
+       {
+        "item": {
+         "entity": "27",
+         "entity_type": "item"
+        },
+        "per_shift": 6
+       },
+       {
+        "item": {
+         "entity": "29",
+         "entity_type": "item"
+        },
+        "per_shift": 12
+       },
+       {
+        "item": {
+         "entity": "30",
+         "entity_type": "item"
+        },
+        "per_shift": 6
+       },
+       {
+        "item": {
+         "entity": "38",
+         "entity_type": "item"
+        },
+        "per_shift": 66
+       },
+       {
+        "item": {
+         "entity": "41",
+         "entity_type": "item"
+        },
+        "per_shift": 6
+       },
+       {
+        "item": {
+         "entity": "44",
+         "entity_type": "item"
+        },
+        "per_shift": 6
+       }
+      ],
+      "until": "14:00",
+      "wage": 1775,
+      "workplace": {
+       "entity": "2",
+       "entity_type": "place"
+      }
+     }
+    },
+    "schema_version": 1
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "employment"
+   },
+   "subjects": [
+    "10"
+   ],
+   "visibility": {
+    "entities": [
+     "10"
+    ]
+   }
+  },
+  "me": "10"
+ },
+ "item-kind-declared": {
+  "fact": {
+   "at": 25200,
+   "caused_by": "world_genesis",
+   "event_type": "item-kind-declared",
+   "id": "41",
+   "participants": [],
+   "payload": {
+    "event_type": "item-kind-declared",
+    "payload": {
+     "category": "food",
+     "item": {
+      "entity": "22",
+      "entity_type": "item"
+     },
+     "name": "Apple"
+    },
+    "schema_version": 2
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "item"
+   },
+   "subjects": [
+    "22"
+   ],
+   "visibility": "public"
+  },
+  "me": "16"
+ },
+ "items-transferred": {
+  "fact": {
+   "at": 27005,
+   "caused_by": {
+    "action": "26"
+   },
+   "event_type": "items-transferred",
+   "id": "598",
+   "participants": [
+    "15",
+    "21"
+   ],
+   "payload": {
+    "event_type": "items-transferred",
+    "payload": {
+     "count": 1,
+     "from": "15",
+     "item": {
+      "entity": "38",
+      "entity_type": "item"
+     },
+     "to": "21"
+    },
+    "schema_version": 1
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": "26",
+    "emitted_by": "item-transfer"
+   },
+   "subjects": [
+    "15",
+    "21"
+   ],
+   "visibility": "participants"
+  },
+  "me": "15"
+ },
+ "late-for-shift": {
+  "fact": {
+   "at": 28836,
+   "caused_by": {
+    "event": "790"
+   },
+   "event_type": "late-for-shift",
+   "id": "791",
+   "participants": [
+    "15"
+   ],
+   "payload": {
+    "event_type": "late-for-shift",
+    "payload": {
+     "absent": false,
+     "count": 1,
+     "employee": {
+      "entity": "15",
+      "entity_type": "person"
+     },
+     "employer": {
+      "entity": "47",
+      "entity_type": "organization"
+     },
+     "late_by": 36,
+     "level": "notice",
+     "shift": 28800
+    },
+    "schema_version": 1
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "employment"
+   },
+   "subjects": [
+    "15"
+   ],
+   "visibility": {
+    "entities": [
+     "15"
+    ]
+   }
+  },
+  "me": "15"
+ },
+ "late-for-shift, absent": {
+  "fact": {
+   "at": 133200,
+   "caused_by": {
+    "process": "14"
+   },
+   "event_type": "late-for-shift",
+   "id": "5127",
+   "participants": [
+    "11",
+    "18"
+   ],
+   "payload": {
+    "event_type": "late-for-shift",
+    "payload": {
+     "absent": true,
+     "count": 2,
+     "employee": {
+      "entity": "11",
+      "entity_type": "person"
+     },
+     "employer": {
+      "entity": "48",
+      "entity_type": "organization"
+     },
+     "late_by": 3600,
+     "level": "warning",
+     "manager": {
+      "entity": "18",
+      "entity_type": "person"
+     },
+     "shift": 129600
+    },
+    "schema_version": 1
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "employment"
+   },
+   "subjects": [
+    "11"
+   ],
+   "visibility": {
+    "entities": [
+     "11",
+     "18"
+    ]
+   }
+  },
+  "me": "11"
+ },
+ "listed": {
+  "fact": {
+   "at": 25200,
+   "caused_by": "world_genesis",
+   "event_type": "listed",
+   "id": "83",
+   "participants": [],
+   "payload": {
+    "event_type": "listed",
+    "payload": {
+     "item": {
+      "entity": "27",
+      "entity_type": "item"
+     },
+     "price": 425,
+     "seller": "46"
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "2",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "economy"
+   },
+   "subjects": [
+    "46"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "2",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "10"
+ },
+ "named": {
+  "fact": {
+   "at": 25200,
+   "caused_by": "world_genesis",
+   "event_type": "named",
+   "id": "124",
+   "participants": [
+    "10"
+   ],
+   "payload": {
+    "event_type": "named",
+    "payload": {
+     "name": "Alice Moreau",
+     "person": {
+      "entity": "10",
+      "entity_type": "person"
+     }
+    },
+    "schema_version": 1
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "naming"
+   },
+   "subjects": [
+    "10"
+   ],
+   "visibility": "public"
+  },
+  "me": "10"
+ },
+ "notice-published": {
+  "fact": {
+   "at": 25200,
+   "caused_by": {
+    "event": "255"
+   },
+   "event_type": "notice-published",
+   "id": "259",
+   "participants": [
+    "46"
+   ],
+   "payload": {
+    "event_type": "notice-published",
+    "payload": {
+     "notice": {
+      "audience": [
+       {
+        "entity": "10",
+        "entity_type": "person"
+       }
+      ],
+      "body": {
+       "worded": {
+        "refs": [
+         {
+          "amount": {
+           "unit": "money",
+           "value": 5
+          }
+         },
+         {
+          "amount": {
+           "unit": "money",
+           "value": 300
+          }
+         }
+        ],
+        "text": "My employer's rule: while \"Fines for lateness\" is in force, a shift started late costs {0} for each started minute, at most {1} a shift."
+       }
+      },
+      "id": 1,
+      "issued_at": 25200,
+      "publisher": {
+       "entity": "46",
+       "entity_type": "organization"
+      },
+      "standing": "lateness-fines.1",
+      "topic": "staff.rules",
+      "valid_until": 25200
+     }
+    },
+    "schema_version": 1
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "notices"
+   },
+   "subjects": [
+    "46"
+   ],
+   "visibility": {
+    "entities": [
+     "10",
+     "46"
+    ]
+   }
+  },
+  "me": "10"
+ },
+ "notice-withdrawn": {
+  "fact": {
+   "at": 39600,
+   "caused_by": {
+    "event": "1084"
+   },
+   "event_type": "notice-withdrawn",
+   "id": "1090",
+   "participants": [
+    "10"
+   ],
+   "payload": {
+    "event_type": "notice-withdrawn",
+    "payload": {
+     "notice": {
+      "audience": [
+       {
+        "entity": "10",
+        "entity_type": "person"
+       }
+      ],
+      "body": {
+       "worded": {
+        "refs": [
+         {
+          "amount": {
+           "unit": "money",
+           "value": 5
+          }
+         },
+         {
+          "amount": {
+           "unit": "money",
+           "value": 300
+          }
+         }
+        ],
+        "text": "My employer's rule: while \"Fines for lateness\" is in force, a shift started late costs {0} for each started minute, at most {1} a shift."
+       }
+      },
+      "id": 1,
+      "issued_at": 25200,
+      "publisher": {
+       "entity": "46",
+       "entity_type": "organization"
+      },
+      "standing": "lateness-fines.1",
+      "topic": "staff.rules",
+      "valid_until": 25200
+     }
+    },
+    "schema_version": 1
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "notices"
+   },
+   "subjects": [
+    "10"
+   ],
+   "visibility": {
+    "entities": [
+     "10"
+    ]
+   }
+  },
+  "me": "10"
+ },
+ "person-entered-place": {
+  "fact": {
+   "at": 25209,
+   "caused_by": {
+    "event": "298"
+   },
+   "event_type": "person-entered-place",
+   "id": "299",
+   "participants": [
+    "15"
+   ],
+   "payload": {
+    "event_type": "person-entered-place",
+    "payload": {
+     "from": {
+      "entity": "7",
+      "entity_type": "place"
+     },
+     "person": {
+      "entity": "15",
+      "entity_type": "person"
+     },
+     "place": {
+      "entity": "8",
+      "entity_type": "place"
+     }
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "8",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "presence"
+   },
+   "subjects": [
+    "15"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "8",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "15"
+ },
+ "price-set": {
+  "fact": {
+   "at": 25236,
+   "caused_by": {
+    "action": "12"
+   },
+   "event_type": "price-set",
+   "id": "506",
+   "participants": [],
+   "payload": {
+    "event_type": "price-set",
+    "payload": {
+     "from": 120,
+     "item": {
+      "entity": "28",
+      "entity_type": "item"
+     },
+     "seller": "16",
+     "to": 150
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "9",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": "12",
+    "emitted_by": "economy"
+   },
+   "subjects": [
+    "16"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "9",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "16"
+ },
+ "prices-adjusted": {
+  "fact": {
+   "at": 201600,
+   "caused_by": {
+    "event": "7617"
+   },
+   "event_type": "prices-adjusted",
+   "id": "7618",
+   "participants": [],
+   "payload": {
+    "event_type": "prices-adjusted",
+    "payload": {
+     "happening": {
+      "kind": "market-day",
+      "place": {
+       "entity": "8",
+       "entity_type": "place"
+      },
+      "start": 201600
+     },
+     "permille": 900,
+     "place": {
+      "entity": "7",
+      "entity_type": "place"
+     }
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "7",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "economy"
+   },
+   "subjects": [
+    "7"
+   ],
+   "visibility": "public"
+  },
+  "me": "16"
+ },
+ "prices-restored": {
+  "fact": {
+   "at": 223200,
+   "caused_by": {
+    "event": "8740"
+   },
+   "event_type": "prices-restored",
+   "id": "8741",
+   "participants": [],
+   "payload": {
+    "event_type": "prices-restored",
+    "payload": {
+     "happening": {
+      "kind": "market-day",
+      "place": {
+       "entity": "8",
+       "entity_type": "place"
+      },
+      "start": 201600
+     },
+     "place": {
+      "entity": "7",
+      "entity_type": "place"
+     }
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "7",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "economy"
+   },
+   "subjects": [
+    "7"
+   ],
+   "visibility": "public"
+  },
+  "me": "16"
+ },
+ "relationship-changed": {
+  "fact": {
+   "at": 77406,
+   "caused_by": {
+    "event": "3429"
+   },
+   "event_type": "relationship-changed",
+   "id": "3430",
+   "participants": [
+    "15",
+    "12"
+   ],
+   "payload": {
+    "event_type": "relationship-changed",
+    "payload": {
+     "counterpart": {
+      "entity": "12",
+      "entity_type": "person"
+     },
+     "from": "acquaintance",
+     "person": {
+      "entity": "15",
+      "entity_type": "person"
+     },
+     "to": "friendly"
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "1",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "relationships"
+   },
+   "subjects": [
+    "15"
+   ],
+   "visibility": "participants"
+  },
+  "me": "15"
+ },
+ "routine-assigned": {
+  "fact": {
+   "at": 25200,
+   "caused_by": "world_genesis",
+   "event_type": "routine-assigned",
+   "id": "125",
+   "participants": [
+    "10"
+   ],
+   "payload": {
+    "event_type": "routine-assigned",
+    "payload": {
+     "person": {
+      "entity": "10",
+      "entity_type": "person"
+     },
+     "segments": [
+      {
+       "from": "05:30",
+       "label": "work",
+       "place": {
+        "entity": "2",
+        "entity_type": "place"
+       },
+       "punctual": true
+      },
+      {
+       "from": "14:00",
+       "label": "walk",
+       "place": {
+        "entity": "3",
+        "entity_type": "place"
+       }
+      },
+      {
+       "from": "18:00",
+       "label": "home",
+       "place": {
+        "entity": "1",
+        "entity_type": "place"
+       }
+      }
+     ]
+    },
+    "schema_version": 1
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "schedule"
+   },
+   "subjects": [
+    "10"
+   ],
+   "visibility": "participants"
+  },
+  "me": "10"
+ },
+ "shop-opened": {
+  "fact": {
+   "at": 25200,
+   "caused_by": "world_genesis",
+   "event_type": "shop-opened",
+   "id": "82",
+   "participants": [],
+   "payload": {
+    "event_type": "shop-opened",
+    "payload": {
+     "hours": [
+      {
+       "from": "05:30",
+       "until": "22:00"
+      }
+     ],
+     "keepers": [],
+     "operator": {
+      "entity": "46",
+      "entity_type": "organization"
+     },
+     "place": {
+      "entity": "2",
+      "entity_type": "place"
+     }
+    },
+    "schema_version": 2
+   },
+   "place": {
+    "entity": "2",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "economy"
+   },
+   "subjects": [
+    "2",
+    "46"
+   ],
+   "visibility": "public"
+  },
+  "me": "16"
+ },
+ "sold": {
+  "fact": {
+   "at": 28801,
+   "caused_by": {
+    "action": "43"
+   },
+   "event_type": "sold",
+   "id": "684",
+   "participants": [
+    "11",
+    "46"
+   ],
+   "payload": {
+    "event_type": "sold",
+    "payload": {
+     "buyer": "11",
+     "count": 1,
+     "item": {
+      "entity": "29",
+      "entity_type": "item"
+     },
+     "place": {
+      "entity": "2",
+      "entity_type": "place"
+     },
+     "price": 350,
+     "seller": "46"
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "2",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": "43",
+    "emitted_by": "economy"
+   },
+   "subjects": [
+    "11",
+    "46"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "2",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "11"
+ },
+ "spoke": {
+  "fact": {
+   "at": 26107,
+   "caused_by": {
+    "action": "19"
+   },
+   "event_type": "spoke",
+   "id": "574",
+   "participants": [
+    "17",
+    "20"
+   ],
+   "payload": {
+    "event_type": "spoke",
+    "payload": {
+     "listener": {
+      "entity": "20",
+      "entity_type": "person"
+     },
+     "speaker": {
+      "entity": "17",
+      "entity_type": "person"
+     },
+     "until": 26108,
+     "utterance": "Hello again."
+    },
+    "schema_version": 2
+   },
+   "place": {
+    "entity": "1",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": "19",
+    "emitted_by": "conversation"
+   },
+   "subjects": [
+    "20"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "1",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "20"
+ },
+ "wage-deduction-due": {
+  "fact": {
+   "at": 28836,
+   "caused_by": {
+    "event": "791"
+   },
+   "event_type": "wage-deduction-due",
+   "id": "792",
+   "participants": [
+    "15",
+    "47"
+   ],
+   "payload": {
+    "event_type": "wage-deduction-due",
+    "payload": {
+     "amount": 5,
+     "employee": {
+      "entity": "15",
+      "entity_type": "person"
+     },
+     "employer": {
+      "entity": "47",
+      "entity_type": "organization"
+     },
+     "late_by": 36,
+     "rule": "lateness-fines",
+     "shift": 28800
+    },
+    "schema_version": 2
+   },
+   "place": null,
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "employment"
+   },
+   "subjects": [
+    "15",
+    "47"
+   ],
+   "visibility": "participants"
+  },
+  "me": "15"
+ },
+ "walk-ended": {
+  "fact": {
+   "at": 25202,
+   "caused_by": {
+    "event": "265"
+   },
+   "event_type": "walk-ended",
+   "id": "266",
+   "participants": [
+    "10"
+   ],
+   "payload": {
+    "event_type": "walk-ended",
+    "payload": {
+     "destination": {
+      "place": {
+       "facing": {
+        "pitch": null,
+        "yaw": 180000
+       },
+       "local": {
+        "x": 3480,
+        "y": 8640,
+        "z": 0
+       },
+       "place": {
+        "entity": "2",
+        "entity_type": "place"
+       }
+      }
+     },
+     "outcome": "arrived",
+     "person": {
+      "entity": "10",
+      "entity_type": "person"
+     }
+    },
+    "schema_version": 2
+   },
+   "place": {
+    "entity": "2",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": null,
+    "emitted_by": "movement"
+   },
+   "subjects": [
+    "10"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "2",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "10"
+ },
+ "walk-started": {
+  "fact": {
+   "at": 25200,
+   "caused_by": {
+    "action": "1"
+   },
+   "event_type": "walk-started",
+   "id": "262",
+   "participants": [
+    "10"
+   ],
+   "payload": {
+    "event_type": "walk-started",
+    "payload": {
+     "destination": {
+      "place": {
+       "facing": {
+        "pitch": null,
+        "yaw": 180000
+       },
+       "local": {
+        "x": 3480,
+        "y": 8640,
+        "z": 0
+       },
+       "place": {
+        "entity": "2",
+        "entity_type": "place"
+       }
+      }
+     },
+     "person": {
+      "entity": "10",
+      "entity_type": "person"
+     }
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "2",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": "1",
+    "emitted_by": "movement"
+   },
+   "subjects": [
+    "10"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "2",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "10"
+ },
+ "withdrawn": {
+  "fact": {
+   "at": 25266,
+   "caused_by": {
+    "action": "13"
+   },
+   "event_type": "withdrawn",
+   "id": "557",
+   "participants": [],
+   "payload": {
+    "event_type": "withdrawn",
+    "payload": {
+     "item": {
+      "entity": "28",
+      "entity_type": "item"
+     },
+     "seller": "16"
+    },
+    "schema_version": 1
+   },
+   "place": {
+    "entity": "9",
+    "entity_type": "place"
+   },
+   "provenance": {
+    "controller_decision": "13",
+    "emitted_by": "economy"
+   },
+   "subjects": [
+    "16"
+   ],
+   "visibility": {
+    "place": {
+     "entity": "9",
+     "entity_type": "place"
+    }
+   }
+  },
+  "me": "16"
+ }
+}

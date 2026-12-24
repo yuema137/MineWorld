@@ -60,6 +60,7 @@ from mineworld_agent.models import (
     SitPointLine,
     ThingLine,
     ToPerson,
+    TopicLine,
     ToPlace,
     ToPoint,
     View,
@@ -93,6 +94,7 @@ class Caps:
     attributes: int = 32
     asks: int = 24
     notices: int = 8
+    topics: int = 32
     sit_points: int = 24
     max_bytes: int = 8192
 
@@ -134,6 +136,8 @@ class Rendered:
     """`me.asks`, kept apart for the same reason."""
     notices: tuple[NoticeLine, ...] = ()
     """The board's current notices, whole: `View.notices` pages them."""
+    topics: tuple[TopicLine, ...] = ()
+    """The world's notice topics, whole: `View.topics` pages them."""
     currency: CurrencyLine | None = None
     calendar: CalendarLine | None = None
     weather: WeatherLine | None = None
@@ -427,6 +431,7 @@ def render(
         attributes=tuple(sheet),
         asks=tuple(my_asks),
         notices=tuple(disclosed.notices(refs, mine, known)),
+        topics=tuple(disclosed.topics(mine)),
         currency=known.currency,
         calendar=calendar,
         weather=disclosed.weather(
@@ -453,6 +458,7 @@ class _Window:
     attributes: tuple[int, int] = (0, 0)
     asks: tuple[int, int] = (0, 0)
     notices: tuple[int, int] = (0, 0)
+    topics: tuple[int, int] = (0, 0)
     sit_points: tuple[int, int] = (0, 0)
     exits: bool = True
     deferred: set[ListName] = field(default_factory=set[ListName])
@@ -472,6 +478,7 @@ def _totals(rendered: Rendered) -> dict[ListName, int]:
         "attributes": len(rendered.attributes),
         "asks": len(rendered.asks),
         "notices": len(rendered.notices),
+        "topics": len(rendered.topics),
         "sit_points": len(rendered.sit_points),
     }
 
@@ -486,6 +493,7 @@ def _windows(window: _Window) -> dict[ListName, tuple[int, int]]:
         "attributes": window.attributes,
         "asks": window.asks,
         "notices": window.notices,
+        "topics": window.topics,
         "sit_points": window.sit_points,
     }
 
@@ -500,6 +508,7 @@ def _limits(caps: Caps) -> dict[ListName, int]:
         "attributes": caps.attributes,
         "asks": caps.asks,
         "notices": caps.notices,
+        "topics": caps.topics,
         "sit_points": caps.sit_points,
     }
 
@@ -533,6 +542,7 @@ def _view(rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Windo
             "asks": list(rendered.asks[k0 : k0 + kn]),
         }
     )
+    c0, cn = window.topics
     return View(
         at=moment.at,
         time_scale=moment.time_scale,
@@ -550,6 +560,7 @@ def _view(rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Windo
         offers=list(rendered.offers[o0 : o0 + on]),
         currency=rendered.currency,
         notices=[_slim(n) if window.slim else n for n in rendered.notices[n0 : n0 + nn]],
+        topics=list(rendered.topics[c0 : c0 + cn]),
         calendar=rendered.calendar,
         weather=rendered.weather,
         inbox=inbox,
@@ -600,6 +611,7 @@ def view_of(rendered: Rendered, moment: Moment, inbox: InboxCounts, caps: Caps) 
         attributes=_shown(0, limits["attributes"], totals["attributes"]),
         asks=_shown(0, limits["asks"], totals["asks"]),
         notices=_shown(0, limits["notices"], totals["notices"]),
+        topics=_shown(0, limits["topics"], totals["topics"]),
         sit_points=_shown(0, limits["sit_points"], totals["sit_points"]),
     )
     return _fit(rendered, moment, inbox, window, caps)
@@ -659,6 +671,7 @@ def delta_of(
         offers=None if newest.offers == base.offers else list(newest.offers),
         currency=None if newest.currency == base.currency else newest.currency,
         notices=None if newest.notices == base.notices else list(newest.notices),
+        topics=None if newest.topics == base.topics else list(newest.topics),
         calendar=None if newest.calendar == base.calendar else newest.calendar,
         weather=None if newest.weather == base.weather else newest.weather,
         inbox=inbox,
