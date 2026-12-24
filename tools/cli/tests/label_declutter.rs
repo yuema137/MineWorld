@@ -9,13 +9,18 @@
 //! cargo test -p mineworld-cli --test label_declutter -- --ignored
 //! ```
 
+mod godot2d;
+mod godot3d;
+mod headless;
+mod support;
+
 use std::path::Path;
 use std::process::Command;
 
 #[test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test label_declutter -- --ignored"]
 fn overhead_names_are_placed_apart() {
-    let godot = std::env::var("GODOT").unwrap_or_else(|_| "godot".to_owned());
+    let godot = godot3d::imported();
     let client = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../clients/3d-spike");
     let output = Command::new(&godot)
         .args(["--headless", "--path"])
