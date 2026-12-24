@@ -165,13 +165,14 @@ OWN_JOB_SYSTEMS = frozenset({"Linux", "Windows"})
 # between cargo's `Running` lines on macos-26 in nightly 40412844680 (2026-10-26). Linux matched macOS within
 # 3 % per target on the night both ran whole (39676698282, 2026-10-21), so one table serves both. ac13_clients
 # failed in 0.5 s that night; its 300 s is ac15_clients' per-test cost (~45 s for each of the two clients)
-# times its three tests, an estimate until a green night measures it. A target missing here weighs
+# times its three tests, an estimate until a green night measures it. demo_a's 420 s is a local time, since its story
+# walks at real time again (#902). A target missing here weighs
 # ci_shard.DEFAULT_WEIGHT and still lands in exactly one shard. Linux runs the Godot tests as two shards
 # because, unsharded beside the probes, the job outran its 75 minutes (nightly 40412844680), and
 # Windows since 2026-12-24, because whole they took 83 of its job's 100 minutes. A Windows runner is about twice as
 # slow, evenly enough for one table: its two shards measured 2 536 s and 2 116 s in nightly 51632827041.
 GODOT_WEIGHTS: dict[str, int] = {
-    "client_settings": 1139, "client_far_field": 411, "ac13_clients": 300, "client_2d": 291, "demo_a": 227,
+    "client_settings": 1139, "client_far_field": 411, "ac13_clients": 300, "client_2d": 291, "demo_a": 420,
     "shown_parity": 170, "ac15_clients": 128, "client_2d_interact": 89, "client_2d_interact_stub": 31,
     "client_sit_rule": 13, "client_2d_sit": 40, "client_sit_checks": 135, "client_station": 9, "client_2d_attributes": 8, "item_names": 5,
     "client_depiction": 4, "needs_rows_parity": 2,
