@@ -1653,6 +1653,7 @@ dependencies = [
 name = "mineworld-relationships"
 version = "0.1.0"
 dependencies = [
+ "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-group-activity",
@@ -1662,6 +1663,7 @@ dependencies = [
  "mineworld-sdk",
  "schemars",
  "serde",
+ "serde-saphyr",
  "serde_json",
 ]
 

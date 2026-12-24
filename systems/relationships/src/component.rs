@@ -9,8 +9,8 @@ use crate::level::{Level, level};
 use crate::system::RelationshipsSystem;
 
 /// The bounds of the values, inclusive.
-const FAMILIARITY: (i32, i32) = (0, 1_000);
-const REGARD: (i32, i32) = (-1_000, 1_000);
+pub(crate) const FAMILIARITY: (i32, i32) = (0, 1_000);
+pub(crate) const REGARD: (i32, i32) = (-1_000, 1_000);
 
 /// What one person holds about one other (`step-09-social.md` SD-5). Integers only (I-7), asymmetric:
 /// Alice's regard for Bob is not Bob's for Alice.
@@ -20,7 +20,9 @@ pub struct RelationshipValues {
     regard: i32,
     exchanges: u32,
     activities_shared: u32,
-    first_met: WorldTime,
+    /// [`None`]: before the world (`ARC-400`). A tie formed in the world encodes the bare number, as it
+    /// always has.
+    first_met: Option<WorldTime>,
     first_met_by: EventId,
     last_contact: WorldTime,
 }
@@ -33,7 +35,26 @@ impl RelationshipValues {
             regard: 0,
             exchanges: 0,
             activities_shared: 0,
-            first_met: at,
+            first_met: Some(at),
+            first_met_by: by,
+            last_contact: at,
+        }
+    }
+
+    /// A tie the person held before the world began, authored at `at` by the fact `by` (`ARC-400`): no first
+    /// meeting, nothing counted, and a last contact at the world's start, so fading counts from there.
+    pub(crate) const fn authored(
+        at: WorldTime,
+        by: EventId,
+        familiarity: i32,
+        regard: i32,
+    ) -> Self {
+        Self {
+            familiarity,
+            regard,
+            exchanges: 0,
+            activities_shared: 0,
+            first_met: None,
             first_met_by: by,
             last_contact: at,
         }
@@ -59,12 +80,12 @@ impl RelationshipValues {
         self.activities_shared
     }
 
-    /// When they first met.
-    pub const fn first_met(&self) -> WorldTime {
+    /// When they first met, or [`None`] when this person knew them before the world began.
+    pub const fn first_met(&self) -> Option<WorldTime> {
         self.first_met
     }
 
-    /// The fact through which they first met.
+    /// The fact through which they first met, or the genesis fact that stated a tie from before the world.
     pub const fn first_met_by(&self) -> EventId {
         self.first_met_by
     }
