@@ -204,7 +204,7 @@ fn check(world: &WorldRead<'_>, event: &EventEnvelope) -> Result<(), KernelError
 /// This pack has no words yet for what a provision changes in its section, so a voter is told that there is something
 /// not described (`ARC-412`), never that no rule is tied to it.
 impl mineworld_governance::ProvisionEffects for MotivationSystem {
-    fn effects_of(&self) -> SystemId {
+    fn effects_of(&self) -> mineworld_contracts::SystemId {
         Self::ID
     }
 

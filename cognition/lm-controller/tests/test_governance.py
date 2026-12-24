@@ -148,7 +148,7 @@ def test_a_recorded_answer_votes_through_the_offer_it_names() -> None:
 def test_what_the_ballot_would_change_follows_its_own_line_in_my_names() -> None:
     fine = "a shift started late or missed costs {0} for each started minute, at most {1} a shift."
     money = [{"amount": {"value": value, "unit": "money"}} for value in (5, 300)]
-    effects = [
+    effects: list[dict[str, Any]] = [
         {
             "text": f"If it passes, for 2 employees at {{2}}: {fine}",
             "refs": [*money, {"entity": {"id": "77", "as": "place"}}],
@@ -177,7 +177,7 @@ def test_a_ballot_without_effects_reads_as_before() -> None:
 
 def test_a_changed_line_is_no_occasion_to_think() -> None:
     names = NameBook.load(open_view())
-    said = [
+    said: list[dict[str, Any]] = [
         {"text": f"Now, for the same {n} employees: lateness costs no money.", "refs": []}
         for n in (2, 3)
     ]
