@@ -21,6 +21,7 @@ from pydantic import ValidationError
 
 from mineworld_cognition.config import controller_for, load
 from mineworld_cognition.controller.assignment import FORMAT, ResolvedDecisions
+from mineworld_cognition.controller.log import DecisionRecord, read_decisions
 from mineworld_cognition.controller.memory_view import EPISODES_MAX
 from mineworld_cognition.errors import ConfigError
 from mineworld_cognition.memory.retention.bound import FLOOR_MIB
@@ -58,24 +59,41 @@ class Inputs:
         return EPISODES_MAX if self.recall_episodes is None else self.recall_episodes
 
 
-def read_perceived(path: Path) -> frozenset[EventId]:
+def read_facts(path: Path) -> tuple[PerceivedEvent, ...]:
+    """The facts of one person's `mineworld perceived --json` output, in its order."""
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise InspectRefusal(
             f"{path}: cannot read the perceived file ({type(error).__name__})"
         ) from None
-    ids: set[EventId] = set()
+    facts: list[PerceivedEvent] = []
     for number, line in enumerate(text.splitlines(), start=1):
         if not line:
             continue
         try:
-            ids.add(PerceivedEvent.model_validate_json(line).id)
+            facts.append(PerceivedEvent.model_validate_json(line))
         except ValidationError:
             raise InspectRefusal(
                 f"{path}: line {number} is not a perceived fact (`mineworld perceived --json`)"
             ) from None
-    return frozenset(ids)
+    return tuple(facts)
+
+
+def read_perceived(path: Path) -> frozenset[EventId]:
+    return frozenset(fact.id for fact in read_facts(path))
+
+
+def read_decision_log(path: Path) -> list[DecisionRecord]:
+    """The decisions of one seat's log file."""
+    try:
+        return read_decisions(path)
+    except (OSError, UnicodeDecodeError) as error:
+        raise InspectRefusal(
+            f"{path}: cannot read the decision log ({type(error).__name__})"
+        ) from None
+    except ValueError:
+        raise InspectRefusal(f"{path}: not a decision log this version reads") from None
 
 
 def check_perceived(perceived: AbstractSet[EventId], held: AbstractSet[EventId], seat: str) -> None:

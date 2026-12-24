@@ -9,6 +9,7 @@ never looks at a world. Its failures are typed (`ContentFailure`), and the reaso
 from __future__ import annotations
 
 import json
+import re
 from typing import Annotated, Literal
 
 from mineworld_sdk.wire.ids import JsonValue
@@ -43,11 +44,13 @@ ContentReason = Literal[
     "unsupported_fact",
     "fact_not_said",
     "uncovered_value",
+    "unknown_name",
 ]
 """The content failure reasons of §5.2.6, one per row of its table; then six of a filler's (S31-d §5.8.3,
 `ARC-183`): an F-number not listed, then the `publish-notice` filler's checks; then the three attribution reasons
 (`pr-dialogue-b2-fact-recalls.md` §4): a recall whose line does not state its fact (C1, C2), a fact the words do not
-say (C3), and a spoken number no supported fact covers (C4)."""
+say (C3), and a spoken number no supported fact covers (C4); raised for a `fill` only, since a line is never refused for
+its citations (`pr-spoken-claims.md` §3.1); then a name nobody bears, in words (`controller/said.py`)."""
 
 
 class SocialChoice(CognitionModel):
@@ -70,6 +73,10 @@ class SocialChoice(CognitionModel):
     fill: dict[str, JsonValue] | None = None
     """`fill` (S31-d): `{"offer": "F1", <the filler's key>: <its fields>}`. Accepted only when a filler is
     listed (`parse_choice`); absent from an answer to a schema without fillers."""
+
+
+SUPPORT = frozenset({"recalls"})
+"""The keys an answer can be used without: they say what it rests on, never what it does."""
 
 
 class ContentFailure(CognitionModel):
@@ -209,23 +216,18 @@ def with_fill(
     return _recalls_last({**schema, "required": [*required, "fill"], "properties": extended})
 
 
+TRUNCATED = ContentFailure(reason="truncated", detail="the answer hit the output limit")
+
+
 def parse_choice(completion: Completion, *, fillers: bool = False) -> SocialChoice | ContentFailure:
-    """Reads the answer. Truncation and refusal come from the finish; otherwise the text must be one JSON
+    """Reads the answer. Truncation (but see `_cut`) and refusal come from the finish; otherwise the text must be one JSON
     object (after one optional enclosing code fence), and it must match the choice model strictly.
 
     Without a listed filler (`fillers` false) the `fill` act and key are refused exactly as before they
     existed (I-d-8)."""
-    if completion.finish == "length":
-        return ContentFailure(reason="truncated", detail="the answer hit the output limit")
-    if completion.finish == "refused":
-        return ContentFailure(reason="refused", detail="the model declined to answer")
-    text = _unfenced(completion.text.strip())
-    try:
-        loaded: JsonValue = json.loads(text)
-    except json.JSONDecodeError:
-        return ContentFailure(reason="not_json", detail="the answer is not one JSON object")
-    if not isinstance(loaded, dict):
-        return ContentFailure(reason="not_json", detail="the answer is not one JSON object")
+    loaded = read_object(completion)
+    if isinstance(loaded, ContentFailure):
+        return loaded
     extra = False
     if not fillers:
         # As before fillers: `act` is the first field, so its literal error is the first error; an extra `fill`
@@ -239,10 +241,72 @@ def parse_choice(completion: Completion, *, fillers: bool = False) -> SocialChoi
     except ValidationError as error:
         first = error.errors()[0]
         where = ".".join(str(part) for part in first["loc"])
-        return ContentFailure(reason="schema", detail=f"{where or 'answer'}: {first['type']}")
+        return mismatch(completion, f"{where or 'answer'}: {first['type']}")
     if extra:
         return ContentFailure(reason="schema", detail="fill: extra_forbidden")
     return choice
+
+
+def mismatch(completion: Completion, detail: str) -> ContentFailure:
+    """Why a JSON object is no answer. One the output limit cut lacks the keys that were still to come: it was cut."""
+    if completion.finish == "length":
+        return TRUNCATED
+    return ContentFailure(reason="schema", detail=detail)
+
+
+def _cut(text: str) -> dict[str, JsonValue] | None:
+    """An answer of either form that the output limit cut inside its `SUPPORT` (`pr-spoken-claims.md` §3.4): every key
+    before it is whole, so the answer is used with the recalls that are. Anything cut earlier is `None`; nothing is
+    completed."""
+    text = text.strip().removeprefix(FENCE).removeprefix("json").lstrip()
+    found: dict[str, JsonValue] = {}
+    at = 1
+    while text.startswith("{") and (key := re.compile(r'[\s,]*("\w+")\s*:\s*').match(text, at)):
+        name = key[1][1:-1]
+        try:
+            found[name], at = json.JSONDecoder().raw_decode(text, key.end())
+        except json.JSONDecodeError:
+            if name not in SUPPORT:
+                return None
+            found[name] = _whole_items(text[key.end() :])
+            at = len(text)
+    if at > len(text) or found.keys().isdisjoint(SUPPORT) or text[at:].strip() not in ("", "}"):
+        return None
+    return found
+
+
+def _whole_items(text: str) -> list[JsonValue]:
+    """The items of a cut JSON list that are whole."""
+    items: list[JsonValue] = []
+    at = 1
+    while text.startswith("[") and (gap := re.compile(r"[\s,]*(?=\{)").match(text, at)):
+        try:
+            item, at = json.JSONDecoder().raw_decode(text, gap.end())
+        except json.JSONDecodeError:
+            break
+        items.append(item)
+    return items
+
+
+def read_object(completion: Completion) -> dict[str, JsonValue] | ContentFailure:
+    """The answer's one JSON object, or why it cannot be read: cut (but see `_cut`), declined, or not one object."""
+    if completion.finish == "length":
+        return _cut(completion.text) or TRUNCATED
+    if completion.finish == "refused":
+        return ContentFailure(reason="refused", detail="the model declined to answer")
+    loaded = json_object(completion.text)
+    if loaded is None:
+        return ContentFailure(reason="not_json", detail="the answer is not one JSON object")
+    return loaded
+
+
+def json_object(text: str) -> dict[str, JsonValue] | None:
+    """The one JSON object `text` is, a code fence around it allowed; `None` when it is anything else."""
+    try:
+        loaded: JsonValue = json.loads(_unfenced(text.strip()))
+    except json.JSONDecodeError:
+        return None
+    return loaded if isinstance(loaded, dict) else None
 
 
 def _unfenced(text: str) -> str:

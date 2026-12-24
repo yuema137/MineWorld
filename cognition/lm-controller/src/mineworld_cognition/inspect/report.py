@@ -19,7 +19,7 @@ Source = Literal["given", "default"]
 """Whether an input value came from a file the caller gave (`--decisions`, `--config`) or is the default."""
 
 
-def _table(header: Sequence[str], rows: Sequence[Sequence[object]]) -> list[str]:
+def table(header: Sequence[str], rows: Sequence[Sequence[object]]) -> list[str]:
     cells = [[str(cell) for cell in row] for row in [header, *rows]]
     widths = [max(len(row[i]) for row in cells) for i in range(len(header))]
     return [
@@ -89,7 +89,7 @@ class AccessReport(CognitionModel):
         out = [f"seat {self.seat}"]
         if self.counts is not None:
             rows = [(c.how, c.salience, c.records) for c in self.counts.counts]
-            out += _table(("how", "salience", "records"), rows)
+            out += table(("how", "salience", "records"), rows)
             out.append(f"total {self.counts.total}")
             out.append(
                 f"cursor {self.counts.cursor or '-'}, newest {self.counts.newest or '-'}, "
@@ -138,7 +138,7 @@ class ForgottenReport(CognitionModel):
         out = [f"seat {self.seat}", f"watermark {self.watermark or '-'}"]
         out += [_forgotten(found) for found in self.ranges] or ["no forgotten range"]
         columns = tuple(PassRow.model_fields)
-        out += _table(columns, [[getattr(row, name) for name in columns] for row in self.passes])
+        out += table(columns, [[getattr(row, name) for name in columns] for row in self.passes])
         return "\n".join(out) + "\n"
 
 
@@ -212,12 +212,12 @@ class BytesReport(CognitionModel):
                 f"({seat.bound.mib} MiB, {seat.bound.source}), fill {seat.fill_per_mille}‰, "
                 f"physical share {seat.physical_share} (diagnostic, never charged)"
             )
-            out += _table(
+            out += table(
                 ("table", "scope", "rows", "bytes"),
                 [(t.table, t.scope, t.rows, t.bytes) for t in seat.tables],
             )
             out.append("largest rows:")
-            out += _table(
+            out += table(
                 ("table", "scope", "key", "bytes"),
                 [(r.table, r.scope, r.key, r.bytes) for r in seat.largest],
             )
@@ -226,7 +226,7 @@ class BytesReport(CognitionModel):
             f"home: dump {home.dump} (home_meta {home.home_meta}, fact {home.fact}, fact_who "
             f"{home.fact_who}), file {home.file}, free {home.free}"
         )
-        out += _table(("seat", "bytes"), [(s.seat, s.bytes) for s in home.seats])
+        out += table(("seat", "bytes"), [(s.seat, s.bytes) for s in home.seats])
         return "\n".join(out) + "\n"
 
 

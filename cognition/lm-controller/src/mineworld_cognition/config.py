@@ -417,6 +417,37 @@ class ControllerConfig(ConfigModel):
             " `false` keeps the world's order. The draw is seeded, so a recording replays."
         ),
     )
+    name_check: bool = Field(
+        default=True,
+        description=(
+            "Whether words that name a person or a place nothing shown to the seat names are asked again once and, named"
+            " again, not said; nobody speaks or acts instead. English only: a seat of another `locale` is not"
+            " checked. A wrong price, hour or rule is never refused."
+        ),
+    )
+    decision_log_mib: Annotated[int, Field(ge=1, le=1024)] = Field(
+        default=8,
+        description=(
+            "The size in MiB, from 1 to 1024, at which a seat's decision log starts a new file. Two files are kept and"
+            " the older is replaced, so a run whose log must be whole for the `claims` report needs it large enough."
+        ),
+    )
+    words_with_act: bool = Field(
+        default=False,
+        description=(
+            "Whether one answer may hold words and an act (`ARC-402`): the person speaks and does one thing, each"
+            " judged and settled alone. `false`, the default, keeps one act per answer and the request byte for byte."
+            " In a lockstep run a seat with it needs `1 + 2 x attempts` of its `semantic` retry layer to be at most"
+            " the requests one step allows, 5."
+        ),
+    )
+    answer_tokens: Annotated[int, Field(ge=128, le=2048)] = Field(
+        default=256,
+        description=(
+            "The most tokens the model may write in one answer, from 128 to 2048. A longer answer is cut and asked"
+            " again. An answer with words, an act and several citations needs more than the default: 512 is enough."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -546,6 +577,18 @@ class ControllerOverrides(ConfigModel):
     )
     shuffle_people: bool | None = Field(
         default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
+    name_check: bool | None = Field(
+        default=None, description="Overrides `[controller]` name_check for this seat."
+    )
+    decision_log_mib: Annotated[int, Field(ge=1, le=1024)] | None = Field(
+        default=None, description="Overrides `[controller]` decision_log_mib for this seat."
+    )
+    words_with_act: bool | None = Field(
+        default=None, description="Overrides `[controller]` words_with_act for this seat."
+    )
+    answer_tokens: Annotated[int, Field(ge=128, le=2048)] | None = Field(
+        default=None, description="Overrides `[controller]` answer_tokens for this seat."
     )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."
