@@ -1,0 +1,37 @@
+diff --git a/tools/cli/tests/station_visit.rs b/tools/cli/tests/station_visit.rs
+index 15992a5f8..651f68e2a 100644
+--- a/tools/cli/tests/station_visit.rs
++++ b/tools/cli/tests/station_visit.rs
+@@ -38,7 +38,7 @@ const DAY: i64 = 86_400;
+ const INSET: i32 = 400;
+ /// Of a town's 30 days, on how many somebody must speak at the station (AC-a-7 as restated for #920; it was all 30).
+ /// Three or so people pass through a day and talk is theirs to start, so a silent day is ordinary: 82 of 1050 town-days,
+-/// and one in seven in `lakeside` (`a66b44637`, seeds 1 to 12; the most in one run was 7). Were every day silent by
++/// and 49 of 360 in `lakeside` (`a66b44637`, seeds 1 to 12; the most in one run was 7). Were every day silent by
+ /// itself at `lakeside`'s share, a run would miss this limit or the next one about once in 680; at the towns' mean share,
+ /// once in 73000. A town where six days in ten are silent fails 99.7 % of the time, a silent one always.
+ const DAYS_WITH_TALK: usize = 20;
+@@ -46,7 +46,7 @@ const DAYS_WITH_TALK: usize = 20;
+ /// lowest of the 105 blocks behind the figures above had 6.
+ const DAYS_WITH_TALK_IN_TEN: usize = 4;
+ /// How many walks a wall or furniture inside the station may stop in 30 days. AC-a-10 asked for at most 10 % of the
+-/// arrivals; none was stopped there in 36 town-runs (#920), so the limit is a number that a fault would pass.
++/// arrivals; none was stopped there in 36 town-runs (#920), so the limit is a number that a fault would exceed.
+ const WALL_STOPS: u64 = 2;
+ 
+ fn world(name: &str) -> PathBuf {
+@@ -534,6 +534,14 @@ fn a_month_at_the_station_is_judged_at_its_limits() {
+         month.spoken.remove(&23);
+         month.spoken.insert(8, 1);
+     });
++    for (first, silent, instead) in [(0, 3..8, [18, 19]), (10, 13..18, [8, 9])] {
++        let what = format!("on 3 of the ten days from day {first}");
++        refused(&what, &|month| {
++            month.spoken.retain(|day, _| !silent.contains(day));
++            let instead = instead.into_iter().chain(24..27);
++            month.spoken.extend(instead.map(|day| (day, 1)));
++        });
++    }
+     refused("stop 3 walks", &|month| month.geometry_stops = 3);
+     refused("day 29: 2 people", &|month| {
+         month.entered.get_mut(&29).expect("the last day").pop_last();
