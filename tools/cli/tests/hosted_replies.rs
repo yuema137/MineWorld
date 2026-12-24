@@ -208,7 +208,14 @@ async fn spoken_to(scale: &str, cadence: &str, model: Option<&str>, lasts: i64, 
     if model.is_some() {
         std::fs::remove_file(&list).expect("the decision list is removed");
     }
-    let facts = social::facts_of(&Tables::read(Path::new(save.path())));
+    // Only what Alice and Bob said to each other: others in the town answer lines of this length too.
+    let mut facts = social::facts_of(&Tables::read(Path::new(save.path())));
+    facts.retain(|fact| {
+        spoke(fact).is_some_and(|line| {
+            let pair = (line.speaker().entity_id(), line.listener().entity_id());
+            pair == (me, bob) || pair == (bob, me)
+        })
+    });
     let answered: Vec<(i64, i64, i64)> = replies(&facts)
         .into_iter()
         .filter(|(begun, ends, _)| ends - begun == lasts)
