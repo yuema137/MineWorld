@@ -960,3 +960,23 @@ equivalent: `presence` drops a record that is not about the subject. M-leak repl
 | the other seven | FAIL, **not from MT-2**: `test_controller_server` (a, c; b fails now and then), `_unconfirmed_leave`, `_supervised_process` and `_lockstep_daily_life` fail at `e2a54383c` too; `_controller_resilience` and `_lockstep_run` fail at RP-a `4c7ff6cfb` and pass at `e2a54383c` |
 | `client_2d_interact_stub` (6, Godot 4.7.2) | PASS |
 | The channel's cost (D-MT2-6: lattice off at most 1.5 × lattice every 900 s) | PASS: pair-town, 10 days, seed 1, three runs each: 0.33 to 0.35 s of processor time off, 0.48 to 0.50 s on |
+
+**Addendum: C6, second part (2026-12-23, `6f576bf3d` to `c1005e6f5`, not pushed).** F-MT2-36, F-MT2-37, T-3, T-16 and the
+town runs ([`evidence/mt-2/town-run.md`](evidence/mt-2/town-run.md)).
+
+| Package or test | Result |
+| --- | --- |
+| `mineworld-movement`, `-drive`, `-rule-controller` (111), `-motivated` (69); clippy on movement, drive and `mineworld-cli` | PASS |
+| `mineworld-cli`: `run::drive_tests` (5, T-3 with them), `shop_hours` (4, T-16 with them; 1 ignored), `drive_cadence` (3), `reference` (9), `client_2d_interact_stub` (6, Godot) | PASS |
+| `clients/agent` | 373 of 377 passed at `aaf0456ba`. Four live tests failed **because of this PR**: `me.places` took the room of the `walk-to` offer in a full view. Fixed in `c1005e6f5`, with a regression test; those four and the view tests (54) pass there. The whole suite was not run again |
+| `sdk/python` without `test_real_resume.py` | FAIL, one of 169: `test_real_server::test_two_seats_hold_one_conversation_…` speaks to somebody who is still speaking (`busy`). It fails in the RP-a lane too |
+| `sdk/python/tests/test_real_resume.py` | INCONCLUSIVE: hung at its first test and was stopped after ten minutes. The RP-a lane's run stopped at the same test |
+| `cognition/lm-controller` | 1127 passed, 7 failed, 2 errors. The seven are the ones listed above. The shortened loop test passes |
+| the two errors: `test_milestone_d_100_days.py` | FAIL every time, **origin not established**. Alice's answer is refused as `not_offered`, apparently while the visitor's line is still being said (`ARC-393`). The same with the old `situation.py`, so not the tags in the prompt. Not compared with main |
+
+| Mutant | Planted | Caught by |
+| --- | --- | --- |
+| M-kind, M-who | a way without tags; a way that counts who is there | `systems/movement/tests/ways.rs` |
+| M-near, M-leave, M-closed | far tags ignored; `stay` ignored; staying in a closed café | `cognition/drive/tests` |
+| M-late | the band's change one second late | T-3 |
+| M-7, M-14, M-15 again | as in §4.1 | package tests, which run first; T-3 and T-16 were not shown to catch them |

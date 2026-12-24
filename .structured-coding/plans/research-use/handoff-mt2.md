@@ -48,6 +48,7 @@ Continuation aid only; the authority is [`pr-mt2-drive-occasions.md`](pr-mt2-dri
 
 ## Next actions (exact)
 
+0. `test_milestone_d_100_days.py` fails here (§11.2, last addendum): run it on main, and again after main's #878 is merged.
 1. After #845: merge main, re-record `decisions`' golden once (only the new `occasions` lines differ), run
    `scripts/ci_impact.py`'s selection, push, read CI, update the PR body (it still calls F-MT2-9 open).
 2. AC-MT2-9 last: one Haiku session, at most US$0.10, with `consult_minutes` and a call budget. Nothing has been spent.
