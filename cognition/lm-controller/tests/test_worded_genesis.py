@@ -129,6 +129,6 @@ def test_a_rule_in_force_at_genesis_is_remembered_with_its_amounts_and_place(
         (
             "notice-published",
             'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
-            "started late costs $0.05 for each started minute, at most $3.00 a shift.",
+            "started late or missed costs $0.05 for each started minute, at most $3.00 a shift.",
         ),
     ]

@@ -17,7 +17,7 @@ use mineworld_contracts::{
     ActionId, ActionIntent, ActionRecord, ActionResult, EntityRole, EventEnvelope, Visibility,
     WordingRef,
 };
-use mineworld_employment::{EmploymentSystem, LateForShift, Penalize, WageDeductionDue};
+use mineworld_employment::{EmploymentSystem, LateForShift, Penalize, WageDeductionDue, WageDue};
 use mineworld_governance::{BallotId, Ballots, Choice, GovernanceSystem, Vote, register_effects};
 use mineworld_kernel::{Emission, World};
 use mineworld_presence::PerceptionProvider;
@@ -214,6 +214,33 @@ fn without_a_grace_every_minute_counts_and_a_missed_shift_reaches_the_cap() {
         deductions(&town, &facts),
         [("carol".to_owned(), 75), ("dave".to_owned(), 300)]
     );
+}
+
+/// What lateness means where there is no fine: nothing is deducted, and pay is still lost, because the wage is paid by
+/// the second worked. $1.20 an hour for eight hours is $9.60; without the first 15 minutes it is $9.30; a missed shift
+/// earns nothing. No line may tell a voter otherwise (I-BT-3).
+#[test]
+fn without_a_fine_lateness_deducts_nothing_and_still_loses_pay() {
+    let jobs = [
+        ("bob", EIGHT_HOURS),
+        ("carol", EIGHT_HOURS),
+        ("dave", EIGHT_HOURS),
+    ];
+    let mut town = town(&jobs, FINES, ENACT);
+    // Nobody votes, so the fine never comes into force.
+    let mut facts = town.walk("carol", "cafe", 8 * HOUR + 15 * MINUTE, 1);
+    facts.extend(town.advance(17 * HOUR));
+    let late: Vec<String> = of::<LateForShift>(&facts)
+        .into_iter()
+        .map(|(late, _)| name(&town, late.employee().entity_id()))
+        .collect();
+    assert_eq!(late, ["carol", "dave"]);
+    assert!(deductions(&town, &facts).is_empty());
+    let wages: Vec<(String, u64)> = of::<WageDue>(&facts)
+        .into_iter()
+        .map(|(due, _)| (name(&town, due.employee().entity_id()), due.amount()))
+        .collect();
+    assert_eq!(wages, [("bob".to_owned(), 960), ("carol".to_owned(), 930)]);
 }
 
 /// Meaning, with a grace of 10 minutes. The sentence: 15 minutes late is 5 started minutes after the grace, $0.25,
