@@ -868,7 +868,13 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   - Found by looking for more of the first kind: `admin` `a_paused_town…` (30 s) and `client_2d_many` `the_town_lives…` (120 s)
     wait wall seconds for a resident to act. Both towns hosted at real time, five seeds each: the first act came after 13 to 55 s, and
     with seed 4 not within 130 s. They are pinned to 24x and 12x. PASS after the change: `launcher` 10, `admin` 6,
-    `the_town_lives…`, `removal`.
+    `the_town_lives…`, `removal`. No CI job runs `client_2d_many`, so `the_town_lives…` is checked only by hand.
+  - Found by the review: `demo_a`'s two stories, which the nightly runs. At real time both failed at step 10 only
+    (`demo_a.rs:798`, "an agent-driven person walked on their own"); the last fact in each save is 62 and 60 world seconds after the
+    start. Step 12 passes at real time because the world finishes the walk of the player who was killed. Pinned to 12x, both pass.
+  - A search of 1 927 test, script and client files and the two launcher scripts found one more:
+    `mineworld-slice --street`, run by hand. S-1 needs three walkers in 60 s, and at 12x S-2's bound (a jog at scale 1) is below a
+    drawn walk; its header now says to watch longer at real time. NOT RUN.
 - **Fewer kicks and throws: less time beside the objects, the same rate (red team R4, 2026-12-23).** Social Café, 30 days,
   seeds 7 to 15, main `e2a54383c` against `efd1b15a7` (`evidence/research-parity/rp-a/loose_objects.py` over the saves):
 

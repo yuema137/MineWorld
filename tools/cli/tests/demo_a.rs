@@ -421,10 +421,14 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         .clone();
     // Step 1. `--town`: an agent drives every seat no client holds (R-S10-1). `--hold 0`: a seat
     // whose client dies goes back to the town at once, so the relaunched client takes it back.
+    // Pinned to 12x, the scale the story was written at: step 10 needs somebody nobody plays to set out while it
+    // runs. At the packs' real time (`ARC-391`) nobody may set out for minutes, longer than the story lasts.
     let arguments = [
         "server",
         pack,
         "--town",
+        "--time-scale",
+        "12",
         "--save",
         save.path(),
         "--hold",
