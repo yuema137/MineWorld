@@ -2,7 +2,7 @@
 //! (`pr-research-parity.md` §4.6, D-RP-7, M-a6; `ARC-391`). The check
 //! (`clients/3d-spike/scripts/slice/drawn_speed_check.gd`) walks one real `SliceFigures` figure by a
 //! scripted world at scales 1 and 12 and measures, against the wall clock, the drawn speed and the speed
-//! its gait plays at. It prints `PASS <case>` / `FAIL <case>`.
+//! its gait plays at, that the clip is the walk at both scales, and that the feet stay on the floor. It prints `PASS <case>` / `FAIL <case>`.
 //!
 //! The test starts Godot, so it is `#[ignore]`d: `cargo test` reports it as ignored, never as passed.
 //!
@@ -42,7 +42,7 @@ fn other_people_are_drawn_at_the_worlds_speed_times_the_scale() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert_eq!(
-        passed, 4,
-        "every case ran (drawn speed and gait rate at 1x and 12x):\n{stdout}"
+        passed, 8,
+        "every case ran (drawn speed, gait rate, walk clip and foot contact at 1x and 12x):\n{stdout}"
     );
 }

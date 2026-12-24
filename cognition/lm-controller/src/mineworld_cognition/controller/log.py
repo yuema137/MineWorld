@@ -45,6 +45,7 @@ from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
+from mineworld_cognition.controller.triggers import NotAnswered
 from mineworld_cognition.gateway import Budget, GateOutcome, ModelGateway
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -127,7 +128,16 @@ class Counters(CognitionModel):
     superseded_triggers: int = Field(ge=0, default=0)
     preempted_consults: int = Field(ge=0, default=0)
     """Consults abandoned because a person's newer words superseded their trigger (`Pending.unless_preempted`)."""
-    """Triggers lost in the pending slot (`triggers.Pending.offer`): displaced, or dropped behind a person's words."""
+    """Triggers lost while waiting (`triggers.Pending.offer`): displaced by a newer one, or of another kind and
+    dropped behind a person's words. A line that lost its turn is counted below, by reason (`triggers.Unasked`)."""
+    unasked_full: int = Field(ge=0, default=0)
+    """Lines spoken to the seat never consulted because `speakers_waiting` other people's lines waited already."""
+    unasked_ended: int = Field(ge=0, default=0)
+    """Lines whose conversation had ended when their turn came."""
+    unasked_moved_on: int = Field(ge=0, default=0)
+    """Lines whose turn came after the seat had set out or fallen asleep."""
+    unasked_superseded: int = Field(ge=0, default=0)
+    """Lines whose speaker had spoken again when their turn came, so an answer would have been dropped."""
     suppressed_closed: int = Field(ge=0, default=0)
     """Lines spoken to the seat not consulted because the world parted the pair (pr-conversation-closings G4)."""
     suppressed_repeat: int = Field(ge=0, default=0)
@@ -221,8 +231,27 @@ class PassLine(CognitionModel):
         )
 
 
+class UnaskedRecord(CognitionModel):
+    """One line spoken to the seat that ended without a decision of its own, so that every line can be accounted for: a
+    `decision` names it as its trigger, or this row does. No model answered it. A lockstep seat resumed at an instant it
+    had begun steps that instant again and may repeat a row; `event` tells them apart. Lines still waiting when the
+    process ends have none."""
+
+    kind: Literal["unasked"] = "unasked"
+    seat: str
+    event: EventIdField
+    """The `spoke` fact."""
+    reason: NotAnswered
+
+
 LogLine = Annotated[
-    DecisionRecord | Counters | ScopeDefectRecord | ScopeChangeRecord | PassLine | ScheduledRecord,
+    DecisionRecord
+    | Counters
+    | ScopeDefectRecord
+    | ScopeChangeRecord
+    | PassLine
+    | ScheduledRecord
+    | UnaskedRecord,
     Field(discriminator="kind"),
 ]
 
@@ -287,6 +316,9 @@ class DecisionLog:
         self._write(record.model_dump_json())
 
     def scope_change(self, record: ScopeChangeRecord) -> None:
+        self._write(record.model_dump_json())
+
+    def unasked(self, record: UnaskedRecord) -> None:
         self._write(record.model_dump_json())
 
     def scheduled(self, record: ScheduledRecord) -> None:

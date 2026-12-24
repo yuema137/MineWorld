@@ -105,8 +105,24 @@ pub fn score(thousandths: i64) -> AttributeValue {
     AttributeValue::Quantity(ScaledInt::new(thousandths, 3))
 }
 
+/// A third trait set, neither MBTI nor `core`: one narrow facet as a level, as an installable trait pack declares it.
+const FACETS: &str = r#"format: 1
+attributes:
+  gregariousness:
+    group: psychology
+    facets: [decision, speech]
+    prompt_rank: 500
+    kind: { level: [very-low, low, average, high, very-high] }
+    visibility: learnable
+    mutability: fixed
+    label: "Gregariousness"
+    phrase: "scores {value} on Gregariousness"
+    since: 1.0.0
+"#;
+
 /// The catalogue the tests' traits are declared in: traits-mbti's axes, person-attributes' psychology
-/// (`core.extraversion`) and MatrAIx's Big Five facets (`attributes-matraix.big5_gregariousness`).
+/// (`core.extraversion`) and a facet pack of the tests' own (`trait-facets.gregariousness`), so that these tests need
+/// no optional trait pack.
 fn catalogue() -> Catalogue {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../entities");
     let files = [
@@ -115,24 +131,32 @@ fn catalogue() -> Catalogue {
             "person-attributes",
             "person-attributes/attributes/psychology.yaml",
         ),
-        (
-            "attributes-matraix",
-            "attributes-matraix/attributes/personality-big-five.yaml",
-        ),
     ];
+    let facets: AttributesFile = serde_saphyr::from_str(FACETS).expect("decodes");
     // T-8's fixture proposer, a System Pack that may propose changes to Ed's score.
     let proposer: AttributesFile =
         serde_saphyr::from_str("format: 1\nuses: { proposes: [traits-mbti.ei] }\n")
             .expect("decodes");
-    let mut data: Vec<(DataOrigin, DataFile)> = vec![(
-        DataOrigin {
-            pack: "mt1-proposer".to_owned(),
-            source: DataSource::SystemPack,
-            directory: DataDirectory::from_static("attributes"),
-            path: PathBuf::from("attributes/uses.yaml"),
-        },
-        DataFile::Attributes(proposer),
-    )];
+    let mut data: Vec<(DataOrigin, DataFile)> = vec![
+        (
+            DataOrigin {
+                pack: "mt1-proposer".to_owned(),
+                source: DataSource::SystemPack,
+                directory: DataDirectory::from_static("attributes"),
+                path: PathBuf::from("attributes/uses.yaml"),
+            },
+            DataFile::Attributes(proposer),
+        ),
+        (
+            DataOrigin {
+                pack: "trait-facets".to_owned(),
+                source: DataSource::EntityPack,
+                directory: DataDirectory::from_static("attributes"),
+                path: PathBuf::from("attributes/facets.yaml"),
+            },
+            DataFile::Attributes(facets),
+        ),
+    ];
     data.extend(files.iter().map(|(pack, path)| {
         let text = std::fs::read_to_string(format!("{root}/{path}")).expect("readable");
         let file: AttributesFile = serde_saphyr::from_str(&text).expect("decodes");

@@ -1,54 +1,54 @@
-day 1  revision 1488  facts 4046
-day 2  revision 2866  facts 7872
-consults   2542
-requests   accept-invitation accepted 38
+day 1  revision 1512  facts 4062
+day 2  revision 2919  facts 7901
+consults   2570
+requests   accept-invitation accepted 37
 requests   buy accepted 30
-requests   decline-invitation accepted 14
+requests   decline-invitation accepted 15
 requests   drink accepted 7
-requests   eat accepted 68
+requests   eat accepted 69
 requests   give accepted 74
 requests   invite accepted 53
-requests   join-group-activity accepted 19
+requests   join-group-activity accepted 21
 requests   leave-group-activity accepted 10
-requests   shove accepted 16
+requests   shove accepted 17
 requests   sit accepted 41
 requests   sleep accepted 22
-requests   talk accepted 400
+requests   talk accepted 425
 requests   wake accepted 5
 requests   walk-to accepted 603
 requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 2
 facts      agenda-changed 90
 facts      alarm-set 22
 facts      appeared 12
-facts      arrived 4398
-facts      became-acquainted 100
+facts      arrived 4402
+facts      became-acquainted 93
 facts      body-formed 4
 facts      calendar-configured 1
-facts      conversation-ended 107
-facts      conversation-started 107
+facts      conversation-ended 105
+facts      conversation-started 105
 facts      currency-declared 1
 facts      day-began 3
 facts      daylight-changed 12
 facts      economy-configured 1
 facts      fell-asleep 22
 facts      funded 15
-facts      gave-way 262
-facts      group-activity-ended 38
-facts      group-activity-started 38
+facts      gave-way 269
+facts      group-activity-ended 37
+facts      group-activity-started 37
 facts      happening-announced 1
 facts      happening-withheld 1
 facts      happenings-configured 1
 facts      hired 3
 facts      housed 11
-facts      invitation-accepted 38
-facts      invitation-declined 14
+facts      invitation-accepted 37
+facts      invitation-declined 15
 facts      invited 53
 facts      item-kind-declared 20
 facts      items-consumed 25
 facts      items-produced 15
 facts      items-transferred 104
-facts      joined-group-activity 19
-facts      left-group-activity 21
+facts      joined-group-activity 21
+facts      left-group-activity 20
 facts      listed 11
 facts      meal-ended 68
 facts      money-transferred 34
@@ -59,13 +59,13 @@ facts      nourishment-assigned 10
 facts      object-placed 4
 facts      passage-opened 8
 facts      person-entered-place 199
-facts      person-shoved 16
+facts      person-shoved 17
 facts      persona-authored 9
 facts      place-named 9
 facts      place-shaped 9
 facts      place-sit-points 3
-facts      portion-used 50
-facts      relationship-changed 16
+facts      portion-used 51
+facts      relationship-changed 19
 facts      routine-assigned 12
 facts      sat-down 41
 facts      shift-ended 4
@@ -73,16 +73,16 @@ facts      shift-started 6
 facts      shop-opened 3
 facts      sleep-interactions-configured 1
 facts      sold 30
-facts      spoke 400
+facts      spoke 425
 facts      stocked 39
 facts      stood-up 41
-facts      stopped-short 34
+facts      stopped-short 33
 facts      wage-due 4
 facts      walk-ended 603
 facts      walk-started 603
 facts      weather-changed 3
 facts      weather-configured 1
 facts      weather-day 3
-facts      woke 14
-activity   days 1-2  alice move 50 talk 19  bob move 66 talk 49  carol move 48 talk 39  dev move 57 talk 31  erin move 54 talk 49  felix move 54 talk 41  grace move 56 talk 48  hana move 51 talk 29  ivan move 59 talk 36  visitor move 54 talk 22  wanderer move 54 talk 37
+facts      woke 15
+activity   days 1-2  alice move 50 talk 19  bob move 67 talk 34  carol move 47 talk 48  dev move 57 talk 41  erin move 54 talk 57  felix move 55 talk 50  grace move 56 talk 50  hana move 51 talk 33  ivan move 59 talk 35  visitor move 52 talk 25  wanderer move 55 talk 33
 faults     0

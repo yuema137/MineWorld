@@ -43,6 +43,8 @@ const STEP_GAP_LONGEST := 1.0
 const ON_GOAL := 0.01
 
 var world_root: Node3D
+## World seconds in a wall second (`SliceLink`): a figure's legs show a time-lapse walk by it, never a jog.
+var time_scale := 1
 var layout: SliceLayout
 ## The pack's cast binding: which body draws a person, from the look the world
 ## disclosed (ARC-92). Null draws every person as a town figure.
@@ -271,7 +273,7 @@ func _walk(n: NPC, to: Vector3, speed: float, delta: float, rest_yaw: Variant) -
 	var p := n.global_position + d / dist * m
 	n.global_position = Vector3(p.x, to.y, p.z)
 	n.rotation.y = atan2(d.x, d.z)
-	n.step(delta, m / delta)
+	n.step(delta, m / delta, float(maxi(1, time_scale)))
 	return m >= dist
 
 

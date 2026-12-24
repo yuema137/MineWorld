@@ -353,6 +353,97 @@ fn book_without_lines() -> Value {
     book(vec![(BREAD, vec![sale(10, 300)])])
 }
 
+/// Carol as `carol` builds her, with the board's `topics` record: her bulletin topic, 4 a day, and her own
+/// issue times on it.
+fn carol_with_issued(at: i64, issued: &[i64]) -> Observation<Value> {
+    let mut observation = carol(at, Some(&bread_book()), vec![publish_offer(true)]);
+    let topics: ComponentRecord<Value> = serde_json::from_value(json!({
+        "entity": CAROL.to_string(),
+        "component_type": "topics",
+        "schema_version": 1,
+        "payload": { "topics": [{
+            "topic": "prices.ingredients", "body": "prices", "valid_min": 3_600, "valid_max": 172_800,
+            "per_day": 4, "may_publish": true, "subscribed": false, "issued": issued,
+        }] },
+    }))
+    .expect("a record");
+    let store = PlaceId::new(id(STORE), EntityType::Place).expect("a place");
+    let me = observation
+        .entity(id(CAROL))
+        .expect("Carol perceives herself")
+        .clone();
+    let mut records = me.components().to_vec();
+    records.push(topics);
+    let me = PerceivedEntity::new(id(CAROL), EntityType::Person)
+        .at(Location::in_place(store))
+        .with_components(records);
+    observation = Observation::new(id(CAROL), WorldTime::from_seconds(at))
+        .at_location(Location::in_place(store))
+        .perceiving(vec![PerceivedEntity::new(id(STORE), EntityType::Place), me])
+        .offering(observation.affordances().to_vec());
+    observation
+}
+
+/// Whether the consult at `t`, `elapsed` after Carol's previous one, publishes.
+fn publishes(observation: &Observation<Value>, elapsed: i64) -> bool {
+    PriceReporter
+        .decide(
+            &defaults(),
+            &Consult {
+                seed: Seed::new(7),
+                elapsed: SimDuration::from_seconds(elapsed),
+                period: SimDuration::from_seconds(PACE),
+                observation,
+            },
+        )
+        .is_some_and(|request| request.action_type() == &PublishNotice::ACTION_TYPE)
+}
+
+/// S31-d §5.2 amendment (operator ruling 2026-12-22; #859 D-b-17): Carol publishes at 08, 12, 16 and 20 h on her
+/// lattice at `:00:02`, so her notices are exactly 24 hours apart and the board's "4 in any 24 hours" has no slack.
+/// A line to her at 20:00:00 gives her a reply consult at 20:00:01, one second before yesterday's 20:00 notice
+/// leaves the window. Seeing her own four, she waits; at 20:00:02 her lattice consult publishes the held slot. A
+/// slot that had room is never caught up later, and a day whose window has room publishes at 20:00:01 as before.
+#[test]
+fn a_reply_consult_one_second_early_waits_for_the_window_and_publishes_the_slot() {
+    let today = 9 * DAY;
+    let hour = |day: i64, h: i64, s: i64| day + h * 3_600 + s;
+    let four = [
+        hour(today - DAY, 20, 2),
+        hour(today, 8, 2),
+        hour(today, 12, 2),
+        hour(today, 16, 2),
+    ];
+    // The reply consult: the 20:00 slot is in its window (the last consult was at 19:45:02), but a notice now
+    // would be the fifth within 24 hours.
+    assert!(!publishes(
+        &carol_with_issued(hour(today, 20, 1), &four),
+        899
+    ));
+    // One second later yesterday's notice has left the window; the held slot is published.
+    assert!(publishes(&carol_with_issued(hour(today, 20, 2), &four), 1));
+    // Once published, the slot is not owed again.
+    let five = [&four[1..], &[hour(today, 20, 2)]].concat();
+    assert!(!publishes(&carol_with_issued(hour(today, 20, 3), &five), 1));
+    // A slot that had room and was missed for another reason is not caught up: here yesterday's 20:00 notice
+    // was at 19:59:00, so the 20:00 slot had room, and a consult after its window does not publish it.
+    let roomy = [
+        hour(today - DAY, 19, 3_540),
+        hour(today, 8, 2),
+        hour(today, 12, 2),
+        hour(today, 16, 2),
+    ];
+    assert!(!publishes(
+        &carol_with_issued(hour(today, 20, 2), &roomy),
+        1
+    ));
+    // And with room, the reply consult publishes at once, as it always did.
+    assert!(publishes(
+        &carol_with_issued(hour(today, 20, 1), &roomy),
+        899
+    ));
+}
+
 #[test]
 fn the_clerk_takes_the_survey_it_is_offered_and_otherwise_lives_by_rule() {
     let at = DAY + 10 * 3_600;

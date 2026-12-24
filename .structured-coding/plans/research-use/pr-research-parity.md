@@ -753,6 +753,164 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
     `clients/3d-spike/scripts/slice/walk_clip.gd`, a scripted street drawn by the client's own `SliceFigures`; frames
     are written with their wall time and assembled at real spacing (the 12× time-lapse at about 11 frames a second on a
     loaded machine). The default gait is unchanged; the choice is the operator's.
+- **C4 closed: LT-a (#851) landed first (`ecf0f43a5`, 2026-12-22).** `clock::stride` asks `turned_away` at the door;
+  `movement` is v5. Tests: `systems/movement/tests/admission.rs`, `systems/bodies/tests/passing_through.rs`.
+- **Third merge with main, after CC-d (#862) and #842 (`efd1b15a7`, 2026-12-22).** CC-d's held replies stay (`holding`,
+  `MovedOn`, `_accepted`, a deadline that a held line does not spend); every stride and pacer line goes. Discovery:
+  `tools/onboarding` still passed `run --stride` for worlds of 30 or more people; the helper is removed, because a run
+  now takes up to `pace - 1` seats. `worldpack/tests/social_cafe.rs` said two lines at one instant and was red on main
+  since #862: its second line is now said at the first line's `until`; its `TooFarAway` assertion is unchanged.
+- **Goldens re-recorded once on that merge (2026-12-22), checked by relation.** RP-a changes behaviour, so nearly every
+  count moves; "only the expected lines moved" cannot be shown. `evidence/research-parity/rp-a/golden_relations.py REF`
+  compares each summary with the one at `REF` and fails when a relation does not hold. Against main `e2a54383c`:
+
+  | Summary (seed 7) | Consults | `walk-step` requests | Walks started | Lines spoken | `stopped-short` |
+  | --- | --- | --- | --- | --- | --- |
+  | Social Café, 30 days | 102 440 -> 45 247 | 58 571 -> 0 | 13 441 -> 13 634 (x1.014) | 12 255 -> 12 562 | 1 833 -> 917 |
+  | Lakeside doorways only, 30 days | 72 417 -> 43 796 | 29 467 -> 0 | 12 309 -> 12 276 (x0.997) | 13 446 -> 13 724 | 0 -> 0 |
+  | Lakeside without posture, 3 days | 7 440 -> 4 214 | 3 252 -> 0 | 1 189 -> 1 177 (x0.990) | 1 230 -> 1 205 | 140 -> 68 |
+  | Market Town without posture, 3 days | 9 611 -> 3 925 | 5 776 -> 0 | 885 -> 912 (x1.031) | 696 -> 696 | 92 -> 39 |
+  | Social Café without posture, 3 days | 9 876 -> 4 588 | 5 392 -> 0 | 1 384 -> 1 400 (x1.012) | 1 332 -> 1 322 | 154 -> 80 |
+  | Market Town (pre-N2 fixture), 2 days | 6 697 -> 2 542 | 4 258 -> 0 | 587 -> 603 (x1.027) | 347 -> 400 | 80 -> 34 |
+
+  Relations, each PASS on all six: the same number of days; `faults` 0; `walk-step` present before and absent after;
+  consults after equal consults before minus the `walk-step` requests, within 5 %; walks within 5 %; walks started and
+  ended differ by at most 11 (walks open at the end); `stopped-short` no higher. The 5 % bounds were chosen after the
+  counts were seen, so they describe this recording and are not a pre-registered criterion. Lines that appear or
+  disappear besides `walk-step`: Social Café's 30 days have no `kick` (3 before), `throw` (2) or `object-moved` (6), and
+  Market Town's 2 days gain 16 `relationship-changed`.
+  **Every kind compared (red team, 2026-12-22: the first script passed with lines, meals and sleep set to 0).** In the
+  30-day summaries each request and fact kind now moves by at most 10 % or four times the square root of its larger count:
+  PASS on both, and FAIL when lines, conversations, relationship changes or Lakeside's meals are set to 0. Neither
+  30-day file has sleep, sales, wages or shifts, so those cannot be judged there. Market Town's short recordings
+  carry them, under a loose bound (none vanishes; within twice the square root of the count), which also fails on each set to 0:
+  3 days: `fell-asleep` 37 -> 35, `sold` 41 -> 47, `wage-due` 7 -> 7, `shift-started` 9 -> 9, `meal-ended` 108 -> 107;
+  2 days: 22 -> 22, 25 -> 30, 4 -> 4, 6 -> 6, 66 -> 68. These bounds too were chosen after the counts were seen. The short
+  runs' other kinds are printed, not judged: at 2 days activities 26 -> 38, joins 8 -> 19, lines 347 -> 400; at 3 days
+  invitations 67 -> 84, `relationship-changed` 13 -> 25; Social Café without posture `gave-way` 680 -> 805.
+- **Recorded again with #877 (2026-12-23, `042c23dc8`: main `3402ec52d`, RP-a and #873's fix).** `rule` now answers lines it
+  used to miss, so lines and consults rise. Each cell is main -> RP-a alone (the table above) -> both:
+
+  | Summary (seed 7) | Consults | Walks started | Lines spoken | `stopped-short` | Consults above "main minus `walk-step`", RP-a alone -> both |
+  | --- | --- | --- | --- | --- | --- |
+  | Social Café, 30 days | 102 440 -> 45 247 -> 46 041 | 13 441 -> 13 634 -> 13 642 | 12 255 -> 12 562 -> 13 319 | 1 833 -> 917 -> 1 050 | +3.1 % -> +5.0 % |
+  | Lakeside doorways only, 30 days | 72 417 -> 43 796 -> 44 324 | 12 309 -> 12 276 -> 12 291 | 13 446 -> 13 724 -> 14 262 | 0 -> 0 -> 0 | +2.0 % -> +3.2 % |
+  | Lakeside without posture, 3 days | 7 440 -> 4 214 -> 4 319 | 1 189 -> 1 177 -> 1 171 | 1 230 -> 1 205 -> 1 318 | 140 -> 68 -> 57 | +0.6 % -> +3.1 % |
+  | Market Town without posture, 3 days | 9 611 -> 3 925 -> 3 942 | 885 -> 912 -> 905 | 696 -> 696 -> 713 | 92 -> 39 -> 43 | +2.3 % -> +2.8 % |
+  | Social Café without posture, 3 days | 9 876 -> 4 588 -> 4 693 | 1 384 -> 1 400 -> 1 427 | 1 332 -> 1 322 -> 1 430 | 154 -> 80 -> 101 | +2.3 % -> +4.7 % |
+  | Market Town (pre-N2 fixture), 2 days | 6 697 -> 2 542 -> 2 570 | 587 -> 603 -> 603 | 347 -> 400 -> 425 | 80 -> 34 -> 33 | +4.2 % -> +5.4 % |
+
+  The last column's check failed on the two-day Market Town file: 5.4 % over a bound of 5 %. An earlier version of this entry
+  gave #877's replies as the reason. **That was only part of it.** The consults of its three runs, counted from their
+  saves (`consult_counts.py`; each total equals the printed one exactly):
+
+  | Market Town, 2 days, seed 7 | Schedule (11 seats x 192) | Reply consults of their own | Stride consults | Printed |
+  | --- | --- | --- | --- | --- |
+  | Main | 2 112 | 382 (347 lines, 50 invitations) | 4 203 | 6 697 |
+  | RP-a alone | 2 112 | 430 (400, 53) | 0 | 2 542 |
+  | RP-a and #877 | 2 112 | 458 (425, 53) | 0 | 2 570 |
+
+  Of the 131 consults above "main minus `walk-step`" (2 439), 28 are #877's replies, 48 are RP-a's own extra lines and
+  invitations, and 55 are `walk-step` requests that main made at a consult it would have had anyway. (Reply consults are
+  fewer than lines and invitations: some share an instant, or fall on the schedule, or go to Market Town's one person
+  without a seat.) So a relation without the replies was incomplete for RP-a alone too. `golden_relations.py` now expects
+  main's consults, minus the `walk-step` requests, plus the lines and invitations main did not have. The bound is still 5 %. All six
+  hold: +2.5, +1.3, +1.1, +1.8, +2.3 and +2.0 % in the table's order.
+
+  The two-day file's `relationship-changed` 0 -> 19 (16 before
+  #877) follows accepted activities 26 -> 37: most of these facts are caused by an activity ending. Main's own
+  three-day file has 13. The per-kind and town bounds PASS wherever they are judged.
+- **The naming comparison is judged over eight seeds (coordinator, 2026-12-23; for the red team's check with #845).** `social_composition`
+  `without_naming_…` failed: at seed 7 the two worlds part after 3 443 facts and 42 replies, under the 4 000 and 100 of
+  #862's review. They part when "someone else" and a name cut a quotation at different places, so a line lasts another
+  second; where that first happens is chance. A new test compares seeds 7 to 14, fixed, for three days each:
+
+  | Seed | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | Total | Floor |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Facts | 3 443 | 3 083 | 1 679 | 6 980 | 2 989 | 4 026 | 3 885 | 2 945 | 29 030 | 16 000 |
+  | Replies | 42 | 20 | 7 | 265 | 37 | 130 | 103 | 25 | 629 | 200 |
+
+  Each seed must compare something. The floors were set after the counts were seen. Is the total meaningful? A comparison that stops at the
+  first substituted reply reaches 7 635 facts and 8 replies, so both floors catch it. Replies are the weaker measure: seed 10 alone gives 265, more
+  than that floor. The seed-7 test keeps its 30 days, its checks before the parting and its 10 % tolerance after it.
+- **Validation of that merge (2026-12-23).** Two tests that other PRs added still used the removed stride (`motivated` from #877,
+  `price-reporter` from #869): git merged both without a conflict and only workspace clippy found the second.
+  On `ac08ee1de` and its parents; the commits after the merges change only test code, the guide and Markdown.
+  - PASS, Rust: `decisions`, `lakeside_bodies`, `posture_life`, `sleep_until`, `reply_consults`, `run_restart`, `hosted_replies`, `interaction_runs`, `lockstep_run` (with its ignored tests), `run`, `cadence_invariance`, `walk_parity`, `hosted_town`, `lateness`, `punctuality`, `motivated_town`, `reference`, `server_command`, `host_clock`, `perceived`; `client_3d_undrawn` on the new saves; the crates `rule-controller`, `motivated`, `decision`, `conversation`, `movement`, `bodies`, `price-reporter`; `worldpack` `social_cafe`; `guide` 59 of 59; workspace clippy with `-D warnings`.
+  - PASS, Python: `test_lockstep_run` 6, `test_lockstep_closings` 4, second-speaker, seat, daily, scheduled, leave-early and lockstep gateway/scheduled/seat 94, `sdk/python/tests` 168 without `test_real_resume.py`; ruff, pyright.
+  - PASS before today's merges, not repeated: the 12x gait checks at 1x and 12x, `conversation_and_presence`, `configure`, `client_text`, `run.sh admin`; Larkfield with bodies, 0 stranded.
+  - FAIL: the tests in the table above.
+  - NOT RUN locally: the 2D client tests, the other 3D tests, the rest of the Python tests, `cargo deny`.
+
+  Failing on main `bebee38d4` as well:
+
+  | Test | Finding |
+  | --- | --- |
+  | `test_lockstep_daily_life::test_six_lm_people…` | main: #855 edited the frozen `daylife.py`, so its hash check fails |
+  | `sdk/python/tests/test_real_server.py::test_two_seats…` | main (6 of 6 fail there): since #862 a second line straight after the first is `busy` |
+  | `sdk/python/tests/test_real_resume.py` | main, same cause: `Speaker.say` spins forever waiting for the second line. Not run here, stopped after 23 minutes. |
+  | `test_controller_server::test_b…` | main, intermittent: 1 of 6 fails there, 3 of 8 here. Too few runs to compare the rates; cause unknown. |
+- **CI on `24a885afd` (run 51469983393).** PASS: `fast`, farfield, every `seat3d` job, platforms, python 4/4 on all three systems.
+  - This PR's, corrected after that head: `advance` `a_market_town_night…` looked for a home one door away, and Carol was
+    in the café, two doors from hers (it now uses her disclosed `home`); `walking_pace` on Windows at 24x timed the walk from the watcher's
+    first frame, 7 world seconds late (it now checks ground over world time between the first and last positions seen, within 10 %).
+  - #877's: `hosted_replies` left its decision list behind (`check_scratch`); it removes it now.
+  - `social_composition`: now judged over eight seeds (above).
+  - Main's, with an owner: `test_six_lm_people…` (#880); `price_reporter_lm`, the launcher's living probe and
+    `test_real_resume.py` (#887). The python 2/4 shards and removability lm 1/6 hit their 75-minute limit; lm 1/6 stopped in
+    `sdk/python`, where that file hangs. So they give no result.
+- **CI on `a477c71e8` (run 51525657646): two causes, in five shards of tests and one of leftovers.** Every other job passed,
+  `walking_pace`, `advance` and `worldpack` `social_cafe` among them, and all python shards on the three systems.
+  - This PR's: the launcher's living probe expected the welcome to say scale 12; #887's repair let it reach that line. It
+    expects 1 now. The probe sets 6, 12 and 24 itself before Bob's reply and Carol's trip.
+  - Main's (#860), Windows only: `mineworld-motivation` `removal` dropped its scratch before the world whose save was open in it, so
+    the folder stayed (`check_scratch`; main's nightly on `dd8501f95` leaves it too). Fixed here: the scratch is dropped last.
+  - Found by looking for more of the first kind: `admin` `a_paused_town…` (30 s) and `client_2d_many` `the_town_lives…` (120 s)
+    wait wall seconds for a resident to act. Both towns hosted at real time, five seeds each: the first act came after 13 to 55 s, and
+    with seed 4 not within 130 s. They are pinned to 24x and 12x. PASS after the change: `launcher` 10, `admin` 6,
+    `the_town_lives…`, `removal`.
+- **Fewer kicks and throws: less time beside the objects, the same rate (red team R4, 2026-12-23).** Social Café, 30 days,
+  seeds 7 to 15, main `e2a54383c` against `efd1b15a7` (`evidence/research-parity/rp-a/loose_objects.py` over the saves):
+
+  | Nine seeds together | Before | After |
+  | --- | --- | --- |
+  | `kick` + `throw` accepted | 28 (5, 1, 7, 4, 0, 1, 3, 2, 5) | 12 (0, 2, 2, 3, 0, 3, 0, 2, 0) |
+  | Person-hours standing within 800 mm of a loose object | 60.4 | 25.3 |
+  | Kicks and throws per standing hour | 0.46 | 0.47 |
+  | Person-hours walking within 800 mm | 98.1 | 3.6 |
+
+  The review's inference, that people were consulted while passing the box, does not hold: 26 of the 28 before were by
+  people standing still. The standing time falls in seven seeds and rises in two. Why people stand there less
+  is **not established**. Nothing was tuned: no rate in the rule changed.
+- **The 12x gait is a time-lapse walk (operator, 2026-12-22).** The client played the jog clip at 12x. `Human.set_gait` now
+  chooses walk or jog from the world's pace (drawn speed / time scale); the leg and arm turn limits and the feet's
+  planting ramp, which are a real walk's rates, grow with the playback rate. One consequence, accepted by the coordinator: the player's own
+  body with the jog key held at 12x shows a walk too, because `KEY_CEILING` (19 m/s) is 1.6 m a world second.
+  Checks (`drawn_speed_check.gd`, 2026-12-23): speed, gait rate, walk clip and foot contact PASS at 1x and 12x; worst sink
+  about 0.5 mm. The speed is now distance over time for the whole walk, same 5 % bound: the median of single frames
+  missed it in 1 of 3 runs at a machine load above 100; the new form passed 6 of 6. Planted faults caught: the gait
+  chosen from the wall speed (jog clip, feet 239 mm up), limits not scaled (feet 62 mm into the floor), figures 10 %
+  slow. `feet_course.gd --self-test` FAILS `straddle-step` with the same numbers on main `2139c18db`: not this PR's.
+- **`scripts/baselines.txt` is not re-recorded yet** (coordinator, 2026-12-22): the long record of `efd1b15a7` was stopped
+  before it saved anything, because the machine was out of memory. It is recorded later, one world at a time. Until then
+  the nightly's baseline check is red.
+- **CI on `d04240769` (run 51268669306), compared by test name with #862's run 51242024823.** Failures that were this PR's,
+  all corrected locally except the guide: tests that held the 12x default (`server_command`, `host_clock`, `perceived`),
+  `movement` as a pack without configuration (`configure`), its component list (`conversation_and_presence`), a label in
+  the capture tool (`client_text`), and the guide's two tests (re-recorded with the goldens at the end). `lockstep_run`
+  `a_broken_child…` and `test_lockstep_run` `test_record_then_replay…` wait for #859. No result: the Windows core shards
+  and removability lm 1/6 (time limits). Failing on main too, 3 runs each side, and never run on a pull request: the onboarding A6 restart
+  check (0 of 3 on both) and `test_controller_resilience` `test_a…` (main 0 of 3, here 1 of 3).
+- **Local evidence on that merge (2026-12-22).** Logs: `_scratch/rp-a/` beside the worktree.
+  - PASS on the merged code (`580b6a0db` to `22fcea906`; the later commits change only the lines named here and Markdown):
+    - golden binaries: `decisions`, `lakeside_bodies`, `posture_life`, `sleep_until` (re-run after its capture was corrected);
+    - `mineworld-movement` and `mineworld-bodies`, whole crates; `worldpack` `social_cafe` 16/16;
+    - 3D shell probes on the committed saves (`client_3d_undrawn -- --ignored`) 3/3;
+    - CLI: bin units, `reply_consults`, `run_restart`, `hosted_replies`, `cadence_invariance`, `walk_parity`, `layout_coverage`, `run`, `walking_pace`, `routines`, `give_way_restart`, `social_composition`, `inspect`, `occupancy`, `walking`, `hosted_town`, `milestone_c`, `item_names`, `ac7_many_players`, `food_energy`, `lateness`, `punctuality`, `motivated_town`, `reference`; clippy for `mineworld-cli` with `-D warnings`.
+  - PASS before the merge with #862 (`8eeb325a1`), not repeated since: Larkfield with bodies, 0 residents stranded at 30 and at 100; `test_lockstep_closings` 4/4.
+  - FAIL: `interaction_runs` (invitation lifetime) and `lockstep_run` `a_broken_child…` (#859 changes both), and `lockstep_run` `two_submits…` (CC-d refuses the second line `Busy`, 70 of 70; #859 lane).
+  - INCONCLUSIVE: the `lm-controller` suite was stopped at 48 %, with five failures in `test_controller_resilience`, `test_controller_server` and `test_controller_unconfirmed_leave` at a machine load of about 90. Those files are queued to run again alone.
+  - NOT RUN locally on this code: the other crates, the rest of the Python tests, the 2D client tests and the other 3D tests. CI on the pushed head covers what its impact selection picks.
 - [ ] Validation and evidence:
   - Market Town, seeds 7 and 201, 30 days, rule only, before and after: walks, mean and p90 walk duration,
     `stalled`/`gave-way`/`stopped-short`/`person-shoved` per walk, `late-for-shift`, travel share (daylife).
@@ -1505,6 +1663,94 @@ the b5 ATUS travel citation. Both are left to RP-b2 or the motivation design.
   instant.
 - **D-b-11 rule's tests that assert a per-consult share at `PACE = 600`** (the street-crossing share) now consult
   with `since(900)`, the cadence the band was set at. No assertion is loosened.
+- **D-b-16 two lockstep tests rested on a resident's chance initiative landing at a fixed point (post-merge red on
+  main, found at `f68fe44c6`, fixed in `fix/lockstep-regressions`).** Bisected with a worktree at each merge:
+  `4496950d7` (before #852) passes both, `8131701a0` (#852) fails both; #850 changes no Rust and does not affect
+  either cause. The joint initiative roll (ruling A) and reply consults move which residents meet and talk on seed 7,
+  as designed; neither test was wrong about the code, both were wrong about the world.
+  - `lockstep_run.rs` `a_broken_child_stops_the_run_by_name_and_the_save_resumes` (`five`): the stub submitted only
+    at every 200th step, and with Alice standing still (`quiet` and `five` submit nothing until then) a `talk` offer
+    is up on steps 96–302 before #852 and on 1–2, 273–332, 334–392, 456–483, 849–872, 1053–1083, 1116–1142 and
+    1266–1382 after: no multiple of 200. `five` now submits on the first step that offers `talk`; the run still
+    refuses the fifth by name, and the save still resumes.
+  - `test_lockstep_run.py` (iv) A-5: the scripted model `replies` speaks only when spoken to. Before #852 Bob
+    addressed Alice once on day 2 (consult 11, `spoken_to`); after, no line in the two days names Alice (listener
+    10) among 76 she perceived. The record run now uses `lockstep_cognition.py --greet` (`greets`: `replies`, plus a
+    hello to the first person I can talk to on an `arrived`), so a consult of hers chooses a `talk` whatever the
+    residents do. Her greeting is now the first line between strangers, so her accepted talk also returns
+    `became-acquainted`, caused by her `spoke` fact rather than by an action. The old check ran "caused by an action"
+    over every returned fact, which held only because Bob's line had made them acquainted first. It now checks that
+    every `spoke` fact is caused by an action, as (iv) states, and that every other returned fact is caused by an
+    action or by one of the returned facts.
+- **D-b-17 the rest of main's reds after #852 (same branch).** The whole `mineworld-cli` package was run on
+  `5656b97ee`: ten tests red. A worktree at `4496950d7`, `8131701a0` (#852) and `ed429d7a5` (#848) placed each one.
+  - *Hosted towns are calm, as ARC-392 says ("hosted towns at a 60 s lattice become as calm as research runs per
+    world hour").* `ac3_reconnect` waited 7 wall seconds at 12x (84 world s) for the town to act: now `--time-scale
+    24` and a 20 s hold (408 world s). `facts::observation_events_are_exact_or_accounted_on_a_hosted_town` perceived
+    nothing in 13 wall seconds at 12x: now `--solo --time-scale 900 --cadence 1` (a 900 s period, `run`'s pace).
+  - *A consult period over the busiest draw is refused at start (INV-RP-6, D-b-9).* `--town` at 3 600x with
+    `--cadence 5` is an 18 000 s period. `advance` now starts at 12x and fast-forwards with `/admin/clock` to 3 600x,
+    which D-b-9 allows as a live rescale. `place_names` runs at `--time-scale 900 --cadence 1`, its three moments 6
+    world hours apart instead of 12. `clients/agent`'s `--cadence 600` at 12x (7 200 s) is now `CALM`, `--cadence
+    75` (900 s).
+  - *Replies one second after an invitation (D-RP-9).* `interaction_runs` IB-3 (b) asserted that a 60 s
+    invitation lifetime lowers the count accepted. Since every invitation is answered at its reply consult one
+    world second later, inside any lifetime the section may state (1 s or more, open until inclusive), it no
+    longer does (seed 7: 1 092 unconfigured, 1 101 at 60 s). This is a real behaviour change by design, not a defect:
+    `invitation_lifetime` no longer changes what rule people do in `run`. The count comparison is removed with
+    that reason; "no acceptance is refused" stays. M-IB3 (the controller judging by 1 800 s) moved to
+    rule-controller: `a_configured_lifetime_closes_an_invitation_at_its_own_until` gives a world's 60 s invitation
+    and checks both sides of its own `until`.
+  - *Recorded output moved.* The guide's console blocks and the numbers its prose quotes, re-measured on the head
+    (04, 07, 09, 10, 13, compare/a-forbidden-action, compare/relationship-decay, compare/weather, each with its
+    mirror), plus the fixture page. Write mode (§11.2) wrote wrong lines under `...` anchors, so the blocks were
+    edited by hand. The downgrades the pages show moved: chapter 10 now shows `close` → `friend` (no
+    `friendly` → `acquaintance` remains), and compare/relationship-decay shows `friend` → `friendly`.
+  - *`posture_life::a_world_without_posture_decides_as_before`* is #848's, not #852's: PS-1 bumped
+    `needs-interactions-configured` to schema 4, so Market Town's fingerprint line moved. Re-written by the writer
+    (fixtures SOURCE.md).
+  - *`walking_pace`* (hosted walker never starts its walk at 1x within 180 s: the agenda band is a rate now) is
+    rewritten by RP-a (#845), which replaces the hosted stride. It is left red here: fixed by #845.
+  - *`price_reporter::clerk_publishes_and_keepers_follow` is a real product regression, not fixed here.* Carol
+    publishes at the first consult after each slot (08, 12, 16, 20 h), so on her lattice at `:00:02`, exactly 24 h
+    apart. On day 9 a line addressed to her at 20:00:00 gave her a reply consult at 20:00:01, which saw the 20:00 slot
+    and published one second early. That is 86 399 s after the previous day's 20:00:02 notice. The notices board's
+    limit is "4 in any 24 hours", a rolling window (`board.rs` `issued_within`), so the publish is refused
+    `over-daily-limit`. The clerk cannot see the limit: `publish-notice` is offered incomplete and available
+    whatever the count. Fixing it changes either the notices offer (price the limit as unavailable, or disclose
+    the publisher's own issue times) or the price-reporter policy (S31-d §5.2). Both are frozen designs, so the
+    question goes to the operator.
+    *Ruled 2026-12-22:* a publisher sees their own issue times and the limit stays as it is; done in its own PR,
+    #869.
+  - *Red-team round (2026-12-22; C1, N1–N3).*
+    - C1: `interaction_runs` IB-3 (b) again shows the world applying the configured lifetime, end to end through the
+      loader: with `invitation_lifetime: 60` an acceptance 60 s after the invitation is accepted and one at 61 s is
+      refused, while the unconfigured copy accepts at 61 s. M-IB3b (group-activity's `lifetime()` always answers the
+      compiled default) fails it at the 61 s check. ARC-392 records that the setting no longer changes what rule
+      people do in `run`.
+    - N1: the traceability check compares event ids as strings. N2: `place_names` has a fourth moment, at night.
+    - N3: the guide's check mode passes on the head merged with main `cc136fb04`. The write-mode defect is #867.
+  - *Merged with CC-d (#862, main `e2a54383c`).* CC-d re-recorded the guide pages and all three `posture_life` files on
+    a base that already held PS-1 and LT-a, so main's versions are taken as they are and this branch re-records
+    nothing. Its earlier guide and `posture_life` numbers are superseded.
+    - *A new red from CC-d: `lockstep_run` `two_submits_at_one_instant_both_dispatch`.* The stub sent two `talk`s in
+      one step. Since ARC-393 the first line holds the floor until it ends, so the second is refused `Busy` by design.
+      The second request is now an `invite` to the same person. The claim is unchanged (two requests of one step both
+      take effect at its instant, in submit order), and every such invitation is now checked, not only matching pairs.
+    - *`fast` was red for five reasons, each hidden by the one before.* All are fixed here: `docs/decisions/INDEX.md`
+      held duplicate rows from merges (regenerated); CC-d's `caption_check.gd` quit directly instead of through
+      `SliceQuit` (#609); `systems/motivation` named an optional pack (`pr-mt1-traits-social.md` ledger); `test_felt.py`
+      was not formatted; `test_needs_prompt.py` had an untyped value.
+    - *Seven more tests were stale, found by reading the failures on the pushed head.* Under ARC-393: relationships'
+      eviction script (its two contacts at one instant are now two people speaking to the holder), messages' `privacy`
+      (the harness runs a line's scheduled end first), and the 100-day test's scripted model (it now reads whom it may
+      answer once the line ends). Under ARC-392: `test_supervised_process`, `test_controller_unconfirmed_leave`, and
+      `test_controller_server`'s takeover and kill tests waited seconds for a resident to act unasked; a visitor now
+      speaks to that resident. The kill test runs at 12x and keeps AP6-8's 6 s bound.
+    - *Two defects of CC-d found on the way, not fixed here.* #873: a line is never answered when an ordinary consult
+      falls while it is being said (measured at a 1 s cadence: two-second lines 0 of 24, one-second lines 18 of 24).
+      #874: the hosted prompt's rules forbid answering a person who is still speaking. The launcher's living probe is
+      #875.
 - [ ] CC-d design (commissioned 2026-12-13; its own document).
 - [ ] RP-b2 design detail and freeze (after CC-d).
 - [ ] **Required amendment from LT-e (red team R1 on #838, `_reviews/838-20261213.md`; operator ruling 2026-12-13).**

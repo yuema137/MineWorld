@@ -663,12 +663,6 @@ msgstr "Walk to {target}"
 msgid "action.walk-to.done"
 msgstr "You set off towards {target}"
 
-msgid "action.walk-step"
-msgstr "Take the next step"
-
-msgid "action.walk-step.done"
-msgstr "You took a step"
-
 msgid "action.talk"
 msgstr "Talk to {target}"
 

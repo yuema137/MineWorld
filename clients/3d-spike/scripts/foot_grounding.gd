@@ -61,6 +61,14 @@ var body_speed := 0.0:
 		if absf(v - body_speed) > 1e-4 and _limit != null:
 			(_limit as LimitAngularVelocityModifier3D).reset()
 		body_speed = v
+## How many times faster than a real walk the gait is played (`Human.set_gait`; 1 at a time scale of 1). The two
+## tunables that are rates (`influence_per_s`, `max_leg_deg_per_s`) are a real walk's, so they grow with it.
+var time_lapse := 1.0:
+	set(v):
+		if v != time_lapse and _limit != null:
+			(_limit as LimitAngularVelocityModifier3D).max_angular_velocity = \
+				deg_to_rad(float(tunables()["max_leg_deg_per_s"])) * v
+		time_lapse = v
 ## False while the animation itself moves the legs of a body that stays put (a seat transition, `Human.sit_on`):
 ## like a body in motion, last frame's residual then belongs to another pose and is not carried.
 var pose_still := true
@@ -325,7 +333,7 @@ func _update_planted(delta: float) -> void:
 		f["prev"] = world
 		f["planted"] = body_speed < STANDING_MPS or speed <= t["planted_drift_share"] * body_speed
 		var want := 1.0 if near and f["planted"] and not f["unreached"] else 0.0
-		f["influence"] = move_toward(f["influence"], want, t["influence_per_s"] * delta)
+		f["influence"] = move_toward(f["influence"], want, t["influence_per_s"] * time_lapse * delta)
 		(_ik[side] as SkeletonModifier3D).influence = f["influence"]
 
 

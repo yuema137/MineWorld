@@ -52,7 +52,9 @@ class Server:
 
     A server started again on the same save resumes that world (`PROTOCOL.md` §5.7: the same instance)."""
 
-    def __init__(self, save: Path, *, hold: int = 3, pace: int = 1, town: bool = True) -> None:
+    def __init__(
+        self, save: Path, *, hold: int = 3, pace: int = 1, town: bool = True, scale: int = 1
+    ) -> None:
         """`town=False` starts the plain server: no in-server controller drives any seat (S10 P7, Milestone D)."""
         executable = require_binary()
         hosted = ["--town", "--decisions", str(DECISIONS)] if town else []
@@ -71,10 +73,10 @@ class Server:
                 str(hold),
                 "--cadence",
                 str(pace),
-                # Pinned: these tests were written at 1x, and social-cafe's `hosting:` default is 12x
-                # (TW-c C6), at which a one-frame observation lag drops a line from recall.
+                # Pinned, 1x unless a test says otherwise: these tests were written at 1x, whatever the pack's
+                # `hosting:` says; at 12x a one-frame observation lag drops a line from recall.
                 "--time-scale",
-                "1",
+                str(scale),
                 "--listen",
                 "127.0.0.1:0",
             ],

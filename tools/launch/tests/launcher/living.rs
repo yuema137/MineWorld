@@ -70,7 +70,10 @@ pub fn child(record: &Path, label: &str, args: &[String], phase: &str) {
             );
         } else if label == "2d" {
             fs::write(record.join("world-instance"), instance).unwrap();
-            assert_eq!(welcome["world"]["time_scale"], 12);
+            assert_eq!(
+                welcome["world"]["time_scale"], 1,
+                "the world's own clock: real time (ARC-391)"
+            );
             for scale in [6, 12, 24] {
                 assert_eq!(
                     http(
@@ -115,7 +118,7 @@ pub fn child(record: &Path, label: &str, args: &[String], phase: &str) {
             eprintln!("living probe: clock controls confirmed; checking Bob reply");
             dialogue(&mut socket, &welcome).await;
             eprintln!("living probe: Bob reply confirmed; checking released Carol movement");
-            movement_after_release(address, value("--invite=")).await;
+            movement_after_release(&mut socket, address, value("--invite=")).await;
             assert_eq!(
                 http(
                     address,
@@ -284,36 +287,51 @@ async fn answered(socket: &mut Socket, welcome: &Value, target: &Value, utteranc
     .await;
 }
 
-async fn movement_after_release(address: &str, invite: &str) {
+/// How long released Carol may take to set out, in wall seconds. Setting out for the part of the day she is already in
+/// is a chance, about one in 900 world seconds (`ARC-392`): at this phase's 24x, about 37 wall seconds on average,
+/// and more than this once in some six hundred runs.
+const SETS_OUT_WITHIN: Duration = Duration::from_secs(240);
+
+/// Carol's controller moves her once her seat is released. She is looked at by taking the seat again every seven
+/// seconds, and released again while she has not moved.
+async fn movement_after_release(player: &mut Socket, address: &str, invite: &str) {
     let (mut socket, before) = join(address, "carol", invite).await;
     assert_eq!(before["took_over"], "hosted");
     let view = until(&mut socket, |v| v["t"] == "observation").await;
     let initial = view["observation"]["self_location"].clone();
     assert!(!initial.is_null());
-    socket
-        .send(Message::Text(json!({"t":"leave"}).to_string().into()))
-        .await
-        .unwrap();
-    until(&mut socket, |v| v["t"] == "closing").await;
-    tokio::time::sleep(Duration::from_secs(7)).await;
-    let (mut resumed, after) = join(address, "carol", invite).await;
-    assert_eq!(
-        after["took_over"], "hosted",
-        "leave restores the town controller"
-    );
-    assert_eq!(
-        before["observer"], after["observer"],
-        "same Person after controller switch"
-    );
-    let moved = until(&mut resumed, |v| v["t"] == "observation").await;
-    assert_ne!(
-        initial, moved["observation"]["self_location"],
-        "non-Alice controller moved its Person after release"
-    );
-    resumed
-        .send(Message::Text(json!({"t":"leave"}).to_string().into()))
-        .await
-        .unwrap();
+    leave(socket).await;
+    let started = Instant::now();
+    loop {
+        // The player's own frames are read meanwhile: the server releases a client that stops reading.
+        let looks_again = tokio::time::Instant::now() + Duration::from_secs(7);
+        while tokio::time::timeout_at(looks_again, player.next())
+            .await
+            .is_ok_and(|frame| frame.is_some())
+        {}
+        let (mut resumed, after) = join(address, "carol", invite).await;
+        assert_eq!(
+            after["took_over"], "hosted",
+            "leave restores the town controller"
+        );
+        assert_eq!(
+            before["observer"], after["observer"],
+            "same Person after controller switch"
+        );
+        let seen = until(&mut resumed, |v| v["t"] == "observation").await;
+        leave(resumed).await;
+        if seen["observation"]["self_location"] != initial {
+            eprintln!(
+                "living probe: Carol moved within {:?} of her release",
+                started.elapsed()
+            );
+            return;
+        }
+        assert!(
+            started.elapsed() < SETS_OUT_WITHIN,
+            "non-Alice controller did not move its Person within {SETS_OUT_WITHIN:?} of her release"
+        );
+    }
 }
 
 pub fn played_town_and_private_clock_controls() {
@@ -349,16 +367,16 @@ pub fn played_town_and_private_clock_controls() {
     };
     bundle.record_of("2d");
     bundle.record_of("3d");
-    let deadline = Instant::now() + Duration::from_secs(120);
+    let deadline = Instant::now() + SETS_OUT_WITHIN + Duration::from_secs(120);
     while !bundle.record().join("2d.verified").exists()
         || !bundle.record().join("3d.verified").exists()
     {
-        assert!(
-            Instant::now() < deadline
-                && !bundle.record().join("2d.failed").exists()
-                && !bundle.record().join("3d.failed").exists(),
-            "living probe failed or timed out; inspect retained client logs"
-        );
+        for name in ["2d.failed", "3d.failed"] {
+            if let Ok(why) = fs::read_to_string(bundle.record().join(name)) {
+                panic!("living probe failed ({name}): {why}");
+            }
+        }
+        assert!(Instant::now() < deadline, "living probe timed out");
         std::thread::sleep(Duration::from_millis(100));
     }
     bundle.release("2d", 0);

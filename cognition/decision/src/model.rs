@@ -43,7 +43,7 @@ pub struct Consult<'a> {
     /// The run's seed.
     pub seed: Seed,
     /// The world time since this seat's previous consult, lattice or reply (`ARC-392`): both the answer
-    /// window `[t − elapsed, t)` and the exposure `Δt` every initiative chance is derived from
+    /// window `(t − elapsed, t]` and the exposure `Δt` every initiative chance is derived from
     /// ([`crate::chance_ppm`]). Consecutive consults' windows tile time, so each line lies in exactly one
     /// window and each second of initiative exposure is counted once. A seat's first consult is given one
     /// [`Consult::period`].
@@ -251,6 +251,17 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
     }
 }
 
+/// The first instant a stimulus begun at `begun` and complete at `complete` can be answered: `max(begun + 1,
+/// complete)`. A line cannot be answered while it is being said, because its speaker holds the floor (CC-d,
+/// `ARC-393`), and nothing is answered at its own instant (`ARC-392`, Q-RP-6).
+///
+/// One rule for the host, which consults the seat then ([`occasion_instant`]), and for a model, which finds the lines
+/// that became answerable since its last consult by it. Were the model to go by a line's beginning instead, a consult
+/// that came while the line was being said would use the line up, and it would never be answered (issue #873).
+pub fn answerable_from(begun: WorldTime, complete: WorldTime) -> WorldTime {
+    WorldTime::from_seconds(begun.seconds().saturating_add(1)).max(complete)
+}
+
 /// The instant a host consults a seat because of `fact`, or `None` when the fact calls for no consult. The one
 /// place it is decided, for `run` and the server alike; the time scale never enters.
 ///
@@ -266,10 +277,12 @@ pub fn occasion_instant(
     observer: EntityId,
     fact: &EventEnvelope,
 ) -> Option<WorldTime> {
-    let after = WorldTime::from_seconds(fact.at().seconds().saturating_add(1));
     match model.occasions() {
-        Occasions::Perceived => Some(after),
-        Occasions::Addressed => Some(after.max(model.addressed(observer, fact)?)),
+        Occasions::Perceived => Some(answerable_from(fact.at(), fact.at())),
+        Occasions::Addressed => {
+            let complete = model.addressed(observer, fact)?;
+            Some(answerable_from(fact.at(), complete))
+        }
     }
 }
 

@@ -175,6 +175,9 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// is movement's world-time Process at 1.34 m/s and `walk-step` is gone. Consults 102 440 → 45 247 (the 58 571
 /// `walk-step` requests leave), walks 13 441 → 13 634, lines 12 255 → 12 562, `stopped-short` 1 833 → 917; no `kick` or
 /// `throw` is drawn in these 30 days (3 and 2 before). From this build's own `run`.
+/// Re-captured 2026-12-23 by RP-a after merging main 3402ec52d and #877 (#873's fix): a line is answerable from the
+/// instant it ends, so `rule` answers lines it used to miss. Lines 12 562 → 13 319, consults 45 247 → 46 041, walks
+/// 13 634 → 13 642. From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

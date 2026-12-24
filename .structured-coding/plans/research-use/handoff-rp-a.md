@@ -147,3 +147,18 @@ Exact next command:
   `reply_consults`, `routines`, `run`, `run_restart`, `social_composition`, `traits_mbti_only`, `walk_parity`,
   `walking_pace`; `test_lockstep_closings` 4/4 (C2). NOT RUN: `decisions`, `lakeside_bodies`, `posture_life`,
   `sleep_until` (goldens). All of it is re-run after the #862 merge, which changes the code under test.
+
+## Checkpoint 2026-12-22 (evening) — first push
+
+- Merged #862 (`efd1b15a7`) and main's design documents (`22fcea906`). Goldens and 3D saves re-recorded; the MT-2 lane may
+  have merged `4c7ff6cfb`, so nothing at or before it is rewritten. Evidence: the design's a6 ledger.
+- Open: (1) re-run alone `test_controller_{resilience,server,unconfirmed_leave}.py`; (2) read CI on the pushed head against
+  main's known reds; (3) `scripts/baselines.txt`: the long record was stopped (memory; it saves nothing until the end).
+  Record it again one world at a time once the lanes are quiet, as a second push or a follow-up PR.
+
+## Checkpoint 2026-12-23 — merged #859, #876, #878 and #877; everything recorded once
+
+- Goldens, 3D saves and the guide are recorded once, on `042c23dc8` (Rust unchanged since but for one test fix in `motivated`).
+- `guide` write mode aligns lines by position: with moved numbers it replaced asserted lines by `wall` and `history` ones. Update the
+  asserted lines from a failing check's output instead, and the prose that quotes them, in both languages.
+- Open: the naming comparison's floor (ledger, a6); `scripts/baselines.txt` one world at a time, as a follow-up.

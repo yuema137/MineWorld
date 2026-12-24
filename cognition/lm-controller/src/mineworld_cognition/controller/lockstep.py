@@ -32,6 +32,7 @@ cursor is refused by name, never resumed into a different history.
 from __future__ import annotations
 
 import asyncio
+import operator
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -45,6 +46,7 @@ from mineworld_sdk.wire.contract import (
 )
 from mineworld_sdk.wire.ids import EntityId, EventId, EventIdField, WorldInstanceId
 from mineworld_sdk.wire.lockstep import ActionAnswer, Answer, FallbackCause, Handback, Step
+from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
 from mineworld_cognition.config import CognitionConfig, ControllerConfig, controller_for
@@ -62,7 +64,7 @@ from mineworld_cognition.controller.consult import (
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.daily import DailyState
 from mineworld_cognition.controller.deadline import NEVER, Expired
-from mineworld_cognition.controller.hold import MovedOn, stale, waits
+from mineworld_cognition.controller.hold import MovedOn, stale, turn_lost, waits
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
     Counters,
@@ -70,6 +72,7 @@ from mineworld_cognition.controller.log import (
     DecisionLog,
     DecisionRecord,
     ScopeDefectRecord,
+    UnaskedRecord,
     counters_from,
 )
 from mineworld_cognition.controller.prompt import Trigger
@@ -88,6 +91,7 @@ from mineworld_cognition.controller.triggers import (
     Greetings,
     GreetingsState,
     Guard,
+    NotAnswered,
     Pending,
     Waiting,
     body_of,
@@ -155,6 +159,11 @@ class SeatState(CognitionModel):
     """The home's cursor when the seat last set out or fell asleep (`hold.MovedOn`); absent before CC-d."""
     holding: EventIdField | None = None
     """The waiting line whose consult is held to its end (CC-d §4.4, `hold.waits`); absent when none is."""
+    pending_waited: bool = Field(default=False, exclude_if=operator.not_)
+    """Whether `pending` is a line that waited behind another person's (`triggers.Waiting.waited`)."""
+    behind: tuple[tuple[Trigger, int], ...] = Field(default=(), exclude_if=operator.not_)
+    """The lines that wait behind `pending`, in order. Both are left out when there is nothing to say, so the file of
+    a seat nobody else spoke to is the one written before they existed."""
 
 
 class LockstepSeat:
@@ -200,8 +209,8 @@ class LockstepSeat:
         self._said_from = SaidFrom()
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
-        self._pending = Pending()
-        self._guard = Guard(self._controller.consult_minutes * 60)
+        self._pending = Pending(self._controller.speakers_waiting, self._unanswered)
+        self._guard = Guard(self._controller.consult_minutes * 60, self._unanswered)
         self._greetings = Greetings()
         self._last_line: dict[EntityId, EventId] = {}
         self._felt: Felt | None = None
@@ -336,6 +345,9 @@ class LockstepSeat:
         self._save_state(store.cursor(), at=frame.at)
         return handback
 
+    def _unanswered(self, line: Trigger, reason: NotAnswered) -> None:
+        self._log.unasked(UnaskedRecord(seat=str(self._key), event=line.event, reason=reason))
+
     def _waiting_due(self, store: SeatView, observation: Observation) -> Waiting | None:
         """The waiting trigger to consult at this step, removed from the slot, or `None` (CC-d §4.4).
 
@@ -343,22 +355,32 @@ class LockstepSeat:
         one instant and cannot hold its reply, so it is made at the first step whose `at` reaches the line's
         `until` — observation time, as the run's hosts schedule an in-process seat's reply. A line so held is
         dropped there, unconsulted, when it went stale meanwhile (#821, `hold.stale`): the conversation ended, or
-        the seat set out or fell asleep (a scheduled act)."""
-        waiting = self._pending.peek()
-        if waiting is None:
-            return None
-        trigger = waiting.trigger
-        if waits(trigger, observation.at):
-            if self._holding != trigger.event:
-                self._holding = trigger.event
-                self._held_replies += 1
-            return None
-        self._pending.take_waiting()
-        held, self._holding = self._holding == trigger.event, None
-        if held and stale(trigger.event, trigger.speaker, store, observation, self._moved_on):
-            self._dropped_held += 1
-            return None
-        return waiting
+        the seat set out or fell asleep (a scheduled act). So is a line that waited behind another person's
+        (`hold.turn_lost`); a line dropped costs nothing, so the next one is looked at in the same step."""
+        while (waiting := self._pending.peek()) is not None:
+            trigger = waiting.trigger
+            if waits(trigger, observation.at):
+                if self._holding != trigger.event:
+                    self._holding = trigger.event
+                    self._held_replies += 1
+                return None
+            self._pending.take_waiting()
+            held, self._holding = self._holding == trigger.event, None
+            why = (
+                stale(trigger.event, trigger.speaker, store, observation, self._moved_on)
+                if held
+                else None
+            )
+            if why is not None:
+                self._dropped_held += 1
+                self._unanswered(trigger, why)
+                continue
+            spoken = self._superseded(trigger)
+            lost = turn_lost(waiting, store, observation, self._moved_on, spoken)
+            if lost is None:
+                return waiting
+            self._pending.drop(trigger, lost)
+        return None
 
     async def _scheduled(
         self, band: SeatBand, observation: Observation, answered: Dispatch
@@ -587,12 +609,12 @@ class LockstepSeat:
     def _save_state(
         self, cursor: EventId | None, *, at: int, checkpoint_at: int | None = None
     ) -> None:
-        waiting = self._pending.peek()
+        held = self._pending.held()
         state = SeatState(
             world_instance=str(self._instance),
             cursor=cursor,
             consults=self._consult_count,
-            pending=None if waiting is None else (waiting.trigger, waiting.heard_at),
+            pending=(held[0].trigger, held[0].heard_at) if held else None,
             greetings=self._greetings.snapshot(),
             felt=None if self._felt is None else (self._felt.pairs, self._felt.asleep),
             asked=None if self._asked is None else (self._asked.from_at, self._asked.at),
@@ -602,6 +624,8 @@ class LockstepSeat:
             served_through=None if checkpoint_at is not None else at,
             moved_on=self._moved_on.after,
             holding=self._holding,
+            pending_waited=bool(held) and held[0].waited,
+            behind=tuple((line.trigger, line.heard_at) for line in held[1:]),
         )
         partial = self._state_path.with_suffix(".json.partial")
         partial.write_text(state.model_dump_json(), encoding="utf-8")
@@ -623,8 +647,9 @@ class LockstepSeat:
             raise SeatStateUnavailable(self._key, self._state_path, cursor)
         self._consult_count = state.consults
         if state.pending is not None:
-            self._pending.offer(state.pending[0], state.pending[1], 0.0)
-            self._pending.superseded = 0
+            first = Waiting(*state.pending, 0.0, waited=state.pending_waited)
+            behind = (Waiting(*line, 0.0, waited=True) for line in state.behind)
+            self._pending.restore([first, *behind])
         self._greetings = Greetings.restored(state.greetings)
         self._felt = None if state.felt is None else Felt(pairs=state.felt[0], asleep=state.felt[1])
         self._asked = (

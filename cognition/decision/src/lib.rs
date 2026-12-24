@@ -45,7 +45,7 @@ pub use json::{
 pub use mineworld_sdk::Package;
 pub use model::{
     Configured, Consult, DecisionModel, Lattice, ModelId, Occasions, SeatModel, Seed,
-    occasion_instant, occasion_lookback,
+    answerable_from, occasion_instant, occasion_lookback,
 };
 pub use models::{Catalog, Decoded};
 pub use parameters::{ModelParameters, bounded};

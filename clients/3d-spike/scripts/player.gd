@@ -287,7 +287,7 @@ func _physics_process(delta: float) -> void:
 
 	# The same mannequin the NPCs use, walking at the speed the body is
 	# actually moving.
-	body.step(delta, _speed_smooth)
+	body.step(delta, _speed_smooth, float(maxi(1, time_scale)))
 
 	# Cameras last: the body transform is final for this tick, and the
 	# third-person collision ray is a space query, which is legal here.

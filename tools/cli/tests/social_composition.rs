@@ -43,7 +43,12 @@ fn without(system: &str) -> Scratch {
 /// does not enable a section's owner refuses the section (`MODULE_SPEC.md` §4.1 rule 6). `section` is the
 /// section's key and how many place files carry it.
 fn without_owning(system: &str, section: Option<(&str, usize)>) -> Scratch {
-    let copy = fresh(&format!("composition-without-{system}")).within("social-cafe");
+    without_owning_in(&format!("composition-without-{system}"), system, section)
+}
+
+/// [`without_owning`] in a scratch of its own name, for a second test that leaves the same system out.
+fn without_owning_in(name: &str, system: &str, section: Option<(&str, usize)>) -> Scratch {
+    let copy = fresh(name).within("social-cafe");
     copy_dir(Path::new(PACK), &copy);
     let manifest = copy.join("world.yaml");
     let text = std::fs::read_to_string(&manifest).expect("world.yaml reads");
@@ -113,6 +118,10 @@ fn copy_dir(from: &Path, to: &Path) {
 
 /// `run` of a given pack directory, saved; its stdout.
 fn run_pack(pack: &Path, seed: u64, save: &Path) -> String {
+    run_pack_for(pack, seed, DAYS, save)
+}
+
+fn run_pack_for(pack: &Path, seed: u64, days: u64, save: &Path) -> String {
     let output = mineworld(&[
         "run",
         pack.to_str().expect("path"),
@@ -120,7 +129,7 @@ fn run_pack(pack: &Path, seed: u64, save: &Path) -> String {
         "--seed",
         &seed.to_string(),
         "--days",
-        &DAYS.to_string(),
+        &days.to_string(),
         "--save",
         save.to_str().expect("path"),
     ]);
@@ -336,47 +345,7 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         .filter(|fact| !naming_fact(fact))
         .collect();
     assert!(others.len() > 10_000, "a busy month: {}", others.len());
-    let mut substituted = 0;
-    let mut parted_at = None;
-    for (row, (full, bare)) in others.iter().zip(&bare).enumerate() {
-        let (mut a, mut b) = (said(full), said(bare));
-        if a.0 == "spoke" {
-            // Not "equal but for one substituted name", as first planned: a reply quotes earlier
-            // replies, each cut at 80 characters, so a name inside a quotation may itself be cut
-            // ("Ali…" against "som…") and a substituted name moves where later cuts fall. The text
-            // cannot be mapped one onto the other. What holds, and is asserted: who spoke to whom,
-            // when, is the same on every row (below); words that are not a reply are byte-equal; and
-            // a reply differs only between two replies, the bare one naming nobody (step-09 §9
-            // E-C4, the oracle as corrected).
-            let full_words = spoken(full);
-            let bare_words = spoken(bare);
-            if full_words != bare_words {
-                assert!(
-                    full_words.starts_with(REPLY) && bare_words.starts_with(REPLY),
-                    "row {row}: only a reply's words may differ: {full_words:?} vs {bare_words:?}"
-                );
-                assert!(
-                    !says_a_given_name(&bare_words),
-                    "row {row}: a name in a world that names nobody: {bare_words:?}"
-                );
-                substituted += 1;
-                let ends = |fact: &EventEnvelope| {
-                    social::decoded::<mineworld_conversation::Spoke>(fact)
-                        .expect("a spoke")
-                        .until()
-                };
-                if ends(full) != ends(bare) {
-                    // A reply of another length ends at another instant (CC-d): the worlds part here.
-                    parted_at = Some(row);
-                    break;
-                }
-            }
-            // Compared above, by the words; everything else about the fact is compared below.
-            a.5.clear();
-            b.5.clear();
-        }
-        assert_eq!(a, b, "row {row}: every other system's fact is the same");
-    }
+    let (compared, substituted, parted) = the_same_until_a_line_lasts_longer(7, &others, &bare);
     assert!(
         substituted > 0,
         "located: some reply named somebody in the full world"
@@ -401,8 +370,8 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         full_names > 0,
         "located: in the full world a reply names the earlier speaker in full"
     );
-    match parted_at {
-        None => {
+    match parted {
+        false => {
             assert_eq!(
                 others.len(),
                 bare.len(),
@@ -416,16 +385,10 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
                 );
             }
         }
-        Some(row) => {
-            // Red-team C2 of #862, fixed bounds: the worlds stay identical through at least MIN_COMPARED facts
-            // and MIN_SUBSTITUTED substituted replies — the first day's conversations, where replies first
-            // name somebody — and after they part, the day-level counts (each day's facts), the requests and
-            // the consults stay within TOLERANCE_PERCENT of the full world's.
-            assert!(
-                row >= MIN_COMPARED && substituted >= MIN_SUBSTITUTED,
-                "too few facts compared before the worlds part: {row} facts, {substituted} replies \
-                 (at least {MIN_COMPARED} and {MIN_SUBSTITUTED})"
-            );
+        true => {
+            // Red-team C2 of #862: after the worlds part, the day-level counts (each day's facts), the requests and
+            // the consults stay within TOLERANCE_PERCENT of the full world's. How much is compared before they part is
+            // asserted over eight seeds, below.
             let within = |a: u64, b: u64| a.abs_diff(b) * 100 <= TOLERANCE_PERCENT * a.max(1);
             // (what, count): each `day N … facts F` line, the sum of every `requests … N` line, `consults N`.
             let counted = |text: &str| -> Vec<(String, u64)> {
@@ -464,18 +427,118 @@ fn without_naming_every_other_system_is_unchanged_but_for_the_names_people_say()
         }
     }
     eprintln!(
-        "without naming: {} facts compared (parted at {parted_at:?}); {substituted} replies \
-         differ, the bare ones naming nobody; {full_names} full-world replies say a full name",
-        parted_at.unwrap_or(others.len())
+        "without naming: {compared} facts compared (parted: {parted}); {substituted} replies \
+         differ, the bare ones naming nobody; {full_names} full-world replies say a full name"
     );
 }
 
-/// C2 of #862's red team: the fewest facts, and substituted replies, the naming comparison must cover before a reply
-/// of another length parts the two worlds (CC-d), and how far, in percent, the day-level fact counts, the requests
-/// and the consults may stray after. Fixed here, with margin, below what this branch's run reaches (parted after 8 394 facts and 254
-/// substituted replies, about the first day and a half); a change that parts the worlds sooner fails by name.
-const MIN_COMPARED: usize = 4_000;
-const MIN_SUBSTITUTED: usize = 100;
+/// Compares a world (`others`: its facts but naming's) with the same world without naming, fact by fact, until a
+/// substituted reply lasts another time than the original or either ends. Everything but such a reply's words must be the
+/// same. Returns the facts compared, the replies substituted, and whether the worlds parted.
+fn the_same_until_a_line_lasts_longer(
+    seed: u64,
+    others: &[&EventEnvelope],
+    bare: &[EventEnvelope],
+) -> (usize, usize, bool) {
+    let mut substituted = 0;
+    for (row, (full, bare)) in others.iter().zip(bare).enumerate() {
+        let (mut a, mut b) = (said(full), said(bare));
+        if a.0 == "spoke" {
+            // Not "equal but for one substituted name", as first planned: a reply quotes earlier
+            // replies, each cut at 80 characters, so a name inside a quotation may itself be cut
+            // ("Ali…" against "som…") and a substituted name moves where later cuts fall. The text
+            // cannot be mapped one onto the other. What holds, and is asserted: who spoke to whom,
+            // when, is the same on every row (below); words that are not a reply are byte-equal; and
+            // a reply differs only between two replies, the bare one naming nobody (step-09 §9
+            // E-C4, the oracle as corrected).
+            let full_words = spoken(full);
+            let bare_words = spoken(bare);
+            if full_words != bare_words {
+                assert!(
+                    full_words.starts_with(REPLY) && bare_words.starts_with(REPLY),
+                    "seed {seed}, row {row}: only a reply's words may differ: {full_words:?} vs {bare_words:?}"
+                );
+                assert!(
+                    !says_a_given_name(&bare_words),
+                    "seed {seed}, row {row}: a name in a world that names nobody: {bare_words:?}"
+                );
+                substituted += 1;
+                let ends = |fact: &EventEnvelope| {
+                    social::decoded::<mineworld_conversation::Spoke>(fact)
+                        .expect("a spoke")
+                        .until()
+                };
+                if ends(full) != ends(bare) {
+                    // A reply of another length ends at another instant (CC-d): the worlds part here.
+                    return (row, substituted, true);
+                }
+            }
+            // Compared above, by the words; everything else about the fact is compared below.
+            a.5.clear();
+            b.5.clear();
+        }
+        assert_eq!(
+            a, b,
+            "seed {seed}, row {row}: every other system's fact is the same"
+        );
+    }
+    (others.len().min(bare.len()), substituted, false)
+}
+
+/// `AC-2` for `naming`, how much of it is really compared: over [`NAMING_SEEDS`] together, never on one seed, because
+/// where a seed's two worlds part is chance (see [`MIN_COMPARED`]).
+#[test]
+fn without_naming_eight_worlds_stay_the_same_long_enough_to_mean_something() {
+    let pack = without_owning_in(
+        "composition-eight-without-naming",
+        "naming",
+        Some(("name", 9)),
+    );
+    let (mut facts, mut replies) = (0, 0);
+    for seed in NAMING_SEEDS {
+        let full_save = fresh(&format!("composition-naming-full-{seed}"));
+        run(seed, NAMING_DAYS, Some(&full_save));
+        let bare_save = fresh(&format!("composition-naming-bare-{seed}"));
+        run_pack_for(&pack, seed, NAMING_DAYS, &bare_save);
+        let full = social::facts_of(&Tables::read(&full_save));
+        let bare = social::facts_of(&Tables::read(&bare_save));
+        let others: Vec<&EventEnvelope> = full.iter().filter(|fact| !naming_fact(fact)).collect();
+        let (compared, substituted, parted) =
+            the_same_until_a_line_lasts_longer(seed, &others, &bare);
+        assert!(
+            parted || others.len() == bare.len(),
+            "seed {seed}: worlds that never part have the same number of facts"
+        );
+        eprintln!("seed {seed}: {compared} facts, {substituted} replies, parted: {parted}");
+        assert!(
+            compared > 0 && substituted > 0,
+            "seed {seed}: nothing was compared: {compared} facts, {substituted} replies"
+        );
+        facts += compared;
+        replies += substituted;
+    }
+    assert!(
+        facts >= MIN_COMPARED && replies >= MIN_SUBSTITUTED,
+        "too little compared before the worlds part, over seeds {NAMING_SEEDS:?}: {facts} facts, {replies} \
+         replies (at least {MIN_COMPARED} and {MIN_SUBSTITUTED})"
+    );
+}
+
+/// The seeds, all of 7 to 14, over which the naming comparison's reach is judged, and the days each runs: every one
+/// of them has parted before its third day begins.
+const NAMING_SEEDS: std::ops::RangeInclusive<u64> = 7..=14;
+const NAMING_DAYS: u64 = 3;
+/// The fewest facts, and substituted replies, those seeds must compare in total before a reply of another length parts
+/// their worlds: 2 000 and 25 a seed. Set 2026-12-23 against a measured 29 030 and 629; a comparison that stops at the
+/// first substituted reply reaches 8 replies.
+///
+/// Why not one seed: the worlds part at the first reply in which "someone else", in place of a name, moves where a
+/// quotation is cut and so makes the line a second longer. That is chance. Seeds 7 to 14 parted after 3 443, 3 083, 1 679,
+/// 6 980, 2 989, 4 026, 3 885 and 2 945 facts, so one seed's count says little, and a floor under it fails whenever anything
+/// moves the conversations. (#862 set 4 000 facts and 100 replies on seed 7, which then reached 8 394 and 254.)
+const MIN_COMPARED: usize = 8 * 2_000;
+const MIN_SUBSTITUTED: usize = 8 * 25;
+/// How far, in percent, the day-level fact counts, the requests and the consults may stray after the worlds part.
 const TOLERANCE_PERCENT: u64 = 10;
 
 /// How every reply the rule controllers make begins.

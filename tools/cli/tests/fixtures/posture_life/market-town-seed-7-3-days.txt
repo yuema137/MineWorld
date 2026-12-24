@@ -1,31 +1,31 @@
-day 1  revision 1560  facts 3838
-day 2  revision 2986  facts 7608
-day 3  revision 4459  facts 11405
-consults   3925
-requests   accept-invitation accepted 55
+day 1  revision 1564  facts 3839
+day 2  revision 2994  facts 7611
+day 3  revision 4494  facts 11414
+consults   3942
+requests   accept-invitation accepted 54
 requests   buy accepted 47
-requests   decline-invitation accepted 26
+requests   decline-invitation accepted 31
 requests   drink accepted 7
 requests   eat accepted 109
-requests   give accepted 112
-requests   invite accepted 84
-requests   join-group-activity accepted 12
-requests   leave-group-activity accepted 24
-requests   shove accepted 46
+requests   give accepted 111
+requests   invite accepted 88
+requests   join-group-activity accepted 13
+requests   leave-group-activity accepted 23
+requests   shove accepted 48
 requests   sleep accepted 35
-requests   talk accepted 696
+requests   talk accepted 713
 requests   wake accepted 8
-requests   walk-to accepted 912
-requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 14
+requests   walk-to accepted 905
+requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 16
 facts      agenda-changed 129
 facts      alarm-set 35
 facts      appeared 12
-facts      arrived 6234
-facts      became-acquainted 108
+facts      arrived 6242
+facts      became-acquainted 114
 facts      body-formed 4
 facts      calendar-configured 1
-facts      conversation-ended 196
-facts      conversation-started 196
+facts      conversation-ended 187
+facts      conversation-started 187
 facts      currency-declared 1
 facts      day-began 4
 facts      daylight-changed 18
@@ -33,8 +33,8 @@ facts      economy-configured 1
 facts      fell-asleep 35
 facts      funded 15
 facts      gave-way 404
-facts      group-activity-ended 55
-facts      group-activity-started 55
+facts      group-activity-ended 54
+facts      group-activity-started 54
 facts      happening-announced 1
 facts      happening-began 1
 facts      happening-ended 1
@@ -42,17 +42,17 @@ facts      happening-withheld 1
 facts      happenings-configured 1
 facts      hired 3
 facts      housed 11
-facts      invitation-accepted 55
-facts      invitation-declined 26
-facts      invited 84
+facts      invitation-accepted 54
+facts      invitation-declined 31
+facts      invited 88
 facts      item-kind-declared 20
 facts      items-consumed 30
 facts      items-produced 26
-facts      items-transferred 159
-facts      joined-group-activity 12
-facts      left-group-activity 42
+facts      items-transferred 158
+facts      joined-group-activity 13
+facts      left-group-activity 40
 facts      listed 11
-facts      meal-ended 107
+facts      meal-ended 105
 facts      money-transferred 54
 facts      named 12
 facts      needs-assigned 12
@@ -61,30 +61,30 @@ facts      nourishment-assigned 10
 facts      object-placed 4
 facts      passage-opened 8
 facts      person-entered-place 303
-facts      person-shoved 46
+facts      person-shoved 48
 facts      persona-authored 9
 facts      place-named 9
 facts      place-shaped 9
 facts      portion-used 86
 facts      prices-adjusted 1
 facts      prices-restored 1
-facts      relationship-changed 25
+facts      relationship-changed 27
 facts      routine-assigned 12
 facts      shift-ended 7
 facts      shift-started 9
 facts      shop-opened 3
 facts      sleep-interactions-configured 1
 facts      sold 47
-facts      spoke 696
+facts      spoke 713
 facts      stocked 39
-facts      stopped-short 39
+facts      stopped-short 43
 facts      wage-due 7
-facts      walk-ended 912
-facts      walk-started 912
+facts      walk-ended 905
+facts      walk-started 905
 facts      weather-changed 5
 facts      weather-configured 1
 facts      weather-day 4
 facts      woke 27
-activity   days 1-3  alice move 88 talk 76  bob move 96 talk 68  carol move 67 talk 67  dev move 81 talk 43  erin move 77 talk 63  felix move 85 talk 82  grace move 79 talk 101  hana move 82 talk 32  ivan move 90 talk 53  visitor move 81 talk 69  wanderer move 86 talk 42
+activity   days 1-3  alice move 83 talk 59  bob move 97 talk 68  carol move 67 talk 62  dev move 83 talk 74  erin move 77 talk 62  felix move 83 talk 71  grace move 78 talk 111  hana move 80 talk 51  ivan move 88 talk 46  visitor move 84 talk 66  wanderer move 85 talk 43
 faults     0
-history    11405 facts, fingerprint d8fdb083ceb32e74 (FNV-1a 64, for reading; not evidence)
+history    11414 facts, fingerprint e0c3da5961e8f13e (FNV-1a 64, for reading; not evidence)

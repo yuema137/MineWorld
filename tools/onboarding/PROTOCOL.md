@@ -345,6 +345,9 @@ binary of `origin/main @ bb662ef7`. `hosted.py` names them in one place:
   in; or, when they were mid-walk through a passage, only `arrived` facts (the movement System Pack's walk steps) in
   the new place may come before the `person-entered-place` fact whose origin is the place they were in. Any other
   first fact elsewhere (a walk started from another place) means the restart moved them: `FAIL`, naming the person.
+  The servers of `A6` run at 900 world seconds a wall second (`POST /admin/clock` on a `--solo` server, consulted once
+  a second): people act of their own accord at rates per world hour (`ARC-392`), and at a world's own pace the eight
+  seconds a server runs are too short for anybody to act.
   A person with no fact after the restart is counted as not verified; `A6` needs at least one verified person and no
   moved one, in both variants.
 

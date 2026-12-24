@@ -804,7 +804,7 @@ requires:                  # optional; every pack this world uses that is not bu
   mineworld-default-3d: "^0.1"   # found in a directory named by --packs or MINEWORLD_PACKS (ARC-54)
 
 hosting:                   # optional; how a host paces this world when it serves it (ARC-69). Host
-  time_scale: 12           #   pacing only: never seeded, never read by a pack, ignored by `run`. World
+  time_scale: 1            #   pacing only: never seeded, never read by a pack, ignored by `run`. World
                            #   seconds per wall second, 1 … 24 (a day lasts 24 h ÷ time_scale); refused
                            #   at load otherwise, naming this file and key. Absent: 1.
 
@@ -1840,7 +1840,8 @@ stem; `en` refused as `EnglishIsTheDeclaration`, since English is the declaratio
 `words` (`list`, `and`, `join`, `more`, `pair`, `yes`, `no`, all required in some file of the locale) and per
 attribute `label`, `phrase`, `words`, `flag` (a true flag's words) and `perceived_as` (one per band). Refusals
 keep file, line and column: `BadLabelFile`, `BadLabel`, `UnknownAttribute` (an id the mask or backend removed is
-accepted and ignored), `OutOfDomain`, `DuplicateLabel` (two non-world files giving one field). Files merge per field
+accepted and ignored), `OutOfDomain`, `DuplicateLabel` (two non-world files giving one field; for a joining word, only
+when the two words differ, since the words are the locale's: `ARC-129` note 2026-12-22). Files merge per field
 in the seam's collection order; the world's files win over every pack's. Labels are presentation data: they live in
 the `attributes` context, never in `attributes-composed`, a fact, a digest or a resume comparison; adding,
 removing or editing a label file moves no digest. The server renders every offered locale with the one renderer,
@@ -1850,16 +1851,16 @@ English ones. `mineworld attributes check <world> --locale <locale>` lists every
 (`missing <locale> <id> <piece>`) and a summary line, or `<locale>: not offered`; a missing piece is not an error.
 `mineworld attributes show … --locale <locale>` prints that locale with English fallbacks marked `(en)`.
 
-*Note 2026-12-22 (#866, red-team review of #866 §3).* **Joining words and composing packs: a known hazard.** A pack
-that ships `labels/<locale>.yaml` must give the locale's seven joining `words` whenever no other file of the
-composition does: a world whose only zh_Hans file is that pack's is otherwise refused with `BadLabelFile`
-(traits-mbti was, before #866). Under the merge rule above, two non-world packs that both give a joining word for one
-locale are `DuplicateLabel`, **even when the words are identical**, and a world's own file cannot settle it: the
-refusal is raised while the packs merge, before the world's files are read. Today traits-mbti is the only shipped
-pack with attribute labels, so no shipped composition is refused. A second attribute pack that ships zh_Hans labels
-with its own joining words would make every world requiring both packs fail to compose. Planned remedies: identical
-joining words from two packs are not a conflict (red-team option (a)); later, the joining words become a property of
-the locale shipped once (option (b)), and attribute packs stop giving them.
+*Note 2026-12-22 (#866, red-team review of #866 §3; amended the same day when option (a) landed).* **Joining words
+and composing packs.** A pack that ships `labels/<locale>.yaml` must give the locale's seven joining `words` whenever
+no other file of the composition does: a world whose only zh_Hans file is that pack's is otherwise refused with
+`BadLabelFile` (traits-mbti was, before #866). Two such packs compose when their joining words are identical: a
+joining word that two non-world packs give with the same value is not a conflict (`ARC-129` note 2026-12-22). When
+the words differ, the composition is refused as `DuplicateLabel`, naming both files, and a world's own file cannot
+settle it: the refusal is raised while the packs merge, before the world's files are read. So a second attribute pack
+that ships labels for a locale must give the same joining words as the packs already shipping them; for zh_Hans,
+those of `entities/traits-mbti/labels/zh_Hans.yaml`. Still planned (option (b)): the joining words become a property
+of the locale shipped once, and attribute packs stop giving them.
 
 *The person file's section* (`ARC-122`, `ARC-123`). `attributes:` in `people/<key>.yaml` maps attribute ids
 (qualified, or short where unique) to either a **value** — written in the kind's own form: a slug, a number in
