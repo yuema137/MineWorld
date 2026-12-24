@@ -16,6 +16,9 @@
 //! job does not install, so they are ignored with a reason and run by the `python` layer
 //! (`scripts/ci_layer.py`), as Milestone D's are. The refusals start no child and run everywhere. The real
 //! cognition process in lockstep is `cognition/lm-controller/tests/test_lockstep_run.py` (C-b5).
+//!
+//! The Ballot Room's folders, named so that a change in one selects this file too (`scripts/ci_impact.py`):
+//! `worlds/ballot-room/configure`, `worlds/ballot-room/people`, `worlds/ballot-room/places`.
 
 mod headless;
 mod support;

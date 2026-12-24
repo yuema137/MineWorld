@@ -8,6 +8,11 @@
 //! server     the same for Ada with no process joined; and Bo, on `rule`, does not vote once a player has left him
 //! old save   a save made before `ARC-407` opens and runs on; its composition is the one written today
 //! ```
+//!
+//! Its data, each folder by name, so that a change in one selects this file and not every test
+//! (`scripts/ci_impact.py`, `data_users`): `worlds/ballot-room/configure`, `worlds/ballot-room/people`,
+//! `worlds/ballot-room/places`; `fixtures/before-own-will/saved`, `fixtures/before-own-will/ballot-hall/configure`,
+//! `fixtures/before-own-will/ballot-hall/people`, `fixtures/before-own-will/ballot-hall/places`.
 
 mod headless;
 mod social;
