@@ -317,6 +317,9 @@ class _Parts:
             half.note = "I was still speaking"
             why = "I cannot lie down to sleep while I am still speaking."
             return self._came_back(half, "semantic", from_semantic(refused), why, "not-sent")
+        # Asked before the request is built, whose failure would hide the reason, and again after each wait.
+        if self._too_late(half):
+            return half.close("dropped")
         built = self._built(half)
         if isinstance(built, SemanticFailure):
             half.note = built.detail
@@ -326,8 +329,6 @@ class _Parts:
         if half not in self._sent:
             self._sent.append(half)
         while True:
-            if half is self._words and not self._deps.current():
-                return half.close("dropped")
             try:
                 if late:
                     answer = await self._deps.settle(built)
@@ -341,6 +342,8 @@ class _Parts:
                 break
             if answer.code != RATE_LIMITED or not await self._waited(from_refused(answer), late):
                 return half.close("not-sent", "frame")
+            if self._too_late(half):
+                return half.close("dropped")
         if isinstance(answer.result, Accepted):
             half.close("accepted")
             half.events = tuple(answer.result.accepted.events)
@@ -353,6 +356,10 @@ class _Parts:
         half.note = note
         why = f"{NOUN[half.part]} was refused: {note}."
         self._came_back(half, "semantic", from_semantic(refused, note), why, "refused")
+
+    def _too_late(self, half: _Half) -> bool:
+        """Whether these are words, and the person they answer has said something else since."""
+        return half is self._words and not self._deps.current()
 
     def _built(self, half: _Half) -> ActionRequest | SemanticFailure:
         observation = self._deps.newest().observation
