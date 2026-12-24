@@ -1,18 +1,20 @@
 # Every person remembers: one memory model for all Controllers
 
-## DRAFT: for the operator's rulings. Not frozen; nothing here is implemented.
+## DESIGN FROZEN (operator, 2026-12-23)
+
+The rulings were relayed by the primary coordinator and stand in §9. Frozen are the model of §3, the order of §4, and the scope, tests and stop conditions of §5.1 (MA-2a) and §5.2 (MA-1, reduced). MA-2b, MA-4, MA-5 and MA-6 get designs of their own. Nothing is implemented yet.
 
 **Request (operator, 2026-12-23, translated):** "Think further about how to make this more generic, so that every person has
 long-term memory", and also a world knowledge base people can search. This document is about what **one person remembers**. The
 knowledge base is a separate design (#883); §3.8 states where the two meet.
 **Audit base:** `origin/main @ 31d5ce1a8`; the `drive` Controller on its own branch (#871, `6f576bf3d`).
-**Revision:** 2, 2026-12-23, after the red-team review of revision 1. The replay of §2.3 reversed the order of work. **Evidence date:** 2026-12-23. Every behavioural figure is EXPLORATORY (trial build, no pre-registration).
+**Revision:** 3, 2026-12-23. Revision 2 reversed the order of work after the replay of §2.3; revision 3 makes the five corrections of its review and records the rulings. **Evidence date:** 2026-12-23. Every behavioural figure is EXPLORATORY (trial build, no pre-registration).
 **Extends:** [`memory-architecture.md`](memory-architecture.md) (AGREED DIRECTION; Q-MA-1 … Q-MA-11, stages MA-0 … MA-8). That document
-stays as it is until the questions of §9 are ruled.
+keeps its text; where the two differ, this one holds: the place of MA-2, the order, and the size of MA-1 and MA-5.
 **Decision records proposed:** `ARC-405` (recollection), `ARC-406` (memory home, schema 7). `ARC-401`, `ARC-402`, `ARC-410` and `ARC-411` are proposed by the companions below.
-**Scripts and raw figures:** [`person-memory-replay/`](person-memory-replay/) (`replay.py`, `counts.py`, `results-*.txt`).
-**Companions, not repeated here:** `pr-da-words-and-act.md` (words and an act in one answer; **a person's own reason for an act**) and
-`pr-fn-felt-needs.md` (recurring needs), both in #882; [`pr-fr-worded-facts.md`](pr-fr-worded-facts.md) (owners word their facts, #861).
+**Scripts and raw figures:** [`person-memory-replay/`](person-memory-replay/) (`replay.py`, `counts.py`, `own_lists.py`, `results-*.txt`).
+**Companions, not repeated here:** `pr-da-words-and-act.md` (words and an act in one answer; **a person's own reason for an act**, #891) and
+`pr-fn-felt-needs.md` (recurring needs, #882); [`pr-fr-worded-facts.md`](pr-fr-worded-facts.md) (owners word their facts, #861).
 **Binding:** [`CORE_CONCEPTS.md`](../../../docs/CORE_CONCEPTS.md) §§4.6, 5, INV-1, INV-4, INV-11, INV-13;
 [`ENGINEERING_RULES.md`](../../../docs/ENGINEERING_RULES.md) §23 (E-1 … E-9); [`ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md) §9.3;
 `ARC-25`, `ARC-27`, `ARC-43`, `ARC-86`, `ARC-87`, `ARC-98`, `ARC-100`, `DEP-58`.
@@ -31,7 +33,8 @@ stays as it is until the questions of §9 are ruled.
 5. A row exists only if the person was in the fact's audience (`ARC-43`). What they see on a shelf becomes a fact of its own, stated to them alone.
 6. A new value closes the old one. Rows that are not met again fade by a fixed rule, and forgetting wakes nobody. No model is involved.
 7. Q-MA-8's ban stands: no Controller gets a private store. What changes is its conclusion, that such people *need* no memory.
-8. **Build the recollection pack first (MA-2).** Replayed over the recorded sessions, it raises the share of consults that state a recent purchase from 6 % to 100 %. MA-1 as first drafted raises it to 9 %. MA-1 stays as a smaller, independent PR.
+8. **Build the recollection pack first (MA-2).** What brings own acts back is keeping them past midnight with room of their own; repairing the present store (MA-1 as first drafted) hardly does. The replay does **not** say who should keep them. The world should,
+   because then everybody has them, not only LM people, they survive a change of Controller, and they are built once (§3.7). MA-1 stays as a smaller, independent PR.
 
 ## 2. Audit
 
@@ -130,16 +133,20 @@ Share of consults in which at least one such own act is stated, Market Town (Lar
 | D1 and D5, 400 of the 1,000 bytes for own acts first | 56 (56) | 0 (2) | 84 | 41 | 49 (48) | 11 (9) | 50 (37) | 12 (25) | 3,434 (3,697) |
 | One row per subject, 600 bytes **inside** the 1,000 | 100 (100) | 98 (100) | 100 | 100 | 36 (37) | 12 (9) | 35 (30) | 9 (22) | 2,982 (3,284) |
 | **One row per subject, 600 bytes added** | **100 (100)** | **98 (100)** | **100** | **100** | 46 (46) | 12 (9) | 43 (38) | 9 (22) | 3,532 (3,821) |
+| a plain list of own acts, 600 bytes added | 100 (100) | 98 (89) | 100 | 100 | 46 (46) | 12 (9) | 43 (38) | 9 (22) | 3,552 (3,866) |
+| one row per subject, only 400 bytes added | 100 (100) | 88 (91) | 95 | 82 | 46 (46) | 12 (9) | 43 (38) | 9 (22) | 3,521 (3,805) |
 | rows, D1, and the newest words each way with everybody present, 600 bytes added | 100 (100) | 98 (100) | 100 | 100 | **67 (69)** | 27 (16) | 53 (45) | 14 (22) | 3,735 (4,036) |
 | the same, but the words are picked: the last thing I said I would do, the last answer to my question | 100 (100) | 98 (100) | 100 | 100 | 100 (100) | 58 (40) | 98 (99) | 54 (61) | 3,746 (4,038) |
 
 - **F-PM-11. For what I did, "hidden" becomes "did not fit".** MA-1 as drafted adds 3 percentage points for recent purchases and nothing after a day. D5's kept moments were not even shown, because the last-day section looks back 24 hours.
-- **F-PM-12. One line per subject is what helps.** People did few things that need remembering: 1 to 6 rows after three days in Market Town, 0 to 6 in Larkfield. They fit in 146 more bytes on average. Ranking does not help: by importance, talk crowds out the acts. A reserved
-  share gets half to four fifths of recent acts, still loses purchases after a day, and costs some words.
+- **F-PM-12. What helps is keeping own acts past midnight and giving them room of their own.** That is most of the gain. A plain list of own acts, newest first, with no merging, holds 87 % of them in the same 600 bytes at the end of the third day in Market Town and 72 % in
+  Larkfield (`own_lists.py`); 16 of 53 and 16 of 46 people have more than fits. Replayed, the plain list does about as well as rows on the first three days. One line per subject leaves only 3 and 5 people over, and will matter more as weeks pass. People did few such things: 1 to 6 subjects after three days in Market Town,
+  0 to 6 in Larkfield. They take 146 more bytes on average. Ranking does not help: by importance, talk crowds out the acts. A reserved share of the present section gets half to four fifths of recent acts, loses purchases after a day, and costs some words.
+- **F-PM-14. The replay does not say where to keep them.** The script built the rows from the LM seat's own perceived facts. A table in the model's store, or alternative B, would score the same. The reasons for a memory kept by the world are those of §3.7.
 - **F-PM-13. Rows do nothing for words, and should not.** Showing the newest words with everybody present, and not only with the speaker, brings what I said I would do from 54 % to 67 % at 178 bytes. *Choosing* the right line brings nearly all of it. The choice here is a scan for English
   phrases ("I'll", "I will", a question mark). It marks the upper limit of what MA-4 can gain, and is not a proposal: choosing by meaning is interpretation.
 
-**Limits.** The rows score near 100 % partly by construction: they keep exactly the kinds of act that are looked for, and there are few. The finding is that they fit, and that the present store cannot do the same. Three-day sessions; long runs will hold more rows than fit, and §7 measures that. An old lateness counts as not stated when a newer one replaced its row, though the row's count includes it: 52 % (55 %) after a day. The rows were built from typed facts by the script,
+**Limits.** **The 100 % is true by construction:** the script makes rows of exactly the acts it then looks for, and shows all that fit. The finding is that they fit, and that the present store does not hold them. It is no evidence about long runs. Three-day sessions; long runs will hold more rows than fit, and §7 measures that. An old lateness counts as not stated when a newer one replaced its row, though the row's count includes it: 52 % (55 %) after a day. The rows were built from typed facts by the script,
 with names filled in. `perceived --json` omits owners' wordings, so those came from the logs. A statement on the page is not a statement used (F-PM-8).
 
 ## 3. One memory model
@@ -177,7 +184,7 @@ before      the value this one replaced, and when: one step, no longer chain
 
 - **A row says what this person perceived, and when. It never says how things are.** "On day 1 at 22:36 the bread at the mart cost 2.67" stays true for ever, also after the price has changed. So no row can be false, no row is a belief, and INV-4 holds.
 - `(holder, subject, slot, key)` is unique. A different value closes the old one into `before` and starts `days` at 1 again; the same value on another day adds one to `days`. Contradiction is a key collision, never a judgement.
-- **Own deeds need no second table.** "How I voted on ballot 1" and "how often I was fined" are slots about the ballot and about me.
+- **Own deeds need no second table.** "I bought" and "it cost" are two slots that one purchase teaches; a reader shows them as one line when both cite the same fact. "How I voted on ballot 1" and "how often I was fined" are slots about the ballot and about me.
 - `source` is the source type of MA-1 for typed facts. `told` is not in the list: what somebody *said* is never a typed row, only words in the home (MA-4; `pr-spoken-claims.md`, #886). A typed channel, such as a notice, is `read`.
 - Not stored: a confidence number, the driver of the act, anything the person did not perceive.
 
@@ -188,6 +195,8 @@ before      the value this one replaced, and when: one step, no longer chain
 pub trait LessonProvider {
     /// The slots this pack owns: value kind, key kind, how long a row is held, how it is worded.
     fn slots(&self) -> Vec<SlotDeclaration>;
+    /// The kinds of fact `teaches` reads: the taught kinds the pack subscribes to (K-1).
+    fn taught_by(&self) -> Vec<EventTypeId>;
     /// What `fact` teaches `learner`, who is already known to have perceived it. Usually nothing.
     fn teaches(&self, world: &WorldRead<'_>, fact: &EventEnvelope, learner: EntityId) -> Vec<Lesson>;
 }
@@ -197,6 +206,7 @@ pub trait LessonProvider {
 - **A shelf seen on entering is a fact.** When a person enters a place where goods are on sale, `economy` states `goods-seen` to that person alone: the place, its posted hours, and each kind on sale with its price. The ordinary route then teaches the rows, and
   every row cites the fact that holds its value. An earlier draft let the pack read the shelf at the arrival fact. That value would have been in no fact, and would have depended on the order in which packs apply one fact. I found no reason
   against the fact: in the recorded sessions a person enters a shop 0.4 to 0.8 times a world day, and the largest shop sells 6 kinds. A change seen while inside is taught by `price-set` and `sold`, as they are perceived today.
+  `goods-seen` prompts no thought, since the arrival already does. The memory home holds it as ambient, so it takes no line of the last-day section. It lists at most 32 kinds, in item order, and says how many more there were.
 - A slot is worded by its owner through FR-1's Wording, with typed references that the reader resolves to names it knows. The pack holds no sentence.
 - Adding "I know which door is locked" is one slot in the pack that owns doors, and no edit here (change amplification, `CLAUDE.md` §4 rule 5).
 
@@ -205,18 +215,19 @@ First slots:
 | Pack | Slots |
 | --- | --- |
 | `economy` | `price-at` (item, shop), `on-sale-at` and `hours-of` (from `goods-seen`), `i-bought` (item), `i-was-paid` |
+| `consumption` | `i-ate` (item), from `meal-ended`; the newest row says when I last ate |
 | `governance` | `my-vote` (ballot), `ballot-result`, `provision-in-force` |
 | `employment` | `i-was-late`, `i-was-fined` (rule), `works-at` (somebody I saw on shift) |
 | `presence` | `last-seen` (a person entering a place; not every step on a street) |
 
-**Not a slot: when I last ate.** `needs` alone stores it (#882). This design adds only its wording: "I last ate at 12:05", written by `needs` through the same Wording route and shown beside the rows. `conversation` and `relationships` keep what they own. Whether their stores later become lessons is a clean-up, not part of this design.
+**"I last ate at 12:05" is this design's.** `consumption` teaches it from the fact that ends a meal, which only the eater perceives. It cites that fact like every row. The instant that `needs` keeps (#882) is a state of the body for the course of hunger, not a memory, and is not shown as one. `conversation` and `relationships` keep what they own. Whether their stores later become lessons is a clean-up, not part of this design.
 
 ### 3.4 How it is used
 
 | Reader | Use |
 | --- | --- |
 | Any Controller | the component `recollection` on their own entity in the Observation. Disclosed to the holder only |
-| LM seat | a section "What I did and know" of at most 600 bytes: my newest own deeds, then rows whose subject is present, is named in the words just heard, or is on offer here. Not shown twice when the home also has it |
+| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds have the rest, those of lasting slots first, then the newest. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) Not shown twice when the home also has it |
 | `rule` | where the pack is installed, its fetch rule reads `on-sale-at`; with no row it walks to a shop whose posted sign says food, as `drive` does. **Where it is not installed, it shops by `shop-stock` exactly as today** (§3.9) |
 | `motivated`, `drive` | walk filters and considerations over a row's presence and value; `drive`'s "own experience" sentence (its deferred candidate kind) quotes the slot's Wording |
 | Outside agent | the same component through its tools, so it also knows what "its" person learned before it connected |
@@ -227,18 +238,19 @@ A row states what was perceived and when. It never says what to do (E-5). A pric
 ### 3.5 Forgetting
 
 ```text
-held for    held_days(slot) × min(days, 8) world days after last_at, and never more than 365
+held for    held_days(slot) × min(days, 8) world days after last_at, and never more than held_at_most_days, 365 by default
             held_days: 30 by default, 180 for a slot its owner declares lasting (a vote, a fine)
 ```
 
 - **Looking twice is not learning twice.** `days` counts world days, so eight looks at one shelf in a morning count once. A price met on eight different days is held for 240 days, and one glance for 30.
-- **Forgetting wakes nobody.** A row leaves only while a fact is being reduced: the first fact a person perceives on a new world day also removes that person's expired rows. Between two facts nothing changes, so no instant is published, no thought is
-  prompted (E-4), and `drive` sees the same rows at every consult rhythm. A person who perceives nothing for a week forgets when they next perceive something.
-- **At most `rows_max` rows a person** (128). When one more is learned, the slot that holds the most rows gives up its row with the oldest `last_at`. Rows of lasting slots go only when no other is left. So a hundred prices can never push out a vote.
-- **A row pushed out leaves a trace:** the fact `recollection-dropped {person, slot, subject, cites}`, as `relationships` states `acquaintance-forgotten` for its cap. A row that expired states nothing, as familiarity that decays. Which facts taught
+- **Forgetting wakes nobody.** A row leaves only while a fact is being reduced. **The moment is the first fact of a taught kind that the person perceives on a new world day.** A taught kind is an event kind that some installed slot learns from, so the pack hears it anyway and subscribes
+  to nothing more. It need not teach this person anything. The component keeps the day of the last such clearing. Between two facts nothing changes, so no instant is published, no thought is prompted (E-4), and `drive` sees the same rows at every consult rhythm.
+  A person who perceives no such fact for a week forgets when they next do, so a row may outlive its time by that much.
+- **At most `rows_max` rows a person** (128). When one more is learned, the slot that holds the most rows gives up its row with the oldest `last_at` (equal slots: the first by slot id). Rows of lasting slots go only when no other is left. So a hundred prices can never push out a vote.
+- **A row pushed out leaves a trace:** the fact `recollection-dropped {person, slot, subject, cites}`. Its audience is nobody (`SystemInternal`): a person must not perceive what they have just forgotten. It is there for tools, as `relationships` states `acquaintance-forgotten` for its cap. A row that expired states nothing, as familiarity that decays. Which facts taught
   rows that are gone can be derived from the log at any time (`mineworld recollection --forgotten`); §3.10 has the wording this needs in CORE_CONCEPTS.
 - Repetition lengthens memory, time ends it, and what the owner calls lasting is held longer. The shape follows Ebbinghaus's curve as replicated by Murre & Dros 2015. The numbers are **authored, not fitted**; a study that depends on them sets and reports them.
-- Every scope can be tuned or removed: slots by id, `held_days`, `rows_max`, a per-class scale, the pack itself.
+- Every scope can be tuned or removed: slots by id, `held_days`, `held_at_most_days`, `rows_max`, a per-class scale, the pack itself.
 
 People here fade but do not misremember a value. Talk of the Town mutates beliefs at random (§6). That is a later option for a study that asks for it (G-PM-2).
 
@@ -253,12 +265,14 @@ from its cursor, as today. MA-1 adds, for the home, which acts its own consults 
 memory it needs. Both hold if the memory is the Person's and not the Controller's.
 
 **Q-12 refined Q-MA-8:** such a Controller "may hold state only as a pure function of [its] own seeded Observations", "rebuilt on replay and never stored". Recollection *is* stored, in every snapshot. It does not break Q-12, because Q-12 limits what a
-**Controller** may hold, and the holder here is a System. Alternative B is the one that follows Q-12 to the letter. The operator should know that this design leaves Q-12's path, and does not merely extend it.
+**Controller** may hold, and the holder here is a System. Alternative B is the one that follows Q-12 to the letter. This design leaves Q-12's path, and does not merely extend it; Q-RM-1 was asked and ruled in those words.
+
+**What decides for the world** is not the replay (F-PM-14). It is that everybody has the memory, `rule` and `drive` people, agents and humans included; that it survives a change of Controller; and that it is built once.
 
 | | **A. System Pack (recommended)** | B. A shared fold in the host | C. The Python home for everybody | D. A small memory in each pack (today) |
 | --- | --- | --- | --- | --- |
 | What | §§3.1 to 3.6 | a Rust library folds each person's perceived facts in every host process, and rebuilds them at start | rule people run a cognition process | `economy` remembers shops, `conversation` remembers `said`, and so on |
-| Second history? | No: a reduction of the log, in its journal and digest, citing EventIds. The log wins | No: a derived cache. But it is outside the digest, so two hosts can differ unseen | Yes, in the ruling's sense | No |
+| Second history? | No: a reduction of the log, in its journal and digest, citing EventIds. The log wins | No: a derived cache. But it is outside the digest, so two hosts can differ unseen, unless they also compare a digest of their own | Yes, in the ruling's sense | No |
 | Determinism and replay | the world's own; every golden file checks it | must be kept equal across four hosts (`run`, lockstep, server, tools) | the home is deterministic, but a model-free world would need Python | the world's own |
 | Restart | from the snapshot | the whole log is folded again. This is done today for joined seats: about 373,000 facts for 300 days of a small town | a file per process | from the snapshot |
 | A shelf seen on arrival | taught by `goods-seen` | the same | the same | the same |
@@ -271,7 +285,7 @@ memory it needs. Both hold if the memory is the Person's and not the Controller'
 
 **When B would be better:** if save size or the INV-4 boundary weighs more than one checked mechanism. The row, the lesson trait, the forgetting rule and the shelf's fact are the same in both, so B can replace A without changing a pack that teaches.
 
-**Kernel.** `SystemDeclaration::subscribing_to` takes a Rust type. The pack must subscribe to kinds it learns from the installed set, so the builder needs one method that takes an `EventTypeId`. The archive of #883 needs the same. It is **one small PR of its own, K-1**, before both (§4). The kernel learns no new idea.
+**Kernel.** `SystemDeclaration::subscribing_to` takes a Rust type. The pack must subscribe to kinds it learns from the installed set, so the builder needs one method that takes an `EventTypeId`. The archive of #883 needs the same, for the same reason: it reacts to facts of packs it does not know at compile time. Each side only has to say which kinds its providers read (`taught_by` here). It is **one small PR of its own, K-1**, before both (§4). The kernel learns no new idea.
 
 ### 3.8 Where it meets the other designs
 
@@ -285,12 +299,12 @@ memory it needs. Both hold if the memory is the Person's and not the Controller'
 
 ### 3.9 Worlds with and without the pack
 
-A world that does not install the pack is unchanged to the byte: no `goods-seen`, `shop-stock` disclosed as today, and `rule` shopping by it. `economy` gains one world setting, `stock_known: everywhere | where-seen`, default `everywhere`. The loader refuses `where-seen` in a world
+A world that does not install the pack is unchanged to the byte: no `goods-seen`, `shop-stock` disclosed as today, and `rule` shopping by it. `economy` gains one world setting, `stock_known: everywhere | where-seen`, default `everywhere`. This setting alone switches `goods-seen` on: a world with the pack and `everywhere` states none. The loader refuses `where-seen` in a world
 without the pack, since its `rule` people could then not shop at all. Research worlds get the pack and `where-seen` first. The bundled worlds follow by a decision of their own, with golden files recorded again. Until then `shop-stock` stays a declared exception to E-9 there.
 
 ### 3.10 What changes in CORE_CONCEPTS
 
-Four places, not two. This is the full text to be approved with Q-RM-1.
+Five places in CORE_CONCEPTS and two in ARCHITECTURE. This is the full text, approved with Q-RM-1.
 
 | Place | Today | Proposed |
 | --- | --- | --- |
@@ -298,15 +312,20 @@ Four places, not two. This is the full text to be approved with Q-RM-1.
 | §4.6, rule 2 | "Memory (iv) never becomes world truth by being written." | unchanged for (iv-b). Added: "Recollection (iv-a) is world state *about a Person*: it records that they perceived something. It is never evidence of how the world is, and no System but its owner reads it." |
 | §5.3, opening | "Memory belongs to cognition, not to the world." | "What a person **makes** of what they perceived belongs to cognition, not to the world. **That** they perceived it, and for how long they hold it, is state of the Person, and a System may own it (place 1 below)." |
 | §5.3, forgotten set | "Whichever place forgets, what the person no longer holds is recorded as the forgotten set" | "Place 2 **records** the forgotten set, since nothing else could reproduce it. Place 1 forgets by a pure rule, so its forgotten set is **derived** from the Event Log and that rule; it states a fact when a limit, not time, removes something." |
+| §5.3, forgotten Event IDs | "A forgotten Event ID is never shown to the person again and is never cited by anything the person says" | "An Event ID is **forgotten** when **neither** place holds it any more. A forgotten Event ID is never shown …" (rest unchanged). A language-model person has two places: the home may have dropped a purchase that a row still cites, and the row may then be shown and cited |
+| `ARCHITECTURE.md` §9.3, coverage and "Forgetting is not deletion of truth" | "no remembered line's citation intersects the forgotten set"; "join the seat's forgotten set" | "no line **of the memory home** cites an ID in **the home's** forgotten set". A recollection row is not a line of the home and keeps its own citations |
 
-`relationships` and `ConversationHistory` already work as the last line says, so that change also corrects the text for them. Elsewhere in §4.6, "memory (iv)" becomes (iv-b), as in the rule on private opinions. `Recollection` becomes a defined term in §4.6. INV-4, INV-11 and INV-13 are unchanged.
+**What #886 must accept.** Its checks and its `claims` report resolve a citation against the lines the person was shown. A row of "What I did and know" is such a line, citable by its words, also when the home no longer holds the fact. A value that stands on a row counts as `shown`. A row
+about my own act supports what I say *I did*. It never supports a claim that somebody told me something (today's rule for lines of my own, unchanged).
+
+`relationships` and `ConversationHistory` already work as the fourth row says, so that change also corrects the text for them. Elsewhere in §4.6, "memory (iv)" becomes (iv-b), as in the rule on private opinions. `Recollection` becomes a defined term in §4.6. INV-4, INV-11 and INV-13 are unchanged.
 
 ## 4. What to build first
 
 | Order | PR or stage | Why here | Reaches |
 | --- | --- | --- | --- |
 | 1 | **K-1**: the kernel builder takes an `EventTypeId` | a few lines; both this design and #883 need it | — |
-| 2 | **MA-2a**: the pack, taught by `economy` and `governance`, and the section "What I did and know" for LM seats | the largest effect by far in §2.3: recent purchases 6 % → 100 %, votes after a day 0 % → 100 % | everybody |
+| 2 | **MA-2a**: the pack, taught by `economy`, `consumption` and `governance`, and the section "What I did and know" for LM seats | own acts are kept past midnight with room of their own, for everybody. In §2.3 nothing else brings back purchases after a day | everybody |
 | 3 | **MA-2b**: `goods-seen`; `rule` shops by what it saw (Q-EM-10); `employment` and `presence` teach | removes privileged knowledge from worlds that install the pack; gives `drive` its own experience | everybody |
 | beside 2 | **MA-1, reduced**: D1, the newest words with everybody present, provenance, the edges of a talk | independent of the pack, so another lane can build it at the same time. Its effect is on words: said I would 46 % → 67 % | LM people |
 | 4 | **MA-4** told-by beliefs, and what I undertook, chosen by meaning | the last row of §2.3 shows what is to be gained: 67 % → at most 100 % | LM people |
@@ -327,9 +346,9 @@ worth building only if the pack is refused or #861 is delayed.
 | D1 | `systems/recollection`: component `Recollection` per Person (rows of §3.2, sorted), one reducer, one disclosure to the holder. No action. Facts: its configuration and `recollection-dropped` |
 | D2 | `LessonProvider` and its types live beside `PerceptionProvider`; the installed set collects the providers |
 | D3 | Learners are found through `presence::audience::admits` at the fact, so live, resumed and offline agree. `Public` facts teach only when their slot says so: otherwise every price change would write a row for everybody |
-| D4 | Slots: `price-at`, `i-bought`, `i-was-paid` (`economy`); `my-vote`, `ballot-result`, `provision-in-force` (`governance`) |
-| D5 | LM seats: a section "What I did and know", at most 600 bytes, own acts first, then rows about what is on offer or spoken of here. Beside it, "I last ate at …" from `needs`. The memory part stays inside its 6,000 byte ceiling (largest replayed: 5,255) |
-| D6 | `configure/recollection.yaml`: `rows_max`, `held_days` per slot, per-class scale, slots off. Values and sources generated into the reference |
+| D4 | Slots: `price-at`, `i-bought`, `i-was-paid` (`economy`); `i-ate` (`consumption`); `my-vote`, `ballot-result`, `provision-in-force` (`governance`) |
+| D5 | LM seats: a section "What I did and know", at most 600 bytes, 200 of them reserved for rows about what is on offer, present or spoken of here (§3.4). Its lines are citable, also when the home has forgotten the fact (§3.10). The memory part stays inside its 6,000 byte ceiling (largest replayed: 5,255) |
+| D6 | `configure/recollection.yaml`: `rows_max`, `held_days` per slot, `held_at_most_days`, per-class scale, slots off. Values and sources generated into the reference |
 | D7 | `mineworld recollection SAVE --person P --at T [--forgotten]` prints rows with their facts. Read only |
 | D8 | The text of §3.10 goes into CORE_CONCEPTS in the first commit |
 
@@ -339,6 +358,7 @@ worth building only if the pack is refused or #861 is delayed.
 Ann buys bread → rows price-at(bread, mart) = 2.67 and i-bought(bread); Ben, who stands there, gets price-at; Carl, at home, gets nothing
 the price changes while Ann is away → her row still says 2.67; Ben, who was there, holds the new price
 Ann buys again → the new value, `before` = 2.67, days = 1
+Ann eats the bread → i-ate(bread); "I last ate at …" cites `meal-ended`; Ben, beside her, gets no such row
 Ann votes yes → my-vote(ballot 1) = yes, still held on day 40
 kill and resume at the price change, on the day rows expire and between two facts of one dispatch → byte-identical save
 Ann's seat changes from rule to motivated on day 5 → her rows are the same bytes before and after
@@ -352,12 +372,14 @@ day 40, no bread since → the bread rows are gone from her Observation; the pur
 | T-3 | a row for another holder is never disclosed | holder check removed |
 | T-4 | decisions are identical at every consult rhythm on a day rows expire, and no thought is prompted by forgetting | rows filtered by the time of the consult |
 | T-5 | ten looks in one morning hold a price 30 days, not 240 | `days` counts repeats |
-| T-6 | 200 prices do not push out a vote; each pushed-out row states `recollection-dropped` | the oldest row of any slot goes |
+| T-6 | 200 prices do not push out a vote; each pushed-out row states `recollection-dropped`, which no person perceives | the oldest row of any slot goes |
 | T-7 | a hostile provider (4 KiB values, 10,000 lessons, undeclared slots) is refused by name; bounds hold | a missing bound |
 | T-8 | a world without the pack is byte-identical to today, `shop-stock` included; with it, removing one slot changes no other row | — |
 | T-9 | the component's type is private to the pack, and a dependency test fails when any other System names it or depends on the crate | an added dependency |
-| T-10 | §7's tool on the recorded sessions: at least the share of §2.3 for own acts | the section filled newest first with prices |
+| T-10 | §7's tool on the recorded sessions, with the real pack: the shares of §2.3 for own acts. A check that the pack does what the script did, not a measure of quality | the section filled newest first with prices |
 | T-11 | 100 people, 30 days: time per fact, save growth and snapshot size, against `AC-SAVE-1` | — |
+| T-12 | gate M-1 on 30-day `rule` runs (§7) | the 200 reserved bytes given to own acts |
+| T-13 | a purchase the home has forgotten is still shown from its row, and a citation of it resolves; one that neither holds does not | the row filtered by the home's forgotten set |
 
 **Stop if** a System needs to read `Recollection`; the save growth gate cannot be met by lowering `rows_max` or by teaching fewer kinds; or a disclosure of 128 rows slows a hosted client's updates measurably (then only rows relevant to the place are pushed, and the rest is asked for).
 
@@ -422,7 +444,7 @@ retention and retrieval over the same stream, so two designs are compared on the
 
 | ID | Measure | Today | Gate |
 | --- | --- | --- | --- |
-| M-1 | own acts stated when I am asked anything, by age (1, 2, 7, 30, 100 days) and kind | 6 % bought, 10 % voted (< 24 h); 0 % after | **the gate:** after MA-2a at least 95 % on the recorded sessions, for purchases and votes, both ages; longer ages reported |
+| M-1 | own acts stated when I am asked anything, by age (1, 2, 7, 30, 100 days) and kind | 6 % bought, 10 % voted (< 24 h); 0 % after | **the gate, on 30-day `rule` runs** (below). On the recorded sessions the figure is a test of the pack (T-10), since it cannot fail there |
 | M-2 | words with a person present: what I said I would do, and answers I got | 46 %, 43 % (< 24 h) | at least 60 % and 50 % in Market Town after MA-1. "Hidden by a shown line" is no longer a gate: it can reach 0 while nobody sees more |
 | M-3 | currency: when a stored statement is out of date, the present value is shown with it | in 22 of 1,186 consults after a vote, an outdated "I haven't voted" of one's own was among the memory lines | 100 % for typed slots after MA-2a |
 | M-4 | "I do not know": no line about anything not perceived, or faded | exact for facts today | 100 % |
@@ -432,6 +454,13 @@ retention and retrieval over the same stream, so two designs are compared on the
 | M-8 | one person, two Controllers: equal recollection for an equal history | — | byte-identical |
 | M-9 | bytes and tokens per person per world day, per part | §8 | bounds as gates |
 
+- **Gate M-1.** Three seeds of a 30-day `rule` world of 12 people, with shops and a ballot on day 1. At noon and at 18:00 of days 8 and 30 the tool builds the section "What I did and know" for every person, as an LM seat would get it there. No model runs. It counts the newest own act per subject.
+  - acts 7 days old or younger: at least 80 % stated;
+  - votes and fines from day 1, on day 30: at least 95 %;
+  - other acts of 7 to 30 days: at least 50 %;
+  - in a shop, when a row about something on offer there is held: at least 95 % show one.
+
+  The thresholds are chosen, not derived, and stand before the first run. If one is missed, the section's split or size is changed and the result is reported with both figures. The threshold is not moved.
 - **Long horizons without cost:** `rule` and `drive` worlds of 30, 100 and 300 days for M-1, M-3, M-4, M-8 and M-9. The recorded LM sessions are 3 days long and say nothing about weeks. A 14-day LM session is the smallest that would; it is a paid run and is **not** requested here.
 - **What only a live model shows:** whether people *use* what they are shown. Reported from the next approved session, never gated: contradictions of one's own recorded acts (Bob's case), answers that state a value on the page, meals after passing a shop they know.
 - **Declared before the run:** measures, slots and seeds. `held_days` is never tuned on M-1.
@@ -455,16 +484,15 @@ Measured basis: 75 calls per LM person and world day in Market Town, 50 in Larkf
 
 The ceiling is far away in small towns: in the recorded sessions people learned a median of 3 prices (at most 10) and did 4 such own acts a day. Snapshot growth and the time per fact at 100 people are **not measured** (MA-2a T-11). MA-4 will cost model calls; it is budgeted per world day (MA-3) in its own design.
 
-## 9. Operator questions
+## 9. Rulings (operator, 2026-12-23)
 
-| ID | Question | Recommendation | Cost |
+| ID | Question | Ruling | Cost |
 | --- | --- | --- | --- |
-| Q-RM-1 | Should every person have a small memory that belongs to the *person* and is kept by the world, so that it stays whoever controls them? It records what they saw and did, and when. It never says what is true. | **Yes** (A in §3.7). This changes four sentences of CORE_CONCEPTS (§3.10), among them "Memory belongs to cognition, not to the world", and it leaves the path of Q-12, which said such memory is "never stored". B, a memory each program recomputes from the log, keeps Q-12 and smaller saves, but two programs could then disagree unseen | One pack, one kernel method; at most 19 KB per person in a save |
-| Q-RM-2 | Should what a person learned by *seeing or doing* live there, and only what they were *told* or concluded stay in the language model's own store? | **Yes.** Otherwise the same thing is built twice | None extra |
-| Q-RM-3 | Build that memory first, and the repair of the language model's store beside it as a smaller job? | **Yes.** The replay reversed the earlier advice: the repair alone brings recent purchases from 6 % to 9 % of consults, the new memory to 100 % | Three PRs for the memory, one for the repair; golden prompts recorded twice. At most 30,000 input tokens per LM person a day, about US$0.003 |
-| Q-RM-4 | How long do people remember something they never meet again? Proposed: 30 days for ordinary things, such as a price seen once; 180 days for lasting ones, such as a vote or a fine; longer when met again on other days, up to a year. | **Yes.** They are declared as chosen, not as findings, and any world can change them | None |
-
-**No longer asked.** Revision 1's Q-RM-5 (should a person's memory say that the fallback acted for them?) has lost its main case: the operator ruled on 2026-12-23 that the fallback no longer votes for people a model controls. What remains, a meal or a walk, is marked in reports only (§3.6).
+| Q-RM-1 | Should every person have a small long-term memory of their own, kept by the world, whoever controls them? It records what they saw or did, and when, never that something is true | **Yes.** It changes the sentences of §3.10 and leaves Q-12's "never stored" | One pack, one kernel method; at most 19 KB per person in a save |
+| Q-RM-2 | Should what a person saw or did live there, and what they were told or concluded stay in the language model's own store? | **Yes**; follows from Q-RM-1 (coordinator) | None extra |
+| Q-RM-3 | Build that memory first? | **Yes**, settled with Q-RM-1. The repair of the model's store alone brings recent purchases from 6 % to 9 % of consults. A list of one's own deeds, kept past midnight, brings nearly all, and it is built where every person has it and where it survives a change of Controller | Three PRs for the memory, one for the repair; golden prompts recorded twice. At most 30,000 input tokens per LM person a day, about US$0.003 |
+| Q-RM-4 | How long does a person remember something they never meet again? | **30 days for ordinary things, 180 for votes and fines, longer if met again on other days, at most a year.** Every world can configure all of it | None |
+| Q-RM-5 | Should a person's memory say that the fallback acted for them? | **Withdrawn.** By separate rulings of the same day the fallback no longer votes for a person a model controls, nor fines an employee in an employer's name, and `rule` no longer votes for a person whose human or outside agent has left. What remains, a meal or a walk, is marked in reports only (§3.6) | — |
 
 ## 10. Gaps and risks
 
@@ -473,7 +501,7 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | G-PM-1 | A correct line does not guarantee a correct answer (F-PM-8). Only a live run shows by how much MA-1 and MA-2 reduce contradictions |
 | G-PM-2 | People forget but never misremember a typed value |
 | G-PM-3 | A person's own old statement that has become false still comes back as words. M-3 shows the present value beside it; nothing deletes the words |
-| G-PM-4 | After months a person may hold more rows than the 600 bytes show. Which rows then come first decides what they seem to remember. Only long `rule` runs show how often this happens (§7) |
+| G-PM-4 | After weeks a person may hold more rows than the 600 bytes show. Own acts alone fill them for 3 of 53 and 5 of 46 people after three days. Which rows come first then decides what they seem to remember. Gate M-1 measures it |
 | G-PM-5 | The replay's rows were made by the script, not by the pack. T-10 repeats the figure with the real one |
 | G-PM-6 | Two people cannot yet compare what they know. Told-by beliefs (MA-4) and typed hearsay by `drive` come first |
 | G-PM-7 | The size of `access_anchor` (#724) is not touched. MA-1 adds no anchor rows |
@@ -484,6 +512,11 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | --- | --- |
 | Red-team review of revision 1 | [x] 2026-12-23: right direction, not ready to freeze (P1 to P6) |
 | Revision 2: P1 to P6 answered | [x] §§2.2, 2.3, 3.2, 3.3, 3.5, 3.7, 3.9, 3.10, 4, 5 |
-| Red-team review of revision 2 | [ ] not started |
-| Operator rulings (Q-RM-1 to Q-RM-4) | [ ] open |
-| Freeze | [ ] not frozen |
+| Red-team review of revision 2 | [x] 2026-12-23: pass after five bounded corrections (S1 to S5) |
+| Revision 3: S1 to S5 made | [x] §§1, 2.3, 3.3 to 3.5, 3.7, 3.10, 5.1, 7 |
+| Red-team check of the corrected places | [ ] |
+| Operator rulings (Q-RM-1 to Q-RM-4) | [x] 2026-12-23, §9 |
+| Freeze | [x] 2026-12-23 |
+| K-1 | [ ] written, #894; not merged |
+| MA-2a | [ ] waits for #861 and K-1 |
+| MA-1, reduced | [ ] |

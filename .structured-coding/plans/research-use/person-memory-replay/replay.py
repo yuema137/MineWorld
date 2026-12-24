@@ -173,6 +173,7 @@ class Arm:
         0  # bytes of one-line-per-subject rows, taken from the section unless `extra`
     )
     extra: bool = False
+    plain: bool = False  # the rows are not merged: every own act is a line of its own
     words: str = (
         ""  # newest | scan: 600 B, added, of lines exchanged with the people present
     )
@@ -228,6 +229,14 @@ ARMS = (
         rows=600,
         extra=True,
         words="scan",
+    ),
+    Arm("one row per subject, 400 B, added", "today", rows=400, extra=True),
+    Arm(
+        "a plain list of own acts, 600 B, added",
+        "today",
+        rows=600,
+        extra=True,
+        plain=True,
     ),
 )
 
@@ -309,7 +318,9 @@ def recent(view, at: int, covered, arm: Arm, budget: int) -> list[Shown]:  # noq
     return out
 
 
-def state_rows(facts, me: str, at: int, names: NameBook, budget: int) -> list[Shown]:  # noqa: ANN001
+def state_rows(
+    facts, me: str, at: int, names: NameBook, budget: int, plain: bool = False
+) -> list[Shown]:  # noqa: ANN001
     """One line per (slot, subject), newest first, from typed facts alone: what MA-2 would hold of a person's own acts."""
     rows: dict = {}
     called = {
@@ -357,6 +368,8 @@ def state_rows(facts, me: str, at: int, names: NameBook, budget: int) -> list[Sh
             )
         else:
             continue
+        if plain:
+            key = (*key, f.id)
         old = rows.get(key)
         same = old is not None and old[0] == value
         rows[key] = (
@@ -453,7 +466,7 @@ def section(view, facts, me: str, query: RecallQuery, arm: Arm) -> list[Shown]: 
             ]
     budget = R.BUDGETS["L0"].bytes
     if arm.rows:
-        out += state_rows(facts, me, query.at, names, arm.rows)
+        out += state_rows(facts, me, query.at, names, arm.rows, arm.plain)
         budget -= 0 if arm.extra else arm.rows
     if arm.words:
         spoken = word_lines(
@@ -513,8 +526,15 @@ def main() -> None:
     )
     ap.add_argument("--sessions", type=Path, required=True)
     ap.add_argument("--streams", type=Path, required=True)
+    ap.add_argument(
+        "--arms",
+        nargs="+",
+        type=int,
+        help="only these designs, by their place in ARMS from 0",
+    )
     ap.add_argument("names", nargs="+")
     args = ap.parse_args()
+    arms = ARMS if args.arms is None else tuple(ARMS[i] for i in args.arms)
     pair: Counter = Counter()
     size: dict[str, list[int]] = defaultdict(list)
     speech: Counter = Counter()
@@ -649,7 +669,7 @@ def main() -> None:
                     else None,
                 )
                 consults += 1
-                for arm in ARMS:
+                for arm in arms:
                     shown = section(views[arm.store], facts[:end], me, query, arm)
                     size[arm.name].append(sum(s.size for s in shown))
                     speech[arm.name] += sum("said to me: «" in s.text for s in shown)
@@ -710,7 +730,7 @@ def main() -> None:
                 home.close()
     print("consults", consults, dict(valid))
     print("distinct facts", dict(facts_seen))
-    for arm in ARMS:
+    for arm in arms:
         s = sorted(size[arm.name])
         print(
             f"\n{arm.name}: bytes median {s[len(s) // 2]}, mean {sum(s) // len(s)}, max {s[-1]}; lines said to me shown per consult {speech[arm.name] / consults:.2f}"
