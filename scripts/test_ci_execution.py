@@ -169,7 +169,7 @@ class ExecutionTests(unittest.TestCase):
         self.assertGreaterEqual(probe[0], 1083.5)
 
         def loads(count: int) -> list[float]:
-            shard_of = ci_python_shard.place(weights, count)
+            shard_of = ci_python_shard.place(weights, count, ci_python_shard.together(files))
             return [sum(w for u, w in enumerate(weights) if shard_of[u] == k) for k in range(count)]
 
         self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
@@ -182,6 +182,19 @@ class ExecutionTests(unittest.TestCase):
         balanced = loads(ci_python_shard.FULL_SHARDS)
         self.assertLessEqual(max(balanced), 1.1 * min(balanced), balanced)
         self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
+
+    def test_the_files_that_share_a_world_run_share_a_shard(self):
+        """Exactly the test files that read `social_cafe_100` land in one shard, so a full run builds that 100-day
+        world once per OS and not once per shard (#900: Windows 2/4 took 68 of its 75 minutes)."""
+        tests = ci_layer.ROOT / ci_python_shard.LM / "tests"
+        readers = {path.name for path in tests.glob("test_*.py")
+                   if "social_cafe_100" in path.read_text(encoding="utf-8")}
+        self.assertEqual(set(ci_python_shard.ONE_WORLD_RUN), readers)
+        count = ci_python_shard.FULL_SHARDS
+        holding = [k for k in range(1, count + 1)
+                   if any(Path(part).name in readers
+                          for command in ci_layer.commands_of("python", f"{k}/{count}") for part in command)]
+        self.assertEqual(len(holding), 1, holding)
 
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
         """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg

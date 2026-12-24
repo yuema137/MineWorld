@@ -13,6 +13,8 @@ made deterministic:
     --partners A,B   the two LM seats' labels; each opens only to the other
     --end-at N       a line spoken to me once the conversation holds N lines is answered with `end` and a goodbye,
                      when the world offers `end-conversation` (G1)
+    --hush-at N      the first line spoken to me once the conversation holds N lines, and every consult of the run after
+                     it, is answered with nothing: a loop that has shown how long it runs need not fill the day
     --fail-when TEXT every model call from the first whose prompt contains TEXT on times out (the run then stops
                      `fatal`), so a resume can be started at a chosen point of an encounter
 """
@@ -89,7 +91,7 @@ def polite(
 
 
 def failing_when(
-    text: str, script: Callable[[CompletionRequest], Completion]
+    text: str, script: Callable[[CompletionRequest], Completion | BackendFailure]
 ) -> Callable[[CompletionRequest], Completion | BackendFailure]:
     failed = False
 
@@ -102,16 +104,33 @@ def failing_when(
     return answer
 
 
+def hushed_at(
+    lines: int, script: Callable[[CompletionRequest], Completion | BackendFailure]
+) -> Callable[[CompletionRequest], Completion | BackendFailure]:
+    hushed = False
+
+    def answer(request: CompletionRequest) -> Completion | BackendFailure:
+        nonlocal hushed
+        found = LINES.search(request.messages[1].text) if len(request.messages) > 1 else None
+        hushed = hushed or (found is not None and int(found.group(1)) >= lines)
+        return _choice("nothing") if hushed else script(request)
+
+    return answer
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--partners", required=True)
     parser.add_argument("--varied", action="store_true")
     parser.add_argument("--fail-when", default="")
     parser.add_argument("--end-at", type=int, default=0)
+    parser.add_argument("--hush-at", type=int, default=0)
     ours, shipped = parser.parse_known_args(sys.argv[1:])
     model = polite(tuple(ours.partners.split(",")), ours.varied, ours.end_at)
     script: Callable[[CompletionRequest], Completion | BackendFailure] = model
+    if ours.hush_at:
+        script = hushed_at(ours.hush_at, script)
     if ours.fail_when:
-        script = failing_when(ours.fail_when, model)
+        script = failing_when(ours.fail_when, script)
     scripted: ModelBackend = ScriptedBackend(script)
     raise SystemExit(main(shipped, scripted=scripted))

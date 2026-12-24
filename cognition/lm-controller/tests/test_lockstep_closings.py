@@ -22,7 +22,7 @@ import json
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +51,10 @@ PARTNERS = "Alice Moreau,Bob Achterberg"
 @dataclass
 class Lane:
     root: Path
+    _logs: dict[str, list[dict[str, Any]]] = field(
+        default_factory=dict[str, list[dict[str, Any]]], repr=False
+    )
+    """Each seat's decision log since the last `run`: megabytes of JSON the checks read once per encounter."""
 
     @property
     def save(self) -> Path:
@@ -116,6 +120,7 @@ class Lane:
             "--config",
             str(config),
         ]
+        self._logs.clear()
         started = time.monotonic()
         result = subprocess.run(
             command,
@@ -137,6 +142,11 @@ class Lane:
 
     def log(self, seat: str) -> list[dict[str, Any]]:
         """The seat's decision log, its rotated parts (`.1`, `.2`, ..., oldest highest) first."""
+        if seat not in self._logs:
+            self._logs[seat] = self._read_log(seat)
+        return self._logs[seat]
+
+    def _read_log(self, seat: str) -> list[dict[str, Any]]:
         path = self.store / f"{seat}.decisions.jsonl"
         rotated = sorted(path.parent.glob(f"{path.name}.*"), key=lambda p: -int(p.suffix[1:]))
         return [
@@ -273,13 +283,20 @@ BASELINE = 5580
 2026-12-11, ledger §14.4): one conversation of 723 lines, 07:00 to 10:00, then the loop again until the day ended."""
 
 
-@pytest.mark.real_binary
-def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it_by_silence(
-    tmp_path: Path,
-) -> None:
-    lane = Lane(tmp_path / "fixed")
+@pytest.fixture(scope="module")
+def fixed(tmp_path_factory: pytest.TempPathFactory) -> Lane:
+    """The fixed-loop day, run once and only read: (i) checks it, and (ii) compares a stopped and resumed run with it."""
+    lane = Lane(tmp_path_factory.mktemp("closings") / "fixed")
     lane.root.mkdir()
     lane.run(1, lane.config())
+    return lane
+
+
+@pytest.mark.real_binary
+def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it_by_silence(
+    fixed: Lane,
+) -> None:
+    lane = fixed
     met = encounters(lane)
     assert met, "Alice and Bob talked at least once"
     for encounter in met:
@@ -310,11 +327,11 @@ def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it
 
 
 @pytest.mark.real_binary
-def test_a_run_stopped_inside_an_encounter_resumes_into_the_same_history(tmp_path: Path) -> None:
-    whole, stopped = Lane(tmp_path / "whole"), Lane(tmp_path / "stopped")
-    for lane in (whole, stopped):
-        lane.root.mkdir()
-    whole.run(1, whole.config())
+def test_a_run_stopped_inside_an_encounter_resumes_into_the_same_history(
+    tmp_path: Path, fixed: Lane
+) -> None:
+    whole, stopped = fixed, Lane(tmp_path / "stopped")
+    stopped.root.mkdir()
     # Bob is asked about Alice's first thank-you (the encounter's third line); the stop falls before he hears her
     # second, the fifth line, which the guard suppresses as a repeat: the resumed seat must find her first in its
     # memory store, never in process memory (M7).
