@@ -389,6 +389,14 @@ def test_a_strange_name_is_not_guessed_in_a_language_without_a_rule(
     assert not any(row.strange for row in claims(facts, logs).values)
 
 
+def test_an_item_its_speaker_was_not_shown_is_no_strange_name() -> None:
+    facts = [*WORLD, _line(20, CAROL, BOB, "I would like Bread, and a word with Marco.")]
+    named_ = [row.value for row in claims(facts, [_decision(20)]).values if row.kind == "name"]
+    assert named_ == ["marco"], "one strange name; Bread is the world's own"
+    only = [*WORLD, _line(20, CAROL, BOB, "I would like Bread.")]
+    assert claims(only, [_decision(20)]).values == ()
+
+
 def test_a_name_shown_only_among_the_fillers_was_shown() -> None:
     facts = [*WORLD, _line(20, CAROL, BOB, "The notice names Marco.")]
     assert claims(facts, [_decision(20, to_fill="F1. a notice for Marco")]).values == ()

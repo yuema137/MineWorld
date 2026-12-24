@@ -1,6 +1,6 @@
 """The names in a line: people and places of the world, and names nobody in it bears (`pr-spoken-claims.md` §4.2).
 
-A strange name is found where it is first said, by the same rule that refuses one at run time (`said.invented_name`):
+A strange name is found where it is first said, by the same rule that refuses one at run time (`said.invented_names`):
 against what the speaker was shown, or, for a speaker without a log (a player, an outside agent, a person run by rules),
 against the names the world itself uses. From then on it is looked for in every line, whoever says it, since a listener
 who was told it has it in their own prompt.
@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from mineworld_cognition.controller.log import DecisionRecord
-from mineworld_cognition.controller.said import invented_name, unknown_words
+from mineworld_cognition.controller.said import invented_names, unknown_words
 from mineworld_cognition.inspect.claims.lines import find_name, names_said
 from mineworld_cognition.inspect.claims.owned import World
 from mineworld_cognition.inspect.claims.shown import Sources
@@ -36,9 +36,9 @@ class Names:
             shown, language = self._world.names_text(), self._language
         else:
             shown, language = sources.everything(), sources.language
-        run = None if language is None else invented_name(words, shown, language)
-        if run is not None and run not in {value.words for value in known}:
-            self._learn(run)
+        for run in () if language is None else invented_names(words, shown, language):
+            if run not in {value.words for value in known}:
+                self._learn(run)
         found: dict[str, Value] = {}
         for form, name in self._forms.items():
             start = find_name(words, form)
@@ -47,7 +47,11 @@ class Names:
         return (*known, *found.values())
 
     def _learn(self, run: str) -> None:
-        """The whole name, and each word of it the world itself does not use."""
+        """The whole name, and each word of it the world itself does not use. A name made only of the world's own words
+        is not strange, whatever its speaker was shown: "Croissant" is an item."""
+        unknown = unknown_words(run, self._world.names_text())
+        if not unknown:
+            return
         name = self._forms.get(run, run)
-        for form in (run, *unknown_words(run, self._world.names_text())):
+        for form in (run, *unknown):
             self._forms.setdefault(form, name)

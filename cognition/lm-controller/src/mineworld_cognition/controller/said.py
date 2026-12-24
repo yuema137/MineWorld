@@ -78,11 +78,17 @@ def identifier_in(words: str, situation: Situation, heard: str = "") -> str | No
 
 
 def invented_name(words: str, shown: str, locale: str) -> str | None:
-    """The first run of capitalised words inside a sentence of which `shown` holds none, or `None`. `shown` is the whole
-    request without its re-asks: a re-ask repeats the refused answer, and would make its name a known one."""
+    """The first of `invented_names`, or `None`."""
+    return next(iter(invented_names(words, shown, locale)), None)
+
+
+def invented_names(words: str, shown: str, locale: str) -> list[str]:
+    """Each run of capitalised words inside a sentence of which `shown` holds none. `shown` is the whole request without
+    its re-asks: a re-ask repeats the refused answer, and would make its name a known one."""
     ordinary = _CAPITALISED.get(_language(locale))
     if ordinary is None:
-        return None
+        return []
+    found: list[str] = []
     known: set[str] | None = None
     for run in _runs(words):
         telling = [word for word in run if _plain(word) not in _TITLES]
@@ -91,8 +97,8 @@ def invented_name(words: str, shown: str, locale: str) -> str | None:
         if known is None:
             known = {_plain(match[0]) for match in _WORD.finditer(shown)}
         if known.isdisjoint(_plain(word) for word in telling):
-            return " ".join(run)
-    return None
+            found.append(" ".join(run))
+    return found
 
 
 def unknown_words(name: str, known: str) -> list[str]:
