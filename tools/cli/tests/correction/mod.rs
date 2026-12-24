@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use mineworld_contracts::EntityId;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::support::cognition::{Program, decisions, repository};
-use crate::support::{MARKET_PACK, SaveDir, Server, admin};
+use crate::support::{MARKET_PACK, SaveDir, Server};
 use people::Player;
 
 /// The decision files: Alice alone on `lm` (the §6 profile), and Alice with Dev for the isolation run.
@@ -22,9 +22,9 @@ pub const ALICE_ONLY: &str = "cognition/lm-controller/examples/alice-lm.decision
 pub const ALICE_AND_DEV: &str = "tools/cli/tests/fixtures/decisions/market-alice-dev-lm.yaml";
 /// The admin surface's token, for the clock only; never given to the cognition process.
 pub const ADMIN_TOKEN: &str = "correction-memory-admin-7d21c0";
-/// World seconds per wall second while positioning, and while playing (Market Town's own `hosting:`).
-pub const FAST: &str = "3600";
-pub const PLAYED: u32 = 12;
+/// World seconds per wall second (Market Town's own `hosting:`). The world begins at [`OPENS`] (ARC-371), so there
+/// is no morning to pass over first.
+pub const PLAYED: &str = "12";
 /// The pinned window (§6): every turn between 07:00 and 13:00 of day 1, world time.
 pub const OPENS: i64 = 7 * 3_600;
 pub const CLOSES: i64 = 13 * 3_600;
@@ -372,30 +372,6 @@ impl Mode {
 /// The world's clock (`/status`'s `at`), in world seconds.
 pub async fn now(server: &Server) -> i64 {
     server.status().await["at"].as_i64().expect("an instant")
-}
-
-/// Runs the fast-forward until `at`, then plays at Market Town's own scale.
-pub async fn fast_forward_to(server: &Server, at: i64) -> i64 {
-    let deadline = Instant::now() + Duration::from_secs(120);
-    while now(server).await < at {
-        assert!(Instant::now() < deadline, "the world did not reach {at}");
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    let body = json!({ "time_scale": PLAYED }).to_string();
-    let answer = admin(
-        server.address,
-        "POST",
-        "/admin/clock",
-        Some(ADMIN_TOKEN),
-        &body,
-    )
-    .await;
-    assert_eq!(
-        answer.status, 200,
-        "the clock is rescaled: {:?}",
-        answer.body
-    );
-    now(server).await
 }
 
 /// One player line and what came of it.

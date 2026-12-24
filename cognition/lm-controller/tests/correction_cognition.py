@@ -39,7 +39,7 @@ def corrects(request: CompletionRequest) -> Completion | BackendFailure:
     """Acknowledge a statement; answer a question with the newest shown place and code, citing both."""
     user = request.messages[1].text if len(request.messages) > 1 else ""
     speaker = speaker_of(user)
-    if speaker is None or speaker not in talk_to(user):
+    if speaker is None or speaker not in talk_to(request):
         return answer({"act": "nothing", "to": None, "words": "", "offer": None, "recalls": []})
     if not heard(user).rstrip().endswith("?"):
         return say(speaker, "Noted.", [])

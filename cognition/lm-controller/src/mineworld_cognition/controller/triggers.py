@@ -21,7 +21,7 @@ once the conversation has had room for a closing section (`repeat`), or a line p
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine, Mapping, Sequence
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple
 
@@ -228,6 +228,29 @@ world ends it when the speaker leaves for good); I set out or fell asleep; its s
 does not wait here, so the answer would be dropped before it was sent."""
 UNASKED: tuple[Unasked, ...] = ("full", "ended", "moved-on", "superseded")
 
+type NotAnswered = Literal[
+    "full",
+    "ended",
+    "moved-on",
+    "superseded",
+    "newer",
+    "closed",
+    "repeat",
+    "budget",
+    "late",
+    "preempted",
+]
+"""Every way a person's line to me ends without a decision of its own: `Unasked`; its speaker said something `newer`
+before its turn; a `suppression` (`closed`, `repeat`, `budget`); its reply deadline had passed before it was asked about
+(`late`, hosted); or its consult was abandoned for the speaker's newer words (`preempted`, hosted)."""
+
+type Unanswered = Callable[[Trigger, NotAnswered], None]
+"""Told of each such line, once: the seat's decision log writes a row (`log.UnaskedRecord`)."""
+
+
+def _untold(_line: Trigger, _reason: NotAnswered) -> None:
+    pass
+
 
 class Pending:
     """What waits while a consult runs: people's lines to me, one per speaker, or one trigger of another kind.
@@ -246,7 +269,8 @@ class Pending:
     (`reached`, `agenda`, `rhythm`). Every trigger lost by these rules is counted in `superseded`; a line that lost
     its turn is counted in `unasked`, by reason."""
 
-    def __init__(self, speakers_waiting: int = 4) -> None:
+    def __init__(self, speakers_waiting: int = 4, unanswered: Unanswered = _untold) -> None:
+        self._unanswered = unanswered
         self._speakers_waiting = speakers_waiting
         """`[controller] speakers_waiting`. At 1, whoever speaks second is never asked about."""
         self._waiting: list[Waiting] = []
@@ -282,14 +306,20 @@ class Pending:
         for turn, older in enumerate(lines):
             if older.trigger.speaker == trigger.speaker:
                 self.superseded += 1
+                self._unanswered(older.trigger, "newer")
                 lines[turn] = line._replace(waited=older.waited)
                 break
         else:
             if len(lines) >= self._speakers_waiting:
-                self.unasked["full"] += 1
+                self.drop(trigger, "full")
                 return
             lines.append(line)
         self._set(lines)
+
+    def drop(self, line: Trigger, why: Unasked) -> None:
+        """A person's line that lost its turn: counted, and told."""
+        self.unasked[why] += 1
+        self._unanswered(line, why)
 
     def _set(self, waiting: list[Waiting]) -> None:
         self._waiting = waiting
@@ -323,6 +353,8 @@ class Pending:
             while True:
                 if self._preempts(current):
                     self.preempted += 1
+                    if current.kind == "spoken_to":
+                        self._unanswered(current, "preempted")
                     await cancel_until_done(task)
                     return None
                 self._changed.clear()
@@ -388,7 +420,8 @@ class Guard:
     seat's memory store (G5, the budget), never from process memory, so a resumed seat decides the same way
     (`ARC-383`). `consult_s` is `[controller] consult_minutes` in world seconds; 0, the default, is no budget."""
 
-    def __init__(self, consult_s: int = 0) -> None:
+    def __init__(self, consult_s: int = 0, unanswered: Unanswered = _untold) -> None:
+        self._unanswered = unanswered
         self.consult_s = consult_s
         self.suppressed = dict.fromkeys(SUPPRESSIONS, 0)
 
@@ -397,6 +430,7 @@ class Guard:
         if reason is None:
             return True
         self.suppressed[reason] += 1
+        self._unanswered(trigger, reason)
         return False
 
     def counts(self) -> dict[str, int]:

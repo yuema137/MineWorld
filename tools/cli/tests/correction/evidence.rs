@@ -306,6 +306,21 @@ pub fn others_acted(run: &Run, facts: &Facts) -> usize {
         facts.by_turn[0].action.expect("caused"),
         facts.by_turn.last().expect("lines").action.expect("caused"),
     );
+    others_between(run, first, last)
+}
+
+/// The newest journaled request's action.
+pub fn newest_action(run: &Run) -> u64 {
+    let connection =
+        rusqlite::Connection::open(Path::new(&run.save).join("world.sqlite")).expect("the save");
+    let newest: i64 = connection
+        .query_row("SELECT MAX(action_id) FROM journal", [], |row| row.get(0))
+        .expect("a journaled request");
+    u64::try_from(newest).expect("an action id")
+}
+
+/// How many requests between the actions `first` and `last` were another resident's.
+pub fn others_between(run: &Run, first: u64, last: u64) -> usize {
     let mut ours = vec![run.alice, run.visitor];
     ours.extend(run.pair.iter().flat_map(|(dev, erin)| [*dev, *erin]));
     let ours: BTreeSet<String> = ours.iter().map(ToString::to_string).collect();

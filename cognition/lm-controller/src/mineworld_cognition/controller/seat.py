@@ -89,6 +89,7 @@ from mineworld_cognition.controller.log import (
     DecisionRecord,
     ScopeChangeRecord,
     ScopeDefectRecord,
+    UnaskedRecord,
     counters_from,
 )
 from mineworld_cognition.controller.prompt import Trigger
@@ -107,6 +108,7 @@ from mineworld_cognition.controller.triggers import (
     Felt,
     Greetings,
     Guard,
+    NotAnswered,
     Pending,
     body_of,
     cancel_until_done,
@@ -232,8 +234,8 @@ class SeatRunner:
         self._cursor = _StoreCursor()
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
-        self._pending = Pending(self._controller.speakers_waiting)
-        self._guard = Guard(self._controller.consult_minutes * 60)
+        self._pending = Pending(self._controller.speakers_waiting, self._unanswered)
+        self._guard = Guard(self._controller.consult_minutes * 60, self._unanswered)
         self._stale_streak = 0
         """Consecutive `stale` consults (#821); any other consult resets it."""
         self._newest: Seen | None = None
@@ -413,6 +415,12 @@ class SeatRunner:
 
     async def _serve(self, seat: ResumingSeat) -> Literal["handback", "ended"]:
         store = self._store_or_raise()
+        # Every `ResumingSeat` numbers its connections from 1 and every connection its frames from 1, so the last
+        # frame and request of the seat I gave back would be taken for newer than this one's: I would see nothing,
+        # and hold every reply, for as many frames as I had served before (#879).
+        self._newest = None
+        self._last_action = None
+        self._observed.clear()
         self._pacer = Pacer(
             walking=lambda: self._walking(seat),
             paused=lambda: _paused(seat),
@@ -745,6 +753,14 @@ class SeatRunner:
         if self._pacer is not None:
             await self._pacer.stop()
 
+    def _unanswered(self, line: Trigger, reason: NotAnswered) -> None:
+        self._log.unasked(UnaskedRecord(seat=str(self._key), event=line.event, reason=reason))
+
+    def _too_late(self, trigger: Trigger) -> None:
+        """No decision is logged for `trigger`; a person's line gets its row."""
+        if trigger.kind == "spoken_to":
+            self._unanswered(trigger, "late")
+
     async def _consults(self, seat: ResumingSeat) -> bool:
         """Runs one consult at a time. Returns `True` when the seat must be handed back (§5.8)."""
         while True:
@@ -754,11 +770,12 @@ class SeatRunner:
             observed = await before(expiry, self._clock, self._observed.wait)
             if isinstance(observed, Expired) or expiry.passed(self._clock()):
                 self._runner_counts["stale_triggers"] += 1
+                self._too_late(trigger)
                 continue
             store, spoken = self._store_or_raise(), self._superseded(trigger)
             lost = turn_lost(waiting, store, self._observation(), self._moved_on, spoken)
             if lost is not None:
-                self._pending.unasked[lost] += 1
+                self._pending.drop(trigger, lost)
                 continue
             consult = self._consult_once(seat, trigger, heard_at, expiry)
             record = await self._pending.unless_preempted(consult, trigger)
@@ -878,6 +895,7 @@ class SeatRunner:
             self._runner_counts["stale_triggers"] += 1
             self._stale_streak += 1
             if self._stale_streak < STALE_STREAK:
+                self._too_late(trigger)
                 return record
             record = stale_streak_record(record)
         self._stale_streak = 0
