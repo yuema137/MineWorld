@@ -375,7 +375,7 @@ the hours at which LM people eat. The file is the only way to give a person a us
 | Red-team review | [x] r2: the rule can be frozen after H1 to H3 (2026-12-23); r3: "freeze, after three lines", which are made here (2026-12-23) |
 | Operator rulings (§10) | [x] Q-FN-1, Q-FN-2, Q-FN-4 and D-FN-5, 2026-12-23; Q-FN-5 deferred |
 | Freeze | [x] 2026-12-23; corrections R1 and R2 the same day, before any run |
-| FN-1 | [ ] implementation · [ ] validation · [ ] logic review |
+| FN-1 | [x] implementation, but for the open items of §12.1 · [ ] validation: part, see §12.2 · [ ] logic review |
 | FN-4 (free runs) | [x] "food in reach" reviewed 2026-12-23 (R1, R2) · [ ] run · [ ] read |
 | FN-5 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-3 | [ ] implementation · [ ] validation · [ ] logic review |
@@ -390,8 +390,36 @@ the hours at which LM people eat. The file is the only way to give a person a us
 | RD-FN1-1 | "Within 60 min of each other" counts from the meal's first act, so that grazing is not one endless meal | accepted 2026-12-24 |
 | RD-FN1-2 | All eight parameters are base only | accepted 2026-12-24 |
 | RD-FN1-3 | `energy_feeling: on` is accepted and does nothing until FN-3; the reference says so | accepted 2026-12-24 |
-| OI-FN1-1 | Open until #871 is on main: its `next_felt_change` bisects hunger and must call `needs`' `felt_hunger::next_change`; then T-7 | [ ] |
+| OI-FN1-1 | Open until #871 is on main: its `systems/needs/src/occasion.rs` (`next_felt_change`) bisects hunger, which is wrong once hunger can fall between facts, and merges without a conflict. It and `motivation/src/next_change.rs` must both call `felt_hunger::next_change`, with a test in which hunger falls between two facts and the occasion comes at the right second; then T-7 | [ ] |
 | OI-FN1-2 | Open until `drive` is on main: the half of T-9 in which `drive` acts | [ ] |
 
 ### 12.2 FN-1: evidence
 
+Run locally on 2026-12-24 before the last rebase and before one private method was renamed; the head of the pull request is left to CI.
+
+| Check | Result |
+| --- | --- |
+| `cargo test` of `mineworld-needs` / `-consumption` / `-motivation` / `-rule-controller` / `-motivated` | PASS: 38 / 61 (1 ignored) / 21 / 115 / 71 |
+| The recording compared without writing | PASS |
+| Agent view and model prompt readers | PASS: 40 tests; pyright 0 errors |
+| `needs_check.gd`; the 3D rows; the 2D row of the new recording | PASS |
+| The four older 2D rows | FAIL, not from this change: the client prints "home at place 1", the hand-written lines say "home at 1". No automated test compares the 2D rows, so it went unseen. Left for its own correction |
+| `cargo clippy -D warnings` | FAIL once, on a method name, since renamed; not run again locally |
+| Other packages that depend on `needs`, bundled worlds (T-6), goldens | not run locally |
+
+Planted faults, each caught by at least one test and then taken out again:
+
+| Fault | A test that fails |
+| --- | --- |
+| T-1 the ebb added instead of taken away | `the_whole_level_is_felt_at_a_usual_meal_and_never_more` |
+| T-2 only the swell on the grid | `no_ebb_and_no_habit_are_the_level_on_the_grid` |
+| T-2 bisection kept | `the_next_change_is_exact_at_every_second` |
+| T-2 the grid counted from midnight (in place of §8's "from the last usual meal") | `the_next_change_is_exact_at_every_second` |
+| T-3 a 60 s grid | `a_feeling_on_a_threshold_does_not_flicker` |
+| T-4 the average taken on a line | `midnight_is_not_a_wall` |
+| T-4 no fading | `an_unused_time_fades_and_disappears` |
+| T-5 the settled instant lost over a restart | `a_resumed_world_feels_what_the_uninterrupted_one_feels` |
+| T-7's fault, in `motivation`: the food urge from the level | `the_food_urge_follows_the_feeling_and_its_changes_are_named` |
+| T-8 the next instant put in the record | `the_recorded_observation_is_what_the_world_discloses` |
+| T-9 the ebb's limit left at 1 000 | `an_ebb_that_silences_a_starving_person_is_refused` |
+| The word, and separately the `felt` entry, taken from the level | `the_recorded_observation_is_what_the_world_discloses` |

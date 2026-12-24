@@ -388,23 +388,53 @@ A parameter entry may name `actor`.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `circadian_peak_minute` | whole number | no | `1008` | 0 to 1439 | The hour of a person's circadian peak `p`, in minutes after midnight: 1 008 (16:48) by default (Åkerstedt, Folkard & Portin 2004). May be scoped by actor (chronotype); only in `three-process`. |
+| `energy_feeling` | [EnergyFeeling](#configure-needs-block-energyfeeling) | no | `"off"` | — | Whether a person feels low on energy after missed meals. Not read yet: `on` changes nothing until the energy word is built. Base only; only in `food-energy`. |
 | `energy_kcal_per_day` | whole number | no | `2000` | 1 to 100000 | Food energy used per world day (86 400 world seconds), kcal, and the reserve's capacity: 2 000 by default, the FDA Daily Value reference intake on US Nutrition Facts labels (21 CFR 101.9(c)(9)). Only in `food-energy`, where a base entry must set it. |
+| `energy_low_from` | whole number | no | `600` | 1 to 1000 | The hunger level from which energy is felt as low: 600, about 14.4 h after a full reserve (authored). Not read yet. Base only; only in `food-energy`. |
 | `hunger_asleep_per_hour` | whole number | no | `30` | 0 to 500 | How much hunger rises per hour asleep: suppressed in sleep, so breakfast follows a night rather than a famine (authored). |
+| `hunger_ebb_permille` | whole number | no | `300` | 0 to 1000 | How much of the level is not felt far from every usual meal time, per mille at a full habit: 300 (authored; no source gives the size). At most 1 000 less the `hungry` threshold, 400 by default, so that a starving person always feels at least `hungry`. Base only; only in `food-energy`. |
+| `hunger_feeling` | [HungerFeeling](#configure-needs-block-hungerfeeling) | no | `"level"` | — | What a person feels of their hunger: `level` (the level itself, today's behaviour) or `meal-swells` (the level, eased between the times of day they usually eat, which they learn from their own meals). Base only; only in `food-energy`. |
 | `hunger_model` | [HungerModel](#configure-needs-block-hungermodel) | no | `"unitless"` | — | Which model hunger is in: `unitless` (a deficit, the rates below) or `food-energy` (a kcal reserve, `energy_kcal_per_day`). |
 | `hunger_per_hour` | whole number | no | `120` | 10 to 500 | How much hunger rises per hour awake: from sated to hungry (600) in 5 hours by default, the spacing of the American Time Use Survey's meal peaks. |
+| `meal_counts_from_kcal` | whole number | no | `200` | 1 to 100000 | The food energy from which a meal makes a habit, kcal: 200, so a snack does not (authored). Base only; only in `food-energy`. |
 | `meal_kcal` | whole number | no | `600` | 1 to 100000 | The most food energy one eat takes, kcal: a kind bigger than this is eaten in the fewest equal portions that each fit one meal (`ARC-375`). 600 by default, the main-meal figure of Public Health England's "400-600-600" guidance (gov.uk, 6 March 2018) inside the 2 000 kcal reference day. Base only, since a kind's portions are the same for every eater; only in `food-energy`. |
+| `meal_learning_permille` | whole number | no | `140` | 0 to 1000 | How far one meal moves a usual time and its strength, and how much of its strength one missed meal takes, per mille: 140, about two weeks to a strong habit (authored). Below 50 no habit forms. Base only; only in `food-energy`. |
+| `meal_match_minutes` | whole number | no | `90` | 15 to 360 | How near a meal must be to a usual time to count for it, in minutes: 90 (authored). Base only; only in `food-energy`. |
 | `overcome_from_kss_tenths` | [OvercomeLimit](#configure-needs-block-overcomelimit) | no | `null` | — | The raw KSS, in tenths, at which a person falls asleep where they are, or none: 95 is the extended KSS's level 10, "cannot keep awake", under the same .5 rounding (D-PS1-4). None by default. Base only; requires `three-process`. |
 | `overcome_refractory_minutes` | whole number | no | `15` | 1 to 1440 | Minutes after an overcome sleep ended early before the person can be overcome again: 15. Base only. |
 | `overcome_wake_tiredness` | whole number | no | `150` | 0 to 1000 | The tiredness an overcome sleep recovers to, which sets its alarm: 150. Base only. |
 | `rest_per_hour` | whole number | no | `125` | 10 to 1000 | How much tiredness falls per hour asleep at level 300: the fall is in proportion to the level (the two-process model's recovery, Q-Nc3-5; `mineworld_sleep::recovery`), so an 8-hour night from 1 000 ends near 35, about 121 per hour on average. |
 | `restore` | [Restore](#configure-needs-block-restore) | no | `{"hunger":["eating"],"tiredness":["sleeping"]}` | — | What restores each need: hunger from [eating], tiredness from [sleeping]. |
 | `sleepiness_thresholds` | [SleepinessThresholds](#configure-needs-block-sleepinessthresholds) | no | `[55,65,75,85]` | — | The KSS tenths between the sleepiness words `alert`, `drowsy`, `sleepy`, `struggling-to-stay-awake` and `fighting-sleep`: the scale's own .5 rounding, [55, 65, 75, 85]. Base only; only in `three-process`. |
+| `swell_minutes` | whole number | no | `120` | 10 to 360 | How long hunger takes to swell toward a usual meal time, and as long again to ease after it, in minutes: 120 (authored). Base only; only in `food-energy`. |
 | `three_process` | [ThreeProcess](#configure-needs-block-threeprocess) | no | `{"break_level_milli":12200,"circadian_amplitude_milli":2500,"circadian_mesor_milli":0,"high_asymptote_milli":14300,"inertia_decay_micro_per_hour":1510000,"inertia_milli":-5720,"kss_intercept_milli":10600,"kss_slope_milli":-600,"low_asymptote_milli":2400,"sleep_recovery_micro_per_hour":381356,"ultradian_amplitude_milli":500,"ultradian_mesor_milli":-500,"wake_decay_micro_per_hour":35300}` | — | The three-process model's constants, in integers: defaults from Åkerstedt, Folkard & Portin (2004). Base only; only in `three-process`. |
 | `thresholds` | [Thresholds](#configure-needs-block-thresholds) | no | `[400,600,900]` | — | The thresholds between a need's words: three integers in 1 … 1 000, strictly increasing. |
 | `tiredness_model` | [TirednessModel](#configure-needs-block-tirednessmodel) | no | `"linear"` | — | How tiredness moves: `linear` (the rates above, today's behaviour) or `three-process` (the Three-Process Model of Alertness, Åkerstedt & Folkard 1995/1997, with felt sleepiness on the Karolinska Sleepiness Scale). Base only. |
 | `tiredness_per_hour` | whole number | no | `60` | 10 to 500 | How much tiredness rises per hour awake: 1 000 over the ~16.7 waking hours of a day with an 8-hour night. |
 
 ### Types used above
+
+<a id="configure-needs-block-energyfeeling"></a>
+
+#### `EnergyFeeling`
+
+Whether a person feels low on energy after missed meals (`pr-fn-felt-needs.md` D-FN-3). Declared with `ARC-401` so that the section changes encoding once; nothing reads it until the energy word is built.
+
+**Type:** `off` or `on`.
+
+- `off`: No such feeling: today's behaviour.
+- `on`: Felt from `energy_low_from`.
+
+<a id="configure-needs-block-hungerfeeling"></a>
+
+#### `HungerFeeling`
+
+What a person feels of their hunger level (`ARC-401`).
+
+**Type:** `level` or `meal-swells`.
+
+- `level`: The level itself, at every second: today's behaviour.
+- `meal-swells`: The level, eased between the times of day the person usually eats, which they learn from their own meals (`src/felt_hunger.rs`).
 
 <a id="configure-needs-block-hungermodel"></a>
 
