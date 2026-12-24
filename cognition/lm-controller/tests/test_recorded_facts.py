@@ -25,12 +25,13 @@ from record_facts import FIXTURE, SECOND, kinds, record
 
 import mineworld_cognition
 from mineworld_cognition.controller import triggers
+from mineworld_cognition.controller.received import Received, SoldAt
 from mineworld_cognition.controller.triggers import complaint_line, detect
 from mineworld_cognition.inspect.claims.lines import Line, line_of
 from mineworld_cognition.inspect.claims.owned import World, entity_of
 from mineworld_cognition.inspect.claims.promises import WITHIN_S, promises
 from mineworld_cognition.memory.names import NameBook
-from mineworld_cognition.memory.render import RENDERERS
+from mineworld_cognition.memory.render import RENDERERS, decode
 
 RECORDED: dict[str, dict[str, Any]] = json.loads(FIXTURE.read_text(encoding="utf-8"))
 FACTS = {
@@ -172,3 +173,15 @@ def test_an_item_that_is_handed_over_keeps_an_offer() -> None:
     later = fact.model_copy(update={"at": fact.at + 2 * WITHIN_S})
     (promise,) = promises([fact, later], [offer], World(items={item: "Coffee"}))
     assert promise.kept
+
+
+def test_what_is_handed_over_names_its_giver_and_a_purchase_its_place() -> None:
+    fact, received = FACTS["items-transferred"], Received()
+    body = RECORDED["items-transferred"]["fact"]["payload"]["payload"]
+    received.heard([fact], EntityId(body["to"]))
+    (given,) = received.state.handed
+    assert (given.giver, given.item) == (body["from"], body["item"]["entity"])
+    assert (given.count, given.at) == (body["count"], fact.at)
+    sale = decode(SoldAt, FACTS["sold"])
+    assert sale is not None
+    assert sale.place.entity == RECORDED["sold"]["fact"]["payload"]["payload"]["place"]["entity"]
