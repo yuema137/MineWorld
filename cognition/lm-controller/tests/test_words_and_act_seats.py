@@ -207,7 +207,7 @@ def test_hosted_the_next_prompt_says_which_words_were_not_said(tmp_path: Path) -
         await hosted.answered()
 
     run(hosted.serves(then))
-    unsaid = "What I wanted to say to Bob was not said: they had said something else by then."
+    unsaid = "Day 1 00:00: What I wanted to say to Bob was not said: they had said something else by then."
     assert [unsaid in _prompt(request) for request in hosted.backend.requests] == [False, True]
 
 
@@ -284,7 +284,7 @@ class _Shop(FakeRun):
             self._to_send.appendleft(json.dumps(answer | {"perceived": [mine], "through": "9"}))
 
 
-UNMET = 'What I chose to do ("purchase") did not happen: busy.'
+UNMET = 'Day 1 00:00: What I chose to do ("purchase") did not happen: busy.'
 
 
 @pytest.fixture
@@ -318,6 +318,19 @@ def test_lockstep_the_next_prompt_says_once_what_did_not_happen(
     assert status == 0
     assert [UNMET in _prompt(request) for request in asked] == [True, False]
     assert [record.input.unmet for record in _decisions(tmp_path)] == [(), (UNMET,), ()]
+
+
+@pytest.mark.usefixtures("shop")
+def test_lockstep_what_did_not_happen_keeps_its_own_time_overnight(tmp_path: Path) -> None:
+    evening, morning = 21 * 3600 + 40 * 60, 86_400 + 5 * 3600 + 40 * 60
+    frames = [
+        hello(),
+        *(_step(at, _line(e, at=at, ends=None)) for at, e in ((evening, "2"), (morning, "12"))),
+    ]
+    backend = _Turns(_both(BUY), json.dumps(BUY), _both({"act": "nothing", "offer": None}))
+    serve(tmp_path, [*frames, {"t": "bye"}], backend, controller=ON)
+    last = _prompt(backend.requests[-1])
+    assert UNMET.replace("Day 1 00:00", "Day 1 21:40") in last
 
 
 @pytest.mark.usefixtures("shop")

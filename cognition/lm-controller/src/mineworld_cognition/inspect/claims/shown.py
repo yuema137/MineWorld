@@ -48,7 +48,7 @@ class Sources:
         refusals = refusal_notes(decision.record)
         prompt = [message.text for message in request.messages]
         texts: list[tuple[Status, str]] = [
-            ("shown", "\n".join([*prompt, given.to_fill, *facts, *refusals])),
+            ("shown", "\n".join([*prompt, given.to_fill, *facts, *refusals, *given.unmet])),
             ("told", "\n".join([given.trigger.words, *(x.text for x in speech if not x.mine)])),
             ("own", "\n".join(x.text for x in speech if x.mine)),
         ]

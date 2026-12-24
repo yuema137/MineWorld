@@ -693,35 +693,39 @@ def test_the_walk_goes_once_when_the_deadline_passes_at_the_words(walk: dict[str
         (World([answer(HELLO, BUY)]), ()),
         (
             World([answer(HELLO, BUY)], {"purchase": ["busy", "busy"]}),
-            ('What I chose to do ("purchase") did not happen: busy.',),
+            ('Day 1 01:08: What I chose to do ("purchase") did not happen: busy.',),
         ),
         (
             World([answer(HELLO, BUY)], {"talk": ["busy", "busy"]}),
-            ("What I wanted to say to Bob was not said: busy.",),
+            ("Day 1 01:08: What I wanted to say to Bob was not said: busy.",),
         ),
         (
             World([answer(HELLO, BUY)], current=[False]),
-            ("What I wanted to say to Bob was not said: they had said something else by then.",),
+            (
+                "Day 1 01:08: What I wanted to say to Bob was not said: they had said something else by then.",
+            ),
         ),
         (
             World([answer(HELLO, BUY)], speaking=True, held=None),
-            ("What I wanted to say to Bob was not said: the moment had passed.",),
+            ("Day 1 01:08: What I wanted to say to Bob was not said: the moment had passed.",),
         ),
         (
             World([answer(UNKNOWN, BUY)]),
-            ("What I wanted to say to Bob was not said: it named nobody I know of.",),
+            ("Day 1 01:08: What I wanted to say to Bob was not said: it named nobody I know of.",),
         ),
         (
             World([answer(LEAK, NOTHING)]),
-            ("What I wanted to say to Bob was not said: it was not in words that people use.",),
+            (
+                "Day 1 01:08: What I wanted to say to Bob was not said: it was not in words that people use.",
+            ),
         ),
         (
             World([answer(BYE | {"words": ""}, NOTHING)], {"end-conversation": ["busy", "busy"]}),
-            ("My taking leave of Bob did not happen: busy.",),
+            ("Day 1 01:08: My taking leave of Bob did not happen: busy.",),
         ),
         (
             World([answer(HELLO, GO), lambda: Refused(OVER)], {"walk-to": ["unavailable"]}),
-            ('What I chose to do ("walk to Park") did not happen: unavailable.',),
+            ('Day 1 01:08: What I chose to do ("walk to Park") did not happen: unavailable.',),
         ),
         # Refused, and then given up by the person themselves: they know, and chose.
         (

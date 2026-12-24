@@ -30,6 +30,7 @@ from mineworld_sdk.wire.ids import ActionTypeId, EventId
 
 from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import Completion, CompletionRequest
+from mineworld_cognition.compress.summarize import clock, day_number
 from mineworld_cognition.controller.choice import ContentFailure
 from mineworld_cognition.controller.consult import (
     LAYERS,
@@ -113,6 +114,8 @@ class _Half:
     wanted: str | None = None
     """That what the last readable answer decided did not come about, as the person would say it; `None` when it decided
     nothing."""
+    decided_at: int = 0
+    """The world second of the situation that answer was given in."""
     note: str | None = None
     """Why that did not come about: what the world said, or what stood in the way."""
     last_reask_spent: bool = False
@@ -136,10 +139,12 @@ class _Half:
 
     @property
     def unmet(self) -> str | None:
-        """What the next prompt says of a half that was decided and did not come about: a past fact, no advice."""
+        """What the next prompt says of a half that was decided and did not come about: a past fact, no advice.
+        It carries its time, as a remembered line does, since the next prompt may be a night later."""
         if self.wanted is None or self.end in ("accepted", "none"):
             return None
-        return f"{self.wanted}: {self.reason}."
+        when = f"Day {day_number(self.decided_at)} {clock(self.decided_at)}"
+        return f"{when}: {self.wanted}: {self.reason}."
 
 
 async def decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
@@ -266,6 +271,7 @@ class _Parts:
         self._recalls_cut = completion.finish == "length"
         for half in asked:
             half.note, half.wanted = None, _wanted(half.part, choice, self._shown)
+            half.decided_at = self._shown.at
         if words in asked:
             self._aloud = choice.talk in ("say", "end") and choice.words != ""
         for half, verdict in zip((words, act), self._judged(choice), strict=True):
