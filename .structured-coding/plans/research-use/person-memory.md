@@ -530,6 +530,7 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | Freeze | [x] 2026-12-23 |
 | K-1 | [x] merged 2026-12-24, #894 |
 | T-10 corrected: a test that cannot be run is replaced by a narrower one, and T-10b split off | [x] 2026-12-24, §§5.1, 7, 10; coordinator, wording by the red team. No ruling of §9 and no threshold changes |
-| MA-2a | [ ] written, on `main` after #861 and K-1; T-1 to T-9 and T-10b run, T-10 to T-12 not yet run |
-| Red-team review of MA-2a's code | [ ] 2026-12-24: the world part matches this design; three corrections (an instant after a save's end, fewer than three seeds, a thing met again after its time) and three smaller ones made, to be checked |
+| MA-2a, #912 | [ ] merged, not accepted: T-1 to T-10b PASS; T-11 and T-12 not yet run. No world may list `recollection` before both pass |
+| T-10 | [x] PASS, 2026-12-24: 12 people of Market Town, seeds 101, 102 and 103, 40 days each, compared on days 2, 8, 30 and 40: 653 rows expected, 0 different, 16 forgotten by day 40. The binary was built from `110279953`, before `main`'s #902 changed how a walk's clock ends; the pack and the world are the same since |
+| Red-team review of MA-2a's code | [x] 2026-12-24, three readings: the world part matches this design; the corrections of the measuring tool, the section and the tests are made and were read again |
 | MA-1, reduced | [ ] |
