@@ -26,7 +26,7 @@ use headless::{Tables, fresh, mineworld, stderr, stdout};
 use mineworld_contracts::{Causation, EntityKey, WorldTime};
 use mineworld_persistence::{Durability, Manifest, PersistenceBackend, SqliteBackend};
 use mineworld_worldpack::WorldPack;
-use serde_json::{Value, json};
+use serde_json::Value;
 use support::{Client, SaveDir, Server};
 
 const ROOM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/ballot-room");
