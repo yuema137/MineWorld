@@ -3,7 +3,8 @@ with a scripted model that speaks and acts in one answer (`ARC-402`).
 
 - whoever can talk to somebody greets them, and in the same answer buys the first thing the prompt offers for sale;
 - with `keep_reasons` it says why it buys (`WHY`);
-- in each life of this process, Alice first gives Bob one thing instead;
+- in each life of this process, once Alice has been told what she got, she gives Bob one thing instead: by then Bob has
+  looked at what he holds, and not a cake, which he buys himself;
 - an answer asked for again holds only the keys of the half that came back.
 """
 
@@ -22,7 +23,7 @@ from mineworld_cognition.backend.scripted import ScriptedBackend
 WHY = "to have it with Quillfeather at noon"
 """Nothing in the town says this, so wherever it is found it came from the person's reason."""
 FOR_SALE = re.compile(r"^(\d+)\. buy one ", re.MULTILINE)
-FOR_BOB = re.compile(r"^(\d+)\. give one .* to Bob Achterberg", re.MULTILINE)
+FOR_BOB = re.compile(r"^(\d+)\. give one (?!Cake).* to Bob Achterberg", re.MULTILINE)
 given: list[str] = []
 
 
@@ -31,7 +32,7 @@ def two_part(request: CompletionRequest) -> Completion:
     people = talk_to(request)
     asked = json.dumps(request.output_schema)
     chosen = buys = FOR_SALE.search(user)
-    if not given and '"act"' in asked and (gift := FOR_BOB.search(user)):
+    if not given and "I now have: " in user and '"act"' in asked and (gift := FOR_BOB.search(user)):
         chosen = gift
         given.append(gift[0])
     whole: dict[str, object] = {
