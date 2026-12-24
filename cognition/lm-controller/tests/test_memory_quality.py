@@ -1,0 +1,219 @@
+"""The measuring tool of `person-memory.md` §7 on hand-made streams (T-10, T-12): what counts as an own act, how M-1
+judges, and that the oracle of `agree` applies the rules of `ARC-405`. No binary, no model: the runs themselves are the
+operator's of the tool, not of this suite.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sqlite3
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+import yaml
+from mineworld_sdk.wire.ids import JsonValue
+from test_recollection import BREAD, COFFEE, DAY, NINE, bought, observation, saw, thing, voted
+
+TOOL = Path(__file__).parent.parent / "tools" / "memory_quality.py"
+WORLDS = Path(__file__).parents[3] / "worlds"
+ME, BEN, SHOP, MART, KIOSK = "11", "12", "48", "4", "5"
+FOOD = frozenset({BREAD})
+PEOPLE = frozenset({ME, BEN})
+
+
+def _load() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("memory_quality", TOOL)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+tool = _load()
+
+type Fact = dict[str, JsonValue]
+
+
+def fact(number: int, at: int, kind: str, payload: JsonValue) -> Fact:
+    return {"id": str(number), "at": at, "event_type": kind, "payload": {"payload": payload}}
+
+
+def item(entity: str) -> JsonValue:
+    return {"entity": entity, "entity_type": "item"}
+
+
+def sold(number: int, at: int, *, buyer: str = ME, price: int = 267, place: str = MART) -> Fact:
+    shop: JsonValue = {"entity": place, "entity_type": "place"}
+    payload: JsonValue = {
+        "seller": SHOP,
+        "buyer": buyer,
+        "item": item(BREAD),
+        "count": 1,
+        "price": price,
+        "place": shop,
+    }
+    return fact(number, at, "sold", payload)
+
+
+def meal(number: int, at: int, *items: str) -> Fact:
+    person: JsonValue = {"entity": ME, "entity_type": "person"}
+    return fact(number, at, "meal-ended", {"person": person, "items": [item(i) for i in items]})
+
+
+def vote(number: int, at: int, voter: str = ME) -> Fact:
+    person: JsonValue = {"entity": voter, "entity_type": "person"}
+    return fact(number, at, "voted", {"ballot": 1, "voter": person, "choice": "yes"})
+
+
+def test_an_own_act_is_mine_the_newest_of_its_subject_and_not_after_the_question() -> None:
+    stream = [
+        sold(1, NINE),
+        sold(2, DAY),
+        sold(3, DAY + 60, buyer=BEN),
+        meal(4, DAY + 120, BREAD),
+        meal(5, DAY + 180, COFFEE),
+        vote(6, DAY + 240),
+        sold(7, 9 * DAY),
+    ]
+    acts = tool.acts_of(stream, ME, FOOD, 2 * DAY)
+    # Coffee alone is no meal of food; Ben's bread is not mine; day 9 has not come.
+    assert [(act.kind, act.event) for act in acts] == [("bought", 2), ("ate", 4), ("voted", 6)]
+
+
+def test_the_page_a_person_is_asked_with_is_the_section_itself() -> None:
+    """The mutant of T-12, the reserved bytes given to own acts, fails the shop threshold: a crowd of own rows, and
+    the bread on offer here is still shown."""
+    from memory_fixtures import seat_view
+
+    from mineworld_cognition.memory.names import NameBook
+
+    crowd = [thing(n, source="mine") for n in range(40)]
+    with seat_view() as store:
+        page = tool.page_of(observation([*crowd, saw(BREAD, 95)]), NameBook.load(store))
+        elsewhere = tool.page_of(
+            observation([*crowd, saw(BREAD, 95)], bread_here=False), NameBook.load(store)
+        )
+        nothing = tool.page_of(observation([saw(COFFEE, 96)]), NameBook.load(store))
+    assert page.offered == {BREAD} and page.offered_shown and 95 in page.cited
+    assert elsewhere.offered == frozenset() and nothing.offered == frozenset()
+    assert 0 < page.bytes <= 600
+
+
+def _shares() -> dict[str, object]:
+    return {threshold.key: tool.Share() for threshold in tool.THRESHOLDS}
+
+
+def _page(*cited: int) -> object:
+    return tool.Page(frozenset(cited), frozenset(), False, 0)
+
+
+def test_acts_are_counted_by_age_and_a_vote_of_the_first_day_apart() -> None:
+    noon = 29 * DAY + 12 * 3_600
+    acts = [
+        tool.Act("bought", BREAD, noon - 7 * DAY, 10),
+        tool.Act("bought", COFFEE, noon - 7 * DAY - 1, 11),
+        tool.Act("voted", "1", NINE, 12),
+    ]
+    shares = _shares()
+    tool.judge(shares, acts, _page(10, 12), "ann", noon)
+    counted = {key: (share.asked, share.shown) for key, share in shares.items()}  # pyright: ignore
+    assert counted == {"week": (1, 1), "month": (1, 0), "vote": (1, 1), "shop": (0, 0)}
+
+
+def test_a_missed_threshold_fails_and_names_who_and_nothing_asked_is_not_a_pass() -> None:
+    shares = _shares()
+    assert tool.verdict(shares)[0] is False
+    for key in shares:
+        for _ in range(100):
+            shares[key].add(True, "")  # pyright: ignore
+    assert tool.verdict(shares)[0] is True
+    for number in range(30):
+        shares["week"].add(False, f"ann {number}")  # pyright: ignore
+    met, lines = tool.verdict(shares)
+    assert not met
+    assert lines[0].startswith("FAIL") and "100 of 130 (77 %, at least 80 %)" in lines[0]
+    assert "ann 0" in lines[1]
+
+
+def test_the_oracle_counts_days_restarts_on_another_shop_and_forgets() -> None:
+    """The rules of ARC-405 by hand: two days at one shop are two days; another shop starts again; what is over
+    leaves at the next taught fact, also one that teaches me nothing of my own."""
+    two = [sold(1, NINE), sold(2, NINE + 60), sold(3, DAY)]
+    held = tool.expected(two, ME, FOOD, PEOPLE, DAY)
+    key = ("economy.i-bought", BREAD)
+    assert (held[key].days, held[key].first, held[key].newest) == (2, 1, 3)
+    moved = tool.expected([*two, sold(4, 2 * DAY, place=KIOSK)], ME, FOOD, PEOPLE, 2 * DAY)
+    assert (moved[key].days, moved[key].first) == (1, 4)
+
+    stream = [vote(1, NINE), sold(2, NINE + 60)]
+    on_the_last_day = tool.expected(
+        [*stream, sold(9, 30 * DAY, buyer=BEN)], ME, FOOD, PEOPLE, 99 * DAY
+    )
+    assert set(on_the_last_day) == {key, ("governance.my-vote", "1")}
+    after = tool.expected([*stream, sold(9, 31 * DAY, buyer=BEN)], ME, FOOD, PEOPLE, 99 * DAY)
+    assert set(after) == {("governance.my-vote", "1")}
+    # A fact of a kind that teaches nothing clears nothing.
+    quiet = [*stream, fact(9, 31 * DAY, "weather-changed", {})]
+    assert key in tool.expected(quiet, ME, FOOD, PEOPLE, 99 * DAY)
+
+
+def test_the_packs_rows_are_read_in_the_oracles_shape_and_a_difference_is_named() -> None:
+    row = {**bought(BREAD, 3), "value": [267, MART], "last_at": DAY, "days": 2, "cites": ["1", "3"]}
+    mine = {**voted(1, 8), "value": "yes"}
+    theirs = tool.disclosed([row, saw(COFFEE, 5), mine])
+    ours = tool.expected(
+        [sold(1, NINE), sold(3, DAY), vote(8, DAY + 60)], ME, FOOD, PEOPLE, 2 * DAY
+    )
+    key = ("economy.i-bought", BREAD)
+    assert theirs[key] == ours[key]
+    assert tool.differences("ann", {key: ours[key]}, {key: theirs[key]}) == []
+    late = {**row, "days": 3}
+    assert len(tool.differences("ann", {key: ours[key]}, tool.disclosed([late]))) == 1
+    assert len(tool.differences("ann", {key: ours[key]}, {})) == 1
+
+
+@pytest.mark.parametrize("remembering", [True, False])
+def test_the_two_towns_differ_by_the_pack_alone(tmp_path: Path, remembering: bool) -> None:
+    into = tmp_path / "town"
+    tool.town(WORLDS / "market-town", into, remembering=remembering)
+    world = yaml.safe_load((into / "world.yaml").read_text(encoding="utf-8"))
+    was = yaml.safe_load((WORLDS / "market-town" / "world.yaml").read_text(encoding="utf-8"))
+    added = ["governance", "recollection"] if remembering else ["governance"]
+    assert world["systems"] == was["systems"] + added
+    assert world["configure"] == [*was["configure"], "governance"]
+    decisions = yaml.safe_load((into / "decisions.yaml").read_text(encoding="utf-8"))
+    rule = decisions["models"]["rule"]["parameters"]
+    assert rule["needs"], "what the world already said is kept"
+    assert rule["governance"]["stances"][0]["provision"] == tool.PROVISION
+    assert "Bread" in tool.food_names(into) and "Coffee" not in tool.food_names(into)
+    assert len(tool.population(into)) == 12
+    with pytest.raises(tool.Unmeasured, match="exists already"):
+        tool.town(WORLDS / "market-town", into)
+
+
+def test_facts_sealed_and_not_sealed_are_counted_and_the_newest_snapshot_measured() -> None:
+    connection = sqlite3.connect(":memory:")
+    connection.executescript(
+        "CREATE TABLE facts (event_id INTEGER); CREATE TABLE sealed (last_event_id INTEGER);"
+        "CREATE TABLE snapshots (revision INTEGER, snapshot BLOB);"
+        "INSERT INTO sealed VALUES (900);"
+        "INSERT INTO snapshots VALUES (1, x'0000'), (7, x'000000');"
+    )
+    assert tool.facts_and_snapshot(connection) == (900, 3)
+    connection.execute("INSERT INTO facts VALUES (905)")
+    assert tool.facts_and_snapshot(connection) == (905, 3)
+
+
+def test_a_failing_binary_is_not_a_verdict(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    into = tmp_path / "town"
+    tool.town(WORLDS / "market-town", into)
+    given = ["gate", str(into), "--save", str(tmp_path), "--mineworld", "/usr/bin/false"]
+    if not Path("/usr/bin/false").exists():
+        pytest.skip("needs a program that fails")
+    assert tool.main(given) == 2
+    assert "INCONCLUSIVE" in capsys.readouterr().err
