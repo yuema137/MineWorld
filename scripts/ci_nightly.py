@@ -58,7 +58,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "artifacts" / "nightly"
 MAIN = "refs/heads/main"
 WORKFLOW = "nightly.yml"
-GROUPS = ("parity-long", "stability", "clients", "repeat", "memory-scale", "optional")
+GROUPS = ("parity-long", "stability", "clients", "repeat", "memory-scale", "optional", "acceptance")
 # The flake samples of one OS: the nightly's repeat shards, which together run the whole suite (ARC-149 item 7;
 # every OS since ARC-110's note of 2026-11-30), and `main`'s push run's job of the same suite.
 REPEAT_SHARDS = (("linux", 3, "test"), ("mac", 3, "test-macos"), ("windows", 5, "test-windows"))
@@ -80,6 +80,8 @@ JOBS = (
     *((f"memory-scale-12-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")),
     # S30-h1: optional packs' nightly checks and the workspace without them (X-S30-19).
     ("optional-linux", "optional"),
+    # #913: the long acceptance runs that `core` has no time for (ci_layer.py ACCEPTANCE).
+    ("acceptance-linux", "acceptance"),
 )
 WEEKLY_WORKFLOW = "weekly.yml"
 WEEKLY_JOBS = tuple(f"memory-scale-100-{os_name}" for os_name in ("linux", "mac", "windows"))

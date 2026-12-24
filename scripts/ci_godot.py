@@ -59,6 +59,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import ci_ignored
 import ci_shard
 from ci_repeat import render as render_samples
 from ci_repeat import repeat
@@ -133,17 +134,13 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                # N2-C4 (ARC-374): both clients sleep until morning and the host runs the night fast. In no job until
                # 2026-12-24, so #852 broke all six tests unseen
                "client_advance"]
-# Test files with an ignored test that needs Godot and that no job runs, each with its reason. Any other such file
-# must be in GODOT_TESTS or named by a layer of ci_layer.py (`unrun_failures`, in the self-test), so a new one cannot
-# be left out silently as client_advance was. The list may only shrink: giving a file a job removes it here.
-_NO_JOB = "no job has run it (#913)"
-GODOT_NOT_RUN: dict[str, str] = {
-    **dict.fromkeys(["client_2d_bodies", "client_2d_many", "client_2d_occupancy", "client_2d_station",
-                     "client_3d_market", "client_3d_undrawn", "client_trade", "drawn_speed_3d", "label_declutter",
-                     "label_declutter_2d", "layout_coverage"], _NO_JOB),
-    "request_rate_2d": "an operator's machine only, as its tests say",
-}
-GODOT_IGNORE = re.compile(r'#\[ignore = "[^"]*\bGodot\b')
+# Godot test files that only the nightly's two Linux `clients` shards run (#913: no job ran them until 2026-12-24). Not
+# per pull request, where jobs are the bottleneck, and not on macOS and Windows, whose `clients` jobs have no minutes
+# left. A pull request that changes one of them says so in its plan (ci_impact.py) and runs it by hand. That every
+# ignored test is in a job or on a list of reasons is ci_ignored.py's check, run by this file's self-test.
+GODOT_NIGHTLY = ["client_2d_bodies", "client_2d_many", "client_2d_occupancy", "client_2d_station", "client_3d_market",
+                 "client_3d_undrawn", "client_trade", "drawn_speed_3d", "label_declutter", "label_declutter_2d",
+                 "layout_coverage"]
 # Godot test targets that a pull request's impact run gives their own job, never an `impact-godot` shard
 # (`tests --impact`), as a full run does: `client_far_field`'s 3D renders take about 63 min on lavapipe
 # (#657's proof run 46555274059: 3 756 s), so in a 60-minute impact shard they ran out the clock
@@ -227,27 +224,6 @@ HOSTED_UNRUNNABLE: dict[str, str] = {
 QC5B_RULED = frozenset({"two_d_display_settings_take_effect",
                         "the_language_chosen_in_2d_is_in_the_3d_clients_first_frame"})
 OSES = ("Linux", "Darwin", "Windows")
-
-
-def godot_test_files() -> set[str]:
-    """The CLI's test files with an ignored test whose reason names Godot."""
-    return {path.stem for path in (ROOT / "tools/cli/tests").glob("*.rs")
-            if GODOT_IGNORE.search(path.read_text(encoding="utf-8"))}
-
-
-def layer_test_targets() -> set[str]:
-    """The test targets that a layer of ci_layer.py runs with `--ignored`."""
-    import ci_layer  # here: ci_layer's own programs start this one
-    return {command[command.index("--test") + 1] for commands in ci_layer.LAYERS.values() for command in commands
-            if "--test" in command and "--ignored" in command}
-
-
-def unrun_failures(files: set[str], run: set[str], not_run: dict[str, str]) -> list[str]:
-    """Every ignored Godot test file is run by a job or listed as not run; never both, and no stale entry."""
-    return ([f"{name}: ignored Godot tests that no job runs; add it to GODOT_TESTS or to a layer"
-             for name in sorted(files - run - set(not_run))]
-            + [f"{name}: in GODOT_NOT_RUN, but a job runs it" for name in sorted(run & set(not_run))]
-            + [f"{name}: in GODOT_NOT_RUN, but it has no ignored Godot test" for name in sorted(set(not_run) - files)])
 
 
 def ruled_list_failures(unrunnable: dict[str, str]) -> list[str]:
@@ -603,12 +579,12 @@ def godot_tests_command(*libtest: str, targets: list[str] | None = None) -> list
     return [*command, "--", "--ignored", *libtest]
 
 
-def shard_targets(text: str, impact: bool = False) -> tuple[list[str], str]:
+def shard_targets(text: str, impact: bool = False, nightly: bool = False) -> tuple[list[str], str]:
     """The Godot test targets of shard K/N (or K,L/N), partitioned by GODOT_WEIGHTS with ci_shard's
     longest-processing-time rule, and a one-line account of the whole partition for the log. `impact`
-    leaves out IMPACT_OWN_JOB's targets, which an impact run gives their own job."""
+    leaves out IMPACT_OWN_JOB's targets, which an impact run gives their own job; `nightly` adds GODOT_NIGHTLY's."""
     indices, count = ci_shard.parse_shard(text)
-    listed = [t for t in GODOT_TESTS if not (impact and t in IMPACT_OWN_JOB)]
+    listed = [t for t in GODOT_TESTS + (GODOT_NIGHTLY if nightly else []) if not (impact and t in IMPACT_OWN_JOB)]
     shards = ci_shard.partition(listed, count, GODOT_WEIGHTS)
     loads = [sum(GODOT_WEIGHTS.get(t, ci_shard.DEFAULT_WEIGHT) for t in shard) for shard in shards]
     account = ", ".join(f"{n}/{count}: {len(shard)} targets ~{load} s"
@@ -852,11 +828,16 @@ def warm_3d_client(system: str, skips: dict[str, str]) -> None:
 
 def tests_targets(system: str, shard: str | None, impact: bool) -> tuple[list[str] | None, bool]:
     """The targets this `tests` run takes (None: every target) and whether IMPACT_OWN_JOB's are left out: on an
-    impact run, and in the nightly clients jobs of OWN_JOB_SYSTEMS (#746)."""
+    impact run, and in the nightly clients jobs of OWN_JOB_SYSTEMS (#746). The nightly's Linux shards also take
+    GODOT_NIGHTLY's."""
     own = impact or system in OWN_JOB_SYSTEMS
     if shard is not None:
-        return shard_targets(shard, own)[0], own
+        return shard_targets(shard, own, runs_nightly_list(system, impact))[0], own
     return ([t for t in GODOT_TESTS if t not in IMPACT_OWN_JOB] if own else None), own
+
+
+def runs_nightly_list(system: str, impact: bool) -> bool:
+    return system == "Linux" and not impact
 
 
 def run_tests(system: str, shard: str | None = None, impact: bool = False) -> int:
@@ -865,7 +846,7 @@ def run_tests(system: str, shard: str | None = None, impact: bool = False) -> in
     own = (f"; in their own job: {', '.join(f'{t} ({j})' for t, j in IMPACT_OWN_JOB.items())}"
            if own_left_out else "")
     if shard is not None:
-        _, account = shard_targets(shard, own_left_out)
+        _, account = shard_targets(shard, own_left_out, runs_nightly_list(system, impact))
         print(f"[godot] shard {shard} of the Godot tests: {' '.join(targets or [])} (partition: {account}){own}",
               flush=True)
     elif own:
@@ -1038,14 +1019,8 @@ def self_test() -> int:
     truncated = ["[slice] drive: walking in", "  ok  the door opens"]
     seated = ["rows     345", "all seat checks pass"]
     tests = ["client_2d::a", "client_2d::b"]
-    unrun = unrun_failures(godot_test_files(), set(GODOT_TESTS) | layer_test_targets(), GODOT_NOT_RUN)
-    for failure in unrun:
-        print(f"[self-test] {failure}")
     cases = [
-        ("every ignored Godot test file is run by a job or listed as not run", unrun == []),
-        ("a Godot test file in no job and on no list is named", len(unrun_failures({"a", "b"}, {"a"}, {})) == 1),
-        ("a file listed as not run that a job runs is named", len(unrun_failures({"a"}, {"a"}, {"a": "r"})) == 1),
-        ("a listed file without such a test is named", len(unrun_failures(set(), set(), {"a": "r"})) == 1),
+        *ci_ignored.self_test(set(GODOT_TESTS) | set(GODOT_NIGHTLY)),
         ("a summary pass and no FAIL line is PASS", judge_probe(passing)[0] == "PASS"),
         ("a CHECKS FAILED summary is FAIL, with the line", judge_probe(failing) == ("FAIL", ["1 DRIVE CHECKS FAILED",
                                                                                          "FAIL the door opens (expected Cafe.Door)"])),
@@ -1091,7 +1066,8 @@ def self_test() -> int:
         ("an unruled third name on the not-run list is refused",
          bool(ruled_list_failures({**HOSTED_UNRUNNABLE, "three_d_x": "r"}))),
         ("every OS has a pinned build", set(ASSETS) == set(OSES) and all(len(pin) == 128 for _, pin, _ in ASSETS.values())),
-        ("every weighed Godot target is a Godot test target", set(GODOT_WEIGHTS) <= set(GODOT_TESTS)),
+        ("every weighed Godot target is a Godot test target", set(GODOT_WEIGHTS) <= set(GODOT_TESTS + GODOT_NIGHTLY)),
+        ("no Godot target is on both lists", not set(GODOT_TESTS) & set(GODOT_NIGHTLY)),
         ("the two Linux shards hold every Godot target exactly once",
          sorted(shard_targets("1/2")[0] + shard_targets("2/2")[0]) == sorted(GODOT_TESTS)),
         ("shards 1,2/2 together are the whole list", shard_targets("1,2/2")[0] == sorted(GODOT_TESTS)),
@@ -1114,9 +1090,13 @@ def self_test() -> int:
         *[(f"the nightly clients job on {system} leaves client_far_field out ({how})",
            (lambda t: t[1] and t[0] is not None and "client_far_field" not in t[0])(tests_targets(system, shard, False)))
           for system in ("Linux", "Windows") for how, shard in (("unsharded", None), ("shard 2/2", "2/2"))],
-        ("the Linux shards without client_far_field still hold every other target exactly once",
+        ("the nightly's Linux shards hold every other target and the nightly list exactly once",
          sorted(tests_targets("Linux", "1/2", False)[0] + tests_targets("Linux", "2/2", False)[0])
-         == sorted(t for t in GODOT_TESTS if t not in IMPACT_OWN_JOB)),
+         == sorted(t for t in GODOT_TESTS + GODOT_NIGHTLY if t not in IMPACT_OWN_JOB)),
+        ("no impact shard and no other OS takes the nightly list",
+         not set(GODOT_NIGHTLY) & {t for system, shard, impact in (("Linux", "1,2,3/3", True), ("Windows", "1/1", False),
+                                                                 ("Darwin", "1/1", False))
+                                   for t in tests_targets(system, shard, impact)[0]}),
         ("the nightly clients job on macOS keeps every target", tests_targets("Darwin", None, False) == (None, False)),
         ("each OS that leaves client_far_field out runs it in a nightly job of its own",
          all(f"\n  {job}:\n" in (ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")

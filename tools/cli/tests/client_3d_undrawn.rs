@@ -10,8 +10,9 @@
 //!      than waiting for a placement that cannot come
 //! ```
 //!
-//! Every test starts Godot and a server, so each is `#[ignore]`d: `cargo test` reports it as ignored, never as
-//! passed.
+//! T-1 and M-5 start Godot and a server, so they are `#[ignore]`d: `cargo test` reports them as ignored, never as
+//! passed. T-1's saves are also opened without Godot, by an ordinary test: a change of a system's version or
+//! composition that refuses them fails in its own pull request, not in the next night's run (#913).
 //!
 //! ```text
 //! cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored --test-threads=1
@@ -30,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use godot2d::World;
 use godot2d::worlds::copy_dir;
-use support::{INVITE, SaveDir};
+use support::{Client, INVITE, SaveDir};
 
 const WORLDS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds");
 const FIXTURES: &str = concat!(
@@ -110,9 +111,9 @@ fn slice(
     lines.lock().expect("lines").clone()
 }
 
-/// T-1 on one world's save fixture.
-async fn visitor_in_the_flats_is_drawn(world: &str) {
-    let save = SaveDir::new(&format!("undrawn-t1-{world}"));
+/// A server on a copy of `world`'s save fixture; the copy lives as long as the returned directory.
+async fn serve_fixture(name: &str, world: &str) -> (SaveDir, World) {
+    let save = SaveDir::new(&format!("{name}-{world}"));
     std::fs::create_dir_all(save.path()).expect("the save's directory");
     std::fs::copy(
         Path::new(FIXTURES).join(world).join("world.sqlite"),
@@ -121,6 +122,38 @@ async fn visitor_in_the_flats_is_drawn(world: &str) {
     .expect("the fixture copies");
     let pack = format!("{WORLDS}/{world}");
     let server = World::start(&["server", &pack, "--save", save.path()], None).await;
+    (save, server)
+}
+
+/// T-1's saves open under this binary, and `visitor` stands in The Flats in each.
+#[tokio::test]
+async fn the_saves_of_t1_open_with_the_visitor_in_the_flats() {
+    for world in ["market-town", "social-cafe"] {
+        let (_save, server) = serve_fixture("undrawn-opens", world).await;
+        let mut client = Client::connect(server.address).await;
+        client.join("visitor").await;
+        let seen = serde_json::to_value(client.observation().await).expect("serializes");
+        let here = &seen["self_location"]["place"]["entity"];
+        assert!(
+            here.is_string() || here.is_u64(),
+            "{world}: no place: {seen}"
+        );
+        let place = seen["entities"]
+            .as_array()
+            .expect("entities")
+            .iter()
+            .find(|entity| entity["id"] == *here)
+            .unwrap_or_else(|| panic!("{world}: the visitor does not perceive its place: {seen}"));
+        assert!(
+            place.to_string().contains("The Flats"),
+            "{world}: the visitor is not in The Flats but in {place}"
+        );
+    }
+}
+
+/// T-1 on one world's save fixture.
+async fn visitor_in_the_flats_is_drawn(world: &str) {
+    let (_save, server) = serve_fixture("undrawn-t1", world).await;
     let lines = slice(
         server.address,
         world,

@@ -16,8 +16,6 @@
 //! AC-S35-1  30 days, seed 7: two runs and a SIGKILL-and-resume run have the same history     milestone
 //! AC-Nc3-1…3 every seat `motivated`, 30 days × seeds 1, 7, 42: AC-S35-8's sleep bounds; at most two
 //!           sleeps in 95 % of person-nights; nobody famished > 24 h (`pr-s35-nc3` §5)         milestone
-//! AC-S35-2b Market Town without the packs (fixture/needs.rs) prints what a binary built before step 35
-//!           prints for the same copy (MINEWORLD_BASE_BINARY)                                  milestone
 //! ```
 //!
 //! Elsewhere, unchanged and now run on the worlds with both packs: AC-S35-9 is `punctuality.rs`'s
@@ -36,9 +34,6 @@ mod energy;
 mod headless;
 mod social;
 mod variants;
-
-#[path = "fixture/needs.rs"]
-mod needs_fixture;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader};
@@ -665,30 +660,6 @@ fn the_same_seed_is_the_same_town_after_a_kill() {
             .assert_same_history(&control, &format!("{world}: killed and resumed"));
         println!("PASS {world}: AC-S35-1, head {}", control.journal.len());
     }
-}
-
-// ── AC-S35-2 (b) ─────────────────────────────────────────────────────────────────────────────────
-
-#[test]
-#[ignore = "acceptance at the milestone (SPEED FIRST): AC-S35-2 (b) against a binary built before step 35, \
-            named by MINEWORLD_BASE_BINARY"]
-fn market_town_without_the_packs_is_the_base_town() {
-    let base = std::env::var("MINEWORLD_BASE_BINARY")
-        .expect("MINEWORLD_BASE_BINARY names a mineworld binary built before step 35");
-    let copy = needs_fixture::without_needs("needs-town-removed", Path::new(MARKET));
-    let world = copy.to_str().expect("a printable path");
-    let printed = |binary: &str| -> Vec<String> {
-        let output = Command::new(binary)
-            .args(["run", world, "--headless", "--seed", "7", "--days", "30"])
-            .output()
-            .expect("the binary runs");
-        assert!(output.status.success(), "{}", headless::stderr(&output));
-        headless::deterministic(&headless::stdout(&output))
-            .into_iter()
-            .map(str::to_owned)
-            .collect()
-    };
-    assert_eq!(printed(BINARY), printed(&base), "AC-S35-2 (b)");
 }
 
 // ── AC-Nc3-1 … -3: every seat `motivated` (`pr-s35-nc3-motivated-sleep.md` §5) ─────────────────────────

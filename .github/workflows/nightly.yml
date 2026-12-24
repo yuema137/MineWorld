@@ -25,7 +25,7 @@ on:
         type: boolean
         default: true
       groups:
-        description: "all, or a comma list of: parity-long, stability, clients, repeat, memory-scale, optional"
+        description: "all, or a comma list of: parity-long, stability, clients, repeat, memory-scale, optional, acceptance"
         type: string
         default: all
   # Pre-merge and mutation evidence: a workflow is dispatchable only once it is on main (F-13c-8).
@@ -485,6 +485,36 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-optional-linux
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  # ------------------------------------------------------------------------------------ acceptance
+  # The 30-day and longer acceptance runs, by name (ci_layer.py ACCEPTANCE; #913). Linux only: the same simulation
+  # runs on the other systems in the stability and repeat groups.
+  acceptance-linux:
+    name: acceptance-linux
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',acceptance,')
+    runs-on: ubuntu-24.04
+    # Not measured on a hosted runner yet; the longest recorded test took 924 s alone on a developer's machine.
+    # Tighten after the first night.
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/layer
+        with:
+          layer: acceptance
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job acceptance-linux --outcome "$STATUS" --layer acceptance
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-acceptance-linux
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -1276,6 +1306,7 @@ jobs:
       - memory-scale-12-mac
       - memory-scale-12-windows
       - optional-linux
+      - acceptance-linux
       # Noted, not judged (ci_nightly.py NOTED_JOBS): a failed cache-warm is one line in the night's text.
       - cache-warm
     if: always()

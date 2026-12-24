@@ -564,11 +564,14 @@ def fast_covered(path: str) -> bool:
 def ignored_coverage() -> dict[str, str]:
     """Test targets whose tests run only with `--ignored`, and where a pull request runs them: `godot` (the
     Godot client tests, ci_godot.GODOT_TESTS), a Python area (the `python` layer's ignored commands), or
-    `nightly` (any other layer's; no per-PR job runs them). Read from the layers, not restated."""
+    `nightly` (any other layer's; no per-PR job runs them). `late` is nightly too, but for a list that a full run does
+    not have either (ci_godot.GODOT_NIGHTLY, ci_layer.ACCEPTANCE), so a changed file of it does not make the run full: a
+    full run would cost every job and still not run it. Read from the layers, not restated."""
     def target(command: list[str]) -> str | None:
         return command[command.index("--test") + 1] if "--ignored" in command and "--test" in command else None
 
     coverage = {name: "godot" for name in ci_godot.GODOT_TESTS}
+    coverage |= dict.fromkeys([*ci_godot.GODOT_NIGHTLY, *ci_layer.ACCEPTANCE], "late")
     for area, command in ci_layer.PYTHON_AREA_COMMANDS:
         if target(command):
             coverage.setdefault(target(command), area)
@@ -581,7 +584,7 @@ def ignored_coverage() -> dict[str, str]:
 
 def cover_selected(selection: Selection, workspace: Workspace) -> None:
     """Every selected test runs somewhere (frozen I-1): a target whose tests need `--ignored` adds the layer
-    that runs them; a changed test file whose layer no PR runs makes the run full. A selection that reaches
+    that runs them; a changed test file whose layer no PR runs makes the run full (but `late`, `ignored_coverage`). A selection that reaches
     the binary's package also runs the Godot client tests and the binary-driving Python areas (M-1)."""
     coverage = ignored_coverage()
     for target in sorted(selection.tests):
@@ -594,7 +597,7 @@ def cover_selected(selection: Selection, workspace: Workspace) -> None:
             selection.reasons.append(f"{target}: its ignored tests run in impact-godot")
         elif where == "nightly" and target in selection.changed_tests:
             selection.full.append(f"{target}: a changed test file whose tests only a nightly layer runs")
-        elif where == "nightly":
+        elif where in ("nightly", "late"):
             selection.reasons.append(f"{target}: its ignored tests run nightly and at the milestone only")
         elif where is not None:
             selection.python.add(where)
