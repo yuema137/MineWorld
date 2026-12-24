@@ -490,6 +490,26 @@ def test_hosted_an_act_whose_thought_is_interrupted_keeps_its_reason(tmp_path: P
     assert model.happened[-1] == CAME
 
 
+def test_hosted_what_an_answered_prompt_told_is_not_told_again_while_the_world_considers(
+    tmp_path: Path,
+) -> None:
+    """I arrive, am told why I came and buy bread. Bob speaks before the world has answered."""
+    buys = answer(ONE_ACT, "buy", "to have for lunch")
+    model = Model(ONE_ACT, answer(ONE_ACT, "walk", TO_EAT), buys)
+    hosted = Hosted(tmp_path, model, seen(20))
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        await hosted.accept(31)
+        await hosted.sees(seen(90, place=STREET))
+        assert len(hosted.requested()) == 2
+        await hosted.hears(bob_says("300", 91))
+        await hosted.accept(92, number=4)
+
+    run(hosted.lives(then, **ON))
+    assert ["I came" in words for words in model.happened] == [False, True, False]
+
+
 @both_forms
 def test_hosted_an_interrupted_thought_has_told_nothing(tmp_path: Path, form: str) -> None:
     waits = asyncio.Event()
