@@ -10,7 +10,8 @@ the binary once (when its commands need it) and runs its share.
     weights    Windows seconds, the OS whose shards reach the cap, all measured on windows-2025: a file's from the log
                timestamps of its pytest result lines (LM_FILE_SECONDS), a command's from `[ci] exit` (COMMAND_SECONDS);
                a unit missing from the tables weighs DEFAULT_FILE or DEFAULT_COMMAND, so a new one is still placed
-    placing    heaviest first, each into the lightest shard so far (ties: the lower shard); deterministic
+    placing    heaviest first, each into the lightest shard so far (ties: the lower shard); deterministic. The files
+               that share one 100-day world run are placed as one unit (ONE_WORLD_RUN)
     a shard    shard 1 also runs the static checks; the lm-controller files a shard holds run as one pytest
                command, in file order; the other commands keep the layer's order
 
@@ -34,12 +35,12 @@ DEFAULT_COMMAND = 120.0
 """The Windows weight of an area command the table does not list."""
 
 LM_FILE_SECONDS: dict[str, float] = {
-    "test_home_retention_real.py": 1134.1,
     "test_milestone_d_fallback.py": 1126.5,
     "test_ac10.py": 1061.4,
+    "test_milestone_d_100_days.py": 913.3,
     "test_lockstep_run.py": 893.1,
-    "test_lockstep_closings.py": 700.0,
-    "test_milestone_d_100_days.py": 638.3,
+    "test_home_retention_real.py": 730.0,
+    "test_lockstep_closings.py": 550.0,
     "test_lockstep_daily_life.py": 432.9,
     "test_inspect_cli.py": 351.3,
     "test_retention_policies.py": 289.7,
@@ -69,9 +70,18 @@ LM_FILE_SECONDS: dict[str, float] = {
 four windows-2025 shards of full run 51562191315 (#861's head, 2026-12-24): a result line's time minus the previous
 one's, summed per file (each shard's total matches its pytest step's `[ci] exit` seconds within 16 s). Files under
 20 s weigh DEFAULT_FILE. The table this replaces (run 48208535669, 2026-12-09) did not know files that came since:
-`test_lockstep_closings.py` weighed 10 and took 1 106 s, which ran shard 2/4 of that run into its 75-minute cap. Its
-700 s is an estimate on the high side, not a measurement: the file was made shorter after that run. The memory scale
-probe's file is deselected in these runs and weighs nothing here; its own command is COMMAND_SECONDS'."""
+`test_lockstep_closings.py` weighed 10 and took 1 106 s, which ran shard 2/4 of that run into its 75-minute cap.
+
+Runners differ: files took 0.7 to 1.4 times as long in run 51581820917 (#900). Three weights use that run too:
+`test_milestone_d_100_days.py` is the larger of its two. `test_lockstep_closings.py`, made shorter in between, took
+398 s on a runner that needed about 0.7 of this table's seconds, so 550. `test_home_retention_real.py` took 1 213 s
+with a world run of its own, and weighs that less the 484 s it saves beside another file of ONE_WORLD_RUN. The memory
+scale probe's file is deselected in these runs and weighs nothing here; its own command is COMMAND_SECONDS'."""
+
+ONE_WORLD_RUN = ("test_ac10.py", "test_home_retention_real.py", "test_retention_real.py")
+"""The files that read `social_cafe_100` (conftest.py), a 100-day world run built once per pytest session. Each shard
+that holds one of them runs it again, about 500 s on Windows, so they are placed as one unit. In run 51562191315
+`test_ac10.py` paid for it and `test_retention_real.py`, in the same shard, took 250 s; alone it took 726 s."""
 
 COMMAND_SECONDS: dict[str, float] = {
     "test_memory_scale_probe": 1565.1,
@@ -104,14 +114,22 @@ def weight_of_command(command: list[str]) -> float:
     return DEFAULT_COMMAND
 
 
-def place(weights: list[float], count: int) -> list[int]:
-    """Each unit's shard (0-based): heaviest first into the lightest shard so far, ties to the lower shard."""
+def together(files: list[str]) -> list[int]:
+    """The units of `files` that share one shard (ONE_WORLD_RUN)."""
+    return [unit for unit, name in enumerate(files) if Path(name).name in ONE_WORLD_RUN]
+
+
+def place(weights: list[float], count: int, joined: list[int]) -> list[int]:
+    """Each unit's shard (0-based): heaviest first into the lightest shard so far, ties to the lower shard. The units
+    `joined` are placed as one, with their weights added."""
     loads = [0.0] * count
     shard_of = [0] * len(weights)
-    for unit in sorted(range(len(weights)), key=lambda index: (-weights[index], index)):
+    blocks = [[unit] for unit in range(len(weights)) if unit not in joined] + ([joined] if joined else [])
+    for block in sorted(blocks, key=lambda units: (-sum(weights[unit] for unit in units), units)):
         lightest = min(range(count), key=lambda shard: (loads[shard], shard))
-        shard_of[unit] = lightest
-        loads[lightest] += weights[unit]
+        for unit in block:
+            shard_of[unit] = lightest
+            loads[lightest] += weights[unit]
     return shard_of
 
 
@@ -129,7 +147,7 @@ def units(area_commands: list[tuple[str, list[str]]], root: Path) -> tuple[list[
 FULL_SHARDS = 4
 """The full run's `python` shards per OS (ci.yml's matrix; test_ci_execution checks they agree). Three outran the
 75-minute cap on Windows (#683's run 47935012830, fix/leave-waits-closing's 47942220640): about 3 700 s of tests per
-Windows third plus a 6-10 min build. Four carry about 3 100 s each by LM_FILE_SECONDS and COMMAND_SECONDS
+Windows third plus a 6-10 min build. Four carry about 3 050 s each by LM_FILE_SECONDS and COMMAND_SECONDS
 (measured 2026-12-24), plus a build of 8 to 12 min."""
 
 NATIVE_SHARD_SECONDS = 3200.0
@@ -149,7 +167,7 @@ def shard_commands(area_commands: list[tuple[str, list[str]]], root: Path, indic
     `area_commands` is the layer's (area, command) list; lm-controller's own pytest command is replaced by its
     files."""
     files, others, weights = units(area_commands, root)
-    shard_of = place(weights, count)
+    shard_of = place(weights, count, together(files))
     wanted = {index - 1 for index in indices}
     mine_files = [name for unit, name in enumerate(files) if shard_of[unit] in wanted]
     mine_others = [command for unit, command in enumerate(others, start=len(files)) if shard_of[unit] in wanted]
