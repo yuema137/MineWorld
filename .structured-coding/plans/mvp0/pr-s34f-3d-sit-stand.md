@@ -333,6 +333,12 @@ posture-state disappears
   the player's `Human` plays the same `sit_down` to the same pelvis point (`SliceSeating.pose_of`), and the
   correction rule (`ARC-50`) is suspended while seated, because the server's `at` and the drawn pelvis
   differ on purpose. On standing, the body returns to `at` and correction resumes.
+- **The eye on the way down and up** (#903, 2026-12-24). The first-person eye is at the `Head` bone once seated. On the
+  way it goes from the standing eye to the bone by how far the drawn hips have come (`HumanSeat.share`), and back the
+  same way. While the body is measured on the seat (`HumanSeat.measuring`: hidden, in poses that are not where the
+  person is) the eye stays where it was; it once followed those poses, down by up to 55 cm and up again. The player's
+  look is measured by a hidden copy from joining on, like everybody's (`SliceFigures.premeasure_look`); a sit asked for
+  before the copy is done does not wait for it but measures its one seat itself.
 - **Camera.** First person: the eye follows the `Head` bone, so the seated eye height is whatever the body
   gives. Third person: unchanged rig. Both are presentation only.
 - Refusals arrive as today (`_on_refused`) and are said in the HUD in the player's language: "that seat is

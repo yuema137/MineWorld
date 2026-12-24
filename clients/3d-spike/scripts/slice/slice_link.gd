@@ -594,6 +594,7 @@ func _wear(obs: MineWorldObservation) -> void:
 	if player.slot == null or player.slot.body_key != key or not has_meta("worn"):
 		set_meta("worn", true)
 		player.wear(spec, key)
+		_figures.premeasure_look(me, player.body, spec, Player.BODY_HEIGHT, player.global_position)
 		print("[link] wearing %s  [observer %s, name %s, look %s]" % [
 			character if character != "" else "(town figure)", me, obs.display_name(me), look])
 

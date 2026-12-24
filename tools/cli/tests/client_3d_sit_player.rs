@@ -48,6 +48,8 @@ struct Scene {
     taken: &'static str,
     near: &'static str,
     far: &'static str,
+    /// The most frames the client draws in a second; 0: as many as it can.
+    fps: u32,
 }
 
 #[tokio::test]
@@ -60,6 +62,7 @@ async fn the_player_sits_and_stands_in_social_cafe() {
         taken: "street-bench-north.2",
         near: "street-bench-north.3",
         far: "street-bench-south.1",
+        fps: 0,
     })
     .await;
 }
@@ -74,8 +77,46 @@ async fn the_player_sits_and_stands_in_market_town() {
         taken: "street-bench-north.2",
         near: "street-bench-north.3",
         far: "street-bench-south.1",
+        fps: 0,
     })
     .await;
+}
+
+/// #903: **the first time a look sits, the player's view goes from standing to seated and nowhere else**, at 60 and at
+/// 30 frames a second. The body is measured in hidden poses meanwhile, which the eye once followed: down by up to
+/// 55 cm and up again. On a bench the recorded clip plays; the window stool and the café chair are taken in one frame.
+/// Each run is a new client, so each sit is a first one.
+#[tokio::test]
+#[ignore = "requires Godot 4.7: cargo test -p mineworld-cli --test client_3d_sit_player -- --ignored"]
+async fn the_view_goes_from_standing_to_seated_and_nowhere_else() {
+    for (player_seat, near) in [
+        ("ivan", "street-bench-north.3"),
+        ("visitor", "window-stools.1"),
+        ("visitor", "table-1.1"),
+    ] {
+        for fps in [60, 30] {
+            let served = Served::start("social-cafe", &format!("s903-{player_seat}-{fps}")).await;
+            let scene = Scene {
+                world: "social-cafe",
+                player_seat,
+                sitter_seat: "",
+                taken: "",
+                near,
+                far: "",
+                fps,
+            };
+            let printed = run_player(served.world.address, &scene).await;
+            drop(served);
+            assert!(
+                printed
+                    .iter()
+                    .any(|l| l.starts_with(&format!("EYE-PATH near {near}:")))
+                    && printed.iter().any(|l| l == "sit play: PASS"),
+                "at {fps} frames a second on {near}:\n{}",
+                printed.join("\n")
+            );
+        }
+    }
 }
 
 /// AC-S34-8 (S34-f §5.8): **the same seat asked for by both real clients.** The 2D client clicks `window-stools.1`;
@@ -125,6 +166,7 @@ async fn both_clients_ask_for_the_same_seat() {
         taken: "",
         near: POINT,
         far: "",
+        fps: 0,
     };
     let printed = run_player(served.world.address, &scene).await;
     drop(served);
@@ -255,6 +297,7 @@ fn spawn_player(
         .arg(format!("--sit-taken={}", scene.taken))
         .arg(format!("--sit-near={}", scene.near))
         .arg(format!("--sit-far={}", scene.far))
+        .arg(format!("--sit-fps={}", scene.fps))
         .args(SLICE_3D_CI)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

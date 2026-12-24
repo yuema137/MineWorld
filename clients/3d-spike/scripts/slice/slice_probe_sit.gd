@@ -6,6 +6,8 @@
 ##   --sit-near=<point>    a free seat within reach: E sits; drawn seated only after the world says so; the first-person
 ##                         eye at the head bone; a movement key stands the player up, the body moving nothing before
 ##                         the world says it stands
+##                         and the eye never leaves the way from standing to seated meanwhile (#903)
+##   --sit-fps=<n>         draw at most n frames a second
 ##   --sit-far=<point>     a seat out of the offer's reach: E walks there by the world's walk and sits; E stands
 ##
 ## The near case also prints `SIT-RECORD {token, request}` for each request its E press sent, as it went out (the
@@ -23,6 +25,12 @@ const CASE_WAIT := 40.0
 ## seat is near enough (the first run stood two widths off and the server answered `too_far_away`, so the chain
 ## walked first; the taken case then sent more than its one `sit`).
 const STAND_OFF := 2.0
+## What the eye may do on its way from standing to seated ([method _eye_path]): leave it by, or rise again by, EYE_OFF_M
+## (a one-frame seat's cross-fade dips by 2.5 cm, a seated body breathes over 1.5 cm); and move faster than
+## EYE_M_S, twice what the recorded clip does, by no more than EYE_OFF_M either. On a seat taken in one frame (`CUT`) no
+## clip plays: there it may cover the way at twice the even speed of the cross-fade (`Human.SEAT_XFADE_S`).
+const EYE_OFF_M := 0.04
+const EYE_M_S := 1.0
 
 var _fails := 0
 var _said: Array = []
@@ -71,6 +79,7 @@ func _sit_play() -> void:
 		_tokens.append(token)
 		_requests.append(request.duplicate(true)))
 	player.set_camera(CameraRig.Mode.FIRST_PERSON)
+	Engine.max_fps = int(_sit_arg("sit-fps"))
 	await _hold(0.5)
 	print("SIT-PLAY %s" % JSON.stringify({"observer": link.client.observer, "place": link.here}))
 	if _sit_arg("sit-taken") != "":
@@ -206,6 +215,37 @@ func _sit_by_e(link: SliceLink, case: String, point: String, wait: float) -> boo
 		case, "the sitting-down never ended (%s)" % [link.player_seat.log])
 
 
+## The first-person eye as drawn in each frame of the near case's sit: [milliseconds, metres above the player].
+var _eyes: Array[Vector2] = []
+
+
+func _watch_eye() -> void:
+	_eyes.append(Vector2(Time.get_ticks_msec(), player.rig.first_person.global_position.y - player.global_position.y))
+
+
+## Whether the eye went from `standing` to `seated` without leaving the way there, turning back on it or jumping.
+func _eye_path(link: SliceLink, case: String, standing: float, seated: float) -> void:
+	var speed := EYE_M_S
+	if link.player_seat.log.any(func(l: String) -> bool: return l.ends_with(" CUT")):
+		speed = maxf(speed, 2.0 * absf(seated - standing) / Human.SEAT_XFADE_S)
+	var low := standing
+	var last := _eyes[0]
+	for e in _eyes:
+		var why := ""
+		if e.y < minf(standing, seated) - EYE_OFF_M or e.y > maxf(standing, seated) + EYE_OFF_M:
+			why = "is off the way"
+		elif seated < standing and e.y > low + EYE_OFF_M:
+			why = "rose again from %.3f m on the way" % low
+		elif absf(e.y - last.y) > EYE_OFF_M + speed * (e.x - last.x) / 1000.0:
+			why = "jumped from %.3f m in %d ms on the way" % [last.y, e.x - last.x]
+		if not _sit_check(why == "", case, "the eye at %.3f m, %d ms after E, %s from %.3f m to %.3f m" % [e.y,
+				e.x - _eyes[0].x, why, standing, seated]):
+			return
+		low = minf(low, e.y)
+		last = e
+	print("EYE-PATH %s: %d frames in %d ms, %.3f to %.3f m" % [case, _eyes.size(), last.x - _eyes[0].x, standing, seated])
+
+
 ## The first-person eye and the body seated: the eye at the `Head` bone, below the standing eye.
 ##
 ## Read once the body has been measured on the seat and its pose has settled. The first sit of a look measures the body
@@ -254,12 +294,18 @@ func _case_near(link: SliceLink, point: String) -> void:
 		return
 	var eye := player.rig.first_person.global_position.y - player.global_position.y
 	var sent_before := _sent.size()
-	if not await _sit_by_e(link, case, point, 10.0):
+	_eyes.clear()
+	get_tree().process_frame.connect(_watch_eye)
+	var sat := await _sit_by_e(link, case, point, 10.0)
+	if not sat:
+		get_tree().process_frame.disconnect(_watch_eye)
 		return
 	# what the E press sent, as it went out (AC-S34-8: compared with the 2D client's frame, never written by hand)
 	for i in range(sent_before, _sent.size()):
 		print("SIT-RECORD %s" % JSON.stringify({"token": _tokens[i], "request": _requests[i]}))
 	var view := await _seated_view(case, eye)
+	get_tree().process_frame.disconnect(_watch_eye)
+	_eye_path(link, case, eye, float(view["eye_seated"]))
 	# a movement key: one stand is sent, and the body moves nothing until the world says the player stands
 	var at := player.global_position
 	var moved := 0.0
