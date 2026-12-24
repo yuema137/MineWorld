@@ -26,11 +26,13 @@ use crate::action::Buy;
 use crate::currency::MONEY;
 use crate::event::{DeductionUnpaid, MoneyTransferred, WageUnpaid};
 
-fn decode<E: mineworld_contracts::Event + DeserializeOwned>(record: &EventRecord) -> Option<E> {
+pub(crate) fn decode<E: mineworld_contracts::Event + DeserializeOwned>(
+    record: &EventRecord,
+) -> Option<E> {
     serde_json::from_slice(record.payload_for::<E>().ok()?).ok()
 }
 
-fn money(amount: u64) -> WordingRef {
+pub(crate) fn money(amount: u64) -> WordingRef {
     WordingRef::Amount {
         value: i64::try_from(amount).unwrap_or(i64::MAX),
         unit: MONEY.to_owned(),
@@ -39,7 +41,7 @@ fn money(amount: u64) -> WordingRef {
 
 /// A payer or payee as a reference, typed by what the world says it is; `None` for an organization, which a
 /// person cannot learn the name of yet (FR-3).
-fn party(world: &WorldRead<'_>, id: EntityId) -> Option<WordingRef> {
+pub(crate) fn party(world: &WorldRead<'_>, id: EntityId) -> Option<WordingRef> {
     let role = match world.entity(id).map(|entity| entity.entity_type()) {
         Some(EntityType::Organization) => return None,
         Some(EntityType::Place) => EntityRole::Place,

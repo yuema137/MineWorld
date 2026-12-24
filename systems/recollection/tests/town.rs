@@ -1,0 +1,301 @@
+//! The integration checkpoint (`person-memory.md` §5.1): three people, one shop, one ballot, forty days,
+//! with the real owners' lessons and no model.
+//!
+//! ```text
+//! perceived      who was there holds the price; who was not holds nothing, though the fact is in the log
+//! overtaken      a price that changes while somebody is away stays as they saw it
+//! holder only    nobody is shown another's rows
+//! forgotten      after thirty days without meeting it again; a vote is still there
+//! restarted      a save stopped and resumed holds the same rows
+//! configured     a class that forgets faster, and a slot switched off, change nothing else
+//! ```
+
+mod support;
+
+use mineworld_consumption::lesson::I_ATE;
+use mineworld_contracts::{EntityKey, EntityType, Event, ItemId, WorldTime};
+use mineworld_economy::Buy;
+use mineworld_economy::lesson::{I_BOUGHT, I_WAS_PAID, PRICE_AT};
+use mineworld_governance::Choice;
+use mineworld_governance::lesson::{BALLOT_RESULT, MY_VOTE, PROVISION_IN_FORCE};
+use mineworld_kernel::SystemIdentity;
+use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
+use mineworld_presence::lesson::{LessonSource, LessonValue, Referent};
+use mineworld_recollection::{RecollectionDropped, RecollectionSystem, rows_of};
+use mineworld_worldpack::WorldPack;
+use support::{BREAD, DAY, HOUR, MINUTE, Town, intent, pack};
+
+fn price(amount: u64) -> LessonValue {
+    LessonValue::of(&amount)
+}
+
+/// T-1, T-2, T-3.
+#[test]
+fn what_people_perceived_stays_with_them_as_they_perceived_it() {
+    let mut town = Town::begun("recollection-town", Some(""));
+    let (bread, mart) = (town.about("bread"), town.about("mart"));
+    assert!(town.rows("ann").is_empty(), "genesis teaches nothing here");
+
+    // Ann votes, then buys bread; Ben stands there; Carl is at home.
+    town.votes("ann", 1, Choice::Yes, HOUR + MINUTE);
+    town.votes("ben", 1, Choice::No, HOUR + 2 * MINUTE);
+    town.votes("carl", 1, Choice::Yes, HOUR + 3 * MINUTE);
+    town.buys("ann", "bread", BREAD, 9 * HOUR);
+
+    let seen = town.row("ann", &bread, &PRICE_AT).expect("the price");
+    assert_eq!(seen.key(), Some(&mart));
+    assert_eq!(seen.value(), &price(BREAD));
+    let bought = town.row("ann", &bread, &I_BOUGHT).expect("the purchase");
+    assert_eq!(bought.source(), LessonSource::Mine);
+    assert_eq!(bought.cites(), seen.cites(), "one fact taught both");
+    let beside = town.row("ben", &bread, &PRICE_AT).expect("Ben saw it");
+    assert_eq!(beside.source(), LessonSource::Witnessed);
+    assert_eq!(town.row("ben", &bread, &I_BOUGHT), None);
+    assert_eq!(town.row("carl", &bread, &PRICE_AT), None, "he was at home");
+    assert_eq!(
+        town.row("dee", &bread, &I_WAS_PAID),
+        None,
+        "the shop was paid"
+    );
+
+    // What a town decides reaches everybody; how somebody voted reaches nobody else.
+    let ballot = Referent::named("ballot", "1");
+    for (who, choice) in [("ann", Choice::Yes), ("ben", Choice::No)] {
+        let vote = town.row(who, &ballot, &MY_VOTE).expect("their vote");
+        assert_eq!(vote.value(), &LessonValue::of(&choice));
+        assert_eq!(vote.key(), Some(&Referent::named("provision", "fines")));
+    }
+    assert_eq!(town.row("dee", &ballot, &MY_VOTE), None, "she did not vote");
+    for who in ["ann", "ben", "carl", "dee"] {
+        assert!(town.row(who, &ballot, &BALLOT_RESULT).is_some(), "{who}");
+        let fines = Referent::named("provision", "fines");
+        let force = town
+            .row(who, &fines, &PROVISION_IN_FORCE)
+            .expect("in force");
+        assert_eq!(force.value(), &LessonValue::of(&true));
+    }
+
+    // A meal: the eater alone, and only for food.
+    town.buys("ann", "coffee", 150, 9 * HOUR + MINUTE);
+    town.eats("ann", "bread", 10 * HOUR);
+    town.drinks("ann", "coffee", 10 * HOUR + MINUTE);
+    town.advance(11 * HOUR);
+    assert!(town.row("ann", &bread, &I_ATE).is_some());
+    assert_eq!(town.row("ann", &town.about("coffee"), &I_ATE), None);
+    assert_eq!(town.row("ben", &bread, &I_ATE), None);
+
+    // The price changes while Ann is away: her row says what she saw, Ben's what he saw.
+    town.goes("ann", "home", 12 * HOUR);
+    town.reprices("bread", 300, 2 * DAY);
+    let hers = town.row("ann", &bread, &PRICE_AT).expect("still held");
+    assert_eq!(hers.value(), &price(BREAD));
+    let his = town.row("ben", &bread, &PRICE_AT).expect("the new price");
+    assert_eq!(his.value(), &price(300));
+    assert_eq!(his.before().expect("the old one").value(), &price(BREAD));
+
+    // She comes back and buys again.
+    town.goes("ann", "mart", 4 * DAY);
+    town.buys("ann", "bread", 300, 4 * DAY + MINUTE);
+    let again = town.row("ann", &bread, &PRICE_AT).expect("held");
+    assert_eq!((again.value(), again.days()), (&price(300), 1));
+    assert_eq!(again.before().expect("the old one").value(), &price(BREAD));
+
+    // Only the holder is shown them, each in its owner's words.
+    assert_eq!(town.shown("ann", "ann").len(), 1);
+    assert!(town.shown("ben", "ann").is_empty());
+    let sentences = town.sentences("ann");
+    for expected in [
+        "I bought {0} for {1} at {2}.",
+        "I saw {0} for {1} at {2}.",
+        "I ate {0}.",
+        "I voted yes on ballot 1, on the provision \"Fines for lateness\".",
+        "Ballot 1 to enact the provision \"Fines for lateness\" passed, 2 for, 1 against.",
+        "The provision \"Fines for lateness\" came into force.",
+    ] {
+        assert!(
+            sentences.iter().any(|said| said == expected),
+            "{sentences:?}"
+        );
+    }
+
+    // Day 40: the second ballot closes, everybody hears it, and what is over leaves. The purchase is
+    // still in the log.
+    let before = town.rows("ann");
+    town.advance(40 * DAY + HOUR + 30 * MINUTE);
+    assert_eq!(town.rows("ann"), before, "nothing leaves between two facts");
+    town.advance(41 * DAY);
+    assert_eq!(town.row("ann", &bread, &PRICE_AT), None);
+    assert_eq!(town.row("ann", &bread, &I_BOUGHT), None);
+    assert!(
+        town.row("ann", &ballot, &MY_VOTE).is_some(),
+        "a vote is lasting"
+    );
+    assert_eq!(town.row("ann", &ballot, &BALLOT_RESULT), None);
+    assert!(
+        town.facts.iter().any(|fact| fact.id() == again.cites()[1]),
+        "forgetting deletes no fact"
+    );
+    assert!(
+        !town
+            .facts
+            .iter()
+            .any(|fact| *fact.event_type() == RecollectionDropped::EVENT_TYPE),
+        "time states nothing"
+    );
+}
+
+/// T-4: rows are state. No read of them, at any instant between two facts, sees anything else, and
+/// forgetting asks for no wake-up: the next due instant is the one of the same town without the pack.
+#[test]
+fn forgetting_wakes_nobody_and_no_read_moves_it() {
+    let mut with = Town::begun("recollection-wakes", Some(""));
+    let mut without = Town::begun("recollection-wakes-not", None);
+    for town in [&mut with, &mut without] {
+        town.buys("ann", "bread", BREAD, 9 * HOUR);
+        town.advance(10 * HOUR);
+    }
+    assert_eq!(with.world.next_instant(), without.world.next_instant());
+
+    let rows = with.rows("ann");
+    for hour in 1..(39 * 24) {
+        with.advance(10 * HOUR + hour * HOUR);
+        assert_eq!(with.rows("ann"), rows, "hour {hour}");
+    }
+    assert!(!rows.is_empty());
+}
+
+/// The section scopes by the person, and a slot switched off changes no other row (T-8).
+#[test]
+fn a_world_says_how_long_and_what() {
+    let plain = {
+        let mut town = Town::begun("recollection-plain", Some(""));
+        town.buys("ann", "bread", BREAD, 9 * HOUR);
+        town.rows("ann")
+    };
+    let mut off = Town::begun(
+        "recollection-off",
+        Some("parameters:\n  - { slots_off: [economy.price-at] }\n"),
+    );
+    off.buys("ann", "bread", BREAD, 9 * HOUR);
+    assert_eq!(
+        off.rows("ann"),
+        plain
+            .into_iter()
+            .filter(|row| *row.slot() != PRICE_AT)
+            .collect::<Vec<_>>()
+    );
+
+    // Two days a day perceived, and Ben half of that.
+    let mut short = Town::begun(
+        "recollection-short",
+        Some("parameters:\n  - { held_days: 2 }\n  - { actor: forgetful, held_percent: 50 }\n"),
+    );
+    let (bread, coffee) = (short.about("bread"), short.about("coffee"));
+    short.buys("ann", "bread", BREAD, 9 * HOUR);
+    short.buys("ann", "coffee", 150, 2 * DAY + 9 * HOUR);
+    assert!(short.row("ann", &bread, &PRICE_AT).is_some());
+    assert_eq!(short.row("ben", &bread, &PRICE_AT), None);
+    assert!(short.row("ben", &coffee, &PRICE_AT).is_some());
+}
+
+#[test]
+fn a_slot_nobody_declares_is_refused_when_the_world_is_read() {
+    let scratch = pack(
+        "recollection-unknown-slot",
+        Some("parameters:\n  - { slots_off: [economy.no-such-slot] }\n"),
+    );
+    let refusal = WorldPack::read(scratch.path())
+        .and_then(|pack| pack.load(WorldTime::EPOCH).map(|_| ()))
+        .expect_err("refused")
+        .to_string();
+    assert!(
+        refusal.contains("economy.no-such-slot") && refusal.contains("economy.price-at"),
+        "names the slot and the ones there are: {refusal}"
+    );
+}
+
+/// A save stopped between two of a person's days and resumed holds the rows of the run that never stopped.
+#[test]
+fn rows_survive_a_restart() {
+    let pack_files = pack("recollection-restart", Some(""));
+    let world_pack = WorldPack::read(pack_files.path()).expect("reads");
+    let ids = world_pack.assemble().expect("assembles").ids;
+    let id = |name: &str| ids[&EntityKey::new(name).expect("a key")];
+    let bread = ItemId::new(id("bread"), EntityType::Item).expect("an item");
+    let buy = |world: &mut PersistentWorld, number: u64, at: i64| {
+        let at_instant = WorldTime::from_seconds(at);
+        let _ = world.advance_to(at_instant).expect("advances");
+        let action = Buy::new(bread, BREAD);
+        let _ = world
+            .dispatch(&intent(number, id("ann"), &action, at), at_instant)
+            .expect("dispatch answers");
+    };
+    let create = |save: &mineworld_test_support::Scratch| {
+        let assembled = world_pack.assemble().expect("assembles");
+        PersistentWorld::create(
+            Box::new(SqliteBackend::create(save, Durability::ProcessCrash).expect("creates")),
+            assembled.world,
+            Creation {
+                instance: 0x5eed,
+                pack: "recollection-restart".to_owned(),
+                at: WorldTime::EPOCH,
+                facts: assembled.facts,
+            },
+        )
+        .expect("a save is created")
+        .0
+    };
+    let end = WorldTime::from_seconds(5 * DAY);
+    let held = |world: &PersistentWorld| rows_of(&world.world().read(), id("ann")).to_vec();
+
+    let straight_save = mineworld_test_support::scratch!(empty "recollection-straight");
+    let mut straight = create(&straight_save);
+    buy(&mut straight, 1, 9 * HOUR);
+    buy(&mut straight, 2, 3 * DAY);
+    let _ = straight.advance_to(end).expect("advances");
+
+    let stopped_save = mineworld_test_support::scratch!(empty "recollection-stopped");
+    let mut first = create(&stopped_save);
+    buy(&mut first, 1, 9 * HOUR);
+    drop(first);
+    let (mut second, _) = PersistentWorld::resume(
+        Box::new(SqliteBackend::open(&stopped_save, Durability::ProcessCrash).expect("opens")),
+        world_pack.compose().expect("composes").world,
+    )
+    .expect("resumes");
+    buy(&mut second, 2, 3 * DAY);
+    let _ = second.advance_to(end).expect("advances");
+
+    let rows = held(&second);
+    assert_eq!(rows, held(&straight));
+    let bought = rows
+        .iter()
+        .find(|row| *row.slot() == I_BOUGHT)
+        .expect("bought");
+    assert_eq!(bought.days(), 2, "once before the restart and once after");
+}
+
+/// T-9: no System depends on this pack, so none can read what people remember. The installed set lists it
+/// and nothing more.
+#[test]
+fn no_system_depends_on_what_people_remember() {
+    let systems = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let mut read = 0;
+    for entry in std::fs::read_dir(systems).expect("listed") {
+        let directory = entry.expect("an entry").path();
+        let manifest = directory.join("Cargo.toml");
+        let Ok(text) = std::fs::read_to_string(&manifest) else {
+            continue;
+        };
+        read += 1;
+        let name = directory.file_name().expect("a name").to_string_lossy();
+        if name == "installed" || name == RecollectionSystem::ID.as_str() {
+            continue;
+        }
+        assert!(
+            !text.contains("mineworld-recollection"),
+            "{name} depends on what people remember: CORE_CONCEPTS §4.6 rule 2"
+        );
+    }
+    assert!(read > 20, "the systems were read: {read}");
+}

@@ -78,6 +78,7 @@ pub mod audience;
 pub mod component;
 pub mod event;
 pub mod interaction;
+pub mod lesson;
 pub mod observe;
 pub mod resolve;
 pub mod system;
@@ -85,6 +86,10 @@ pub mod system;
 pub use component::Presence;
 pub use event::{Arrived, PersonEnteredPlace, StoppedShort, admit, arrival, arrivals};
 pub use interaction::{Offer, PerceptionProvider};
+pub use lesson::{
+    Lesson, LessonProvider, LessonSource, LessonValue, Referent, SlotDeclaration, SlotId,
+    register_lessons, registered_lessons, require_lessons,
+};
 pub use observe::observe;
 pub use resolve::{
     ArrivalResolver, Arriving, Resolution, admission, register_resolvers, registered_resolvers,
