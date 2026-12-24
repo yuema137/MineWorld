@@ -130,8 +130,8 @@ def _handed(
     return fact | {"event_type": "items-transferred", "payload": body}
 
 
-def _observed(at: int, held: dict[str, int]) -> Observation:
-    return Observation.model_validate(_seen(step(at), held)["observation"])
+def _observed(at: int, held: dict[str, int], *, named: bool = True) -> Observation:
+    return Observation.model_validate(_seen(step(at), held, named=named)["observation"])
 
 
 def _facts(*facts: dict[str, Any]) -> list[PerceivedEvent]:
@@ -341,7 +341,28 @@ def test_without_an_answer_the_gain_waits_for_my_next_thought(tmp_path: Path) ->
         {"t": "bye"},
     ]
     serve(tmp_path, again, model, controller=on, budgets={"calls_per_world_day": 1})
-    assert model.told[1:] == ["I notice that I am awake again.\nI now have: Bread."]
+    assert model.told[1:] == ["I notice that I am awake again.\nDay 1 00:01: I now have: Bread."]
+
+
+def test_what_waited_without_an_answer_is_told_once_the_model_answers_again(tmp_path: Path) -> None:
+    """Two calls a day, and Bob speaks once a day: the bread is told the next day, with its own time."""
+    model, day = _Model(), 86_400
+    steps = [
+        _seen(step(30, spoke("2", speaker=BOB, at=30)), {}),
+        _seen(step(60, spoke("4", speaker=BOB, at=60)), {}),
+        *(_seen(step(90 + 30 * n), ONE) for n in range(3)),
+        _seen(step(day + 30, spoke("6", speaker=BOB, at=day + 30)), ONE),
+        *(_seen(step(day + 60 + 30 * n), ONE) for n in range(3)),
+    ]
+    frames = [hello(), *steps, {"t": "bye"}]
+    status, _ = serve(tmp_path, frames, model, controller=ON, budgets={"calls_per_world_day": 2})
+    assert status == 0
+    assert model.told[3:] == ["Day 1 00:01: I now have: Bread."]
+    outcomes = [
+        record.record.outcome
+        for record in read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
+    ]
+    assert outcomes == ["chose", "chose", "budget", "chose", "chose"]
 
 
 def test_what_an_unanswered_consult_held_joins_a_thought_and_a_new_gain_raises_one() -> None:
@@ -355,15 +376,109 @@ def test_what_an_unanswered_consult_held_joins_a_thought_and_a_new_gain_raises_o
     received.ended(answered=False)
     again = received.observed(_observed(90, {BREAD: 1}), names)
     assert again is not None
-    assert again == ("I now have: Bread.", "", True)
+    late = "Day 1 00:01: I now have: Bread."
+    assert again == (late, "", True)
     pending = Pending()
     pending.add(_got(again.words), 90, 0.0, instead_of="", joins=True)
     assert pending.held() == ()
     pending.offer(_got("").model_copy(update={"kind": "feeling", "words": "Hungry."}), 90, 0.0)
     pending.add(_got(again.words), 90, 0.0, instead_of="", joins=True)
-    assert [waiting.trigger.words for waiting in pending.held()] == ["Hungry.\nI now have: Bread."]
+    assert [waiting.trigger.words for waiting in pending.held()] == [f"Hungry.\n{late}"]
     more = received.observed(_observed(120, {BREAD: 1, SOUP: 1}), names)
-    assert more == ("I now have: Bread; Soup.", "I now have: Bread.", False)
+    assert more is not None
+    assert more == (f"{late}\nI now have: Soup.", late, False)
+    pending.add(_got(more.words), 120, 0.0, instead_of=late)
+    assert [each.trigger.words for each in pending.held()] == [
+        f"Hungry.\n{late}\nI now have: Soup."
+    ]
+
+
+def test_what_a_running_consult_does_not_say_is_not_told_by_it() -> None:
+    """Bread's thought fails after soup has come and its line waits: that line says soup, so soup is what it tells."""
+    received, names = Received(), NameBook(cast(Any, None), {})
+    received.observed(_observed(30, {}), names)
+    for at, held in ((60, ONE), (90, BOTH)):
+        notice = received.observed(_observed(at, held), names)
+        assert notice is not None
+        if at == 60:
+            received.consulted(_got(notice.words))
+    received.ended(answered=False)
+    received.consulted(_got("I now have: Soup."))
+    received.ended(answered=True)
+    late = received.observed(_observed(120, BOTH), names)
+    assert late == ("Day 1 00:01: I now have: Bread.", "", False)
+
+
+def test_two_thoughts_that_failed_leave_two_lines_the_older_first() -> None:
+    received, names = Received(), NameBook(cast(Any, None), {})
+    received.observed(_observed(30, {}), names)
+    bread = received.observed(_observed(60, ONE), names)
+    assert bread is not None
+    received.consulted(_got(bread.words))
+    received.observed(_observed(120, BOTH), names)
+    received.ended(answered=False)
+    # Soup is news, so it may ask, and what came back goes with it.
+    both = received.observed(_observed(121, BOTH), names)
+    assert both is not None
+    assert both == (
+        "Day 1 00:01: I now have: Bread.\nI now have: Soup.",
+        "I now have: Soup.",
+        False,
+    )
+
+    received.consulted(_got("I now have: Soup."))  # words that hold only a part of it tell none
+    assert received.observed(_observed(122, BOTH), names) == (both.words, both.words, False)
+    received.consulted(_got(f"Hungry.\n{both.words}"))
+    received.ended(answered=False)
+    late = received.observed(_observed(150, BOTH), names)
+    lines = "Day 1 00:01: I now have: Bread.\nDay 1 00:02: I now have: Soup."
+    assert late == (lines, "", True)
+
+    pending = Pending()
+    pending.offer(_got("").model_copy(update={"kind": "feeling", "words": "Hungry."}), 150, 0.0)
+    pending.add(_got(lines), 150, 0.0, instead_of="")
+    pending.add(_got(lines), 180, 0.0, instead_of=lines)
+    assert [each.trigger.words for each in pending.held()] == [f"Hungry.\n{lines}"]
+
+
+def test_what_comes_back_is_added_to_what_i_got_meanwhile() -> None:
+    received = Received()
+    people = {EntityId(SHOP): "Mart", EntityId(BOB): "Bob"}
+    names = NameBook(cast(Any, None), dict[Any, Any](people))
+    received.observed(_observed(30, {}), names)
+    received.heard(_facts(_handed("2", BREAD, SHOP, 60)), EntityId(OBSERVER))
+    received.observed(_observed(60, ONE), names)
+    received.consulted(_got("I now have: Bread from Mart."))
+    received.heard(_facts(_handed("4", BREAD, BOB, 90)), EntityId(OBSERVER))
+    meanwhile = received.observed(_observed(90, {BREAD: 2, SOUP: 1}), names)
+    assert meanwhile is not None
+    assert meanwhile.words == "I now have: Bread (1 more, 2 in all) from Bob; Soup."
+    received.give_back()
+    # Nothing here names what I hold: the names are the ones each came with.
+    every = received.observed(_observed(120, {BREAD: 2, SOUP: 1}, named=False), names)
+    assert every is not None
+    assert (every.words, every.joins) == ("I now have: Bread (2) from Mart and Bob; Soup.", False)
+
+
+def test_of_what_is_late_and_what_is_new_the_older_is_gone_first() -> None:
+    received, names = Received(), NameBook(cast(Any, None), {})
+    received.observed(_observed(30, {}), names)
+    received.observed(_observed(60, {BREAD: 2}), names)
+    received.consulted(_got("I now have: Bread (2)."))
+    received.ended(answered=False)
+    received.observed(_observed(90, {BREAD: 3}), names)
+    lines = [
+        notice and notice.words
+        for notice in (
+            received.observed(_observed(120, {BREAD: held}), names) for held in (3, 2, 1, 0)
+        )
+    ]
+    assert lines == [
+        "Day 1 00:01: I now have: Bread (2).\nI now have: Bread (1 more, 3 in all).",
+        "Day 1 00:01: I now have: Bread.\nI now have: Bread (1 more, 2 in all).",
+        "I now have: Bread.",
+        "",
+    ]
 
 
 @pytest.mark.parametrize("while_away", [False, True])
@@ -510,7 +625,25 @@ def test_a_hosted_model_that_does_not_answer_is_asked_once_and_the_gain_is_kept(
     assert run(_hosted(tmp_path, _Down(), *frames)) == [GOT_BREAD]
     # Another gain is news again, and what was not told is told with it.
     told = _hosted(tmp_path, _Model(), _frame(1, 90, ONE), _frame(2, 120, BOTH))
-    assert run(told) == ["I now have: Bread; Soup."]
+    assert run(told) == ["Day 1 00:01: I now have: Bread.\nI now have: Soup."]
+
+
+class _FailsFirst(_Stuck):
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        done = await super().complete(request)
+        return BackendFailure(reason="unauthorized") if len(self.told) == 1 else done
+
+
+def test_a_hosted_gain_is_not_lost_behind_one_that_came_while_its_thought_failed(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> list[str]:
+        frames = _frame(1, 30, {}), _frame(2, 60, ONE), _frame(3, 61, BOTH), ANSWER
+        after = _frame(4, 90, BOTH), _frame(5, 91, BOTH)
+        return await _hosted(tmp_path, _FailsFirst(), *frames, *after)
+
+    told = run(scenario())
+    assert told == [GOT_BREAD, "I now have: Soup.", "Day 1 00:01: I now have: Bread."]
 
 
 def test_what_an_interrupted_thought_held_is_told_after_the_words_that_interrupted_it(

@@ -8,17 +8,19 @@ person's words, with an abandoned consult or with the process; what I no longer 
 nothing: the comparison stays with what I last saw awake.
 
 ```text
-gained     observed        waits to be told
-           consulted       is being told (`telling`), and what I get meanwhile is told apart
-           answered        told
-           given back      the consult was abandoned: waits again
-           unanswered      the consult ended without a model's answer: waits, but only joins the next thought I have, so a
-                           model that does not answer is not asked again at every observation
+got          it waits to be told
+consulted    what the waiting line says is being told; what I get meanwhile waits for a line of its own
+answered     told
+given back   the consult was abandoned: it waits again
+unanswered   the consult ended without a model's answer: it waits, with its own time in front (it has not "just
+             happened" any more), and only joins the next thought I have, so a model that does not answer is not asked
+             again at every observation. Once a model answers me again, it may raise a thought of its own
 ```
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from typing import NamedTuple
 
@@ -27,8 +29,14 @@ from mineworld_sdk.wire.ids import EntityId, EntityIdField
 from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
+from mineworld_cognition.compress.summarize import clock, day_number
 from mineworld_cognition.controller.prompt import Trigger
-from mineworld_cognition.controller.situation import component, item_names, observer_asleep, whole
+from mineworld_cognition.controller.situation import (
+    component,
+    item_names,
+    observer_asleep,
+    whole,
+)
 from mineworld_cognition.controller.triggers import body_of, person_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
@@ -49,33 +57,43 @@ class Giver(CognitionModel):
 class Gain(CognitionModel):
     """What I have got. Ids, names and counts only."""
 
-    gained: dict[EntityIdField, int] = Field(default_factory=dict[EntityIdField, int])
+    at: int
+    """When I noticed it."""
+    late: bool = False
+    """Whether a consult that no model answered was to tell it: then the line says when it was."""
+    gained: dict[EntityIdField, int]
     names: dict[EntityIdField, str] = Field(default_factory=dict[EntityIdField, str])
     """The names of the gained kinds, as the place where I got them gave them."""
     givers: tuple[Giver, ...] = ()
-    """Who handed me what, from the facts I perceived."""
+    """Who handed me what of it."""
 
 
-class ReceivedState(Gain):
-    """What a seat holds between observations for this: what I have got and not been told, and the rest."""
+class ReceivedState(CognitionModel):
+    """What a seat holds between observations for this."""
 
     held: dict[EntityIdField, int] | None = None
     """What I held at my last observation awake; `None` before the first, which only sets it."""
     since: int | None = None
     """When that first observation was. What was handed to me before it explains no gain."""
+    handed: tuple[Giver, ...] = ()
+    """Who handed me what, from the facts I perceived, until an observation as late as the fact has been read."""
+    waiting: tuple[Gain, ...] = ()
+    """What `told` says, the oldest first: each late gain, then what I have got since."""
     told: str = ""
-    """The line that waits for a consult; empty when none does."""
-    telling: Gain | None = None
+    """The lines that wait for a consult; empty when none do."""
+    telling: tuple[Gain, ...] = ()
     """What the running consult tells."""
+    back: tuple[Gain, ...] = ()
+    """What came back from a consult; the next observation puts it into the lines."""
     joins: bool = False
-    """What waits was in a consult no model answered: it raises no thought of its own."""
+    """What waits raises no thought of its own."""
 
 
 class Notice(NamedTuple):
     words: str
-    """The line to tell now; empty when what waited to be told is gone again."""
+    """The line to tell now, or one a line; empty when what waited to be told is gone again."""
     instead_of: str
-    """The line it replaces, if that still waits."""
+    """What it replaces, if that still waits."""
     joins: bool
     """Whether it only joins a thought that waits already."""
 
@@ -100,78 +118,73 @@ class Received:
             if since is None or fact.at >= since:
                 handed.append(Giver(item=item, giver=giver, count=count, at=fact.at))
         if handed:
-            self._now(givers=(*self.state.givers, *handed))
+            self._now(handed=(*self.state.handed, *handed))
 
     def observed(self, observation: Observation, names: NameBook) -> Notice | None:
         """What there is to tell now; `None` when nothing waits or did."""
         if observer_asleep(observation):
             return None
-        state, held = self.state, holdings(observation)
+        state, held, at = self.state, holdings(observation), observation.at
         before = held if state.held is None else state.held
-        gained = {
-            item: min(state.gained.get(item, 0) + max(count - before.get(item, 0), 0), count)
-            for item, count in held.items()
-        }
-        gained = {item: count for item, count in gained.items() if count > 0}
-        catalogue = item_names(observation)
-        labels = {
-            item: catalogue.get(item) or state.names.get(item) or names.name(item) or "an item"
-            for item in gained
-        }
+        more = {item: count - before.get(item, 0) for item, count in held.items()}
+        more = {item: count for item, count in more.items() if count > 0}
         # A fact usually runs ahead of the observation that shows its item: until then it names nobody. A hosted seat may
         # also take it in after that observation, and then it still names the giver of what waits.
-        shown = tuple(each for each in state.givers if each.at <= observation.at)
-        ahead = tuple(each for each in state.givers if each.at > observation.at)
-        shown = _still_mine(shown, gained)
-        line = _line(gained, held, labels, shown, names)
-        joins = state.joins and all(
-            count <= state.gained.get(item, 0) for item, count in gained.items()
+        shown = tuple(each for each in state.handed if each.at <= at)
+        waiting = _gathered(
+            (*state.back, *state.waiting, Gain(at=at, gained=more, givers=shown)), held
         )
+        catalogue = item_names(observation)
+        waiting = tuple(
+            gain.model_copy(
+                update={
+                    "names": {
+                        item: catalogue.get(item)
+                        or gain.names.get(item)
+                        or names.name(item)
+                        or "an item"
+                        for item in gain.gained
+                    }
+                }
+            )
+            for gain in waiting
+        )
+        told = "\n".join(_line(gain, held, names) for gain in waiting)
+        joins = state.joins and not more
         self._now(
             held=held,
-            since=observation.at if state.since is None else state.since,
-            gained=gained,
-            names=labels,
-            givers=(*shown, *ahead),
-            told=line,
+            since=at if state.since is None else state.since,
+            handed=tuple(each for each in state.handed if each.at > at),
+            waiting=waiting,
+            told=told,
+            back=(),
             joins=joins,
         )
-        return Notice(line, state.told, joins) if line or state.told else None
+        return Notice(told, state.told, joins) if told or state.told else None
 
     def consulted(self, trigger: Trigger) -> None:
         """A consult begins on `trigger`: what its words hold is being told, until it is known what became of it."""
-        state = self.state
-        if state.told and state.told in trigger.words.split("\n"):
-            telling = Gain(gained=state.gained, names=state.names, givers=state.givers)
-            self._now(telling=telling, gained={}, names={}, givers=(), told="", joins=False)
+        told = self.state.told
+        if told and set(told.split("\n")) <= set(trigger.words.split("\n")):
+            self._now(telling=self.state.waiting, waiting=(), told="")
 
     def ended(self, answered: bool) -> None:
-        """The consult has ended. With no model's answer, what it was to tell waits for my next thought."""
-        if self.state.telling is None:
-            return
+        """The consult has ended. With no model's answer, what it was to tell is late, and waits for my next thought,
+        unless I have got something else since: that raises one. After an answer, whatever the consult was about, what
+        waits may raise a thought again: each answer allows at most one more, so this ends."""
+        state = self.state
         if answered:
-            self._now(telling=None)
-        else:
-            self.give_back()
-            self._now(joins=True)
+            self._now(telling=(), joins=False)
+        elif state.telling:
+            late = tuple(gain.model_copy(update={"late": True}) for gain in state.telling)
+            new = any(not gain.late for gain in (*state.back, *state.waiting))
+            self._now(telling=(), back=(*state.back, *late), joins=not new)
 
     def give_back(self) -> None:
-        """What a consult that never ended was to tell waits again; nothing when none was. The next observation makes the
-        line, and leaves out what I no longer hold."""
+        """What a consult that never ended was to tell waits again; nothing when none was."""
         state = self.state
-        if state.telling is None:
-            return
-        back = state.telling
-        gained = {
-            item: back.gained.get(item, 0) + state.gained.get(item, 0)
-            for item in (*back.gained, *(each for each in state.gained if each not in back.gained))
-        }
-        self._now(
-            telling=None,
-            gained=gained,
-            names=back.names | state.names,
-            givers=(*back.givers, *state.givers),
-        )
+        if state.telling:
+            self._now(telling=(), back=(*state.back, *state.telling))
 
     @staticmethod
     def load(store: SeatView) -> Received:
@@ -206,6 +219,35 @@ def holdings(observation: Observation) -> dict[EntityId, int]:
     return held
 
 
+def _gathered(gains: Sequence[Gain], held: dict[EntityId, int]) -> tuple[Gain, ...]:
+    """What of `gains` I still hold, the oldest first: each late one by itself, and the others as one. When I hold fewer
+    than I got, the older ones are the ones that are gone."""
+    late = sorted((gain for gain in gains if gain.late), key=lambda gain: gain.at)
+    new = [gain for gain in gains if not gain.late]
+    counts = Counter[EntityId]()
+    names: dict[EntityId, str] = {}
+    for gain in new:
+        counts.update(gain.gained)
+        names |= gain.names
+    whole_new = Gain(
+        at=min(gain.at for gain in new),
+        gained=dict(counts),
+        names=names,
+        givers=tuple(giver for gain in new for giver in gain.givers),
+    )
+    left = dict(held)
+    kept: list[Gain] = []
+    for gain in (whole_new, *reversed(late)):
+        mine = {item: min(count, left.get(item, 0)) for item, count in gain.gained.items()}
+        mine = {item: count for item, count in mine.items() if count > 0}
+        for item, count in mine.items():
+            left[item] -= count
+        if mine:
+            givers = _still_mine(gain.givers, mine)
+            kept.append(gain.model_copy(update={"gained": mine, "givers": givers}))
+    return tuple(reversed(kept))
+
+
 def _still_mine(givers: Sequence[Giver], gained: dict[EntityId, int]) -> tuple[Giver, ...]:
     """The givers of what I have got and still hold. When I hold fewer than one giver handed me, that many are theirs; when
     several did, nobody can tell whose are left, so none is named. Else what I pick up later would be put down to them."""
@@ -219,25 +261,21 @@ def _still_mine(givers: Sequence[Giver], gained: dict[EntityId, int]) -> tuple[G
     return tuple(left)
 
 
-def _line(
-    gained: dict[EntityId, int],
-    held: dict[EntityId, int],
-    labels: dict[EntityId, str],
-    givers: Sequence[Giver],
-    names: NameBook,
-) -> str:
-    """ "I now have: Bread from Everyday Mart; Soup (2 more, 3 in all)."; empty when nothing was gained."""
+def _line(gain: Gain, held: dict[EntityId, int], names: NameBook) -> str:
+    """ "I now have: Bread from Everyday Mart; Soup (2 more, 3 in all)."; a late one with its time in front, as on a
+    remembered line, and without what I hold in all, which is of now."""
     parts: list[str] = []
-    for item, count in gained.items():
-        said = labels[item]
-        if held[item] > count:
+    for item, count in gain.gained.items():
+        said = gain.names[item]
+        if held[item] > count and not gain.late:
             said += f" ({count} more, {held[item]} in all)"
         elif count > 1:
             said += f" ({count})"
-        ours = [each for each in givers if each.item == item]
+        ours = [each for each in gain.givers if each.item == item]
         known = dict.fromkeys(names.name(each.giver) for each in ours)
         # Givers are named only for all of it: with one unnamed, or some of it picked up, the source stays open.
         if known and None not in known and sum(each.count for each in ours) == count:
             said += " from " + " and ".join(name for name in known if name is not None)
         parts.append(said)
-    return "" if not parts else f"I now have: {'; '.join(parts)}."
+    when = f"Day {day_number(gain.at)} {clock(gain.at)}: " if gain.late else ""
+    return f"{when}I now have: {'; '.join(parts)}."

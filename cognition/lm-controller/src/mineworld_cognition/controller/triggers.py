@@ -313,10 +313,9 @@ class Pending:
         joins: bool = False,
     ) -> None:
         """What I notice beside anything else (`received`): it displaces nothing. When nothing waits it waits, unless it
-        only `joins`; when a
-        trigger that is told in words waits, its line joins that one, in place of `instead_of`, the line it said before.
-        Behind a person's words, or a kind that has no line of its own, it is not taken: the caller offers it again.
-        Without words it only takes back `instead_of`."""
+        only `joins`. When a trigger that is told in words waits, its lines join that one, in place of `instead_of`, what
+        it said before. Behind a person's words, or a kind that has no line of its own, it is not taken: the caller offers
+        it again. Without words it only takes back `instead_of`."""
         if not self._waiting:
             if trigger.words and not joins:
                 self._set([Waiting(trigger, heard_at, received_at)])
@@ -324,7 +323,8 @@ class Pending:
         first = self._waiting[0]
         if first.trigger.kind not in WORDED_KINDS:
             return
-        lines = [line for line in first.trigger.words.split("\n") if line != instead_of]
+        gone = instead_of.split("\n")
+        lines = [line for line in first.trigger.words.split("\n") if line not in gone]
         if trigger.words:
             lines.append(trigger.words)
         if not lines:

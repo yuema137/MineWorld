@@ -394,7 +394,7 @@ def test_a_gain_told_before_a_kill_inside_the_decision_is_saved_as_told(tmp_path
     model = _Looks(_both(BUY))
     serve(tmp_path, frames, model, controller=ON | {"notice_received": True})
     assert "I now have: an item." in model.requests[0].messages[1].text
-    assert [(each["gained"], each["telling"]) for each in saved] == [({}, None)]
+    assert [(each["waiting"], each["telling"]) for each in saved] == [([], [])]
 
 
 def test_only_the_words_facts_rest_on_what_they_cite(tmp_path: Path) -> None:
