@@ -1,16 +1,17 @@
 #!/bin/sh
 # FR-1 Gate 1 (pr-fr-worded-facts.md §9.3): one luna lockstep session of the treatment world for one world day,
 # the baseline's seed, seats, decisions and cadence (x-t3-resp-on-s201: stride 30, pace 900), with a token cap
-# that keeps the spend under the US$0.90 hard stop. Bulky output under _evidence/fact-rendering/gate/<label>.
-# Usage: run.sh LABEL [CONFIG]   (CONFIG: a file beside this script, default luna-gate.toml; the N2 re-Gate
+# that keeps the spend under the US$0.90 hard stop. Bulky output under $EVIDENCE/fact-rendering/gate/<label>.
+# Usage: EVIDENCE=<evidence root> OPENAI_API_KEY=... run.sh LABEL [CONFIG]
+# (EVIDENCE holds the worlds, the decisions file and the output; the checkout is the one this script is in; CONFIG: a file beside this script, default luna-gate.toml; the N2 re-Gate
 # passes luna-regate.toml, its US$0.75 cap)
 set -u
 LABEL=$1
 CONFIG=${2:-luna-gate.toml}
-E=/Users/yuema137/mineworld-worktrees/_evidence
+E=${EVIDENCE:?set EVIDENCE to the evidence root}
 G=$E/fact-rendering/gate
 T=$G/$LABEL
-REPO=/Users/yuema137/mineworld-worktrees/impl-fr1
+REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel) || exit 1
 MW=$REPO/target/release/mineworld
 WORLD=$E/fact-rendering/worlds/mt-jobs-resp-fr1
 DEC=$E/exp-social-2/explore/t3-resp-on-lm6.yaml
@@ -19,8 +20,6 @@ mkdir -p "$T"
 cp "$REPO/.structured-coding/plans/research-use/evidence/fact-rendering/gate/$CONFIG" "$T/local.toml" || exit 1
 cd "$REPO" || exit 1
 "$MW" decisions "$WORLD" --decisions "$DEC" --json > "$T/seats.json" || exit 1
-. "$HOME/.config/mineworld/secrets.env"
-export OPENAI_API_KEY
 test -n "${OPENAI_API_KEY:-}" || { echo "gate: no key in the environment" >&2; exit 3; }
 date > "$T/started.txt"
 "$MW" run "$WORLD" --headless --seed 201 --days 1 --stride 30 --pace 900 --save "$T/save" --decisions "$DEC" \

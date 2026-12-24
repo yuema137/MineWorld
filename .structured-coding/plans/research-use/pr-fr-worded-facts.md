@@ -834,7 +834,7 @@ MERGE AUTHORITY:  NEVER merge without explicit operator approval.
 
 ## 15. Ledger (live; empty until implementation)
 
-**Implementation session:** branch `impl/fr1-worded-facts`, worktree `/Users/yuema137/mineworld-worktrees/impl-fr1`
+**Implementation session:** branch `impl/fr1-worded-facts`, worktree `impl-fr1`
 (names from the coordinator's kickoff, 2026-12-13; they replace §14's `impl/fr-1-worded-facts` / `impl-fr-1` /
 `handoff-fr-1.md`, naming only). **Base:** `origin/main` `f68fe44c6` (LDL r5 #850 merged: Q-FR-9 met).
 **Handoff:** `handoff-fr1.md`. **Merge gate (operator, 2026-12-13, relayed):** GitHub CI does not gate; local relevant
@@ -1141,7 +1141,7 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
   line names an item. **INCONCLUSIVE** if Bob is not fined (the lateness is endogenous): then A-1's golden owns G-1.
 - **Measured, not pass/fail:** M-a rule mentions in LM `say` utterances (baseline 0 of 2 022, both days), M-b by the
   fined person (baseline 0 of 504), M-c `buy` attempts by kind; `mentions.sh` is committed before the run.
-- **Evidence destination:** `/Users/yuema137/mineworld-worktrees/_evidence/fact-rendering/gate/<label>/`.
+- **Evidence destination:** `_evidence/fact-rendering/gate/<label>/`, outside the repository.
 
 ### 15.8 Gate 1 — session 1 (FAIL, diagnosed) and the fixes
 
@@ -1167,7 +1167,7 @@ tests (through `cast-slots/with-slot.sh`, one package per command), red team, an
 - **Session 2** `fr1-gate-s201-b` (release built from `3eb0d285c`; manifest `build` = `6919382548`, the handoff
   commit after it, no executable change; `wordings` = SHA-256 `50afd56e…ad4afe` of `wordings.fingerprint`; baseline's
   fingerprint: none). One world day, status 0: 384 consults, 866 submits, 2 handbacks. Evidence:
-  `/Users/yuema137/mineworld-worktrees/_evidence/fact-rendering/gate/fr1-gate-s201-b/`. `checks.py` on the baseline
+  `_evidence/fact-rendering/gate/fr1-gate-s201-b/`. `checks.py` on the baseline
   (control) gives: label lines 2 114, generic FR-1 lines 533, unnamed `buy` 12 of 12 — the checks discriminate.
   - **G-1 INCONCLUSIVE as pre-registered** (Bob was not late in this run; the lateness is endogenous), so A-1's golden
     owns it (PASS, §15.4). Supplementary: **Erin** was late 17 minutes at 13:16 and fined; her next consult (13:17)
