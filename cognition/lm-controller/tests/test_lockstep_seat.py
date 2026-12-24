@@ -121,7 +121,12 @@ def lines_to_alice(*at_ids: tuple[int, str]) -> list[dict[str, Any]]:
     return [step(at, spoke(event, speaker="5", at=at)) for at, event in at_ids]
 
 
-def config(tmp_path: Path, *, budgets: dict[str, int] | None = None) -> CognitionConfig:
+def config(
+    tmp_path: Path,
+    *,
+    budgets: dict[str, int] | None = None,
+    controller: dict[str, object] | None = None,
+) -> CognitionConfig:
     decisions = tmp_path / "seats.json"
     decisions.write_text(
         json.dumps(
@@ -154,7 +159,7 @@ def config(tmp_path: Path, *, budgets: dict[str, int] | None = None) -> Cognitio
                 }
             },
             "budgets": budgets or {},
-            "controller": {"consult_deadline_s": 1},
+            "controller": {"consult_deadline_s": 1, **(controller or {})},
             "store": str(tmp_path / "store"),
             "decisions_json": str(decisions),
             "lockstep_attempts": 2,
@@ -169,8 +174,9 @@ def serve(
     *,
     budgets: dict[str, int] | None = None,
     accept: bool = False,
+    controller: dict[str, object] | None = None,
 ) -> tuple[int, FakeRun]:
-    chosen = config(tmp_path, budgets=budgets)
+    chosen = config(tmp_path, budgets=budgets, controller=controller)
     router = build_router(chosen, scripted=backend, lockstep=Lockstep(attempts=2, sleep=_no_wait))
     fake = FakeRun(frames, accept=accept)
 

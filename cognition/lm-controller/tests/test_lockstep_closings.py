@@ -51,6 +51,8 @@ PARTNERS = "Alice Moreau,Bob Achterberg"
 @dataclass
 class Lane:
     root: Path
+    script: str = "lockstep_polite.py"
+    """The scripted model's cognition process."""
     _logs: dict[str, list[dict[str, Any]]] = field(
         default_factory=dict[str, list[dict[str, Any]]], repr=False
     )
@@ -112,9 +114,8 @@ class Lane:
             "--cognition",
             "--",
             sys.executable,
-            str(TESTS / "lockstep_polite.py"),
-            "--partners",
-            PARTNERS,
+            str(TESTS / self.script),
+            *(["--partners", PARTNERS] if self.script == "lockstep_polite.py" else []),
             *entry,
             "--lockstep",
             "--config",

@@ -239,10 +239,12 @@ type NotAnswered = Literal[
     "budget",
     "late",
     "preempted",
+    "handed-back",
 ]
 """Every way a person's line to me ends without a decision of its own: `Unasked`; its speaker said something `newer`
 before its turn; a `suppression` (`closed`, `repeat`, `budget`); its reply deadline had passed before it was asked about
-(`late`, hosted); or its consult was abandoned for the speaker's newer words (`preempted`, hosted)."""
+(`late`, hosted); its consult was abandoned for the speaker's newer words (`preempted`, hosted); or the seat was given
+to the fallback before it was asked about (`handed-back`, hosted)."""
 
 type Unanswered = Callable[[Trigger, NotAnswered], None]
 """Told of each such line, once: the seat's decision log writes a row (`log.UnaskedRecord`)."""

@@ -56,6 +56,7 @@ from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
     STALE_STREAK,
+    UNSAID,
     ConsultDeps,
     ConsultLimits,
     ConsultRecord,
@@ -80,6 +81,7 @@ from mineworld_cognition.controller.hold import (
 )
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
+    MIB,
     Counters,
     DecisionInput,
     DecisionLog,
@@ -223,7 +225,9 @@ class SeatRunner:
         """Whether a welcome in this runner's life said `took_over: "hosted"`: the seat's default is its in-server controller."""
         self._retry_leave = False
         """Set when a handback's `leave` was not confirmed: the next join gives the re-taken seat back once more (D1)."""
-        self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
+        self._log = DecisionLog(
+            store_dir / f"{key}.decisions.jsonl", self._controller.decision_log_mib * MIB
+        )
         self._said_from = SaidFrom()
         """Built from the log once the welcome names the world instance (`_hold_store`); empty until then."""
         self._cursor = _StoreCursor()
@@ -705,21 +709,27 @@ class SeatRunner:
     def _unanswered(self, line: Trigger, reason: NotAnswered) -> None:
         self._log.unasked(UnaskedRecord(seat=str(self._key), event=line.event, reason=reason))
 
-    def _too_late(self, trigger: Trigger) -> None:
+    def _undecided(self, trigger: Trigger, reason: NotAnswered) -> None:
         """No decision is logged for `trigger`; a person's line gets its row."""
         if trigger.kind == "spoken_to":
-            self._unanswered(trigger, "late")
+            self._unanswered(trigger, reason)
 
     async def _consults(self, seat: ResumingSeat) -> bool:
         """Runs one consult at a time. Returns `True` when the seat must be handed back (§5.8)."""
         while True:
             waiting = await self._pending.take()
             trigger, heard_at, received, _ = waiting
+            if self._breaker_open() and self._hosted_here(seat):
+                # Opened by a decision whose words were refused, which hands nothing back itself (`_handback_due`): it
+                # acts now, before the next decision is begun. This trigger is the fallback's, and I do not take it up
+                # again after the rejoin; other speakers' lines keep their place, as at any handback.
+                self._undecided(trigger, "handed-back")
+                return True
             expiry = Expiry.after(received, self._controller.consult_deadline_s)
             observed = await before(expiry, self._clock, self._observed.wait)
             if isinstance(observed, Expired) or expiry.passed(self._clock()):
                 self._runner_counts["stale_triggers"] += 1
-                self._too_late(trigger)
+                self._undecided(trigger, "late")
                 continue
             store, spoken = self._store_or_raise(), self._superseded(trigger)
             lost = turn_lost(waiting, store, self._observation(), self._moved_on, spoken)
@@ -840,7 +850,7 @@ class SeatRunner:
             self._runner_counts["stale_triggers"] += 1
             self._stale_streak += 1
             if self._stale_streak < STALE_STREAK:
-                self._too_late(trigger)
+                self._undecided(trigger, "late")
                 return record
             record = stale_streak_record(record)
         self._stale_streak = 0
@@ -872,6 +882,12 @@ class SeatRunner:
             if released(until, observation):
                 return self._clock() - started
             seen = await seat.changed(seen)
+            if seen.after(self._newest):
+                # `_watch` waits for the same observation and may wake after me. The request is built from the newest
+                # one I know (`_newest_state`): built from the one before, it would still find the line in flight.
+                # `_watch` skips nothing: it asks for what comes after the last one it handled itself. That holds
+                # because its body awaits nothing between setting `_newest` and asking again.
+                self._newest = seen
 
     def _observation(self) -> Observation:
         if self._newest is None:
@@ -941,8 +957,13 @@ class SeatRunner:
             self._log.counters(self._counters())
 
     def _handback_due(self, record: ConsultRecord) -> bool:
+        """The fallback is not asked for a decision whose words were refused (`pr-spoken-claims.md` §3.1), not even when
+        the failed call after it opens the breaker."""
         if record.outcome in FALLBACK_OUTCOMES:
             return True
+        return record.cause not in UNSAID and self._breaker_open()
+
+    def _breaker_open(self) -> bool:
         return self._breaker.state(self._clock()).kind == "open"
 
     # ── Ending ────────────────────────────────────────────────────────────────────────────────────

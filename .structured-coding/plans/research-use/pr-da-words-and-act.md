@@ -87,6 +87,10 @@ Taking leave belongs to speaking, so "goodbye, I'm off home" is one answer (`tal
 | refused, or failed in the Controller | `nothing`, refused, or failed | `fell_back`, as today | as today |
 | `none`, or dropped | refused, or failed | `fell_back`, as today | as today |
 
+> **Dated note, 2026-12-24** ([`pr-spoken-claims.md`](pr-spoken-claims.md) §3.6, by the operator's answer to its Q-SC-2). Words are no longer refused for their citations, only for an invented name or an internal
+> identifier. That changes one row for those two causes: words so refused, with an act that is `nothing`, refused or failed, end the consult as **`chose`**, cause `unknown_name` or `leak`, and the fallback does not act, however the
+> consult then ends. Words that "failed in the Controller" for any other cause keep the row. In T-4 and T-13 the words are refused for an invented name; what the tests prove stays.
+
 - **One accepted half means `acted`: no handback, and the breaker counts a success.** The same holds when the deadline, the call cap, the budget or the connection ends the consult after one half was accepted. A half still waiting then is settled first, as above. So nobody else ever acts for a person who has already spoken or acted in this decision.
 - The person learns the end of both halves from their own memory and from the next prompt ("My buying of the bread did not happen: …").
 - The decision record gains `parts: [{part, request, end, tries}]`. `request` stays and holds the first accepted request, for older readers. #885's link from an act to its decision uses these rows.

@@ -125,7 +125,9 @@ to a stack lets people remember the places and things they perceived.
 cognition process stopped, `mineworld-memory inspect HOME --seat alice recall --at T --trace` prints exactly
 what a consult would read and traces every line to its facts; `access`, `forgotten` and `bytes` say what a
 person holds and why, what was forgotten and by which policy, and where the bytes are. It never writes the
-home. `export` and `import` move one seat between homes of the same world instance. Specification:
+home. `export` and `import` move one seat between homes of the same world instance. `mineworld-memory claims`
+reads files only: from people's `mineworld perceived --json` streams and seats' decision logs it lists the prices,
+hours and names people said, who said each first, and which ones the world's own facts contradict. Specification:
 [`pr-s28e-memory-inspect.md`](../../.structured-coding/plans/mvp0/pr-s28e-memory-inspect.md).
 
 **Forgetting** (`memory/retention/`, `forgetting/`; `ARC-87`). Once per simulated day a pass lets a
