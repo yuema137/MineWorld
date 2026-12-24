@@ -16,12 +16,12 @@
 use std::collections::BTreeSet;
 
 use mineworld_contracts::{EntityType, Event, OrganizationId, PersonId, Visibility, WordingRef};
-use mineworld_employment_notice_requests::{NoticeRequested, NoticeWithdrawalRequested};
+use mineworld_employment_notice_requests::{NoticeRequested, NoticeWithdrawalRequested, text_room};
 use mineworld_kernel::{Emission, WorldRead};
 use mineworld_sdk::interactions::Condition;
 use serde::{Deserialize, Serialize};
 
-use crate::clause::{Terms, staff};
+use crate::clause::{Terms, Voice, staff};
 use crate::codec;
 use crate::component::Employment;
 
@@ -44,13 +44,42 @@ impl Posted {
     }
 }
 
-/// The notice's words, in the employees' own perspective.
-fn words(terms: &Terms, title: &str) -> (String, Vec<WordingRef>) {
-    let (clause, refs) = terms.clause();
-    (
-        format!("My employer's rule: while \"{title}\" is in force, {clause}."),
-        refs,
-    )
+/// The fewest bytes of a title worth showing; with less room the notice has no title.
+const TITLE_ROOM_MIN: usize = 10;
+
+/// `title` in at most `room` bytes, its end replaced by `…` when it is longer; `None` when there is no room for it.
+fn fitted(title: &str, room: usize) -> Option<String> {
+    const CUT: char = '…';
+    if title.len() <= room {
+        return Some(title.to_owned());
+    }
+    if room < TITLE_ROOM_MIN {
+        return None;
+    }
+    let mut end = room - CUT.len_utf8();
+    while !title.is_char_boundary(end) {
+        end -= 1;
+    }
+    Some(format!("{}{CUT}", title[..end].trim_end()))
+}
+
+/// The notice's words on `topic`, in the employees' own perspective. A text past what notices can show would be
+/// refused or lose its end, where the largest fine stands, so the title gives way, never the clause.
+fn words(
+    terms: &Terms,
+    manager_decides: bool,
+    title: &str,
+    topic: &str,
+) -> (String, Vec<WordingRef>) {
+    let (clause, refs) = terms.clause(manager_decides, Voice::Mine);
+    let framed =
+        |title: &str| format!("My employer's rule: while \"{title}\" is in force, {clause}.");
+    let room = text_room(topic).saturating_sub(framed("").len());
+    let text = fitted(title, room).map_or_else(
+        || format!("My employer's rule: {clause}."),
+        |title| framed(&title),
+    );
+    (text, refs)
 }
 
 /// One group of employees with the same resolved terms under the provision, and the topic they are told on.
@@ -58,6 +87,7 @@ struct Group {
     employer: OrganizationId,
     topic: String,
     terms: Terms,
+    manager_decides: bool,
     audience: Vec<PersonId>,
 }
 
@@ -82,6 +112,7 @@ fn groups(world: &WorldRead<'_>, provision: &Condition, held: &BTreeSet<Conditio
                 employer,
                 topic,
                 terms,
+                manager_decides: bound.manager_decides,
                 audience: vec![person],
             }),
         }
@@ -120,7 +151,7 @@ pub(crate) fn posted(
                 1
             }
         };
-        let (text, refs) = words(&group.terms, &title);
+        let (text, refs) = words(&group.terms, group.manager_decides, &title, &group.topic);
         emissions.push(internal(&NoticeRequested::standing(
             group.topic,
             group.employer,
@@ -175,4 +206,54 @@ pub(crate) fn lifted(
 
 fn internal<E: Event + Serialize>(event: &E) -> Emission {
     Emission::new::<E>(codec::encode(event), Visibility::SystemInternal)
+}
+
+#[cfg(test)]
+mod tests {
+    use mineworld_contracts::MAX_WORDING_BYTES;
+
+    use super::*;
+
+    /// The longest clause: a manager and a grace.
+    fn longest() -> Terms {
+        Terms::of(&crate::interactions::EmploymentParameters {
+            deduction_enabled: true,
+            grace_minutes: 60,
+            per_late_minute: 10_000,
+            cap_per_shift: 1_000_000,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn a_long_title_gives_way_and_every_number_stays() {
+        let title = "T".repeat(80);
+        let (text, refs) = words(&longest(), true, &title, "staff.rules");
+        assert!(text.len() <= text_room("staff.rules"));
+        assert!(
+            text.contains("T…\" is in force, for a shift started"),
+            "{text}"
+        );
+        assert!(text.ends_with("at most {1} a shift."), "{text}");
+        assert_eq!(refs.len(), 3);
+        assert!(["{0}", "{1}", "{2}"].iter().all(|n| text.contains(n)));
+    }
+
+    /// The longest topic leaves no room for a title: the rule is still told, in exactly the bytes there are.
+    #[test]
+    fn the_longest_topic_leaves_the_rule_without_a_title() {
+        let topic = "t".repeat(64);
+        let (text, _) = words(&longest(), true, "Fines for lateness", &topic);
+        assert!(text.starts_with("My employer's rule: for a shift started more than"));
+        assert_eq!(text.len(), text_room(&topic));
+        assert_eq!(text_room(&topic), MAX_WORDING_BYTES - 93);
+    }
+
+    #[test]
+    fn a_title_is_cut_between_characters() {
+        assert_eq!(fitted("Fines", 5).as_deref(), Some("Fines"));
+        assert_eq!(fitted("迟到罚款规定", 12).as_deref(), Some("迟到罚…"));
+        assert_eq!(fitted("迟到罚款规定", 11).as_deref(), Some("迟到…"));
+        assert_eq!(fitted("Fines for lateness", 9), None);
+    }
 }

@@ -32,5 +32,5 @@ governance voted actor	I voted yes on ballot 1.
 governance voted other	{0} voted on ballot 1.
 notices notice-published actor	I posted on staff.rules until {0}: «The market opens late tomorrow.»
 notices notice-published other	{0} posted on staff.rules until {1}: «The market opens late tomorrow.»
-notices notice-withdrawn actor	A notice on staff.rules was taken down: My employer's rule: a shift started late costs {0} for each started minute.
-notices notice-withdrawn other	A notice on staff.rules was taken down: My employer's rule: a shift started late costs {0} for each started minute.
+notices notice-withdrawn actor	A notice on staff.rules was taken down: My employer's rule: a shift started late or missed costs {0} for each started minute.
+notices notice-withdrawn other	A notice on staff.rules was taken down: My employer's rule: a shift started late or missed costs {0} for each started minute.

@@ -656,8 +656,9 @@ fn an_employer_posts_each_groups_terms_and_withdraws_them_on_repeal() {
     let carol = worded(1, "carol");
     assert_eq!(
         carol.text(),
-        "Posted on staff.rules: My employer's rule: while \"Fines for lateness\" is in force, a shift started late \
-         by more than {2} costs {0} for each started minute, at most {1} a shift."
+        "Posted on staff.rules: My employer's rule: while \"Fines for lateness\" is in force, a shift started \
+         more than {2} late costs {0} for each started minute after that, or for every minute of a missed shift, at \
+         most {1} a shift."
     );
     assert_eq!(
         carol.refs(),

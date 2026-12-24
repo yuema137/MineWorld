@@ -4,7 +4,8 @@
 //! owns its request and the answerer decodes it through the owner's published type, never a local copy (`ARC-28`
 //! item 3). `mineworld-rule-controller` links `mineworld-notices`, and no framework crate may lead to a market pack
 //! (`ARC-35` item 3), so `notices` cannot link `mineworld-employment` for them: the two types live here, still
-//! owned by `employment`. Nothing else belongs in this crate.
+//! owned by `employment`. The one thing beside them is how long a requested text may be ([`text_room`]): what
+//! `notices` writes before it, which `notices` holds to in a test. Nothing else belongs in this crate.
 //!
 //! ```text
 //! notice-requested            { topic, employer, standing_key, audience, text, refs, valid_for? }
@@ -16,13 +17,24 @@
 #![warn(missing_docs)]
 
 use mineworld_contracts::{
-    Event, EventSchemaVersion, EventTypeId, OrganizationId, PersonId, SystemId, WordingRef,
+    Event, EventSchemaVersion, EventTypeId, MAX_WORDING_BYTES, OrganizationId, PersonId, SystemId,
+    WordingRef,
 };
 use serde::{Deserialize, Serialize};
 
 /// The system that owns this vocabulary: `employment`. Stated here, not read off its type, because the pack's
 /// crate depends on this one.
 pub const EMPLOYMENT: SystemId = SystemId::from_static("employment");
+
+/// The most bytes `notices` writes before a requested text, besides the topic's own: `A notice on … was taken down: `,
+/// the longer of its two frames. The same text is read in both.
+pub const FRAME_BYTES: usize = 29;
+
+/// How many bytes a text requested on `topic` may have, so that it is read whole both when it is posted and when it is
+/// taken down (`ARC-412`).
+pub const fn text_room(topic: &str) -> usize {
+    MAX_WORDING_BYTES.saturating_sub(FRAME_BYTES + topic.len())
+}
 
 /// An employer asks `notices` to post a notice on `topic` (FR-1 §6.2): standing under `standing_key` when
 /// `valid_for` is absent, to the topic's subscribers in `audience`. `text` and `refs` are the notice's words.
