@@ -224,7 +224,19 @@ class ClaimsReport(CognitionModel):
 def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord]) -> ClaimsReport:
     """`facts`: every person's perceived stream, joined; a fact seen by several counts once."""
     ordered = sorted({fact.id: fact for fact in facts}.values(), key=lambda fact: int(fact.id))
-    deciding = {int(event): record for record in decisions for event in record.said}
+    made = {
+        (
+            int(event),
+            str(record.input.observation.observer),
+            record.record.proposal.delivered(),
+        ): record
+        for record in decisions
+        if record.record.proposal is not None
+        for event in record.said
+    }
+    """By speaker and words too: event ids start again in a fresh world, and a log can hold decisions of a stretch that
+    the save lost."""
+    deciding: dict[int, DecisionRecord] = {}
     world = World(places=_places(decisions))
     names = Names(world, decisions)
     lines: list[Line] = []
@@ -237,7 +249,9 @@ def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord])
         said = line_of(fact, ())
         if said is None:
             continue
-        decision = deciding.get(said.event)
+        decision = made.get((said.event, said.speaker, said.words))
+        if decision is not None:
+            deciding[said.event] = decision
         sources = None if decision is None else Sources(decision)
         line = replace(said, values=(*values_of(said.words), *names.of(said.words, sources)))
         lines.append(line)

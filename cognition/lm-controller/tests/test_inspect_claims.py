@@ -230,7 +230,7 @@ def test_a_claim_about_what_the_world_settles_is_compared_with_its_facts(
 ) -> None:
     report = claims(
         [*WORLD, _line(20, CAROL, BOB, words)],
-        [_decision(20, plans=("My work at Everyday Mart starts at 07:00.",))],
+        [_decision(20, words=words, plans=("My work at Everyday Mart starts at 07:00.",))],
     )
     assert [(row.compared.topic, row.compared.verdict) for row in report.compared] == verdicts
 
@@ -264,7 +264,7 @@ def test_a_false_hour_the_prompt_seems_to_state_is_listed() -> None:
     words = "Lovely, Bob. Shop opens at seven, so we've a while yet."
     report = claims(
         [*WORLD, _line(20, CAROL, BOB, words)],
-        [_decision(20, plans=("My shopping at Everyday Mart starts at 07:00.",))],
+        [_decision(20, words=words, plans=("My shopping at Everyday Mart starts at 07:00.",))],
     )
     (row,) = report.differs
     assert (row.status, row.speaker, row.compared.world) == (
@@ -299,8 +299,10 @@ def _memory_line(text: str, *, mine: bool = False) -> SectionLine:
     ],
 )
 def test_the_status_of_a_value_is_who_stated_it(given: dict[str, Any], status: str) -> None:
-    facts = [*WORLD, _line(20, CAROL, BOB, "Come to the dance at nine.")]
-    (row,) = [r for r in claims(facts, [_decision(20, **given)]).values if r.kind == "time"]
+    words = "Come to the dance at nine."
+    decision = _decision(20, words=words, **given)
+    rows = claims([*WORLD, _line(20, CAROL, BOB, words)], [decision]).values
+    (row,) = [r for r in rows if r.kind == "time"]
     assert row.status == status
 
 
@@ -313,7 +315,10 @@ def test_a_players_false_price_is_traced_to_the_player_through_two_listeners() -
         _line(22, CAROL, BOB, "The soup costs $9, imagine."),
         _line(23, BOB, CAROL, "I'll be there at nine."),
     ]
-    report = claims(facts, [_decision(22, heard="Dev says the soup is $9.")])
+    report = claims(
+        facts,
+        [_decision(22, words="The soup costs $9, imagine.", heard="Dev says the soup is $9.")],
+    )
     row = next(r for r in report.values if r.event == 22 and r.kind == "money")
     assert row.status == "told" and row.origin is not None
     assert (row.origin.event, row.origin.speaker, row.origin.status) == (20, "Dev Raman", "no_log")
@@ -335,13 +340,14 @@ def test_a_value_the_speaker_had_said_before_hearing_it_is_their_own() -> None:
 
 def test_a_place_is_named_by_its_name_and_not_by_its_article() -> None:
     said = [_line(20, CAROL, BOB, "The soup is hot."), _line(21, CAROL, BOB, "Meet at the Flats.")]
-    rows = claims([*WORLD, *said], [_decision(20)]).values
+    rows = claims([*WORLD, *said], [_decision(20, words="The soup is hot.")]).values
     assert [(r.event, r.value) for r in rows] == [(21, "flats")]
 
 
 def test_a_name_nothing_showed_the_speaker_is_a_value_of_its_own() -> None:
-    facts = [*WORLD, _line(20, CAROL, BOB, "Ask Marco or Alice.")]
-    report = claims(facts, [_decision(20, plans=("Lunch with Alice Moreau.",))])
+    words = "Ask Marco or Alice."
+    decision = _decision(20, words=words, plans=("Lunch with Alice Moreau.",))
+    report = claims([*WORLD, _line(20, CAROL, BOB, words)], [decision])
     assert {(r.value, r.status) for r in report.values} == {
         ("marco", "unshown"),
         ("alice", "shown"),
@@ -360,7 +366,7 @@ def test_a_name_nobody_bears_is_followed_from_a_player_through_everybody_who_rep
         _line(25, BOB, DEV, "Not Mr Achterberg? Tanaka, then."),
     ]
     heard = "Dev says to ask Marco."
-    report = claims(facts, [_decision(22, heard=heard)])
+    report = claims(facts, [_decision(22, words="Marco knows, I hear.", heard=heard)])
     rows = [r for r in report.values if r.value == "marco conti"]
     assert [(r.speaker, r.status) for r in rows] == [
         ("Dev Raman", "no_log"),
@@ -384,22 +390,25 @@ def test_a_strange_name_is_not_guessed_in_a_language_without_a_rule(
     languages: tuple[str, ...],
 ) -> None:
     """German writes every noun with a capital. A speaker without a log is read in the one language of the logs."""
-    logs = [_decision(20 + n, locale=each) for n, each in enumerate(languages) if each == "de"]
+    said = "Ich habe Hunger."
+    logs = [_decision(20, words=said, locale=each) for each in languages if each == "de"]
     logs += [_decision(30, locale="en") for each in languages if each == "en"]
     facts = [
         *WORLD,
-        _line(20, CAROL, BOB, "Ich habe Hunger."),
-        _line(25, DEV, BOB, "Ich habe Hunger."),
+        _line(20, CAROL, BOB, said),
+        _line(25, DEV, BOB, said),
     ]
     assert not any(row.strange for row in claims(facts, logs).values)
 
 
 def test_an_item_its_speaker_was_not_shown_is_no_strange_name() -> None:
-    facts = [*WORLD, _line(20, CAROL, BOB, "I would like Bread, and a word with Marco.")]
-    named_ = [row.value for row in claims(facts, [_decision(20)]).values if row.kind == "name"]
+    words = "I would like Bread, and a word with Marco."
+    report = claims([*WORLD, _line(20, CAROL, BOB, words)], [_decision(20, words=words)])
+    named_ = [row.value for row in report.values if row.kind == "name"]
     assert named_ == ["marco"], "one strange name; Bread is the world's own"
-    only = [*WORLD, _line(20, CAROL, BOB, "I would like Bread.")]
-    assert claims(only, [_decision(20)]).values == ()
+    words = "I would like Bread."
+    only = [*WORLD, _line(20, CAROL, BOB, words)]
+    assert claims(only, [_decision(20, words=words)]).values == ()
 
 
 def test_a_strange_name_the_world_gives_to_somebody_is_strange_no_longer() -> None:
@@ -411,7 +420,9 @@ def test_a_strange_name_the_world_gives_to_somebody_is_strange_no_longer() -> No
         _line(22, ALICE, CAROL, "Dev says to ask Wes."),
         _line(23, CAROL, BOB, "You could ask Wes."),
     ]
-    report = claims(facts, [_decision(22, heard="Dev says to ask Wes.")])
+    report = claims(
+        facts, [_decision(23, words="You could ask Wes.", heard="Dev says to ask Wes.")]
+    )
     names = [(r.event, r.strange) for r in report.values if r.kind == "name"]
     assert (20, True) in names, "nobody bore it yet"
     assert (22, True) not in names and (23, True) not in names
@@ -419,16 +430,18 @@ def test_a_strange_name_the_world_gives_to_somebody_is_strange_no_longer() -> No
 
 
 def test_what_the_world_refused_a_choice_with_was_shown() -> None:
-    facts = [*WORLD, _line(20, CAROL, BOB, "At most $4.00, so Marco says.")]
+    words = "At most $4.00, so Marco says."
+    facts = [*WORLD, _line(20, CAROL, BOB, words)]
     for refusal, status in (("Marco may take at most $4.00", "shown"), ("", "unshown")):
-        rows = claims(facts, [_decision(20, refusal=refusal)]).values
+        rows = claims(facts, [_decision(20, words=words, refusal=refusal)]).values
         assert [r.status for r in rows if r.kind == "money"] == [status]
         assert any(r.strange for r in rows) == (not refusal)
 
 
 def test_a_name_shown_only_among_the_fillers_was_shown() -> None:
-    facts = [*WORLD, _line(20, CAROL, BOB, "The notice names Marco.")]
-    assert claims(facts, [_decision(20, to_fill="F1. a notice for Marco")]).values == ()
+    words = "The notice names Marco."
+    decision = _decision(20, words=words, to_fill="F1. a notice for Marco")
+    assert claims([*WORLD, _line(20, CAROL, BOB, words)], [decision]).values == ()
 
 
 # --- days and flags -------------------------------------------------------------------------------------------------
@@ -469,7 +482,7 @@ def test_lines_not_said_are_counted_by_person_day_and_cause() -> None:
     """On the first day Carol says one of three; on the second none of one, and nobody else speaks."""
     day_2 = EIGHT + 24 * HOUR
     decisions = [
-        _decision(20),
+        _decision(20, words="Hello."),
         _decision(None, unsaid=True),
         _decision(None, unsaid=True, cause="leak"),
         _decision(None, unsaid=True, at=day_2),
@@ -483,6 +496,23 @@ def test_lines_not_said_are_counted_by_person_day_and_cause() -> None:
         (2, 0, [("Carol Mensah", {"unknown_name": 1}, 1)]),
     ]
     assert "not said: Carol Mensah 2 of 3 lines (leak 1, unknown_name 1)" in report.text()
+
+
+@pytest.mark.parametrize(
+    ("speaker", "words"), [(DEV, "The soup is $9."), (CAROL, "The soup is $9, I hear.")]
+)
+def test_a_record_of_another_line_with_the_same_number_is_not_this_lines(
+    speaker: EntityId, words: str
+) -> None:
+    """Numbers start again in a fresh world: Carol's log holds a line #20 that somebody else's, or her own, is not."""
+    facts = [*WORLD, _line(20, speaker, BOB, words)]
+    made = _decision(20, words="The soup is $9.", heard="$9", outcome="fact_not_said")
+    report = claims(facts, [made])
+    assert [row.status for row in report.values] == ["no_log"]
+    assert report.days[0].quoted == {}
+    own = claims([*WORLD, _line(20, CAROL, BOB, "The soup is $9.")], [made])
+    assert [row.status for row in own.values] == ["told"]
+    assert own.days[0].quoted == {"fact_not_said": 1}
 
 
 def test_a_true_line_without_a_log_is_not_doubtful() -> None:
@@ -527,7 +557,7 @@ def test_a_summary_that_states_what_was_only_said_is_listed(
     ]
     span = Citation(ranges=(EventRange(first=EventId("20"), last=EventId(str(last))),))
     summary = SectionLine(level="L1", text=text, citation=span)
-    report = claims(facts, [_decision(30, memory=(summary,))])
+    report = claims(facts, [_decision(30, words="Hello.", memory=(summary,))])
     assert [each.value for each in report.unattributed] == (["$9.00"] if listed else [])
 
 
@@ -576,7 +606,10 @@ def test_the_command_joins_the_streams_and_reads_the_log(tmp_path: Path) -> None
         stream.write_text("".join(f.model_dump_json() + "\n" for f in facts), encoding="utf-8")
     log = tmp_path / "carol.decisions.jsonl"
     log.write_text(
-        _decision(20, plans=("My shift starts at 07:00.",)).model_dump_json() + "\n",
+        _decision(
+            20, words="Shop opens at seven.", plans=("My shift starts at 07:00.",)
+        ).model_dump_json()
+        + "\n",
         encoding="utf-8",
     )
     options = ["--perceived", streams[0], "--perceived", streams[1], "--log", log]
