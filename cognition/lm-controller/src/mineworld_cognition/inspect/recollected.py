@@ -6,9 +6,10 @@ day: the section's bytes at every consult, and the rows the person held that fou
 them:
 
 - **Left out.** Those rows by slot, whose act they record, their age, and whether the moment was about them.
-- **Cited.** The decisions whose recalls quote a line of the section and state what that line states, by slot. A recall
-  the controller did not keep counts too: it keeps none that quotes a record of my own act, and the prompt asks for
-  none, so the two kinds of row are counted apart (`mine`).
+- **Cited.** The decisions whose recalls quote a line of the section and state what that line states, by slot. The
+  prompt asks for no quote of a record of my own act, and the controller keeps none, so the share that can mean
+  something is that of what I saw or was told (`seen`); own acts are counted after it (`own`), kept recall or not. Words
+  that rows of more than one fact hold name none of them, and are credited to none.
 - **Said.** Prices and hours somebody spoke of, beside the rows about the same thing: agrees or differs.
 
 What another part of the page also showed is counted apart in both, for there the row may not be the source; what the
@@ -120,6 +121,19 @@ class SlotUse(CognitionModel):
     """The ones that cited it, but another part of the page stated the fact as well."""
 
 
+class Use(CognitionModel):
+    """How often decisions cited rows of one kind: what I saw or was told, or my own acts."""
+
+    on_page: int = Field(ge=0)
+    """Decisions with an answer, made with such a row on the page."""
+    cited: int = Field(ge=0)
+    cited_shown_twice: int = Field(ge=0)
+    unclear: int = Field(ge=0)
+    """Decisions whose quote stands in rows of more than one fact: nobody can say which was meant. Credited to none."""
+    misquoted: int = Field(ge=0)
+    """Decisions that quoted a row for a fact it does not state, and cited none rightly."""
+
+
 class SaidRow(CognitionModel):
     """A value somebody said that differs from every row they were shown about the same thing."""
 
@@ -139,6 +153,8 @@ class Agreement(CognitionModel):
     agrees_shown_twice: int = Field(ge=0)
     """The row and another part of the page both had the value."""
     differs: tuple[SaidRow, ...]
+    differs_shown_twice: tuple[SaidRow, ...]
+    """Another part of the page had the value said, such as a price heard just now: no slip of memory."""
     no_row: int = Field(ge=0)
     """Prices and hours said about anything no row of the section told of: compared with nothing."""
 
@@ -155,12 +171,10 @@ class RecollectionReport(CognitionModel):
     fullness: tuple[Fullness, ...]
     left_out: tuple[LeftOut, ...]
     """Every slot of which a row was held."""
-    decided: int = Field(ge=0)
-    """Decisions with the section on the page and an answer."""
-    cited: int = Field(ge=0)
-    cited_shown_twice: int = Field(ge=0)
-    misquoted: int = Field(ge=0)
-    """Decisions that quoted a row for a fact it does not state, and cited none rightly."""
+    seen: Use
+    """Rows of what I saw or was told: the figure to read."""
+    own: Use
+    """Records of my own acts, which the prompt asks people not to quote."""
     slots: tuple[SlotUse, ...]
     shares_are: Literal["lower bound"] = LOWER_BOUND
     said: Agreement
@@ -236,13 +250,19 @@ class RecollectionReport(CognitionModel):
             ],
         )
         bound = f"({LOWER_BOUND}: a use that was not cited is not seen)"
-        out += [
-            "",
-            f"decisions that cited a row: {_share(self.cited, self.decided)} {bound}",
-            f"  another part of the page stated the fact too: {_share(self.cited_shown_twice, self.decided)}",
-            f"  quoted a row for something it does not state: {self.misquoted}",
-        ]
-        if not self.cited and not self.cited_shown_twice:
+        out.append("")
+        for what, use, note in (
+            ("what they saw or were told", self.seen, ""),
+            ("their own act", self.own, "; the prompt asks people not to quote these"),
+        ):
+            out.append(
+                f"decisions that cited a row of {what}: {_share(use.cited, use.on_page)} {bound}{note}"
+            )
+            out.append(
+                f"  another part of the page stated the fact too: {_share(use.cited_shown_twice, use.on_page)};"
+                f" unclear which row: {use.unclear}; quoted for something it does not state: {use.misquoted}"
+            )
+        if not any(use.cited + use.cited_shown_twice for use in (self.seen, self.own)):
             out.append(
                 "  NO USE FOUND: no decision cited a row, which is no proof that none was used"
             )
@@ -259,19 +279,22 @@ class RecollectionReport(CognitionModel):
                 for row in self.slots
             ],
         )
-        if any(row.mine for row in self.slots):
-            out.append("  The prompt asks people not to quote records of their own acts.")
         said = self.said
         out += [
             "",
             f"values said beside a row about the same thing: {said.agrees} agree, {said.agrees_shown_twice} agree with"
-            f" another part of the page too, {len(said.differs)} differ; {said.no_row} said beside no such row",
+            f" another part of the page too, {len(said.differs)} differ, {len(said.differs_shown_twice)} differ but stand elsewhere on the page;"
+            f" {said.no_row} said beside no such row",
         ]
-        out += [
-            f"  #{row.event} day {row.day} {row.at} {row.person}: {row.value}; «{row.line}» The rows:"
-            f" {' / '.join(row.rows)}"
-            for row in said.differs
-        ]
+        for note, rows in (
+            ("", said.differs),
+            (" (elsewhere on the page)", said.differs_shown_twice),
+        ):
+            out += [
+                f"  #{row.event} day {row.day} {row.at} {row.person}: {row.value}{note}; «{row.line}» The rows:"
+                f" {' / '.join(row.rows)}"
+                for row in rows
+            ]
         return "\n".join(out) + "\n"
 
 
@@ -416,12 +439,13 @@ def _unnamed(rows: Sequence[Row], names: NameBook, kinds: Mapping[EntityId, str]
 
 # --- What was cited, and what was said -----------------------------------------------------------------------------
 
-type Cited = Literal["only", "twice", "wrongly"]
+type Cited = Literal["only", "twice", "unclear", "wrongly"]
+"""The best a decision did, in this order (`_best`)."""
 
 
 def _cites(page: Page) -> dict[int, Cited]:
     """The rows a decision's recalls quote, by their place in the section: stated by nothing else on the page, stated
-    by another part too, or quoted for a fact the row does not state."""
+    by another part too, held by rows of more than one fact, or quoted for a fact the row does not state."""
     proposal = page.record.record.proposal
     found: dict[int, Cited] = {}
     for claim in () if proposal is None else proposal.quoted:
@@ -430,6 +454,9 @@ def _cites(page: Page) -> dict[int, Cited]:
             continue
         quoted = [i for i, each in enumerate(page.shown) if holds(each.line.text, wanted)]
         if not quoted:
+            continue
+        if len({page.shown[i].row.newest for i in quoted}) > 1:
+            found.update({i: "unclear" for i in quoted if found.get(i) in (None, "wrongly")})
             continue
         fact = _fact(claim, page.record)
         right = [i for i in quoted if _states(fact, page.shown[i].line.text)]
@@ -466,19 +493,22 @@ def _tells(fact: FactWords, line: str) -> bool:
     return figures <= words and not words.isdisjoint(fact.terms - figures)
 
 
-def _used(pages: Sequence[Page]) -> tuple[tuple[SlotUse, ...], Counter[Cited]]:
-    """By slot, and over all: one decision counts once in each, whatever it cited more."""
+def _used(pages: Sequence[Page]) -> tuple[tuple[SlotUse, ...], Use, Use]:
+    """By slot, over what was seen or told, and over own acts: one decision counts once in each, whatever it cited
+    more."""
     on_page: Counter[tuple[str, bool]] = Counter()
     cited: Counter[tuple[tuple[str, bool], Cited]] = Counter()
-    overall: Counter[Cited] = Counter()
+    shown: Counter[bool] = Counter()
+    overall: Counter[tuple[bool, Cited]] = Counter()
     for page in pages:
         keys = [(each.row.slot, each.line.mine) for each in page.shown]
         on_page.update(set(keys))
+        shown.update({mine for _, mine in keys})
         cites = _cites(page)
         for key in {keys[i] for i in cites}:
             cited[key, _best(how for i, how in cites.items() if keys[i] == key)] += 1
-        if cites:
-            overall[_best(cites.values())] += 1
+        for mine in {keys[i][1] for i in cites}:
+            overall[mine, _best(how for i, how in cites.items() if keys[i][1] == mine)] += 1
     slots = tuple(
         SlotUse(
             slot=key[0],
@@ -489,18 +519,28 @@ def _used(pages: Sequence[Page]) -> tuple[tuple[SlotUse, ...], Counter[Cited]]:
         )
         for key, count in sorted(on_page.items())
     )
-    return slots, overall
+    seen, own = (
+        Use(
+            on_page=shown[mine],
+            cited=overall[mine, "only"],
+            cited_shown_twice=overall[mine, "twice"],
+            unclear=overall[mine, "unclear"],
+            misquoted=overall[mine, "wrongly"],
+        )
+        for mine in (False, True)
+    )
+    return slots, seen, own
 
 
 def _best(hows: Iterable[Cited]) -> Cited:
-    some = set(hows)
-    return "only" if "only" in some else "twice" if "twice" in some else "wrongly"
+    order: tuple[Cited, ...] = ("only", "twice", "unclear", "wrongly")
+    return min(hows, key=order.index)
 
 
 def _agreement(pages: Sequence[Page], spoken: Mapping[tuple[int, str], str]) -> Agreement:
     """`spoken`: the save's lines, by event and speaker. A line the world never took is not said."""
     counts: Counter[str] = Counter()
-    differs: list[SaidRow] = []
+    differs: dict[bool, list[SaidRow]] = {False: [], True: []}
     for page in pages:
         proposal = page.record.record.proposal
         words = None if proposal is None else proposal.delivered()
@@ -517,18 +557,20 @@ def _agreement(pages: Sequence[Page], spoken: Mapping[tuple[int, str], str]) -> 
                 if each.about(words)
                 and (read := [v for v in values_of(each.text) if v.kind == value.kind])
             ]
+            elsewhere = page.others.status(value) != "unshown"
             if not rows:
                 counts["no_row"] += 1
             elif any(same(value, held, spoken=False) for _, read in rows for held in read):
-                counts["alone" if page.others.status(value) == "unshown" else "twice"] += 1
+                counts["twice" if elsewhere else "alone"] += 1
             else:
-                differs.append(
+                differs[elsewhere].append(
                     _differs(page, int(event), value, [each.text for each, _ in rows], words)
                 )
     return Agreement(
         agrees=counts["alone"],
         agrees_shown_twice=counts["twice"],
-        differs=tuple(differs),
+        differs=tuple(differs[False]),
+        differs_shown_twice=tuple(differs[True]),
         no_row=counts["no_row"],
     )
 
@@ -638,17 +680,15 @@ def recollection(
         raise InspectRefusal("no section cites a fact of these streams: they are of another save")
     lines = [line for fact in held_facts.values() if (line := line_of(fact, ())) is not None]
     decided = [page for page in pages if page.shown and page.record.record.proposal is not None]
-    slots, overall = _used(decided)
+    slots, seen, own = _used(decided)
     return RecollectionReport(
         decisions=len(decisions),
         superseded=len(decisions) - len(made),
         not_in_save=len(made) - len(pages),
         fullness=tuple(_fullness(pages)),
         left_out=tuple(_left_out(pages)),
-        decided=len(decided),
-        cited=overall["only"],
-        cited_shown_twice=overall["twice"],
-        misquoted=overall["wrongly"],
+        seen=seen,
+        own=own,
         slots=slots,
         said=_agreement(decided, {(line.event, line.speaker): line.words for line in lines}),
     )

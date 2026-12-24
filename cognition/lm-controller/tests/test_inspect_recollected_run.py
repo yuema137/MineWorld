@@ -245,17 +245,26 @@ def test_a_quoted_row_is_counted_by_slot_and_apart_when_the_page_said_it_elsewhe
     told = [(each, words) for each in raw if (words := _telling(each)) is not None]
     twice = sum(_elsewhere(each, words) for each, words in told)
     assert told and twice and len(told) > twice, "the session holds both kinds"
-    assert (report.cited, report.cited_shown_twice, report.misquoted) == (
-        len(told) - twice,
-        twice,
-        0,
-    )
 
     # Both kept and unkept recalls count: the controller keeps none of a record of my own act.
     own = [each for each, _ in told if not each["record"]["proposal"]["recalls"]]
     by_slot = {row.slot: row for row in report.slots}
     bought, saw = by_slot["economy.i-bought"], by_slot["economy.price-at"]
     assert own and bought.mine and not saw.mine
+    for use, of in (
+        (report.own, own),
+        (report.seen, [each for each, _ in told if each not in own]),
+    ):
+        apart = sum(_elsewhere(each, words) for each, words in told if each in of)
+        assert (use.cited, use.cited_shown_twice) == (len(of) - apart, apart)
+        assert (use.unclear, use.misquoted) == (0, 0)
+    everybody = [*raw, *session.raw("bob")]
+    assert report.own.on_page == sum(
+        any(x.get("mine") for x in _section(each)) for each in everybody
+    )
+    assert report.seen.on_page == sum(
+        any(not x.get("mine") for x in _section(each)) for each in everybody
+    )
     assert bought.cited + bought.cited_shown_twice == len(own)
     assert saw.cited + saw.cited_shown_twice == len(told) - len(own)
     assert not by_slot["consumption.i-ate"].cited and by_slot["consumption.i-ate"].on_page
@@ -283,8 +292,10 @@ def test_a_price_said_is_held_against_the_row_and_a_false_one_is_listed(session:
         len(said["alice"]) - twice,
         twice,
     )
-    assert [row.line for row in report.said.differs] == [words for _, words in said["bob"]]
-    assert said["bob"] and all(row.person.startswith("Bob") for row in report.said.differs)
+    for rows, elsewhere in ((report.said.differs, False), (report.said.differs_shown_twice, True)):
+        lines_of = [w for each, w in said["bob"] if _elsewhere(each, w, named=False) is elsewhere]
+        assert lines_of and [row.line for row in rows] == lines_of
+        assert all(row.person.startswith("Bob") for row in rows)
 
 
 def test_the_share_stands_beside_the_words_lower_bound_and_no_use_is_said_to_be_none_found(
@@ -293,12 +304,15 @@ def test_the_share_stands_beside_the_words_lower_bound_and_no_use_is_said_to_be_
     everybody = _run(
         session.streams.values(), [log for logs in session.logs.values() for log in logs]
     )
-    [share] = [
+    share, _ = [
         line for line in everybody.stdout.splitlines() if line.startswith("decisions that cited")
     ]
     assert "lower bound" in share and "NO USE FOUND" not in everybody.stdout
     bob = _run(session.streams.values(), session.logs["bob"])
-    assert "decisions that cited a row: 0 of" in bob.stdout and "NO USE FOUND" in bob.stdout
+    assert (
+        "cited a row of what they saw or were told: 0 of" in bob.stdout
+        and "NO USE FOUND" in bob.stdout
+    )
     assert _of(session, "bob").shares_are == "lower bound"
 
 
@@ -356,7 +370,94 @@ def test_a_quote_for_something_the_row_does_not_state_is_no_use_of_it(session: S
         return [each]
 
     report = _rewritten(session, misquoted)
-    assert (report.cited, report.cited_shown_twice, report.misquoted) == (0, 0, 1)
+    assert [(use.cited, use.cited_shown_twice) for use in (report.seen, report.own)] == [(0, 0)] * 2
+    assert report.seen.misquoted + report.own.misquoted == 1
+
+
+def _quoting(each: Raw, quote: str, fact: str) -> None:
+    each["record"]["proposal"]["quoted"] = [
+        {"quote": quote, "resolved": None, "outcome": "ambiguous", "fact": fact}
+    ]
+
+
+def test_a_decision_counts_once_by_the_best_it_did(session: Session) -> None:
+    def right_and_wrong(raw: list[Raw]) -> list[Raw]:
+        for each in raw:
+            seen = [x for x in _section(each) if " for $" in x["text"] and not x.get("mine")]
+            if each["record"]["proposal"] and len(seen) > 1:
+                _quoting(each, seen[0]["text"], "rent is $7777.77")
+                [wrong] = each["record"]["proposal"]["quoted"]
+                _quoting(each, seen[1]["text"], seen[1]["text"].split(": ", 1)[1])
+                each["record"]["proposal"]["quoted"].append(wrong)
+                return [each]
+        raise AssertionError("the session shows two seen prices together")
+
+    seen = _rewritten(session, right_and_wrong).seen
+    assert (seen.cited + seen.cited_shown_twice, seen.misquoted) == (1, 0)
+
+
+def test_words_that_rows_of_several_facts_hold_are_credited_to_none(session: Session) -> None:
+    where = "at The Daily Bean"
+
+    def vague(raw: list[Raw]) -> list[Raw]:
+        for each in raw:
+            seen = [x for x in _section(each) if where in x["text"] and not x.get("mine")]
+            if each["record"]["proposal"] and len({_token(x) for x in seen}) > 1:
+                _quoting(each, where, "The Daily Bean")
+                return [each]
+        raise AssertionError("the session shows two prices of one shop")
+
+    report = _rewritten(session, vague)
+    assert (report.seen.cited, report.seen.cited_shown_twice, report.seen.unclear) == (0, 0, 1)
+    assert not any(row.cited or row.cited_shown_twice for row in report.slots)
+
+
+def test_two_rows_of_one_fact_keep_their_own_slots(session: Session) -> None:
+    """Both lines cite one event and stand in another order than the rows; only the text tells which is which."""
+
+    def twins(raw: list[Raw]) -> list[Raw]:
+        for each in raw:
+            rows, lines = _rows(each), _section(each)
+            by_token = {f" [#{row['cites'][1]}]": row for row in rows}
+            of = {by_token[_token(line)]["slot"]: line for line in lines}
+            if not each["record"]["proposal"] or not {
+                "economy.price-at",
+                "governance.ballot-result",
+            } <= set(of):
+                continue
+            price, result = of["economy.price-at"], of["governance.ballot-result"]
+            row, other = by_token[_token(price)], by_token[_token(result)]
+            other["last_at"], other["cites"] = row["last_at"], row["cites"]
+            result["citation"] = price["citation"]
+            when = price["text"].split(": ", 1)[0]
+            result["text"] = when + ": " + result["text"].split(": ", 1)[1]
+            _quoting(each, price["text"], price["text"].split(": ", 1)[1])
+            held = _me(each)["components"]
+            kept = next(c for c in held if c["component_type"] == "recollection")["payload"]
+            first = {id(row): 0, id(other): 1}
+            kept["rows"] = sorted(kept["rows"], key=lambda one: first.get(id(one), 2))
+            shown = each["input"]["memory"]["lines"]
+            shown.remove(price)
+            shown.insert(shown.index(result) + 1, price)
+            return [each]
+        raise AssertionError("the session shows a price and a ballot's result together")
+
+    by_slot = {row.slot: row for row in _rewritten(session, twins).slots}
+    price, result = by_slot["economy.price-at"], by_slot["governance.ballot-result"]
+    assert price.cited + price.cited_shown_twice == 1
+    assert result.on_page == 1 and result.cited + result.cited_shown_twice == 0
+
+
+def test_a_price_heard_just_now_is_no_slip_of_memory(session: Session) -> None:
+    alone = {row.event for row in _of(session, "bob").said.differs}
+
+    def heard(raw: list[Raw]) -> list[Raw]:
+        each = next(one for one in raw if {int(event) for event in one.get("said", ())} & alone)
+        each["input"]["trigger"]["words"] = _telling(each)
+        return [each]
+
+    said = _rewritten(session, heard).said
+    assert alone and (len(said.differs), len(said.differs_shown_twice)) == (0, 1)
 
 
 def test_another_saves_streams_and_a_world_without_rows_are_refused(session: Session) -> None:
