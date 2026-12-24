@@ -1,0 +1,6 @@
+rule, bed offset 0, wake offset 0 min                night 1 23:15 to 06:00 | last of 14 22:45 to 06:00, 7.2 h | mean 7.3 h | sleeps 14
+rule, bed offset 30, wake offset 90 min              night 1 23:15 to 07:30 | last of 14 23:00 to 07:30, 8.5 h | mean 8.5 h | sleeps 14
+rule, bed offset 60, wake offset 180 min             night 1 23:15 to 09:00 | last of 14 23:30 to 09:00, 9.5 h | mean 9.5 h | sleeps 14
+rule, shift at 05:30 (alarm 05:15)                   night 1 23:15 to 05:15 | last of 14 22:30 to 05:15, 6.8 h | mean 6.7 h | sleeps 14
+motivated, no alarm                                  night 1 23:15 to 06:33 | last of 14 22:46 to 06:31, 7.8 h | mean 7.7 h | sleeps 14
+motivated, alarm 05:15                               night 1 23:15 to 05:15 | last of 14 22:30 to 05:15, 6.8 h | mean 6.8 h | sleeps 14
