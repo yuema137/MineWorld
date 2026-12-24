@@ -44,6 +44,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
+
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionTypeId, Causation, Component, ComponentDeclaration,
     ComponentTypeId, EntityId, Event, EventEnvelope, EventId, EventRecord, EventTypeId, PlaceId,
@@ -179,6 +181,30 @@ impl SystemDeclaration {
     #[must_use]
     pub fn subscribing_to<E: Event>(mut self) -> Self {
         self.subscribes.push(E::EVENT_TYPE);
+        self
+    }
+
+    /// Declares kinds of fact this system reacts to by name, when only other packs know them: a
+    /// system that keeps an extension catalog (`docs/DECISIONS.md` `ARC-62`) hears the kinds its
+    /// implementers list, and cannot name their Rust types.
+    ///
+    /// Prefer [`subscribing_to`](SystemDeclaration::subscribing_to) wherever the type can be named:
+    /// this method cannot tell a misspelled kind from one that no system in this world states.
+    ///
+    /// The kinds are added in name order, each once, and a kind already declared is not repeated.
+    /// The order of the caller's list is therefore no part of the declaration, which a save compares
+    /// when it is resumed. The set of kinds is: with another kind listed, the system reduces other
+    /// facts, and a save taken before is refused by name.
+    ///
+    /// Everything else about a subscription is as in `subscribing_to`. It needs no dependency on the
+    /// kind's owner (`ARC-28`), and it grants nothing: the system still writes only what it owns.
+    #[must_use]
+    pub fn subscribing_to_kinds(mut self, kinds: impl IntoIterator<Item = EventTypeId>) -> Self {
+        for kind in kinds.into_iter().collect::<BTreeSet<_>>() {
+            if !self.subscribes_to(&kind) {
+                self.subscribes.push(kind);
+            }
+        }
         self
     }
 
