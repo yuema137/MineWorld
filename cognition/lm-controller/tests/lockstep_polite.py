@@ -63,7 +63,7 @@ def polite(
     def answer(request: CompletionRequest) -> Completion:
         system = request.messages[0].text
         user = request.messages[1].text if len(request.messages) > 1 else ""
-        reachable = talk_to(user)
+        reachable = talk_to(request)
         speaker = speaker_of(user)
         found = LINES.search(user)
         n = int(found.group(1)) if found else 0

@@ -325,8 +325,7 @@ def test_what_an_answer_lets_the_seat_perceive_is_absorbed(tmp_path: Path) -> No
     from milestone_d_cognition import talk_to
 
     def say_to_whoever(asked: CompletionRequest) -> Completion:
-        user = asked.messages[1].text if len(asked.messages) > 1 else ""
-        people = talk_to(user)
+        people = talk_to(asked)
         choice: dict[str, object] = {
             "act": "say",
             "to": people[0],

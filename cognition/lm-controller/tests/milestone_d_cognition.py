@@ -29,6 +29,11 @@ TALK_LINE = "I can talk to: "
 AFTER_LINE = "When that line ends I can talk to: "
 """Whom a hosted seat may answer once the line in flight ends (`prompt._floor`, CC-d §4.4): a person who has just begun
 speaking to it is listed here and not in `TALK_LINE`, and the seat holds the decided reply until then."""
+AFTER_LINE_RULE = '"I can talk to" or "When that line ends I can talk to"'
+"""How the prompt's rules let a model choose somebody from `AFTER_LINE` (`prompt._reachable`). Until 2026-12-22 they did
+not: they forbade the very reply the seat would have held (issue #874). The scripted model does what the prompt tells a
+model, so it uses that list only when the rules name it; were they to stop, the 100-day test's first reply is lost and
+it fails. Duplicated on purpose, as `WHOLE_LINE_RULE` is."""
 WHOLE_LINE_RULE = "If those words appear in more than one line, quote the whole line, its time and speaker included."
 """The prompt's rule for a quote whose words more than one line holds (`controller/prompt.py`); the scripted model
 follows it only when the request carries it.
@@ -53,7 +58,7 @@ def remembers(request: CompletionRequest) -> Completion | BackendFailure:
     user = request.messages[1].text if len(request.messages) > 1 else ""
     speaker = speaker_of(user)
     lines = [(words, line) for who, words, line in remembered(user) if who == speaker]
-    if speaker is None or speaker not in talk_to(user) or not lines:
+    if speaker is None or speaker not in talk_to(request) or not lines:
         return answer({"act": "nothing", "to": None, "words": "", "offer": None, "recalls": []})
     words, line = lines[0]
     # The reply echoes all but the first word (DM-20261128-4 A2'), unless those words state nothing but stop words
@@ -93,11 +98,13 @@ def speaker_of(user: str) -> str | None:
     return None if found is None or found["who"] == "Someone" else found["who"]
 
 
-def talk_to(user: str) -> list[str]:
-    """Whom the request says I may speak to: now, or as soon as the line in flight ends."""
+def talk_to(request: CompletionRequest) -> list[str]:
+    """Whom the request lets me speak to: now, and, when its rules say so, as soon as the line in flight ends."""
+    system, user = request.messages[0].text, request.messages[1].text
     people: list[str] = []
+    lists = (TALK_LINE, AFTER_LINE) if AFTER_LINE_RULE in system else (TALK_LINE,)
     for line in user.splitlines():
-        for start in (TALK_LINE, AFTER_LINE):
+        for start in lists:
             listed = line.removeprefix(start)
             if listed not in (line, "nobody"):
                 people.extend(label.strip() for label in listed.split(","))
