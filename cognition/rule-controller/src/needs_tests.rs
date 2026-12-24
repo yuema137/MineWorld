@@ -1092,3 +1092,35 @@ fn at_bedtime_by_a_door_a_person_first_walks_to_their_own_spot_clear_of_it() {
     };
     assert_eq!(anywhere.to_bed(&by_the_door, 7), None);
 }
+
+/// `ARC-401`: a record of a `meal-swells` world, recorded from the real packs, reads whole, and `rule` acts
+/// on the level (950), not on what the person feels of it (650): it is a declared baseline.
+#[test]
+fn a_record_with_a_felt_hunger_reads_and_rule_acts_on_the_level() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/observations/needs/felt-hunger.json"
+    );
+    let text = std::fs::read_to_string(path).expect("the recording is committed");
+    let observation: Observation<Value> = serde_json::from_str(&text).expect("an observation");
+    let me = observation
+        .entity(observation.observer())
+        .expect("I am in it");
+    assert!(
+        me.components()
+            .iter()
+            .any(|record| record.payload()["felt_hunger"] == 650)
+    );
+    let felt = crate::needs::own(&observation).expect("read");
+    assert_eq!((felt.hunger, felt.tiredness), (950, 1_000));
+    assert_eq!(felt.hunger_model, crate::needs::FeltModel::FoodEnergy);
+    let eating_from = |eat_from| NeedsPolicy {
+        eat_from,
+        ..NeedsPolicy::default()
+    };
+    assert!(
+        eating_from(950).eat(&observation).is_some(),
+        "950 is enough"
+    );
+    assert!(eating_from(951).eat(&observation).is_none());
+}

@@ -103,6 +103,38 @@ fn hunger_returns_at_the_usual_meal_time_of_somebody_who_does_not_eat() {
     assert_eq!(record["food_energy"]["available_kcal"], 0);
 }
 
+/// The observation every reader of the record is tested with: hal at 22:48 on day 0, whose level says
+/// `famished` (950) and whose feeling says `hungry` (650). Committed, so that a change in what is disclosed is seen here
+/// before a reader meets it.
+#[test]
+fn the_recorded_observation_is_what_the_world_discloses() {
+    // By hand: 2 000 − 2 000 × 22.8 ÷ 24 = 100 kcal at 22:48, 43 grid steps after a loaf at 12:03; nobody is
+    // near a full habit at 12:03, so relief is the whole ebb: ⌊950 × 685 ÷ 1 000⌋ = 650.
+    let mut town = town(
+        Kind::FoodEnergy,
+        r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000,
+            "hunger_feeling": "meal-swells", "hunger_ebb_permille": 315,
+            "meal_learning_permille": 1000 } ] }"#,
+    );
+    town.pass_to(on(0, 12, 3));
+    assert!(accepted(&town.eat("hal", "loaf")));
+    town.pass_to(on(0, 22, 48));
+    assert_eq!(hunger(&town), (950, 650, "hungry".to_owned()));
+    let value = serde_json::to_value(town.observation("hal")).expect("serialises");
+    let now = serde_json::to_string_pretty(&value).expect("serialises") + "\n";
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/observations/needs/felt-hunger.json"
+    );
+    if std::env::var_os("MINEWORLD_WRITE_FIXTURES").is_some() {
+        std::fs::write(path, &now).expect("writable");
+    }
+    let recorded = std::fs::read_to_string(path)
+        .expect("the recording is committed")
+        .replace("\r\n", "\n");
+    assert_eq!(now, recorded);
+}
+
 /// A portion of a bigger kind teaches a time as a whole unit does (`portion-used`), and a drink without
 /// energy neither teaches nor starts the grid again.
 #[test]

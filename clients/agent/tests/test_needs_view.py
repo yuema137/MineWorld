@@ -58,6 +58,27 @@ def test_my_needs_are_the_words_and_levels_the_file_holds(name: str) -> None:
     assert shown, "the recording discloses at least one need"
 
 
+def test_a_felt_hunger_record_is_read_in_the_feeling_s_word() -> None:
+    """ARC-401: the level (950) would be `famished`; the world says the person feels `hungry`. `felt_hunger` rides in
+    the record beside `hunger`, and everything the view shows still reads."""
+    value = needs_raw("felt-hunger")
+    record = component(entity(value, value["observer"]), "needs")
+    assert (record["hunger"], record["felt_hunger"]) == (950, 650)
+    rendered, _ = rendered_of(value)
+    assert rendered.me.needs is not None
+    assert [(line.need, line.word) for line in rendered.me.needs.needs] == [
+        ("hunger", "hungry"),
+        ("tiredness", "exhausted"),
+    ]
+    assert [(line.state, line.word) for line in rendered.me.needs.felt] == [
+        ("hunger", "hungry"),
+        ("tiredness", "exhausted"),
+    ]
+    reserve = rendered.me.needs.food_energy
+    assert reserve is not None
+    assert (reserve.available_kcal, reserve.capacity_kcal) == (100, 2000)
+
+
 def test_the_sleeper_sees_its_own_alarm() -> None:
     value = needs_raw("market-town-night")
     record = component(entity(value, value["observer"]), "asleep")
