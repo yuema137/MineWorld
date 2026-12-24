@@ -375,7 +375,8 @@ is a different composition, and a save taken before is refused by name, like any
 The owner's `System::install` checks first that its catalog was registered, as `require_anchoring` does;
 otherwise it would silently hear nothing.
 
-The catalogs today, one line each: presence's `ArrivalResolver` (`register_resolvers`), movement's
+The catalogs today, one line each: presence's `ArrivalResolver` (`register_resolvers`) and `LessonProvider`
+(`register_lessons`: what a pack's facts teach whoever perceived them, `ARC-405`), movement's
 `Wayfinder` (`register_wayfinders`), bodies' `Anchoring` (`register_anchorings`: who is held where they
 stand, and which points of a place a person must fit on; `ARC-147` note of 2026-10-19), relationships'
 `DecayCurve` (`register_curves`) and happenings' `HappeningGenerator` (`register_generators`).
@@ -4215,6 +4216,7 @@ mineworld decisions <world> [--decisions FILE] [--seat-model SEAT=MODEL]... [--j
 mineworld inspect <save-directory> [--last N]
 mineworld biography <world> --save DIR --person KEY [--json] [--packs DIR]...
 mineworld perceived <world> --save DIR --person KEY [--since ID] [--json] [--packs DIR]...
+mineworld recollection <world> --save DIR --person KEY... --at SECONDS [--forgotten | --json] [--packs DIR]...
 mineworld create <directory>
 mineworld far-field <world> --setting SETTING --into DIR [--force] [--packs DIR]...
 mineworld far-field --list
@@ -4389,6 +4391,13 @@ are also shown by display name, as `key "Name"`. The names come from the save's 
 read through the `naming` pack's published projection, so the command still names no event type of
 its own (`ARC-31`). `--json` adds `name` (the Person's) and `counterpart_names` (aligned with
 `counterparts`, `null` where unnamed) and changes no existing field.
+
+**`recollection`.** Prints what each `--person` held in their recollection at `--at`, a world time in seconds: one line per row, with
+its subject, slot, key, value, the day it was last perceived, on how many days, and the first and newest fact it stands on
+([`DECISIONS.md`](DECISIONS.md) `ARC-405`). The rows are world state, so the save is re-executed up to that instant, with
+`replay`'s comparison of every revision; it is never written. `--forgotten` prints instead what the Person had held by then and
+holds no more. `--json` prints one object per Person, `{ person, at, rows, forgotten, observation }`, where `observation` is
+what they perceived at that instant. A world without the `recollection` system prints no row. `--person` may be repeated.
 
 **`perceived`.** Reads `DIR/world.sqlite`'s manifest and fact table, and the World Pack `<world>` for
 the authoring keys, and nothing else: it opens the save, reads it and closes it, so no handle outlives
