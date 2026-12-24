@@ -1,0 +1,73 @@
+# A measurement for the design of #846, never merged: how large the 100-person world's save is, and how long it takes to
+# hand it from one job to another. It runs 60 of the 300 days and pads to the projected size with further copies.
+name: Measure the hand-over of a world save
+on:
+  push:
+    branches: ["measure/**"]
+permissions:
+  contents: read
+jobs:
+  make:
+    name: make (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      - run: cargo build --release --locked -p mineworld-cli
+      - name: Run and measure
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run --locked python tools/worldgen/tile.py --source worlds/social-cafe --people 100 --id social-cafe-100 \
+            --out out/worlds/social-cafe-100 --unique name --drop settlement
+          size() { du -sk out/save | cut -f1; }
+          previous=0
+          for days in 20 40 60; do
+            began=$(date +%s)
+            target/release/mineworld run out/worlds/social-cafe-100 --headless --seed 7 --days "$days" --pace 900 --save out/save > /dev/null
+            before=$previous; previous=$(size)
+            echo "MEASURE day $days: $previous KiB, $(( $(date +%s) - began )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          projected=$(( previous + (previous - before) * 12 ))
+          copies=$(( (projected + previous - 1) / previous ))
+          mkdir -p raw packed
+          for n in $(seq "$copies"); do cp -r out/save "raw/$n"; done
+          echo "MEASURE projected for 300 days: $projected KiB; handed over: $copies copies, $(du -sk raw | cut -f1) KiB" | tee -a "$GITHUB_STEP_SUMMARY"
+          began=$(date +%s)
+          for n in raw/*; do zstd -q -3 -T0 "$n/world.sqlite" -o "packed/$(basename "$n").zst"; done
+          echo "MEASURE zstd: $(du -sk packed | cut -f1) KiB, $(( $(date +%s) - began )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "raw-${{ matrix.os }}", path: raw/, retention-days: 1, if-no-files-found: error }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "packed-${{ matrix.os }}", path: packed/, retention-days: 1, compression-level: 0, if-no-files-found: error }
+  take:
+    name: take (${{ matrix.os }})
+    needs: make
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: "raw-${{ matrix.os }}", path: raw }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: "packed-${{ matrix.os }}", path: packed }
+      - shell: bash
+        run: |
+          began=$(date +%s)
+          for n in packed/*.zst; do zstd -q -d "$n" -o "${n%.zst}.sqlite"; cmp "${n%.zst}.sqlite" "raw/$(basename "${n%.zst}")/world.sqlite"; done
+          echo "MEASURE unpacked and compared in $(( $(date +%s) - began )) s"
