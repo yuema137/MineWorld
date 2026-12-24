@@ -424,14 +424,14 @@ def _invited(
 ) -> tuple[str, ...]:
     """One line per invitation I made that still stands: to whom, to do what, and whether they declined. The
     pack discloses none that lapsed or was accepted; nothing is judged here."""
-    record = _component(observation, SENT_INVITATIONS_COMPONENT)
+    record = component(observation, SENT_INVITATIONS_COMPONENT)
     entries = record.get("sent") if isinstance(record, dict) else None
     lines: list[str] = []
     for entry in entries if isinstance(entries, list) else []:
         if not isinstance(entry, dict):
             continue
         to, kind = entry.get("to"), entry.get("kind")
-        entity, until = to.get("entity") if isinstance(to, dict) else to, _whole(entry.get("until"))
+        entity, until = to.get("entity") if isinstance(to, dict) else to, whole(entry.get("until"))
         if not isinstance(entity, str) or not isinstance(kind, str) or until is None:
             continue
         label = labels.get(EntityId(entity)) or names.person(EntityId(entity))
