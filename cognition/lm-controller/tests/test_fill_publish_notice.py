@@ -14,18 +14,23 @@ import pytest
 from memory_fixtures import seat_view
 from mineworld_sdk.session import Answered
 from mineworld_sdk.wire.contract import ActionRequest, Rejected
-from mineworld_sdk.wire.ids import ActionId, JsonValue
+from mineworld_sdk.wire.ids import ActionId, EntityKey, JsonValue
 from reporter_fixtures import APPLE, BREAD, JUICE, crown, dollar, settings
-from reporter_harness import accepted, run_due
+from reporter_harness import accepted, due, run_due
 from scripted_reporter import reporter
 
 from mineworld_cognition.backend.model import Completion, CompletionRequest, Usage
 from mineworld_cognition.backend.scripted import ScriptedBackend
+from mineworld_cognition.config import ControllerConfig
 from mineworld_cognition.controller import fill
 from mineworld_cognition.controller.choice import ContentFailure
+from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.fill.publish_notice import BookShown, PublishNoticeFiller
+from mineworld_cognition.controller.prompt import build_request
+from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.scopes.stack import MemoryStack
 
 GOLDEN = Path(__file__).resolve().parent / "fixtures" / "fill_choice.schema.json"
 FILLER = PublishNoticeFiller()
@@ -71,6 +76,74 @@ def test_a_kind_without_a_catalogue_name_is_numbered_and_a_crown_has_no_decimals
         "MY PRICE BOOK (amounts in minor units of the crown: 3 = 3 cr)",
         "kind 1 (3 notes): sales 3, 3, 4; asks none",
         "kind 2 (2 notes): sales 6; asks market shop 5 (stock 2)",
+    )
+
+
+def _told(*lines: dict[str, JsonValue], topic: str = "prices.ingredients") -> tuple[str, ...]:
+    """The lines about the limit that a clerk whose `topics` record holds `lines` is shown."""
+    observation = dollar()
+    clerk = next(entity for entity in observation.entities if entity.id == observation.observer)
+    record = clerk.components[0].model_copy(
+        update={"component_type": "topics", "payload": {"topics": list(lines)}}
+    )
+    told = clerk.model_copy(update={"components": [*clerk.components, record]})
+    others = [entity for entity in observation.entities if entity.id != observation.observer]
+    observation = observation.model_copy(update={"entities": [told, *others]})
+    with seat_view() as store:
+        names = NameBook.load(store)
+        Situation.of(observation, names)
+        shown = FILLER.listed(observation, names, settings(topic))
+    assert isinstance(shown, BookShown), "listed whether or not the limit leaves room"
+    section = FILLER.section("F1", shown)
+    return section[1 : section.index("")]
+
+
+NOW = 2 * 86_400 + 5
+"""`dollar()`'s instant: day 3, five seconds after midnight."""
+
+
+def _topic(per_day: int, issued: list[JsonValue], may_publish: bool = True) -> dict[str, JsonValue]:
+    return {
+        "topic": "prices.ingredients",
+        "body": "prices",
+        "valid_min": 60,
+        "valid_max": 604_800,
+        "per_day": per_day,
+        "may_publish": may_publish,
+        "subscribed": False,
+        "issued": issued,
+    }
+
+
+def test_the_limit_and_my_own_recent_posts_are_stated_as_facts() -> None:
+    # Issue #872: a clerk refused `over-daily-limit` was told neither.
+    assert _told(_topic(2, [NOW - 10 * 3600, NOW - 2])) == (
+        "One person may post at most 2 notices on prices.ingredients in any 24 hours.",
+        "I posted on it at 14:00 yesterday, 00:00 today.",
+    )
+    assert _told(_topic(1, [])) == (
+        "One person may post at most 1 notice on prices.ingredients in any 24 hours.",
+        "I have not posted on it in the last 24 hours.",
+    )
+
+
+def test_a_post_leaves_the_24_hours_when_the_board_stops_counting_it() -> None:
+    # The board counts what was issued after `now - 24 h` (`board.rs`, `issued_within`).
+    assert _told(_topic(4, [NOW - 86_400, NOW - 86_399]))[1] == "I posted on it at 00:00 yesterday."
+
+
+def test_a_topic_that_is_not_mine_or_not_disclosed_adds_no_line() -> None:
+    assert _told(_topic(4, [], may_publish=False)) == ()
+    assert _told({**_topic(4, []), "topic": "news.daily"}) == ()
+    assert _shown().limit == ()
+
+
+def test_my_topic_is_found_behind_another_in_the_record() -> None:
+    # The record lists topics by name, so `news.daily` comes before `prices.ingredients`.
+    news = {**_topic(9, [NOW - 60]), "topic": "news.daily"}
+    assert _told(news, _topic(2, [NOW - 2])) == (
+        "One person may post at most 2 notices on prices.ingredients in any 24 hours.",
+        "I posted on it at 00:00 today.",
     )
 
 
@@ -213,3 +286,31 @@ def test_a_world_refusal_re_plans() -> None:
     assert [attempt.layer for attempt in record.attempts] == ["semantic", "none"]
     # FR-1 §4.6 (N3): the wire's own refusal, relayed.
     assert "The world refused your choice: busy." in requests[1].messages[-1].text
+
+
+def test_the_decision_log_keeps_what_the_prompt_showed_of_a_filler() -> None:
+    """A name said from the book was shown: the `claims` report reads the section back from the log."""
+    with seat_view() as store:
+        prepared = prepare(
+            seat=EntityKey("alice"),
+            store=store,
+            stack=MemoryStack(seat=EntityKey("alice"), scopes=()),
+            controller=ControllerConfig(),
+            fill_config=settings(),
+            said_from=SaidFrom(),
+            observation=dollar(),
+            trigger=due(),
+            heard_at=dollar().at,
+        )
+    section = prepared.decision.to_fill
+    assert section.startswith("TO FILL")
+    request = build_request(
+        prepared.consult.seat,
+        prepared.consult.persona,
+        prepared.consult.situation,
+        prepared.consult.memory,
+        prepared.consult.trigger,
+        (),
+        fillables=prepared.consult.fillables,
+    )
+    assert section in request.messages[1].text
