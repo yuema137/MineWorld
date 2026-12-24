@@ -270,9 +270,11 @@ fn nobody_asks_the_same_thing_twice_running() {
 }
 
 /// T-13 part 2, I-MT2-2: no Observation and no recorded fact states an instant the channel named that is still to
-/// come. Two disclosures are their owners' and exempt: `speaking.until`, the end of a line being said (F-MT2-18), and
+/// come. Three disclosures are their owners' and exempt: `speaking.until`, the end of a line being said (F-MT2-18), and
 /// the morning a `sleep-until` offer names and a sleeper's own `alarm` then holds, which is also when the café opens;
-/// sleep's part of the channel names only when that offer changes, never the morning (F-MT2-38).
+/// sleep's part of the channel names only when that offer changes, never the morning (F-MT2-38); and the end stated on
+/// an invitation, to who sent and who holds it. The channel names the second after it, which is the end of another one
+/// sent a second later (F-MT2-47).
 #[test]
 fn nothing_a_person_sees_and_no_fact_carries_an_instant_the_channel_named() {
     let save = scratch("drive-host-only");
@@ -292,7 +294,7 @@ fn nothing_a_person_sees_and_no_fact_carries_an_instant_the_channel_named() {
 }
 
 /// What an owner discloses on purpose, though the channel may name the same instant.
-const OWNERS: [&str; 2] = ["speaking.until", ".alarm"];
+const OWNERS: [&str; 4] = ["speaking.until", ".alarm", "pending.until", "sent.until"];
 
 /// Where in `value` a number after `at` is one of `named`.
 fn told_ahead(value: &Value, at: i64, named: &BTreeSet<i64>, path: &str) -> Vec<String> {

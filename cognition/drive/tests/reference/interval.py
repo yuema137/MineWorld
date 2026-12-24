@@ -20,6 +20,8 @@ The world is written here a second time, from the specifications, and stepped se
   activity    (`activity_length`, group-activity's default) over 3600 s after it started, if nobody left before
   walk        (ARC-391) a stride of at most 1340 mm each second after the start, and one second for the doorway;
               each stride is a fact its walker perceives, so whoever enters the café is asked in that second
+  order       (ARC-392) who is asked in the same second goes in roster order, which is by name: ed, then ivy; whoever is
+              owed a consult that second sees what the earlier one just did
 
 Run: python3 cognition/drive/tests/reference/interval.py > cognition/drive/tests/reference/interval.csv
 """
@@ -84,7 +86,7 @@ class Person:
 
 
 def run(case: str, ivy: str, ed: str) -> None:
-    pair = [Person("ivy", ivy), Person("ed", ed)]
+    pair = [Person("ed", ed), Person("ivy", ivy)]
     over: int | None = None  # when the activity they are in ends by itself
 
     def fact(now: int, who: Person, kind: str | None) -> None:

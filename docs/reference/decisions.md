@@ -294,6 +294,7 @@ How `drive` chooses.
 | `keep_margin_bands` | whole number | no | — | 0 to 3 | How many bands stronger another motive must be to interrupt what the person is doing, 0 … 3. |
 | `precedence` | list of [Motive](#decisions-motive) | no | — | — | Which motive comes first when two are in the same band: every motive once. |
 | `serves` | [PerMotive2](#decisions-permotive2) | no | — | — | What serves each motive, in the order tried. |
+| `unwanted_invitations` | [Unwanted](#decisions-unwanted) | no | — | — | What becomes of an invitation the person holds and is not going to take. |
 
 <a id="decisions-commute"></a>
 
@@ -513,10 +514,10 @@ One value for each motive.
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `company` | list of one of `accept-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until` or [`PerMotive2.company`](#decisions-permotive2-company) | yes | — | — | `company`'s. |
-| `food` | list of one of `accept-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until` or [`PerMotive2.food`](#decisions-permotive2-food) | yes | — | — | `food`'s. |
-| `sleep` | list of one of `accept-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until` or [`PerMotive2.sleep`](#decisions-permotive2-sleep) | yes | — | — | `sleep`'s. |
-| `solitude` | list of one of `accept-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until` or [`PerMotive2.solitude`](#decisions-permotive2-solitude) | yes | — | — | `solitude`'s. |
+| `company` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.company`](#decisions-permotive2-company) | yes | — | — | `company`'s. |
+| `food` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.food`](#decisions-permotive2-food) | yes | — | — | `food`'s. |
+| `sleep` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.sleep`](#decisions-permotive2-sleep) | yes | — | — | `sleep`'s. |
+| `solitude` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.solitude`](#decisions-permotive2-solitude) | yes | — | — | `solitude`'s. |
 
 <a id="decisions-permotive2-company"></a>
 
@@ -587,7 +588,6 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
-| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches. |
 | `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
 | `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
 | `tags` | list of text | no | — | — | The place has one of these tags. |
@@ -621,7 +621,6 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
-| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches. |
 | `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
 | `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
 | `tags` | list of text | no | — | — | The place has one of these tags. |
@@ -655,7 +654,6 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
-| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches. |
 | `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
 | `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
 | `tags` | list of text | no | — | — | The place has one of these tags. |
@@ -689,7 +687,6 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
-| `people` | [Present](#decisions-present) | no | — | — | `present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches. |
 | `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
 | `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
 | `tags` | list of text | no | — | — | The place has one of these tags. |
@@ -704,16 +701,6 @@ Where a due departure stands among a model's hard rungs.
 
 - `first`: Before answering an invitation or a line: a due departure is asked first.
 - `after-replies`: After answering an invitation or a line.
-
-<a id="decisions-present"></a>
-
-#### `Present`
-
-`people`'s one value.
-
-**Type:** `present`.
-
-- `present`: Somebody is there.
 
 <a id="decisions-pricing"></a>
 
@@ -829,3 +816,14 @@ One stance: how likely this seat favours one provision.
 A topic's name: dotted lowercase segments, such as `prices.ingredients` or `news.daily`.
 
 **Type:** text. **Bounds:** at most 64 characters; matches `^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`.
+
+<a id="decisions-unwanted"></a>
+
+#### `Unwanted`
+
+What a person does about an invitation they are not going to take: they do not want company now, or they do and something more pressing has them.
+
+**Type:** `decline` or `ignore`.
+
+- `decline`: They say no, once nothing else is to be done.
+- `ignore`: They leave it unanswered until it lapses.

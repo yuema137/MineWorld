@@ -306,6 +306,10 @@
         "serves": {
           "$ref": "#/$defs/PerMotive2",
           "description": "What serves each motive, in the order tried."
+        },
+        "unwanted_invitations": {
+          "$ref": "#/$defs/Unwanted",
+          "description": "What becomes of an invitation the person holds and is not going to take."
         }
       },
       "required": [],
@@ -779,12 +783,14 @@
               {
                 "enum": [
                   "accept-invitation",
+                  "decline-invitation",
                   "join-group-activity",
                   "leave-group-activity",
                   "end-conversation",
                   "eat",
                   "drink",
-                  "sleep-until"
+                  "sleep-until",
+                  "approach"
                 ],
                 "type": "string"
               },
@@ -825,17 +831,6 @@
                         ],
                         "description": "`own`: my own home, as `home` tells me."
                       },
-                      "people": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/$defs/Present"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "`present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches."
-                      },
                       "shop": {
                         "anyOf": [
                           {
@@ -865,7 +860,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -876,12 +871,14 @@
               {
                 "enum": [
                   "accept-invitation",
+                  "decline-invitation",
                   "join-group-activity",
                   "leave-group-activity",
                   "end-conversation",
                   "eat",
                   "drink",
-                  "sleep-until"
+                  "sleep-until",
+                  "approach"
                 ],
                 "type": "string"
               },
@@ -922,17 +919,6 @@
                         ],
                         "description": "`own`: my own home, as `home` tells me."
                       },
-                      "people": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/$defs/Present"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "`present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches."
-                      },
                       "shop": {
                         "anyOf": [
                           {
@@ -962,7 +948,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -973,12 +959,14 @@
               {
                 "enum": [
                   "accept-invitation",
+                  "decline-invitation",
                   "join-group-activity",
                   "leave-group-activity",
                   "end-conversation",
                   "eat",
                   "drink",
-                  "sleep-until"
+                  "sleep-until",
+                  "approach"
                 ],
                 "type": "string"
               },
@@ -1019,17 +1007,6 @@
                         ],
                         "description": "`own`: my own home, as `home` tells me."
                       },
-                      "people": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/$defs/Present"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "`present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches."
-                      },
                       "shop": {
                         "anyOf": [
                           {
@@ -1059,7 +1036,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -1070,12 +1047,14 @@
               {
                 "enum": [
                   "accept-invitation",
+                  "decline-invitation",
                   "join-group-activity",
                   "leave-group-activity",
                   "end-conversation",
                   "eat",
                   "drink",
-                  "sleep-until"
+                  "sleep-until",
+                  "approach"
                 ],
                 "type": "string"
               },
@@ -1116,17 +1095,6 @@
                         ],
                         "description": "`own`: my own home, as `home` tells me."
                       },
-                      "people": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/$defs/Present"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "`present`: somebody is disclosed there. Nobody is told who is in another place, so today no place one could walk to matches."
-                      },
                       "shop": {
                         "anyOf": [
                           {
@@ -1156,7 +1124,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, people, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         }
@@ -1180,16 +1148,6 @@
         {
           "const": "after-replies",
           "description": "After answering an invitation or a line.",
-          "type": "string"
-        }
-      ]
-    },
-    "Present": {
-      "description": "`people`'s one value.",
-      "oneOf": [
-        {
-          "const": "present",
-          "description": "Somebody is there.",
           "type": "string"
         }
       ]
@@ -1477,6 +1435,21 @@
       "maxLength": 64,
       "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
       "type": "string"
+    },
+    "Unwanted": {
+      "description": "What a person does about an invitation they are not going to take: they do not want company now, or they do and something more pressing has them.",
+      "oneOf": [
+        {
+          "const": "decline",
+          "description": "They say no, once nothing else is to be done.",
+          "type": "string"
+        },
+        {
+          "const": "ignore",
+          "description": "They leave it unanswered until it lapses.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
