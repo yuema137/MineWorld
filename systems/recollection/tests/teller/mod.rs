@@ -9,7 +9,7 @@
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionTypeId, EntityId, EntityKey, EntityType,
     Event, EventEnvelope, EventSchemaVersion, EventTypeId, Location, PersonId, PlaceId, Rejection,
-    RejectionCode, SystemId, Visibility, Wording, WorldTime,
+    SystemId, Visibility, Wording, WorldTime,
 };
 use mineworld_kernel::{
     Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, World,
@@ -19,13 +19,10 @@ use mineworld_presence::lesson::{
     Lesson, LessonProvider, LessonSource, LessonValue, Referent, SlotDeclaration, SlotId,
     register_lessons,
 };
-use mineworld_presence::{PerceptionProvider, PresenceSystem, arrival};
-use mineworld_recollection::{
-    LESSON_UNBOUNDED, LESSONS_REFUSED, RecollectionDropped, RecollectionSystem, Row,
-    SLOT_UNDECLARED, rows_of,
-};
+use mineworld_presence::{PresenceSystem, arrival};
+use mineworld_recollection::{RecollectionSystem, Row, rows_of};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 pub const DAY: i64 = 86_400;
 pub const SEEN: SlotId = SlotId::from_static("teller.seen");

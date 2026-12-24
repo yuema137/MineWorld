@@ -14,8 +14,9 @@ rest   anything else I know, newest first, where room is left
 
 What one part leaves, the next may use. A slot its owner declares `newest_only` has one row at most (when I last ate).
 Two rows of one subject taught by one fact are one line, and my own act is the one shown. Where the memory home has a
-line of the same act of mine, the row is the one shown: it is in its owner's words. What I only witnessed may stand in
-both, for the two say different things (who bought it; what it cost). The rows are world state and the memory home is not, so a row
+line of a fact that a row of my own states, the row is the one shown: it is in its owner's words. My own is what I did
+and what was done to me, such as a wage. What I only witnessed may stand in both, for the two say different things
+(who bought it; what it cost). The rows are world state and the memory home is not, so a row
 is shown, and may be cited, also when the home has forgotten its fact.
 
 A person without the component, so every person of a world without the pack, keeps the memory part they had, to the
@@ -132,17 +133,19 @@ def with_recollection(
     memory: MemorySection, observation: Observation, names: NameBook, words: str
 ) -> MemorySection:
     """`memory` with the section added after its others, still at most `MEMORY_BYTES` in all: where the rows need the
-    room, the last of "People I know" gives way. A line about an act of mine that a row states is left out, and stays
+    room, the last of "People I know" gives way. A line of a fact that a row of my own states is left out, and stays
     where that row found no room. Unchanged when there is nothing to add."""
     kinds = item_names(observation)
-    lines = chosen(rows_of(observation), here(observation, names, kinds, words), names, kinds)
-    if not lines:
+    picked = chosen(rows_of(observation), here(observation, names, kinds, words), names, kinds)
+    if not picked:
         return memory
     heading = SectionHeading(key=KEY, header=HEADER)
     kept = list(memory.lines)
     while True:
-        stated = [line.citation for line in lines if line.mine]
-        others = [line for line in kept if not (line.mine and line.citation in stated)]
+        # `Row.own`, not the line's `mine`: that a wage came to me is my own, and is not a record of my own act.
+        stated = [line.citation for row, line in picked if row.own]
+        others = [line for line in kept if line.citation not in stated]
+        lines = [line for _, line in picked]
         grown = memory.model_copy(
             update={"lines": (*others, *lines), "sections": (*memory.sections, heading)}
         )
@@ -151,8 +154,8 @@ def with_recollection(
         last = next((i for i in range(len(kept) - 1, -1, -1) if kept[i].level == "L3"), None)
         if last is not None:
             del kept[last]
-        elif len(lines) > 1:
-            lines = lines[:-1]
+        elif len(picked) > 1:
+            picked = picked[:-1]
         else:
             return memory
 
@@ -206,8 +209,8 @@ def chosen(
     now: Here,
     names: NameBook,
     kinds: Mapping[EntityId, str],
-) -> list[SectionLine]:
-    """The section's lines, newest first."""
+) -> list[tuple[Row, SectionLine]]:
+    """The rows the section shows, each with its line, newest first."""
     held = [
         (row, line) for row in _distinct(rows) if (line := _line(row, names, kinds)) is not None
     ]
@@ -233,7 +236,7 @@ def chosen(
     for pairs in (own, about, held):
         fill(pairs, room)
     picked.sort(key=lambda pair: pair[0].age, reverse=True)
-    return [line for _, line in picked]
+    return picked
 
 
 def _distinct(rows: Sequence[Row]) -> list[Row]:

@@ -252,6 +252,33 @@ def test_a_sale_i_only_witnessed_may_stand_in_both(names: NameBook) -> None:
     assert line.render() in text and "I saw bread for $2.67 at the mart." in text
 
 
+def test_a_wage_i_was_paid_is_shown_once(names: NameBook) -> None:
+    """Both say the same words. The home's line is no act of mine, and neither is the row: it happened to me, which
+    is my own all the same, and does not become a deed. Mutants: only what I did counts; the home's line must be mine."""
+    ben: JsonValue = {"entity": {"id": "12", "as": "person"}}
+    text, refs = "{0} paid me {1}.", [ben, money(800)]
+    paid = _economy(
+        95,
+        "money-transferred",
+        {"from": "12", "to": str(ANN), "amount": 800},
+        [EntityId("12"), ANN],
+    )
+    worded_by_its_owner: JsonValue = {"text": text, "refs": list(refs)}
+    told = paid.model_dump(mode="json", by_alias=True) | {"wording": worded_by_its_owner}
+    read = render(type(paid).model_validate(told), ANN, names)
+    line = SectionLine(
+        level="L0", text=read.gist, citation=Citation.of(EventId("95")), mine=read.mine
+    )
+    assert not line.mine and "paid me $8.00." in line.text
+    wage = row(
+        {"entity": "12"}, "economy.i-was-paid", NINE, 95, text, *refs, source="happened-to-me"
+    )
+    page = with_recollection(MemorySection(lines=(line,)), observation([wage]), names, "")
+    assert page.render().count("paid me $8.00.") == 1
+    [only] = page.lines
+    assert only.level == "recollection" and not only.mine
+
+
 def test_a_row_without_room_leaves_the_homes_line_where_it_was(names: NameBook) -> None:
     """The page has room for the newer row alone. Mutant: the home's lines are left out before the rows are cut."""
     line = _sale(names, ANN)
