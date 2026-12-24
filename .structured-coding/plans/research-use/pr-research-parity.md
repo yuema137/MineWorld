@@ -874,7 +874,7 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
     save checks after it (the purchase or kick, and the accepted invitation) were not reached. The last fact in each save is 62 and
     60 world seconds after the start. Step 12 passes at real time because the world finishes the walk of the player who was killed.
     Pinned to 12x, both pass. The pin (#897) then gave way to a town of its own for step 10, at 24x with nobody joined, and
-    the story runs at real time again, so the nightly keeps a player who comes back while their body still walks.
+    the story runs at real time again. Step 12 now asserts that the player who comes back is still walking.
   - A search of 1 927 test, script and client files and the two launcher scripts found one more:
     `mineworld-slice --street`, run by hand. S-1 needs three walkers in 60 s, and at 12x S-2's bound (a jog at scale 1) is below a
     drawn walk; its header now says to watch longer at real time. NOT RUN.

@@ -82,6 +82,9 @@ pub(crate) fn wind(world: &mut WorldView<'_, MovementSystem>) -> Result<(), Kern
 /// Ticks wake in id order at every instant: they are wound while requests are dispatched, which the kernel refuses
 /// while work is due at that instant, and each is due again in the order it woke. So the lowest id has already woken at
 /// this instant if any tick has, and every walker still to stride at it keeps a tick due now.
+///
+/// This holds only while the dispatch of `walk-to` is the one caller of [`wind`]. A walk started inside a wake or a
+/// reaction would wind a tick among ticks still due, out of that order, and the tick to end would need choosing again.
 pub(crate) fn unwind(world: &mut WorldView<'_, MovementSystem>) -> Result<(), KernelError> {
     let lowest = ticks(&world.read()).map(Process::id).min();
     if let Some(tick) = lowest {

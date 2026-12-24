@@ -212,16 +212,21 @@ func _sit_by_e(link: SliceLink, case: String, point: String, wait: float) -> boo
 ## in poses of its own, hidden, over many frames, and the held eye follows them: up to 1.774 m on `window-stools.1`,
 ## where the settled eye is 1.64 m. A read after a fixed 0.3 s fell among them on a slow runner.
 func _seated_view(case: String, standing_eye: float) -> Dictionary:
-	var seat: HumanSeat = player.body.body.seat
+	var human: Human = player.body.body
+	var seat: HumanSeat = human.seat
 	var t := 0.0
-	while t < CASE_WAIT and (not seat.is_sitting() or seat.is_settling()):
+	# `_quiet`: a hidden measurement plays the seated loop too, and is not settling meanwhile
+	while t < CASE_WAIT and (not seat.is_sitting() or seat.is_settling() or seat._quiet):
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	if _sit_check(t < CASE_WAIT, case, "the body never settled on the seat (phase '%s')" % seat._seat_phase):
 		await seat.seat_settled_pose()
+	# the bone is read from the skeleton itself, as its update ends (its modifiers' pose is gone later in the frame):
+	# `Player.head_height` is where the eye gets its height, so it could not show the eye to be wrong
+	await human.skeleton.skeleton_updated
 	var eye := player.rig.first_person.global_position.y - player.global_position.y
-	var head := player.head_height()
-	var human: Human = player.body.body
+	var head := (human.skeleton.global_transform \
+		* human.skeleton.get_bone_global_pose(human.skeleton.find_bone("Head"))).origin.y - player.global_position.y
 	var out := {"eye_standing": standing_eye, "eye_seated": eye, "head": head, "sitting": human.is_sitting(),
 		"set": human.seat_set()}
 	_sit_check(human.is_sitting(), case, "the player's body is not drawn seated")

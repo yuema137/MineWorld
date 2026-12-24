@@ -29,6 +29,8 @@ use serde_json::{Value, json};
 use support::SaveDir;
 
 const SOCIAL_CAFE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/social-cafe");
+/// The tag of the place farthest along both worlds' street, where A sets out for in step 12.
+const FAR_TAG: &str = "station";
 /// The seat the client takes: both worlds offer it (the `AC-15` player seats).
 const SEAT: &str = "visitor";
 
@@ -367,6 +369,17 @@ fn marked(lines: &[String], person: &str) -> bool {
     })
 }
 
+/// Whether `person` has a `walking` record of its own in a raw observation `frame`.
+fn is_walking(frame: &Value, person: &str) -> bool {
+    let entities = frame["entities"].as_array().cloned().unwrap_or_default();
+    entities.iter().any(|e| {
+        id(&e["id"]) == person
+            && e["components"]
+                .as_array()
+                .is_some_and(|all| all.iter().any(|c| c["component_type"] == "walking"))
+    })
+}
+
 /// The Demo A story on one world (§4.1, AC-f-1/2/3/6). Seats come from `GET /status`: the first two
 /// for the players A and B. Asked before the story, the world's first observation for A names A's
 /// place (and its first tag, which A walks back into) and the seat Persons there; the first of them
@@ -626,16 +639,24 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         "{tag}: told by name"
     );
 
-    // Step 12: A is SIGKILLed mid-walk; the world goes on; A comes back, drawn where the world put it.
-    let mut a2 = Drive::start(
+    // Step 12: A is SIGKILLed mid-walk; the world goes on; A comes back still walking, drawn where the world put it.
+    // The walk is the one along the street to the station, some 60 m: longer than A is away.
+    let (mut a2, _a2) = start(
         world.address,
         &seat_a,
-        &["--drive=street", "--strides=20", "--hold=40", &key],
+        &format!("demo-a-{tag}-a2"),
+        &json!([{ "walk_into": FAR_TAG }]),
+        &[&key],
     );
-    a2.until("an accepted stride", |lines| {
+    a2.until("the walk along the street accepted", |lines| {
         lines
             .iter()
-            .any(|l| l.starts_with("RESULT ") && l.contains("accepted"))
+            .position(|l| l.starts_with("PLACE ") && l.contains("street"))
+            .is_some_and(|out| {
+                lines[out..]
+                    .iter()
+                    .any(|l| l.starts_with("RESULT ") && l.contains("accepted"))
+            })
     })
     .await;
     assert!(!a2.kill().success(), "{tag}: A died, not exited");
@@ -646,7 +667,12 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         after["revision"].as_u64() > before["revision"].as_u64(),
         "{tag}: the world went on while A was dead: {before} → {after}"
     );
-    let a3 = Drive::start(world.address, &seat_a, &["--drive=idle", "--hold=60", &key]);
+    // A stays until that walk is over, so that the end of the story finds A at rest.
+    let a3 = Drive::start(
+        world.address,
+        &seat_a,
+        &["--drive=idle", "--hold=75", "--frame", &key],
+    );
     let b2 = Drive::start(world.address, &seat_b, &["--drive=idle", "--hold=60", &key]);
     a3.until("A seated", |lines| {
         lines.iter().any(|l| l.starts_with("SEAT "))
@@ -666,6 +692,15 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
             .as_f64()
             .is_some_and(|r| r >= after["revision"].as_f64().unwrap_or(f64::INFINITY)),
         "{tag}: A is told a revision no earlier than the world's: {back} vs {after}"
+    );
+    a3.until("A's first observation", |lines| {
+        lines.iter().any(|l| l.starts_with("FRAME "))
+    })
+    .await;
+    let frame = tagged(&a3.lines(), "FRAME ")[0].clone();
+    assert!(
+        is_walking(&frame, &a_id),
+        "{tag}: the world still walks A when A comes back: {frame}"
     );
 
     // Step 13: the server is SIGKILLed and restarted on the same save; both clients come back.
