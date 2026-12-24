@@ -183,10 +183,7 @@ class Received:
             gain.model_copy(
                 update={
                     "names": {
-                        item: catalogue.get(item)
-                        or gain.names.get(item)
-                        or names.name(item)
-                        or "an item"
+                        item: names.item(item, catalogue) or gain.names.get(item) or "an item"
                         for item in gain.gained
                     }
                 }
