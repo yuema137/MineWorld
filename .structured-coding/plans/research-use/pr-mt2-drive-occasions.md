@@ -1042,3 +1042,27 @@ ends I can talk to:`, so the model answered nobody and the shared setup of both 
 `e2a54383c` too (`pr-conversation-closings.md` §15.6). #859 (`3402ec52d`) taught the model the second line. The revisions
 that failed here (`aaf0456ba`, `c1005e6f5`) had `e2a54383c` and lacked #859; `763cba136` has both. CI run 51614046858 shows
 whether that is all.
+
+**Addendum, 2026-12-24: CI on `763cba136` was red because of this PR** (run 51614046858, cancelled by the coordinator).
+
+| Red | Cause | Fix |
+| --- | --- | --- |
+| `fast`, `removability-shard (3d, 1/6)` | the merge of #902 was clean for Git and did not compile: its new test uses `reply_instant`, here `occasion_instant`. It was pushed without a workspace check | the test uses the new name. After every merge, `cargo check --workspace --all-targets` comes first |
+| `python 1/4` on three systems | `pyright`: private imports in `test_occasion_push.py`. The addendum above lists `pyright` as PASS; that was wrong for this file | the imports are marked like the other tests' |
+| would have followed: `sleep_until`, `posture_life`, `lakeside_bodies` | they compare whole run summaries, which gained `occasions` lines | re-recorded; only `occasions` lines were added (11; 10, 11, 11; 10) |
+
+Validated at `872935878` (main `fb1660030`, #900): workspace check; clippy with all features; `mineworld-rule-controller` 115;
+`mineworld-drive` 38; `decisions` 7; `sleep_until` 2; `posture_life` 7; `lakeside_bodies` 4; `test_lockstep_closings` and
+`test_occasion_push` on the built binary, 5; `pyright`, `ruff` and the Python tests without a server (1011, 329, 164): PASS.
+main `a66b44637` (#910) was merged after that, at `f87726fb0`: `pyright`, `ruff` and the Python tests without a server
+(1115, 329, 164) PASS; a Rust build of that tree is NOT RUN locally and left to CI.
+
+**Mutants.** 16 of the first 17 were caught. `N-pursue` (walking up to somebody does not count as something a Person is
+doing) SURVIVED; `walking_up_to_somebody_is_kept_until_another_motive_is_a_band_stronger` was added for it, and the mutant
+is NOT RUN against it yet. `N-town`, `M-ahead` and `N-wrap` are NOT RUN.
+
+**The committed saves of `visitor-in-flats`** hold `group-activity` 3, so this PR makes them unreadable. Their reader,
+`client_3d_undrawn`, is `#[ignore]`d and in no CI job. They have to be re-recorded, and the reader run by hand, before the
+merge.
+
+**`drive` seed 1 on `763cba136`:** the same 8 829 facts, byte for byte, as the run of `15706239f` in `town-run.md`.
