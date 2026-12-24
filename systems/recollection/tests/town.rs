@@ -8,6 +8,8 @@
 //! forgotten      after thirty days without meeting it again; a vote is still there
 //! restarted      a save stopped and resumed holds the same rows
 //! configured     a class that forgets faster, and a slot switched off, change nothing else
+//! met again      after its time was over, a thing is new
+//! no rule here   asleep and dormant people learn what presence tells them; somebody destroyed, nothing
 //! ```
 
 mod support;
@@ -22,6 +24,7 @@ use mineworld_kernel::SystemIdentity;
 use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
 use mineworld_presence::lesson::{LessonSource, LessonValue, Referent};
 use mineworld_recollection::{RecollectionDropped, RecollectionSystem, rows_of};
+use mineworld_sleep::{Asleep, Sleep};
 use mineworld_worldpack::WorldPack;
 use support::{BREAD, DAY, HOUR, MINUTE, Town, intent, pack};
 
@@ -287,6 +290,62 @@ fn a_slot_nobody_declares_is_refused_when_the_world_is_read() {
         refusal.contains("economy.no-such-slot") && refusal.contains("economy.price-at"),
         "names the slot and the ones there are: {refusal}"
     );
+}
+
+/// What is over leaves before the fact that takes it away teaches: bread bought again after 31 days is a
+/// first purchase, not a second. Mutant: the rows are cleared after the lessons are learned.
+#[test]
+fn a_thing_met_again_after_its_time_is_new() {
+    let mut town = Town::begun("recollection-again", Some(""));
+    let bread = town.about("bread");
+    town.buys("ann", "bread", BREAD, 9 * HOUR);
+    let first = town.row("ann", &bread, &I_BOUGHT).expect("bought").cites();
+    town.buys("ann", "bread", BREAD, 31 * DAY + 9 * HOUR);
+    for slot in [&I_BOUGHT, &PRICE_AT] {
+        let again = town.row("ann", &bread, slot).expect("bought again");
+        assert_eq!(again.days(), 1, "{slot}");
+        assert!(again.before().is_none(), "{slot}");
+        assert_eq!(again.cites()[0], again.cites()[1], "{slot}");
+        assert!(again.cites()[0] > first[1], "{slot}");
+    }
+}
+
+/// Memory follows perception. Presence's audience rule looks at places and participants, not at sleep, so
+/// somebody asleep in a shop is told its prices, and remembers them. When that rule changes, this test
+/// changes with it and the pack does not.
+#[test]
+fn somebody_asleep_remembers_what_presence_tells_them() {
+    let mut town = Town::begun_with_sleep("recollection-asleep");
+    town.act("ben", &Sleep::new(480), HOUR / 2);
+    town.act("carl", &Sleep::new(480), HOUR / 2);
+    town.buys("ann", "bread", BREAD, 2 * HOUR + MINUTE);
+    let (bread, ballot) = (town.about("bread"), Referent::named("ballot", "1"));
+    for who in ["ben", "carl"] {
+        assert!(town.world.read().has_component::<Asleep>(town.id(who)));
+        assert!(town.row(who, &ballot, &BALLOT_RESULT).is_some(), "{who}");
+    }
+    assert!(town.row("ben", &bread, &PRICE_AT).is_some());
+    assert_eq!(town.row("carl", &bread, &PRICE_AT), None, "elsewhere");
+}
+
+/// A dormant person is still told, as presence has it; somebody destroyed learns nothing more, and what they
+/// held is left as it was.
+#[test]
+fn a_dormant_person_still_learns_and_a_destroyed_one_does_not() {
+    let mut town = Town::begun("recollection-lifecycle", Some(""));
+    let (bread, ballot) = (town.about("bread"), Referent::named("ballot", "1"));
+    town.buys("ann", "bread", BREAD, MINUTE);
+    let held = town.rows("dee");
+    assert!(!held.is_empty(), "she saw the first sale");
+    town.turns_dormant("ben");
+    let dee = town.id("dee");
+    let _ = town.world.destroy_entity(dee).expect("destroyed");
+    town.buys("ann", "bread", BREAD, 2 * HOUR + MINUTE);
+
+    let seen = town.row("ben", &bread, &PRICE_AT).expect("held");
+    assert!(seen.cites()[1] > seen.cites()[0], "he was told of both");
+    assert!(town.row("ben", &ballot, &BALLOT_RESULT).is_some());
+    assert_eq!(town.rows("dee"), held);
 }
 
 /// A save stopped between two of a person's days and resumed holds the rows of the run that never stopped.

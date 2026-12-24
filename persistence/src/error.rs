@@ -115,6 +115,15 @@ pub enum PersistError {
         at: WorldTime,
     },
 
+    /// The world was asked for as it stood after the last instant its save records.
+    #[error("the save ends at second {}, before second {}", .last.seconds(), .at.seconds())]
+    AfterTheEnd {
+        /// The instant asked for.
+        at: WorldTime,
+        /// The instant of the save's last revision.
+        last: WorldTime,
+    },
+
     /// A commit failed after the world had applied the input, so the world in memory is ahead of
     /// its save. Every later input is refused: continuing would tell clients about revisions that
     /// do not exist on disk.

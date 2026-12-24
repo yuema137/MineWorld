@@ -181,7 +181,7 @@ fn what_people_heard_is_kept_resumed_and_printed_and_changes_nothing_else() {
 }
 
 #[test]
-fn an_instant_before_the_world_or_a_stranger_is_refused_by_name() {
+fn an_instant_outside_the_save_or_a_stranger_is_refused_by_name() {
     let saves = fresh("recollection-refused");
     std::fs::create_dir_all(&saves).expect("writable");
     let world = town(saves.join("with/motivation-pair"), true);
@@ -189,7 +189,9 @@ fn an_instant_before_the_world_or_a_stranger_is_refused_by_name() {
     run_to(&world, "1", &save);
     for (person, at, says) in [
         ("nobody", "60", "'nobody' is not a person"),
-        ("ivy", "-60", "-60"),
+        ("ivy", "-60", "had not begun at second -60"),
+        // A save of one day, asked on day 3.
+        ("ivy", "216000", "the save ends at second"),
     ] {
         let output = mineworld(&[
             "recollection",

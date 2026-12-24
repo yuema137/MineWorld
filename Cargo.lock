@@ -1664,6 +1664,7 @@ dependencies = [
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-sdk",
+ "mineworld-sleep",
  "mineworld-test-support",
  "mineworld-worldpack",
  "schemars",

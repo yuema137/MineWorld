@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use mineworld_consumption::{Drink, Eat};
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, ComponentRecord, EntityId,
-    EntityKey, EntityType, EventEnvelope, ItemId, Location, PlaceId, WorldTime,
+    EntityKey, EntityType, EventEnvelope, ItemId, LifecycleState, Location, PlaceId, WorldTime,
 };
 use mineworld_economy::action::{Buy, SetPrice, ShopSide};
 use mineworld_governance::{BallotId, Choice, Vote};
@@ -157,9 +157,22 @@ fn with_market_days(scratch: Scratch) -> Scratch {
     scratch
 }
 
+/// `scratch`'s town where people sleep, at home and in the shop alike.
+fn with_sleep(scratch: Scratch) -> Scratch {
+    let root = scratch.path();
+    let world = std::fs::read_to_string(root.join("world.yaml")).expect("readable");
+    std::fs::write(
+        root.join("world.yaml"),
+        world.replacen("configure:\n", "  - sleep\nconfigure:\n", 1),
+    )
+    .expect("writable");
+    std::fs::write(root.join("places/mart.yaml"), "tags: [shop, residential]\n").expect("writable");
+    scratch
+}
+
 /// The town begun, driven by the test.
 pub struct Town {
-    _scratch: Scratch,
+    files: Scratch,
     pub world: World,
     pub ids: BTreeMap<EntityKey, EntityId>,
     pub facts: Vec<EventEnvelope>,
@@ -175,6 +188,30 @@ impl Town {
         Self::of(with_market_days(pack(name, Some(""))))
     }
 
+    pub fn begun_with_sleep(name: &str) -> Self {
+        Self::of(with_sleep(pack(name, Some(""))))
+    }
+
+    /// `who` is dormant from here on. No System makes a Person dormant yet, so the test writes it into a
+    /// snapshot and restores that, as a save would be.
+    pub fn turns_dormant(&mut self, who: &str) {
+        let mut snapshot = self.world.snapshot().expect("a snapshot");
+        snapshot
+            .entities
+            .entities
+            .get_mut(&self.id(who))
+            .expect("the person")
+            .transition_to(LifecycleState::Dormant)
+            .expect("an active person may turn dormant");
+        let mut world = WorldPack::read(self.files.path())
+            .expect("reads")
+            .compose()
+            .expect("composes")
+            .world;
+        world.restore(snapshot).expect("restores");
+        self.world = world;
+    }
+
     fn of(scratch: Scratch) -> Self {
         let loaded = WorldPack::read(scratch.path())
             .expect("reads")
@@ -183,7 +220,7 @@ impl Town {
         let ids = loaded.ids().clone();
         let facts = loaded.genesis().to_vec();
         Self {
-            _scratch: scratch,
+            files: scratch,
             world: loaded.into_running().world,
             ids,
             facts,

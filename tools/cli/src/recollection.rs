@@ -43,7 +43,7 @@ pub struct RecollectionArgs {
     /// The Person, by authoring key, such as alice; may be repeated.
     #[arg(long, value_name = "KEY", required = true, value_parser = crate::seat)]
     person: Vec<EntityKey>,
-    /// The world time to look at, in seconds.
+    /// The world time to look at, in seconds. An instant after the save's last is refused.
     #[arg(long, value_name = "SECONDS", allow_negative_numbers = true)]
     at: i64,
     /// What they had held by then and hold no more, instead of what they hold.

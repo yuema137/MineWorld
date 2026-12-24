@@ -224,6 +224,9 @@ pub fn verify(
 /// revision applied, and once more at the end. Of an advance that ran past `at`, only what was due up to
 /// `at` is applied, and that part is not compared: the save has no answer of its own for it. Reads the save
 /// and writes nothing.
+///
+/// An instant after the save's last revision is refused by name ([`PersistError::AfterTheEnd`]): running on
+/// would give a world in which nobody decided anything, and the save does not say that it was so.
 pub fn replay_until(
     backend: &dyn PersistenceBackend,
     mut composed: World,
@@ -233,7 +236,8 @@ pub fn replay_until(
     let manifest = manifest(backend)?;
     check_composition(&manifest.composition, &composed.composition())?;
     let mut expected = WorldRevision::GENESIS;
-    let mut begun = false;
+    let mut last: Option<WorldTime> = None;
+    let mut ran_past = false;
     for stored in backend.revisions_after(WorldRevision::from_raw(0))? {
         let stored = stored?;
         if stored.revision != expected {
@@ -246,15 +250,19 @@ pub fn replay_until(
         }
         let entry: JournalEntry = decode(&stored.entry, "journal entry")?;
         if entry.input.at() > at {
+            ran_past = true;
             break;
         }
         reproduce(&mut composed, &stored)?;
-        begun = true;
+        last = Some(entry.input.at());
         after_each(&composed);
         expected = expected.next();
     }
-    if !begun {
+    let Some(last) = last else {
         return Err(PersistError::NotBegun { at });
+    };
+    if at > last && !ran_past {
+        return Err(PersistError::AfterTheEnd { at, last });
     }
     let _ = composed.advance_to(at)?;
     after_each(&composed);

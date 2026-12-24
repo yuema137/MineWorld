@@ -263,6 +263,13 @@ fn a_save_gives_the_world_as_it_stood_at_an_instant_gone_by() {
         replay_until(open(&scratch).as_ref(), composed(), t(-1), |_| {}),
         Err(PersistError::NotBegun { .. })
     ));
+    // The last instant of the save is its own; the one after it is nobody's.
+    let end = steps.last().expect("steps").at;
+    assert!(replay_until(open(&scratch).as_ref(), composed(), t(end), |_| {}).is_ok());
+    assert!(matches!(
+        replay_until(open(&scratch).as_ref(), composed(), t(end + 1), |_| {}),
+        Err(PersistError::AfterTheEnd { at, last }) if at == t(end + 1) && last == t(end)
+    ));
 }
 
 // ---------------------------------------------------------------------------------------------
