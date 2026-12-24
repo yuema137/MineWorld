@@ -52,7 +52,7 @@ from mineworld_sdk.wire.contract import (
     SystemRejection,
     Wording,
 )
-from mineworld_sdk.wire.ids import EntityKey
+from mineworld_sdk.wire.ids import EntityKey, EventIdField
 from pydantic import Field
 
 from mineworld_cognition.backend.canonical import cassette_key
@@ -73,6 +73,7 @@ from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.intent import SemanticFailure, build
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import (
+    MAX_OUTPUT_TOKENS,
     Feedback,
     Reask,
     Replan,
@@ -156,10 +157,22 @@ class ConsultDeps:
     hold: Callable[[Proposal], Awaitable[float | None]] = lambda _proposal: _unheld()
     """Waits, before the request is built, until a decided line may be said (CC-d §4.4): the wall seconds it held,
     which the deadline does not count, or `None` when the held line went stale (#821). Holds nothing by default."""
+    must_wait: Callable[[Proposal], bool] = lambda _proposal: False
+    """Two halves (`parts`): whether `hold` would wait for these words, so that an act beside them goes first."""
+    settle: Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]] = lambda _request: (
+        _unsettled()
+    )
+    """Two halves: sends an act that waited for the words, whatever the deadline says."""
+    begun: Callable[[], None] = lambda: None
+    """Two halves: an act was decided, so the consult is no longer abandoned for newer words; only its words are."""
 
 
 async def _unheld() -> float | None:
     return 0.0
+
+
+async def _unsettled() -> Answered | RefusedRequest:
+    raise NotImplementedError("a host of a two-part seat says how a waiting act is sent (`settle`)")
 
 
 @dataclass(frozen=True)
@@ -178,6 +191,12 @@ class ConsultInput:
     """Show the people lists in a seeded per-consult order (`[controller] shuffle_people`, G-13); off by default."""
     name_check: bool = True
     """Refuse words that name nobody the person was shown (`[controller] name_check`), where the locale has a rule."""
+    words_with_act: bool = False
+    """An answer may hold words and an act (`[controller] words_with_act`): the seat consults through `parts`."""
+    answer_tokens: int = MAX_OUTPUT_TOKENS
+    """The most tokens of one answer (`[controller] answer_tokens`)."""
+    unmet: tuple[str, ...] = ()
+    """What of the last decision did not happen, and why (`parts.unmet_after`): said in this prompt, and in no other."""
 
     @property
     def checks_names(self) -> bool:
@@ -193,18 +212,45 @@ class AttemptRecord(CognitionModel):
     """The output limit cut this answer inside its recalls, and it was used (`pr-spoken-claims.md` §3.4)."""
 
 
+PartName = Literal["words", "act"]
+PartEnd = Literal["accepted", "none", "refused", "failed", "dropped", "not-sent"]
+"""How one half of a two-part decision ended: the world accepted it; there was none (`talk: none`, `act: nothing`);
+the world refused it for the last time; no usable answer came; its words went stale; or it was never sent."""
+
+
+class PartRecord(CognitionModel):
+    part: PartName
+    request: ActionRequest | None
+    """The last request built for it, whether or not it was accepted."""
+    end: PartEnd
+    tries: int
+    """The answers that were read for it."""
+    events: tuple[EventIdField, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The facts its accepted request caused."""
+    cause: Cause | None = Field(default=None, exclude_if=lambda value: value is None)
+    """What ended it, when neither the world nor the person did."""
+    unmet: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For a half that was decided and did not come about: what the next prompt says of it."""
+
+
 class ConsultRecord(CognitionModel):
     outcome: ConsultOutcome
     cause: Cause | None
     attempts: tuple[AttemptRecord, ...]
     proposal: Proposal | None
     request: ActionRequest | None
+    """The first accepted request."""
     stopped_by: Cause | None = Field(default=None, exclude_if=lambda value: value is None)
     """With words that are not said (`UNSAID`): what ended the consult after they were refused, when that was not the
     refusal itself. The breaker counts it as it would without them."""
+    parts: tuple[PartRecord, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """How each half ended (`parts`), in the order they were first sent; empty for a seat without `words_with_act`."""
+    refusals: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What the world refused a two-part decision's requests with, in order: two halves of one answer can be refused, and
+    its attempt keeps one failure. For any other consult the attempts hold it (`FailureRecord.note`)."""
 
 
-def _jitter(seat: EntityKey, trigger: Trigger, layer: Layer) -> random.Random:
+def layer_jitter(seat: EntityKey, trigger: Trigger, layer: Layer) -> random.Random:
     """One stream per (seat, trigger, layer), reproducible and never global (§5.5.2)."""
     digest = hashlib.sha256(f"{seat}:{trigger.event}:{layer}".encode()).digest()
     return random.Random(int.from_bytes(digest[:8], "big"))
@@ -228,18 +274,36 @@ def _end(
 
 
 async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
-    return _unsaid(await _decide(input, deps))
+    return unsaid(await _decide(input, deps))
 
 
-def _unsaid(record: ConsultRecord) -> ConsultRecord:
-    """The one rule for refused words (`pr-spoken-claims.md` §3.1): once a decision's words were refused for a name or
-    an identifier, an end that would ask the fallback is `chose` instead, with the last such refusal as its cause."""
-    refused = [
+def unsaid_for(record: ConsultRecord) -> Literal["unknown_name", "leak"] | None:
+    """Why a decision's words were never said, when that was a name or an identifier in them. Beside an act the world
+    accepted it is the last such refusal, whatever ended the words after it, as it is for a decision without one."""
+    if record.cause in UNSAID:
+        return record.cause
+    unsaid = any(
+        part.part == "words" and part.end in ("failed", "refused", "not-sent")
+        for part in record.parts
+    )
+    refused = _refused_words(record)
+    return refused[-1] if record.outcome == "acted" and unsaid and refused else None
+
+
+def _refused_words(record: ConsultRecord) -> list[Literal["unknown_name", "leak"]]:
+    """Each time a decision's words were refused for a name or an identifier, in order."""
+    return [
         cause
         for attempt in record.attempts
         for cause in UNSAID
         if attempt.failure is not None and attempt.failure.reason == cause
     ]
+
+
+def unsaid(record: ConsultRecord) -> ConsultRecord:
+    """The one rule for refused words (`pr-spoken-claims.md` §3.1): once a decision's words were refused for a name or
+    an identifier, an end that would ask the fallback is `chose` instead, with the last such refusal as its cause."""
+    refused = _refused_words(record)
     if not refused or record.outcome not in ("fell_back", "budget"):
         return record
     return record.model_copy(
@@ -249,7 +313,7 @@ def _unsaid(record: ConsultRecord) -> ConsultRecord:
 
 async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
     limits = deps.limits
-    jitter = {layer: _jitter(input.seat, input.trigger, layer) for layer in LAYERS}
+    jitter = {layer: layer_jitter(input.seat, input.trigger, layer) for layer in LAYERS}
     counts: dict[Layer, int] = {"transport": 0, "content": 0, "semantic": 0}
     attempts: list[AttemptRecord] = []
     calls = 0
@@ -292,6 +356,7 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             notes,
             attributes=input.attributes,
             fillables=input.fillables,
+            answer_tokens=input.answer_tokens,
         )
 
     async def retry_or_end(layer: Layer, failure: FailureRecord) -> ConsultRecord | None:
@@ -371,7 +436,7 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
                 locale=input.locale,
                 # Without the re-asks that repeat a refused answer: they would make its name a known one. What the
                 # world refused with was shown to the person as anything else was.
-                names_in=_shown_text(request_for(_world_said(feedback)))
+                names_in=shown_text(request_for(_world_said(feedback)))
                 if input.checks_names
                 else None,
             )
@@ -498,7 +563,8 @@ def _world_said(notes: Feedback) -> Feedback:
     return tuple(note for note in notes if note.kind == "replan")
 
 
-def _shown_text(request: CompletionRequest) -> str:
+def shown_text(request: CompletionRequest) -> str:
+    """Everything a request shows the person: what the name check knows."""
     return "\n".join(message.text for message in request.messages)
 
 

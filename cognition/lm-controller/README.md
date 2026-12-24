@@ -89,6 +89,12 @@ also stops consults on lines later than that many minutes into one conversation.
 skipped line by reason (`suppressed_closed`, `suppressed_repeat`, `suppressed_budget`). Specification:
 [`pr-conversation-closings.md`](../../.structured-coding/plans/research-use/pr-conversation-closings.md) D-CC-9, D-CC-10.
 
+**Words and an act.** By default one answer holds one act: a person says something, or does something. With
+`[controller] words_with_act = true` one answer may hold both ("I'll have the soup", and buying it), and each half is
+judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 256, cuts long answers. The decision log
+says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
+[`ARC-402`](../../docs/decisions/ARC-402.md).
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 
