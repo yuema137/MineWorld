@@ -21,7 +21,8 @@ from typing import Any
 
 import pytest
 import test_lockstep_seat
-from mineworld_sdk.wire.ids import EntityId, EventId
+from mineworld_sdk.wire.contract import PerceivedEvent
+from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, WorldInstanceId
 from reasons_town import (
     BOB,
     FELT,
@@ -43,8 +44,9 @@ from reasons_town import (
     step,
     walk_started,
 )
+from scripted_seat import OBSERVER, spoke
 from support import completion, run
-from test_lockstep_seat import hello, serve
+from test_lockstep_seat import INSTANCE, hello, serve
 from test_speaking_hold import _settle  # pyright: ignore[reportPrivateUsage]
 
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
@@ -54,11 +56,21 @@ from mineworld_cognition.controller.parts_choice import PartsChoice, parse_parts
 from mineworld_cognition.controller.reason_keeper import ReasonsState
 from mineworld_cognition.controller.reasons import HOLDING_BYTES, Got, ToldReasons
 from mineworld_cognition.inspect.claims.shown import Sources
-from mineworld_cognition.memory.provenance import LINE_REASON_BYTES, WHY_MAX_CHARS, Reason
+from mineworld_cognition.memory import MemoryHome, StoreIdentity, ingest
+from mineworld_cognition.memory.provenance import (
+    LINE_REASON_BYTES,
+    WHY_MAX_CHARS,
+    Chosen,
+    Reason,
+    chosen,
+    keep,
+    reasons,
+)
 from mineworld_cognition.memory.records import Citation
 from mineworld_cognition.memory.retrieve import LINE_BYTES, MemorySection, SectionLine
 from mineworld_cognition.record import RecordingBackend
 
+HOME = WorldInstanceId(INSTANCE)
 ARRIVED = "I have arrived at High Street."
 CAME = f"{ARRIVED} I came to get something to eat."
 BYE = {"t": "bye"}
@@ -558,6 +570,31 @@ def test_hosted_a_reason_is_written_when_the_memory_is_free_also_while_stopping(
 
 
 # ── Private ───────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_a_home_mate_who_perceived_my_act_never_reads_why_i_did_it() -> None:
+    """Two people of one shared home, and one fact both of them perceived."""
+    with MemoryHome.open(":memory:", HOME) as home:
+        seats = [
+            home.seat(
+                StoreIdentity(
+                    world_instance=HOME, seat=EntityKey(name), self_entity=EntityId(entity)
+                )
+            )
+            for name, entity in (("alice", OBSERVER), ("bob", BOB))
+        ]
+        line = PerceivedEvent.model_validate(
+            spoke("9", speaker=OBSERVER, listener=BOB, utterance="Good morning.", at=30)
+        )
+        for seat in seats:
+            ingest(seat, [line], line.id)
+        alice, bob = seats
+        row = Chosen(event=line.id, act=line.id, consult=1, reason=Reason(why="to be friendly"))
+        keep(alice, [row])
+        keep(bob, [])
+        assert chosen(alice, line.id) == row and chosen(bob, line.id) is None
+        assert list(reasons(alice).values()) == [row.reason] and reasons(bob) == {}
+
 
 SECRET = "to hide from Zorblax"
 

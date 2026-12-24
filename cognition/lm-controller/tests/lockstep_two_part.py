@@ -2,6 +2,7 @@
 with a scripted model that speaks and acts in one answer (`ARC-402`).
 
 - whoever can talk to somebody greets them, and in the same answer buys the first thing the prompt offers for sale;
+- with `keep_reasons` it says why it buys (`WHY`);
 - an answer asked for again holds only the keys of the half that came back.
 """
 
@@ -17,6 +18,8 @@ from mineworld_cognition.__main__ import main
 from mineworld_cognition.backend.model import Completion, CompletionRequest, Usage
 from mineworld_cognition.backend.scripted import ScriptedBackend
 
+WHY = "to have it with Quillfeather at noon"
+"""Nothing in the town says this, so wherever it is found it came from the person's reason."""
 FOR_SALE = re.compile(r"^(\d+)\. buy one ", re.MULTILINE)
 
 
@@ -31,6 +34,7 @@ def two_part(request: CompletionRequest) -> Completion:
         "words": f"Good day, {people[0]}." if people else "",
         "act": "attempt" if for_sale else "nothing",
         "offer": int(for_sale[1]) if for_sale else None,
+        "why": WHY if for_sale else None,
         "recalls": [],
     }
     text = json.dumps({key: value for key, value in whole.items() if f'"{key}"' in asked})

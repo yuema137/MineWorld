@@ -23,14 +23,15 @@ from pydantic import Field
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.daily import WALK_TO, reached_line, walk_destination
 from mineworld_cognition.controller.reasons import Got, Sending, ToldReasons, Walk
-from mineworld_cognition.controller.received import ITEMS_TRANSFERRED, holdings
+from mineworld_cognition.controller.received import ITEMS_TRANSFERRED, ItemsTransferred, holdings
 from mineworld_cognition.controller.situation import Situation, item_names, strong_feelings
-from mineworld_cognition.controller.triggers import body_of, person_of
 from mineworld_cognition.memory import provenance
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.provenance import Chosen, Reason
 from mineworld_cognition.memory.records import event_key
+from mineworld_cognition.memory.render import decode
+from mineworld_cognition.memory.render.movement import Started
 
 WALK_STARTED = "walk-started"
 REASONS_META = "reasons"
@@ -86,16 +87,19 @@ class ReasonKeeper:
     def heard(self, facts: Sequence[PerceivedEvent], me: EntityId, store: SeatView) -> None:
         """`facts` are new to me: a history that is sent again would explain what I got since."""
         for fact in facts:
-            body = body_of(fact)
-            if fact.event_type == ITEMS_TRANSFERRED and person_of(body, "to") == me:
-                item, row = person_of(body, "item"), self._row(store, fact.id)
-                if item is None:
+            if fact.event_type == ITEMS_TRANSFERRED:
+                body = decode(ItemsTransferred, fact)
+                if body is None or body.to != me:
                     continue
+                item, row = body.item.entity, self._row(store, fact.id)
                 if row is not None:
                     self._got(item, row.reason, fact.at)
                 else:
                     self._handed = [*self._handed, (fact.id, item, fact.at)][-HANDED_KEPT:]
-            elif fact.event_type == WALK_STARTED and person_of(body, "person") == me:
+            elif fact.event_type == WALK_STARTED:
+                started = decode(Started, fact)
+                if started is None or started.person.entity != me:
+                    continue
                 walk = self.state.walk
                 before = walk is not None and (
                     walk.act is None or event_key(walk.act) < event_key(fact.id)

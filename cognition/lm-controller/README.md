@@ -95,6 +95,10 @@ judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 
 says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
 [`ARC-402`](../../docs/decisions/ARC-402.md).
 
+**Reasons.** With `[controller] keep_reasons = true` a person may say in an answer why they do something. Only they read
+it again, as their own words: when that walk ends, beside an item they still hold, and beside the memory of the act.
+Without a reason they read how they felt then. It works with and without `words_with_act`.
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 
