@@ -30,7 +30,12 @@ from mineworld_cognition.memory.records import StoreIdentity, event_key
 
 TESTS = Path(__file__).resolve().parent
 HARNESS = TESTS / "scale_harness.py"
-MODULES = (HARNESS, TESTS / "scale_checks.py", TESTS / "scale_relations.py")
+MODULES = (
+    HARNESS,
+    TESTS / "scale_checks.py",
+    TESTS / "scale_relations.py",
+    TESTS / "scale_losses.py",
+)
 
 
 @pytest.fixture(scope="module")
@@ -94,6 +99,8 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     )
     others = tuple(one for one in smoke.homes if one is not owner)
     assert _one(replace(smoke, homes=(replace(owner, seats=planted), *others)), "S-5")
+    unbuilt = {key: digest for key, digest in smoke.rebuilt.items() if key != sampled}
+    assert any("INCONCLUSIVE" in m for m in _one(replace(smoke, rebuilt=unbuilt), "S-5"))
     assert _one(with_home(anchor_rows_max=home.anchors_max + 1), "S-6")
     cafe = replace(smoke, spec=replace(smoke.spec, continuity=True))
     # AS28-12' (a): sharing lost, the shared lines as large as the seats' own copies would be.
@@ -154,6 +161,7 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
         replace(cafe, homes=(replace(home, seats=(marked, *home.seats[1:])), *smoke.homes[1:]))
     )
     assert any(m.startswith("S-8") and "L2 empty" in m for m in messages)
+    assert any(m.startswith("S-8") and "INCONCLUSIVE" in m for m in messages)
     assert any(m.startswith("S-8") and "most-met" in m for m in messages)
     assert any(m.startswith("S-9") and "'incoherent': 3" in m for m in messages)
 
