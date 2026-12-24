@@ -171,6 +171,8 @@ GODOT_WEIGHTS: dict[str, int] = {
     # them; client_sit_checks grew from 15 s with S34-f's seat_measure_check (the reference body measured on
     # five seats in four surroundings)
     "client_3d_sit_player": 199, "client_3d_sit_observer": 103,
+    # its first run, on an M-series Mac (2026-12-24)
+    "client_advance": 136,
 }
 # SET-b's connected 3D settings tests. They hung on llvmpipe and on WARP (nightly 38919486641: fewer than 12
 # frames in 240 s; ARC-149) and were skipped there. Since ARC-291 every harness launch of the slice passes
