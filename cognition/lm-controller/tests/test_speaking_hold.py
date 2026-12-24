@@ -324,12 +324,9 @@ def test_at_scale_12_a_reply_is_held_until_an_observation_reaches_the_lines_end(
     assert _counters(tmp_path)["held_replies"] == 1
 
 
-def test_a_held_reply_is_built_from_the_observation_that_released_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # The hold and the seat's own watch wait for the same observation, and the event loop may wake either first. Here
-    # the watch always comes last. Built from the watch's older observation, the reply finds `talk` still `busy`, and
-    # nobody says anything.
+def watch_wakes_last(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The hold and the seat's own watch wait for the same observation, and the event loop may wake either first. From
+    here on the watch always comes last. Returns the observations it came late to, as they come."""
     changed = ResumingSeat.changed
     delayed: list[int] = []
 
@@ -342,6 +339,14 @@ def test_a_held_reply_is_built_from_the_observation_that_released_it(
         return seen
 
     monkeypatch.setattr(ResumingSeat, "changed", watch_last)
+    return delayed
+
+
+def test_a_held_reply_is_built_from_the_observation_that_released_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Built from the watch's older observation, the reply finds `talk` still `busy`, and nobody says anything.
+    delayed = watch_wakes_last(monkeypatch)
     backend = _Answers(SAY_TO_BOB)
 
     async def scenario() -> int:
