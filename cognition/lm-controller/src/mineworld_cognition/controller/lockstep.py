@@ -72,6 +72,7 @@ from mineworld_cognition.controller.log import (
     DecisionLog,
     DecisionRecord,
     ScopeDefectRecord,
+    UnaskedRecord,
     counters_from,
 )
 from mineworld_cognition.controller.prompt import Trigger
@@ -90,6 +91,7 @@ from mineworld_cognition.controller.triggers import (
     Greetings,
     GreetingsState,
     Guard,
+    NotAnswered,
     Pending,
     Waiting,
     body_of,
@@ -207,8 +209,8 @@ class LockstepSeat:
         self._said_from = SaidFrom()
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
-        self._pending = Pending(self._controller.speakers_waiting)
-        self._guard = Guard(self._controller.consult_minutes * 60)
+        self._pending = Pending(self._controller.speakers_waiting, self._unanswered)
+        self._guard = Guard(self._controller.consult_minutes * 60, self._unanswered)
         self._greetings = Greetings()
         self._last_line: dict[EntityId, EventId] = {}
         self._felt: Felt | None = None
@@ -343,6 +345,9 @@ class LockstepSeat:
         self._save_state(store.cursor(), at=frame.at)
         return handback
 
+    def _unanswered(self, line: Trigger, reason: NotAnswered) -> None:
+        self._log.unasked(UnaskedRecord(seat=str(self._key), event=line.event, reason=reason))
+
     def _waiting_due(self, store: SeatView, observation: Observation) -> Waiting | None:
         """The waiting trigger to consult at this step, removed from the slot, or `None` (CC-d §4.4).
 
@@ -361,14 +366,20 @@ class LockstepSeat:
                 return None
             self._pending.take_waiting()
             held, self._holding = self._holding == trigger.event, None
-            if held and stale(trigger.event, trigger.speaker, store, observation, self._moved_on):
+            why = (
+                stale(trigger.event, trigger.speaker, store, observation, self._moved_on)
+                if held
+                else None
+            )
+            if why is not None:
                 self._dropped_held += 1
+                self._unanswered(trigger, why)
                 continue
             spoken = self._superseded(trigger)
             lost = turn_lost(waiting, store, observation, self._moved_on, spoken)
             if lost is None:
                 return waiting
-            self._pending.unasked[lost] += 1
+            self._pending.drop(trigger, lost)
         return None
 
     async def _scheduled(
