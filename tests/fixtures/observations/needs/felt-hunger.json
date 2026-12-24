@@ -1,0 +1,423 @@
+{
+  "affordances": [
+    {
+      "action_type": "move",
+      "available": true,
+      "requirement": {
+        "place": "any",
+        "requires_line_of_access": false,
+        "requires_target_available": false,
+        "within_range": null
+      },
+      "target": null,
+      "unavailable_reason": null
+    },
+    {
+      "action_type": "walk-to",
+      "available": true,
+      "requirement": {
+        "place": "any",
+        "requires_line_of_access": false,
+        "requires_target_available": false,
+        "within_range": null
+      },
+      "target": null,
+      "unavailable_reason": null
+    },
+    {
+      "action_type": "eat",
+      "available": true,
+      "payload": {
+        "item": {
+          "entity": "3",
+          "entity_type": "item"
+        }
+      },
+      "requirement": {
+        "place": "any",
+        "requires_line_of_access": false,
+        "requires_target_available": false,
+        "within_range": null
+      },
+      "target": null,
+      "unavailable_reason": null
+    },
+    {
+      "action_type": "drink",
+      "available": true,
+      "payload": {
+        "item": {
+          "entity": "4",
+          "entity_type": "item"
+        }
+      },
+      "requirement": {
+        "place": "any",
+        "requires_line_of_access": false,
+        "requires_target_available": false,
+        "within_range": null
+      },
+      "target": null,
+      "unavailable_reason": null
+    },
+    {
+      "action_type": "sleep",
+      "available": true,
+      "requirement": {
+        "place": "any",
+        "requires_line_of_access": false,
+        "requires_target_available": false,
+        "within_range": null
+      },
+      "target": null,
+      "unavailable_reason": null
+    },
+    {
+      "action_type": "sleep-until",
+      "available": true,
+      "payload": {
+        "at": 111600
+      },
+      "requirement": {
+        "place": "any",
+        "requires_line_of_access": false,
+        "requires_target_available": false,
+        "within_range": null
+      },
+      "target": null,
+      "unavailable_reason": null
+    }
+  ],
+  "at": 82080,
+  "entities": [
+    {
+      "components": [
+        {
+          "component_type": "passages",
+          "entity": "1",
+          "payload": {
+            "leads_to": [
+              {
+                "here": {
+                  "x": 5000,
+                  "y": 1000,
+                  "z": 0
+                },
+                "there": {
+                  "x": 0,
+                  "y": 1000,
+                  "z": 0
+                },
+                "to": {
+                  "entity": "2",
+                  "entity_type": "place"
+                },
+                "to_tags": [
+                  "cafe"
+                ]
+              }
+            ]
+          },
+          "schema_version": 1
+        },
+        {
+          "component_type": "item-catalogue",
+          "entity": "1",
+          "payload": {
+            "kinds": [
+              {
+                "category": "food",
+                "item": {
+                  "entity": "3",
+                  "entity_type": "item"
+                },
+                "name": "loaf"
+              },
+              {
+                "category": "drink",
+                "item": {
+                  "entity": "4",
+                  "entity_type": "item"
+                },
+                "name": "water"
+              },
+              {
+                "category": "food",
+                "item": {
+                  "entity": "5",
+                  "entity_type": "item"
+                },
+                "name": "pebble"
+              }
+            ]
+          },
+          "schema_version": 1
+        }
+      ],
+      "entity_type": "place",
+      "id": "1",
+      "location": null,
+      "tags": [
+        "residential"
+      ]
+    },
+    {
+      "components": [],
+      "entity_type": "person",
+      "id": "6",
+      "location": {
+        "facing": null,
+        "local": {
+          "x": 1000,
+          "y": 1000,
+          "z": 0
+        },
+        "place": {
+          "entity": "1",
+          "entity_type": "place"
+        }
+      },
+      "tags": [
+        "big"
+      ]
+    },
+    {
+      "components": [
+        {
+          "component_type": "gait",
+          "entity": "7",
+          "payload": {
+            "speed_mm_s": 1340
+          },
+          "schema_version": 1
+        },
+        {
+          "component_type": "ways",
+          "entity": "7",
+          "payload": [
+            {
+              "doors": 1,
+              "length": 3000,
+              "place": {
+                "entity": "2",
+                "entity_type": "place"
+              }
+            }
+          ],
+          "schema_version": 1
+        },
+        {
+          "component_type": "holdings",
+          "entity": "7",
+          "payload": {
+            "capacity": 6,
+            "held": [
+              {
+                "count": 2,
+                "item": {
+                  "entity": "3",
+                  "entity_type": "item"
+                }
+              },
+              {
+                "count": 2,
+                "item": {
+                  "entity": "4",
+                  "entity_type": "item"
+                }
+              }
+            ]
+          },
+          "schema_version": 1
+        },
+        {
+          "component_type": "sleep-terms",
+          "entity": "7",
+          "payload": {
+            "longest_minutes": 840,
+            "shortest_minutes": 15
+          },
+          "schema_version": 1
+        },
+        {
+          "component_type": "needs",
+          "entity": "7",
+          "payload": {
+            "asleep": false,
+            "felt": [
+              {
+                "band": 2,
+                "bands": 4,
+                "state": "hunger",
+                "texts": {
+                  "en": {
+                    "state": "Hunger",
+                    "word": "hungry"
+                  },
+                  "zh_Hans": {
+                    "state": "饥饿",
+                    "word": "饿了"
+                  }
+                },
+                "word": "hungry"
+              },
+              {
+                "band": 3,
+                "bands": 4,
+                "state": "tiredness",
+                "texts": {
+                  "en": {
+                    "state": "Tiredness",
+                    "word": "exhausted"
+                  },
+                  "zh_Hans": {
+                    "state": "疲倦",
+                    "word": "筋疲力尽"
+                  }
+                },
+                "word": "exhausted"
+              }
+            ],
+            "felt_hunger": 650,
+            "food_energy": {
+              "available_kcal": 100,
+              "bar": {
+                "maximum": 1000,
+                "value": 50
+              },
+              "capacity_kcal": 2000,
+              "replaces_need": "hunger",
+              "unit": "kcal",
+              "use_kcal_per_world_day": 2000
+            },
+            "hunger": 950,
+            "hunger_model": "food-energy",
+            "kinds": [
+              {
+                "energy_kcal": 500,
+                "hunger": 250,
+                "item": {
+                  "entity": "3",
+                  "entity_type": "item"
+                },
+                "serving": {
+                  "label": "1 loaf",
+                  "quantity": {
+                    "amount": 400,
+                    "unit": "g"
+                  }
+                }
+              },
+              {
+                "energy_kcal": 0,
+                "hunger": 0,
+                "item": {
+                  "entity": "4",
+                  "entity_type": "item"
+                },
+                "serving": {
+                  "label": "1 glass",
+                  "quantity": {
+                    "amount": 250,
+                    "unit": "ml"
+                  }
+                }
+              }
+            ],
+            "nourishment": [
+              {
+                "energy_kcal": 500,
+                "hunger": 250,
+                "item": {
+                  "entity": "3",
+                  "entity_type": "item"
+                },
+                "serving": {
+                  "label": "1 loaf",
+                  "quantity": {
+                    "amount": 400,
+                    "unit": "g"
+                  }
+                }
+              },
+              {
+                "energy_kcal": 0,
+                "hunger": 0,
+                "item": {
+                  "entity": "4",
+                  "entity_type": "item"
+                },
+                "serving": {
+                  "label": "1 glass",
+                  "quantity": {
+                    "amount": 250,
+                    "unit": "ml"
+                  }
+                }
+              }
+            ],
+            "rates": {
+              "rest_per_hour": 125,
+              "tiredness_per_hour": 60
+            },
+            "restore": {
+              "hunger": [
+                "eating"
+              ],
+              "tiredness": [
+                "sleeping"
+              ]
+            },
+            "tiredness": 1000,
+            "words": {
+              "hunger": "hungry",
+              "tiredness": "exhausted"
+            }
+          },
+          "schema_version": 3
+        }
+      ],
+      "entity_type": "person",
+      "id": "7",
+      "location": {
+        "facing": null,
+        "local": {
+          "x": 2000,
+          "y": 1000,
+          "z": 0
+        },
+        "place": {
+          "entity": "1",
+          "entity_type": "place"
+        }
+      },
+      "tags": []
+    }
+  ],
+  "events": [],
+  "observer": "7",
+  "relations": [
+    {
+      "from": "6",
+      "relation_type": "present-in",
+      "to": "1"
+    },
+    {
+      "from": "7",
+      "relation_type": "present-in",
+      "to": "1"
+    }
+  ],
+  "self_location": {
+    "facing": null,
+    "local": {
+      "x": 2000,
+      "y": 1000,
+      "z": 0
+    },
+    "place": {
+      "entity": "1",
+      "entity_type": "place"
+    }
+  }
+}

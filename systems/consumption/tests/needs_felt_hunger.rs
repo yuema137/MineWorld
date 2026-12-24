@@ -32,7 +32,8 @@ use serde_json::Value;
 use support::{Assembled, GENESIS, HOUR, Kind, Town, accepted, assemble, compose};
 
 const SWELLS: &str = r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000,
-    "hunger_feeling": "meal-swells", "meal_learning_permille": 500 } ] }"#;
+    "hunger_feeling": "meal-swells", "meal_learning_permille": 500 },
+    { "actor": "big", "energy_kcal_per_day": 2400 } ] }"#;
 
 /// `hour:minute` on `day`.
 fn on(day: i64, hour: i64, minute: i64) -> WorldTime {
@@ -114,7 +115,8 @@ fn the_recorded_observation_is_what_the_world_discloses() {
         Kind::FoodEnergy,
         r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000,
             "hunger_feeling": "meal-swells", "hunger_ebb_permille": 315,
-            "meal_learning_permille": 1000 } ] }"#,
+            "meal_learning_permille": 1000 },
+            { "actor": "big", "energy_kcal_per_day": 2400 } ] }"#,
     );
     town.pass_to(on(0, 12, 3));
     assert!(accepted(&town.eat("hal", "loaf")));
@@ -162,8 +164,8 @@ fn a_portion_is_a_meal_and_water_is_nothing() {
 /// and when hunger will return, is in no record at all.
 #[test]
 fn nobody_is_told_a_usual_meal_time() {
-    let level =
-        r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000 } ] }"#;
+    let level = r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000 },
+            { "actor": "big", "energy_kcal_per_day": 2400 } ] }"#;
     let keys = |section: &str| -> BTreeSet<String> {
         let mut town = lunch_then_nothing(section);
         town.pass_to(on(1, 9, 0));
@@ -363,7 +365,8 @@ fn an_ebb_that_silences_a_starving_person_is_refused() {
     let mut starving = lunch_then_nothing(
         r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000,
             "hunger_feeling": "meal-swells", "hunger_ebb_permille": 400,
-            "meal_learning_permille": 1000 } ] }"#,
+            "meal_learning_permille": 1000 },
+            { "actor": "big", "energy_kcal_per_day": 2400 } ] }"#,
     );
     // 09:00, 3 h before the usual meal and 9 h after the reserve ran out: 1 000 × (1 000 − 400) ÷ 1 000.
     starving.pass_to(on(1, 9, 0));
