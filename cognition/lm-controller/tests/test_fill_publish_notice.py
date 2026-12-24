@@ -74,12 +74,12 @@ def test_a_kind_without_a_catalogue_name_is_numbered_and_a_crown_has_no_decimals
     )
 
 
-def _told(line: dict[str, JsonValue], *, topic: str = "prices.ingredients") -> tuple[str, ...]:
-    """The lines about the limit that a clerk whose `topics` record holds `line` is shown."""
+def _told(*lines: dict[str, JsonValue], topic: str = "prices.ingredients") -> tuple[str, ...]:
+    """The lines about the limit that a clerk whose `topics` record holds `lines` is shown."""
     observation = dollar()
     clerk = next(entity for entity in observation.entities if entity.id == observation.observer)
     record = clerk.components[0].model_copy(
-        update={"component_type": "topics", "payload": {"topics": [line]}}
+        update={"component_type": "topics", "payload": {"topics": list(lines)}}
     )
     told = clerk.model_copy(update={"components": [*clerk.components, record]})
     others = [entity for entity in observation.entities if entity.id != observation.observer]
@@ -89,8 +89,8 @@ def _told(line: dict[str, JsonValue], *, topic: str = "prices.ingredients") -> t
         Situation.of(observation, names)
         shown = FILLER.listed(observation, names, settings(topic))
     assert isinstance(shown, BookShown), "listed whether or not the limit leaves room"
-    lines = FILLER.section("F1", shown)
-    return lines[1 : lines.index("")]
+    section = FILLER.section("F1", shown)
+    return section[1 : section.index("")]
 
 
 NOW = 2 * 86_400 + 5
@@ -131,6 +131,15 @@ def test_a_topic_that_is_not_mine_or_not_disclosed_adds_no_line() -> None:
     assert _told(_topic(4, [], may_publish=False)) == ()
     assert _told({**_topic(4, []), "topic": "news.daily"}) == ()
     assert _shown().limit == ()
+
+
+def test_my_topic_is_found_behind_another_in_the_record() -> None:
+    # The record lists topics by name, so `news.daily` comes before `prices.ingredients`.
+    news = {**_topic(9, [NOW - 60]), "topic": "news.daily"}
+    assert _told(news, _topic(2, [NOW - 2])) == (
+        "One person may post at most 2 notices on prices.ingredients in any 24 hours.",
+        "I posted on it at 00:00 today.",
+    )
 
 
 def test_a_checked_answer_is_the_notices_packs_payload_in_item_order() -> None:
