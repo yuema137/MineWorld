@@ -25,7 +25,7 @@ agenda to me, and whether I am at its place. A world without the records renders
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple, cast
 
 from mineworld_sdk import door_names, ways
@@ -290,7 +290,7 @@ class Situation(CognitionModel):
             None if next_part is None else next_part.place,
             None if now_part is None or now_part.here else now_part.place,
         )
-        places = _places(known_ways, extras, names, home_id)
+        places = _places(known_ways, extras, names, home_id, _kinds(observation, known_ways))
         home = next((place for place in places if place.entity == home_id), None)
         return Situation(
             me=labels.get(observation.observer, names.person(observation.observer)),
@@ -733,13 +733,13 @@ def _places(
     extras: tuple[EntityId | None, ...],
     names: NameBook,
     home: EntityId | None,
+    kinds: Mapping[EntityId, str],
 ) -> tuple[Place, ...]:
     """The places a `go` may name: `ways`, then those not among them of the next part, of the part in force when I
     am not there, and my home. My home is labelled first, so its label stays as it is and a place of the same name
-    takes the ` (n)` (D-LDL-1). A place in `ways` has its kind beside its name; one without a name is labelled by its
-    kind already, and of my home I know it."""
+    takes the ` (n)` (D-LDL-1). A place has its kind beside its name; one without a name is labelled by its kind
+    already, and of my home I know it."""
     entities = [way.place for way in known]
-    kinds = {way.place: place_kind(way.tags) or "" for way in known if way.place != home}
     for extra in (*extras, home):
         if extra is not None and extra not in entities:
             entities.append(extra)
@@ -759,10 +759,18 @@ def _places(
         Place(
             label=labels[entity],
             entity=entity,
-            kind="" if kinds.get(entity) == names.place(entity) else kinds.get(entity, ""),
+            kind="" if entity == home or kind == names.place(entity) else kind,
         )
         for entity in entities
+        for kind in (kinds.get(entity, ""),)
     )
+
+
+def _kinds(observation: Observation, known: Sequence[ways.Way]) -> dict[EntityId, str]:
+    """What kind of place each place I perceive or can walk to is, by its tags. `ways` leaves out where I stand."""
+    seen = {each.id: each.tags for each in observation.entities if each.entity_type == PLACE}
+    seen |= {way.place: way.tags for way in known}
+    return {place: place_kind(tags) or "" for place, tags in seen.items()}
 
 
 def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, ...]:

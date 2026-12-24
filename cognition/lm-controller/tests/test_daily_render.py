@@ -202,6 +202,20 @@ def test_a_place_i_know_by_name_is_listed_with_its_kind() -> None:
     assert situation.places[0].label == "Everyday Mart"
 
 
+def test_the_place_i_stand_in_is_listed_with_its_kind_too() -> None:
+    """`ways` leaves it out; it is listed when my next part is here."""
+    raw = _observation(agenda=AGENDA | {"place": {"entity": CAFE, "entity_type": "place"}})
+    observation = raw.model_dump(mode="json")
+    mine = observation["entities"][0]["components"]
+    ways = next(record for record in mine if record["component_type"] == "ways")
+    ways["payload"] = [_way(PARK)]
+    agenda = next(record for record in mine if record["component_type"] == "agenda")
+    agenda["payload"]["next"] = agenda["payload"] | {"from": NIGHT + 3600}
+    observation["entities"][1]["tags"] = ["cafe", "public"]
+    situation = _situation(Observation.model_validate(observation))
+    assert "the Park, The Daily Bean (cafe/public)\n" in _user(situation)
+
+
 def test_two_places_of_one_name_are_told_apart_and_each_has_its_kind() -> None:
     situation = _kinds({"51": "Corner", "52": "Corner"}, {"51": SHOP, "52": ["cafe"]})
     assert "Places I can walk to: Corner (public/shop/store), Corner (2) (cafe)\n" in _user(

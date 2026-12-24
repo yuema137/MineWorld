@@ -1061,8 +1061,27 @@ main `a66b44637` (#910) was merged after that, at `f87726fb0`: `pyright`, `ruff`
 doing) SURVIVED; `walking_up_to_somebody_is_kept_until_another_motive_is_a_band_stronger` was added for it, and the mutant
 is NOT RUN against it yet. `N-town`, `M-ahead` and `N-wrap` are NOT RUN.
 
-**The committed saves of `visitor-in-flats`** hold `group-activity` 3, so this PR makes them unreadable. Their reader,
-`client_3d_undrawn`, is `#[ignore]`d and in no CI job. They have to be re-recorded, and the reader run by hand, before the
-merge.
+**The committed saves of `visitor-in-flats`** held `group-activity` 3, so this PR made them unreadable. Both are recorded
+again (`SOURCE.md` there). Their reader, `client_3d_undrawn`, is `#[ignore]`d and in no CI job; run by hand on the new files,
+3 of 3 PASS.
 
 **`drive` seed 1 on `763cba136`:** the same 8 829 facts, byte for byte, as the run of `15706239f` in `town-run.md`.
+
+**Addendum, 2026-12-24: CI on `55c00b482` was red because of this PR** (run 51628774869).
+
+| Red | Cause | Fix |
+| --- | --- | --- |
+| `python 3/4`: `test_inspect_claims_run` (#910) | an LM person is asked more often, so Bob repeats the rumour 84 times. In 83 the report says `told`; in one his prompt held only his own earlier line, and it says `own`. The origin is Alice's first line in all 84 | the first repeat must be `told`, later ones `told` or `own`; the origin is still Alice's every time |
+| `python 4/4`: `lockstep_run`, 2 of 11 | they pinned 5 760 steps and 96 handbacks: a step each 30 s and no other. D-MT2-7 adds steps where the Person's state changes with time: 5 929 (169 more) and 2 913 (33 more, so 98 handbacks) | every stride instant is still required, none missing and none twice, and at least one more; the printed totals must equal what the child received |
+| `removability-shard (lm, 4/6)`: `decision_models` | `drive` in Social Café, which has no `motivation`, does almost nothing: 579 facts in ten days, under the floor of 1 000 (with `motivation`, 2 317) | the test's own copy of the café enables `motivation`, for every model; the floor is unchanged |
+| the same shard: `social_composition`; `inspect` would have followed | `group-activity v3` in the expected composition | v4 |
+
+The `lockstep_run` tests were listed above as `#[ignore]`d and not run; reading them did not show the failure, running them
+does.
+
+Ten jobs of that run were red when it was replaced, and all ten had one of these causes.
+
+Validated locally on the tree of this commit: `cargo check --workspace --all-targets`; clippy for `mineworld-cli` with all
+features; `decision_models` 1, `inspect` 4, `social_composition` 6; and every `cargo test` command of the `python` layer:
+`lockstep_run` 11, `worded_parity` 1, `milestone_d` 1, `correction_memory` 1 and 3, `price_reporter_lm` 2;
+`test_inspect_claims_run`; `client_3d_undrawn` 3: PASS.
