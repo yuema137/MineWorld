@@ -94,13 +94,13 @@ and she speaks of the shop. §4 says how these are measured. The replay cannot s
   no handback, no fallback, the breaker counts a success, and the record holds the answer. The report counts it per person and world day.
 - The person learns nothing false: the line is in no memory and no log of the world, and their next decision comes as usual.
 - "Again" means a second answer whose words fail for the same reason, whichever name it is. If no re-ask can be sent (no call, money or time
-  left), the line is not said either and the consult ends the same way. If it is sent and fails for a cause of its own (no answer, bad JSON, a lost connection), the consult ends as today for that cause.
+  left, or this decision's one content re-ask already spent), the line is not said either and the consult ends the same way. If it is sent and fails for a cause of its own (no answer, bad JSON, a lost connection), the consult ends as today for that cause.
 - The name in the second answer may be a correct one the check does not know. So each hit is listed with its line, for a reader to judge.
   **The check's only hits in 12 253 lines were two false alarms** ("the Lark Cafe"), which §3.2's wording accepts. If it finds no real invented name in the
   first long run, its removal is proposed.
 
 Everything else is said as written. C1 to C4 and the digit safety rule no longer refuse an act with words. They still run, and their
-outcome is still written to `quoted`. The refusing code, its reasons and the re-ask for them are deleted, with no switch back.
+outcome is still written to `quoted`. For words the refusal and its re-ask are deleted, with no switch back.
 
 A `fill` (a published notice) keeps today's check: a notice is a public record under an owner's rules, not talk.
 
@@ -123,8 +123,8 @@ identifier check is interface. This answers Q-EM-12 for the number guard (audit 
 ### 3.3 The re-ask and its text
 
 A re-ask happens only for the refusals above. Its reason names the word and the rule and suggests no act and no wording. The text that asks for one citation
-per fact (`SPLIT_FACTS`) goes with the refusals it served. The reasons `unsupported_fact`, `fact_not_said` and `uncovered_value` stay readable in old logs and
-stay names of `quoted` outcomes; no new failure carries them for words. A `fill` still uses them.
+per fact (`SPLIT_FACTS`), and the reasons `unsupported_fact`, `fact_not_said` and `uncovered_value`, remain for a `fill` alone, which keeps today's check, its one re-ask
+and its digit rule. No failure of words carries them any more.
 
 ### 3.4 Answers cut inside their citations or their reason (Q-SC-3)
 
@@ -146,7 +146,8 @@ Token counts are estimated from characters (2.36 a token in these answers).
 
 ### 3.5 Configuration
 
-One key: `[controller] name_check = true | false`, default `true`, written into the run's manifest line of the decision log. `false` turns off the invented-name check
+One key: `[controller] name_check = true | false`, default `true`. Each decision in the log says whether names were checked (`name_check`, so a language without a rule shows as
+unchecked) and by which rule its words were judged (`speech_rule: record-1`); a log without the second was written before this change. `false` turns off the invented-name check
 only; the identifier check is always on. The prompt does not change, so cassette keys do not change. Decision goldens do.
 
 ### 3.6 With words and an act in one answer (#891)
@@ -191,7 +192,8 @@ sample's refusals include them. A time is compared on a twelve-hour dial. The to
 **Descent is traced through the world's `spoke` facts, not the logs.** A false price from a player or an outside agent has no decision log and would enter another person's
 log only as `told`. So for each value the tool looks back over every earlier line **said to this speaker** that holds the same value, then over the lines said to
 that speaker, and names the first one: who said it, to whom, when, and the line. The first speaker's own status (`shown`, `unshown`, `no_log`, …) is the origin's status. What was only
-overheard, read on a notice or told outside the window is not followed, and the row says "first in this record", never "invented by".
+overheard, read on a notice or told outside the window is not followed, and the row says "first in this record", never "invented by". Bare numbers ("two of us") are not followed: they are said too often
+about other things. The same value may also be said about another matter, so the first line is printed for a reader to judge.
 
 **Every value said by three or more people is listed, whatever its status,** with its first line and the number of people. It costs nothing and finds what no status flags. In the
 23 sessions of §6: 33 of 123 distinct times or amounts, so the list is short enough to read.
@@ -266,11 +268,12 @@ study it is noise. So it must be visible.
 | Lines said with an `unshown` value | 4 of 12 253 lines (17 sessions) |
 | Invented names said | 2 lines, both the "Lark Cafe" case (17 sessions) |
 | `unshown` values later said by a second person | 0 |
-| Values that descend from an `unshown`, `no_log` or `differs` origin | the tool's first output |
+| Doubtful values (below) | the tool's first output |
 | Values said by three or more people | 33 of 123 distinct times and amounts (23 sessions) |
 
-**Report flag, not a brake.** A session is flagged when, on a world day, more than 5 % **and at least five** of the values said descend from an `unshown`, `no_log` or `differs` origin, or when one such
-value is said by three or more people. The thresholds are my proposal and have no source; they are fixed before the first run and reviewed after it. **Every percentage is
+**Report flag, not a brake.** A session is flagged when, on a world day, more than 5 % **and at least five** of the values said are doubtful, or when three or more people say one doubtful
+value. **Doubtful** is a value the world contradicts, or one whose first line had no source (`unshown` or `no_log`) and which the world does not confirm. A false value told on contradicts the world in every line, so that
+needs no descent. The total leaves out bare numbers and the names of people the speaker was shown. The thresholds are my proposal and have no source; they are fixed before the first run and reviewed after it. **Every percentage is
 printed with its count and total**: twelve money amounts in ten sessions are too few for a percentage to mean anything, and one line would move it by eight points. The single `differs` lines are listed even
 in a session without a flag. A flagged session is reported with the flag beside every finding on information or opinion. Nothing stops or rewrites a person's words.
 
@@ -309,7 +312,7 @@ the same and holds more thinking, which is a change in behaviour, not only in pr
 - **#884 already broke the same line** for acts without words. No session was run between the two, so there is one break.
 - **Arms without a model** (`rule`, `motivated`) are unaffected.
 - **Pre-registered LM work** (T1 to T3) must start after the switch, or name this change in a dated amendment. No confirmatory session spans it.
-- **No bridge** (Q-SC-6). The size of the break is not measured. A run's manifest names the speech rule (`speech_rule: record-1`); a report that puts a run with it beside one without
+- **No bridge** (Q-SC-6). The size of the break is not measured. Every decision logs its speech rule (§3.5), and the `claims` report says for each log whether it has one. A report that puts a run with it beside one without
   it marks the pair "not comparable: speech rule" and draws no conclusion from the difference.
 
 ## 9. The hosted path
@@ -331,7 +334,7 @@ the same and holds more thinking, which is a change in behaviour, not only in pr
    start, "Lark Cafe" and a locale without a rule behave as §3.2 says.
 2. **Consult:** a line with a failing citation costs one call and is said; an invented name is re-asked once, and named again the line is not said, the outcome is `chose`, and the
    fallback is not asked; the same when no call, money or time is left for the re-ask; an answer cut inside `recalls` acts; one cut earlier is `truncated`.
-3. **Nothing left of `refuse`:** no key, no branch, no re-ask text; a log written before still replays and reads.
+3. **Nothing left of `refuse`:** no key, no branch, no re-ask for words; a log written before is still read. Replaying one shows where its outcome would differ now, as it should.
 4. **Listener:** §5's test, over a restart.
 5. **Tool:** planted positives and negatives per kind and status; the recorded sessions reproduce §4.3's and §6's numbers. **"The shop opens at seven" is listed as `differs` although
    the speaker's prompt holds "07:00"**; a price first said by a player without a log is traced to that player through two listeners; a true price after a happening's end, a ballot's closing time and a
