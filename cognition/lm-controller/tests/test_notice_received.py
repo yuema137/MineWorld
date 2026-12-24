@@ -318,6 +318,38 @@ def test_a_giver_is_not_named_for_what_i_got_another_way(
     assert told == line
 
 
+def test_one_keeper_of_two_shops_is_not_one_giver() -> None:
+    """Two bought in one shop and one in the other, and one eaten: nobody can tell where what is left comes from."""
+    kiosk = EntityId("88")
+    people = {EntityId(PLACE): "Mart", kiosk: "Kiosk"}
+    names = NameBook(cast(Any, None), dict[Any, Any](people))
+    sold, handed = _bought(4, BREAD, 70)
+    sold["payload"]["payload"]["place"]["entity"] = kiosk
+    received = Received()
+    received.observed(_observed(30, {}), names)
+    received.heard(
+        _facts(*_bought(2, BREAD, 40, count=2), sold, handed),
+        EntityId(OBSERVER),
+    )
+    notice = received.observed(_observed(90, {BREAD: 2}), names)
+    assert notice is not None and notice.words == "I now have: Bread (2)."
+
+
+def test_somebody_who_sells_is_not_the_shop_they_stand_in() -> None:
+    names = NameBook(cast(Any, None), dict[Any, Any]({EntityId(PLACE): "Mart"}))
+
+    def seen(at: int, held: dict[str, int]) -> Observation:
+        frame = _seen(step(at), held)
+        frame["observation"]["entities"].append(_entity("77", "person"))
+        return Observation.model_validate(frame["observation"])
+
+    received = Received()
+    received.observed(seen(30, {}), names)
+    received.heard(_facts(*_bought(2, BREAD, 60, seller="77")), EntityId(OBSERVER))
+    notice = received.observed(seen(60, {BREAD: 1}), names)
+    assert notice is not None and notice.words == "I now have: Bread."
+
+
 def test_a_fact_that_runs_ahead_of_its_item_names_nobody_until_the_item_is_there() -> None:
     received, names = Received(), NameBook(cast(Any, None), dict[Any, Any]({EntityId(BOB): "Bob"}))
     received.observed(_observed(30, {}), names)

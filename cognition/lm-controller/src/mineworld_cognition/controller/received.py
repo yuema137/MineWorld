@@ -168,7 +168,13 @@ class Received:
         more = {item: count for item, count in more.items() if count > 0}
         # A fact usually runs ahead of the observation that shows its item: until then it names nobody. A hosted seat may
         # also take it in after that observation, and then it still names the giver of what waits.
-        shown = tuple(each for each in state.handed if each.at <= at)
+        # A person who sells is no shop: the sale names only the place where we stood.
+        people = {each.id for each in observation.entities if each.entity_type == "person"}
+        shown = tuple(
+            each.model_copy(update={"shop": None}) if each.giver in people else each
+            for each in state.handed
+            if each.at <= at
+        )
         waiting = _gathered(
             (*state.back, *state.waiting, Gain(at=at, gained=more, givers=shown)), held
         )
@@ -306,7 +312,7 @@ def _still_mine(givers: Sequence[Giver], gained: dict[EntityId, int]) -> tuple[G
         ours = [each for each in givers if each.item == item]
         if sum(each.count for each in ours) <= count:
             left.extend(ours)
-        elif len({each.giver for each in ours}) == 1:
+        elif len({(each.giver, each.shop) for each in ours}) == 1:
             left.append(ours[-1].model_copy(update={"count": count}))
     return tuple(left)
 
