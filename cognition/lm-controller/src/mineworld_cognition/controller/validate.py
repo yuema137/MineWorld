@@ -331,8 +331,9 @@ def _attempt(choice: SocialChoice, situation: Situation) -> Attempt | ContentFai
 
 
 def _go(choice: SocialChoice, situation: Situation) -> Go | ContentFailure:
-    for place in situation.places:
-        if place.label == choice.place:
+    """By the place's label, or as the list shows it, with its kind. A label goes first: it may look like another's."""
+    for place in sorted(situation.places, key=lambda each: each.label != choice.place):
+        if choice.place in (place.label, place.listed):
             return Go(kind="go", place=place.entity, recalls=())
     return ContentFailure(reason="unknown_place", detail="that place is not listed")
 

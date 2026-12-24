@@ -65,7 +65,10 @@ def identifier_in(words: str, situation: Situation, heard: str = "") -> str | No
     given = "\n".join(
         [heard, *situation.governance, *(offer.detail or "" for offer in situation.offers)]
     ).casefold()
-    labels = (situation.place, *(place.label for place in situation.places))
+    labels = (
+        situation.place,
+        *(text for place in situation.places for text in (place.label, place.kind)),
+    )
     said = words.casefold()
     for identifier in sorted(
         {act for act in acts if "-" in act} | {label for label in labels if _tag_path(label)}

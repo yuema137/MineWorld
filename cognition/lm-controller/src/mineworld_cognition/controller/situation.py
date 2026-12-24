@@ -36,7 +36,7 @@ from pydantic import Field
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
-from mineworld_cognition.memory.names import NameBook, tag_label
+from mineworld_cognition.memory.names import NameBook, place_kind
 from mineworld_cognition.memory.render import worded
 
 DISPLAY_NAME_COMPONENT = "display-name"
@@ -123,6 +123,14 @@ class Place(CognitionModel):
 
     label: str
     entity: EntityId
+    kind: str = Field(default="", exclude_if=lambda value: not value)
+    """What kind of place it is, by its tags (`public/shop/store`), when the label does not say it: every person knows
+    the kind of each place they can walk to, and a name alone does not tell it (`ARC-281`)."""
+
+    @property
+    def listed(self) -> str:
+        """How the list of places shows it: `Everyday Mart (public/shop/store)`."""
+        return f"{self.label} ({self.kind})" if self.kind else self.label
 
 
 class NextPart(CognitionModel):
@@ -728,8 +736,10 @@ def _places(
 ) -> tuple[Place, ...]:
     """The places a `go` may name: `ways`, then those not among them of the next part, of the part in force when I
     am not there, and my home. My home is labelled first, so its label stays as it is and a place of the same name
-    takes the ` (n)` (D-LDL-1)."""
+    takes the ` (n)` (D-LDL-1). A place in `ways` has its kind beside its name; one without a name is labelled by its
+    kind already, and of my home I know it."""
     entities = [way.place for way in known]
+    kinds = {way.place: place_kind(way.tags) or "" for way in known if way.place != home}
     for extra in (*extras, home):
         if extra is not None and extra not in entities:
             entities.append(extra)
@@ -745,7 +755,14 @@ def _places(
         name = names.place(entity)
         seen[name] = seen.get(name, 0) + 1
         labels[entity] = name if seen[name] == 1 else f"{name} ({seen[name]})"
-    return tuple(Place(label=labels[entity], entity=entity) for entity in entities)
+    return tuple(
+        Place(
+            label=labels[entity],
+            entity=entity,
+            kind="" if kinds.get(entity) == names.place(entity) else kinds.get(entity, ""),
+        )
+        for entity in entities
+    )
 
 
 def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, ...]:
@@ -819,7 +836,7 @@ def _units(observation: Observation) -> list[tuple[str, str, int]]:
 
 
 def _learn_tags(names: NameBook, place: EntityId, tags: Sequence[str]) -> None:
-    label = tag_label(tags)
+    label = place_kind(tags)
     if label is not None and names.name(place) is None:
         names.learn(place, label)
 

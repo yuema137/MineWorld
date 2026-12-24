@@ -469,7 +469,7 @@ def _my_day(situation: Situation) -> list[str]:
     if situation.walking:
         lines.append("I am walking now.")
     if situation.places:
-        lines.append("Places I can walk to: " + ", ".join(p.label for p in situation.places))
+        lines.append("Places I can walk to: " + ", ".join(p.listed for p in situation.places))
     return [*lines, ""]
 
 

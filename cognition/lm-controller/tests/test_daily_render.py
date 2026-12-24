@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from memory_fixtures import ALICE, CAFE, PARK, open_view
 from mineworld_sdk.wire.contract import Observation
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, JsonValue
@@ -18,6 +19,7 @@ from mineworld_cognition.controller.choice import ContentFailure, parse_choice
 from mineworld_cognition.controller.intent import build
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request
+from mineworld_cognition.controller.said import identifier_in
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.validate import Go, validate
 from mineworld_cognition.memory.names import NameBook
@@ -169,6 +171,71 @@ def _go(label: str, situation: Situation) -> Go | ContentFailure:
     proposal = validate(choice, situation, MemorySection(lines=()))
     assert isinstance(proposal, Go | ContentFailure)
     return proposal
+
+
+# ── The kind of each place in the list (ARC-281) ──────────────────────────────────────────────────
+
+
+def _kinds(named: dict[str, str], tags: dict[str, list[str]], home: str | None = None) -> Situation:
+    """A person who can walk to each place of `tags`, and knows the names in `named`."""
+    ways = [{**_way(EntityId(place)), "tags": each} for place, each in tags.items()]
+    mine = [_record("ways", ways)]
+    if home is not None:
+        mine.append(_record("home", {"place": {"entity": home, "entity_type": "place"}}))
+    observation = _observation(where=EntityId("999")).model_dump(mode="json")
+    known = [_entity(EntityId(place), "place", name, []) for place, name in named.items()]
+    observation["entities"] = [_entity(ALICE, "person", "Alice", mine), *known]
+    return _situation(Observation.model_validate(observation))
+
+
+SHOP = ["public", "shop", "store"]
+
+
+def test_a_place_i_know_by_name_is_listed_with_its_kind() -> None:
+    """A name alone tells nothing to somebody who has never been there."""
+    tags = {"51": SHOP, "52": ["park", "public"], "53": [], "54": [], "55": SHOP}
+    situation = _kinds({"51": "Everyday Mart", "53": "Old Mill", "55": "The Flats"}, tags, "55")
+    line = (
+        "Everyday Mart (public/shop/store), park/public, Old Mill, somewhere, The Flats (my home)"
+    )
+    assert f"Places I can walk to: {line}\n" in _user(situation)
+    assert situation.places[0].label == "Everyday Mart"
+
+
+def test_two_places_of_one_name_are_told_apart_and_each_has_its_kind() -> None:
+    situation = _kinds({"51": "Corner", "52": "Corner"}, {"51": SHOP, "52": ["cafe"]})
+    assert "Places I can walk to: Corner (public/shop/store), Corner (2) (cafe)\n" in _user(
+        situation
+    )
+    assert _go("Corner (2)", situation) == Go(kind="go", place=EntityId("52"), recalls=())
+
+
+@pytest.mark.parametrize("answer", ["Everyday Mart", "Everyday Mart (public/shop/store)"])
+def test_an_answer_may_name_a_place_with_or_without_its_kind(answer: str) -> None:
+    situation = _kinds({"51": "Everyday Mart"}, {"51": SHOP})
+    assert _go(answer, situation) == Go(kind="go", place=EntityId("51"), recalls=())
+    assert isinstance(_go("public/shop/store", situation), ContentFailure)
+
+
+def test_an_answer_that_is_one_places_label_goes_there_though_it_reads_like_another_with_its_kind() -> (
+    None
+):
+    situation = _kinds({"51": "Corner", "52": "Corner (cafe)"}, {"51": ["cafe"], "52": []})
+    assert _go("Corner (cafe)", situation) == Go(kind="go", place=EntityId("52"), recalls=())
+
+
+def test_the_kind_beside_a_name_is_not_something_to_say() -> None:
+    situation = _kinds({"51": "Everyday Mart"}, {"51": SHOP})
+    assert identifier_in("I am off to public/shop/store.", situation) == "public/shop/store"
+    assert identifier_in("I am off to Everyday Mart, the shop.", situation) is None
+
+
+def test_the_kinds_of_as_many_places_as_the_world_lists_stay_small() -> None:
+    """movement lists at most 32 places: 20 characters each, for a shop in Market Town."""
+    tags = {str(100 + n): SHOP for n in range(32)}
+    named = {place: f"Everyday Mart {place}" for place in tags}
+    with_kinds, without = _kinds(named, tags), _kinds(named, {place: [] for place in tags})
+    assert len(_user(with_kinds)) - len(_user(without)) == 32 * 20
 
 
 # ── D-LDL-1: my home ──────────────────────────────────────────────────────────────────────────────
