@@ -278,7 +278,9 @@ per hour, and a `GATE FAILED ON BUDGET` line on an 11th call, as §6 of the gate
 3. Stubs and re-recordings; reruns: #565's dry gates (`g16` set, 4 runs, `MINEWORLD_CORRECTION_GATE_DRY=1`), Milestone
    D IC-8, the correction scenario, the replay tests, the cognition suite (impact-selected; no local full workspace
    run with other lanes busy).
-4. Gate harness caps and evidence; the dry scripted cases of §8.3 (i)–(iii).
+4. Gate harness caps and evidence; the dry scripted cases of §8.3 (i)–(iii). `ARC-404` changed them: a wrong citation no longer asks again
+   or hands back, so they now check a strange name (asked again once), and a wrongly cited code and place (said, and
+   recorded as `value_missing`).
 5. Live gates (§8.4), evidence committed under `dialogue-memory-evidence/`, plan §12 updated.
 
 **Acceptance (frozen).** All of §8, and specifically:
