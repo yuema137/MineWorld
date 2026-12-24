@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use headless::{Tables, fresh, mineworld, stderr};
-use mineworld_bodies::PlaceShaped;
+use mineworld_bodies::{PersonShoved, PlaceShaped};
 use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, Tag, WorldTime};
 use mineworld_conversation::Spoke;
 use mineworld_persistence::format;
@@ -35,10 +35,10 @@ const DAY: i64 = 86_400;
 /// The inset of every doorway point from its wall (12d; `CORE_CONCEPTS.md` §6.1).
 const INSET: i32 = 400;
 /// Of a town's 30 days, on how many somebody must speak at the station (AC-a-7 as restated for #920; it was all 30).
-/// Three or so people pass through a day and talk is theirs to start, so a silent day is ordinary: about one town-day
-/// in twelve, one in seven in `lakeside` (12 runs of `a66b44637`, seeds 1, 2, 3 and 7; the most in one run was 7).
-/// Were every day silent by itself at `lakeside`'s share, a run would miss 20 days about once in 600; at the towns'
-/// mean share, once in 60 000. A town where six days in ten are silent fails 99.7 % of the time, a silent one always.
+/// Three or so people pass through a day and talk is theirs to start, so a silent day is ordinary: 82 of 1050 town-days,
+/// and one in seven in `lakeside` (`a66b44637`, seeds 1 to 12; the most in one run was 7). Were every day silent by
+/// itself at `lakeside`'s share, a run would miss 20 days about once in 800; at the towns' mean share, once in
+/// 113000. A town where six days in ten are silent fails 99.7 % of the time, a silent one always.
 const DAYS_WITH_TALK: usize = 20;
 
 fn world(name: &str) -> PathBuf {
@@ -424,11 +424,14 @@ fn a_broken_town_is_refused_by_run_as_by_validate() {
 }
 
 /// Per day: the distinct people who entered a station place, and the lines spoken by someone standing in
-/// one; and over the run, geometry-caused stops on the way to the station against arrivals there.
+/// one; and over the run, geometry-caused stops on the way to the station against arrivals there. Somebody shoved into a
+/// wall while they stand in the station is not on their way there, though presence states the same `stopped-short`
+/// (#920: all 51 such stops of `social-cafe`, seeds 1, 2 and 7, were shoves): those are counted apart.
 struct Visits {
     entered: BTreeMap<i64, BTreeSet<String>>,
     spoken: BTreeMap<i64, u64>,
     geometry_stops: u64,
+    shoved_into_walls: u64,
     arrivals: u64,
 }
 
@@ -438,8 +441,11 @@ fn visits(tables: &Tables, keys: &BTreeMap<EntityId, String>, group: &BTreeSet<S
         entered: BTreeMap::new(),
         spoken: BTreeMap::new(),
         geometry_stops: 0,
+        shoved_into_walls: 0,
         arrivals: 0,
     };
+    // the last shove: bodies states it just before the arrival and the stop it causes
+    let mut shoved: Option<(WorldTime, EntityId)> = None;
     let name = |id: EntityId| keys.get(&id).cloned().unwrap_or_default();
     for (_, bytes) in &tables.facts {
         let fact: EventEnvelope = format::decode(bytes, "fact").expect("a fact");
@@ -462,11 +468,18 @@ fn visits(tables: &Tables, keys: &BTreeMap<EntityId, String>, group: &BTreeSet<S
             if at.get(&speaker).is_some_and(|place| group.contains(place)) {
                 *out.spoken.entry(day).or_default() += 1;
             }
+        } else if let Ok(payload) = record.payload_for::<PersonShoved>() {
+            let shove: PersonShoved = serde_json::from_slice(payload).expect("bodies");
+            shoved = Some((fact.at(), shove.person().entity_id()));
         } else if let Ok(payload) = record.payload_for::<StoppedShort>() {
             let stopped: StoppedShort = serde_json::from_slice(payload).expect("presence");
             if stopped.by().is_none() && group.contains(&name(stopped.wanted().place().entity_id()))
             {
-                out.geometry_stops += 1;
+                if shoved == Some((fact.at(), stopped.person().entity_id())) {
+                    out.shoved_into_walls += 1;
+                } else {
+                    out.geometry_stops += 1;
+                }
             }
         }
     }
@@ -530,8 +543,8 @@ fn people_meet_at_the_station() {
             );
         }
         eprintln!(
-            "{town}: geometry-caused stops on the way to the station {} of {} arrivals",
-            seen.geometry_stops, seen.arrivals
+            "{town}: geometry-caused stops on the way to the station {} of {} arrivals; {} people shoved into a wall",
+            seen.geometry_stops, seen.arrivals, seen.shoved_into_walls
         );
         for day in 0..30 {
             assert!(
