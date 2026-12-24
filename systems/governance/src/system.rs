@@ -8,7 +8,7 @@ use mineworld_contracts::{
     Visibility, WorldTime,
 };
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, Process, ProcessKind, ProcessStart, System,
+    Declarations, Emission, KernelError, OwnWillActs, Process, ProcessKind, ProcessStart, System,
     SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_presence::{Offer, PerceptionProvider};
@@ -150,6 +150,11 @@ impl System for GovernanceSystem {
             .subscribing_to::<BallotClosed>()
             .subscribing_to::<ProvisionEnacted>()
             .subscribing_to::<ProvisionRepealed>()
+    }
+
+    /// A vote and a proposal count as this Person's voice and as nothing else (`ARC-399`).
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none().with::<Vote>().with::<Propose>()
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {

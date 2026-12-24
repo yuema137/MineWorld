@@ -56,12 +56,15 @@ use std::collections::BTreeMap;
 use mineworld_contracts::{ActionTypeId, EventTypeId, SystemId};
 
 use crate::error::KernelError;
+use crate::own_will::OwnWillActs;
 use crate::system::{DynSystem, SystemDeclaration};
 
 /// One installed system: what it declared, whether it is enabled, and the erased handle the world
 /// calls it through.
 struct Entry {
     declaration: SystemDeclaration,
+    /// Its acts of the actor's own will: beside the declaration, which a save holds (`ARC-399`).
+    own_will: OwnWillActs,
     system: Box<dyn DynSystem>,
     enabled: bool,
 }
@@ -111,6 +114,15 @@ impl SystemRegistry {
         self.order
             .iter()
             .filter_map(|system| self.declaration(system))
+    }
+
+    /// The acts installed systems declare as the actor's own will ([`System::own_will`]
+    /// (crate::System::own_will)), in registration order, a disabled system's included.
+    pub fn own_will(&self) -> impl Iterator<Item = &ActionTypeId> {
+        self.order
+            .iter()
+            .filter_map(|system| self.entries.get(system))
+            .flat_map(|entry| entry.own_will.acts())
     }
 
     /// The installed systems, in registration order.
@@ -284,7 +296,12 @@ impl SystemRegistry {
     }
 
     /// Records an installed system, enabled. Registration order is appended to, never sorted.
-    pub(crate) fn register(&mut self, declaration: SystemDeclaration, system: Box<dyn DynSystem>) {
+    pub(crate) fn register(
+        &mut self,
+        declaration: SystemDeclaration,
+        own_will: OwnWillActs,
+        system: Box<dyn DynSystem>,
+    ) {
         let id = declaration.system().clone();
         for action_type in declaration.provides() {
             self.routes.insert(action_type.clone(), id.clone());
@@ -294,6 +311,7 @@ impl SystemRegistry {
             id,
             Entry {
                 declaration,
+                own_will,
                 system,
                 enabled: true,
             },

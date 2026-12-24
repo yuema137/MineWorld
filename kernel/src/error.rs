@@ -253,6 +253,15 @@ pub enum KernelError {
         claimed_by: SystemId,
     },
 
+    /// A system declared an act as the actor's own will that it does not provide (`ARC-399`).
+    #[error("system '{system}' declares '{action_type}' as own will but does not provide it")]
+    OwnWillActNotProvided {
+        /// The system being installed.
+        system: SystemId,
+        /// The act it does not provide.
+        action_type: ActionTypeId,
+    },
+
     /// A system's `declaration()` handed back a declaration belonging to another system. Nothing in
     /// the type system stops that — `SystemDeclaration::of::<Another>()` is an ordinary expression —
     /// so installation compares the two, because a declaration is what ownership conflicts are

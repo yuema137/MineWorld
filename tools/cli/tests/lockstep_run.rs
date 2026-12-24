@@ -33,6 +33,12 @@ const ALICE_LM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../packaging/decisions/market-town-alice-lm.yaml"
 );
+/// A small room with one ballot, and Ada on `lm` there, falling back to a `rule` in favour of it.
+const BALLOT_ROOM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/ballot-room");
+const ADA_LM: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/worlds/ballot-room/decisions-ada-lm.yaml"
+);
 /// Alice's entity id in Market Town, as facts write it.
 const ALICE: &str = "10";
 const NEEDS_PYTHON: &str =
@@ -44,11 +50,16 @@ fn stub() -> PathBuf {
 
 /// `run` Market Town with Alice on `lm`, saved in `save`, hosted by the stub child with `child` arguments.
 fn hosted(save: &Path, days: &str, child: &[&str]) -> Output {
+    hosted_in((MARKET, ALICE_LM), save, days, child)
+}
+
+/// As [`hosted`], in another world with its own decision list.
+fn hosted_in((world, decisions): (&str, &str), save: &Path, days: &str, child: &[&str]) -> Output {
     let python = support::cognition::interpreter();
     let save = save.to_str().expect("UTF-8");
     let mut arguments = vec![
         "run",
-        MARKET,
+        world,
         "--headless",
         "--seed",
         "7",
@@ -57,7 +68,7 @@ fn hosted(save: &Path, days: &str, child: &[&str]) -> Output {
         "--save",
         save,
         "--decisions",
-        ALICE_LM,
+        decisions,
         "--cognition",
         "--",
         python.to_str().expect("UTF-8"),
@@ -106,7 +117,8 @@ fn resumes_without_the_child(save: &Path) {
     let printed = succeeded(&output);
     assert!(printed.contains("resumed"), "{printed}");
     assert!(
-        printed.contains("alice: lm → rule (run hosts no out-of-process model)"),
+        printed.contains("alice: lm → rule (run hosts no out-of-process model; its fallback leaves own-will acts \
+             alone)"),
         "{printed}"
     );
 }
@@ -352,6 +364,53 @@ fn a_handback_runs_the_fallback_at_the_same_instant() {
         &["--mode", "handback", "--every", "30"],
     ));
     journal_agrees_with_the_save(&handed, &alice);
+}
+
+/// `ARC-399`, in the Ballot Room: Ada's fallback, asked at every handback and in favour of the ballot, acts and never
+/// votes. Handed back for a while and then answering, her model casts the one vote that is hers.
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_handed_back_seat_votes_only_by_its_own_model() {
+    let ballot = |mode: &str| {
+        let save = fresh(&format!("lockstep-{mode}"));
+        succeeded(&hosted_in(
+            (BALLOT_ROOM, ADA_LM),
+            &save,
+            "1",
+            &["--mode", mode, "--every", "1"],
+        ));
+        let intents: Vec<Value> = Tables::read(&save)
+            .journal
+            .iter()
+            .map(|(_, bytes)| serde_json::from_slice::<Value>(bytes).expect("a JSON journal entry"))
+            .map(|entry| entry["input"]["dispatch"]["intent"].clone())
+            .collect();
+        // Ada and Bo are the room's second and third entities.
+        let votes = |actor: &str| -> Vec<u64> {
+            intents
+                .iter()
+                .filter(|intent| {
+                    intent["actor"] == actor && intent["payload"]["action_type"] == "vote"
+                })
+                .map(|intent| id_of(intent, "action_id"))
+                .collect()
+        };
+        assert_eq!(votes("3").len(), 1, "{mode}: Bo, on `rule`, votes");
+        let hers = votes("2");
+        let by_fallback: Vec<u64> = journal_rows(&save)
+            .iter()
+            .filter(|row| row["kind"] == "fallback")
+            .map(|row| id_of(row, "action"))
+            .collect();
+        assert!(!by_fallback.is_empty(), "{mode}: her fallback acts");
+        assert!(
+            hers.iter().all(|id| !by_fallback.contains(id)),
+            "{mode}: her fallback cast none of {hers:?}"
+        );
+        hers.len()
+    };
+    assert_eq!(ballot("handback"), 0);
+    assert_eq!(ballot("vote-late"), 1);
 }
 
 /// The stub's handback causes, cycled per handback (`stub_child.py` `CAUSES`).

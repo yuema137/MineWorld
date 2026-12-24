@@ -33,6 +33,9 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 
 ### Changed
 
+- Nobody votes, proposes or fines in the place of a person whose language model gave no answer, or whom a player has
+  left on a server: the fallback leaves those acts alone, and the person has then not voted. A person whose own
+  controller is `rule` or `motivated` votes as before (`ARC-399`).
 - Market Town eats real food: hunger is a 2000 kcal/day reserve, each food carries its kcal per whole
   serving, and prices are dated US observations (a $8.00 grilled cheese of 520 kcal, a $2.67 loaf of
   1 508 kcal; black coffee and plain tea are 0 kcal). Residents buy food only when hungry and nothing by

@@ -8,8 +8,8 @@ use mineworld_contracts::{
 };
 use mineworld_inventory::{InventorySystem, ItemsProduced};
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
-    SystemIdentity, SystemVersion, WorldRead, WorldView,
+    Declarations, Emission, KernelError, OwnWillActs, Process, ProcessStart, System,
+    SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_presence::{Offer, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem};
 use mineworld_schedule::{DAY, TimeOfDay};
@@ -211,6 +211,11 @@ impl System for EmploymentSystem {
                 .subscribing_to::<ProvisionApplied>()
                 .subscribing_to::<ProvisionLifted>(),
         )
+    }
+
+    /// A fine is the manager's own decision: nobody makes it in their name (`ARC-399`).
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none().with::<Penalize>()
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {

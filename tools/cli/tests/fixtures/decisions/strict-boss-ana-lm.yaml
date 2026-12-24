@@ -1,0 +1,14 @@
+# `rule-at-boundary-strict-boss.yaml` with the bakery's manager on `lm`: her fallback has the same strict policy, and
+# fines nobody in her name (`ARC-399`; `tools/cli/tests/own_will.rs`).
+models:
+  lm: { fallback: rule }
+  rule:
+    parameters:
+      commute:
+        mode: at-boundary
+      boss:
+        penalize_from: notice
+        share: 1000
+default: rule
+assign:
+  - { seat: ana, model: lm }

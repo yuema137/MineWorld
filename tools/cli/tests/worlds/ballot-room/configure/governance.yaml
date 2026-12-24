@@ -1,0 +1,9 @@
+provisions:
+  quiet-hours:
+    title: Quiet hours in the hall
+    electorate: { tag: resident }
+    quorum: 1
+    pass_permille: 501
+    voting_minutes: 480
+ballots:
+  - { provision: quiet-hours, change: enact, day: 0, at: "08:00" }

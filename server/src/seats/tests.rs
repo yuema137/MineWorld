@@ -637,3 +637,47 @@ fn a_rescale_reschedules_hosted_seats_and_later_bindings_use_the_scale_in_force(
         "bound at the start at 1×, then rebound after the release at 4×"
     );
 }
+
+/// `ARC-399`: a controller is told whether a connection has driven its seat since the server started, however that
+/// connection ended, and only for that seat.
+#[test]
+fn a_controller_is_told_that_somebody_drove_its_seat_and_left() {
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let factories = ["alice", "bob"]
+        .into_iter()
+        .map(|seat| {
+            let told = Rc::clone(&told);
+            let factory: HostedFactory = Box::new(move |binding: HostedBinding| {
+                told.borrow_mut().push((seat, binding.joined));
+                Box::new(Every { every: 1 }) as Box<dyn HostedController>
+            });
+            (key(seat), factory)
+        })
+        .collect();
+    let mut seats = SeatTable::new(
+        [key("alice"), key("bob")],
+        factories,
+        HOLD,
+        at(10),
+        std::num::NonZeroU32::MIN,
+    );
+    let now = Instant::now();
+    seats
+        .join(&join("alice"), sub(1), secret(), now, at(11))
+        .expect("hosted");
+    seats.depart(sub(1), Departure::Left, now, at(12));
+    seats
+        .join(&join("bob"), sub(2), secret(), now, at(13))
+        .expect("hosted");
+    seats.depart(sub(2), Departure::Dropped, now, at(14));
+    seats.expire(now + HOLD, at(44));
+    assert_eq!(
+        *told.borrow(),
+        vec![
+            ("alice", false),
+            ("bob", false),
+            ("alice", true),
+            ("bob", true)
+        ]
+    );
+}

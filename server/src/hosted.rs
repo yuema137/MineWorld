@@ -71,6 +71,9 @@ pub struct HostedBinding {
     pub at: WorldTime,
     /// World seconds per wall second in force at the binding.
     pub scale: NonZeroU32,
+    /// Whether a connection has driven this seat since the server started: this controller then acts in the
+    /// place of whoever left (`ARC-399`). Host state, so a restarted server does not know of earlier ones.
+    pub joined: bool,
 }
 
 /// What became of a hosted controller's request: exactly what a session would have been told.
@@ -99,9 +102,10 @@ pub(crate) struct HostedSlot {
 }
 
 impl HostedSlot {
-    /// A controller built from `factory`, bound at `at` with the scale `scale`.
-    pub(crate) fn bind(factory: &HostedFactory, at: WorldTime, scale: NonZeroU32) -> Self {
-        let controller = factory(HostedBinding { at, scale });
+    /// A controller built from `factory`, bound as `binding` says.
+    pub(crate) fn bind(factory: &HostedFactory, binding: HostedBinding) -> Self {
+        let at = binding.at;
+        let controller = factory(binding);
         let next = controller.next_consult(at);
         Self {
             controller,

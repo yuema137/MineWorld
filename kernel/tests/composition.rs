@@ -20,8 +20,8 @@
 
 use mineworld_contracts::{Action, ActionTypeId, Component, SystemId};
 use mineworld_kernel::{
-    Declarations, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, World,
-    owned_component,
+    Declarations, KernelError, OwnWillActs, System, SystemDeclaration, SystemIdentity,
+    SystemVersion, World, owned_component,
 };
 use serde::{Deserialize, Serialize};
 
@@ -431,4 +431,76 @@ fn a_system_this_world_never_installed_cannot_be_enabled_or_disabled() {
         world.disable(&absent).expect_err("an unknown system"),
         KernelError::SystemNotInstalled { system: absent }
     );
+}
+
+/// A system that says one of its acts is the actor's own will; `PROVIDED` is whether it provides that act.
+struct Pledges<const PROVIDED: bool>;
+
+impl<const PROVIDED: bool> SystemIdentity for Pledges<PROVIDED> {
+    const ID: SystemId = SystemId::from_static("pledges");
+}
+
+#[derive(Serialize, Deserialize)]
+struct Pledge;
+
+impl Action for Pledge {
+    const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("pledge");
+    const OWNER: SystemId = SystemId::from_static("pledges");
+}
+
+impl<const PROVIDED: bool> System for Pledges<PROVIDED> {
+    const VERSION: SystemVersion = SystemVersion::new(1);
+
+    fn declaration(&self) -> SystemDeclaration {
+        let declaration = SystemDeclaration::of::<Self>();
+        if PROVIDED {
+            declaration.providing::<Pledge>()
+        } else {
+            declaration
+        }
+    }
+
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none().with::<Pledge>()
+    }
+}
+
+/// `ARC-399`: a host reads the declared acts from the world, and a save never holds them — neither the act's
+/// declaration nor any other field of the composition says more than it did.
+#[test]
+fn an_act_of_own_will_is_told_to_the_host_and_kept_out_of_the_composition() {
+    let mut world = World::new();
+    world.install(Places).expect("installs");
+    world.install(Pledges::<true>).expect("installs");
+    let declared: Vec<&ActionTypeId> = world.systems().own_will().collect();
+    assert_eq!(declared, [&Pledge::ACTION_TYPE]);
+
+    let composition = serde_json::to_value(world.composition()).expect("encodes");
+    assert_eq!(
+        composition[1],
+        serde_json::json!({
+            "declaration": {
+                "system": "pledges",
+                "version": 1,
+                "depends_on": [],
+                "owns": [],
+                "provides": ["pledge"],
+                "emits": [],
+                "emits_owned_by_others": [],
+                "subscribes": [],
+            },
+            "enabled": true,
+        })
+    );
+}
+
+#[test]
+fn an_act_of_own_will_that_its_system_does_not_provide_is_refused_by_name() {
+    let mut world = World::new();
+    let refused = world.install(Pledges::<false>).expect_err("refused");
+    assert_eq!(
+        refused.to_string(),
+        "system 'pledges' declares 'pledge' as own will but does not provide it"
+    );
+    assert!(!world.systems().is_installed(&Pledges::<false>::ID));
 }
