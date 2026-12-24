@@ -60,7 +60,8 @@ use std::time::Instant;
 
 use correction::evidence::{
     calls_of, checked_citations, cited_validly, dir_size, facts, isolated, machine_checks,
-    no_trigger_replayed, others_acted, over_reasked, per_turn, store_resumed, write_evidence,
+    newest_action, no_trigger_replayed, others_acted, others_between, over_reasked, per_turn,
+    store_resumed, write_evidence,
 };
 use correction::people::{
     Agent, Held, Player, feed, hold, hold_when_free, leave, own_component, whereabouts,
@@ -265,6 +266,7 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
     };
     let first = run.lines.first();
     run.turn(&hosting.server, &mut player, &first).await;
+    let said_first = newest_action(run);
     if let Player::Window { held, .. } = player {
         leave(*held).await;
     }
@@ -278,6 +280,9 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
     if let Some(erin) = erin {
         private_exchange(run, erin).await;
     }
+    if !mode.gate() {
+        another_resident_acts(run, said_first).await;
+    }
     if let Player::Agent(agent) = player {
         agent.leave();
     }
@@ -288,6 +293,20 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
     }
     hosting.stop().await;
     keep_cassette(&run.root, "1");
+}
+
+/// The town lives on while they talk, which is what makes Alice's memory hers alone. Residents set out at rates per
+/// world hour (`ARC-392`), and four quick turns are about a world minute, in which often nobody does: the conversation
+/// stays open until somebody has.
+async fn another_resident_acts(run: &Run, since: u64) {
+    let deadline = Instant::now() + std::time::Duration::from_secs(120);
+    while others_between(run, since, newest_action(run) + 1) == 0 {
+        assert!(
+            Instant::now() < deadline,
+            "no other resident acted for 24 world minutes"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
 }
 
 /// Erin tells Dev a private nonce in the park, where Alice is not: a fact Alice never perceives, held in the
