@@ -95,11 +95,24 @@
             "minimum": 0,
             "type": "integer"
           },
+          "energy_feeling": {
+            "$ref": "#/$defs/EnergyFeeling",
+            "default": "off",
+            "description": "Whether a person feels low on energy after missed meals. Not read yet: `on` changes nothing until the energy word is built. Base only; only in `food-energy`."
+          },
           "energy_kcal_per_day": {
             "default": 2000,
             "description": "Food energy used per world day (86 400 world seconds), kcal, and the reserve's capacity: 2 000 by default, the FDA Daily Value reference intake on US Nutrition Facts labels (21 CFR 101.9(c)(9)). Only in `food-energy`, where a base entry must set it.",
             "format": "uint32",
             "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "energy_low_from": {
+            "default": 600,
+            "description": "The hunger level from which energy is felt as low: 600, about 14.4 h after a full reserve (authored). Not read yet. Base only; only in `food-energy`.",
+            "format": "uint16",
+            "maximum": 1000,
             "minimum": 1,
             "type": "integer"
           },
@@ -110,6 +123,19 @@
             "maximum": 500,
             "minimum": 0,
             "type": "integer"
+          },
+          "hunger_ebb_permille": {
+            "default": 300,
+            "description": "How much of the level is not felt far from every usual meal time, per mille at a full habit: 300 (authored; no source gives the size). At most 1 000 less the `hungry` threshold, 400 by default, so that a starving person always feels at least `hungry`. Base only; only in `food-energy`.",
+            "format": "uint16",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hunger_feeling": {
+            "$ref": "#/$defs/HungerFeeling",
+            "default": "level",
+            "description": "What a person feels of their hunger: `level` (the level itself, today's behaviour) or `meal-swells` (the level, eased between the times of day they usually eat, which they learn from their own meals). Base only; only in `food-energy`."
           },
           "hunger_model": {
             "$ref": "#/$defs/HungerModel",
@@ -124,12 +150,36 @@
             "minimum": 10,
             "type": "integer"
           },
+          "meal_counts_from_kcal": {
+            "default": 200,
+            "description": "The food energy from which a meal makes a habit, kcal: 200, so a snack does not (authored). Base only; only in `food-energy`.",
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
           "meal_kcal": {
             "default": 600,
             "description": "The most food energy one eat takes, kcal: a kind bigger than this is eaten in the fewest equal portions that each fit one meal (`ARC-375`). 600 by default, the main-meal figure of Public Health England's \"400-600-600\" guidance (gov.uk, 6 March 2018) inside the 2 000 kcal reference day. Base only, since a kind's portions are the same for every eater; only in `food-energy`.",
             "format": "uint32",
             "maximum": 100000,
             "minimum": 1,
+            "type": "integer"
+          },
+          "meal_learning_permille": {
+            "default": 140,
+            "description": "How far one meal moves a usual time and its strength, and how much of its strength one missed meal takes, per mille: 140, about two weeks to a strong habit (authored). Below 50 no habit forms. Base only; only in `food-energy`.",
+            "format": "uint16",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "meal_match_minutes": {
+            "default": 90,
+            "description": "How near a meal must be to a usual time to count for it, in minutes: 90 (authored). Base only; only in `food-energy`.",
+            "format": "uint16",
+            "maximum": 360,
+            "minimum": 15,
             "type": "integer"
           },
           "overcome_from_kss_tenths": {
@@ -182,6 +232,14 @@
               85
             ],
             "description": "The KSS tenths between the sleepiness words `alert`, `drowsy`, `sleepy`, `struggling-to-stay-awake` and `fighting-sleep`: the scale's own .5 rounding, [55, 65, 75, 85]. Base only; only in `three-process`."
+          },
+          "swell_minutes": {
+            "default": 120,
+            "description": "How long hunger takes to swell toward a usual meal time, and as long again to ease after it, in minutes: 120 (authored). Base only; only in `food-energy`.",
+            "format": "uint16",
+            "maximum": 360,
+            "minimum": 10,
+            "type": "integer"
           },
           "three_process": {
             "$ref": "#/$defs/ThreeProcess",
@@ -300,11 +358,24 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "energy_feeling": {
+                  "$ref": "#/$defs/EnergyFeeling",
+                  "default": "off",
+                  "description": "Whether a person feels low on energy after missed meals. Not read yet: `on` changes nothing until the energy word is built. Base only; only in `food-energy`."
+                },
                 "energy_kcal_per_day": {
                   "default": 2000,
                   "description": "Food energy used per world day (86 400 world seconds), kcal, and the reserve's capacity: 2 000 by default, the FDA Daily Value reference intake on US Nutrition Facts labels (21 CFR 101.9(c)(9)). Only in `food-energy`, where a base entry must set it.",
                   "format": "uint32",
                   "maximum": 100000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "energy_low_from": {
+                  "default": 600,
+                  "description": "The hunger level from which energy is felt as low: 600, about 14.4 h after a full reserve (authored). Not read yet. Base only; only in `food-energy`.",
+                  "format": "uint16",
+                  "maximum": 1000,
                   "minimum": 1,
                   "type": "integer"
                 },
@@ -315,6 +386,19 @@
                   "maximum": 500,
                   "minimum": 0,
                   "type": "integer"
+                },
+                "hunger_ebb_permille": {
+                  "default": 300,
+                  "description": "How much of the level is not felt far from every usual meal time, per mille at a full habit: 300 (authored; no source gives the size). At most 1 000 less the `hungry` threshold, 400 by default, so that a starving person always feels at least `hungry`. Base only; only in `food-energy`.",
+                  "format": "uint16",
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "hunger_feeling": {
+                  "$ref": "#/$defs/HungerFeeling",
+                  "default": "level",
+                  "description": "What a person feels of their hunger: `level` (the level itself, today's behaviour) or `meal-swells` (the level, eased between the times of day they usually eat, which they learn from their own meals). Base only; only in `food-energy`."
                 },
                 "hunger_model": {
                   "$ref": "#/$defs/HungerModel",
@@ -329,12 +413,36 @@
                   "minimum": 10,
                   "type": "integer"
                 },
+                "meal_counts_from_kcal": {
+                  "default": 200,
+                  "description": "The food energy from which a meal makes a habit, kcal: 200, so a snack does not (authored). Base only; only in `food-energy`.",
+                  "format": "uint32",
+                  "maximum": 100000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
                 "meal_kcal": {
                   "default": 600,
                   "description": "The most food energy one eat takes, kcal: a kind bigger than this is eaten in the fewest equal portions that each fit one meal (`ARC-375`). 600 by default, the main-meal figure of Public Health England's \"400-600-600\" guidance (gov.uk, 6 March 2018) inside the 2 000 kcal reference day. Base only, since a kind's portions are the same for every eater; only in `food-energy`.",
                   "format": "uint32",
                   "maximum": 100000,
                   "minimum": 1,
+                  "type": "integer"
+                },
+                "meal_learning_permille": {
+                  "default": 140,
+                  "description": "How far one meal moves a usual time and its strength, and how much of its strength one missed meal takes, per mille: 140, about two weeks to a strong habit (authored). Below 50 no habit forms. Base only; only in `food-energy`.",
+                  "format": "uint16",
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "meal_match_minutes": {
+                  "default": 90,
+                  "description": "How near a meal must be to a usual time to count for it, in minutes: 90 (authored). Base only; only in `food-energy`.",
+                  "format": "uint16",
+                  "maximum": 360,
+                  "minimum": 15,
                   "type": "integer"
                 },
                 "overcome_from_kss_tenths": {
@@ -387,6 +495,14 @@
                     85
                   ],
                   "description": "The KSS tenths between the sleepiness words `alert`, `drowsy`, `sleepy`, `struggling-to-stay-awake` and `fighting-sleep`: the scale's own .5 rounding, [55, 65, 75, 85]. Base only; only in `three-process`."
+                },
+                "swell_minutes": {
+                  "default": 120,
+                  "description": "How long hunger takes to swell toward a usual meal time, and as long again to ease after it, in minutes: 120 (authored). Base only; only in `food-energy`.",
+                  "format": "uint16",
+                  "maximum": 360,
+                  "minimum": 10,
+                  "type": "integer"
                 },
                 "three_process": {
                   "$ref": "#/$defs/ThreeProcess",

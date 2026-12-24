@@ -67,3 +67,20 @@ The earlier three recordings are schema 1 and are kept byte-identical. The rows 
 
 Readers show the server's words for `felt` and the slugs for a record without it, so the hand-written row oracles
 show the natural words for `commute-late` and the slugs for the three older recordings.
+
+## `felt-hunger.json` (PR FN-1, `ARC-401`; added 2026-12-24)
+
+| File | What it is | sha256 |
+| --- | --- | --- |
+| `felt-hunger.json` | hal in the test world of `systems/consumption/tests/needs_world/`, with `hunger_feeling: meal-swells`, an ebb of 315 and a learning speed of 1 000, observed at 22:48 on day 0 after one loaf at 12:03: level `hunger` 950, `felt_hunger` 650, word `hungry`, 100 of 2 000 kcal, `exhausted`. The level alone would say `famished`, so a reader that takes the word from the level is seen | `f56c948325723b1c100668cc302a7db202c8bd730c4340b33878f5468f1fb3c0` |
+
+Unlike the files above it is not recorded from the server binary: it is the observation the kernel's own observe path
+discloses in that world, serialised from the wire type. `the_recorded_observation_is_what_the_world_discloses` in
+`systems/consumption/tests/needs_felt_hunger.rs` works the numbers out by hand and compares the file on every run. To
+write it again:
+
+```sh
+MINEWORLD_WRITE_FIXTURES=1 cargo test -p mineworld-consumption --test needs_felt_hunger
+```
+
+The rows for it in `rows.*.txt` and `rows3d.*.txt` were written by hand. **Hand edits: none.**

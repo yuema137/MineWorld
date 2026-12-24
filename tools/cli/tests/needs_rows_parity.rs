@@ -16,11 +16,12 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-const FIXTURES: [&str; 4] = [
+const FIXTURES: [&str; 5] = [
     "market-town-night",
     "commute-late",
     "commute-sleeper",
     "market-town-food-energy",
+    "felt-hunger",
 ];
 const LOCALES: [&str; 2] = ["en", "zh_Hans"];
 

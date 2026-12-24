@@ -4,7 +4,7 @@
 //! ```text
 //! company    max(0, balance)                     owned (the social balance)
 //! solitude   max(0, −balance)                    owned
-//! food       food_curve(hunger)                  needs' own `Needs::current`, never recomputed (M-C)
+//! food       food_curve(felt hunger)             needs' own `felt_hunger`, never recomputed (M-C, ARC-401)
 //! sleep      sleep_curve(KSS tenths)             three-process, awake; read on the grid from the epoch,
 //!                                                at the later of the grid instant and needs' last fold
 //!            tiredness_curve(tiredness)          linear
@@ -18,7 +18,7 @@ use mineworld_kernel::WorldRead;
 use mineworld_needs::interactions::{TirednessModel, parameters as needs_parameters, rates};
 use mineworld_needs::three_process::disclosed_kss;
 use mineworld_needs::waking::awake_since;
-use mineworld_needs::{Mode, Needs};
+use mineworld_needs::{Mode, Needs, felt_hunger};
 
 use crate::component::Motivation;
 use crate::interactions::{MotivationParameters, Motive, Thresholds};
@@ -83,7 +83,13 @@ pub fn social(motivation: &Motivation, now: WorldTime, found: &MotivationParamet
     ]
 }
 
-/// The food urge at `now`, from needs' own hunger.
+/// The food urge a felt hunger of `hunger` makes.
+pub(crate) fn food_urge(hunger: u16, found: &MotivationParameters) -> Urge {
+    let intensity = found.food_curve.at(i32::from(hunger));
+    urge(UrgeId::Food, intensity, &found.food_thresholds)
+}
+
+/// The food urge at `now`, from the hunger needs says the person feels.
 pub fn food(
     read: &WorldRead<'_>,
     person: EntityId,
@@ -92,9 +98,7 @@ pub fn food(
 ) -> Option<Urge> {
     let needs = read.component::<Needs>(person)?;
     let body = needs_parameters(read, person);
-    let (hunger, _) = needs.current(now, &rates(&body), body.energy_kcal_per_day)?;
-    let intensity = found.food_curve.at(i32::from(hunger));
-    Some(urge(UrgeId::Food, intensity, &found.food_thresholds))
+    Some(food_urge(felt_hunger(needs, now, &body)?, found))
 }
 
 /// The grid instant at or before `now`: `⌊now / g⌋ · g` from the epoch.

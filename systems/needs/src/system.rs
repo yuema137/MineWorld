@@ -58,8 +58,9 @@ impl SystemPack for NeedsSystem {
 impl System for NeedsSystem {
     /// 2 since food energy (`ARC-370`): every component and fact of this pack changed shape. 3 since food
     /// is eaten by the portion (`ARC-375`): `meal_kcal`, and inventory's `portion-used` heard. 4 since
-    /// `tiredness_model` (PS-1, Q-PS-12): the resolved section it owns changed encoding.
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    /// `tiredness_model` (PS-1, Q-PS-12): the resolved section it owns changed encoding. 5 since
+    /// `hunger_feeling` (`ARC-401`): the same, and under `meal-swells` [`Needs`] keeps usual meal times.
+    const VERSION: SystemVersion = SystemVersion::new(5);
 
     /// Depends on nothing in the registry: it hears inventory's `items-consumed` and sleep's
     /// `fell-asleep` and `woke` through their published types (`ARC-28`). Decay is lazy; the one
@@ -98,7 +99,8 @@ impl System for NeedsSystem {
     ///   ([`KernelError::FactRefusedByOwner`]);
     /// - `items-consumed` by a person with needs, when `eating` restores hunger: a unitless person's
     ///   hunger falls by the kind's `hunger` × count; a reserve rises by its `energy_kcal` × count,
-    ///   capped. A kind with none, or with 0, writes nothing;
+    ///   capped. A kind with none, or with 0, writes nothing. Under `meal-swells` the act also teaches the
+    ///   person's usual meal times (`src/usual_meals.rs`), as `portion-used` does;
     /// - `portion-used` (`ARC-375`) by a food-energy person: the reserve rises by portion `j = of −
     ///   left`'s kcal, capped; an `of` that is not the kind's portion count is refused
     ///   ([`PORTION_COUNT_DIFFERS`]);
@@ -438,7 +440,7 @@ fn fed(
             if *energy_kcal > 0 && matches!(needs.hunger(), Hunger::FoodEnergy(_)) =>
         {
             needs
-                .energized(*energy_kcal, count, at, found.energy_kcal_per_day)
+                .energized(*energy_kcal, count, at, &found)
                 .map(Some)
                 .ok_or_else(|| backward(&ItemsConsumed::EVENT_TYPE))
         }
@@ -476,7 +478,7 @@ fn fed_portion(
         return Ok(None);
     }
     needs
-        .energized(kcal, 1, at, found.energy_kcal_per_day)
+        .energized(kcal, 1, at, &found)
         .map(Some)
         .ok_or_else(|| backward(&PortionUsed::EVENT_TYPE))
 }

@@ -15,11 +15,12 @@
 Frozen are the scope, the rules of §3, the acceptance of §§7 and 8 and the stops of §9. Nothing here is implemented yet. The definition of "food in reach" (§7.1) is accepted; the red team looked at it again on 2026-12-23, and two corrections followed (below).
 Company ([`pr-fn2-company.md`](pr-fn2-company.md)) is not part of this freeze and stays a DRAFT. The decision record `ARC-401` is written with FN-1.
 
-**Corrections after the freeze.** Made before any run, from the red team's review; accepted by the coordinator.
+**Corrections after the freeze.** Made before any run, after the red team's reviews; accepted by the coordinator.
 
 | Date | Where | Correction | Why |
 | --- | --- | --- | --- |
 | 2026-12-23 | §7.1, third criterion (R1) | More hours at an empty reserve count against a setting only if they are 10 % or more **and** at least 0.25 h a person-day more than with ebb 0. Before, 10 % alone was enough | `drive` people eat from `hungry`, hours before the reserve is empty, so the hours with ebb 0 may be close to none. Then one late meal would be more than 10 % and would fail a sound setting. The 0.25 h is chosen; it has no source |
+| 2026-12-24 | §5, second row; §12.1 | **The `Needs` component and the disclosed record stay at schema 3.** Before, "component schema bump" | A record carries its component's number, and every reader refuses a number it does not know, so a bump would blind the clients, the agent, the LM seat, `rule` and `motivated` in every world with `needs`, though the feature is off. The new fields are absent by default. Accepted by the red team and the coordinator, on proof that every reader reads the new record |
 | 2026-12-23 | §7.1 (R2) | The same hours are also reported without the "food in reach" filter, and the pairing of the arms is stated | What is in reach depends on stock and money, which the setting itself can change |
 
 **Audit base:** `origin/main @ 3402ec52d`. **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
@@ -243,7 +244,7 @@ There is one mechanism for *when a person thinks*: MT-2's occasions. This PR add
 | Change | Consequence |
 | --- | --- |
 | `needs` gains parameters | Every world with `needs` gets a new genesis fact and new digests, as H-1a found. Saves made before are refused by version. `needs` is **already at version 4** (PS-1), so H-1a's frozen "version 4" must become 5 |
-| `needs`' component stores usual times, strengths, the last eating act's instant and the open meal (its start and kcal) | component schema bump; no new fact; replay rebuilds them from the meals |
+| `needs`' component stores usual times, strengths, the last eating act's instant and the open meal (its start and kcal) | component schema unchanged at 3 (corrected 2026-12-24); no new fact; replay rebuilds them from the meals |
 | `level` / `off` defaults | No day, request or activity line of any bundled world changes: only the configured fact, the digests and the `history` lines |
 
 **Recommendation: H-1a and FN-1 share one re-record**, as two commits of one version (5), so that Market Town's files move once. If H-1a is not started first, FN-1 takes version 5 and H-1a takes 6.
@@ -374,8 +375,51 @@ the hours at which LM people eat. The file is the only way to give a person a us
 | Red-team review | [x] r2: the rule can be frozen after H1 to H3 (2026-12-23); r3: "freeze, after three lines", which are made here (2026-12-23) |
 | Operator rulings (§10) | [x] Q-FN-1, Q-FN-2, Q-FN-4 and D-FN-5, 2026-12-23; Q-FN-5 deferred |
 | Freeze | [x] 2026-12-23; corrections R1 and R2 the same day, before any run |
-| FN-1 | [ ] implementation · [ ] validation · [ ] logic review |
+| FN-1 | [x] implementation, but for the open items of §12.1 · [ ] validation: part, see §12.2 · [ ] logic review |
 | FN-4 (free runs) | [x] "food in reach" reviewed 2026-12-23 (R1, R2) · [ ] run · [ ] read |
 | FN-5 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-3 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-6 (paid arms) | [ ] registered · [ ] run · [ ] read |
+
+### 12.1 FN-1: deviations and readings
+
+| ID | What | State |
+| --- | --- | --- |
+| DV-FN1-1 | **Deviation from §5: the `Needs` component stays at schema 3**, and with it the disclosed record, which carries its component's number. §5 says "component schema bump"; §9 says no client edit. Both cannot hold: `clients/protocol/mineworld/needs.gd` (2D and 3D), the agent (`NEEDS_SCHEMAS`), the LM seat's reserve line (`NEEDS_SCHEMAS`) and `rule` (`NEEDS_SCHEMAS`, which `motivated` shares) read schemas 1 to 3 at most and show or decide nothing on another. The new stored field and `felt_hunger` are optional and absent under `level`, as PS-1's `genesis` and `sleepiness` were. `NeedsSystem` 5 refuses older saves | accepted by the coordinator 2026-12-24, on the condition that each reader is shown to read the new record; accepted by the red team the same day. `drive` joins the readers when #871 lands |
+| | Shown with one recording, `tests/fixtures/observations/needs/felt-hunger.json`, disclosed by the real packs with swells on (level 950, felt 650, `hungry`) and held to the world by `the_recorded_observation_is_what_the_world_discloses`. Readers: 2D `needs_rows.gd` against `rows.*.txt`; 3D `needs_rows_parity`; the shared module `needs_check.gd`; the agent `test_a_felt_hunger_record_is_read_in_the_feeling_s_word`; the LM seat `test_a_felt_hunger_record_is_told_in_the_feeling_s_word`; `rule` `a_record_with_a_felt_hunger_reads_and_rule_acts_on_the_level`; `motivated` `eating_is_scored_by_the_level_of_a_record_with_a_felt_hunger`. As D-FN-4 says, these two Controllers act on the level (950); the System Pack `motivation`, whose urge `drive` reads, follows the feeling (650) | see §12.2 |
+| RD-FN1-1 | "Within 60 min of each other" counts from the meal's first act, so that grazing is not one endless meal | accepted 2026-12-24 |
+| RD-FN1-2 | All eight parameters are base only | accepted 2026-12-24 |
+| RD-FN1-3 | `energy_feeling: on` is accepted and does nothing until FN-3; the reference says so | accepted 2026-12-24 |
+| OI-FN1-1 | Open until #871 is on main: its `systems/needs/src/occasion.rs` (`next_felt_change`) bisects hunger, which is wrong once hunger can fall between facts, and merges without a conflict. It and `motivation/src/next_change.rs` must both call `felt_hunger::next_change`, with a test in which hunger falls between two facts and the occasion comes at the right second; then T-7 | [ ] |
+| OI-FN1-2 | Open until `drive` is on main: the half of T-9 in which `drive` acts | [ ] |
+
+### 12.2 FN-1: evidence
+
+Run locally on 2026-12-24 before the last rebase and before one private method was renamed; the head of the pull request is left to CI.
+
+| Check | Result |
+| --- | --- |
+| `cargo test` of `mineworld-needs` / `-consumption` / `-motivation` / `-rule-controller` / `-motivated` | PASS: 38 / 61 (1 ignored) / 21 / 115 / 71 |
+| The recording compared without writing | PASS |
+| Agent view and model prompt readers | PASS: 40 tests; pyright 0 errors |
+| `needs_check.gd`; the 3D rows; the 2D row of the new recording | PASS |
+| The four older 2D rows | FAIL, not from this change: the client prints "home at place 1", the hand-written lines say "home at 1". No automated test compares the 2D rows, so it went unseen. Left for its own correction |
+| `cargo clippy -D warnings` | FAIL once, on a method name, since renamed; not run again locally |
+| Other packages that depend on `needs`, bundled worlds (T-6), goldens | not run locally |
+
+Planted faults, each caught by at least one test and then taken out again:
+
+| Fault | A test that fails |
+| --- | --- |
+| T-1 the ebb added instead of taken away | `the_whole_level_is_felt_at_a_usual_meal_and_never_more` |
+| T-2 only the swell on the grid | `no_ebb_and_no_habit_are_the_level_on_the_grid` |
+| T-2 bisection kept | `the_next_change_is_exact_at_every_second` |
+| T-2 the grid counted from midnight (in place of §8's "from the last usual meal") | `the_next_change_is_exact_at_every_second` |
+| T-3 a 60 s grid | `a_feeling_on_a_threshold_does_not_flicker` |
+| T-4 the average taken on a line | `midnight_is_not_a_wall` |
+| T-4 no fading | `an_unused_time_fades_and_disappears` |
+| T-5 the settled instant lost over a restart | `a_resumed_world_feels_what_the_uninterrupted_one_feels` |
+| T-7's fault, in `motivation`: the food urge from the level | `the_food_urge_follows_the_feeling_and_its_changes_are_named` |
+| T-8 the next instant put in the record | `the_recorded_observation_is_what_the_world_discloses` |
+| T-9 the ebb's limit left at 1 000 | `an_ebb_that_silences_a_starving_person_is_refused` |
+| The word, and separately the `felt` entry, taken from the level | `the_recorded_observation_is_what_the_world_discloses` |
