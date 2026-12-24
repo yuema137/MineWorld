@@ -917,11 +917,16 @@ found by the lane that repaired main's tests (#859):
   answered with the fix, 0 of 12 with the old window planted back. The other four hosted cases: 0 of 12 each with it.
 - **Headless runs were affected too.** Accepted lines, new against old goldens: Social Café 30 days 13 315 against
   12 255 (+8.6 %), Lakeside 30 days 13 904 against 13 446 (+3.4 %). That is more than a 900 s lattice alone would
-  lose (about 0.6 % of six-second lines): a person's reply consults to others can fall inside a line as well. Two other
-  goldens cover days, not weeks, and say less.
+  lose (about 0.6 % of six-second lines). **Corrected 2026-12-23 (red team, R2):** the main cause is roster order. `run` consults
+  seats one second apart in roster order, and two thirds of greetings last 2 s, so the next seat in the roster was always consulted in
+  the middle of such a greeting and never answered it. Greetings answered by the next seat rise from 24 % to 69 % (Social Café, seed 7),
+  while everybody else stays at 74 %. A person's reply consults to others falling inside a line are the smaller part. So between #862 and this
+  fix, who answered whom in a headless `rule` run depended on roster order; results measured on `rule` seats in that
+  time should be run again. The size depends on the seed: +8.6 % at seed 7, +4.0 % at seed 11.
 - **Goldens moved, not re-recorded here** (#845 merges this branch and re-records once for both): `decisions.rs`
-  Social Café 30 days, `lakeside_bodies.rs` doorways only, `posture_life.rs` no posture (it stops at the first world,
-  Lakeside, so the other two files are unread), `sleep_until.rs` Market Town two days. Unmoved: `lateness`,
+  Social Café 30 days, `lakeside_bodies.rs` doorways only, `posture_life.rs` no posture (all three files), `sleep_until.rs` Market
+  Town two days, and, missing from the first list (R1), `guide.rs`: 13 console blocks on six pages, their mirrors, the numbers their
+  text quotes, and `tools/cli/tests/guide/fixture.md`. Unmoved: `lateness`,
   `motivated`, `motivated_town`, `punctuality`, `run`, `social_composition`.
 - `run_restart.rs` took a line left unanswered before midnight for one answered after it, because replies quote only 80
   characters and those had become equal. It now asks that the speaker said nothing newer in between; the stopped and

@@ -84,13 +84,17 @@ for path in FILES:
     g = lambda c, *k: c.get(k, 0)
     walks = g(new, "facts", "walk-started") / g(old, "facts", "walk-started")
     saved = g(old, "requests", "walk-step accepted")
+    # A line or an invitation brings its addressee one reply consult (`ARC-392`), so the consults expected after are
+    # main's without the strides, plus the lines and invitations main did not have. `consult_counts.py` counts it from the saves.
+    stimuli = lambda c: g(c, "facts", "spoke") + g(c, "facts", "invited")
+    expected = g(old, "consults", "") - saved + stimuli(new) - stimuli(old)
     checks = {
         "days equal": old_days == new_days > 0,
         "faults 0": g(new, "faults", "") == 0 and ("faults", "") in new,
         "walk-step: some before, none after": saved > 0
         and not any("walk-step" in k[1] for k in new),
-        "consults fall by the walk-steps, within 5 %": abs(
-            (g(old, "consults", "") - saved) / g(new, "consults", "") - 1
+        "consults fall by the walk-steps and follow the lines and invitations, within 5 %": abs(
+            g(new, "consults", "") / expected - 1
         )
         < 0.05,
         "walks within 5 %": abs(walks - 1) < 0.05,
@@ -111,6 +115,9 @@ for path in FILES:
         ] = not out_of_bound
         print("  town kinds:", "; ".join(seen))
     print("  kinds beyond the bound:", far)
+    print(
+        f"  consults expected {expected}, printed {g(new, 'consults', '')} ({g(new, 'consults', '') / expected - 1:+.1%})"
+    )
     print(
         f"  consults {g(old, 'consults', '')} -> {g(new, 'consults', '')}; walk-step {saved} -> 0; walks x{walks:.3f}; "
         f"spoke {g(old, 'facts', 'spoke')} -> {g(new, 'facts', 'spoke')}; stopped-short {g(old, 'facts', 'stopped-short')} -> {g(new, 'facts', 'stopped-short')}"
