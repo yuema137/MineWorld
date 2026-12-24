@@ -29,7 +29,7 @@ from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId, Sy
 from mineworld_sdk.wire.ids import EntityId, EntityIdField, JsonValue
 
 from mineworld_cognition.backend.model import CognitionModel
-from mineworld_cognition.controller.prompt import DAILY_KINDS, Trigger
+from mineworld_cognition.controller.prompt import DAILY_KINDS, WORDED_KINDS, Trigger
 from mineworld_cognition.controller.repeats import exchange, repeated
 from mineworld_cognition.controller.situation import NextPart, Situation
 from mineworld_cognition.memory.home import SeatView
@@ -302,6 +302,22 @@ class Pending:
             ):
                 return
         self._set([Waiting(trigger, heard_at, received_at)])
+
+    def add(self, trigger: Trigger, heard_at: int, received_at: float, instead_of: str) -> None:
+        """What I notice beside anything else (`received`): it displaces nothing. When nothing waits it waits; when a
+        trigger that is told in words waits, its line joins that one, in place of `instead_of`, the line it said before.
+        Behind a person's words, or a kind that has no line of its own, it is not taken: the caller offers it again."""
+        if not self._waiting:
+            self._set([Waiting(trigger, heard_at, received_at)])
+            return
+        first = self._waiting[0]
+        if first.trigger.kind not in WORDED_KINDS:
+            return
+        lines = [line for line in first.trigger.words.split("\n") if line != instead_of]
+        if trigger.words not in lines:
+            lines.append(trigger.words)
+        joined = first.trigger.model_copy(update={"words": "\n".join(lines)})
+        self._waiting[0] = first._replace(trigger=joined)
 
     def _offer_line(self, trigger: Trigger, heard_at: int, received_at: float) -> None:
         lines = [waiting for waiting in self._waiting if waiting.trigger.kind == "spoken_to"]
