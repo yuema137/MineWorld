@@ -100,8 +100,11 @@ which holds private terms and is on no list. This is a rule of the archive, not 
 is not a Place's or an Organization's, so **no person is ever named**; a value that is an entity; a text over 215 bytes, of more
 than one line, or with a stray brace.
 
+**What a withdrawal carries.** A withdrawal names only topic and key. The archive keeps the current version's title, text and
+values, and adds the time.
+
 **What files nothing:** a filing that says exactly what the entry's current version says, and a withdrawal of an entry that was never
-filed. A pack may therefore state its whole position again without making new versions.
+filed. Withdrawing an entry that is already withdrawn files nothing. A pack may therefore state its whole position again without making new versions.
 
 **Kinds.** The archive's declaration lists the union of all `kinds()`, through `subscribing_to_kinds` (K-1). `install` panics, by
 name, if no catalog was registered, as `posture` does.
@@ -259,6 +262,10 @@ too. Whoever lands first adds it. Eight intervals, the most allowed, fit in the 
 switch it on for one employer. It is separate from `show_effects` (#895). Its documentation says: "Anybody may read these terms.
 Where a rule applies to a single employee, readers may recognise that person."
 
+It may stand on a `while:` entry, and is then resolved **with the provision in force**, as `announce_topic` is for the notice. A
+change of `publish_terms` alone changes no rule: it makes no group, and `complete` stays true. #895's table of what counts as a
+change names every field, so C4 adds this row to it.
+
 **The fact.** `terms-published`, system-internal and on the for-the-record list. One for each provision, employer and workplace:
 
 | Field | Holds |
@@ -270,7 +277,8 @@ Where a rule applies to a single employee, readers may recognise that person."
 Values, no words. It never lists the employees. Only employees with `publish_terms` count, for all three fields. **When the clauses
 do not differ, there is no group**, and so no entry with terms.
 
-**The number of a group** is its identity on the record, so an entry's earlier versions always speak of the same people:
+**The number of a group** is its identity on the record, so an entry's earlier versions always speak of the same lead's group, even if
+members come and go:
 - New groups are numbered 1, 2, 3 … in the order of their lowest employee id. That employee is the group's *lead*.
 - Later, a group keeps its number as long as its lead is in it, also when its terms or its size change.
 - When two groups become one, the number of the lead with the lowest id stays, and the other is `gone`. When a group splits, the part
@@ -373,9 +381,9 @@ one Place; a value out of its bounds; more than 16 collections.
 | T-21 | The same look-up by `rule`, by a scripted language-model seat and by an outside agent gives the same facts | — |
 | T-22 | A save with a look-up under way, resumed: the same facts at the same instants, byte for byte, on three platforms | — |
 | T-23 | **A scheduled ballot stays unknown:** one is scheduled for the next day. Until it opens, no entry, title, count or `collections-here` differs from the same world without it; from then on it is on record | the filer files the schedule |
-| T-24 | **What is not described:** a provision that also changes `warning_at` gives the terms and the "other rules" entry; one that changes only `warning_at` gives that entry alone, without "also"; one that changes only an amount while there is no fine gives neither | `complete` ignored; a terms entry for equal clauses |
+| T-24 | **What is not described:** a provision that also changes `warning_at` gives the terms and the "other rules" entry; one that changes only `warning_at` gives that entry alone, without "also"; one that changes only an amount while there is no fine, or only `publish_terms`, gives neither | `complete` ignored; a terms entry for equal clauses |
 | T-25 | **Group numbers:** after further provisions two groups swap order by size, then merge, then split: each entry's versions speak of the same lead throughout, and a number that is gone never returns | groups numbered by size; a free number used again |
-| T-26 | A pack states the same position twice: one version. A withdrawal of something never filed: no entry | every filing stored |
+| T-26 | A pack states the same position twice: one version. A withdrawal of something never filed: no entry. Withdrawn twice: one withdrawal, which still shows the last title, text and values | every filing stored; the text lost at a withdrawal |
 
 T-1 to T-3 need filers of their own. The catalog is written once per process, so they live in their own test binary, as
 `relationships/tests/curve_catalog.rs` does. Expected texts and times are written by hand in the tests.
