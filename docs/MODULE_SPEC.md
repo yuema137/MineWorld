@@ -4287,8 +4287,8 @@ every invocation and never stored in the save, so a resumed run uses the list it
 
 `run` prints, in this order: one line naming the world and its seats (ending, only when a decision list
 is in effect, with the decisions clause of §4.1 rule 7, and one `; <seat>: <assigned> → <runs> (run hosts
-no out-of-process model)` clause per seat assigned an external model); one `day` line per completed
-simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
+no out-of-process model; its fallback leaves own-will acts alone)` clause per seat assigned an external model);
+one `day` line per completed simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
 this invocation recorded); a summary of consults (lattice and step), requests by action type and outcome, facts by
 event type, accepted movement requests (`move` — a `move` or a `walk-to`) and `talk` per seat in each 30-day bucket, faults, and the history
 fingerprint, which always covers the world's whole history; and last, on its own line beginning `wall`, the elapsed real time. Everything

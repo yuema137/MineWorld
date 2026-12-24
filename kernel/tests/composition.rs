@@ -465,6 +465,61 @@ impl<const PROVIDED: bool> System for Pledges<PROVIDED> {
     }
 }
 
+/// Declares two acts of own will, as a System with a vote and a proposal does.
+struct Oaths;
+
+impl SystemIdentity for Oaths {
+    const ID: SystemId = SystemId::from_static("oaths");
+}
+
+#[derive(Serialize, Deserialize)]
+struct Swear;
+
+impl Action for Swear {
+    const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("swear");
+    const OWNER: SystemId = SystemId::from_static("oaths");
+}
+
+#[derive(Serialize, Deserialize)]
+struct Renounce;
+
+impl Action for Renounce {
+    const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("renounce");
+    const OWNER: SystemId = SystemId::from_static("oaths");
+}
+
+impl System for Oaths {
+    const VERSION: SystemVersion = SystemVersion::new(1);
+
+    fn declaration(&self) -> SystemDeclaration {
+        SystemDeclaration::of::<Self>()
+            .providing::<Swear>()
+            .providing::<Renounce>()
+    }
+
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none().with::<Swear>().with::<Renounce>()
+    }
+}
+
+/// Every declared act of every System is told, not the first of each or of one: a host hides exactly these.
+#[test]
+fn the_own_will_acts_of_all_systems_are_told_in_registration_order() {
+    let mut world = World::new();
+    world.install(Oaths).expect("installs");
+    world.install(Places).expect("installs");
+    world.install(Pledges::<true>).expect("installs");
+    let declared: Vec<&ActionTypeId> = world.systems().own_will().collect();
+    assert_eq!(
+        declared,
+        [
+            &Swear::ACTION_TYPE,
+            &Renounce::ACTION_TYPE,
+            &Pledge::ACTION_TYPE
+        ]
+    );
+}
+
 /// `ARC-407`: a host reads the declared acts from the world, and a save never holds them — neither the act's
 /// declaration nor any other field of the composition says more than it did.
 #[test]

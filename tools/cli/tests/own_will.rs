@@ -4,7 +4,7 @@
 //! ```text
 //! run        Ada on `lm` with no cognition process: her fallback acts, and does not vote; on `rule` she votes
 //! no ballot  where no such act is offered, the fallback's history is the model's own
-//! fine       a manager on `lm`: her fallback, which has a strict policy, fines nobody; on `rule` she fines
+//! fine       a manager on `lm`: her fallback, which has a strict policy, fines nobody; on `rule` or `motivated` she does
 //! server     the same for Ada with no process joined; and Bo, on `rule`, does not vote once a player has left him
 //! old save   a save made before `ARC-407` opens and runs on; its composition is the one written today
 //! ```
@@ -41,6 +41,14 @@ const STRICT_BOSS: &str = concat!(
 const STRICT_BOSS_LM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/decisions/strict-boss-ana-lm.yaml"
+);
+const MOTIVATED_BOSS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/decisions/strict-boss-ana-motivated.yaml"
+);
+const MOTIVATED_BOSS_LM: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/decisions/strict-boss-ana-lm-motivated.yaml"
 );
 const BEFORE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -178,6 +186,11 @@ fn a_fallback_fines_nobody_in_a_managers_name() {
     };
     assert!(fined(STRICT_BOSS, "boss-rule") > 0, "on `rule` she fines");
     assert_eq!(fined(STRICT_BOSS_LM, "boss-lm"), 0);
+    assert!(
+        fined(MOTIVATED_BOSS, "boss-motivated") > 0,
+        "on `motivated` she fines"
+    );
+    assert_eq!(fined(MOTIVATED_BOSS_LM, "boss-lm-motivated"), 0);
 }
 
 /// Serves the room until 10:00 with `decisions`; `leaving`, if any, is joined by a player who leaves at once.

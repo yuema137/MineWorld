@@ -5,6 +5,9 @@ Usage: voting.py FACTS [--electorate ID,...] [--advocate ID] [--units UNITS_JSON
 Sections printed (tab-separated):
   ballot     per ballot: opened, closed, outcome, yes, no, voters, turnout (voters / electorate when given); an
              open ballot's yes and no are counted from its votes (MC-0: `ballot-closed` alone printed 0 and 0)
+  absent     per ballot: eligible, voted, did_not_vote (n/a without --electorate) and who they are. Since ARC-407 a
+             fallback never votes for a person, so a model seat that did not answer is counted here, and turnout is
+             not comparable with a run made before it. An open ballot's absent may still vote
   vote       each vote: ballot, voter, choice, at, the voter's employer (from wage-due / late-for-shift)
              and, with --controllers, who drove it (drivers.py: the seat's model, `lm`, `fallback:<cause>`)
   controllers with --controllers: votes per ballot and controller, and the source (`journal` or `inferred`)
@@ -71,6 +74,14 @@ def main(argv):
             r["yes"] = sum(1 for bb, _, c, *_ in votes if bb == b and c == "yes")
             r["no"] = sum(1 for bb, _, c, *_ in votes if bb == b and c == "no")
         print(f"ballot\t{b}\t{r['opened']}\t{r['closed']}\t{r['outcome']}\t{r['yes']}\t{r['no']}\t{len(voters)}\t{turnout}")
+    print("section\tballot\teligible\tvoted\tdid_not_vote\twho")
+    for b in sorted(ballots):
+        voters = {v for bb, v, *_ in votes if bb == b}
+        if not electorate:
+            print(f"absent\t{b}\tn/a\tn/a\tn/a\tn/a")
+            continue
+        absent = sorted(electorate - voters, key=int)
+        print(f"absent\t{b}\t{len(electorate)}\t{len(electorate & voters)}\t{len(absent)}\t{','.join(absent) or '-'}")
     print("section\tballot\tvoter\tchoice\tat\temployer" + ("\tcontroller" if drivers else ""))
     for b, v, c, at, who in votes:
         print(f"vote\t{b}\t{v}\t{c}\t{at}\t{employer.get(v, '-')}" + (f"\t{who}" if drivers else ""))

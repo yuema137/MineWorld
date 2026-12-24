@@ -236,7 +236,8 @@ grep -E '^\[mineworld\]|faults' $T/alice-lm-run.txt
 ```
 
 应看到：列表里是 `alice lm → rule (run hosts no out-of-process model unless run --cognition hosts it in lockstep)`（列表提到 `run --cognition`，ARC-383），运行开头行以
-`(11 rule); alice: lm → rule (run hosts no out-of-process model)` 结尾，运行正常结束，Alice 由她的后备 `rule` 驱动。
+`(11 rule); alice: lm → rule (run hosts no out-of-process model; its fallback leaves own-will acts alone)` 结尾，
+运行正常结束，Alice 由她的后备 `rule` 驱动；后备不替她投票（ARC-407）。
 世界从不需要模型。（这个示例列表替换了 Market Town 自己的 `decisions.yaml`，所以它的运行没有起床错开；这是列表的选择，
 不是故障。）
 
