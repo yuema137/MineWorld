@@ -280,23 +280,28 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         "payload": { "action_type": buy.action_type().as_str(), "payload": buy.payload() },
         "actor_location": null,
     });
-    let (_, events) = player.submit_accepted(request).await;
+    let (bought, events) = player.submit_accepted(request).await;
     caused.extend(events.iter().map(|event| event.raw()));
     // Three wall seconds: three consults of a reactive controller that would have answered Bob.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    // The observation that has seen all three requests: frames queued before the purchase was journaled
-    // carry an earlier revision, and comparing one of those reported the purchase as having changed nothing
-    // (a CI race seen on #656's run, never locally). Bounded by a deadline, named if it passes.
+    // The observation that has seen the purchase, her newest request: frames queued before it was dispatched
+    // report it as having changed nothing (a CI race seen on #656's run). The frame says so itself
+    // (`acted_through`, `PROTOCOL.md` §5.2). Counting three revisions past the head does not: since CC-d a
+    // line's end is a revision of its own, so the third may come before the purchase (run 51272752675).
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     let last = loop {
-        let (revision, seen) = player.perceived().await;
-        if revision.is_some_and(|revision| revision.raw() >= head + 3) {
-            break seen;
+        if let ServerFrame::Observation {
+            acted_through: Some(through),
+            observation,
+            ..
+        } = player.frame().await
+            && through == bought
+        {
+            break observation;
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "no observation reached revision {} (the three requests) within 30 s: last {revision:?}",
-            head + 3
+            "no observation computed after the purchase ({bought:?}) arrived within 30 s"
         );
     };
     leave(&mut player).await;

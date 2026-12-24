@@ -413,6 +413,12 @@ class SeatRunner:
 
     async def _serve(self, seat: ResumingSeat) -> Literal["handback", "ended"]:
         store = self._store_or_raise()
+        # Every `ResumingSeat` numbers its connections from 1 and every connection its frames from 1, so the last
+        # frame and request of the seat I gave back would be taken for newer than this one's: I would see nothing,
+        # and hold every reply, for as many frames as I had served before (#879).
+        self._newest = None
+        self._last_action = None
+        self._observed.clear()
         self._pacer = Pacer(
             walking=lambda: self._walking(seat),
             paused=lambda: _paused(seat),
