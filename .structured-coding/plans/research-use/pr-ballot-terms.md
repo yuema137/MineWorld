@@ -1,6 +1,6 @@
 # PR design: a ballot says in plain words what the rule would do (BT)
 
-**Lifecycle:** `DRAFT` (r1, 2026-12-24). Not frozen, and nothing is implemented.
+**Lifecycle:** `DRAFT` (r2, 2026-12-24: the correction of the staff notice is decided, §8). Not frozen, and nothing is implemented.
 **Requested by:** the operator, 2026-12-24, ruling on the cheaper rival named in `shared-knowledge.md` §2.4 (#883): a ballot
 should say in plain words what the rule would do, as a small design of its own.
 **Audit base:** `origin/main @ 9111f067d`, and FR-1 (#861, open) at `704c1f346`, cited as `[FR-1]`. FR-1 must be merged first.
@@ -42,7 +42,7 @@ values chosen by voters.
 **A finding about the existing words.** The notice says a late shift "costs" money. That holds only for an employer **without a
 manager**. Where there is a manager, a lateness only opens the *possibility* of a deduction: the manager is offered `penalize`,
 up to the amount, and may do nothing (`lateness.rs`, `consequences`). A voter told "costs" would be misinformed. §3.3 words the
-two cases differently, and §8 asks what to do about the notice.
+two cases differently, and BT-a corrects the notice (§8).
 
 ## 3. Design
 
@@ -191,7 +191,7 @@ All run without a model.
 | A provision answered only by `conversation`: the "other rules" line, and not "no rule" | the pack left out of the catalog |
 | A changed line gives no thinking occasion | the record compared whole when looking for occasions |
 | The rule and drive golden decisions are unchanged with the switch on | a Controller reading `effects` |
-| The notice's text equals its recorded text | the clause changed for the notice unnoticed |
+| The notice: without a manager its text equals the recorded one; with a manager it says "my manager may deduct" | the manager case ignored in the notice |
 | Clauses and frames contain none of a fixed list of advising words, such as "should", "fair" or "better" | "should" put into a frame |
 | Restart while the ballot is open: the same lines | — |
 
@@ -211,8 +211,10 @@ save and restart happens before the close, the provision is enacted, and the nex
 | **BT-a** | the trait, catalog and switch (`governance`); the shared clause and grouping core (`employment`); two short implementations (`conversation`, `motivation`); the installed line and gate; the reader's lines; schema, `ARC-412` | about 300 lines of code, 400 of tests |
 | **BT-b** | the ballot with its lines in the 2D and 3D clients, by one shared module, and in the outside-agent view | about 250 lines |
 
-BT-a commits: (1) the shared clause and core, with the notice's text unchanged; (2) the trait, switch and record; (3) the reader
-and gates. Cost for a language-model person: one or two lines in each prompt while a ballot is open.
+BT-a commits: (1) the shared clause and core, with every notice's text unchanged; (2) **the notice corrected for employees who
+have a manager**, with its recorded text and the wording fingerprint, and nothing else; (3) the trait, switch and record; (4) the
+reader and gates. If the rest of BT-a is not ready before the next language-model runs, commits 1 and 2 land first as their own
+PR. Cost for a language-model person: one or two lines in each prompt while a ballot is open.
 
 **Order.** After FR-1. Independent of KB-1: whichever lands first adds the clause and the core, and the other reuses them.
 
@@ -223,7 +225,8 @@ the switch-off case is not byte-identical.
 
 **For the operator:** only the freeze of this design. Its reach was already ruled: per world, off by default, plain information.
 
-**For the coordinator, before the freeze:** FR-1's notice tells employees who have a manager that lateness "costs" money, though
-the manager may decide not to deduct (§2). Recommended: the notice uses the shared clause too, so that it says "their manager
-may deduct" (in the notice's voice, "my manager may deduct"). It changes a frozen sentence of FR-1 and one recorded text. If FR-1
-should merge as it is, BT-a makes the change in a commit of its own; the notice test of §6 then records the new text.
+**Settled by the coordinator, 2026-12-24: the staff notice is corrected here.** FR-1's notice tells employees who have a manager
+that lateness "costs" money, though the manager may decide not to deduct (§2). FR-1 (#861) merges as it is. BT-a corrects the
+notice in **a commit of its own** (§7), so that those employees read "my manager may deduct". It must land **before the next
+language-model runs**, because the notice is part of what those people read. For an employer without a manager the notice does
+not change.
