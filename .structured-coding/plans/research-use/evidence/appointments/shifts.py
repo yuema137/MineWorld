@@ -15,6 +15,9 @@ One case is one `shift-started` of a person whose seat a model drove, later than
 A second count takes every accepted `sleep` act: its minutes, and for one with a shift of that person in the next 12
 hours, whether the prompt's situation gave the shift's start and whether the alarm was set after it.
 
+A third count takes the awake time of everybody a model drove, from the first fact of the session to the last, cut at each
+awake consult that is not `upcoming`: the share of that time in gaps of more than two hours.
+
 `--each` prints every case. Standard library only.
 """
 
@@ -97,6 +100,7 @@ def cases(session):
         elif kind == "shift-started" and at > log[0]["at"] + HOUR:
             shifts.append((ident(body["employee"]), at, body["present"]))
     consults, walk = read_consults(session, names)
+    yield from ({"gap": gap} for who, mine in consults.items() for gap in gaps(log[0]["at"], log[-1]["at"], mine, sleeps[who]))
     for who, mine in consults.items():
         for one in mine:
             if one["act"] == "sleep" and one["ok"]:
@@ -112,6 +116,18 @@ def cases(session):
         if who in consults:
             yield case(session.name, who, at, present, consults[who], walk.get((who, at)), sleeps[who], arrivals[who],
                        work.get(who), late.get((who, at)))
+
+
+def gaps(first, last, mine, sleeps):
+    """Seconds between one occasion to think and the next, inside each stretch of being awake."""
+    begin = first
+    for rest in [*sleeps, {"from": last, "to": last}]:
+        inside = [c["at"] for c in mine if not c["asleep"] and c["kind"] != "upcoming" and begin <= c["at"] <= rest["from"]]
+        points = [begin, *inside, rest["from"]]
+        yield from (later - earlier for earlier, later in zip(points, points[1:]))
+        begin = rest["to"]
+        if begin > last:
+            return
 
 
 def case(session, who, at, present, mine, minutes, sleeps, arrivals, workplace, lateness):
@@ -164,7 +180,8 @@ def main():
     paths = [argument for argument in sys.argv[1:] if argument != "--each"]
     found = [row for path in paths for row in cases(pathlib.Path(path))]
     beds = [row for row in found if "bedtime" in row]
-    rows = [row for row in found if "bedtime" not in row]
+    waits = [row["gap"] for row in found if "gap" in row]
+    rows = [row for row in found if "result" in row]
     if "--each" in sys.argv:
         for row in rows:
             print(json.dumps(row))
@@ -187,6 +204,10 @@ def main():
     alone = [row for row in awake if row["left_on"] == "upcoming"]
     print("awake, left on upcoming:", len(alone), "of them with another thought in the hour before leave-by:",
           sum(row["other"] > 0 for row in alone))
+    silent = [row for row in awake if row["other"] == 0]
+    print("awake, no thought but upcoming in the hour before leave-by:", len(silent), "of", len(awake),
+          dict(collections.Counter(row["result"] for row in silent)))
+    print(f"awake time in gaps of more than two hours: {sum(g for g in waits if g > 2 * HOUR) / sum(waits):.0%}")
     missed = [row for row in awake if row["result"] != "on time"]
     print("awake, late or absent:", len(missed), "of them asked by upcoming at least once:", sum(row["asked"] > 0 for row in missed))
     print("present at the start but asleep:", sum(row["asleep_at_start"] and row["result"] == "on time" for row in rows))
@@ -194,6 +215,9 @@ def main():
     print("asleep an hour before, alarm set early enough for the walk:", in_time, "of", len(slept))
     print("accepted `sleep` acts:", len(beds), "of exactly 480 minutes:", sum(row["bedtime"] == 480 for row in beds))
     table("with a shift in the next 12 hours", [row for row in beds if row["shift_ahead"]], "start_shown", "alarm_after_start")
+    for row in beds:
+        row["length"] = "480" if row["bedtime"] == 480 else "another"
+    table("the same, by length", [row for row in beds if row["shift_ahead"]], "length", "alarm_after_start")
 
 
 main()
