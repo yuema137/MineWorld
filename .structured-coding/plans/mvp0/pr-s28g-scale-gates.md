@@ -336,7 +336,7 @@ def timings(spec, results) -> dict[str, JsonValue]                    # written 
   (S28-c's signature, C0); a day whose L2 section is empty is recorded. At the end: the counterpart with the most
   perceived facts in the seat's stream (an oracle counted by the harness from the stream it fed, never from
   memory) must be named in L3; 1 000 ids drawn (SplitMix64, seed 7) from the seat's stream are explained by S28-e's
-  `inspect` API, and any id it calls "never perceived" counts as unexplained.
+  `explain`, and any answer but held, merged or forgotten counts as unexplained (see S-9).
 - **Sampled rebuild.** After the groups end, `sample` seats drawn with SplitMix64 (seed 7) over the sorted keys are
   each rebuilt alone in a fresh one-seat home from a null cursor, frames of 256, in reverse key order;
   `rebuild_alone` returns the sha256 of `SeatView.dump()`.
@@ -384,7 +384,8 @@ harness, write `timings(...)`, and assert `check(...) == []`. The checks:
 | S-7c | The café only: exactly one daily pass for each world day after the first on which the seat absorbed a fact | AS28-12′ (c) |
 | S-7w | The per-PR probe (café, 70 days): R-W0 and R-W1, each covering a non-zero count | step-28 §15.1.6 |
 | S-8 | The café only, sampled seats: no L2-empty day from day 8; the most-met counterpart is in L3 | C-8 **[QS28g-5]** |
-| S-9 | The café only, sampled seats: 0 unexplained of 1 000 ids | C-7 **[QS28g-5]** |
+| S-9 | The café only, sampled seats: 0 unexplained of 1 000 ids; every id is held, merged or forgotten. It finds an id that no record, episode, chapter or forgotten range accounts for, not every lost record: one whose episode survives reads merged (S-9b). Until 2026-12-24 only `never-perceived` was counted, which a drawn id can never be, so the check could not fail | C-7 **[QS28g-5]** |
+| S-9b | The café (sampled seats) and the probe (every seat), against what the seat perceived: each surviving episode counts exactly the perceived facts in its range; every fact of the last `l1_weeks` before the last pass, and every later one, lies in an episode; every fact since the last pass is held; the first `keepsakes` lines exchanged with each person are held. The second and the fourth are judged while no pass was forced. A rule that looked at nothing, or that was judged for nobody, is INCONCLUSIVE, and so are S-5 without a rebuild and S-8 without a day | C-7; #923 (2026-12-24) |
 
 Printed beside the checks (advisory, in the timings file, never asserted): ρ (distinct held ÷ held copies),
 expected physical by §7.3's formula against measured, the anchored shared-index bytes against

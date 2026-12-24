@@ -92,6 +92,7 @@ PROBE_PATHS = (
     "cognition/lm-controller/tests/scale_harness.py",
     "cognition/lm-controller/tests/scale_checks.py",
     "cognition/lm-controller/tests/scale_relations.py",
+    "cognition/lm-controller/tests/scale_losses.py",
     "cognition/lm-controller/tests/test_memory_scale_probe.py",
     "worlds/social-cafe/",
 )

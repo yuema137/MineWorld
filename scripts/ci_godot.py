@@ -129,7 +129,27 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                "client_3d_sit_observer", "client_3d_sit_player",
                # S14 16e (ARC-347): Demo B — AC-13 and AC-15 with the real 2D and 3D clients, and "one
                # world, two views" (the 3D runs take the ARC-291 low-cost flags like every slice launch)
-               "ac13_clients", "ac15_clients", "shown_parity"]
+               "ac13_clients", "ac15_clients", "shown_parity",
+               # N2-C4 (ARC-374): both clients sleep until morning and the host runs the night fast. In no job until
+               # 2026-12-24, so #852 broke all six tests unseen
+               "client_advance"]
+# Test files with an ignored test that needs Godot and that no job runs, each with its reason. Any other such file
+# must be in GODOT_TESTS or named by a layer of ci_layer.py, and a workflow must run that layer (`unrun_failures`, in
+# the self-test), so a new one cannot be left out silently as client_advance was. The list may only shrink: giving a
+# file a job removes it here.
+_NO_JOB = "no job has run it (#913)"
+GODOT_NOT_RUN: dict[str, str] = {
+    **dict.fromkeys(["client_2d_bodies", "client_2d_many", "client_2d_occupancy", "client_2d_station",
+                     "client_3d_market", "client_3d_undrawn", "client_trade", "drawn_speed_3d", "label_declutter",
+                     "label_declutter_2d", "layout_coverage"], _NO_JOB),
+    "request_rate_2d": "an operator's machine only, as its tests say",
+}
+# Such a file declares a shared Godot test module and ignores a test in any form, or its ignore reason names Godot.
+GODOT_MODULE = re.compile(r"^\s*mod godot[23]d;", re.MULTILINE)
+ANY_IGNORE = re.compile(r"#\[\s*(?:ignore\b|cfg_attr\([^\]]*\bignore\b)")
+GODOT_IGNORE = re.compile(r'\bignore\s*=\s*"[^"]*\bGodot\b')
+# A layer that a workflow runs: an action's `layer:` input, a matrix's `layers:`, or `ci_layer.py <layer>` in a step.
+WORKFLOW_LAYERS = re.compile(r"""(?:\blayers?:\s*["']?|\bci_layer\.py\s+)([a-z0-9][a-z0-9 -]*)""")
 # Godot test targets that a pull request's impact run gives their own job, never an `impact-godot` shard
 # (`tests --impact`), as a full run does: `client_far_field`'s 3D renders take about 63 min on lavapipe
 # (#657's proof run 46555274059: 3 756 s), so in a 60-minute impact shard they ran out the clock
@@ -147,7 +167,9 @@ OWN_JOB_SYSTEMS = frozenset({"Linux", "Windows"})
 # failed in 0.5 s that night; its 300 s is ac15_clients' per-test cost (~45 s for each of the two clients)
 # times its three tests, an estimate until a green night measures it. A target missing here weighs
 # ci_shard.DEFAULT_WEIGHT and still lands in exactly one shard. Linux runs the Godot tests as two shards
-# because, unsharded beside the probes, the job outran its 75 minutes (nightly 40412844680).
+# because, unsharded beside the probes, the job outran its 75 minutes (nightly 40412844680), and
+# Windows since 2026-12-24, because whole they took 83 of its job's 100 minutes. A Windows runner is about twice as
+# slow, evenly enough for one table: its two shards measured 2 536 s and 2 116 s in nightly 51632827041.
 GODOT_WEIGHTS: dict[str, int] = {
     "client_settings": 1139, "client_far_field": 411, "ac13_clients": 300, "client_2d": 291, "demo_a": 227,
     "shown_parity": 170, "ac15_clients": 128, "client_2d_interact": 89, "client_2d_interact_stub": 31,
@@ -157,6 +179,8 @@ GODOT_WEIGHTS: dict[str, int] = {
     # them; client_sit_checks grew from 15 s with S34-f's seat_measure_check (the reference body measured on
     # five seats in four surroundings)
     "client_3d_sit_player": 199, "client_3d_sit_observer": 103,
+    # its first run, on an M-series Mac (2026-12-24)
+    "client_advance": 136,
 }
 # SET-b's connected 3D settings tests. They hung on llvmpipe and on WARP (nightly 38919486641: fewer than 12
 # frames in 240 s; ARC-149) and were skipped there. Since ARC-291 every harness launch of the slice passes
@@ -211,6 +235,46 @@ HOSTED_UNRUNNABLE: dict[str, str] = {
 QC5B_RULED = frozenset({"two_d_display_settings_take_effect",
                         "the_language_chosen_in_2d_is_in_the_3d_clients_first_frame"})
 OSES = ("Linux", "Darwin", "Windows")
+
+
+def ignores_godot_tests(text: str) -> bool:
+    """Whether a test file has an ignored test that needs Godot."""
+    return bool(GODOT_IGNORE.search(text) or (GODOT_MODULE.search(text) and ANY_IGNORE.search(text)))
+
+
+def godot_test_files() -> set[str]:
+    """The CLI's test files with an ignored test that needs Godot; no other crate has one (2026-12-24)."""
+    return {path.stem for path in (ROOT / "tools/cli/tests").glob("*.rs")
+            if ignores_godot_tests(path.read_text(encoding="utf-8"))}
+
+
+def workflow_layers(texts: list[str]) -> set[str]:
+    """The words that the workflows give as layers, comments left out."""
+    lines = [line for text in texts for line in text.splitlines() if not line.lstrip().startswith("#")]
+    return {word for line in lines for found in WORKFLOW_LAYERS.findall(line) for word in found.split()}
+
+
+def job_test_targets(layers: dict[str, list[list[str]]], used: set[str]) -> set[str]:
+    """The test targets that the used layers run with `--ignored`: named in a command, or GODOT_TESTS by `tests`."""
+    commands = [command for name, commands in layers.items() if name in used for command in commands]
+    named = {command[command.index("--test") + 1] for command in commands
+             if "--test" in command and "--ignored" in command}
+    return named | (set(GODOT_TESTS) if ["python3", "scripts/ci_godot.py", "tests"] in commands else set())
+
+
+def godot_job_targets() -> set[str]:
+    """[`job_test_targets`] of this repository's layers and workflows."""
+    import ci_layer  # here: ci_layer's own programs start this one
+    texts = [path.read_text(encoding="utf-8") for path in sorted((ROOT / ".github/workflows").glob("*.yml"))]
+    return job_test_targets(ci_layer.LAYERS, workflow_layers(texts))
+
+
+def unrun_failures(files: set[str], run: set[str], not_run: dict[str, str]) -> list[str]:
+    """Every ignored Godot test file is run by a job or listed as not run; never both, and no stale entry."""
+    return ([f"{name}: ignored Godot tests that no job runs; add it to GODOT_TESTS or to a layer that a workflow runs"
+             for name in sorted(files - run - set(not_run))]
+            + [f"{name}: in GODOT_NOT_RUN, but a job runs it" for name in sorted(run & set(not_run))]
+            + [f"{name}: in GODOT_NOT_RUN, but it has no ignored Godot test" for name in sorted(set(not_run) - files)])
 
 
 def ruled_list_failures(unrunnable: dict[str, str]) -> list[str]:
@@ -1001,7 +1065,29 @@ def self_test() -> int:
     truncated = ["[slice] drive: walking in", "  ok  the door opens"]
     seated = ["rows     345", "all seat checks pass"]
     tests = ["client_2d::a", "client_2d::b"]
+    unrun = unrun_failures(godot_test_files(), godot_job_targets(), GODOT_NOT_RUN)
+    planted = {"used": [["cargo", "test", "--test", "a", "--", "--ignored"]],
+               "idle": [["cargo", "test", "--test", "b", "--", "--ignored"]],
+               "clients": [["python3", "scripts/ci_godot.py", "tests"]]}
+    for failure in unrun:
+        print(f"[self-test] {failure}")
     cases = [
+        ("every ignored Godot test file is run by a job or listed as not run", unrun == []),
+        ("a Godot test file in no job and on no list is named", len(unrun_failures({"a", "b"}, {"a"}, {})) == 1),
+        ("a Godot test file is known by its module with a bare or a conditional ignore, or by the reason alone",
+         [ignores_godot_tests(text) for text in (
+             "mod godot2d;\n#[ignore]\nfn a() {}", 'mod godot3d;\n#[cfg_attr(\n  not(x),\n  ignore = "slow"\n)]\nfn a() {}',
+             '#[ignore = "starts Godot"]\nfn a() {}', "mod godot2d;\n#[test]\nfn a() {}", "#[ignore]\nfn a() {}")]
+         == [True, True, True, False, False]),
+        ("a workflow's layers are read from inputs, matrices and steps, not from comments",
+         workflow_layers(["  layer: one\n  # layer: two\n  - { layers: \"three four\", shard: \"1/4\" }\n"
+                          "  layer: ${{ matrix.layers }}\n  run: python3 scripts/ci_layer.py five\n"
+                          "  run: x verdict --layer six"]) == {"one", "three", "four", "five"}),
+        ("a layer that no workflow runs does not count, for GODOT_TESTS too",
+         job_test_targets(planted, {"used"}) == {"a"}
+         and job_test_targets(planted, {"used", "clients"}) == {"a", *GODOT_TESTS}),
+        ("a file listed as not run that a job runs is named", len(unrun_failures({"a"}, {"a"}, {"a": "r"})) == 1),
+        ("a listed file without such a test is named", len(unrun_failures(set(), set(), {"a": "r"})) == 1),
         ("a summary pass and no FAIL line is PASS", judge_probe(passing)[0] == "PASS"),
         ("a CHECKS FAILED summary is FAIL, with the line", judge_probe(failing) == ("FAIL", ["1 DRIVE CHECKS FAILED",
                                                                                          "FAIL the door opens (expected Cafe.Door)"])),

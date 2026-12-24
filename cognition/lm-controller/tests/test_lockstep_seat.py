@@ -126,6 +126,7 @@ def config(
     *,
     budgets: dict[str, int] | None = None,
     controller: dict[str, object] | None = None,
+    retry: dict[str, object] | None = None,
 ) -> CognitionConfig:
     decisions = tmp_path / "seats.json"
     decisions.write_text(
@@ -160,6 +161,7 @@ def config(
             },
             "budgets": budgets or {},
             "controller": {"consult_deadline_s": 1, **(controller or {})},
+            "retry": retry or {},
             "store": str(tmp_path / "store"),
             "decisions_json": str(decisions),
             "lockstep_attempts": 2,
@@ -175,8 +177,9 @@ def serve(
     budgets: dict[str, int] | None = None,
     accept: bool = False,
     controller: dict[str, object] | None = None,
+    retry: dict[str, object] | None = None,
 ) -> tuple[int, FakeRun]:
-    chosen = config(tmp_path, budgets=budgets, controller=controller)
+    chosen = config(tmp_path, budgets=budgets, controller=controller, retry=retry)
     router = build_router(chosen, scripted=backend, lockstep=Lockstep(attempts=2, sleep=_no_wait))
     fake = FakeRun(frames, accept=accept)
 

@@ -255,6 +255,14 @@
       "additionalProperties": false,
       "description": "The `[controller]` table: the consult's bounds and the seat's timing (pr-s10-p6 \u00a75.13).",
       "properties": {
+        "answer_tokens": {
+          "default": 256,
+          "description": "The most tokens the model may write in one answer, from 128 to 2048. A longer answer is cut and asked again. An answer with words, an act and several citations needs more than the default: 512 is enough.",
+          "maximum": 2048,
+          "minimum": 128,
+          "title": "Answer Tokens",
+          "type": "integer"
+        },
         "consult_deadline_s": {
           "default": 20,
           "description": "Wall seconds from a trigger's receipt to the submit, from 1 to 120.",
@@ -335,6 +343,12 @@
           "title": "Name Check",
           "type": "boolean"
         },
+        "notice_received": {
+          "default": false,
+          "description": "Whether getting an item asks the model to think (the `received` trigger, `ARC-402`): once for each gain in what the seat holds, however it came, and on waking for what came while asleep. `false`, the default, tells nothing; the prompt says what the seat holds either way.",
+          "title": "Notice Received",
+          "type": "boolean"
+        },
         "reask_minutes": {
           "default": 15,
           "description": "World minutes between two `upcoming` asks while the seat has not set out, arrived, or seen the part begin, from 5 to 120.",
@@ -380,6 +394,12 @@
           "minimum": 0,
           "title": "Think Every Minutes",
           "type": "integer"
+        },
+        "words_with_act": {
+          "default": false,
+          "description": "Whether one answer may hold words and an act (`ARC-402`): the person speaks and does one thing, each judged and settled alone. `false`, the default, keeps one act per answer and the request byte for byte. In a lockstep run a seat with it needs `1 + 2 x attempts` of its `semantic` retry layer to be at most the requests one step allows, 5.",
+          "title": "Words With Act",
+          "type": "boolean"
         }
       },
       "title": "ControllerConfig",
@@ -389,6 +409,21 @@
       "additionalProperties": false,
       "description": "The same keys as `[controller]`, each optional: a `[seat_overrides.<key>.controller]` table.",
       "properties": {
+        "answer_tokens": {
+          "anyOf": [
+            {
+              "maximum": 2048,
+              "minimum": 128,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` answer_tokens for this seat.",
+          "title": "Answer Tokens"
+        },
         "consult_deadline_s": {
           "anyOf": [
             {
@@ -518,6 +553,19 @@
           "description": "Overrides `[controller]` name_check for this seat.",
           "title": "Name Check"
         },
+        "notice_received": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` notice_received for this seat.",
+          "title": "Notice Received"
+        },
         "reask_minutes": {
           "anyOf": [
             {
@@ -590,6 +638,19 @@
           "default": null,
           "description": "Overrides `[controller]` think_every_minutes for this seat.",
           "title": "Think Every Minutes"
+        },
+        "words_with_act": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` words_with_act for this seat.",
+          "title": "Words With Act"
         }
       },
       "title": "ControllerOverrides",

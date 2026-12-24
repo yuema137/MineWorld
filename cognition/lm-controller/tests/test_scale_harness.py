@@ -5,18 +5,39 @@ copy of the results with one planted violation. The 300-day gates are the nightl
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from binary import REPOSITORY
-from scale_checks import RSS_PEAKS, check, rss_bound
-from scale_harness import ScaleRun, ScaleSpec, run_scale, tiled_world
+from memory_fixtures import ALICE, BOB, CAFE, INSTANCE, spoke
+from mineworld_sdk.wire.ids import EntityKey
+from scale_checks import RSS_PEAKS, check, rss_bound, seat_explained, timings
+from scale_harness import (
+    EXPLAINED_IDS,
+    ScaleRun,
+    ScaleSpec,
+    SeatResult,
+    explained_as,
+    run_scale,
+    tiled_world,
+)
+from scale_losses import Losses, Rule
+
+from mineworld_cognition.memory.home import MemoryHome
+from mineworld_cognition.memory.ingest import ingest
+from mineworld_cognition.memory.records import StoreIdentity, event_key
 
 TESTS = Path(__file__).resolve().parent
 HARNESS = TESTS / "scale_harness.py"
-MODULES = (HARNESS, TESTS / "scale_checks.py", TESTS / "scale_relations.py")
+MODULES = (
+    HARNESS,
+    TESTS / "scale_checks.py",
+    TESTS / "scale_relations.py",
+    TESTS / "scale_losses.py",
+)
 
 
 @pytest.fixture(scope="module")
@@ -73,6 +94,12 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     assert _one(with_home(physical=home.logical + 1), "S-2")
     assert _one(with_home(file_bytes=home.physical * 10 + 9 * 1_048_576), "S-3")
     assert _one(with_home(peak_rss=10 * 1024**3), "S-4")
+    # S-9b: one seat lost a fact; and rules that a forced pass kept from being judged for every followed seat.
+    sound = Losses(Rule(1), Rule(1), Rule(1), Rule(1))
+    assert _one(with_seat(losses=replace(sound, covered=Rule(1, ("7",)))), "S-9b")
+    unjudged = with_seat(losses=replace(sound, covered=None, keepsakes=None))
+    assert len(_one(unjudged, "S-9b")) == 2
+    assert "not judged, forced pass" in json.dumps(timings(unjudged))
     sampled = next(key for key in smoke.rebuilt)
     owner = next(one for one in smoke.homes if any(s.seat == sampled for s in one.seats))
     planted = tuple(
@@ -80,6 +107,8 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     )
     others = tuple(one for one in smoke.homes if one is not owner)
     assert _one(replace(smoke, homes=(replace(owner, seats=planted), *others)), "S-5")
+    unbuilt = {key: digest for key, digest in smoke.rebuilt.items() if key != sampled}
+    assert any("INCONCLUSIVE" in m for m in _one(replace(smoke, rebuilt=unbuilt), "S-5"))
     assert _one(with_home(anchor_rows_max=home.anchors_max + 1), "S-6")
     cafe = replace(smoke, spec=replace(smoke.spec, continuity=True))
     # AS28-12' (a): sharing lost, the shared lines as large as the seats' own copies would be.
@@ -130,14 +159,51 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     assert any(m.startswith("S-7c") for m in mine)
     assert not any("R-W0" in m for m in mine), mine
     marked = replace(
-        seat, dump_sha256="0" * 64, l2_empty_days=(9,), most_met_in_l3=False, unexplained=3
+        seat,
+        dump_sha256="0" * 64,
+        l2_empty_days=(9,),
+        most_met_in_l3=False,
+        explained_as={"held": EXPLAINED_IDS - 3, "incoherent": 3},
     )
     messages = check(
         replace(cafe, homes=(replace(home, seats=(marked, *home.seats[1:])), *smoke.homes[1:]))
     )
     assert any(m.startswith("S-8") and "L2 empty" in m for m in messages)
+    assert any(m.startswith("S-8") and "INCONCLUSIVE" in m for m in messages)
     assert any(m.startswith("S-8") and "most-met" in m for m in messages)
-    assert any(m.startswith("S-9") for m in messages)
+    assert any(m.startswith("S-9") and "'incoherent': 3" in m for m in messages)
+
+
+def test_s9_sees_a_record_that_nothing_in_memory_accounts_for() -> None:
+    # The record and its episode are both gone. With the episode left, the answer would be `merged` (`EXPLAINED`).
+    # Every drawn id was perceived, so `never-perceived` cannot be the answer: a loss reads `incoherent`.
+    facts = [spoke(n, 9 * 3600 + n, BOB, ALICE, "Hi.", CAFE) for n in range(10, 20)]
+    perceived = frozenset(one.id for one in facts)
+    drawn = [facts[n % len(facts)].id for n in range(EXPLAINED_IDS)]
+    with MemoryHome.open(":memory:", INSTANCE) as home:
+        view = home.seat(
+            StoreIdentity(world_instance=INSTANCE, seat=EntityKey("alice"), self_entity=ALICE)
+        )
+        ingest(view, facts, facts[-1].id)
+        sound = explained_as(view, drawn, perceived)
+        lost = event_key(facts[4].id)
+        with view.transaction() as db:
+            view.release([lost])
+            db.execute("DELETE FROM episodes WHERE seat = ?", (view.seat_id,))
+        broken = explained_as(view, drawn, perceived)
+    assert sound == {"held": EXPLAINED_IDS}
+    assert broken == {"held": EXPLAINED_IDS * 9 // 10, "incoherent": EXPLAINED_IDS // 10}
+
+    def seat(found: dict[str, int] | None) -> SeatResult:
+        return SeatResult("alice", 10, 0, 0, 0, 0, None, explained_as=found)
+
+    assert seat_explained(seat(sound)) == []
+    assert "'incoherent': 100" in seat_explained(seat(broken))[0]
+    late = {"held": EXPLAINED_IDS - 1, "not-yet-delivered": 1}
+    assert "'not-yet-delivered': 1" in seat_explained(seat(late))[0]
+    # Nothing asked is never a pass.
+    assert "INCONCLUSIVE" in seat_explained(seat({}))[0]
+    assert "INCONCLUSIVE" in seat_explained(seat(None))[0]
 
 
 def test_s4_bounds_are_the_measured_peaks_times_one_and_a_quarter() -> None:
