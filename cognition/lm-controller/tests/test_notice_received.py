@@ -16,9 +16,11 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from mineworld_sdk.wire.contract import Observation
+from mineworld_sdk.wire.ids import EventId
 from scripted_seat import OBSERVER, PLACE, FakeClock, Link, ScriptedServer, spoke, until
 from support import completion, run
 from test_lockstep_seat import NOTHING, hello, serve, step
@@ -31,6 +33,10 @@ from test_speaking_hold import (
 
 from mineworld_cognition.backend.model import Completion, CompletionRequest
 from mineworld_cognition.controller.log import read_decisions
+from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.received import Received
+from mineworld_cognition.controller.triggers import Pending
+from mineworld_cognition.memory.names import NameBook
 
 ON: dict[str, object] = {"notice_received": True, "think_every_minutes": 0}
 BREAD, SOUP = "19", "20"
@@ -172,14 +178,16 @@ def test_what_came_while_asleep_is_told_on_waking_in_one_thought(tmp_path: Path)
     assert told == ["I notice that I am awake again.\nI now have: Bread from Bob; Soup."]
 
 
-@pytest.mark.parametrize(("kept", "lines"), [(1, ["I now have: Bread."]), (0, [])])
+@pytest.mark.parametrize(
+    ("kept", "lines"), [(2, ["I now have: Bread (2)."]), (1, ["I now have: Bread."]), (0, [])]
+)
 def test_a_line_said_to_me_goes_first_and_what_is_gone_by_then_is_not_told(
     tmp_path: Path, kept: int, lines: list[str]
 ) -> None:
     told = _lockstep(
         tmp_path,
         _seen(step(30), {}),
-        _seen(step(60, spoke("2", speaker=BOB, at=60)), {BREAD: 1}),
+        _seen(step(60, spoke("2", speaker=BOB, at=60)), {BREAD: 2}),
         _seen(step(90), {BREAD: kept}, named=False),
         _seen(step(120), {BREAD: kept}, named=False),
     )
@@ -199,6 +207,39 @@ def test_a_run_that_starts_again_compares_with_what_it_last_saw(
     assert told == (["I now have: Soup."] if while_away else [])
 
 
+def test_a_gain_that_grows_or_goes_while_it_waits_is_told_as_it_is_then() -> None:
+    """A consult is running, so what I got waits; what else I notice keeps its place in the same thought."""
+
+    def got(words: str) -> Trigger:
+        return Trigger(event=EventId("2"), kind="received", speaker=None, words=words)
+
+    pending = Pending()
+    pending.offer(got("").model_copy(update={"kind": "feeling", "words": "Hungry."}), 0, 0.0)
+    pending.add(got("One."), 0, 0.0, instead_of="")
+    pending.add(got("Two."), 30, 0.0, instead_of="One.")
+    assert [waiting.trigger.words for waiting in pending.held()] == ["Hungry.\nTwo."]
+    pending.add(got(""), 60, 0.0, instead_of="Two.")
+    assert [waiting.trigger.words for waiting in pending.held()] == ["Hungry."]
+    assert pending.superseded == 0
+
+    received, names = Received(), NameBook(cast(Any, None), {})
+    seen = [
+        Observation.model_validate(_seen(step(30 * n), held)["observation"])
+        for n, held in enumerate(({}, {BREAD: 1}, {}, {}))
+    ]
+    assert [received.observed(each, names) for each in seen] == [
+        None,
+        ("I now have: Bread.", ""),
+        ("", "I now have: Bread."),
+        None,
+    ]
+
+    alone = Pending()
+    for words, earlier in (("One.", ""), ("", "One."), ("", "")):
+        alone.add(got(words), 0, 0.0, instead_of=earlier)
+    assert alone.held() == ()
+
+
 # ── Hosted ────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -211,9 +252,7 @@ def test_a_hosted_seat_tells_a_gain_once_and_remembers_what_it_saw(tmp_path: Pat
     async def life(*frames: str) -> list[str]:
         model = _Model()
         link = Link(_welcome_at_scale(12), frames[0])
-        runner = _runner(
-            tmp_path, ScriptedServer(link), model, FakeClock(), notice_received=True
-        )
+        runner = _runner(tmp_path, ScriptedServer(link), model, FakeClock(), notice_received=True)
         task = asyncio.create_task(runner.run())
         await until(lambda: "join" in link.kinds(), "the join")
         await _settle()

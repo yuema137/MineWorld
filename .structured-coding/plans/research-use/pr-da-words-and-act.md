@@ -266,6 +266,7 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | **A lockstep run killed inside a decision** (2026-12-24, red team R2) | The state is saved after every request the world accepts, so the run resumes after that instant and sends nothing twice. The half still open is lost, and that decision has no row in the log |
 | **To read again before it is built**: `pr-lt-e-lockstep.md` | It still counts 4 requests a decision (`MAX_SUBMITS`); it is 5 since DA-1 |
 | DA-1 | [x] implementation, on the code of `pr-spoken-claims.md` · [ ] validation · [ ] logic review |
-| DA-3 | [ ] implementation · [ ] validation · [ ] logic review |
+| **DA-3 as built** (2026-12-24) | The line gives the count: `I now have: Bread from Everyday Mart; Soup (2 more, 3 in all).` A gain waits until a consult begins on it, and joins another thought that waits and is told in words, so waking makes one. It is taken back if the item is gone first. An unnamed giver is left out. A hosted seat keeps the state in one row of its memory, written only with the switch on; a lockstep seat in its state file. The needs-prompting report does not know the trigger yet, as §6 says |
+| DA-3 | [x] implementation · [ ] validation · [ ] logic review |
 | DA-2 | [ ] implementation · [ ] validation · [ ] logic review |
 | The paid arms (§6) | [ ] registered · [ ] run · [ ] read |

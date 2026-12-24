@@ -39,9 +39,9 @@ class ReceivedState(CognitionModel):
 
     held: dict[EntityIdField, int] | None = None
     """What I held at my last observation awake; `None` before the first, which only sets it."""
-    gained: dict[EntityIdField, int] = Field(default_factory=dict)
+    gained: dict[EntityIdField, int] = Field(default_factory=dict[EntityIdField, int])
     """What I have got since and not been told."""
-    names: dict[EntityIdField, str] = Field(default_factory=dict)
+    names: dict[EntityIdField, str] = Field(default_factory=dict[EntityIdField, str])
     """The names of the gained kinds, as the place where I got them gave them."""
     givers: tuple[Giver, ...] = ()
     """Who handed me what, from the facts I perceived."""
@@ -68,7 +68,8 @@ class Received:
             self._now(givers=(*self.state.givers, *handed))
 
     def observed(self, observation: Observation, names: NameBook) -> tuple[str, str] | None:
-        """The line to tell now, and the one it replaces, if that still waits; `None` when there is nothing to tell."""
+        """The line to tell now, and the one it replaces, if that still waits; `None` when there is neither. The new line
+        is empty when what waited to be told is gone again."""
         if observer_asleep(observation):
             return None
         state, held = self.state, holdings(observation)
@@ -90,7 +91,7 @@ class Received:
         earlier = state.told
         line = _line(gained, held, labels, givers, names)
         self._now(held=held, gained=gained, names=labels, givers=givers, told=line)
-        return (line, earlier) if line else None
+        return (line, earlier) if line or earlier else None
 
     def consulted(self, trigger: Trigger) -> None:
         """A consult begins on `trigger`: what it tells is told."""
