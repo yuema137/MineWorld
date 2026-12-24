@@ -1,7 +1,11 @@
 # PR OW: an act that expresses the person's own will is never made by a fallback
 
-**Lifecycle:** `DRAFT` r2 (red team 2026-12-23, O1 to O3 applied). No code before the operator approves §3 and §6.
-**Base:** `origin/main` at `4824a74ab`. **Branch:** `docs/plan-own-will-acts`.
+**Lifecycle:** `DESIGN FROZEN (operator, 2026-12-23)`, relayed by the coordinator. The ruling of §1 and both switches of §5
+(S1 and S2, "stop both", with the restart limit named) are the operator's. Option A of §3 is the coordinator's choice: it
+changes nothing a player or a save can see. The red team confirmed r2 freezable (`_reviews/892-893-882r3-20261223.md`, W1
+and W2 applied). Scope, invariants and acceptance are frozen; progress and evidence stay writable.
+**Base:** `origin/main` at `4824a74ab`. **Branches:** `docs/plan-own-will-acts` (this note),
+`impl/own-will-acts` (the code, one PR from main).
 
 ## 1. The ruling and what happens today
 
@@ -31,14 +35,14 @@ false, whatever it goes on to change.
 | --- | --- | --- |
 | `vote`, `propose` | yes | It counts as this person's voice, and as nothing else. No fallback proposes today; declaring it keeps that true of later models |
 | signing or endorsing (none exists yet) | yes, by the System that adds it | The same test |
-| `penalize` | the operator decides (§6, question 2) | A fine is the manager's own choice, and it is not needed to keep anybody living |
+| `penalize` | yes (S2) | A fine is the manager's own choice, and it is not needed to keep anybody living |
 | `eat`, `sleep`, `walk-to`, `buy`, `sit` | no | They keep the person living, which is what a fallback is for |
 | `accept-invitation`, `decline-invitation`, `give` | no | Everyday dealings; with an invitation, somebody is waiting for the answer |
 | `talk`, `send-message`, `publish-notice` | no | Speech by the fallback, and how it is remembered, belongs to the memory design (#885) |
 
 ## 3. The declaration (public contract change)
 
-**A. Through the composed world (recommended).** The kernel's `System` trait gains one method with a default, so no
+**A. Through the composed world (chosen).** The kernel's `System` trait gains one method with a default, so no
 existing System changes:
 
 ```rust
@@ -53,6 +57,8 @@ declared act that the System does not provide is refused at installation.
   kept beside it, in the registry's entry, and never enters `SystemDeclaration`, `InstalledSystemRecord` or
   `check_composition`. That is also right in substance: it says who may choose, not what the state is. The save format
   number does not change.
+- **Read once (W1).** The answer is read once, at installation. A world restored from a save takes it from the installed
+  code, never from the save.
 - **One wrapper.** At start a host collects the declared types from the registry. It wraps the model of each seat whose
   *assigned* model is out of process (`ResolvedSeat::assigned`). The wrapper is a `SeatModel` in `cognition/decision`. For
   `decide` and `step` it removes the declared offers from the observation, then asks the real model.
@@ -79,24 +85,29 @@ know who drives a person, E-8).
 - **Reports** gain one row: eligible people who did not vote. Turnout will fall, and v2.3's vote counts cannot be
   compared with later ones.
 
-## 5. Two switches of the same mechanism
+## 5. Two switches of the same mechanism, both on
 
-Neither needs a second mechanism. Each is included or left out by the operator's answer in §6.
+Neither needs a second mechanism. The operator switched both on.
 
 - **S1. A seat that a player or an outside agent has left.** The server gives it back to its assigned model, usually
   `rule`, which then votes for the person. With S1, `HostedBinding` says whether the seat has been driven by a connection
-  since the server started, and the wrapper is applied from then on. A seat nobody ever joined votes as before. Limit: the
-  server does not store who drove a seat, so after a restart its `rule` votes again until somebody joins.
+  since the server started, and the wrapper is applied from then on. A seat nobody ever joined votes as before.
+  **Limit (W2, accepted):** the server does not store who drove a seat. After a server restart, `rule` votes again for a
+  seat that a player left, until somebody joins it.
 - **S2. A fine in a model-controlled manager's name.** With S2, employment declares `penalize` in `own_will()`. A manager
   on `rule` or `motivated` still fines. An `lm` manager's lateness case stays with the manager's own later consults.
 
-## 6. Questions for the operator
+## 6. Rulings, 2026-12-23
 
-1. A or B for the declaration? Recommended: A.
-2. May the fallback fine an employee in the name of a model-controlled manager? Recommended: no (S2 on).
-3. May `rule` vote for a person whose player or outside agent has left? Recommended: no (S1 on).
+| Question | Answer | By |
+| --- | --- | --- |
+| A or B for the declaration | A | coordinator |
+| May the fallback fine an employee in the name of a model-controlled manager | no (S2 on) | operator |
+| May `rule` vote for a person whose player or outside agent has left | no (S1 on), restart limit accepted | operator |
+| Does an `lm` seat without a model process ever vote | never: no own decision means no vote, whatever the reason | operator |
+| Speech by the fallback | belongs to the memory design (#885) | coordinator |
 
-Answered: an `lm` seat without a model process never votes. Speech by the fallback goes to #885.
+If #845 lands first it removes `SeatModel::step`; the wrapper then covers `decide` only.
 
 ## 7. Acceptance
 
@@ -110,9 +121,20 @@ Answered: an `lm` seat without a model process never votes. Speech by the fallba
    composition is byte-identical to the old one's.
 7. **O3:** a wrapped and an unwrapped model get the same consult instants, reply consults included. In a world that offers
    no declared act the two histories are identical.
-8. S1, if chosen: a player joins and leaves, then a ballot opens: no vote. A seat nobody joined votes.
-9. S2, if chosen: an `lm` manager's fallback does not fine; a `rule` or `motivated` manager with the same settings does.
+8. S1: a player joins and leaves, then a ballot opens: no vote. A seat nobody joined votes.
+9. S2: an `lm` manager's fallback does not fine; a `rule` or `motivated` manager with the same settings does.
 
 Mutants that must be caught: the wrapper is not applied in `run`; not applied in `server`; `Vote` is not declared; the
 wrapper is applied to a `rule` seat; the declaration enters the composition; `addressed` answers `None` in the wrapper;
-with S1, the returned seat is not marked.
+the returned seat is not marked.
+
+## 8. Execution contract
+
+One PR from main, branch `impl/own-will-acts`, worktree `/Users/yuema137/mineworld-worktrees/impl-own-will`. Paths: `kernel`,
+`cognition/decision`, `server` (seat binding), `systems/{governance,employment}` (the declaration only), `tools/cli`, and the
+documents with their record `ARC-399`. No model calls and no spending. Rust builds run in the shared slot, one package at
+a time, when the coordinator gives it.
+
+| Item | Implementation | Validation | Logic review |
+| --- | --- | --- | --- |
+| Declaration, wrapper, both hosts, S1, S2, tests, documents | [ ] | [ ] | [ ] |
