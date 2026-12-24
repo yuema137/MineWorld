@@ -80,6 +80,7 @@ pub mod components;
 pub mod dispatch;
 pub mod entities;
 pub mod error;
+pub mod own_will;
 pub mod process;
 pub mod registry;
 pub mod relations;
@@ -99,6 +100,7 @@ pub use components::ComponentStore;
 pub use dispatch::{CASCADE_DEPTH_LIMIT, Dispatched};
 pub use entities::{EntityRegistry, EntityRegistrySnapshot};
 pub use error::KernelError;
+pub use own_will::OwnWillActs;
 pub use process::{
     InterruptOutcome, InterruptRequest, Interruptibility, Process, ProcessKind, ProcessPhase,
     ProcessStart, ProcessStore,

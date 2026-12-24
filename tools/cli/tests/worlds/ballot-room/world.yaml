@@ -1,0 +1,38 @@
+# Ballot Room — a test-only World Pack (`pr-own-will-acts.md` §7, `ARC-407`): not a reference world.
+#
+# Three residents stand in one hall all day, and one ballot is open from 08:00 to 16:00. Ada and Bo are seats; Cy is
+# nobody's. Nothing in any crate names this world; `tools/cli/tests/own_will.rs` reads it by path, and
+# its smaller sibling `tools/cli/tests/fixtures/before-own-will/ballot-hall` has a save made before `ARC-407`.
+
+world:
+  id: ballot-room
+  name: Ballot Room
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - conversation
+  - governance
+
+configure:
+  - governance
+
+places:
+  - hall
+
+population:
+  - ada
+  - bo
+  - cy
+
+seats:
+  - ada
+  - bo
+
+begins: "07:00"

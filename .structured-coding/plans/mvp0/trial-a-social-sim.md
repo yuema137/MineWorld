@@ -266,8 +266,9 @@ grep -E '^\[mineworld\]|faults' $T/alice-lm-run.txt
 
 You should see: `alice lm → rule (run hosts no out-of-process model unless run --cognition hosts it in lockstep)`
 in the listing (the listing names `run --cognition`, ARC-383), a run header ending
-`(11 rule); alice: lm → rule (run hosts no out-of-process model)`, and the run completes with Alice driven
-by her fallback, `rule`. The world never needs a model. (This example list replaces Market Town's
+`(11 rule); alice: lm → rule (run hosts no out-of-process model; its fallback leaves own-will acts alone)`,
+and the run completes with Alice driven by her fallback, `rule`, which casts no vote in her name (ARC-407). The world
+never needs a model. (This example list replaces Market Town's
 own `decisions.yaml`, so its runs have no wake spread; that is the list's choice, not a fault.)
 
 ### Check 10 — an LM seat that remembers (A-5, A-6) · main; qwen; luna

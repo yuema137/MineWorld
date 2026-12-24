@@ -4,11 +4,13 @@
 
 mod support;
 
-use mineworld_contracts::{ActionResult, Rejection, Visibility};
+use mineworld_contracts::{Action, ActionResult, Rejection, Visibility};
 use mineworld_governance::{
-    ALREADY_VOTED, BALLOT_OPEN, BallotClosed, BallotId, BallotOpened, Change, Choice, Outcome,
-    PROVISION_IN_FORCE, Propose, ProvisionEnacted, ProvisionId, ProvisionRepealed, Vote, Voted,
+    ALREADY_VOTED, BALLOT_OPEN, BallotClosed, BallotId, BallotOpened, Change, Choice,
+    GovernanceSystem, Outcome, PROVISION_IN_FORCE, Propose, ProvisionEnacted, ProvisionId,
+    ProvisionRepealed, Vote, Voted,
 };
+use mineworld_kernel::System;
 use support::{HOUR, MINUTE, Town, file, of, rejected};
 
 const OPENS: i64 = HOUR;
@@ -16,6 +18,15 @@ const CLOSES: i64 = HOUR + 60 * MINUTE;
 
 fn fines() -> ProvisionId {
     ProvisionId::new("fines").expect("an id")
+}
+
+/// A vote and a proposal count as the person's voice and as nothing else (`ARC-407`): these two, and no other act.
+#[test]
+fn a_vote_and_a_proposal_are_the_acts_of_own_will() {
+    assert_eq!(
+        GovernanceSystem.own_will().acts(),
+        [Vote::ACTION_TYPE, Propose::ACTION_TYPE]
+    );
 }
 
 /// The one closing of ballot 1: its tallies and outcome.
