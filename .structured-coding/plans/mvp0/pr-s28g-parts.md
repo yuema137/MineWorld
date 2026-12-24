@@ -1,9 +1,9 @@
 # PR S28-g2: the 100-person memory gate runs in parts
 
-`DRAFT r2` (2026-12-24). Not frozen: no code is written before the design is approved.
+`DRAFT r3` (2026-12-24). Not frozen: no code is written before the design is approved.
 
 **Base:** `origin/main` at `dc0273b48`.
-**Issues:** #846 (the weekly is red), #779 (closed: runner speed, not code), #790 (S-4 for the one-home worker).
+**Issues:** #846 (the weekly is red), #779 (closed: runner speed, not code), #790 (S-4, a separate small change; §8).
 **Amends:** `pr-s28g-scale-gates.md` §5.5 and its amendment of 2026-11-30. `ARC-83` gets a note.
 **Stays as ruled:** one file for 100 people on Linux and one file per block on macOS and Windows (QS28g-2), 300 days,
 the checks S-1 to S-9 and their bounds, weekly and before every release, 360 minutes for a job. **One check covers less
@@ -57,6 +57,11 @@ Measured on hosted runners on 2026-12-24 (run 51619681136) with the 100-person w
 The 760 MB are five copies of the save after 60 days. So the transfer takes under a minute. It replaces a run of the
 world of an hour or more in every part but one. Packing with `zstd` first saved about 16% and is not worth a step.
 
+**Sixty days do not prove three hundred.** The shape does not depend on it: at the measured 35 to 45 MB/s even 5 GB
+would take two to three minutes each way, against an hour for the world. The world job prints the size of its save, so
+the real figure is known after the first run. The run itself grew a little slower with each 20 days. If that goes on
+evenly, the world takes about 76 minutes on Linux and not 62; the parts are not affected.
+
 ### 2.2 Expected times, in minutes
 
 "Fast" is the Linux runner of 12-12; "slow" is 1.7 times that. For Windows there is only one finished run (12-12), which
@@ -70,7 +75,8 @@ measured stages of 12-12 raised by 19%.
 | Linux, part 3 | 5 | | 106 | 5 (2) | fast 117, slow 200 | slow about 240 |
 | Windows, world | 10 | 79 to 119 | | | 90 to 130 | about 155 |
 | Windows, part 1 | 10 | | 126 | 12 (4) | 149 | about 180 |
-| Windows, part 2 | 10 | | 145 | 24 (6) | 180 | about 215 |
+| Windows, part 2 | 10 | | 136 to 145 | 24 (6) | 171 to 180 | about 215 |
+| macOS, world and part 1 together | | | | | 279 today, plus a second build and the transfer | about 340 for both; each job alone stays well below 360 |
 
 - **The last Linux part has the largest file,** the canonical text of all 100 people and the checks of the whole file.
   In the run of 12-12 the text of 100 people took 1.1 s, so these add less than a minute. It has two people fewer and
@@ -94,10 +100,18 @@ measured stages of 12-12 raised by 19%.
   a save. `ScaleSpec` gets `part: tuple[int, int]` (k, n), by default (1, 1). `groups` gives the people of part k. The
   12-person gate and the probes call both stages in one process, as today.
 - **Layer.** `memory-scale-100` accepts `--shard world` and `--shard K/N`. No new layer.
-- **`weekly-scale-save-<system>`:** the closed save without `-wal`, and `world.json` with the commit, the world, its
-  instance, seed and days, and the SHA-256 of the save. Kept for 7 days.
-- **`weekly-scale-chain-<k>`:** the closed `memory.sqlite` and `part.json` (§3). Kept for 7 days.
-- **Every hand-over is uploaded with `if-no-files-found: error`,** so an empty one fails in the job that made it.
+- **`handover-save-<system>`:** the closed save without `-wal`, and `world.json` with the commit, the world, its
+  instance, seed and days, and the SHA-256 and size of the save. Kept for 7 days. **The SHA-256 is taken before the
+  first `inspect` or `perceived`,** on both sides, because both open the save for writing (WAL mode).
+- **`handover-memory-<k>`:** the closed `memory.sqlite` and `part.json` (§3). Kept for 7 days.
+- **The hand-overs are not named `weekly-…`.** `report` downloads `weekly-*`, and would fetch about 2 GB with them.
+- **Every hand-over is uploaded with `if-no-files-found: error` and `overwrite: true`.** An empty one then fails in the
+  job that made it, and a job that is run again can replace its own; without `overwrite` the upload refuses the name.
+- **Every job puts its `world.json` or `part.json` into its verdict artifact** (`weekly-…`) as well. Linux part 3, both
+  Windows parts and macOS hand nothing on, so `report` could not check them otherwise.
+- **S-2 and S-3 count everybody in the file,** not only the people of this process: from the second Linux part on, the
+  file holds more people than the process absorbed.
+- **Each part prints its process's memory after every person** (§3.1).
 - **Rebuilds (S-5):** the ten sampled people stay the same ten. Each part rebuilds those of its own people.
 
 ## 3. The chain's file equals the file of one pass
@@ -138,14 +152,16 @@ Today one Linux process absorbs 100 people, and S-4 bounds its peak memory. In t
 So memory that grows from person to person inside one process would be seen up to 34 people and not to 100. A real host
 runs one process for as many people as live in its world.
 
-What is known: in the finished run of 12-12 the one process peaked at 242 MB after 100 people, no more than the gate
-with 12 people (240 MB). Nothing that grows has been seen. The bound stays, S-4 is judged in every part, and the report
-says "34 people per process". On macOS and Windows nothing changes: there a process always absorbed one block of 12.
+What is known: in the finished run of 12-12 the one process peaked at 242 MB after 100 people, about as much as the gate
+with 12 people (240 MB). Nothing that grows has been seen. Each part prints its process's memory after every person, so
+a steady rise would show long before the 34th. The bound stays, S-4 is judged in every part, and the report says "34
+people per process". On macOS and Windows nothing changes: there a process always absorbed one block of 12.
 
 ## 4. What a failed or cancelled job reports
 
-Later parts of the chain run even if an earlier one failed (`if: always()`), so each writes its own verdict. Every job
-is a row of its own in `WEEKLY_JOBS`: four for Linux, three for Windows, two for macOS.
+Later parts of the chain run even if an earlier one failed (`if: !cancelled()`), so each writes its own verdict. They do
+not start after somebody has cancelled the week, as `always()` would let them. Every job is a row of its own in
+`WEEKLY_JOBS`: four for Linux, three for Windows, two for macOS.
 
 | What happens | Row of that job | Rows that depend on it | The week |
 | --- | --- | --- | --- |
@@ -160,8 +176,8 @@ is a row of its own in `WEEKLY_JOBS`: four for Linux, three for Windows, two for
 - **A part that did not finish passes nothing on.** The artifact is written only after the last commit and the digest. A
   file from an unfinished part can therefore not be taken up.
 - **"Re-run failed jobs" continues from the job that failed.** The earlier hand-overs stay (to be confirmed in the first
-  run). The upload replaces a file of the same name. After it, files and verdicts of different attempts lie side by
-  side; §6 says how the report tells whether they belong together.
+  run). The upload replaces a file of the same name (`overwrite: true`). After it, files and verdicts of different
+  attempts lie side by side; §6 says how the report tells whether they belong together.
 - **GitHub counts a skipped job as no failure.** So the workflow alone would not be red if a middle part were skipped.
   The `report` job is what makes it red: a row without a verdict is INCONCLUSIVE, and any row that is not PASS makes the
   report fail. That rule exists today; §6 tests it for a skipped part.
@@ -203,7 +219,8 @@ finished within eight days, and a red one counts as finished. The alarm for a re
   once.
 - Each part needs its system's world job and downloads its save. Each Linux part from the second on needs the one before
   it and downloads its file.
-- Every hand-over has `if-no-files-found: error`.
+- Every hand-over has `if-no-files-found: error` and `overwrite: true`, and no hand-over is named `weekly-…`.
+- Every job's verdict artifact holds its `world.json` or `part.json`; a missing one makes the report red.
 - Every job has 360 minutes. The rule "exactly three jobs" becomes "one job for each entry of `WEEKLY_JOBS`".
 - A report with a skipped, cancelled or missing part is red, and so is one with a broken chain.
 
@@ -224,27 +241,11 @@ for 03:41), and a run will now last up to about 13 hours. So on Monday's nightly
 GitHub reports a time-out and a cancellation by hand with the same word, so the text names both. The marker that
 prevents repeats includes that run's number, so a new cut-off is said once. The nightly still starts nothing by itself.
 
-## 8. S-4 on the 12-person gate
+## 8. S-4 on the 12-person gate: not part of this design
 
-**The gate is red on macOS for this reason alone.** On both nights since #852 one check failed: the process peaked at
-342 and 348 MB, and the bound is 338 MB. The bound stays.
-
-**Likely cause, not yet measured in the gate.** For each of the ten people it follows, the harness itself keeps the id
-of every fact in a list, and then puts them all into a set, to draw 1,000 of them for S-9. No host does that. Two things
-point to it:
-
-- The gate with 100 people keeps no ids. Its largest process on macOS peaked at 162 MB before #852 and at 167 MB after.
-- In a small Python test, the list and the set together peak at 75 MB for 526,000 ids and at 110 MB for 640,000. The
-  step comes from the set, which doubles its table.
-
-**The measurement is prepared and waits for the build slot.** It absorbs the same saved 300-day café twice: once as the
-gate does, and once without the list. Each time two processes take six people each, so it shows what the list and the
-set cost, not the gate's exact peak. Its result goes here before this design is frozen. If the second run is not clearly
-below the bound, item 2 of §10 is dropped, and the cause is looked for in the memory code.
-
-**The change, if the cause is confirmed:** the 1,000 ids of S-9 are drawn while the facts are read, by a seeded
-reservoir, so 1,000 are kept instead of all of them. `explain` needs to know only whether a drawn id was perceived, and
-a drawn one always was. S-9 then asks the same question of a different sample of the same size.
+The nightly gate with 12 people is red on macOS because of S-4. That gate keeps the id of every fact for S-9; the gate
+with 100 people keeps none. So nothing in this design depends on it. The measurement, with the numbers that decide it,
+and the change are in #790.
 
 ## 9. Alternatives
 
@@ -264,11 +265,10 @@ a drawn one always was. S-9 then asks the same question of a different sample of
 
 1. The harness: the two stages, parts, `world.json`, `part.json`, the refusals, and the equality test. No workflow
    change yet.
-2. S-4: the harness keeps no list of ids (§8).
-3. `weekly.yml`, the layer's shard, `WEEKLY_JOBS`, the report's checks, the self-test, the alarm's text, the `ARC-83`
+2. `weekly.yml`, the layer's shard, `WEEKLY_JOBS`, the report's checks, the self-test, the alarm's text, the `ARC-83`
    note, and the amendment in `pr-s28g-scale-gates.md`.
-4. Before the merge: the 300-day café as four parts against one pass (§3).
-5. Before the merge: one run of the workflow on a `scratch/…-weekly` branch. It uses hosted runners for up to about 13
+3. Before the merge: the 300-day café as four parts against one pass (§3).
+4. Before the merge: one run of the workflow on a `scratch/…-weekly` branch. It uses hosted runners for up to about 13
    hours and costs no money. It needs the coordinator's word first.
 
 | Acceptance | |
@@ -285,14 +285,17 @@ a drawn one always was. S-9 then asks the same question of a different sample of
 | Commit | Implemented | Validated | Reviewed |
 | --- | --- | --- | --- |
 | Design r1 | [x] | the trial of §3 | [x] red team, 2026-12-24: do not freeze; D1 to D7 |
-| Design r2 | [x] D1 to D7 taken in | the transfer of §2.1; the measurement of §8 is waiting | [ ] red team |
+| Design r2 | [x] D1 to D7 taken in | the transfer of §2.1 | [x] red team, 2026-12-24: PASS for the freeze with E1 to E6 |
+| Design r3 | [x] E1 to E6 taken in | N/A: text only | N/A: no further look asked for |
 
 ## 11. Questions for the operator
 
-**Q-P-1. The gate before a final release takes longer: 7 to 13 hours instead of at most 6. Is that acceptable?** It is
-the time from starting the gate to being allowed to tag. Today the gate would be faster, but it cannot finish.
-*Recommendation: yes.* It can run overnight. The time falls only if Linux no longer puts all 100 people into one file.
+**Q-P-1. The gate before a final release takes longer: 7 to 13 hours instead of at most 6, about 15 if the world grows
+by another fifth, plus the wait for runners. Is that acceptable?** It is the time from starting the gate to being
+allowed to tag. Today the gate would be faster, but it cannot finish. *Recommendation: yes.* It can run overnight. The
+time falls only if Linux no longer puts all 100 people into one file.
 
 **Q-P-2. On Linux, may the memory check see 34 people in one process instead of 100?** The size of the one file with 100
 people is still checked. What is lost: a slow growth of the program's memory that shows only after more than 34 people
-(§3.1). *Recommendation: yes.* The finished run with 100 people in one process used no more memory than the one with 12.
+(§3.1). Each job prints its memory after every person, so a steady rise would show earlier. *Recommendation: yes.* The
+finished run with 100 people in one process used about as much memory as the one with 12.
