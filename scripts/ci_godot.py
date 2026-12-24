@@ -229,6 +229,46 @@ QC5B_RULED = frozenset({"two_d_display_settings_take_effect",
 OSES = ("Linux", "Darwin", "Windows")
 
 
+def ignores_godot_tests(text: str) -> bool:
+    """Whether a test file has an ignored test that needs Godot."""
+    return bool(GODOT_IGNORE.search(text) or (GODOT_MODULE.search(text) and ANY_IGNORE.search(text)))
+
+
+def godot_test_files() -> set[str]:
+    """The CLI's test files with an ignored test that needs Godot; no other crate has one (2026-12-24)."""
+    return {path.stem for path in (ROOT / "tools/cli/tests").glob("*.rs")
+            if ignores_godot_tests(path.read_text(encoding="utf-8"))}
+
+
+def workflow_layers(texts: list[str]) -> set[str]:
+    """The words that the workflows give as layers, comments left out."""
+    lines = [line for text in texts for line in text.splitlines() if not line.lstrip().startswith("#")]
+    return {word for line in lines for found in WORKFLOW_LAYERS.findall(line) for word in found.split()}
+
+
+def job_test_targets(layers: dict[str, list[list[str]]], used: set[str]) -> set[str]:
+    """The test targets that the used layers run with `--ignored`: named in a command, or GODOT_TESTS by `tests`."""
+    commands = [command for name, commands in layers.items() if name in used for command in commands]
+    named = {command[command.index("--test") + 1] for command in commands
+             if "--test" in command and "--ignored" in command}
+    return named | (set(GODOT_TESTS) if ["python3", "scripts/ci_godot.py", "tests"] in commands else set())
+
+
+def godot_job_targets() -> set[str]:
+    """[`job_test_targets`] of this repository's layers and workflows."""
+    import ci_layer  # here: ci_layer's own programs start this one
+    texts = [path.read_text(encoding="utf-8") for path in sorted((ROOT / ".github/workflows").glob("*.yml"))]
+    return job_test_targets(ci_layer.LAYERS, workflow_layers(texts))
+
+
+def unrun_failures(files: set[str], run: set[str], not_run: dict[str, str]) -> list[str]:
+    """Every ignored Godot test file is run by a job or listed as not run; never both, and no stale entry."""
+    return ([f"{name}: ignored Godot tests that no job runs; add it to GODOT_TESTS or to a layer that a workflow runs"
+             for name in sorted(files - run - set(not_run))]
+            + [f"{name}: in GODOT_NOT_RUN, but a job runs it" for name in sorted(run & set(not_run))]
+            + [f"{name}: in GODOT_NOT_RUN, but it has no ignored Godot test" for name in sorted(set(not_run) - files)])
+
+
 def ruled_list_failures(unrunnable: dict[str, str]) -> list[str]:
     """The not-run list must be exactly the QC-5b ruling's names."""
     extra, missing = sorted(set(unrunnable) - QC5B_RULED), sorted(QC5B_RULED - set(unrunnable))
@@ -1022,6 +1062,12 @@ def self_test() -> int:
     truncated = ["[slice] drive: walking in", "  ok  the door opens"]
     seated = ["rows     345", "all seat checks pass"]
     tests = ["client_2d::a", "client_2d::b"]
+    unrun = unrun_failures(godot_test_files(), godot_job_targets(), GODOT_NOT_RUN)
+    planted = {"used": [["cargo", "test", "--test", "a", "--", "--ignored"]],
+               "idle": [["cargo", "test", "--test", "b", "--", "--ignored"]],
+               "clients": [["python3", "scripts/ci_godot.py", "tests"]]}
+    for failure in unrun:
+        print(f"[self-test] {failure}")
     cases = [
         *ci_ignored.self_test(set(GODOT_TESTS) | set(GODOT_NIGHTLY)),
         ("a summary pass and no FAIL line is PASS", judge_probe(passing)[0] == "PASS"),
