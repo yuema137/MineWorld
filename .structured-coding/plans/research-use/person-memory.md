@@ -473,6 +473,10 @@ retention and retrieval over the same stream, so two designs are compared on the
   The thresholds are chosen, not derived, and stand before the first run. If one is missed, the section's split or size is changed and the result is reported with both figures. The threshold is not moved.
 - **Long horizons without cost:** `rule` and `drive` worlds of 30, 100 and 300 days for M-1, M-3, M-4, M-8 and M-9. The recorded LM sessions are 3 days long and say nothing about weeks. A 14-day LM session is the smallest that would; it is a paid run and is **not** requested here.
 - **What only a live model shows:** whether people *use* what they are shown. Reported from the next approved session, never gated: contradictions of one's own recorded acts (Bob's case), answers that state a value on the page, meals after passing a shop they know.
+- **Conditions of the first language-model run with `recollection`** (coordinator, 2026-12-24). T-12 shows that the page states what `rule` people did. It is **no proof that a model uses it**, and no report may cite it as such. The run is not requested here and has a budget and an approval of its own. Its plan states, and its report gives, beside the points above:
+  - **How full the section is:** at each consult, its bytes, and whether a row the person held found no room in the 600 bytes; the share of consults where that happened, per person and world day. `rule` people repeat a few purchases, so T-12 says little about this.
+  - **Whether decisions use the rows:** the share of decisions with the section on the page whose recalls cite a fact that a row of the section states, by slot; and, among spoken lines that state a value on the page, how many agree with the row. A fact that another section also showed is counted apart. An uncited use is not seen, so the share is a lower bound, and no use found is reported as such.
+  - Both are counted from the decision logs, by a tool that exists and is tested before the run.
 - **Declared before the run:** measures, slots and seeds. `held_days` is never tuned on M-1.
 
 ## 8. Cost
