@@ -390,7 +390,9 @@ the hours at which LM people eat. The file is the only way to give a person a us
 | RD-FN1-1 | "Within 60 min of each other" counts from the meal's first act, so that grazing is not one endless meal | accepted 2026-12-24 |
 | RD-FN1-2 | All eight parameters are base only | accepted 2026-12-24 |
 | RD-FN1-3 | `energy_feeling: on` is accepted and does nothing until FN-3; the reference says so | accepted 2026-12-24 |
-| OI-FN1-1 | Open until #871 is on main: its `systems/needs/src/occasion.rs` (`next_felt_change`) bisects hunger, which is wrong once hunger can fall between facts, and merges without a conflict. It and `motivation/src/next_change.rs` must both call `felt_hunger::next_change`, with a test in which hunger falls between two facts and the occasion comes at the right second; then T-7 | [ ] |
+| OI-FN1-1 | Open until #871 is on main. (a) `systems/needs/src/occasion.rs` finds hunger's next change by bisection, wrong once hunger can fall, and merges without a conflict. Its `bisect` reads hunger and linear tiredness as one pair: split them; hunger calls `felt_hunger::next_change`, tiredness keeps the bisection; the header says so. (b) `motivation/src/next_change.rs` calls the same function and keeps #871's skip-ahead for KSS. (c) A test in which hunger falls between two facts and the occasion comes at the right second. (d) #871's MODULE_SPEC text and the `needs` row of `ARC-398`'s owner audit. (e) T-7 | [ ] |
+| OI-FN1-3 | The Market Town save under `tools/cli/tests/fixtures/visitor-in-flats/` holds `needs` version 4 and is refused. Recorded again once, after #871 has recorded it for `group-activity` 4; then T-1 of `client_3d_undrawn`, which no CI list runs, by hand | [ ] |
+| OI-FN1-4 | For FN-4 to count: `drive` keeps its walk to food through a swell, but food below `hungry` is no candidate on arrival, so somebody may arrive and not buy for a while | [ ] |
 | OI-FN1-2 | Open until `drive` is on main: the half of T-9 in which `drive` acts | [ ] |
 
 ### 12.2 FN-1: evidence

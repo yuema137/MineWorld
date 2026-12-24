@@ -2874,7 +2874,8 @@ provision the section names (every balance folded, the in-force set changed in t
 Process, rates re-read). The pack states no fact while running, only `motivation-interactions-configured` at genesis.
 
 **Urges** on one 0 … 1 000 scale (Cabanac 1992): `company = max(0, b)`, `solitude = max(0, −b)` (owned); `food =
-food_curve(hunger)` with hunger from `needs`' own `Needs::current` (the unitless level, or `1 000·(1 − N/C)`), `sleep
+food_curve(hunger)` with the hunger the person feels, from `needs`' own `felt_hunger` (the level under `hunger_feeling:
+level`; under `meal-swells` the level less its relief, `ARC-401`), `sleep
 = sleep_curve(kss_tenths)` under `three-process` (awake only; read at the grid instant `⌊t/g⌋·g` from the epoch, or
 at needs' last fold if later) or `tiredness_curve(tiredness)` under `linear` (derived). `motivation` never recomputes
 hunger or KSS from `Needs` fields. Bands: thresholds per urge; words — `company`: `content`, `wanting-company`,
@@ -2889,7 +2890,8 @@ state or instant is disclosed.
 
 **`next_band_change(read, person, at) -> Option<WorldTime>`** (published, host-only, `ARC-397` item 5): the first
 instant after `at` at which any of the Person's bands changes absent new facts, or `None` within 48 h — bisection to
-the second for the owned balance, `food` and linear `sleep` (each monotone between facts), a scan of grid instants for
+the second for the owned balance and linear `sleep` (each monotone between facts); for `food`, `needs`' own
+`felt_hunger::next_change`, since a felt hunger may rise and fall between facts; a scan of grid instants for
 three-process `sleep`. Never in a record, Observation, render or label; MT-2's host-only scheduling channel calls it.
 
 **Configuration** `configure/motivation.yaml` (the pack's Interaction List section, `ARC-63`): `motives` (`[social,

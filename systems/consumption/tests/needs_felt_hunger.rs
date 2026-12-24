@@ -182,6 +182,35 @@ fn nobody_is_told_a_usual_meal_time() {
     assert!(before.is_subset(&after));
 }
 
+/// A night between two meals keeps the habit: falling asleep and waking each store the person's needs anew, and
+/// the usual time is still there, so hunger comes back around noon the next day.
+#[test]
+fn a_night_s_sleep_keeps_the_usual_meal_times() {
+    let mut town = lunch_then_nothing(SWELLS);
+    let habit = |town: &Town| town.needs("hal").expect("needs").usual_meals().copied();
+    let after_lunch = habit(&town);
+    assert!(after_lunch.is_some(), "lunch made a habit");
+    town.pass_to(on(0, 23, 0));
+    assert!(accepted(&town.sleep("hal", 480)));
+    let asleep = |town: &Town| town.disclosed("hal", "hal").expect("disclosed")["asleep"] == true;
+    town.pass_to(on(1, 3, 0));
+    assert!(asleep(&town));
+    assert_eq!(habit(&town), after_lunch, "asleep");
+    town.pass_to(on(1, 8, 0));
+    assert!(!asleep(&town));
+    assert_eq!(habit(&town), after_lunch, "awake again");
+    // The same numbers as without the night: see the table above.
+    for (at, felt, word) in [
+        (on(1, 10, 30), 888, "hungry"),
+        (on(1, 10, 45), 907, "famished"),
+        (on(1, 12, 0), 1_000, "famished"),
+        (on(1, 13, 30), 888, "hungry"),
+    ] {
+        town.pass_to(at);
+        assert_eq!(hunger(&town), (1_000, felt, word.to_owned()), "at {at:?}");
+    }
+}
+
 /// T-5: stopped between lunch and the next day's swell, and again after that lunch was missed, a world
 /// resumed from its stored components reads what one that never stopped reads.
 #[test]
