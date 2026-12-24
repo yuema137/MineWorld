@@ -18,6 +18,6 @@ jobs:
           cargo test --release --locked -p mineworld-cli --test station_visit -- a_month_at a_shove_into
           for m in 's/for from in \[0, 10, 20\]/for from in [20]/' 's/for from in \[0, 10, 20\]/for from in [0, 20]/'; do
             sed -i "$m" tools/cli/tests/station_visit.rs; git diff --quiet && echo "MUTANT: nothing changed"
-            cargo test --release --locked -p mineworld-cli --test station_visit -- a_month_at 2>&1 | grep -E "MUTANT|only|test result" | sed "s|^|MUTANT $m: |"; git checkout -q -- tools
+            cargo test --release --locked -p mineworld-cli --test station_visit -- a_month_at 2>&1 | grep -E "MUTANT|only|test result" | sed "s|^|MUTANT $m: |" || true; git checkout -q -- tools
           done
         shell: bash
