@@ -573,7 +573,7 @@ def ignored_coverage() -> dict[str, str]:
 
     coverage = {name: "godot" for name in ci_godot.GODOT_TESTS}
     coverage |= dict.fromkeys([*ci_godot.GODOT_NIGHTLY, *ci_layer.ACCEPTANCE,
-                               *(test.split("::")[0] for test in ci_ignored.KNOWN_FAILING)], "late")
+                               *(ci_ignored.parts(test)[1] for test in ci_ignored.KNOWN_FAILING)], "late")
     for area, command in ci_layer.PYTHON_AREA_COMMANDS:
         if target(command):
             coverage.setdefault(target(command), area)

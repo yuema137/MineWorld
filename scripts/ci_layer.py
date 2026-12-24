@@ -282,7 +282,8 @@ LAYERS.update({
          "-p", "mineworld-cli", "-p", "mineworld-consumption", "-p", "mineworld-sleep",
          *[part for target in ACCEPTANCE for part in ("--test", target)],
          "--", "--exact", *[name for names in ACCEPTANCE.values() for name in names]],
-        # Tests that fail on main, each with its issue: run, named in the night's report, never counted.
+        # Tests that fail on main, each with its issue: named in the night's report, and not counted while each fails as
+        # its issue says.
         ["python3", "scripts/ci_ignored.py", "known-failing"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
