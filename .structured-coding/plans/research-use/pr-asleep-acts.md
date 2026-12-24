@@ -1,9 +1,9 @@
 # PR AA: what a person who is asleep can do, and what they count as doing
 
-**Lifecycle:** `DRAFT r2` (2026-12-24): the red team's six corrections are taken in. Not frozen, and nothing here is
-approved. The
-operator's questions are in §10.
-**New public contract:** `System::restrains` in the kernel (§4.2, Q5). It is frozen with this design or not at all.
+**Lifecycle:** `DRAFT r3` (2026-12-24): the red team's six corrections and its four of the re-read are taken in. Not frozen,
+and nothing here is approved. The operator's questions are in §10.
+**New public contract:** `Restrains`, declared by `System::restraint`, and the read `World::restrained`, in the kernel
+(§4.2, Q5). It is frozen with this design or not at all.
 **Base:** `origin/main` at `dc0273b48`. **Branch:** `docs/plan-asleep-acts` (this note; no code).
 **Issues:** #907 (asleep at the workplace counts as present) and #908 (a person who collapsed cannot `wake`, but can walk).
 **Related drafts:** #905 (what a sleeping person perceives), #906 (appointments). **Order of work:** §8.
@@ -57,9 +57,10 @@ from an `upcoming` consult, which #906 removes.
 
 The 17 collapses in Market Town that ended early had lasted 281 minutes (median), with 286 still to go.
 
-**What this means.** After #906, a model is hardly ever consulted while it sleeps, so #908 will rarely matter for model-driven
-people. It still matters for a person at the keyboard, an outside agent over MCP, and any controller that acts without being
-asked: they can walk out of a collapse. #907 matters more: one on-time shift in eight in Market Town was a sleeping one.
+**What this means.** After #906, a model is hardly ever consulted while it sleeps, so #908 will rarely matter for
+model-driven people. It still matters for a person at the keyboard, an outside agent over MCP, and any controller that acts
+without being asked: they can walk out of a collapse. #907 matters more: one on-time shift in eight in Market Town was a
+sleeping one.
 
 ## 3. How games and life treat it
 
@@ -71,25 +72,22 @@ asked: they can walk out of a collapse. #907 matters more: one on-time shift in 
 
 [S1] stardewvalleywiki.com/Day_Cycle, [S2] stardewvalleywiki.com/Energy, [S3] rimworldwiki.com/wiki/Rest. All three are
 player-written wikis, read on 2026-12-24. RimWorld's rule fits a player who commands a group from above. Here the player
-*is* the
-person, so Stardew Valley is the closer case. I found no study to cite on how hard a collapsed person is to wake, so D8 keeps
-today's rule there.
+*is* the person, so Stardew Valley is the closer case. I found no study to cite on how hard a collapsed person is to wake,
+so D8 keeps today's rule there.
 
 ## 4. Two seams
 
 **Requirements:** `employment` does not learn what sleep is, no pack that owns an act names `sleep`, and the kernel learns
-nothing
-about sleep.
+nothing about sleep.
 
-There are two questions, and they belong to two owners. *Does this person take part in what goes on here?* is about being at a
-place, so it is presence's. *May this person make this request?* is about every act, also a message or a vote that has no
+There are two questions, and they belong to two owners. *Does this person take part in what goes on here?* is about being at
+a place, so it is presence's. *May this person make this request?* is about every act, also a message or a vote that has no
 place, so it is dispatch's.
 
 ### 4.1 Taking part: one contract with #905
 
 #905 gives presence a catalog in which a pack says whose senses are closed. The same shape answers our question: who is
-closed now,
-what a fact changes, one registration. So there is **one trait with two answers**, and not a second catalog:
+closed now, what a fact changes, one registration. So there is **one trait with two answers**, and not a second catalog:
 
 ```rust
 /// What a pack may close for a person for a while.
@@ -116,8 +114,8 @@ pub trait ClosesPeople: Send + Sync {
 
 - The two answers stay separate. `sleep` closes `TakingPart` for every sleep. It closes `Senses` only where
   `perceives_while_asleep` is false. So a world in which sleepers hear does not put them to work.
-- `mineworld_presence::takes_part(world, person)` returns yes, or no with the reasons. Nothing closed means yes. With `sleep`
-  removed, everybody takes part.
+- `mineworld_presence::takes_part(world, person)` returns yes, or no with the reasons. Nothing closed means yes. With
+  `sleep` removed, everybody takes part.
 - The three-valued answer of r1 is gone: whether a sleeper can get up matters only to acts, so it belongs to §4.2.
 
 **What changes in #905.** That design is not coded and waits for the operator, so nothing is pushed there now. When it is
@@ -131,43 +129,61 @@ answered:
 | `ARC-408` | names both answers. Its default, its parameter, D1, D2, D4 to D9 and all its tests stay as they are |
 
 If the operator has answered on #905 before its code starts, the trait is written in this form at once. Otherwise AA-1
-widens it.
-Neither way costs a second migration, because the trait is in no save.
+widens it. Neither way costs a second migration, because the trait is in no save.
 
 ### 4.2 Acts: a System may refuse an actor's act
 
-**A new public kernel contract.** `System` gains a method:
+**A new public kernel contract:** one trait, one declaration, one read.
 
 ```rust
-/// Whether this System lets `actor` make an act of this type now, whoever provides the act.
-/// Asked only of a System that declares it ([`System::RESTRAINS`]).
-fn restrains(&self, world: &WorldRead<'_>, actor: EntityId, action: &ActionTypeId) -> Result<(), Rejection> {
-    Ok(())
+/// A System that may refuse a person's act, whoever provides the act.
+pub trait Restrains {
+    /// Whether `actor` may make an act of this type now. A refusal names a code of this System's own.
+    fn restrains(&self, world: &WorldRead<'_>, actor: EntityId, action: &ActionTypeId) -> Result<(), Rejection>;
 }
-const RESTRAINS: bool = false;
+
+// in `System`: the only declaration. Read at installation, as `own_will` is.
+fn restraint(&self) -> Option<&dyn Restrains> { None }
+
+// in `World`: the one read. The first refusing System, in registration order, and its reason.
+pub fn restrained(&self, actor: EntityId, action: &ActionTypeId) -> Option<(SystemId, Rejection)>;
 ```
 
-- **Dispatch** asks every enabled System that declares it, in registration order, after it has found the provider and
-  before the
-  provider's `validate`. The first refusal is the answer.
-- **Presence** asks the same function for every offer it lists, before the owner's own refusal. So the offer and the
-  dispatch agree without any work by the owner.
-- **Limits.** It can only refuse. It sees the actor and the type of the act, not the payload. A disabled System is not
-  asked. It has
-  no effect on facts stated by a System itself, such as a wage.
-- The declaration is kept beside the `SystemDeclaration` and not in it, as `own_will` is (`ARC-407`): it is not written into
-  a save. The world's composition report names every System that restrains.
+- **One declaration.** Returning the trait is the declaration. There is no second flag that could be forgotten or say
+  something else. It is kept beside the `SystemDeclaration` and not in it, as `own_will` is (`ARC-407`), so it is not written
+  into a save. The world's composition report names every System that restrains.
+- **One read, three users.** Dispatch asks it after it has found the provider and before the provider's `validate`. Presence
+  asks it for the offers it lists, before the owner's own refusal, once per type of act in an observation. The words of the
+  refusal come from the System that it names. So there is one order and one answer.
+- **Who words it.** The refusing System supplies the words, in the answer and in the offer, for every act. Today `ARC-396`
+  item 2 sends a refusal to the pack that *provides* the act. `economy` would then be asked to word `overcome-by-sleep`,
+  which it does not know, and a person would read nothing. AA-2 amends that item: a refusal by restraint is worded by the
+  pack that restrains.
+
+**What a restraining System must keep to:**
+
+- **It ends without an act of that person.** Whatever it refuses must end by a Process with an end, or by a fact that
+  somebody else can cause. The kernel cannot prove this, so the contract demands it, and each restraining pack tests it with
+  **every** act refused, also across a restart. For `sleep`, every sleep ends by its alarm. Because each System keeps to it
+  alone, two Systems that refuse each other's ways out still both end.
+- **It says why,** with a code of its own, never a bare `Unavailable`.
+- **It raises its `VERSION`** when it begins, stops or changes what it restrains, because no save shows that.
+
+**Limits.** It can only refuse. It sees the actor and the type of the act, not the payload and not the target: what may be
+done *to* somebody is the question of the pack that provides the act. With several refusals the first in registration order
+is given; that order is part of the composition, so the answer is the same in every run. A disabled System is not asked. It
+has no effect on facts that a System states itself, such as a wage.
 
 | Way | For | Against |
 | --- | --- | --- |
-| **A. `System::restrains` in the kernel** (chosen) | One place. It holds for every act, also from a pack outside this repository that has never heard of it (`MODULE_SPEC.md` §3.2 supports such packs). Offer and dispatch cannot disagree. `sleep` alone holds the table of D6 | A new public kernel contract, to be frozen with this design |
+| **A. `Restrains` in the kernel** (chosen) | One place. It holds for every act, also from a pack outside this repository that has never heard of it (`MODULE_SPEC.md` §3.2 supports such packs). Offer and dispatch cannot disagree. `sleep` alone holds the table of D6 | A new public kernel contract, to be frozen with this design |
 | B. One line in the `validate` and the offers of 13 packs, asking presence (r1) | No kernel change | Thirteen owners edited for one capability. A pack that forgets the line lets a collapsed person act, and nobody notices. Our test can walk only the acts of this build. Presence would answer for messages and votes, which have no place |
 | C. A catalog in presence that dispatch does not know | No kernel change | Presence can grey out the offers, but it is not asked at dispatch. A client or an agent that sends the act anyway is let through |
 | D. The packs or the hosts read `Asleep` | none | Everybody learns what sleep is, or the rule lives outside the world |
 
 What the kernel learns is *a System may refuse an actor's act, and says why*. Dispatch and permission are already its
-business. It does
-not learn why anybody is refused. `health` can use the same method for its `awareness` (PS-4 of `person-states.md`).
+business. It does not learn why anybody is refused. `health` can use the same trait for its `awareness` (PS-4 of
+`person-states.md`).
 
 ## 5. #907: who is at work
 
@@ -175,8 +191,7 @@ not learn why anybody is refused. `health` can use the same method for its `awar
 `present_since` in `Employment` take that meaning.
 
 **D2.** `employment` hears the catalog's kinds (`subscribing_to_kinds`, `ARC-62`) and reads `change`. For an employee on
-shift who
-is at the workplace, taking part again is treated like arriving, and no longer taking part like leaving.
+shift who is at the workplace, taking part again is treated like arriving, and no longer taking part like leaving.
 
 | Case | What happens |
 | --- | --- |
@@ -187,15 +202,14 @@ is at the workplace, taking part again is treated like arriving, and no longer t
 | Woken and falls asleep again | Two spans worked, one complaint at most |
 
 **D3. Pay and goods.** Both follow the seconds worked, so time asleep earns nothing and produces nothing. **The person is
-told why.**
-`wage-due` gives only an amount, so the explanation is in `shift-ended`, which is stated in the same second:
+told why.** `wage-due` gives only an amount, so the explanation is in `shift-ended`, which is stated in the same second:
 
-- `shift-ended` gains `unpaid`: for each reason, the seconds at the workplace that did not count and the reason's code.
-  `Employment` keeps the running count for the shift in progress.
+- `shift-ended` gains `unpaid`: the total of seconds at the workplace that did not count, stated once, and the list of
+  reasons. If two packs close the same person at once, no second is counted twice. `Employment` keeps the running count for
+  the shift in progress.
 - `shift-started` gains the reason when the employee is at the workplace and does not take part.
 - `employment` takes the words from the catalog (`words`), so it names no sleep. A code that no installed pack can word is
-  shown as
-  "for another reason".
+  shown as "for another reason".
 - All new fields are left out when there is nothing to say. The schema versions of both facts rise from 1 to 2. Facts from
   before are read and worded as today.
 
@@ -208,35 +222,32 @@ told why.**
 | `late-for-shift`, absent, to the manager | "Bob did not come to their shift at the café on …" | "Bob did not work their shift at the café on …" |
 
 The last two are used for every absence. They are true in both cases, and they do not tell a manager something about sleep
-that they
-may not have seen. The clients' word lists change with them.
+that they may not have seen. The clients' word lists change with them. The model seat words a lateness itself:
+`complaint_line` in `controller/triggers.py` says "did not come to" too. It changes in the same commit, or a sleeper would
+read both sentences.
 
 **D4. When it is perceived.** Somebody who wakes during the shift gets their `late-for-shift` at that moment, awake. **An
-absence is stated
-at the end of the shift, when they may still be asleep.** It is addressed to them, so #905 lets it through, and a
-model-driven person is then
-consulted while asleep (`complaint`, one of the kinds that #905 accepts by name). After AA-2 somebody who collapsed cannot
-act on it before they wake (D6). They still know of it then. The manager gets the same complaint, wherever they are. That
-is today's rule for every
-lateness and is not changed here.
+absence is stated at the end of the shift, when they may still be asleep.** It is addressed to them, so #905 lets it
+through, and a model-driven person is then consulted while asleep (`complaint`, one of the kinds that #905 accepts by name).
+After AA-2 somebody who collapsed cannot act on it before they wake (D6). They still know of it then. The manager gets the
+same complaint, wherever they are. That is today's rule for every lateness and is not changed here.
 
 **D5. The switch.** A parameter of `configure/employment.yaml`, `attendance: engaged | place`. The default is `engaged`;
 `place` is today's rule, for comparison with old runs. It names no sleep.
 
 ## 6. #908: what a sleeper can do
 
-**D6. `sleep` declares `restrains`, and it alone holds this table:**
+**D6. `sleep` declares a restraint, and it alone holds this table:**
 
 | Act | Asleep by choice | Collapsed |
 | --- | --- | --- |
 | `wake` | allowed | refused, `overcome-by-sleep` |
-| the acts in `gets_up_by` | allowed, and wakes them: getting up and doing it | refused, `overcome-by-sleep` |
+| `walk-to`, `move`, `talk` | allowed, and wakes them: getting up and doing it | refused, `overcome-by-sleep` |
 | every other act, known or not | refused, `asleep`: wake first | refused, `overcome-by-sleep` |
 
-- `gets_up_by` is a list in `configure/sleep.yaml`, by default `[walk-to, move, talk]`, which is today's behaviour. A
-  world may
-  shorten it. A name that is not one of these three is refused when the world loads: `sleep` learns that somebody got up from
-  `walk-started`, `arrived` and `spoke`, so any other act would be done asleep.
+- The three acts that get a sleeper up are a documented constant in `sleep`, beside the facts from which it learns that
+  somebody got up: `walk-started`, `arrived` and `spoke`. It is not a setting. No other act could be added, because it would
+  then be done asleep. Leaving one out would let a player get up by walking and a model not, or the reverse (E-8).
 - This also closes a gap in `end-conversation`: a farewell without words states no `spoke`, so today a sleeper can take
   leave and stay asleep.
 - `may_wake` loses its own check for a collapse. The reason a person reads is one and the same for every act.
@@ -244,20 +255,15 @@ lateness and is not changed here.
 **D7. Walking and sleep.** Two repairs, by one rule: nobody walks who does not take part.
 
 - `movement`'s stride clock asks `takes_part` before each stride. If the answer is no, the walk ends where the person is
-  (`walk-ended`,
-  `stopped`). This covers a collapse during a walk, and also somebody who chooses `sleep` while walking: today their own
-  next stride
-  wakes both within about a second.
+  (`walk-ended`, `stopped`). This covers a collapse during a walk, and also somebody who chooses `sleep` while walking:
+  today their own next stride wakes both within about a second.
 - `sleep` wakes a person also on their own `walk-started`, not only on `arrived`. Otherwise the stride clock would end the
-  walk of
-  a sleeper who gets up by `walk-to` before the first stride. `sleep` takes the type of that fact from `movement`'s crate,
-  as it
-  does with `spoke` (`ARC-28`). `movement` still knows nothing of sleep.
+  walk of a sleeper who gets up by `walk-to` before the first stride. `sleep` takes the type of that fact from `movement`'s
+  crate, as it does with `spoke` (`ARC-28`). `movement` still knows nothing of sleep.
 
-**D8. Others can still wake them.** Being spoken to wakes a collapsed person, as today, where `woken_by_talk` holds, and
-so does
-a shove: those are acts of somebody else. They can then act, and collapse again after 15 minutes if they are still as tired
-(`overcome_refractory_minutes`).
+**D8. Others can still wake them.** Being spoken to wakes a collapsed person, as today, where `woken_by_talk` holds, and so
+does a shove: those are acts of somebody else. They can then act, and collapse again after 15 minutes if they are still as
+tired (`overcome_refractory_minutes`).
 
 **D9. No switch for the refusal.** Collapsing is itself optional and off by default.
 
@@ -265,41 +271,34 @@ a shove: those are acts of somebody else. They can then act, and collapse again 
 
 **D10. Skipping comes first.** Today a player who collapses could not skip the time. The fast-forward starts only after the
 player's own accepted `sleep-until` (`STARTS` in `clients/shared/host/advance.gd`), and a collapse is not a request. The
-server's side
-is ready: its `sleep` adapter asks only that the person is asleep. So AA-2 begins with a button **"Skip to when I wake"**
-in the asleep
-panel of the 2D client and in the needs display and World tab of the 3D client. It is shown whenever the player is asleep
-and no advance runs, so
-also after an ordinary `sleep`. It is its own commit, with tests, before the refusal of D6.
+server's side is ready: its `sleep` adapter asks only that the person is asleep. So AA-2 begins with a button **"Skip to
+when I wake"** in the asleep panel of the 2D client and in the needs display and World tab of the 3D client. It is shown
+whenever the player is asleep and no advance runs, so also after an ordinary `sleep`. It is its own commit, with tests,
+before the refusal of D6.
 
 | Where they play | What they can do after a collapse |
 | --- | --- |
 | Alone: a world started with `--solo`, by a client that holds the admin token | Press "Skip to when I wake", or wait |
-| Alone without the token, or without `--solo` | The World tab can run time up to 24 times faster. Otherwise as on a shared server |
+| Alone without `--solo`, by a client that holds the token | The skip is refused (`not_solo`). The World tab can run time up to 24 times faster |
+| Without the token | Nothing can be sped up: the World tab's speed control needs it too. As on a shared server |
 | **A shared server** | The skip is refused (`not_solo`), because time is the same for everybody. They wait, are woken by somebody who speaks to them or pushes them, or leave the seat and come back later |
 
 **The wait on a shared server is long.** At the default `time_scale: 1`, a world hour is a real hour. The 17 interrupted
-collapses in Market Town
-were set to last about nine and a half hours (the sum of the two medians of §2). A shared world that turns collapsing on
-should know this. `MODULE_SPEC.md` says it beside
-`overcome_from_kss_tenths`.
+collapses in Market Town were set to last about nine and a half hours (the sum of the two medians of §2). A shared world
+that turns collapsing on should know this. `MODULE_SPEC.md` says it beside `overcome_from_kss_tenths`.
 
-**What they see.** The view is dimmed and the panel says since when they sleep and when the alarm rings, as today. Every
-act is
-shown as refused, with the reason "You collapsed from exhaustion and cannot get up yet". Both clients move the player's
-figure before
-the server answers. From now on they read the refused `move` offer and do not start: a walking key shows the reason and
-nothing
-moves. A player asleep by choice can walk or speak, which gets them up; for anything else they press "Wake up…" first. An
-MCP agent
-reads the same refusals.
+**What they see.** The view is dimmed and the panel says since when they sleep and when the alarm rings, as today. Every act
+is shown as refused, with the reason "You collapsed from exhaustion and cannot get up yet". Both clients move the player's
+figure before the server answers. From now on they read the refused `move` offer and do not start: a walking key shows the
+reason and nothing moves. A player asleep by choice can walk or speak, which gets them up; for anything else they press
+"Wake up…" first. An MCP agent reads the same refusals.
 
 ## 7. What changes elsewhere
 
 | | #907 | #908 |
 | --- | --- | --- |
-| Contracts | presence's trait of #905 has a second answer; `shift-started` and `shift-ended` are version 2 | **`System::restrains`, a new public method of the kernel's `System`** |
-| Saves | A world with `employment` saved before is refused by name: it hears more kinds of fact, `Employment` keeps the unpaid time, and its section has a new parameter. **Its list of kinds comes from the build's catalog, so a later `health` entry breaks its saves once more** | `sleep`'s version and section change, so a world with `sleep` saved before is refused by name. The packs that own acts keep their versions |
+| Contracts | presence's trait of #905 has a second answer; `shift-started` and `shift-ended` are version 2 | **`Restrains`, `System::restraint` and `World::restrained`, new and public in the kernel**; `ARC-396` item 2 amended |
+| Saves | A world with `employment` saved before is refused by name: it hears more kinds of fact, `Employment` keeps the unpaid time, and its section has a new parameter. **Its list of kinds comes from the build's catalog, so a later `health` entry breaks its saves once more** | `sleep`'s version rises, so a world with `sleep` saved before is refused by name. The packs that own acts keep their versions |
 | Offline readers | old facts are read as before | unchanged |
 | Goldens | those of worlds with `employment` are made again once. Shifts, wages and goods differ only where somebody slept at work, and each such line is explained in the PR | those that contain a sleeper's offers, because these are now shown as refused, and those in which somebody goes to sleep while walking |
 | Default towns | `rule` must still make 180 of 180 shifts, `motivated` at least 900 ‰ (AC-LE2-1, AC-LE2-4) | nobody collapses there. People asleep by choice may no longer buy, eat or vote before they wake |
@@ -318,14 +317,14 @@ The recount is arithmetic on old sessions: people who lose pay or get a complain
 **AA-2, #908**
 
 1. **One failing test for each of the two bugs found by reading:** a sleeper buys and stays asleep; somebody who collapses
-while walking
-   walks on and is awake a second later. If one of them does not fail, the design is corrected before anything else.
+   while walking walks on and is awake a second later. If one of them does not fail, the design is corrected before anything
+   else.
 2. "Skip to when I wake" in both clients (D10).
-3. Kernel and presence: `System::restrains`, dispatch, offers, the composition report. No System declares it yet, so no
-output changes.
+3. Kernel, presence and the SDK's `Wordings`: `Restrains`, `World::restrained`, dispatch, offers, the words, the composition
+   report. No System declares it yet, so no output changes.
 4. `sleep`: D6 and waking on `walk-started`. `movement`: the stride clock (D7).
-5. Clients: the refused `move`, the two reasons in every language. Goldens, `ARC-414`, `CORE_CONCEPTS.md` §§12 and 13,
-`MODULE_SPEC.md`.
+5. Clients: the refused `move`, the two reasons in every language. Goldens, `ARC-414`, the amendment of `ARC-396`,
+   `CORE_CONCEPTS.md` §§12 and 13, `MODULE_SPEC.md`.
 
 AA-1 comes first: it corrects numbers we report, and the stride clock needs `takes_part`. Both come after #905, and before
 or after
@@ -347,15 +346,16 @@ break before a study and not during one.
 | AC-AA-8 | `perceives_while_asleep: true`: a sleeper hears, and is still not at work | the two answers mixed up |
 | AC-AA-9 | A collapsed person is refused every act this build provides, **and an act of a pack outside this repository**, with one reason, at dispatch and in the offer alike | the method not asked in the offer; not asked at dispatch |
 | AC-AA-10 | A test System that is not `sleep` restrains one act of one person: refused, with its reason; others are not affected; a disabled System is not asked | the kernel asks only the first System; asks disabled ones |
-| AC-AA-11 | Asleep by choice: `walk-to` and `talk` are allowed and wake; `buy`, `eat`, `vote` and a farewell without words are refused `asleep`; after `wake` they are open. `gets_up_by: [talk]` refuses `walk-to`. `gets_up_by: [buy]` does not load | an unknown act allowed; the list ignored |
-| AC-AA-12 | Collapses while walking, or chooses `sleep` while walking: stops, sleeps until the alarm. A sleeper who chooses `walk-to` wakes and arrives | the stride clock not asking; `walk-started` not heard |
-| AC-AA-13 | Speaking to a collapsed person wakes them where `woken_by_talk` holds; so does a shove | the restraint applied to the other person's act |
-| AC-AA-14 | A sleep that ends in the same second as a shift starts counts as attended, in either order of the two facts | the answer read before `woke` is reduced |
-| AC-AA-15 | Both clients, against a real server: after a collapse the button starts an advance that ends `woke`; without `--solo` it shows why not; a walking key moves nothing and shows the reason | the figure walks before the answer |
+| AC-AA-11 | Asleep by choice: `walk-to` and `talk` are allowed and wake; `buy`, `eat`, `vote` and a farewell without words are refused `asleep`; after `wake` they are open. `move` too is tested by itself: allowed, and awake afterwards | an unknown act allowed; one of the three missing |
+| AC-AA-12 | The worded reason of a refused `buy`, and of a refused act of an outside pack, is the sentence of `sleep`, in the answer and in the offer | the words asked of the pack that provides the act |
+| AC-AA-13 | With every act refused, a collapse still ends at its alarm, also when the world is restarted in between. No refusal of `sleep` is a bare `Unavailable` | the alarm not set; the code left out |
+| AC-AA-14 | Collapses while walking, or chooses `sleep` while walking: stops, sleeps until the alarm. A sleeper who chooses `walk-to` wakes and arrives | the stride clock not asking; `walk-started` not heard |
+| AC-AA-15 | Speaking to a collapsed person wakes them where `woken_by_talk` holds; so does a shove | the restraint applied to the other person's act |
+| AC-AA-16 | A sleep that ends in the same second as a shift starts counts as attended, in either order of the two facts | the answer read before `woke` is reduced |
+| AC-AA-17 | Both clients, against a real server: after a collapse the button starts an advance that ends `woke`; without `--solo` it shows why not; a walking key moves nothing and shows the reason | the figure walks before the answer |
 
-Left out: a complaint for leaving early or napping; waking harder after a long time awake; the manager learning of
-lateness only
-when they could perceive it; `health` as a second entry; a skip on shared servers.
+Left out: a complaint for leaving early or napping; waking harder after a long time awake; the manager learning of lateness
+only when they could perceive it; `health` as a second entry; a skip on shared servers.
 
 ## 10. Questions for the operator
 
@@ -372,6 +372,6 @@ when they could perceive it; `health` as a second entry; a skip on shared server
 | Item | Implementation | Validation | Logic review |
 | --- | --- | --- | --- |
 | Count (`asleep_acts.py`) | [x] | [x] run over the 15 sessions, output committed; the time at work rebuilt from the facts agrees with every recorded shift to within 2 minutes | [x] red team: output reproduced |
-| Design r2 | [x] six corrections of the red team | N/A: documents only | [ ] red team re-read |
+| Design r3 | [x] six corrections, and four of the re-read | N/A: documents only | [x] red team: freeze subject to the operator's answers, once the four are in |
 | AA-1 (#907) | [ ] | [ ] | [ ] |
 | AA-2 (#908) | [ ] | [ ] | [ ] |
