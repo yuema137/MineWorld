@@ -278,12 +278,13 @@ LAYERS.update({
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # The 30-day and longer runs that `core` has no time for (#913; until 2026-12-24 a person had to remember them).
-    # The release build, as their files say; every target runs whatever failed before it.
+    # The release build, as their files say. Nextest: every test runs whatever failed before it, its own time is
+    # printed as it ends, and the one that keeps a wall-clock budget runs alone (.config/nextest.toml).
     "acceptance": [
-        ["cargo", "test", "--release", "--locked", "--no-fail-fast",
+        ["cargo", "nextest", "run", "--profile", "ci", "--cargo-profile", "release", "--locked", "--run-ignored", "only",
          "-p", "mineworld-cli", "-p", "mineworld-consumption", "-p", "mineworld-sleep",
          *[part for target in ACCEPTANCE for part in ("--test", target)],
-         "--", "--ignored", "--exact", *[name for names in ACCEPTANCE.values() for name in names]],
+         "--", "--exact", *[name for names in ACCEPTANCE.values() for name in names]],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # The unchanged default suite sampled twice more on this commit (flakes); every sample runs.

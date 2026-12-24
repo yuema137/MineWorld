@@ -504,6 +504,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/layer
+        timeout-minutes: 230
         with:
           layer: acceptance
       - name: Verdict

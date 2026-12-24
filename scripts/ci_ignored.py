@@ -5,7 +5,7 @@ eleven more Godot test files ran nowhere, like every long acceptance run. `ci_go
 new ignored test that nobody placed is an error in its own pull request.
 
     ignored    every `#[ignore…]` followed by its `fn`, in every tracked `.rs` file, read as text (no build)
-    run        the `cargo test … -- --ignored` commands of ci_layer.py's layers that a workflow names, with their
+    run        the test commands with `--ignored` or `--run-ignored` of ci_layer.py's layers that a workflow names, with their
                `--exact`, name filters and `--skip`; ci_godot.py's targets; and ELSEWHERE
     NOT_RUN    the rest, one reason each. An entry that a job runs, or that names no ignored test, is an error too
 
@@ -78,11 +78,15 @@ def ignored_tests() -> set[str]:
 
 
 def run_by(command: list[str], tests: set[str]) -> set[str]:
-    """The ignored `tests` that one `cargo test --test … -- --ignored …` command runs, by libtest's own filter rules."""
-    if command[:2] != ["cargo", "test"] or "--" not in command:
+    """The ignored `tests` that one command runs: `cargo test --test … -- --ignored …` or `cargo nextest run --test …
+    --run-ignored only -- …`, by libtest's filter rules, which nextest follows after `--`."""
+    if "--" not in command or "--list" in command:
         return set()
     split = command.index("--")
-    if not {"--ignored", "--include-ignored"} & set(command[split:]) or "--list" in command:
+    asked = ({"--ignored", "--include-ignored"} & set(command[split:]) if command[:2] == ["cargo", "test"]
+             else {"only", "all"} & set(command[:split]) if command[:3] == ["cargo", "nextest", "run"]
+             and "--run-ignored" in command else set())
+    if not asked:
         return set()
     targets = {command[at + 1] for at, word in enumerate(command[:split]) if word == "--test"}
     names, skips, rest = [], [], iter(command[split + 1:])
@@ -150,6 +154,8 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
         ("a filter is a substring", run_by([*cargo, "--ignored", "a"], abc) == {"t::a", "t::ab"}),
         ("an exact name", run_by([*cargo, "--ignored", "--exact", "a"], abc) == {"t::a"}),
         ("a skipped name does not run", run_by([*cargo, "--ignored", "--exact", "--skip", "a"], abc) == {"t::ab"}),
+        ("nextest's form", [run_by(["cargo", "nextest", "run", "--test", "t", *more, "--", "--exact", "a"], abc)
+                            for more in (["--run-ignored", "only"], [])] == [{"t::a"}, set()]),
         ("a run without --ignored runs none", run_by(cargo, abc) == set()),
         ("a workflow's layers are read from inputs, matrices and steps, not from comments",
          workflow_layers("  layer: one\n  # layer: two\n  - { layers: \"three four\", shard: \"1/4\" }\n"
