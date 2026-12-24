@@ -677,7 +677,7 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
   name ARC-391 and Q-RP-1 B; 6/12/24 remain the host's fast-forward); the two `alice.yaml` walking-time comments;
   trial-a's "let it run for ten minutes" step. Measurements below (`evidence/research-parity/rp-a/`, scripts
   `run_arm.sh`, `walkstats.py`, with the experiments lane's `extract.py`/`daylife.py`; base build of `ce6b9dec0` in
-  `/Users/yuema137/mineworld-worktrees/impl-rp-a-base`, RP-a release build of `75429dee4`'s Rust).
+  a second worktree, RP-a release build of `75429dee4`'s Rust).
 
   | Market Town, rule only, 30 days | before s7 | after s7 | before s201 | after s201 |
   | --- | --- | --- | --- | --- |
@@ -943,7 +943,7 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
 
 ### 4.12 RP-a implementation ledger (live; implementation session, 2026-12-13)
 
-Base `origin/main @ ce6b9dec0`; worktree `/Users/yuema137/mineworld-worktrees/impl-rp-a`, branch
+Base `origin/main @ ce6b9dec0`; branch
 `impl/rp-a-walking-speed`. Handoff: `handoff-rp-a.md`.
 
 **Bounded deviations** (each within the frozen invariants; recorded in `ARC-391`):
