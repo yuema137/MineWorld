@@ -417,6 +417,21 @@ class ControllerConfig(ConfigModel):
             " `false` keeps the world's order. The draw is seeded, so a recording replays."
         ),
     )
+    name_check: bool = Field(
+        default=True,
+        description=(
+            "Whether words that name a person or a place nothing shown to the seat names are asked again once and, named"
+            " again, not said; nobody speaks or acts instead. English only: a seat of another `locale` is not"
+            " checked. A wrong price, hour or rule is never refused."
+        ),
+    )
+    decision_log_mib: Annotated[int, Field(ge=1, le=1024)] = Field(
+        default=8,
+        description=(
+            "The size in MiB, from 1 to 1024, at which a seat's decision log starts a new file. Two files are kept and"
+            " the older is replaced, so a run whose log must be whole for the `claims` report needs it large enough."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -546,6 +561,12 @@ class ControllerOverrides(ConfigModel):
     )
     shuffle_people: bool | None = Field(
         default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
+    name_check: bool | None = Field(
+        default=None, description="Overrides `[controller]` name_check for this seat."
+    )
+    decision_log_mib: Annotated[int, Field(ge=1, le=1024)] | None = Field(
+        default=None, description="Overrides `[controller]` decision_log_mib for this seat."
     )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."

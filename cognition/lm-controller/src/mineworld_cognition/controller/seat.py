@@ -80,6 +80,7 @@ from mineworld_cognition.controller.hold import (
 )
 from mineworld_cognition.controller.homes import HeldSeat, SeatHomes
 from mineworld_cognition.controller.log import (
+    MIB,
     Counters,
     DecisionInput,
     DecisionLog,
@@ -223,7 +224,9 @@ class SeatRunner:
         """Whether a welcome in this runner's life said `took_over: "hosted"`: the seat's default is its in-server controller."""
         self._retry_leave = False
         """Set when a handback's `leave` was not confirmed: the next join gives the re-taken seat back once more (D1)."""
-        self._log = DecisionLog(store_dir / f"{key}.decisions.jsonl")
+        self._log = DecisionLog(
+            store_dir / f"{key}.decisions.jsonl", self._controller.decision_log_mib * MIB
+        )
         self._said_from = SaidFrom()
         """Built from the log once the welcome names the world instance (`_hold_store`); empty until then."""
         self._cursor = _StoreCursor()

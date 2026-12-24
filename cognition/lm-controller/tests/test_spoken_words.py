@@ -1,0 +1,318 @@
+"""What a line may not hold, what happens to it then, and answers the output limit cut (`pr-spoken-claims.md` §3).
+
+A line is refused for two things in its words: an internal identifier, and the name of nobody the person was shown. A
+name said again after one re-ask leaves the line unsaid: the consult ends `chose`, so no fallback speaks or acts.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from mineworld_sdk.wire.contract import ActionRequest
+from mineworld_sdk.wire.ids import ActionTypeId, JsonValue
+from scripted_seat import PLACE, spoke
+from support import completion, run
+from test_fact_recalls import (
+    CODE_QUOTE,
+    _consult,  # pyright: ignore[reportPrivateUsage]
+    _memory,  # pyright: ignore[reportPrivateUsage]
+    _Model,  # pyright: ignore[reportPrivateUsage]
+    _open_situation,  # pyright: ignore[reportPrivateUsage]
+    _parsed,  # pyright: ignore[reportPrivateUsage]
+    _text,  # pyright: ignore[reportPrivateUsage]
+)
+from test_lockstep_seat import hello, serve, step
+
+from mineworld_cognition.backend.model import Completion, Usage
+from mineworld_cognition.backend.scripted import ScriptedBackend
+from mineworld_cognition.controller import lockstep
+from mineworld_cognition.controller.breaker import BreakerOutcome
+from mineworld_cognition.controller.choice import ContentFailure, SocialChoice, parse_choice
+from mineworld_cognition.controller.consult import breaker_outcome
+from mineworld_cognition.controller.log import (
+    DecisionRecord,
+    counters_from,
+    read_decisions,
+    replay_log,
+)
+from mineworld_cognition.controller.said import (
+    SPEECH_RULE,
+    checks_names,
+    identifier_in,
+    invented_name,
+)
+from mineworld_cognition.controller.situation import Offer
+from mineworld_cognition.controller.validate import Say, validate
+from mineworld_cognition.record import RecordingBackend
+
+SHOWN = (
+    "People here: Vera Moreau, Bob. I am at The Lark Café. Everyday Mart is near. I miss my home."
+)
+
+
+@pytest.mark.parametrize(
+    ("words", "name"),
+    [
+        ("Ask Marco about it.", "Marco"),
+        ("I saw Miss Tanaka today.", "Miss Tanaka"),
+        ("Meet me at the Silver Fern tonight.", "Silver Fern"),
+        ("That is Marco's cup.", "Marco's"),
+    ],
+)
+def test_a_name_that_nothing_shown_holds_is_found(words: str, name: str) -> None:
+    assert invented_name(words, SHOWN, "en") == name
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "See you at the Lark Cafe, Miss Moreau.",
+        "They call it the Lark Kitchen now.",
+        "I shop at Everyday Mart on Fridays, and I'm glad.",
+        "Good. Marco is a name that opens a sentence.",
+        "It is OK, Vera. I like English tea at Christmas.",
+        "She said: «Tomorrow then», and left.",
+    ],
+)
+def test_a_partly_known_name_and_ordinary_capitals_are_no_invented_name(words: str) -> None:
+    assert invented_name(words, SHOWN, "en") is None
+
+
+def test_a_language_without_a_rule_is_not_checked() -> None:
+    assert invented_name("Ich gehe mit dem Hund in den Wald.", SHOWN, "de") is None
+    assert not checks_names("de") and not checks_names("zh_Hans") and checks_names("en_GB")
+
+
+def test_an_identifier_is_refused_and_one_the_person_was_given_is_not() -> None:
+    ballot = Offer(
+        number=2,
+        action_type=ActionTypeId("vote"),
+        target_label=None,
+        position=1,
+        detail="yes on ballot 1: enact pick-up-rules",
+    )
+    room = _open_situation().model_copy(
+        update={"offers": (ballot, ballot.model_copy(update={"action_type": "pick-up-rules"}))}
+    )
+    assert identifier_in("I will walk-to the park.", room) == "walk-to"
+    assert identifier_in("Come to cafe/public.", room) == "cafe/public"
+    assert identifier_in("I vote for pick-up-rules.", room) is None
+    assert identifier_in("I will vote, then walk to the café and/or the park.", room) is None
+
+
+def _say(words: str) -> str:
+    return _text("say", words)
+
+
+def test_a_line_with_an_identifier_is_refused_as_a_leak() -> None:
+    outcome = validate(_parsed(_say("I will walk-to you.")), _open_situation(), _memory())
+    assert isinstance(outcome, ContentFailure) and outcome.reason == "leak"
+
+
+def test_an_invented_name_is_asked_again_once_and_the_corrected_line_is_said() -> None:
+    submitted: list[ActionRequest] = []
+    model = _Model(_say("Ask Marco for it."), _say("Ask Vera for it."))
+    record = _consult(model, submitted=submitted)
+    assert record.outcome == "acted" and len(submitted) == 1
+    assert isinstance(record.proposal, Say) and record.proposal.words == "Ask Vera for it."
+    reask = model.requests[1].messages[-1].text
+    assert reask.startswith('That answer was not usable: unknown_name: the words name "Marco"')
+
+
+@pytest.mark.parametrize("again", ["Ask Marco for it.", "Ask our Tanaka for it."])
+def test_a_name_invented_again_leaves_the_line_unsaid_and_hands_nothing_back(again: str) -> None:
+    """The re-ask repeats the refused answer; the name it repeats is still nobody's."""
+    submitted: list[ActionRequest] = []
+    model = _Model(_say("Ask Marco for it."), _say(again))
+    record = _consult(model, max_calls=5, submitted=submitted)
+    assert (record.outcome, record.cause) == ("chose", "unknown_name")
+    assert submitted == [] and len(model.requests) == 2
+    success: BreakerOutcome = "success"
+    assert breaker_outcome(record) == success
+    assert [a.failure.reason if a.failure else None for a in record.attempts] == [
+        "unknown_name",
+        "unknown_name",
+    ]
+
+
+def test_with_no_reask_left_the_line_is_unsaid_too() -> None:
+    for affordable, max_calls in ((False, 5), (True, 1)):
+        model = _Model(_say("Ask Marco for it."))
+        record = _consult(model, affordable=affordable, max_calls=max_calls)
+        assert (record.outcome, record.cause) == ("chose", "unknown_name")
+        assert len(model.requests) == 1
+    after_json = _Model("not json", _say("Ask Marco for it."))
+    record = _consult(after_json, max_calls=5)
+    assert (record.outcome, record.cause) == ("chose", "unknown_name")
+
+
+def test_a_reask_that_fails_for_its_own_cause_ends_as_that_cause() -> None:
+    model = _Model(_say("Ask Marco for it."), "not json")
+    record = _consult(model, max_calls=5)
+    assert (record.outcome, record.cause) == ("fell_back", "content") and len(model.requests) == 2
+
+
+def test_with_the_name_check_off_the_line_is_said() -> None:
+    record = _consult(_Model(_say("Ask Marco for it.")), name_check=False)
+    assert record.outcome == "acted"
+
+
+# --- through a seat ------------------------------------------------------------------------------------------------
+
+
+def _spoken_to(at: int, event: str) -> dict[str, Any]:
+    """A step in which person 5, who is here and may be talked to, says a line to Alice."""
+    frame = step(at, spoke(event, speaker="5", at=at))
+    seen = frame["observation"]
+    seen["entities"] = [
+        {
+            "id": "5",
+            "entity_type": "person",
+            "location": {
+                "place": {"entity": PLACE, "entity_type": "place"},
+                "local": None,
+                "facing": None,
+            },
+            "tags": [],
+            "components": [
+                {
+                    "entity": "5",
+                    "component_type": "display-name",
+                    "schema_version": 1,
+                    "payload": {"name": "Vera Lindgren"},
+                }
+            ],
+        }
+    ]
+    seen["affordances"] = [
+        {
+            "action_type": "talk",
+            "target": "5",
+            "available": True,
+            "unavailable_reason": None,
+            "requirement": {
+                "place": "any",
+                "within_range": None,
+                "requires_line_of_access": False,
+                "requires_target_available": True,
+            },
+        }
+    ]
+    return frame
+
+
+def _seat(
+    tmp_path: Path, answer: str, controller: dict[str, object] | None = None, lines: int = 1
+) -> tuple[list[dict[str, Any]], list[DecisionRecord]]:
+    """The `done` frames and the logged decisions of a lockstep seat that always answers `answer`."""
+    steps = [_spoken_to(100 + 30 * n, str(2 + 2 * n)) for n in range(lines)]
+    backend = RecordingBackend(
+        ScriptedBackend(lambda _: completion(answer)),
+        tmp_path / "cassette.jsonl",
+        binding="local",
+        model="fake-model",
+    )
+    status, fake = serve(
+        tmp_path, [hello(), *steps, {"t": "bye"}], backend, accept=True, controller=controller
+    )
+    assert status == 0
+    return fake.received, read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
+
+
+def test_a_seat_that_names_nobody_twice_is_not_handed_back_and_its_log_replays(
+    tmp_path: Path,
+) -> None:
+    received, (decision,) = _seat(tmp_path, _say("Ask Marco for it."))
+    assert [f["t"] for f in received] == ["ready", "done"], "nothing was submitted"
+    assert received[1]["handback"] is None
+    assert (decision.input.speech_rule, decision.input.name_check) == (SPEECH_RULE, True)
+    counters = counters_from([decision])
+    assert (counters.unsaid_names, counters.chose_nothing, counters.fallbacks) == (1, 0, 0)
+    report = run(
+        replay_log(tmp_path / "store" / "alice.decisions.jsonl", tmp_path / "cassette.jsonl")
+    )
+    assert report.checked == 1 and report.mismatches == ()
+
+
+@pytest.mark.parametrize("controller", [{"name_check": False}, {"locale": "zh_Hans"}])
+def test_the_log_says_when_names_were_not_checked_and_the_line_is_said(
+    tmp_path: Path, controller: dict[str, object]
+) -> None:
+    received, (decision,) = _seat(tmp_path, _say("Ask Marco for it."), controller)
+    assert [f["t"] for f in received] == ["ready", "submit", "done"]
+    assert (decision.input.speech_rule, decision.input.name_check) == (SPEECH_RULE, False)
+
+
+def test_the_decision_log_keeps_the_size_its_seat_configures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(lockstep, "MIB", 1000)
+    nothing = _text("nothing", "")
+    for mib, rotated in ((1, True), (1000, False)):
+        store = tmp_path / str(mib)
+        store.mkdir()
+        _seat(store, nothing, {"decision_log_mib": mib}, lines=3)
+        assert (store / "store" / "alice.decisions.jsonl.1").exists() == rotated
+
+
+# --- answers the output limit cut (§3.4) --------------------------------------------------------------------------
+
+
+def _cut(text: str) -> SocialChoice | ContentFailure:
+    return parse_choice(
+        Completion(
+            text=text,
+            finish="length",
+            usage=Usage(input_tokens=1, output_tokens=1, estimated=False),
+        )
+    )
+
+
+FACT: dict[str, JsonValue] = {"fact": "Your code is CSK-9106", "quote": CODE_QUOTE}
+WHOLE = json.dumps(
+    {
+        "act": "say",
+        "to": "Vera Lindgren",
+        "words": 'So "recalls": [ is what I say.',
+        "offer": None,
+        "recalls": [FACT, FACT],
+    }
+)
+
+
+def test_every_cut_inside_the_recalls_is_used_and_every_earlier_one_is_not() -> None:
+    """Cut at every character. The words hold the text that opens the recalls, and do not end the answer early."""
+    opens = WHOLE.rindex('"recalls":') + len('"recalls":')
+    first = WHOLE.index("}", opens) + 1
+    for at in range(len(WHOLE)):
+        got = _cut(WHOLE[:at])
+        if at < opens:
+            assert isinstance(got, ContentFailure) and got.reason == "truncated", WHOLE[:at]
+            continue
+        assert isinstance(got, SocialChoice), WHOLE[:at]
+        assert got.words == 'So "recalls": [ is what I say.'
+        whole = 0 if at < first else 1 if at < len(WHOLE) - 2 else 2
+        assert got.recalls == [FACT] * whole
+
+
+def test_a_cut_answer_whose_other_keys_were_still_to_come_is_not_used() -> None:
+    """A provider that writes `recalls` before `words`: what is missing is never filled in."""
+    for early in (
+        '{"act": "say", "to": "Vera Lindgren", "offer": null, "recalls": [{"fact": "Yo',
+        '{"act": "go", "to": null, "words": "", "offer": null, "recalls": [], "place": "Pa',
+        '{"act": "go", "to": null, "words": "", "offer": null, "recalls": [], "pla',
+    ):
+        got = _cut(early)
+        assert isinstance(got, ContentFailure) and got.reason == "truncated"
+
+
+def test_a_cut_answer_acts_in_one_call_and_the_record_says_it_was_cut() -> None:
+    model = _Model(WHOLE[: WHOLE.rindex("quote")], finish="length")
+    record = _consult(model)
+    assert record.outcome == "acted" and len(model.requests) == 1
+    assert record.attempts[0].recalls_cut
+    whole = _consult(_Model(WHOLE))
+    assert "recalls_cut" not in whole.attempts[0].model_dump()
