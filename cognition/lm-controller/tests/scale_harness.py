@@ -510,7 +510,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                     else None
                 )
                 perceived = (
-                    Perceived(identity.self_entity, parameters.keepsakes)
+                    Perceived(identity.self_entity, parameters)
                     if parameters is not None and (watched or spec.window_checks)
                     else None
                 )

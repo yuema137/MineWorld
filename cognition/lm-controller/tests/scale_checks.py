@@ -8,6 +8,7 @@ import json
 import math
 import os
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from typing import cast
 
@@ -101,6 +102,7 @@ def check(run: ScaleRun) -> list[str]:
             out.append(
                 f"S-7a {home.path}: shared part {home.shared_physical} B > {SHARED_STATE} * {shareable} B"
             )
+    out.extend(unjudged_rules([seat for home in run.homes for seat in home.seats]))
     return out
 
 
@@ -119,10 +121,22 @@ def seat_explained(seat: SeatResult) -> list[str]:
     return []
 
 
+def unjudged_rules(seats: Iterable[SeatResult]) -> list[str]:
+    """S-9b: a rule that a forced pass kept from being judged for every followed seat."""
+    found = [seat.losses.rules() for seat in seats if seat.losses is not None]
+    return [
+        f"S-9b {name}: INCONCLUSIVE, judged for nobody (forced passes)"
+        for name in (found[0] if found else {})
+        if all(rules[name] is None for rules in found)
+    ]
+
+
 def seat_losses(seat: SeatResult) -> list[str]:
     """S-9b: what the seat perceived and memory lost (`scale_losses`). A seat that was not followed has none."""
     out: list[str] = []
     for name, rule in (seat.losses.rules() if seat.losses is not None else {}).items():
+        if rule is None:
+            continue  # a forced pass; `check` asks that somebody was judged
         if not rule.looked_at:
             out.append(f"S-9b {seat.seat}: {name} INCONCLUSIVE, looked at nothing")
         elif rule.broken:
@@ -229,7 +243,9 @@ def timings(run: ScaleRun) -> dict[str, object]:
                 },
                 "losses": {
                     seat.seat: {
-                        name: [rule.looked_at, len(rule.broken)]
+                        name: "not judged, forced pass"
+                        if rule is None
+                        else [rule.looked_at, len(rule.broken)]
                         for name, rule in seat.losses.rules().items()
                     }
                     for seat in home.seats
