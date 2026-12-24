@@ -338,9 +338,9 @@ def test_the_player_plays_market_town(mineworld: Start, tmp_path: Path) -> None:
         for f in frames
         if f["t"] == "submit"
     )
-    # AC-c-6: ≤ 1.2 walk-step frames per wall second
+    # AC-c-6 as `ARC-391` leaves it: no walk-step frame at all — the world walks a walk
     steps, rate = step_rate(wire)
-    assert steps >= 2 and rate <= 1.2, (steps, rate)
+    assert steps == 0, (steps, rate)
     # AC-c-5: every result ≤ 8 KiB of JSON and of text
     assert transcript.largest() <= 8192, transcript.largest()
     # AC-c-9: no invite, admin token or resume secret in any result or repr

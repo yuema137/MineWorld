@@ -11,7 +11,7 @@
 mod support;
 
 use mineworld_contracts::EventEnvelope;
-use mineworld_movement::{Destination, WalkStep, WalkTo};
+use mineworld_movement::{Destination, WalkTo};
 use support::{Layout, Town, accepted, at, record, sit, types};
 
 /// The café of `anchoring.rs`, 8 × 3 m, with its bench and stool.
@@ -71,7 +71,7 @@ fn layout(
     }
 }
 
-/// `walker`'s walk to `to` in its own place, stepped until it ends or `steps` steps have run: every
+/// `walker`'s walk to `to` in its own place, until it ends or `steps` world seconds have run: every
 /// fact, and whether the walk-to was accepted.
 fn walk(town: &mut Town, walker: &str, to: (i32, i32), steps: i64) -> (bool, Vec<EventEnvelope>) {
     let place = town.location(walker).place();
@@ -85,7 +85,7 @@ fn walk(town: &mut Town, walker: &str, to: (i32, i32), steps: i64) -> (bool, Vec
         return (false, facts);
     }
     for step in 1..=steps {
-        let (_, more) = town.submit(100 + step, walker, record(&WalkStep {}));
+        let more = town.advance(100 + step);
         let ended = types(&more).iter().any(|kind| kind == "walk-ended");
         facts.extend(more);
         if ended {

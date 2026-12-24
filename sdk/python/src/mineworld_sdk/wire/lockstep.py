@@ -4,7 +4,7 @@ Mirrors `tools/cli/src/lockstep/frames.rs` (`HostFrame`, `ChildFrame`, `Answered
 in `tools/cli/tests/lockstep_frames/` that the Rust tests read too (`pr-ma-3-world-day-budgets.md` §4.2, `ARC-383`).
 One JSON object per line, UTF-8, LF, over the child's stdin (host frames) and stdout (child frames):
 
-    run → cog   hello    {version, world_instance, stride, seats:[{seat, entity}], since:{seat: cursor|null}}
+    run → cog   hello    {version, world_instance, step, seats:[{seat, entity}], since:{seat: cursor|null}}
     cog → run   ready    {version, cursors:{seat: cursor|null}}
     cog → run   fatal    {seat|null, reason}
     run → cog   step     {seat, at, observation, perceived, through}
@@ -78,13 +78,13 @@ class HelloSeat(WireModel):
 
 
 class Hello(WireModel):
-    """The run's world, its stride (world seconds between two of a seat's instants) and its external seats; `since`
-    is the save's newest fact, per seat."""
+    """The run's world, its step (`--step`: world seconds between two of a seat's instants; not a walking cadence,
+    `ARC-391`) and its external seats; `since` is the save's newest fact, per seat."""
 
     t: Literal["hello"]
     version: U32
     world_instance: WorldInstanceIdField
-    stride: U32
+    step: U32
     seats: list[HelloSeat]
     since: dict[EntityKeyField, EventIdField | None]
 

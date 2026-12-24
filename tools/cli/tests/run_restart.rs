@@ -167,9 +167,11 @@ fn open_walks(tables: &Tables) -> usize {
     open_walks_until(tables, None)
 }
 
-/// A street with a shop whose door is 78 m from where the walker stands, and a walker whose day says
-/// "the shop" from 23:45: the walk there — 59 strides, one per `RUN_STEP` of 30 s, about half an hour
-/// — is still under way at midnight, where a run to day 1 stops.
+/// A field whose gate opens onto a street 1.4 km from the street's shop door, and a walker who idles in the
+/// field until its day says "the shop" from 23:45: the walk there — 1 044 strides along the street, one a world
+/// second (`ARC-391`), 17 minutes from the 23:45:01 consult — is still under way at midnight, where a run to
+/// day 1 stops. At its agenda's place the rule controller takes no doorway (`agenda.rs`), so the walker is still
+/// in the field at 23:45.
 fn late_walk_world(directory: &Path) -> std::path::PathBuf {
     let pack = directory.join("late-walk");
     for sub in ["places", "people"] {
@@ -179,10 +181,16 @@ fn late_walk_world(directory: &Path) -> std::path::PathBuf {
         pack.join("world.yaml"),
         "world:\n  id: late-walk\n  name: Late Walk\n  version: 0.1.0\n  license: MIT\n\
          mineworld: \"^0.1\"\nsystems:\n  - presence\n  - movement\n  - schedule\nplaces:\n  \
-         - shop\n  - street\npopulation:\n  - idler\n  - walker\nseats:\n  - idler\n  - walker\n",
+         - field\n  - shop\n  - street\npopulation:\n  - idler\n  - walker\nseats:\n  - idler\n  - walker\n",
     )
     .expect("world.yaml");
     std::fs::write(pack.join("places/street.yaml"), "tags:\n  - street\n").expect("street");
+    std::fs::write(
+        pack.join("places/field.yaml"),
+        "tags:\n  - field\npassages:\n  - to: street\n    here: { x: 1000, y: 1000 }\n    \
+         there: { x: 1400000, y: 3000 }\n",
+    )
+    .expect("field");
     std::fs::write(
         pack.join("places/shop.yaml"),
         "tags:\n  - shop\npassages:\n  - to: street\n    here: { x: 1500, y: 200 }\n    \
@@ -191,9 +199,9 @@ fn late_walk_world(directory: &Path) -> std::path::PathBuf {
     .expect("shop");
     std::fs::write(
         pack.join("people/walker.yaml"),
-        "routine:\n  - { from: \"00:00\", place: street, label: idle }\n  \
-         - { from: \"23:45\", place: shop, label: late }\nlocation:\n  place: street\n  \
-         position:\n    x: 80000\n    y: 3000\n",
+        "routine:\n  - { from: \"00:00\", place: field, label: idle }\n  \
+         - { from: \"23:45\", place: shop, label: late }\nlocation:\n  place: field\n  \
+         position:\n    x: 3000\n    y: 3000\n",
     )
     .expect("walker");
     std::fs::write(
@@ -279,6 +287,11 @@ fn spoken(fact: &EventEnvelope) -> Option<Spoke> {
 /// Located by the quotation, not by "the listener said anything to the speaker": since S8 (step-09
 /// C5) the listener's next consult may answer an invitation first, and then a later greeting would
 /// be mistaken for the answer (`ARC-23` rule 3: measure the property the claim names).
+///
+/// A reply quotes only the first 80 characters, and two people who answer each other in turn soon share those. So the
+/// reply is this line's only when its speaker said nothing newer to the listener before it: only the newest line is
+/// ever answered. Without that, a line left unanswered before midnight was matched to a morning reply to another
+/// (seed 7, day 21: said at 1 813 568, matched at 1 814 449).
 fn straddling(facts: &[(i64, Spoke)], restart: i64) -> Vec<(i64, Spoke)> {
     facts
         .iter()
@@ -291,6 +304,12 @@ fn straddling(facts: &[(i64, Spoke)], restart: i64) -> Vec<(i64, Spoke)> {
                 && facts.iter().any(|(at, reply)| {
                     *at >= restart
                         && *at - *said_at < PACE
+                        && !facts.iter().any(|(newer, other)| {
+                            newer > said_at
+                                && newer < at
+                                && other.speaker() == line.speaker()
+                                && other.listener() == line.listener()
+                        })
                         && reply.speaker() == line.listener()
                         && reply.listener() == line.speaker()
                         && reply.utterance().as_str().starts_with(&opening)

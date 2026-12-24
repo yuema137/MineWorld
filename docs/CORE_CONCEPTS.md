@@ -1418,11 +1418,13 @@ nor of `Process` or `Event`.
 
 ```text
 calendar time   WorldTime. Every Event, every Process wake-up and every Observation is stamped in it;
-                dates, the sun, weather, routines, shifts and wages are functions of it. A System Pack
-                gives it a meaning (a calendar pack says which date an instant is); the kernel does not.
-embodied time   real (wall-clock) time as a body experiences it: how fast a player walks, how long a
-                line takes to type, how long an animation or a physics impulse plays. NOT a world
-                quantity: no Event, Component, Process or rule carries it. It exists only as the
+                dates, the sun, weather, routines, shifts and wages are functions of it, and so is
+                walking: a walk is movement's Process, one stride per world second at the walker's
+                speed (ARC-391). A System Pack gives it a meaning (a calendar pack says which date an
+                instant is); the kernel does not.
+embodied time   real (wall-clock) time as a body experiences it: how long a line takes to type, how
+                long an animation or a physics impulse plays, how fast a player's keys move them. NOT a
+                world quantity: no Event, Component, Process or rule carries it. It exists only as the
                 cadence at which embodied inputs reach the server.
 time scale      world seconds per wall second while a hosted world runs (an integer ≥ 1). Host pacing,
                 not world state.
@@ -1433,8 +1435,11 @@ Rules that follow:
 
 1. No System Pack, Controller decision or Event depends on the time scale or on paused. Only the host
    and the clients see them.
-2. A per-request rule — a stride, an impulse, a spoken line — is resolved at the instant its
+2. A per-request rule — a `move`, an impulse, a spoken line — is resolved at the instant its
    `ActionIntent` arrives, so the time scale cannot reach it.
+5. Walking is calendar time (`ARC-391`, reversing `ARC-67` item 2 for walking): the same world, seed and
+   requests give the same walk durations in every host. At time scale *s* a walk is therefore drawn *s*
+   times faster on screen; no rule reads *s* to correct it.
 3. Headless `run` has no time scale: it advances calendar time as fast as the machine allows.
 4. A calendar's local midnight is every multiple of 86 400 s from instant 0, the convention every
    calendar-driven pack shares.

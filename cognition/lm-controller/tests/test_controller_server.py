@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from milestone_d_cognition import talk_to
 from mineworld_sdk import offers
 from mineworld_sdk.reconnect import SeatLost
 from mineworld_sdk.resuming import ResumingSeat
@@ -70,7 +71,7 @@ REPLY_S = 2.0
 FALLBACK_BOUND_S = HOLD_S + PACE_S + 2
 """AP6-8's kill bound: the fallback's request appears within hold + one pace + 2 s."""
 KILL_SCALE = 12
-"""AP6-8's world: social-cafe's own `hosting:` scale."""
+"""AP6-8's world: twelve times real time, so that the fallback acts within the bound."""
 COGNITION_TOML = """\
 server         = "{url}"
 invite_env     = "MINEWORLD_INVITE"
@@ -106,24 +107,20 @@ class _Cursor:
 
 
 SEEN: list[str] = []
-"""The "I can talk to" line of each prompt the scripted seat was asked, for a failure message. A prompt also names
-people in memory, so only this line says who may be addressed now."""
+"""Whom each prompt let the scripted seat speak to (`talk_to`), for a failure message. A prompt also names people in
+memory, so only its lists say who may be addressed."""
 
 
 def _speaks(request: CompletionRequest) -> Completion | BackendFailure:
-    talk = next(
-        (line for line in _text(request).splitlines() if line.startswith("I can talk to:")), ""
-    )
-    SEEN.append(talk)
-    return completion(SAY if VISITOR_LABEL in talk else NOTHING)
+    """Say hello to the visitor when the request lets me. That includes a visitor still speaking: read only from
+    "I can talk to:", a consult during their line said nothing and the reply never came, now and then."""
+    people = talk_to(request)
+    SEEN.append(f"may speak to: {', '.join(people) or 'nobody'}")
+    return completion(SAY if VISITOR_LABEL in people else NOTHING)
 
 
 def _refuses(request: CompletionRequest) -> Completion | BackendFailure:
     return REFUSED
-
-
-def _text(request: CompletionRequest) -> str:
-    return "\n".join(message.text for message in request.messages)
 
 
 def _config(handback_s: int = 10) -> CognitionConfig:
@@ -482,8 +479,13 @@ def test_a_takeover_is_hosted_and_a_leave_then_rejoin_is_hosted_with_the_backfil
             backfill = again.perceived()
             fresh = await asyncio.wait_for(backfill.__anext__(), PATIENCE_S)
             after = all(event_key(event.id) > event_key(batch.through) for event in fresh.events)
+            # The visitor's line itself, not just any fact after the cursor.
+            line = any(
+                event.event_type == "spoke" and "Good morning." in str(event.payload.payload)
+                for event in fresh.events
+            )
             await again.leave()
-            return first, elapsed, again.welcome.took_over, after and bool(fresh.events)
+            return first, elapsed, again.welcome.took_over, after and line
 
         first, elapsed, rejoined, backfilled = run(scenario(), timeout_s=90)
         print(
@@ -495,7 +497,7 @@ def test_a_takeover_is_hosted_and_a_leave_then_rejoin_is_hosted_with_the_backfil
             f"A-P6-4 is false: rejoin took_over {rejoined!r} (material stop)"
         )
         assert backfilled, (
-            "A-P6-4 is false: the rejoin did not backfill from the cursor (material stop)"
+            "A-P6-4 is false: the rejoin did not backfill the visitor's line from the cursor (material stop)"
         )
     finally:
         server.stop()

@@ -126,3 +126,14 @@ amendment, which keeps the old aim and arrival).
 **Evidence.** `systems/bodies/tests/scenarios.rs`
 `a_walk_to_a_person_behind_a_counter_ends_on_the_walkers_side`: the café's counter and a generated room
 with a table across it; on `main` the café visitor ends at (4 811, 7 645), behind the counter.
+
+### Amendment 2, 2026-12-13 — a walk takes world time; `walk-step` is removed (`ARC-391`)
+
+**Reversed:** option (a)'s rejection, item 2's "no stride, no `Process`, no world duration", item 3's
+"each stride is a request", item 7 ("cadence belongs to the sender") and limitation 1. The walk stays
+movement's state and its route the geometry owner's answer (items 4–6 and 8 unchanged), but its strides
+are taken by movement's stride clock, once a world second, at most the walker's speed (`gait`, the
+configured default, else 1 340 mm/s), in `ARC-333` rank order. `walk-step` is no longer provided or
+offered; nobody paces a walk. `walking` discloses `speed_mm_s`. Option (a) was rejected because the
+time scale would multiply the on-screen speed; that consequence is now accepted (operator R-1, Q-RP-1),
+and playable worlds default to scale 1. Movement still never reads the scale.

@@ -6,8 +6,8 @@ use mineworld_contracts::{
     Tag,
 };
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
-    WorldRead, WorldView,
+    Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
+    SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_sdk::SystemPack;
 use serde::Serialize;
@@ -17,13 +17,15 @@ use mineworld_presence::{
     Arrived, Offer, PerceptionProvider, PresenceSystem, StoppedShort, admission, admit, arrivals,
 };
 
-use crate::action::{
-    Destination, Move, WalkStep, WalkTo, move_offer_requirement, stride_requirement,
-};
+use crate::action::{Destination, Move, WalkTo, move_offer_requirement, stride_requirement};
+use crate::clock::{self, StrideClock};
 use crate::codec;
 use crate::component::{Passage, Passages, Walking, Ways};
 use crate::event::{Ended, PassageOpened, WalkEnded, WalkStarted, walk_ended, walk_started};
-use crate::walk::{self, Step};
+use crate::gait::{
+    Gait, GaitDeclared, MovementConfigured, Settings, SettingsProcess, settings, walking_speed,
+};
+use crate::walk;
 
 /// Whether a person may walk where they ask — decided here, on the server, against where the world
 /// says they are — and the walks people are on.
@@ -39,11 +41,14 @@ impl SystemIdentity for MovementSystem {
     const ID: SystemId = SystemId::from_static("movement");
 }
 
-/// What the build needs to know about this pack beyond [`System`] (`DECISIONS.md` `ARC-33`): nothing.
-/// It declares no biographical fact and owns no authored section; a place's `passages` are a field
-/// of the World Pack format, bound to this pack by the loader (`ARC-31`, point 5).
+/// What the build needs to know about this pack beyond [`System`] (`DECISIONS.md` `ARC-33`): the
+/// `gait:` section of a person file and `configure/movement.yaml` (`ARC-61`), both in `gait.rs`
+/// (`ARC-391`). It declares no biographical fact; a place's `passages` are a field of the World Pack
+/// format, bound to this pack by the loader (`ARC-31`, point 5).
 impl SystemPack for MovementSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
+    mineworld_sdk::owns_section!();
+    mineworld_sdk::configures!();
 }
 
 /// This pack's own reason for refusing a request it cannot read — the same code, for the same
@@ -54,9 +59,13 @@ impl System for MovementSystem {
     /// Version 2: `walk-to`, `walk-step`, the `walking` component and the two walk facts
     /// (`DECISIONS.md` `ARC-75`), so a save written by version 1 is refused by name (`ARC-25`).
     /// Version 3: walks rank, wait and are moved aside by rank (`ARC-333`; `walking` schema 2).
-    /// Version 4: `move` asks presence's admission, and a walk whose next stride enters a place that
-    /// does not admit the walker ends `turned-away` (`ARC-394`; `walk-ended` schema 2).
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    /// Version 4, on two branches: walks take world time — the stride clock, `gait`, the configured
+    /// speed — and `walk-step` is gone (`ARC-391`; `walking` schema 3); and `move` asks presence's
+    /// admission, a walk whose next stride enters a place that does not admit the walker ending
+    /// `turned-away` (`ARC-394`; `walk-ended` schema 2).
+    /// Version 5: both at once — the stride clock asks the admission at a door crossing (`ARC-391`,
+    /// `ARC-394`; `pr-lt-a-occupancy.md` §10, DEV-a-6).
+    const VERSION: SystemVersion = SystemVersion::new(5);
 
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
@@ -64,15 +73,19 @@ impl System for MovementSystem {
             .owning::<Passages>()
             .owning::<Walking>()
             .owning::<Ways>()
+            .owning::<Gait>()
             .providing::<Move>()
             .providing::<WalkTo>()
-            .providing::<WalkStep>()
             .emitting::<Arrived>()
             .emitting::<StoppedShort>()
             .emitting::<PassageOpened>()
+            .emitting_internal::<MovementConfigured>()
+            .emitting_internal::<GaitDeclared>()
             .emitting::<WalkStarted>()
             .emitting::<WalkEnded>()
             .subscribing_to::<PassageOpened>()
+            .subscribing_to::<MovementConfigured>()
+            .subscribing_to::<GaitDeclared>()
             .subscribing_to::<Arrived>()
             .subscribing_to::<StoppedShort>()
     }
@@ -80,6 +93,7 @@ impl System for MovementSystem {
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
         tables.component::<Passages>()?;
         tables.component::<Walking>()?;
+        tables.component::<Gait>()?;
         // Declared only so that perception keeps the record (`owned_by_an_enabled_system`, the
         // item catalogue's precedent): no row is ever written; `ways` is computed at disclosure.
         tables.component::<Ways>()
@@ -97,7 +111,6 @@ impl System for MovementSystem {
     ///                reachable in one move               else TooFarAway (see `reachable`)
     /// walk-to        presence admits a place destination else PreconditionFailed
     ///                walk::begin                         TooFarAway, PreconditionFailed, no-route
-    /// walk-step      the actor is walking                else PreconditionFailed
     /// ```
     ///
     /// The position moved *from* is presence's record. The `actor_location` a client may put on
@@ -112,14 +125,6 @@ impl System for MovementSystem {
                 admit(world, person, to)?;
             }
             return walk::begin(world, person, &here, requested.to()).map(|_| ());
-        }
-        if *action == WalkStep::ACTION_TYPE {
-            let _: WalkStep = readable(intent)?;
-            let (person, _) = walker(world, intent)?;
-            return world
-                .component::<Walking>(person.entity_id())
-                .map(|_| ())
-                .ok_or(Rejection::PreconditionFailed);
         }
         let requested: Move = readable(intent)?;
         let actor = world
@@ -137,11 +142,10 @@ impl System for MovementSystem {
     /// Resolves an admitted request into the facts it causes.
     ///
     /// ```text
-    /// move       walk-ended { stopped } when the actor was walking, then presence's facts for the
-    ///            arrival (arrivals)
-    /// walk-to    walk-ended { replaced } when the actor was walking; the new Walking; walk-started
-    /// walk-step  one stride through `reachable` and arrivals, the walk updated — or walk-ended;
-    ///            a stride into a place that refuses the walker ends the walk turned-away (ARC-394)
+    /// move       walk-ended { stopped } when the actor was walking (one stride-clock tick fewer),
+    ///            then presence's facts for the arrival (arrivals)
+    /// walk-to    walk-ended { replaced } when the actor was walking; the new Walking; walk-started;
+    ///            one more stride-clock tick when the actor was not walking
     /// ```
     ///
     /// Positions are never written here: presence records what `arrivals` states.
@@ -177,47 +181,10 @@ impl System for MovementSystem {
                 ));
             }
             facts.push(walk_started(person, requested.to(), here.place()));
+            if facts.len() == 1 {
+                clock::wind(world)?;
+            }
             world.insert(person.entity_id(), planned)?;
-            return Ok(facts);
-        }
-
-        if *action == WalkStep::ACTION_TYPE {
-            let (Some(here), Some(walking)) = (here, walking) else {
-                return Err(refused(WalkEnded::EVENT_TYPE));
-            };
-            let step = walk::step(&read, person, &here, &walking);
-            let (to, next) = match step {
-                Step::End(outcome) => {
-                    facts.push(walk_ended(
-                        person,
-                        walking.destination(),
-                        outcome,
-                        here.place(),
-                    ));
-                    world.remove::<Walking>(person.entity_id())?;
-                    return Ok(facts);
-                }
-                Step::Stride { to, walking } => (to, *walking),
-            };
-            if reachable(&read, &here, &to).is_err() {
-                // Only a wayfinder that moved a doorway's end beyond a stride of the doorway can make
-                // a planned stride one `move` would refuse: the walk cannot go on this way.
-                facts.push(walk_ended(
-                    person,
-                    walking.destination(),
-                    Ended::NoRoute,
-                    here.place(),
-                ));
-                world.remove::<Walking>(person.entity_id())?;
-                return Ok(facts);
-            }
-            if let Some(ended) = turned_away(&read, person, &here, &walking, to) {
-                facts.push(ended);
-                world.remove::<Walking>(person.entity_id())?;
-                return Ok(facts);
-            }
-            facts.extend(arrived(&read, person, to)?);
-            world.insert(person.entity_id(), next)?;
             return Ok(facts);
         }
 
@@ -231,6 +198,7 @@ impl System for MovementSystem {
                 here.place(),
             ));
             world.remove::<Walking>(person.entity_id())?;
+            clock::unwind(world)?;
         }
         facts.extend(arrival);
         Ok(facts)
@@ -274,6 +242,7 @@ impl System for MovementSystem {
                 return Ok(Vec::new());
             }
             world.remove::<Walking>(person.entity_id())?;
+            clock::unwind(world)?;
             return Ok(vec![walk_ended(
                 person,
                 walking.destination(),
@@ -293,6 +262,24 @@ impl System for MovementSystem {
                 walking.stopped_by = by_person;
                 world.insert(person, walking)?;
             }
+            return Ok(Vec::new());
+        }
+        if *kind == MovementConfigured::EVENT_TYPE {
+            let configured: MovementConfigured = codec::event_payload(event.payload())?;
+            if settings(&world.read()).is_some() {
+                return Err(refused(MovementConfigured::EVENT_TYPE));
+            }
+            world.start_process(
+                ProcessStart::<SettingsProcess>::new(codec::encode(&Settings {
+                    walking_speed_mm_s: configured.walking_speed(),
+                }))
+                .uninterruptible(),
+            )?;
+            return Ok(Vec::new());
+        }
+        if *kind == GaitDeclared::EVENT_TYPE {
+            let declared: GaitDeclared = codec::event_payload(event.payload())?;
+            world.insert(declared.person().entity_id(), declared.gait())?;
             return Ok(Vec::new());
         }
         if *kind != PassageOpened::EVENT_TYPE {
@@ -326,6 +313,22 @@ impl System for MovementSystem {
         }
         Ok(Vec::new())
     }
+
+    /// A stride-clock tick falling due: the next walker in rank order strides (`clock.rs`,
+    /// `ARC-391`). No other Process of this pack has an expected end.
+    fn wake(
+        &self,
+        world: &mut WorldView<'_, Self>,
+        process: &Process,
+    ) -> Result<Vec<Emission>, KernelError> {
+        if *process.process_type() != <StrideClock as mineworld_kernel::ProcessKind>::PROCESS_TYPE {
+            return Err(KernelError::ProcessNotWokenBySystem {
+                system: Self::ID,
+                process: process.id(),
+            });
+        }
+        clock::wake(world, process)
+    }
 }
 
 /// The payload as this action type, or `malformed-payload`.
@@ -351,7 +354,7 @@ fn walker(world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(PersonId, Loc
 
 /// Presence's facts for `person` arriving at `to`, through presence's constructor — whatever facts
 /// presence says the arrival becomes.
-fn arrived(
+pub(crate) fn arrived(
     world: &WorldRead<'_>,
     person: PersonId,
     to: Location,
@@ -400,16 +403,18 @@ fn refused(event_type: mineworld_contracts::EventTypeId) -> KernelError {
     }
 }
 
-/// Whether `person` is on a walk: what a host asks to decide whether to step a seat (step-11 SD-N15).
+/// Whether `person` is on a walk.
 pub fn is_walking(world: &WorldRead<'_>, person: PersonId) -> bool {
     world.component::<Walking>(person.entity_id()).is_some()
 }
 
-/// What a walking person discloses: the destination and the next four waypoints at most.
+/// What a walking person discloses: the destination, the next four waypoints at most, and the speed
+/// the world walks them at, so that a client draws the walk at the world's pace (`ARC-391`).
 #[derive(Serialize)]
 struct Disclosed<'a> {
     destination: Destination,
     next: &'a [mineworld_contracts::LocalPosition],
+    speed_mm_s: u32,
 }
 
 /// The most waypoints a walking person discloses.
@@ -453,8 +458,8 @@ fn disclosed_passages(world: &WorldRead<'_>, passages: &Passages) -> DisclosedPa
 }
 
 impl PerceptionProvider for MovementSystem {
-    /// Offers `move` and `walk-to` to any living person, and `walk-step` to one who is walking — each
-    /// once, against nobody, without a request (step-11 SD-N7, `ARC-34`).
+    /// Offers `move` and `walk-to` to any living person — each once, against nobody, without a request
+    /// (step-11 SD-N7, `ARC-34`).
     ///
     /// With [`move_offer_requirement`] — nothing required of a target — because an offer's
     /// requirement is evaluated against its target and none has one. Whether one particular
@@ -475,14 +480,10 @@ impl PerceptionProvider for MovementSystem {
         if !is_living_person {
             return Vec::new();
         }
-        let mut offers = vec![
+        vec![
             Offer::new::<Move>(move_offer_requirement()),
             Offer::new::<WalkTo>(move_offer_requirement()),
-        ];
-        if world.component::<Walking>(observer).is_some() {
-            offers.push(Offer::new::<WalkStep>(move_offer_requirement()));
-        }
-        offers
+        ]
     }
 
     /// Discloses a place's [`Passages`] — where its doorways are — to whoever perceives the place, and
@@ -525,12 +526,20 @@ impl PerceptionProvider for MovementSystem {
                         let disclosed = Disclosed {
                             destination: walking.destination(),
                             next: &waypoints[..waypoints.len().min(DISCLOSED_WAYPOINTS)],
+                            speed_mm_s: walking_speed(world, subject).mm_per_second(),
                         };
                         ComponentRecord::new::<Walking>(subject, codec::to_value(&disclosed))
                     })
                     .into_iter()
                     .collect();
-                // A person learns their own ways, not another's (`ARC-281`).
+                // A person learns how fast they walk (`ARC-391`) and their own ways, not another's
+                // (`ARC-281`).
+                if subject == observer {
+                    records.push(ComponentRecord::new::<Gait>(
+                        subject,
+                        codec::to_value(&Gait::new(walking_speed(world, subject))),
+                    ));
+                }
                 if subject == observer
                     && let Some(here) = walk::presence(world, subject)
                 {
@@ -565,7 +574,11 @@ impl PerceptionProvider for MovementSystem {
 /// own degeneracy applies (`CORE_CONCEPTS.md` §6.3): the range becomes *same place*, so a semantic
 /// world moves freely within a place and through its passages. Every stride of a walk is checked
 /// here too, so a walk is never a way round the `move` rule.
-fn reachable(world: &WorldRead<'_>, from: &Location, to: &Location) -> Result<(), Rejection> {
+pub(crate) fn reachable(
+    world: &WorldRead<'_>,
+    from: &Location,
+    to: &Location,
+) -> Result<(), Rejection> {
     let stride = stride_requirement();
     if from.place() == to.place() {
         return stride.evaluate(from, Some(to), true);

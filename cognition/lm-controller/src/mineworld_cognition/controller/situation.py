@@ -8,7 +8,7 @@ reads the server's verdict (`available`) and computes nothing. Pure: no clock, n
 
 `plans` (`pr-le-leave-early.md` §0.4 item 1, LE-c C3) states the next part of my day as schedule discloses it
 (`agenda.next`) and, for a punctual part, about how long the way there takes, from movement's `ways` at the
-seat's stride cadence (`mineworld_sdk.ways`; one `walk-step` per wall second is `time_scale` world seconds). It
+seat's own walking speed (`gait`, `mineworld_sdk.ways`; a stride a world second, `ARC-391`). It
 states facts only and gives no advice about when to leave. `places` are the places a `go` may name: those in
 `ways`, then the next part's place if it is not among them, labelled from the name book and made unique.
 
@@ -201,18 +201,13 @@ class Situation(CognitionModel):
 
     @staticmethod
     def of(
-        observation: Observation,
-        names: NameBook,
-        *,
-        stride_s: int = 1,
-        locale: str = "en",
-        holding: bool = False,
+        observation: Observation, names: NameBook, *, locale: str = "en", holding: bool = False
     ) -> Situation:
-        """`stride_s` is the world seconds between two strides of this seat's walk: `time_scale` for a seat
-        whose walk is paced at one `walk-step` per wall second. `locale` is the seat's language for the
-        people's descriptions (S30-k): the world's offered locale of it, else English. `holding` is whether the
-        seat can hold a decided line until the floor is free (the hosted seat; a lockstep consult is made at one
-        instant and cannot): then a person whose `talk` is refused only for a line in flight is in `talk_after`."""
+        """`locale` is the seat's language for the people's descriptions (S30-k): the world's offered locale of
+        it, else English. How long a way takes follows from the seat's disclosed walking speed (`ARC-391`).
+        `holding` is whether the seat can hold a decided line until the floor is free (the hosted seat; a lockstep
+        consult is made at one instant and cannot): then a person whose `talk` is refused only for a line in
+        flight is in `talk_after`."""
         learn_from(observation, names)
         people = _people(observation)
         labels = _labels(people, names)
@@ -276,7 +271,7 @@ class Situation(CognitionModel):
         )
         my_sleep = _asleep_record(observation, observation.observer)
         known_ways = ways.of(observation)
-        next_part = _next_part(observation, known_ways, stride_s)
+        next_part = _next_part(observation, known_ways, ways.speed(observation))
         home_id = _home(observation)
         now_part = _now_part(observation, here_id)
         extras = (
@@ -601,7 +596,7 @@ def _item_names(observation: Observation) -> dict[EntityId, str]:
 
 
 def _next_part(
-    observation: Observation, known: tuple[ways.Way, ...], stride_s: int
+    observation: Observation, known: tuple[ways.Way, ...], speed_mm_s: int
 ) -> NextPart | None:
     following = _agenda_next(observation)
     shift = _next_shift(observation)
@@ -621,7 +616,7 @@ def _next_part(
         place=EntityId(entity),
         from_at=from_at,
         punctual=punctual,
-        minutes=None if way is None else ways.minutes(ways.estimate(way, stride_s)),
+        minutes=None if way is None else ways.minutes(ways.estimate(way, speed_mm_s)),
     )
 
 

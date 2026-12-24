@@ -63,7 +63,8 @@ world second; budget records too), but no action id.
      beside every gate row (diagnosis §5.3), with the label suffix `:model`.
    - `model_lines.py`: keeps units whose fact is `lm`-controlled per `drivers.py` (exact, `end`-act farewells
      included), replacing the cassette text match; the old match stays as `--cassette` for comparison.
-   - `daylife.py` (`--session DIR`): rows gain `controller`, the person-day's consults by controller
+   - `daylife.py` (`--session DIR`; since 2026-12-22 the separate `daylife_controllers.py`, see the bounded correction
+     in §9): rows gain `controller`, the person-day's consults by controller
      (`lm=N;fallback:budget=M…`), so a person-day driven by the fallback is visible beside its flags.
    - `decisions.py` (new, small): per seat and world day, consults, budget refusals and handbacks by class, from
      `*.decisions.jsonl*` — the §23.2 (d) cost-control table, and the corrected 164/634 and 162/653.
@@ -287,3 +288,18 @@ check of C2's Rust side. The design's checklists are kept per concern below.
 - **Pre-existing failure, not MC-0.** `a_broken_child_stops_the_run_by_name_and_the_save_resumes` fails on
   `origin/main @ f68fe44c6` unchanged (a detached probe worktree built from main: "2880 steps, 0 submits": the
   stub's `five` mode never finds a `talk` offer since #852/#850), and identically here.
+
+### Bounded correction (2026-12-22, approved by the coordinator): `--controllers` leaves the frozen `daylife.py`
+
+- **What was wrong.** C4 added `--controllers` to `daylife.py` in place (#855). That file is the pre-registered
+  normal-life check: `pr-lm-daily-life.md` pins its SHA-256 (`365b0c2d6e52...`), says it gains categories "only through
+  a new pre-registration, never by editing the frozen one", and asks to stop on a mismatch. From #855 on,
+  `test_lockstep_daily_life.py` and `gate_report.py` refused it (`add3dfe6464f...`).
+- **Correction.** `daylife.py` is restored byte for byte. The option is a script of its own, `daylife_controllers.py`,
+  with the same arguments: it runs the frozen check unchanged and appends the `controllers` / `controller` column. Read
+  every `daylife.py --controllers` above as this script.
+- **No result changes.** Without the option, #855's script gave the frozen one's output on three real sessions
+  (`adv-s103`, `ballot-s102`, rp-a `after-s7`). With it, `daylife_controllers.py` gives the same bytes as #855's script,
+  summary and rows, on six (`x-t3-resp-on-s201`, `iso-a-rhythm60`, `iso-b-rhythm-off`, `luna-1`, `qwen-1`, `luna-3`; 24
+  person-days each; one with rotated logs, four with fallbacks).
+- **Check.** `test_drivers.py` runs both scripts on its scratch session and compares them line by line.

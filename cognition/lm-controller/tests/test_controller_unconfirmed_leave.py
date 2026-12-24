@@ -335,6 +335,11 @@ def test_after_a_handback_the_fallback_drives_and_the_runner_returns_on_time(
     serving = rejoins[-1]
     assert serving is not None, seen
     if mode == "unconfirmed-twice":
+        # `driven` alone proves little here: an idle resident seldom acts at 1x (`ARC-392`). The server's own word on the
+        # rejoin does: it took over a seat still held, not one its controller had driven.
+        welcomed = after(serving, "welcome")
+        assert welcomed is not None, seen
+        assert steps[welcomed][2] == "held", f"the re-taken seat had been released: {seen}"
         assert driven == 0, f"the held seat was never released, yet Alice was driven: {seen}"
     else:
         assert driven > 0, f"the fallback did not drive during the handback: {seen}"

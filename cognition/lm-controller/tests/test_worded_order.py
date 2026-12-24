@@ -5,7 +5,8 @@ red team found genesis remembered as "hired to work at somewhere" and "costs an 
 
 ```text
 lockstep   the first step's observation is learned from before the step's facts are absorbed
-hosted     a worded (live) fact that arrives before the first observation waits for it; the unworded backfill does not
+hosted     a worded (live) fact that arrives before the first observation waits for it, also after
+           a handback; the unworded backfill does not
 refusals   a worded refusal reaches the re-ask on both paths; so does the wire code of an unworded one, also after a
            hold (CC-d); an offer refused `busy` for a line in flight is still talkable after it when it is worded
 ```
@@ -23,8 +24,22 @@ from typing import Any
 import pytest
 from memory_fixtures import seat_view
 from mineworld_sdk.wire.contract import Observation
-from scripted_seat import OBSERVER, PLACE, FakeClock, Link, ScriptedServer, perceived, spoke, until
-from support import run
+from scripted_seat import (
+    OBSERVER,
+    PLACE,
+    FakeClock,
+    Link,
+    ScriptedServer,
+    perceived,
+    spoke,
+    until,
+    welcome,
+)
+from support import completion, run
+from test_controller_seat import REFUSING, ScriptedAnswers
+from test_controller_seat import (
+    _runner as _seat_runner,  # pyright: ignore[reportPrivateUsage]
+)
 from test_lockstep_seat import (
     NOTHING,
     FakeRun,
@@ -51,6 +66,7 @@ from test_speaking_hold import (
     _welcome_at_scale,  # pyright: ignore[reportPrivateUsage]
 )
 
+from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
 from mineworld_cognition.config import build_router
 from mineworld_cognition.controller import lockstep_host
 from mineworld_cognition.controller.assignment import LmSeat
@@ -181,6 +197,47 @@ def test_a_hosted_worded_fact_before_the_first_observation_waits_for_its_names_a
 
     run(scenario())
     remembered = _remembered(backend.requests[0].messages[1].text)
+    assert STAFF_RULE in remembered, remembered
+    assert "I was hired to work at Station Hall." in remembered, remembered
+
+
+def test_after_a_handback_a_worded_fact_waits_for_the_new_seats_first_observation(
+    tmp_path: Path,
+) -> None:
+    # #879 forgets the old seat's frame at the rejoin, so B5's wait applies again: this fact comes before frame 1 of the
+    # new connection, and what the first seat saw disclosed neither the place's name nor the unit.
+    refusals = iter([True])
+    asked: list[CompletionRequest] = []
+
+    def answer(request: CompletionRequest) -> Completion | BackendFailure:
+        asked.append(request)
+        return REFUSING if next(refusals, False) else completion(NOTHING)
+
+    async def scenario() -> None:
+        first = Link(welcome(resume=1, took_over="hosted"), _frame(500, 4, speaking_until=None))
+        second = Link(welcome(resume=2, took_over="hosted"))
+        task = asyncio.create_task(
+            _seat_runner(
+                tmp_path,
+                ScriptedServer(first, second),
+                FakeClock(),
+                ScriptedAnswers(answer),
+                daily_life=False,
+            ).run()
+        )
+        await until(lambda: "join" in first.kinds(), "the first join")
+        first.say(perceived("2", _line("2", at=4, ends=None)))
+        await until(lambda: len(second.joins()) == 1, "the rejoin after the handback")
+        second.say(perceived("4", _hired("3", 60), _standing_notice("4", 60)))
+        await _settle()
+        shown = {"t": "observation", "seq": 1, "revision": 1, "acted_through": None}
+        second.say(json.dumps({**shown, "observation": _disclosing(60)}))
+        second.say(perceived("9", spoke("9", speaker=BOB, at=60)))
+        await until(lambda: len(asked) == 2, "the consult on Bob's line after the rejoin")
+        await _stop(task)
+
+    run(scenario())
+    remembered = _remembered(asked[1].messages[1].text)
     assert STAFF_RULE in remembered, remembered
     assert "I was hired to work at Station Hall." in remembered, remembered
 

@@ -137,7 +137,7 @@ MY_HOME = {"place": {"entity": FLATS, "entity_type": "place"}}
 
 
 def _situation(observation: Observation) -> Situation:
-    return Situation.of(observation, NameBook.load(open_view()), stride_s=30)
+    return Situation.of(observation, NameBook.load(open_view()))
 
 
 def _user(situation: Situation) -> str:

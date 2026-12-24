@@ -290,7 +290,7 @@ async fn shove_the_player(
             return tries;
         }
         last = format!("{shoved:?}");
-        client.submit(request("walk-step", None, json!({}))).await;
+        // The world walks the walk, a stride a world second (`ARC-391`): try again a second later.
         tokio::time::sleep(Duration::from_millis(1_000)).await;
     }
     panic!("{seat} never shoved {player}: {last}; walks {walks:?}");
@@ -410,7 +410,8 @@ async fn a_moved_and_renamed_yard_in_2d() {
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_bodies -- --ignored"]
 async fn a_yard_without_bodies_in_2d() {
-    let scratch = mineworld_test_support::scratch!(empty "2d-bodies-without");
+    // Its own name: `start` takes "2d-bodies-without" for the client's directory.
+    let scratch = mineworld_test_support::scratch!(empty "2d-bodies-without-save");
     let without = without_bodies(&scratch);
     let path = without.to_str().expect("UTF-8").to_owned();
     let world = World::start(&owned(&hosted(&path)), None).await;

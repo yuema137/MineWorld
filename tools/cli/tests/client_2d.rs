@@ -21,7 +21,7 @@ use std::time::Duration;
 use godot2d::{Drive, MARKET_TOWN, StubScript, World, evidence, passed, places, stub, tagged};
 use headless::Tables;
 use mineworld_contracts::{ActionRequest, ActionResult, Causation, Event, EventEnvelope};
-use mineworld_movement::{WalkEnded, WalkStarted};
+use mineworld_movement::WalkStarted;
 use mineworld_persistence::format;
 use mineworld_presence::{Arrived, PersonEnteredPlace};
 use mineworld_server::{WirePayload, differing_fields};
@@ -112,11 +112,11 @@ async fn walks_from_the_apartments_into_the_cafe() {
 
     let facts = facts(&save);
     let mut entered = Vec::new();
-    let mut arrivals = 0;
-    // Since c163fec7 the drive walks by the server's route: one `walk-to` per leg, then paced
-    // `walk-step`s. A `walk-to` records the walk's start, and a `walk-step` either a stride (an
-    // arrival) or, at most once per walk, the walk's end alone. So every accepted request is in the
-    // save, as the facts its result named, and the arrivals are the strides.
+    let (mut strides, mut requested) = (0, 0);
+    // Since c163fec7 the drive walks by the server's route, one `walk-to` per leg, and since `ARC-391`
+    // the world strides each walk itself (movement's stride clock): the client asks for nothing else. A
+    // `walk-to` records the walk's start, so every accepted request is in the save as the facts its
+    // result named, and the strides are arrivals the clock caused, never a request.
     let by_id: std::collections::BTreeMap<String, &EventEnvelope> =
         facts.iter().map(|f| (f.id().to_string(), f)).collect();
     let kinds: std::collections::BTreeMap<String, String> = tagged(&lines, "REQUEST ")
@@ -131,7 +131,7 @@ async fn walks_from_the_apartments_into_the_cafe() {
             )
         })
         .collect();
-    let (mut walks, mut steps, mut lone_ends) = (0, 0, 0);
+    let mut walks = 0;
     for result in &results {
         let ids: Vec<&str> = result["result"]["accepted"]["events"]
             .as_array()
@@ -165,24 +165,10 @@ async fn walks_from_the_apartments_into_the_cafe() {
                     "a walk-to starts a walk: {result}"
                 );
             }
-            "walk-step" => {
-                steps += 1;
-                if !has(Arrived::EVENT_TYPE) {
-                    assert!(
-                        has(WalkEnded::EVENT_TYPE),
-                        "a step strides or ends: {result}"
-                    );
-                    lone_ends += 1;
-                }
-            }
-            other => panic!("the walk drive asks only walk-to and walk-step: {other}"),
+            other => panic!("the walk drive asks only walk-to: {other}"),
         }
     }
-    assert!(walks > 0 && steps > 0, "{walks} walks, {steps} steps");
-    assert!(
-        lone_ends <= walks,
-        "a walk ends without a stride at most once: {lone_ends} of {walks} walks"
-    );
+    assert!(walks > 0, "{walks} walks");
     for fact in &facts {
         if *fact.event_type() == PersonEnteredPlace::EVENT_TYPE {
             let e: PersonEnteredPlace = serde_json::from_slice(
@@ -201,11 +187,13 @@ async fn walks_from_the_apartments_into_the_cafe() {
                     .expect("presence's fact"),
             )
             .expect("decodes");
-            // Only arrivals someone asked for: a genesis placement is not a move.
-            if a.person().entity_id().to_string() == observer
-                && matches!(fact.caused_by(), Causation::Action(_))
-            {
-                arrivals += 1;
+            // A genesis placement is not a move; a stride is the stride clock's, never a request's.
+            if a.person().entity_id().to_string() == observer {
+                match fact.caused_by() {
+                    Causation::Process(_) => strides += 1,
+                    Causation::Action(_) => requested += 1,
+                    _ => {}
+                }
             }
         }
     }
@@ -214,11 +202,8 @@ async fn walks_from_the_apartments_into_the_cafe() {
         visited[1..].to_vec(),
         "the save records the street, then the café"
     );
-    assert_eq!(
-        arrivals,
-        steps - lone_ends,
-        "one recorded arrival per accepted stride"
-    );
+    assert!(strides > 0, "the world strode the walks: {strides} strides");
+    assert_eq!(requested, 0, "no arrival of carol's was a request's");
 }
 
 /// F-9 and F-10, where `./mineworld-2d` starts: carol at home, played through the real input path.
@@ -380,25 +365,40 @@ async fn killed_mid_walk_and_relaunched() {
         .talk_accepted(talk(me, alice, "Busy morning?"), alice)
         .await;
 
-    // And somebody moves carol: a connection to her seat, one stride, then gone.
+    // And somebody moves carol: a connection to her seat, one stride, then gone. Her walk went on
+    // without the client (the world walks it, `ARC-391`) until this `move` ends it; where she then is
+    // is the world's to say (bodies may stop a stride short), so it is read back from the world.
     let mut other = Client::connect(world.address).await;
     let (carol, _) = other.join("carol").await;
     let her = other.observation().await;
     let at = her.self_location().expect("placed");
     let local = at.local().expect("a position");
-    let moved_to = (local.x().value() + 700, local.y().value() - 900);
     let (_, result) = other
         .submit(stride(
             carol,
             at.place().entity_id(),
-            moved_to.0,
-            moved_to.1,
+            local.x().value() + 700,
+            local.y().value() - 900,
         ))
         .await;
     assert!(
         matches!(result, ActionResult::Accepted { .. }),
         "the stride is accepted: {result:?}"
     );
+    let placed = other
+        .observation_where("carol where the move left her, her walk ended", |seen| {
+            seen.entity(carol).is_some_and(|me| {
+                !me.components()
+                    .iter()
+                    .any(|record| record.component_type().as_str() == "walking")
+            }) && seen.self_location().and_then(|at| at.local()) != Some(local)
+        })
+        .await;
+    let moved_to = placed
+        .self_location()
+        .and_then(|at| at.local())
+        .map(|local| (local.x().value(), local.y().value()))
+        .expect("placed");
     other.disconnect().await;
     wanderer.disconnect().await;
     tokio::time::sleep(Duration::from_millis(300)).await;
@@ -459,11 +459,13 @@ async fn reconnects_to_a_restarted_world_and_to_a_replaced_one() {
     );
     let mut known_before = 0;
     drive
-        .until("two accepted strides along the street", |lines| {
+        .until("the walk along the street accepted", |lines| {
+            // Three `walk-to`s: out of the door, onto the street, along it (`ARC-391`: the world walks
+            // each); the server is killed while the world walks the third.
             tagged(lines, "EVIDENCE ")
                 .iter()
                 .any(|e| e.get("self").is_some())
-                && lines.iter().filter(|l| l.starts_with("RESULT ")).count() >= 6
+                && lines.iter().filter(|l| l.starts_with("RESULT ")).count() >= 3
         })
         .await;
     if let Some(selfie) = evidence(&drive.lines(), "self").first() {
@@ -544,12 +546,12 @@ async fn reconnects_to_a_restarted_world_and_to_a_replaced_one() {
     );
 }
 
-/// AC-W5: a stride the world refuses ends the walk, and the body is drawn where the world says.
+/// AC-W5: a walk the world refuses ends the walk, and the body is drawn where the world says.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
-async fn a_refused_stride_ends_the_walk() {
+async fn a_refused_walk_ends_the_walk() {
     let (address, log) = stub(StubScript {
-        reject: Some(3),
+        reject: Some(1),
         ..StubScript::default()
     })
     .await;
@@ -558,18 +560,13 @@ async fn a_refused_stride_ends_the_walk() {
         .await;
     assert!(status.success(), "the run ends cleanly");
     let log = log.lock().expect("log");
-    assert_eq!(log.submitted.len(), 3, "no stride after the refused one");
-    let selfie = evidence(&lines, "self").last().cloned().expect("a report");
     assert_eq!(
-        selfie["drawn_local"]["x"].as_i64(),
-        Some(log.position.0),
-        "drawn where the world says"
+        log.submitted.len(),
+        1,
+        "nothing asked after the refused walk"
     );
-    assert_eq!(
-        selfie["drawn_local"]["y"].as_i64(),
-        Some(log.position.1),
-        "drawn where the world says"
-    );
+    assert!(log.strides.is_empty(), "a refused walk is not walked");
+    drawn_where_the_world_says(&lines, log.position);
     let reconciled = evidence(&lines, "reconciled");
     assert!(
         reconciled.iter().any(|r| r["frames"].as_u64() <= Some(1)),
@@ -577,9 +574,52 @@ async fn a_refused_stride_ends_the_walk() {
     );
 }
 
+/// AC-W5 since `ARC-391`: a walk the world ends on the way (`stalled`) is over here too — the client
+/// asks for nothing more, and the body is drawn where the world left it.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
+async fn a_walk_the_world_ends_is_over_here() {
+    let (address, log) = stub(StubScript {
+        stall_after: Some(2),
+        ..StubScript::default()
+    })
+    .await;
+    let (status, lines) = Drive::start(address, "carol", &["--drive=strides", "--strides=6"])
+        .finish()
+        .await;
+    assert!(status.success(), "the run ends cleanly");
+    let log = log.lock().expect("log");
+    assert_eq!(
+        log.submitted.len(),
+        1,
+        "one walk-to, nothing after the world ended it"
+    );
+    assert_eq!(
+        log.strides.len(),
+        2,
+        "the world strode twice, then stopped the walk"
+    );
+    assert_eq!(log.position, (5_680, 2_000), "two strides of 1.34 m east");
+    drawn_where_the_world_says(&lines, log.position);
+}
+
+/// The client's last report draws its own body at `position` (millimetres).
+fn drawn_where_the_world_says(lines: &[String], position: (i64, i64)) {
+    let selfie = evidence(lines, "self").last().cloned().expect("a report");
+    assert_eq!(
+        selfie["drawn_local"]["x"].as_i64(),
+        Some(position.0),
+        "drawn where the world says: {selfie}"
+    );
+    assert_eq!(
+        selfie["drawn_local"]["y"].as_i64(),
+        Some(position.1),
+        "drawn where the world says: {selfie}"
+    );
+}
+
 /// AC-W6: an observation that moves the player is followed at once, and never answered by a move.
-/// The walk under way goes on as the world's own: the client keeps pacing it with `walk-step`s, which
-/// carry no position, and asks for no point of its own.
+/// The walk under way goes on as the world's own (`ARC-391`): the client asks for nothing at all.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
 async fn a_teleport_is_followed_not_argued_with() {
@@ -595,11 +635,8 @@ async fn a_teleport_is_followed_not_argued_with() {
     let log = log.lock().expect("log");
     let (at, to) = log.teleported.expect("the stub teleported the player");
     assert!(
-        log.submitted
-            .iter()
-            .filter(|(when, _)| *when >= at)
-            .all(|(_, request)| request["action_type"] == "walk-step"),
-        "no move answered the teleport: {:?}",
+        log.submitted.iter().all(|(when, _)| *when < at),
+        "no request answered the teleport: {:?}",
         log.submitted
     );
     let reconciled = evidence(&lines, "reconciled");
@@ -614,8 +651,11 @@ async fn a_teleport_is_followed_not_argued_with() {
 }
 
 /// A stub run of `--drive=strides --strides=3` from the stub's (3 000, 2 000): a walk 5.7 m east, to
-/// (8 700, 2 000). Returns every request the stub received, with when, and where each left the body.
-async fn three_strides(script: StubScript) -> (Vec<(Duration, Value)>, Vec<(i64, i64)>) {
+/// (8 700, 2 000). Returns every request the stub received, the strides it walked (each with when,
+/// relative to the first request), and the client's lines.
+async fn three_strides(
+    script: StubScript,
+) -> (Vec<Value>, Vec<(Duration, (i64, i64))>, Vec<String>) {
     let (address, log) = stub(script).await;
     let (status, lines) = Drive::start(address, "carol", &["--drive=strides", "--strides=3"])
         .finish()
@@ -630,68 +670,65 @@ async fn three_strides(script: StubScript) -> (Vec<(Duration, Value)>, Vec<(i64,
         .first()
         .map(|(when, _)| *when)
         .expect("a request");
-    let requests = log
-        .submitted
+    let requests = log.submitted.iter().map(|(_, r)| r.clone()).collect();
+    let strides = log
+        .strides
         .iter()
-        .map(|(when, request)| (when.duration_since(first), request.clone()))
+        .map(|(when, at)| (when.duration_since(first), *at))
         .collect();
-    (requests, log.placed.clone())
+    (requests, strides, lines)
 }
 
-/// `ADOPTION.md` §4.2, step-11 SD-N12: going somewhere is one `walk-to` naming the destination, then
-/// payload-less `walk-step`s, one per wall second, until the walk is no longer disclosed. The client
-/// splits nothing and names no point but the destination.
-fn one_walk_paced(requests: &[(Duration, Value)], destination: (i64, i64), steps: usize) {
+/// `ADOPTION.md` §4.2, step-11 SD-N12, `ARC-391`: going somewhere is one `walk-to` naming the
+/// destination, and nothing else — the world walks it. The client splits nothing, names no point but
+/// the destination, and follows the walk to its end.
+fn one_walk_to(requests: &[Value], destination: (i64, i64), lines: &[String]) {
     let types: Vec<&str> = requests
         .iter()
-        .map(|(_, r)| r["action_type"].as_str().unwrap_or(""))
+        .map(|r| r["action_type"].as_str().unwrap_or(""))
         .collect();
-    let mut want = vec!["walk-to"];
-    want.extend(std::iter::repeat_n("walk-step", steps));
-    assert_eq!(types, want, "one walk-to, then the steps: {requests:?}");
-    let to = &requests[0].1["payload"]["payload"]["to"]["place"]["local"];
+    assert_eq!(
+        types,
+        ["walk-to"],
+        "one walk-to and nothing else: {requests:?}"
+    );
+    let to = &requests[0]["payload"]["payload"]["to"]["place"]["local"];
     let asked = (to["x"].as_i64().expect("x"), to["y"].as_i64().expect("y"));
     assert!(
         (asked.0 - destination.0).abs() <= 1 && (asked.1 - destination.1).abs() <= 1,
         "the walk asks for {asked:?}, the destination is {destination:?}"
     );
-    for pair in requests[1..].windows(2) {
-        assert!(
-            pair[1].0 - pair[0].0 >= Duration::from_millis(900),
-            "one walk-step per wall second: {:?} then {:?}",
-            pair[0].0,
-            pair[1].0
-        );
-    }
+    drawn_where_the_world_says(lines, destination);
 }
 
-/// An unobstructed walk: 5.7 m in WALK_STRIDE (1.34 m) steps is five steps, and the body ends at the
-/// destination.
+/// An unobstructed walk: 5.7 m at 1.34 m per world second is five strides of the world's, the body
+/// ends at the destination, and the client asked for none of them.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
-async fn a_walk_is_one_walk_to_paced_by_walk_steps() {
-    let (requests, placed) = three_strides(StubScript::default()).await;
-    one_walk_paced(&requests, (8_700, 2_000), 5);
-    assert_eq!(placed.last(), Some(&(8_700, 2_000)), "arrived: {placed:?}");
+async fn a_walk_is_one_walk_to_the_world_strides() {
+    let (requests, strides, lines) = three_strides(StubScript::default()).await;
+    one_walk_to(&requests, (8_700, 2_000), &lines);
+    assert_eq!(strides.len(), 5, "five strides: {strides:?}");
+    assert_eq!(strides.last().map(|s| s.1), Some((8_700, 2_000)), "arrived");
 }
 
-/// The world stops the first step halfway (a body in the way): the client asks nothing of its own
-/// about it. The walk is the world's, and the client paces it until the world says it is over.
+/// The world stops the first stride halfway (a body in the way): the client asks nothing of its own
+/// about it. The walk is the world's, and the client follows it until the world says it is over.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
-async fn a_step_stopped_short_is_the_worlds_to_go_on_from() {
-    let (requests, placed) = three_strides(StubScript {
-        resolve: Some((2, godot2d::Resolve::Along(0.5))),
+async fn a_stride_stopped_short_is_the_worlds_to_go_on_from() {
+    let (requests, strides, lines) = three_strides(StubScript {
+        resolve: Some((1, godot2d::Resolve::Along(0.5))),
         ..StubScript::default()
     })
     .await;
     assert_eq!(
-        placed[1],
+        strides[0].1,
         (3_670, 2_000),
-        "the stub stopped the step halfway"
+        "the stub stopped the stride halfway"
     );
-    one_walk_paced(&requests, (8_700, 2_000), 5);
-    assert_eq!(placed.last(), Some(&(8_700, 2_000)), "arrived: {placed:?}");
+    one_walk_to(&requests, (8_700, 2_000), &lines);
+    assert_eq!(strides.len(), 5, "the walk went on: {strides:?}");
 }
 
 /// AC-W7: walking the world offers as unavailable is still asked for when the player chooses it —
@@ -712,4 +749,43 @@ async fn an_unavailable_walk_is_still_asked_for() {
     assert!(!log.submitted.is_empty(), "the walk was submitted");
     let request: &Value = &log.submitted[0].1;
     assert_eq!(request["action_type"], "walk-to");
+}
+
+/// `pr-research-parity.md` §4.6, D-RP-7 (M-a6): the client draws a walk at the speed the world walks
+/// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %, measured against the wall
+/// clock over the frames the drawn body moved. A client that drew every walk at one constant speed
+/// fails at one scale or the other.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
+async fn a_walk_is_drawn_at_the_worlds_speed_times_the_scale() {
+    for scale in [1_u32, 12] {
+        let (address, log) = stub(StubScript {
+            time_scale: scale,
+            ..StubScript::default()
+        })
+        .await;
+        let (status, lines) = Drive::start(address, "carol", &["--drive=strides", "--strides=10"])
+            .finish()
+            .await;
+        assert!(
+            status.success() && passed(&lines),
+            "{scale}x: the run passes"
+        );
+        let drawn = &evidence(&lines, "drawn_walk")[0];
+        println!("MEASURED {scale}x: {drawn}");
+        assert_eq!(drawn["time_scale"], scale, "{scale}x: told the scale");
+        let world = drawn["world_speed_m_s"].as_f64().expect("a speed");
+        assert!(
+            (world - godot2d::STUB_SPEED_MM_S as f64 / 1000.0).abs() < 1e-9,
+            "{scale}x: read the disclosed speed: {drawn}"
+        );
+        let want = world * f64::from(scale);
+        let median = drawn["median_m_s"].as_f64().expect("a speed");
+        assert!(
+            drawn["frames"].as_u64() >= Some(10) && (median - want).abs() <= 0.05 * want,
+            "{scale}x: drawn at {median:.3} m/s, the world's {want:.3} m/s ± 5 %: {drawn}"
+        );
+        let strides = log.lock().expect("log").strides.len();
+        assert_eq!(strides, 15, "{scale}x: 19 m at 1.34 m a stride");
+    }
 }

@@ -10,7 +10,7 @@ frames, so every memory pass is a function of the facts (§4.4 rule 4).
 
 ```text
 step     absorb the perceived facts → the scheduled act due now, if any (`controller.scheduled`) → detect →
-         offer the observation's triggers → the walk's next stride → one
+         offer the observation's triggers → one
          consult on the waiting trigger → done{handback: null, or {cause, consult} when the consult fell back or
          was refused a world-day budget: its fallback class and its decision record's number (MC-0)}
 submit   the frame round trip: `submit`, then the run's `answer` (dispatched at the step's instant)
@@ -21,9 +21,10 @@ A line spoken to the seat is consulted at the first step whose `at` reaches the 
 
 Wall time never changes a decision: no consult deadline (`NEVER`); the wall ceilings wait and a failed call is sent
 again below the consult (`gateway.Lockstep`); a model that stays unavailable stops the run (`fatal`), never a
-fallback. No breaker is kept: its cooldown is wall time. A `go` walks one `walk-step` per step, the walk pacer's rule
-at the run's cadence. What the seat holds between steps beyond its home — the waiting trigger, the greetings, how it
-last felt, its last `upcoming` ask, its daily-life triggers' state (`controller.daily`), whether it walks — is written to `<store>/<seat>.lockstep.json` before each consult and after
+fallback. No breaker is kept: its cooldown is wall time. A `go` asks `walk-to` once; the world walks it, a stride a
+world second (`ARC-391`), and nothing here steps it. What the seat holds between steps beyond its home — the waiting
+trigger, the greetings, how it last felt, its last `upcoming` ask, its daily-life triggers' state (`controller.daily`) — is written to
+`<store>/<seat>.lockstep.json` before each consult and after
 every step, so a resumed run continues exactly where the stopped one was (A-8); a home whose file does not match its
 cursor is refused by name, never resumed into a different history.
 """
@@ -39,12 +40,11 @@ from pathlib import Path
 from mineworld_sdk.session import Answered, RefusedRequest
 from mineworld_sdk.wire.contract import (
     Accepted,
-    ActionRecord,
     ActionRequest,
     Observation,
     PerceivedEvent,
 )
-from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EventId, EventIdField, WorldInstanceId
+from mineworld_sdk.wire.ids import EntityId, EventId, EventIdField, WorldInstanceId
 from mineworld_sdk.wire.lockstep import ActionAnswer, Answer, FallbackCause, Handback, Step
 from pydantic import Field
 
@@ -73,6 +73,7 @@ from mineworld_cognition.controller.log import (
     DecisionLog,
     DecisionRecord,
     ScopeDefectRecord,
+    UnaskedRecord,
     counters_from,
 )
 from mineworld_cognition.controller.prompt import Trigger
@@ -84,18 +85,14 @@ from mineworld_cognition.controller.scheduled import (
     submitted_from_logs,
 )
 from mineworld_cognition.controller.seat import layer_policies
-from mineworld_cognition.controller.situation import (
-    WALKING_COMPONENT,
-    Situation,
-    learn_from,
-    observer_asleep,
-)
+from mineworld_cognition.controller.situation import Situation, learn_from, observer_asleep
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
     Greetings,
     GreetingsState,
     Guard,
+    NotAnswered,
     Pending,
     Waiting,
     body_of,
@@ -135,9 +132,6 @@ FALLBACK_CLASS: dict[Cause, FallbackCause] = {
 asked and no usable act came of it (`content`), a cost control refused the call (`budget`), a link failed
 (`disconnected`), the trigger aged out (`stale`). The precise cause stays in the decision record."""
 SPOKE = "spoke"
-WALK_TO = ActionTypeId("walk-to")
-WALK_STEP = ActionTypeId("walk-step")
-SLEEP = ActionTypeId("sleep")
 
 type Submit = Callable[[ActionRequest], Awaitable[Answer]]
 """One `submit` frame, and the run's `answer` to it."""
@@ -151,7 +145,6 @@ class SeatState(CognitionModel):
     world_instance: str
     cursor: EventIdField | None
     consults: int
-    walking: bool
     pending: tuple[Trigger, int] | None
     greetings: GreetingsState
     felt: tuple[tuple[tuple[str, str], ...], bool] | None
@@ -188,7 +181,6 @@ class LockstepSeat:
         store_dir: Path,
         instance: WorldInstanceId,
         entity: EntityId,
-        stride_s: int,
     ) -> None:
         key = str(seat.key)
         social = config.tiers.get("social")
@@ -198,7 +190,6 @@ class LockstepSeat:
         self._key = seat.key
         self._me = entity
         self._instance = instance
-        self._stride_s = max(1, stride_s)
         self._controller: ControllerConfig = controller_for(config, key)
         self._gateway = gateway
         self._policies: LayerPolicies = layer_policies(config, key, social)
@@ -220,21 +211,19 @@ class LockstepSeat:
         self._said_from = SaidFrom()
         self._held: HeldSeat | None = None
         self._store: SeatView | None = None
-        self._pending = Pending(self._controller.speakers_waiting)
-        self._guard = Guard(self._controller.consult_minutes * 60)
+        self._pending = Pending(self._controller.speakers_waiting, self._unanswered)
+        self._guard = Guard(self._controller.consult_minutes * 60, self._unanswered)
         self._greetings = Greetings()
         self._last_line: dict[EntityId, EventId] = {}
         self._felt: Felt | None = None
         self._asked: Asked | None = None
         self._daily: DailyState | None = None
         self._asleep_dropped = 0
-        self._walking = False
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
         self._handbacks = 0
         self._resume_at: int | None = None
         self._served_through: int | None = None
-        self._stride_taken = False
         self._moved_on = MovedOn()
         self._holding: EventId | None = None
         """The waiting line whose consult waits for the line's end (CC-d §4.4): its event, while it waits."""
@@ -347,10 +336,6 @@ class LockstepSeat:
             self._asleep_dropped += self._greetings.drop_waiting()
         self._greetings.offer(observation, self._pending, 0.0)
 
-        if self._stride_taken:
-            self._stride_taken = False
-        else:
-            await self._stride(observation, answered)
         # A checkpoint before the consult, while its trigger still waits: a model that stays unavailable stops the
         # run here (`fatal`), and the resumed run, which steps this instant again, consults the same trigger.
         self._save_state(store.cursor(), at=frame.at, checkpoint_at=frame.at)
@@ -363,6 +348,9 @@ class LockstepSeat:
             self._handbacks += handback is not None
         self._save_state(store.cursor(), at=frame.at)
         return handback
+
+    def _unanswered(self, line: Trigger, reason: NotAnswered) -> None:
+        self._log.unasked(UnaskedRecord(seat=str(self._key), event=line.event, reason=reason))
 
     def _waiting_due(self, store: SeatView, observation: Observation) -> Waiting | None:
         """The waiting trigger to consult at this step, removed from the slot, or `None` (CC-d §4.4).
@@ -382,14 +370,20 @@ class LockstepSeat:
                 return None
             self._pending.take_waiting()
             held, self._holding = self._holding == trigger.event, None
-            if held and stale(trigger.event, trigger.speaker, store, observation, self._moved_on):
+            why = (
+                stale(trigger.event, trigger.speaker, store, observation, self._moved_on)
+                if held
+                else None
+            )
+            if why is not None:
                 self._dropped_held += 1
+                self._unanswered(trigger, why)
                 continue
             spoken = self._superseded(trigger)
             lost = turn_lost(waiting, store, observation, self._moved_on, spoken)
             if lost is None:
                 return waiting
-            self._pending.unasked[lost] += 1
+            self._pending.drop(trigger, lost)
         return None
 
     async def _scheduled(
@@ -441,12 +435,7 @@ class LockstepSeat:
                     self._last_line[speaker] = fact.id
 
     def _situation(self, store: SeatView, observation: Observation) -> Situation:
-        return Situation.of(
-            observation,
-            NameBook.load(store),
-            stride_s=self._stride_s,
-            locale=self._controller.locale,
-        )
+        return Situation.of(observation, NameBook.load(store), locale=self._controller.locale)
 
     def _offer_upcoming(self, store: SeatView, observation: Observation) -> None:
         """As the hosted seat's `_offer_upcoming`, at the step's observation."""
@@ -481,24 +470,6 @@ class LockstepSeat:
         trigger = Trigger(event=event, kind="feeling", speaker=None, words=words)
         self._pending.offer(trigger, observation.at, 0.0)
 
-    async def _stride(self, observation: Observation, answered: Dispatch) -> None:
-        """The walk's next stride, once per step while my own walk is disclosed: the pacer's rule (`walk-step`
-        while the `walking` record is mine) at the run's cadence instead of one per wall second."""
-        if not self._walking:
-            return
-        me = next((e for e in observation.entities if e.id == observation.observer), None)
-        if me is None or not any(c.component_type == WALKING_COMPONENT for c in me.components):
-            self._walking = False
-            return
-        request = ActionRequest(
-            actor=observation.observer,
-            action_type=WALK_STEP,
-            target=None,
-            payload=ActionRecord(action_type=WALK_STEP, payload={}),
-        )
-        answer = await answered(request)
-        self._walking = _accepted(answer)
-
     # ── One consult ───────────────────────────────────────────────────────────────────────────────
 
     async def _consult(
@@ -515,7 +486,6 @@ class LockstepSeat:
             observation=observation,
             trigger=trigger,
             heard_at=heard_at,
-            stride_s=self._stride_s,
         )
         for defect in prepared.defects:
             self._log.scope_defect(
@@ -530,16 +500,13 @@ class LockstepSeat:
         said: list[EventId] = []
 
         async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
-            walk = request.action_type == WALK_TO
-            if walk or request.action_type == SLEEP:
-                self._walking = False
             answer = await answered(request)
             answers.append(_answer_kind(answer))
             if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
                 said.extend(answer.result.accepted.events)
-            if walk and _accepted(answer):
-                self._walking = True
-                self._daily = daily.armed(self._daily, request)
+                if request.action_type == daily.WALK_TO:
+                    # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
+                    self._daily = daily.armed(self._daily, request)
             return answer
 
         world_at = prepared.world_at
@@ -644,8 +611,6 @@ class LockstepSeat:
         if checkpoint is not None and at > checkpoint:
             raise SeatStateUnavailable(self._key, self._state_path, at, stopped_at=checkpoint)
         if (checkpoint is not None and at == checkpoint) or (served is not None and at > served):
-            # The checkpoint was written after the instant's stride: its walk-step, if any, is journaled already.
-            self._stride_taken = checkpoint is not None and at == checkpoint
             self._served_through, self._resume_at = None, None
             return False
         held = store.cursor()
@@ -663,7 +628,6 @@ class LockstepSeat:
             world_instance=str(self._instance),
             cursor=cursor,
             consults=self._consult_count,
-            walking=self._walking,
             pending=(held[0].trigger, held[0].heard_at) if held else None,
             greetings=self._greetings.snapshot(),
             felt=None if self._felt is None else (self._felt.pairs, self._felt.asleep),
@@ -696,7 +660,6 @@ class LockstepSeat:
         if state is None or state.world_instance != str(self._instance) or state.cursor != cursor:
             raise SeatStateUnavailable(self._key, self._state_path, cursor)
         self._consult_count = state.consults
-        self._walking = state.walking
         if state.pending is not None:
             first = Waiting(*state.pending, 0.0, waited=state.pending_waited)
             behind = (Waiting(*line, 0.0, waited=True) for line in state.behind)

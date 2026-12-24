@@ -17,7 +17,7 @@ use mineworld_contracts::{
     WorldTime,
 };
 use mineworld_kernel::World;
-use mineworld_movement::{Destination, Move, WalkStep, WalkTo, is_walking};
+use mineworld_movement::{Destination, Move, WalkTo, is_walking};
 use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
 use mineworld_posture::{Posture, SitPoints};
 use mineworld_presence::Presence;
@@ -79,7 +79,7 @@ fn dispatch(
     (dispatched.result().clone(), types(dispatched.events()))
 }
 
-/// Walks `walker` to `to` in `place`, step by step; the number of steps it took.
+/// Walks `walker` to `to` in `place`, second by second; every fact on the way.
 fn walk(
     world: &mut World,
     next: &mut u64,
@@ -102,11 +102,12 @@ fn walk(
         if !is_walking(&world.read(), person(walker)) {
             return facts;
         }
+        // One world second: the stride clock's stride (`ARC-391`).
         *clock += 1;
-        let (_, more) = dispatch(world, next, t(*clock), walker, None, record(&WalkStep {}));
-        facts.extend(more);
+        let fired = world.advance_to(t(*clock)).expect("the clock advances");
+        facts.extend(types(fired.events()));
     }
-    panic!("the walk to {to:?} ends within 80 steps");
+    panic!("the walk to {to:?} ends within 80 seconds");
 }
 
 fn seated_on(world: &World, entity: EntityId) -> Option<Posture> {
@@ -203,6 +204,7 @@ fn a_person_seated_in_social_cafe_is_seated_after_a_restart() {
     let sitter = nearest(persisted.world(), cafe, target)[0];
     let mut send = |id: u64, when: i64, action| {
         let intent = ActionIntent::new(ActionId::from_raw(id), sitter, action, t(when));
+        let _ = persisted.advance_to(t(when)).expect("the clock advances");
         persisted
             .dispatch(&intent, t(when))
             .expect("dispatches")
@@ -215,13 +217,7 @@ fn a_person_seated_in_social_cafe_is_seated_after_a_restart() {
         record(&WalkTo::new(Destination::Place(at(cafe, target)))),
     );
     assert!(accepted(&result), "{result:?}");
-    for step in 0..80 {
-        send(
-            2 + step,
-            11 + i64::try_from(step).expect("small"),
-            record(&WalkStep {}),
-        );
-    }
+    // The stride clock walks the sitter there long before t(200) (`ARC-391`).
     let result = send(200, 200, sit("window-stools.1"));
     assert!(accepted(&result), "{result:?}");
     let seated = seated_on(persisted.world(), sitter);

@@ -16,15 +16,13 @@
 ##   move it, the link reports no `move` (a `move` would stand it on the server) and the correction rule is
 ##   suspended, because the drawn pelvis and the server's `at` differ on purpose (ARC-50). On standing the body is
 ##   put back where the world holds it and correction resumes from there.
-## - **A far seat's walk** is the world's (`walk-to`, then one `walk-step` per wall second while the observer's own
-##   `walking` record is disclosed, `clients/protocol/ADOPTION.md` §4.2, as the 2D client paces it); the body is
-##   drawn where each observation puts it.
+## - **A far seat's walk** is the world's (`walk-to`, which the world walks a stride a world second, `ARC-391`; it is
+##   over when the observer's own `walking` record is gone, `clients/protocol/ADOPTION.md` §4.2); the body is drawn
+##   where each observation puts it.
 class_name SlicePlayerSeat
 extends Node
 
-## One `walk-step` per this many wall milliseconds (`ADOPTION.md` §4.2): pacing, never a world rule.
-const STEP_INTERVAL_MS := 1000
-## A paced walk whose observations stop showing it is not walked blind (the SDK pacer's UNSEEN_PATIENCE).
+## A walk whose observations stop showing it is not followed blind.
 const UNSEEN_PATIENCE_MS := 5000
 
 var link: SliceLink
@@ -47,7 +45,6 @@ var _cut := false
 var _seen_standing := false
 var _walking := false
 var _walk_seen := false
-var _next_step_ms := 0
 var _unseen_since_ms := -1
 var _settled_bound := false
 
@@ -90,7 +87,7 @@ func move_wished() -> void:
 ## One observation of the observer's place (after the figures and the seating decision).
 func observe(obs: MineWorldObservation) -> void:
 	_rebuild_picks(obs)
-	_pace(obs)
+	_follow(obs)
 	var point := String(link.seating.seated.get(obs.observer(), ""))
 	if MineWorldSitRule.disclosed_of(obs) == null:
 		point = ""
@@ -126,22 +123,18 @@ func _carry_out(answer: Dictionary) -> void:
 		if link.intents.walk_to(link.client, to) != "":
 			_walking = true
 			_walk_seen = false
-			_next_step_ms = 0
 			_unseen_since_ms = Time.get_ticks_msec()
 
 
-## The paced walk to a seat: one `walk-step` per wall second while the observer's own `walking` is disclosed;
+## The walk to a seat, walked by the world (`ARC-391`): while the observer's own `walking` is disclosed it goes on;
 ## when it is gone the walk has ended and the chain sends the newest offer of the seat (one try).
-func _pace(obs: MineWorldObservation) -> void:
+func _follow(obs: MineWorldObservation) -> void:
 	if not _walking:
 		return
 	var now := Time.get_ticks_msec()
 	if not obs.own_component("walking").is_empty():
 		_walk_seen = true
 		_unseen_since_ms = -1
-		if now >= _next_step_ms:
-			_next_step_ms = now + STEP_INTERVAL_MS
-			link.intents.walk_step(link.client)
 		return
 	if _walk_seen:
 		_walking = false
@@ -151,12 +144,6 @@ func _pace(obs: MineWorldObservation) -> void:
 		_walking = false
 		chain.walk_ended(obs, false)
 
-
-## The paced walk is driven by observations; between them a timer keeps the cadence.
-func _process(_delta: float) -> void:
-	if _walking and link.client != null and link.client.latest != null \
-			and Time.get_ticks_msec() >= _next_step_ms and _walk_seen:
-		_pace(link.client.latest)
 
 
 func _stand_once(obs: MineWorldObservation) -> void:

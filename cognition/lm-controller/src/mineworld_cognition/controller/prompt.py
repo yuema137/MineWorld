@@ -250,13 +250,14 @@ def _system(
         lines.append(
             'Use "fill" only with an F-number listed under TO FILL, and give exactly the fields it asks for.'
         )
+    listed, nobody = _reachable(situation)
     lines.extend(
         [
             "Rules: answer with one JSON object and nothing else.",
             f'The object has the keys "act" ({_acts(situation, fill)}), "to" (a name copied exactly'
-            ' from "I can talk to", or null), "words" (what you say, or ""), "offer" (a number from'
+            f' from {listed}, or null), "words" (what you say, or ""), "offer" (a number from'
             ' the list, or null), and "recalls" (the memories you rely on, or []).',
-            'Use "say" only to speak to someone listed under "I can talk to"; when it says nobody,'
+            f'Use "say" only to speak to someone listed under {listed}; when {nobody},'
             ' choose "nothing". '
             + _answering(situation)
             + ' Use "attempt" only with a number listed under'
@@ -335,6 +336,18 @@ def clock_seconds(at: int) -> str:
     """A world instant as the time of day with seconds, `HH:MM:SS`: a line lasts seconds."""
     of_day = at % 86_400
     return f"{of_day // 3600:02d}:{of_day % 3600 // 60:02d}:{of_day % 60:02d}"
+
+
+def _reachable(situation: Situation) -> tuple[str, str]:
+    """The lists the rules let me choose whom to speak to from, and what it says when they name nobody. Somebody still
+    speaking stands on the second list (`_floor`), and what I decide to say to them is held until their line ends, so
+    the rules name that list whenever it is shown (issue #874). Without it the wording is the one it always was."""
+    if situation.talk_after:
+        return (
+            '"I can talk to" or "When that line ends I can talk to"',
+            "neither names anybody",
+        )
+    return '"I can talk to"', "it says nobody"
 
 
 def _answering(situation: Situation) -> str:

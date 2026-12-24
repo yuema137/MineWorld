@@ -12,8 +12,8 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `9614f58fe0080b245ae84f15acf59e87a1d9b41b02ab4f40f3f92078044e1c02` | 1 912 832 |
-| `social-cafe/world.sqlite` | `5c746b38dbf0b86fa8adfdaf808167a6fb5d8e4e452767e07e3f1e3c73d9d93a` | 1 187 840 |
+| `market-town/world.sqlite` | `d0004f45cc15fab09ec7f22e288ffe87df84b9b10383bc3459992fd503f80ef9` | 1 523 712 |
+| `social-cafe/world.sqlite` | `1b25865b821939fd1437986b4d1801029b0037c550bd440a4a49bda1cd15a3d6` | 745 472 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
 
@@ -31,34 +31,21 @@ entries, in both saves, are at `apartments`: `became-acquainted at apartments` a
 **Hand edits: none.** A later binary may refuse these saves as configuration drift. If it does, they are
 re-recorded by the steps above, and this file's hashes are updated in a reviewed change that says why.
 
-## Re-recorded 2026-12-22 (PR FR-1, red-team B4 of `_reviews/861-20261214.md`)
+**Re-recorded 2026-12-14 by RP-a (#845) on its merge with main `92ea967a3`.** The earlier saves were refused: Social
+Café's by `movement` v3 → v4 (RP-a's save break, `ARC-391`), Market Town's already on main by configuration drift on
+`needs` (PS-1 #848's three-process sleep pressure). Same steps, with `--time-scale 12` added to step 2: since RP-a the
+bundled worlds default to real time (Q-RP-1 B), and 80 wall seconds at 12× reach the same 07:15 as before. Checked
+with `mineworld perceived … --person visitor`: in both saves the visitor's last `person-entered-place` is `apartments`
+at 07:06:11, and the head is at 07:15:25. The graceful stop left a single file. Hashes above (previous `9614f58f…`,
+`5c746b38…`).
 
-The saves above no longer resumed on the FR-1 branch merged with `main` @ `bf0ec80c5`: Market Town's was refused as
-configuration drift on `needs` (PS-1 #848 changed its configuration fact) and Social Café's because `movement` is
-v4 (LT-a #851); FR-1's own declaration changes (`ARC-396`, internal kinds) would refuse both as well. They were
-re-recorded by the steps above, unchanged, with the `mineworld` debug binary built from `impl/fr1-worded-facts` at
-`4ee7d3f7c` (macOS arm64), 80 s of wall time each, both stopped by SIGINT with exit 0 and a single file left.
-Where the visitor stands: `mineworld perceived <world> --save <dir> --person visitor --json` ends, in both saves,
-with the visitor's `arrived` at place 1 (`apartments`, The Flats) at day 1 07:10:12; in Social Café the biography's
-last entries are `became-acquainted at apartments` at 07:15:00. `client_3d_undrawn`'s T-1 tests pass on both
-(`cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored --test-threads=1 t1_`: 2 passed). Hand edits:
-none.
+**Re-recorded 2026-12-22 by RP-a (#845) on its merge with main after LT-a and CC-d (`efd1b15a7`).** The 2026-12-14
+saves were refused: `movement` is v5 (LT-a's v4 and RP-a's stride clock) and `conversation` is v8 (CC-d). Same steps,
+with `--time-scale 12`. Checked with `mineworld perceived … --person visitor`: in both saves the visitor's last
+`person-entered-place` is `apartments` at 07:08:27. The graceful stop left a single file. Hashes above (previous
+`7a418b42…`, `4f93980b…`).
 
-| File | sha256 | Bytes |
-| --- | --- | --- |
-| `market-town/world.sqlite` | `ee1adf14fa7f19ec82e970c6dc654280b419a15949c4aaeee3ad7085df157c17` | 1 511 424 |
-| `social-cafe/world.sqlite` | `e0140d9d98d4ca16e2019797c0b0ae019634ea922966ff0fdda6106ae56e87df` | 741 376 |
-
-## Re-recorded 2026-12-22, second time (PR FR-1, the merge of `main` @ `e2a54383c`)
-
-CC-d (#862) raised `conversation`'s version, so the saves above are refused by a build that has it. They were re-recorded
-by the same steps with the `mineworld` debug binary built from `impl/fr1-worded-facts` at `71d5000b8` (macOS arm64), 80 s
-of wall time each, both stopped by SIGINT with exit 0. This time a `-wal` and a `-shm` were still there after the exit;
-`mineworld perceived <world> --save <dir> --person visitor --json`, the check of where the visitor stands, opened the
-save and folded them in, and the single file left was copied. In both saves it ends with the visitor entering place 1
-(`apartments`, The Flats). Hand edits: none.
-
-| File | sha256 | Bytes |
-| --- | --- | --- |
-| `market-town/world.sqlite` | `e35c91b7ba429c89576b2c041257b616214c366d973968ac43b86a297a9e17a6` | 1 511 424 |
-| `social-cafe/world.sqlite` | `c62b61e2104009339e055d9e077e529aa45b7d8c79dc5e3b08644859711a316d` | 741 376 |
+**Re-recorded 2026-12-23 by RP-a (#845) after merging main `3402ec52d` and #877 (at `042c23dc8`).** The 2026-12-22 saves were
+not refused; they were recorded again so that every recording of this PR is by one build. Same steps, with
+`--time-scale 12`. Checked with `mineworld perceived … --person visitor`: in both saves the visitor's last
+`person-entered-place` is `apartments` at 07:08:27. Hashes above (previous `df0467ac…`, `c098e1b3…`).

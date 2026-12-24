@@ -23,12 +23,12 @@ const BOB: u64 = 4;
 const CAFE: u64 = 1;
 const HOME: u64 = 20;
 const PACE: i64 = 900;
-const STRIDE: i64 = 30;
 const SEEDS: u64 = 64;
 /// When the punctual part begins: 05:30 on day 2.
 const FROM: i64 = 86_400 + 5 * 3_600 + 1_800;
-/// 13.4 m and one doorway at a 30 s stride, default policy: a lead of 840 s (`commute_tests.rs`).
-const LEAD: i64 = 840;
+/// 13.4 m and one doorway at the default 1 340 mm/s, a stride a world second (`ARC-391`), default
+/// policy: a lead of 318 s (`commute_tests.rs`).
+const LEAD: i64 = 318;
 /// 23:30 on day 1: inside everybody's night (22:00 plus at most 60 minutes).
 const LATE_EVENING: i64 = 23 * 3_600 + 1_800;
 /// 14:00 on day 1: outside the night.
@@ -231,13 +231,13 @@ impl View {
     }
 }
 
-fn commute() -> Option<(Commute, SimDuration)> {
-    Some((Commute::default(), seconds(STRIDE)))
+fn commute() -> Option<Commute> {
+    Some(Commute::default())
 }
 
 fn controller(seed: u64) -> PacedRuleController {
     PacedRuleController::new(seed, seconds(PACE))
-        .commuting(Commute::default(), seconds(STRIDE))
+        .commuting(Commute::default())
         .needing(NeedsPolicy::default())
 }
 
@@ -393,8 +393,9 @@ fn the_bed_band_fires_in_the_night_from_tired_from_and_at_any_hour_from_exhauste
             .expect("goes to bed");
         assert_eq!(kind(&decided), Sleep::ACTION_TYPE.as_str(), "seed {seed}");
         // Q-S35-OP1 (a): a sleep begun in the night runs to its end (06:00, 390 minutes from 23:30),
-        // cut by the leave-by for work at 05:16 (346) — no longer at rested (378).
-        assert_eq!(slept_for(&decided), 346, "seed {seed}");
+        // cut by the leave-by for work at 05:24:42 (05:30 less the 318 s lead: 21 282 s, 354 whole
+        // minutes) — no longer at rested (378).
+        assert_eq!(slept_for(&decided), 354, "seed {seed}");
     }
 }
 
@@ -602,8 +603,7 @@ fn without_needs_or_asleep_every_band_is_inert_and_every_decision_is_the_base_on
         assert_eq!(policy.bed(&observation, 7, commute()), None);
         assert_eq!(policy.asleep(&observation, commute(), seconds(PACE)), None);
         for seed in 0..SEEDS {
-            let base = PacedRuleController::new(seed, seconds(PACE))
-                .commuting(Commute::default(), seconds(STRIDE));
+            let base = PacedRuleController::new(seed, seconds(PACE)).commuting(Commute::default());
             assert_eq!(
                 controller(seed).decide(&observation),
                 base.decide(&observation),
@@ -990,8 +990,7 @@ fn hungry_with_no_food_a_person_walks_to_a_shop_tagged_door_or_out_of_a_dead_end
     home.needs = false;
     assert_eq!(policy.fetch(&home.build(), false), None);
     for seed in 0..SEEDS {
-        let base = PacedRuleController::new(seed, seconds(PACE))
-            .commuting(Commute::default(), seconds(STRIDE));
+        let base = PacedRuleController::new(seed, seconds(PACE)).commuting(Commute::default());
         assert_eq!(
             controller(seed).decide(&home.build()),
             base.decide(&home.build()),
