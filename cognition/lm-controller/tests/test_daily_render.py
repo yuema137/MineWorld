@@ -258,6 +258,9 @@ def test_a_kind_in_its_brackets_is_not_something_to_say(tags: list[str]) -> None
 def test_a_name_that_holds_brackets_may_be_said_though_another_place_has_that_kind() -> None:
     situation = _kinds({"51": "Corner", "52": "Corner (cafe)"}, {"51": ["cafe"], "52": []})
     assert identifier_in("Meet me at Corner (cafe).", situation) is None
+    # The same when I stand in the place of that name, and it is not in the list.
+    apart = _kinds({"51": "Corner"}, {"51": ["cafe"]}).model_copy(update={"place": "Corner (cafe)"})
+    assert identifier_in("Meet me at Corner (cafe).", apart) is None
 
 
 def test_a_long_kind_is_cut_as_a_name_is() -> None:
