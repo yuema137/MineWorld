@@ -1,13 +1,15 @@
 """Every `#[ignore]`d Rust test is run by a CI job, or listed here with the reason it is not (#913).
 
 An ignored test that no job runs breaks unseen: `client_advance`'s six tests failed on main for eleven days, and
-eleven more Godot test files ran nowhere, like every long acceptance run. `ci_godot.py --self-test`, which `fast` runs, calls `self_test` below, so a
-new ignored test that nobody placed is an error in its own pull request.
+eleven more Godot test files ran nowhere, like every long acceptance run. `ci_godot.py --self-test`, which `fast` runs,
+calls `self_test` below, so a new ignored test that nobody placed is an error in its own pull request.
 
     ignored    every `#[ignore…]` followed by its `fn`, in every tracked `.rs` file, read as text (no build)
-    run        the test commands with `--ignored` or `--run-ignored` of ci_layer.py's layers that a workflow names, with their
-               `--exact`, name filters and `--skip`; ci_godot.py's targets; and ELSEWHERE
+    run        the test commands with `--ignored` or `--run-ignored` of ci_layer.py's layers that a workflow names,
+               with their `--exact`, name filters and `--skip`; ci_godot.py's targets; and ELSEWHERE
     NOT_RUN    the rest, one reason each. An entry that a job runs, or that names no ignored test, is an error too
+    KNOWN_FAILING  tests that fail on main, with their issue. `ci_ignored.py known-failing`, in the `acceptance`
+               layer, runs them, prints each one's state and notes them for the night's report; they never decide
 
 This says where a test runs, not that it passed: the job's verdict does that.
 """
@@ -16,22 +18,26 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+KNOWN_FAILING: dict[str, str] = {
+    "needs_town::motivated_towns_sleep_by_the_two_process_model_and_go_for_food": "#730",
+    "shop_hours::residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it": "#863",
+    "rhythm::motivated_keeps_the_atus_rhythm_and_the_agenda": "#920",
+    "fx24::agendas_stay_feasible_at_24_12_and_6_times": "#920",
+    "punctuality::market_town_walks_seldom_stall": "#920",
+    "station_visit::people_meet_at_the_station": "#920",
+    "bodies_yard::thirty_days_of_bodies_yard_at_seeds_7_8_and_9": "#920",
+}
+"""Tests that fail on main, `{test: its issue}`. The nightly runs them without counting them and its report names each
+issue every night (`known_failing`), so a known cause does not hide the next failure and is not forgotten either. One
+that passes is reported first: move it to ci_layer.py's ACCEPTANCE."""
 BY_HAND_SAVES = "compares or reads long saves made by hand, named by environment variables"
 RECORDS = "writes fixtures or prints numbers for a person to read; it checks nothing"
 NOT_RUN: dict[str, str] = {
-    # Known to fail on main, each with its owner. A nightly that is always red hides the next failure.
-    "needs_town::motivated_towns_sleep_by_the_two_process_model_and_go_for_food":
-        "fails on main: motivated residents sleep over the 9.5 h bound (#730)",
-    "shop_hours::residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it":
-        "fails on the legacy `rule` controller; the `drive` controller must keep it (#863)",
-    "rhythm::motivated_keeps_the_atus_rhythm_and_the_agenda": "fails on main: AC-DLb-4, recorded in DEP-47",
-    **dict.fromkeys(["fx24::agendas_stay_feasible_at_24_12_and_6_times", "punctuality::market_town_walks_seldom_stall",
-                     "station_visit::people_meet_at_the_station",
-                     "bodies_yard::thirty_days_of_bodies_yard_at_seeds_7_8_and_9"], "fails on main (#920)"),
     # A person starts these.
     "correction_memory::the_bounded_live_gate": "a live model, started and paid for by the operator",
     "checkpoint::cp_tw_b": BY_HAND_SAVES,
@@ -64,6 +70,7 @@ ELSEWHERE: dict[str, str] = {
 IGNORED = re.compile(r"^[ \t]*#\[\s*(?:ignore\b|cfg_attr\([^\]]*\bignore\b)", re.MULTILINE)
 # A layer that a workflow runs: an action's `layer:` input, a matrix's `layers:`, or `ci_layer.py <layer>` in a step.
 WORKFLOW_LAYERS = re.compile(r"""(?:\blayers?:\s*["']?|\bci_layer\.py\s+)([a-z0-9][a-z0-9 -]*)""")
+KNOWN_FAILING_COMMAND = ["python3", "scripts/ci_ignored.py", "known-failing"]
 GODOT_COMMAND = ["python3", "scripts/ci_godot.py", "tests"]  # what runs ci_godot.py's own lists, in a layer
 FUNCTION = re.compile(r"\bfn\s+(\w+)")
 
@@ -119,6 +126,8 @@ def run_in_layers(layers: dict[str, list[list[str]]], used: set[str], tests: set
     files of ci_godot.py's lists, too."""
     commands = [command for name in used & set(layers) for command in layers[name]]
     run = {test for test in tests if GODOT_COMMAND in commands and test.split("::")[0] in godot}
+    if KNOWN_FAILING_COMMAND in commands:
+        run |= set(KNOWN_FAILING) & tests
     return run.union(*(run_by(command, tests) for command in commands))
 
 
@@ -142,6 +151,52 @@ def failures(godot_targets: set[str]) -> list[str]:
              for test in sorted(set(ELSEWHERE) - elsewhere)] + unplaced(tests, run | (elsewhere & tests), NOT_RUN))
 
 
+def failing_command() -> list[str]:
+    targets = sorted({test.split("::")[0] for test in KNOWN_FAILING})
+    # nextest's default profile: `ci`'s would write its JUnit file over the acceptance tests' own.
+    return ["cargo", "nextest", "run", "--cargo-profile", "release", "--locked", "--no-fail-fast", "--run-ignored",
+            "only", "-p", "mineworld-cli", *[part for target in targets for part in ("--test", target)],
+            "--", "--exact", *[test.split("::")[1] for test in KNOWN_FAILING]]
+
+
+def states(lines: list[str]) -> dict[str, bool]:
+    """Whether each known failure passed, from nextest's status lines; one without a line did not run."""
+    found: dict[str, bool] = {}
+    for line in lines:
+        status = re.match(r"\s+([A-Z]+) \[ *[0-9.]+s\] .*?::(\w+) (\w+)$", re.sub(r"\x1b\[[0-9;]*m", "", line).rstrip())
+        if status and f"{status[2]}::{status[3]}" in KNOWN_FAILING:
+            found.setdefault(f"{status[2]}::{status[3]}", status[1] == "PASS")
+    return found
+
+
+def summary(found: dict[str, bool]) -> list[str]:
+    """The night's notes, short because its table cuts a row at 500 characters: what passes now, then the issues."""
+    passing = [f"{test} passes now ({KNOWN_FAILING[test]}): move it to ACCEPTANCE" for test in sorted(found) if found[test]]
+    failing = [KNOWN_FAILING[test] for test in found if not found[test]]
+    counts = ", ".join(f"{issue} ({failing.count(issue)})" for issue in sorted(set(failing)))
+    return passing + ([f"known failures, run and not counted: {counts}"] if counts else [])
+
+
+def known_failing() -> int:
+    """Runs KNOWN_FAILING. The exit is 1 only when a test has no result, so this step's own breakage is seen."""
+    process = subprocess.Popen(failing_command(), cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    assert process.stdout is not None
+    lines = []
+    for raw in process.stdout:
+        lines.append(raw.decode("utf-8", "replace"))
+        print(lines[-1], end="", flush=True)
+    process.wait()
+    found = states(lines)
+    for test, issue in KNOWN_FAILING.items():
+        state = {True: "PASSES NOW", False: "still fails", None: "DID NOT RUN"}[found.get(test)]
+        print(f"[known failing] {test} ({issue}): {state}", flush=True)
+    notes = ROOT / "artifacts" / "nightly" / "notes.txt"
+    notes.parent.mkdir(parents=True, exist_ok=True)
+    with open(notes, "a", encoding="utf-8", newline="\n") as out:
+        out.writelines(f"{line}\n" for line in summary(found))
+    return 0 if set(found) == set(KNOWN_FAILING) else 1
+
+
 def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
     found = failures(godot_targets)
     for failure in found:
@@ -161,6 +216,16 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
         ("nextest's form", [run_by(["cargo", "nextest", "run", "--test", "t", *more, "--", "--exact", "a"], abc)
                             for more in (["--run-ignored", "only"], [])] == [{"t::a"}, set()]),
         ("a run without --ignored runs none", run_by(cargo, abc) == set()),
+        ("each known failure names its issue", all(re.fullmatch(r"#\d+", issue) for issue in KNOWN_FAILING.values())),
+        ("known failures count as placed only where the nightly runs them",
+         [run_in_layers({"x": [KNOWN_FAILING_COMMAND]}, used, set(KNOWN_FAILING), set()) for used in ({"x"}, set())]
+         == [set(KNOWN_FAILING), set()]),
+        ("a known failure's state is read from nextest's lines, and one that passes is said first",
+         summary(states(["        \x1b[31mFAIL\x1b[0m [  23.5s] (15/20) mineworld-cli::station_visit people_meet_at_the_station\n",
+                         "        PASS [ 196.892s] ( 2/20) mineworld-cli::fx24 agendas_stay_feasible_at_24_12_and_6_times\n",
+                         "        SLOW [>300.000s] (---) mineworld-cli::rhythm motivated_keeps_the_atus_rhythm_and_the_agenda\n"]))
+         == ["fx24::agendas_stay_feasible_at_24_12_and_6_times passes now (#920): move it to ACCEPTANCE",
+             "known failures, run and not counted: #920 (1)"]),
         ("a workflow's layers are read from inputs, matrices and steps, not from comments",
          workflow_layers("  layer: one\n  # layer: two\n  - { layers: \"three four\", shard: \"1/4\" }\n"
                          "  layer: ${{ matrix.layers }}\n  run: python3 scripts/ci_layer.py five\n"
@@ -172,3 +237,10 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
         ("a listed test that a job runs is named", len(unplaced({"t::a"}, {"t::a"}, {"t::a": "r"})) == 1),
         ("a listed test that is gone is named", len(unplaced(set(), set(), {"t::a": "r"})) == 1),
     ]
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["known-failing"]:
+        print("usage: ci_ignored.py known-failing", file=sys.stderr)
+        raise SystemExit(2)
+    raise SystemExit(known_failing())

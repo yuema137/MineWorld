@@ -57,6 +57,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import ci_godot  # noqa: E402  (the Godot client test targets)
+import ci_ignored
 import ci_layer  # noqa: E402  (the layers: fast's commands, the Python areas, the ignored-test commands)
 import ci_shard  # noqa: E402  (the partition units and their weights, ARC-110)
 
@@ -571,7 +572,8 @@ def ignored_coverage() -> dict[str, str]:
         return command[command.index("--test") + 1] if "--ignored" in command and "--test" in command else None
 
     coverage = {name: "godot" for name in ci_godot.GODOT_TESTS}
-    coverage |= dict.fromkeys([*ci_godot.GODOT_NIGHTLY, *ci_layer.ACCEPTANCE], "late")
+    coverage |= dict.fromkeys([*ci_godot.GODOT_NIGHTLY, *ci_layer.ACCEPTANCE,
+                               *(test.split("::")[0] for test in ci_ignored.KNOWN_FAILING)], "late")
     for area, command in ci_layer.PYTHON_AREA_COMMANDS:
         if target(command):
             coverage.setdefault(target(command), area)
