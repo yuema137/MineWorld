@@ -5,7 +5,7 @@
 **Audit base:** `origin/main @ 3402ec52d`. **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
 **Owner:** `needs`. **Decision record:** `ARC-401`, proposed.
 **Not in this document:** company ([`pr-fn2-company.md`](pr-fn2-company.md), a separate freeze) and words with an act, own reasons and receiving an item
-([`pr-da-words-and-act.md`](pr-da-words-and-act.md), which needs nothing from here). What a person remembers of their meals belongs to the memory design (`person-memory.md`, #885).
+(`pr-da-words-and-act.md`, #891, which needs nothing from here). What a person remembers of their meals belongs to the memory design (`person-memory.md`, #885).
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1 to E-9); `CORE_CONCEPTS.md` INV-6, INV-11, INV-13; `ARC-28`, `ARC-86`,
 `ARC-284`, `ARC-370`, `ARC-382`, `ARC-395`, `ARC-397`; [`motivation.md`](motivation.md) §4; [`health-affect.md`](health-affect.md).
 
@@ -252,7 +252,7 @@ The tool needs one free change first: it must cut every table by the **level** (
 
 **Meal hours are evidence only in the free runs**, where nothing was told an hour. There they are compared with the American Time Use Survey, and no parameter is changed afterwards to come closer. In the LM arms, hours come from the start state and count for nothing.
 
-**Cost.** Sessions averaged US$0.69 (five sessions, US$3.46). Five arms of five sessions, with 10 % more calls in three of them: **about US$19, hard stop US$22**. The arms of the other two documents are costed there and share arm 0 if they run on the same build. Nothing is spent before Q-FN-4 is answered.
+**Cost.** Sessions averaged US$0.69 (five sessions, US$3.46). Five arms of five sessions, with 10 % more calls in three of them: **about US$19, hard stop US$22**. The arms of company and of #891 are costed in their own documents. #891 starts from the town's ordinary start, so it cannot share arm 0. Nothing is spent before Q-FN-4 is answered.
 
 ## 8. Tests and planted mutants
 
