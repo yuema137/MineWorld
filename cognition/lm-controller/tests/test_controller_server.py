@@ -340,7 +340,8 @@ async def _say(visitor: SeatSession, alice: EntityId, text: str) -> None:
 
 
 class _Refusing:
-    """A visitor's session whose requests get the given answers in turn, with a new observation after each."""
+    """A visitor's session whose requests get the given answers in turn and then the last one for ever, with a new
+    observation after each."""
 
     def __init__(self, *results: dict[str, object]) -> None:
         self.answers = [
@@ -357,7 +358,10 @@ class _Refusing:
 
     async def submit(self, request: object) -> Answered:
         self.said += 1
-        return Answered(action_id=ActionId("1"), result=self.answers.pop(0))
+        return Answered(
+            action_id=ActionId("1"),
+            result=self.answers.pop(0) if self.answers[1:] else self.answers[0],
+        )
 
 
 def test_a_line_refused_busy_is_said_again_and_any_other_refusal_fails(
@@ -373,6 +377,10 @@ def test_a_line_refused_busy_is_said_again_and_any_other_refusal_fails(
     with pytest.raises(AssertionError, match="too_far_away"):
         run(_say(cast(SeatSession, session), EntityId("7"), "Good morning."))
     assert session.said == 1
+    # Only ever `busy`: the patience ends, and the test that said the line fails with the last answer.
+    monkeypatch.setattr(f"{__name__}.PATIENCE_S", 0.05)
+    with pytest.raises(pytest.fail.Exception, match="busy"):
+        run(_say(cast(SeatSession, _Refusing(busy)), EntityId("7"), "Good morning."))
 
 
 async def _speak_until(
