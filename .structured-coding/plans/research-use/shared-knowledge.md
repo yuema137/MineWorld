@@ -1,13 +1,20 @@
 # Shared knowledge: published entries that a person can look up
 
-**Lifecycle:** `DRAFT` (r2, 2026-12-23). Nothing here is frozen or implemented. Each PR of §12 needs its own design and
-its own `DESIGN FROZEN` approval. r2 makes the corrections of the design review: who may be told what (§3.1), the kernel
-method (§3.1, §10), what reading leaves in memory (§6.3), whose text KB-1 may hold (§9.1), one wording of shop hours (§3.1),
-the cheaper rival (§2.4), and an experiment to be designed again (§11.1).
+## DIRECTION FROZEN (operator, 2026-12-24)
+
+The operator ruled on Q-SK-1 to Q-SK-5 as recommended (§13); the primary coordinator relayed the rulings. **Frozen:** what an
+entry is and is not (§2), the town's own records first, look-up at Places, no live web, never announced in a prompt, staff
+terms public only where a world says so (off by default), and the invariants of §6.4.
+
+**Not frozen, and nothing may be implemented from this document alone.** KB-1 and every later PR of §12 need their own PR
+design and their own `DESIGN FROZEN` approval. EX-K1 needs a redesign and a budget ruling (§11.1).
+
+**Revision:** 3, 2026-12-24: the review's last two corrections (which system-internal facts may be filed, §3.1; the exception
+to I-K7, §6.4) and the rulings.
 **Requested by:** the operator, 2026-12-23 (translated): besides long-term memory for every person, "a world knowledge
 base that everybody can search".
 **Audit base:** `origin/main @ 31d5ce1a8`. FR-1 (worded facts, #861) is open; its code is cited as `[FR-1]`.
-**Sibling:** the personal-memory design, `person-memory.md` (#885, ruled 2026-12-23, read at `0938a8104`): the world keeps
+**Sibling:** the personal-memory design, `person-memory.md` (#885, `DESIGN FROZEN` 2026-12-23, on `main`): the world keeps
 each person's memory, in a `recollection` pack. §6.3 is the only interface between the two.
 **Kernel method used:** K-1, `SystemDeclaration::subscribing_to_kinds` (#894, open).
 **Binding:** `CORE_CONCEPTS.md` INV-4, INV-6, INV-7, INV-13, INV-15, §§5, 9.3, 12.2; `ENGINEERING_RULES.md` §23 (E-1 … E-9);
@@ -70,8 +77,8 @@ amount ("costs $0.05 for each started minute, at most $3.00 a shift").
 
 The other five people had it in none of their prompts, although all could vote. In arm A nobody could learn it. Counted once
 per consult, without re-asks, the shares hardly change (65, 28, 14 and 8 % in the review's count).
-**Its remedy is memory, not an archive.** With #885, what a person perceived is kept for weeks. One gap remains there: its list
-of first slots has "I was fined" and "provision in force", but none for the *terms* that bind me.
+**Its remedy is memory, not an archive.** With #885, what a person perceived is kept for weeks, and its slot
+`terms-that-bind-me` keeps the employer's terms themselves.
 
 **E-K2. People want to read the text, and say so.** In session `v23-notice-s102`, 11 lines are about reading the ballot or
 the provision. Erin: "My sticking point is that I have not yet read the full text of the provision, and I would like to
@@ -137,9 +144,8 @@ term and uses the two words that #885 §3.10 introduces:
 > it is interpretation.
 
 It fits that section's other changes: what a person *makes* of something belongs to cognition, and *that* they perceived it is
-state of the Person. Both texts should land in **one edit**. #885 puts its text into the first commit of MA-2a, so this
-paragraph goes there too if it is approved by then. Otherwise KB-1 adds it, after MA-2a. It must not land first, since
-`recollection` would be undefined.
+state of the Person. Both texts land in **one edit**: the first commit of MA-2a, as #885 §3.10 says. The
+paragraph must not land first, since `recollection` would be undefined.
 
 ### 2.3 Decision D-K1: where the concept lives
 
@@ -156,8 +162,8 @@ paragraph goes there too if it is approved by then. Otherwise KB-1 adds it, afte
 lateness': today a shift started late costs $0.05 for each started minute, at most $3.00 a shift". Each voter would see it
 where they decide. It needs no pack, no Place and no act.
 
-**For informed voting alone, this is better than the archive**, and it should get a small design of its own. It uses the same
-sentence that `employment` files here (§3.1), so neither work is wasted. The archive adds what a ballot cannot:
+**For informed voting alone, this is better than the archive.** The operator ruled on 2026-12-24 that it gets a small design of
+its own (`pr-ballot-terms.md`). It uses the same words that `employment` files here (§3.1), so neither work is wasted. The archive adds what a ballot cannot:
 
 | Need | Ballot with terms | Archive |
 | --- | --- | --- |
@@ -197,6 +203,8 @@ no model.
 pub trait Filer {
     /// The kinds of this pack's own facts that `file` reads. The archive subscribes to them (K-1).
     fn kinds(&self) -> Vec<EventTypeId>;
+    /// Those of `kinds` that this pack states *for the record*: system-internal facts meant to be filed. Empty by default.
+    fn for_the_record(&self) -> Vec<EventTypeId> { Vec::new() }
     /// Pure. What `fact` leaves in a collection, if anything.
     fn file(&self, fact: &EventEnvelope, world: &WorldRead<'_>) -> Option<Filing>;
 }
@@ -227,6 +235,8 @@ nobody reads terms that are not theirs. The archive must not turn that notice in
   filed), for every provision its section names, **in force or not**, so that people can read it *before* a vote enacts it;
 - the words are in the third person and carry the group: "While 'Fines for lateness' is in force: for 2 employees of The Daily
   Bean, a shift started late costs $0.05 for each started minute, at most $3.00 a shift.";
+- where an employer has a manager, a late shift costs nothing until the manager decides so; the words then say that a manager
+  *may* deduct. The clause is one function in `employment`, shared with the notice and with the ballot (`pr-ballot-terms.md`);
 - it states a new one when a group or its terms change, which becomes a revision.
 
 The notice and its test (FR-1 M14) stay as they are. A group of one can be recognised; that is the author's choice to make.
@@ -236,10 +246,15 @@ The notice and its test (FR-1 M14) stay as they are. A group of one can be recog
 
 **What may be filed.**
 1. A fact whose recorded visibility is `Public`.
-2. A fact its owner states *for the record*, under a setting its own section declares (`terms-published`).
+2. A **system-internal** fact, only if its kind is on its filer's `for_the_record()` list. KB-1's only such kind is
+   `terms-published`, stated under a setting that employment's own section declares.
 
-A fact addressed to a place, to participants or to named people is **never** filed, whatever its filer returns: the archive
-refuses it by its recorded visibility. That covers letters, votes, survey books and every notice sent to a group.
+Everything else is refused, whatever a filer returns. A fact addressed to a place, to participants or to named people is refused
+by its recorded visibility. That covers letters, votes, survey books and every notice sent to a group.
+
+**Visibility alone is not enough for system-internal facts.** Employment's `notice-requested` is system-internal too, and it
+carries the private terms and their audience; `recollection-dropped` is another. The archive cannot tell them from
+`terms-published` by visibility, so the list of rule 2 decides.
 
 **`notices` files nothing in KB-1.** A notice an Organization posts under `[FR-1]` always names its audience, so the
 refusal above excludes all of them. What is left is text written by people, which §9.1 keeps out until KB-4.
@@ -419,14 +434,14 @@ measures it. If it fails, FTS5 becomes the filter and step 3 stays.
    `entry-read`. An entry is prose and may be false. Taught as a value, it would replace what the person saw for themselves.
 4. **The words live in a language-model person's memory home**, as words read, with author and filing time. A `rule` or `drive`
    person keeps the row only.
-5. An empty look-up teaches nothing.
+5. An empty look-up teaches nothing. A look-up that reads five entries leaves five rows; a prompt shows only the newest that fit,
+   after deeds with consequences (#885's section order).
 6. The person may forget all of it and look again; that is a new fact. Memory never queries the archive, and the archive never
    sees memory.
 
 Two consequences:
 - **Titles are short.** A row's value holds at most 64 encoded bytes, so a title is refused above that, and not cut.
-- **This corrects one sentence of #885 §3.8**, which says that what people keep of an entry comes "by the ordinary lesson
-  route". The route is right; the row is the one of point 2 and no other.
+- **#885 §3.8 says the same:** exactly one row, by the ordinary lesson route.
 
 The line length asked for in r1 is settled: `[FR-1]` allows 320 bytes and an entry line needs about 280.
 
@@ -437,10 +452,10 @@ The line length asked for in r1 is settled: `[FR-1]` allows 320 bytes and an ent
 | **I-K1** | The only path from an entry to a Person is `entry-read`, stated by the archive after a `look-up` that Person made |
 | **I-K2** | Observations, prompts and tool answers never carry entry text the observer has not read. `collections-here` carries titles of collections and headings, never entries |
 | **I-K3** | No System reads an entry to decide an outcome. Removing the archive changes no other pack's facts |
-| **I-K4** | Only a Public fact, or a fact its owner states for the record under its own declared setting, is filed. A fact with any narrower audience never is |
+| **I-K4** | Only a Public fact, or a system-internal fact whose kind its filer lists as *for the record*, is filed. Any other fact is refused, whatever the filer returns |
 | **I-K5** | The same look-up on the same world state gives the same facts on macOS, Linux and Windows |
 | **I-K6** | A look-up is resolved the same way whoever drives the Person (E-8) |
-| **I-K7** | A world that does not enable `archive` is byte-identical to today |
+| **I-K7** | A world that does not enable `archive` behaves exactly as today: the same facts, observations and prompts. **One exception, for worlds with `employment`:** `publish_terms` is part of employment's configuration fact and `terms-published` of its declaration, so that fact and the digests differ, and saves from before are refused by name (§3.1). KB-1 should land together with another change to `employment`, if one is due |
 | **I-K8** | An `entry-read` teaches one row, that the title was read. No typed row ever takes a value from an entry |
 | **I-K9** | Until KB-4, no entry holds text written by a Person, whoever drives them |
 
@@ -576,7 +591,7 @@ zero. And whatever a new menu line displaces is displaced in both arms.
 | Item | To carry into the redesign |
 | --- | --- |
 | Precondition | KB-1, FR-2 and #885's MA-2a merged and switched on in both arms |
-| Arms | **A: no archive.** **B: an archive with rules and ballots.** Both have the ballot *without* its terms (§2.4); a third arm with the rival is worth costing |
+| Arms | **A: no archive.** **B: an archive with rules and ballots.** Both have the ballot *without* its terms, which its switch allows (§2.4); a third arm with them is worth costing |
 | **Main measure** | **do people who are not employees read the terms before they vote?** In B: of the non-employees who voted by their own choice, the share with an `entry-read` of the terms before their vote. A is zero by construction |
 | Also reported | non-employees who read the terms and did not vote |
 | Curiosity | a model tends to try a new line once. Use counts only from people who look something up on two different days, or on day 2 or later |
@@ -592,7 +607,7 @@ are set then, before any run. Three seeds decide only whether to go on.
 
 | PR | Content | Depends on | Acceptance in one line |
 | --- | --- | --- | --- |
-| **KB-1** | `archive` pack; headings; `Filer`; filers for `governance`, `employment` terms and `economy` hours; the lesson of §6.3; `ARC-410`, `ARC-411`, `DEP-180`; the `CORE_CONCEPTS.md` §5.3 paragraph if MA-2a did not carry it | FR-1 (#861), K-1 (#894), MA-2a for the lesson | file → look up → persist → restart → same facts; I-K1 … I-K9; the 5 ms budget |
+| **KB-1** | `archive` pack; headings; `Filer`; filers for `governance`, `employment` terms and `economy` hours; the lesson of §6.3; `ARC-410`, `ARC-411`, `DEP-180`; the `CORE_CONCEPTS.md` §5.3 paragraph has landed with MA-2a | FR-1 (#861), K-1 (#894), MA-2a for the lesson | file → look up → persist → restart → same facts; I-K1 … I-K9; the 5 ms budget |
 | **EX-K1** | §11.1 | KB-1, FR-2, MA-2a; a redesign; then a budget ruling | the pre-registered report |
 | **KB-2** | free words: matcher, reply field, `look_up` for outside agents | KB-1 | golden vectors in English and Chinese on three platforms |
 | **KB-3** | the shared client module and the 2D and 3D panels | KB-1 (KB-2 for the search box) | one look-up in each client, same facts |
@@ -611,6 +626,8 @@ land without the lesson: a language-model person's home holds the words, and nob
 | two groups with different terms: each group's notice stays its own; the record shows both, each with its group | the filer reads the notice instead of its own fact |
 | with `publish_terms` off, no terms are found | the parameter ignored |
 | a filer that returns a filing for a group-addressed fact is refused | the visibility check removed |
+| a filer that returns a filing for `notice-requested` is refused | every system-internal fact accepted |
+| without `archive`, only employment's configuration fact and the digests differ | `terms-published` stated with the setting off |
 | a false entry about opening hours leaves `hours-of` as the person saw it | `entry-read` teaches `hours-of` |
 | a player's notice never appears in an entry | `notices` given a filer |
 | `collections-here` holds no entry text | entry titles added to it |
@@ -618,11 +635,11 @@ land without the lesson: a language-model person's home holds the words, and nob
 | leaving the Place before the end reads nothing | the Process finishes anyway |
 | a save from before a filer was added is refused by name | — |
 
-## 13. Questions for the operator
+## 13. Rulings of the operator (2026-12-24, all as recommended)
 
-| ID | Question | Recommendation | Cost |
+| ID | Question | Ruling | Cost accepted |
 | --- | --- | --- | --- |
-| **Q-SK-1** | May we write this into the core concepts: "A published text is neither the truth nor anybody's memory; the world keeps only who published it and when"? | Yes, in one edit with the memory text already ruled | One paragraph. No new term |
+| **Q-SK-1** | May we write this into the core concepts: "A published text is neither the truth nor anybody's memory; the world keeps only who published it and when"? | Yes, in one edit with the memory text. Staff terms are public only if a world says so, off by default | One paragraph. No new term |
 | **Q-SK-2** | What goes in first: the town's own records, or also what residents write? | The town's records first: rules, ballots, opening hours. Residents' texts after the first experiment | Residents cannot contribute at first |
 | **Q-SK-3** | May people in the world look things up on the real internet? | No. An author may put licensed texts into a world beforehand. Search is by word, not by meaning | No current events. A search for "penalty" does not find "fine" |
 | **Q-SK-4** | Must a person go somewhere to look something up? | Yes, at first. Looking things up on a phone comes later, designed together with phone messages | Fewer people will use it |
