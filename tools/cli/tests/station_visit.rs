@@ -7,6 +7,8 @@
 //!   every_platform_anchor_lies_on_one_edge            a stop's origin on exactly one floor edge
 //!   the_station_places_lay_out_without_overlap        the doorway rule, every town with bodies (AC-a-14)
 //!   a_broken_town_is_refused_by_run_as_by_validate    X-2, X-3 and the scattered tag (AC-a-3 … AC-a-5)
+//!   a_shove_into_a_wall_is_no_stopped_walk            which stops AC-a-10 counts
+//!   a_month_at_the_station_is_judged_at_its_limits    each limit of the 30-day run, one either side
 //! runs (ignored by default; 30 days, seed 7, release build; the milestone runs them with --ignored)
 //!   people_meet_at_the_station                        AC-a-7, AC-a-8, AC-a-10
 //!   the_station_resumes_identically                    a run stopped at day 15 and continued is the same
@@ -22,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use headless::{Tables, fresh, mineworld, stderr};
-use mineworld_bodies::PlaceShaped;
+use mineworld_bodies::{PersonShoved, PlaceShaped};
 use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, Tag, WorldTime};
 use mineworld_conversation::Spoke;
 use mineworld_persistence::format;
@@ -34,6 +36,18 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const DAY: i64 = 86_400;
 /// The inset of every doorway point from its wall (12d; `CORE_CONCEPTS.md` §6.1).
 const INSET: i32 = 400;
+/// Of a town's 30 days, on how many somebody must speak at the station (AC-a-7 as restated for #920; it was all 30).
+/// Three or so people pass through a day and talk is theirs to start, so a silent day is ordinary: 82 of 1050 town-days,
+/// and one in seven in `lakeside` (`a66b44637`, seeds 1 to 12; the most in one run was 7). Were every day silent by
+/// itself at `lakeside`'s share, a run would miss this limit or the next one about once in 680; at the towns' mean share,
+/// once in 73000. A town where six days in ten are silent fails 99.7 % of the time, a silent one always.
+const DAYS_WITH_TALK: usize = 20;
+/// And in each block of ten days, so that a station which falls silent for good cannot live on its first weeks. The
+/// lowest of the 105 blocks behind the figures above had 6.
+const DAYS_WITH_TALK_IN_TEN: usize = 4;
+/// How many walks a wall or furniture inside the station may stop in 30 days. AC-a-10 asked for at most 10 % of the
+/// arrivals; none was stopped there in 36 town-runs (#920), so the limit is a number that a fault would pass.
+const WALL_STOPS: u64 = 2;
 
 fn world(name: &str) -> PathBuf {
     Path::new(ROOT).join("worlds").join(name)
@@ -418,22 +432,133 @@ fn a_broken_town_is_refused_by_run_as_by_validate() {
 }
 
 /// Per day: the distinct people who entered a station place, and the lines spoken by someone standing in
-/// one; and over the run, geometry-caused stops on the way to the station against arrivals there.
+/// one; and over the run, geometry-caused stops inside the station against arrivals there (a walk to the station that is
+/// stopped in another place is not seen here). Somebody shoved into a wall is on no walk, though presence states the same
+/// `stopped-short` (#920: all 35 such stops in the station of `social-cafe`, seeds 1, 2 and 7, were shoves of people
+/// without a walk): shoves are counted apart.
+#[derive(Default)]
 struct Visits {
     entered: BTreeMap<i64, BTreeSet<String>>,
     spoken: BTreeMap<i64, u64>,
     geometry_stops: u64,
+    shoved_into_walls: u64,
     arrivals: u64,
+}
+
+impl Visits {
+    /// Counts a stop by a wall or furniture in the station: `shoved` is the last shove, which bodies states in the same
+    /// second as, and just before, the stop it causes.
+    fn stopped_by_geometry(
+        &mut self,
+        at: WorldTime,
+        person: EntityId,
+        shoved: Option<(WorldTime, EntityId)>,
+    ) {
+        if shoved == Some((at, person)) {
+            self.shoved_into_walls += 1;
+        } else {
+            self.geometry_stops += 1;
+        }
+    }
+
+    /// The days of `days` on which somebody spoke at the station.
+    fn days_with_talk(&self, days: std::ops::Range<i64>) -> usize {
+        days.filter(|day| self.spoken.get(day).copied().unwrap_or(0) >= 1)
+            .count()
+    }
+
+    /// AC-a-7, AC-a-8 and AC-a-10 on a run of 30 days: everything that is wrong.
+    fn faults(&self) -> Vec<String> {
+        let mut faults: Vec<String> = (0..30)
+            .map(|day| (day, self.entered.get(&day).map_or(0, BTreeSet::len)))
+            .filter(|(_, people)| *people < 3)
+            .map(|(day, people)| {
+                format!("day {day}: {people} people come to the station, at least 3 asked")
+            })
+            .collect();
+        let talked = self.days_with_talk(0..30);
+        if talked < DAYS_WITH_TALK {
+            faults.push(format!(
+                "someone speaks at the station on {talked} of 30 days, at least {DAYS_WITH_TALK} asked"
+            ));
+        }
+        for from in [0, 10, 20] {
+            let talked = self.days_with_talk(from..from + 10);
+            if talked < DAYS_WITH_TALK_IN_TEN {
+                faults.push(format!(
+                    "someone speaks at the station on {talked} of the ten days from day {from}, at least {DAYS_WITH_TALK_IN_TEN} asked"
+                ));
+            }
+        }
+        if self.geometry_stops > WALL_STOPS {
+            faults.push(format!(
+                "walls or furniture in the station stop {} walks, at most {WALL_STOPS} allowed",
+                self.geometry_stops
+            ));
+        }
+        faults
+    }
+}
+
+/// The run just inside every limit: three people a day, talk on 20 days and on 4 of the last ten, two walks stopped.
+fn a_month_at_the_limits() -> Visits {
+    let people: BTreeSet<String> = ["ada", "ben", "cleo"].map(str::to_owned).into();
+    Visits {
+        entered: (0..30).map(|day| (day, people.clone())).collect(),
+        spoken: (0..8)
+            .chain(10..18)
+            .chain(20..24)
+            .map(|day| (day, 1))
+            .collect(),
+        geometry_stops: 2,
+        ..Visits::default()
+    }
+}
+
+#[test]
+fn a_month_at_the_station_is_judged_at_its_limits() {
+    assert_eq!(a_month_at_the_limits().faults(), Vec::<String>::new());
+    let refused = |what: &str, change: &dyn Fn(&mut Visits)| {
+        let mut month = a_month_at_the_limits();
+        change(&mut month);
+        let faults = month.faults();
+        assert!(
+            faults.len() == 1 && faults[0].contains(what),
+            "only {what:?} is wrong: {faults:?}"
+        );
+    };
+    refused("on 19 of 30 days", &|month| {
+        month.spoken.remove(&0);
+    });
+    refused("on 3 of the ten days from day 20", &|month| {
+        month.spoken.remove(&23);
+        month.spoken.insert(8, 1);
+    });
+    refused("stop 3 walks", &|month| month.geometry_stops = 3);
+    refused("day 29: 2 people", &|month| {
+        month.entered.get_mut(&29).expect("the last day").pop_last();
+    });
+}
+
+#[test]
+fn a_shove_into_a_wall_is_no_stopped_walk() {
+    let (at, later) = (WorldTime::from_seconds(100), WorldTime::from_seconds(101));
+    let (ada, ben) = (EntityId::from_raw(1), EntityId::from_raw(2));
+    let counted = |when, shoved| {
+        let mut seen = Visits::default();
+        seen.stopped_by_geometry(when, ada, shoved);
+        (seen.geometry_stops, seen.shoved_into_walls)
+    };
+    assert_eq!(counted(at, Some((at, ada))), (0, 1), "ada's own shove");
+    assert_eq!(counted(at, Some((at, ben))), (1, 0), "ben was shoved");
+    assert_eq!(counted(later, Some((at, ada))), (1, 0), "a second later");
+    assert_eq!(counted(at, None), (1, 0), "nobody was shoved");
 }
 
 fn visits(tables: &Tables, keys: &BTreeMap<EntityId, String>, group: &BTreeSet<String>) -> Visits {
     let mut at: BTreeMap<String, String> = BTreeMap::new();
-    let mut out = Visits {
-        entered: BTreeMap::new(),
-        spoken: BTreeMap::new(),
-        geometry_stops: 0,
-        arrivals: 0,
-    };
+    let mut out = Visits::default();
+    let mut shoved: Option<(WorldTime, EntityId)> = None;
     let name = |id: EntityId| keys.get(&id).cloned().unwrap_or_default();
     for (_, bytes) in &tables.facts {
         let fact: EventEnvelope = format::decode(bytes, "fact").expect("a fact");
@@ -456,11 +581,14 @@ fn visits(tables: &Tables, keys: &BTreeMap<EntityId, String>, group: &BTreeSet<S
             if at.get(&speaker).is_some_and(|place| group.contains(place)) {
                 *out.spoken.entry(day).or_default() += 1;
             }
+        } else if let Ok(payload) = record.payload_for::<PersonShoved>() {
+            let shove: PersonShoved = serde_json::from_slice(payload).expect("bodies");
+            shoved = Some((fact.at(), shove.person().entity_id()));
         } else if let Ok(payload) = record.payload_for::<StoppedShort>() {
             let stopped: StoppedShort = serde_json::from_slice(payload).expect("presence");
             if stopped.by().is_none() && group.contains(&name(stopped.wanted().place().entity_id()))
             {
-                out.geometry_stops += 1;
+                out.stopped_by_geometry(fact.at(), stopped.person().entity_id(), shoved);
             }
         }
     }
@@ -524,23 +652,11 @@ fn people_meet_at_the_station() {
             );
         }
         eprintln!(
-            "{town}: geometry-caused stops on the way to the station {} of {} arrivals",
-            seen.geometry_stops, seen.arrivals
+            "{town}: geometry-caused stops inside the station {} of {} arrivals; {} shoves into a wall",
+            seen.geometry_stops, seen.arrivals, seen.shoved_into_walls
         );
-        for day in 0..30 {
-            assert!(
-                seen.entered.get(&day).map_or(0, BTreeSet::len) >= 3,
-                "{town} day {day}: at least three people come to the station"
-            );
-            assert!(
-                seen.spoken.get(&day).copied().unwrap_or(0) >= 1,
-                "{town} day {day}: someone speaks at the station"
-            );
-        }
-        assert!(
-            seen.geometry_stops * 10 <= seen.arrivals,
-            "{town}: geometry-caused stops ≤ 10 % of arrivals"
-        );
+        let faults = seen.faults();
+        assert!(faults.is_empty(), "{town}: {faults:#?}");
     }
 }
 
