@@ -8,6 +8,10 @@ lines `{item: <label>, price, basis}`; the filler checks each against what it sh
 own payload `{topic, body: {prices: [{item, price, basis}]}, valid_for}`, lines in item order. The notices pack
 judges it exactly as it judges the deterministic clerk's (`judge_publish`, AC-S31-11).
 
+Where the seat's own `topics` record names the topic as one it may publish on, two lines state what that record says:
+the board's limit and when the seat posted on it in the last 24 hours (issue #872). They are facts; what to do about
+them is the model's, and the filler lists itself whether or not the limit leaves room.
+
 The record shapes are the packs' JSON encodings: an opaque id is a decimal string, a typed reference (`ItemId`,
 `PlaceId`) is `{"entity": "<id>", "entity_type": "<type>"}` (`contracts/src/ids.rs`; F-S31d-11).
 """
@@ -21,6 +25,7 @@ from mineworld_sdk.wire.contract import Observation
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 
 from mineworld_cognition.backend.model import CognitionModel
+from mineworld_cognition.compress.summarize import clock
 from mineworld_cognition.config import FillConfig
 from mineworld_cognition.controller.choice import ContentFailure
 from mineworld_cognition.controller.fill.base import FillPayload, FillShown
@@ -30,12 +35,15 @@ PUBLISH_NOTICE = ActionTypeId("publish-notice")
 SURVEY_BOOK = "survey-book"
 ITEM_CATALOGUE = "item-catalogue"
 CURRENCY = "currency"
+TOPICS = "topics"
 LINES_MAX = 32
 """The notices pack's `PRICE_LINES_MAX`."""
 PRICE_MAX = 1_000_000_000_000
 """The notices pack's `NOTICE_PRICE_MAX`."""
 DAY_BEGAN = "day-began"
 KEY = "notice"
+DAY_S = 86_400
+"""The limit's rolling window, and a day of world time."""
 
 
 class AskShown(CognitionModel):
@@ -68,6 +76,8 @@ class BookShown(FillShown):
     valid_for: int
     unit: str
     kinds: tuple[KindShown, ...]
+    limit: tuple[str, ...] = ()
+    """The board's limit on the topic and the seat's own recent posts, in words; empty when not disclosed."""
 
 
 class PublishNoticeFiller:
@@ -110,6 +120,7 @@ class PublishNoticeFiller:
             valid_for=table.valid_minutes * 60,
             unit=_unit(_own(observation, CURRENCY)),
             kinds=kinds,
+            limit=_limit(_own(observation, TOPICS), table.topic, observation.at),
         )
 
     def section(self, number: str, shown: FillShown) -> tuple[str, ...]:
@@ -120,7 +131,13 @@ class PublishNoticeFiller:
             ' from MY PRICE BOOK>, "price": <a whole amount>, "basis": <how many of the notes shown'
             f" for that kind it rests on>}}]}}}}, at most {LINES_MAX} lines."
         )
-        return (to_fill, "", f"MY PRICE BOOK ({book.unit})", *(_line(kind) for kind in book.kinds))
+        return (
+            to_fill,
+            *book.limit,
+            "",
+            f"MY PRICE BOOK ({book.unit})",
+            *(_line(kind) for kind in book.kinds),
+        )
 
     def schema(self) -> dict[str, JsonValue]:
         return {
@@ -243,6 +260,36 @@ def _own(observation: Observation, component: str) -> JsonValue:
             if record.component_type == component:
                 return record.payload
     return None
+
+
+def _limit(record: JsonValue, topic: str, now: int) -> tuple[str, ...]:
+    """What my `topics` record says of the limit on `topic`: how many notices one person may post in any 24 hours, and
+    when I posted in the last 24. Nothing when it is not disclosed or I am not one of its publishers."""
+    lines = record.get("topics") if isinstance(record, dict) else None
+    for line in lines if isinstance(lines, list) else []:
+        if not isinstance(line, dict) or line.get("topic") != topic:
+            continue
+        per_day, issued = line.get("per_day"), line.get("issued", [])
+        if (
+            line.get("may_publish") is not True
+            or not _whole(per_day)
+            or not isinstance(issued, list)
+        ):
+            return ()
+        posted = [at for at in issued if isinstance(at, int) and now - DAY_S < at]
+        notices = "1 notice" if per_day == 1 else f"{per_day} notices"
+        return (
+            f"One person may post at most {notices} on {topic} in any 24 hours.",
+            f"I posted on it at {', '.join(_when(at, now) for at in posted)}."
+            if posted
+            else "I have not posted on it in the last 24 hours.",
+        )
+    return ()
+
+
+def _when(at: int, now: int) -> str:
+    """An instant of the last 24 hours, in words: `06:05 today`, `21:00 yesterday`."""
+    return f"{clock(at)} {'today' if at // DAY_S == now // DAY_S else 'yesterday'}"
 
 
 def _catalogue(observation: Observation) -> dict[EntityId, str]:

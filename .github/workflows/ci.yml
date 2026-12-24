@@ -567,7 +567,10 @@ jobs:
        !endsWith(github.ref, '-image') && !endsWith(github.ref, '-scenario') &&
        !endsWith(github.ref, '-nightly') && !endsWith(github.ref, '-weekly')))
     runs-on: windows-2025
-    timeout-minutes: 45
+    # 34 to 42 min on 2026-12-24, by the runner's speed: 32 to 41 of them build the workspace's test programs, which no
+    # cache holds (a warm Cargo cache saves under a minute). At 45, run 51611033042 (#772) was cut off after its archive
+    # was built and uploaded, and every Windows shard was skipped.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

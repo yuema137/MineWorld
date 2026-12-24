@@ -15,6 +15,7 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `proposals`      | economy        | the observer, about itself | `MeLine.proposals`     |
 | `subscriptions`  | notices        | the holder           | `MeLine.subscriptions`       |
 | `notice-board`   | notices        | the holder           | `View.notices`               |
+| `topics`         | notices        | every living person, about itself | `View.topics`   |
 | `holdings`       | inventory      | the holder           | `MeLine.holdings`            |
 | `opened-units`   | inventory      | the holder           | `ItemCount.opened` in `MeLine.holdings` |
 | `employment`     | employment     | the employee         | `MeLine.job`                 |
@@ -93,6 +94,7 @@ from mineworld_agent.models import (
     ProposalsLine,
     SeatedLine,
     SitPointLine,
+    TopicLine,
     WealthLine,
     WeatherLine,
     WorldText,
@@ -375,6 +377,41 @@ def notices(refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon) -> lis
         for entry in _list(None if found is None else found.get("notices"))
     )
     return [line for line in lines if line is not None]
+
+
+def topics(me: PerceivedEntity | None) -> list[TopicLine]:
+    """The notices pack's `topics` on me: `{ topics: [TopicLine] }`, in the record's order. Whether the limit
+    leaves room for another notice is the pack's to judge; nothing here compares a time."""
+    found = _obj(payload(me, "topics"))
+    out: list[TopicLine] = []
+    for entry in _list(None if found is None else found.get("topics")):
+        line = _obj(entry)
+        if line is None:
+            continue
+        name, body = topic(line.get("topic")), line.get("body")
+        shortest, longest = _int(line.get("valid_min")), _int(line.get("valid_max"))
+        per_day = _int(line.get("per_day"))
+        may_publish, subscribed = line.get("may_publish"), line.get("subscribed")
+        if name is None or shortest is None or longest is None or per_day is None:
+            continue
+        if not isinstance(body, str) or (body != "prices" and body != "text"):
+            continue
+        if not isinstance(may_publish, bool) or not isinstance(subscribed, bool):
+            continue
+        issued = (_int(at) for at in _list(line.get("issued")))
+        out.append(
+            TopicLine(
+                topic=name,
+                body=body,
+                valid_min_s=shortest,
+                valid_max_s=longest,
+                per_day=per_day,
+                may_publish=may_publish,
+                subscribed=subscribed,
+                issued=[at for at in issued if at is not None],
+            )
+        )
+    return out
 
 
 BUY = "buy"
