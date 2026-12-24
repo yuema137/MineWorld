@@ -205,6 +205,17 @@ def here(
     return Here(frozenset(entities), heard)
 
 
+def held(
+    rows: Sequence[Row], names: NameBook, kinds: Mapping[EntityId, str]
+) -> list[tuple[Row, SectionLine]]:
+    """Every row the section could show, each with its line, newest first."""
+    pairs = [
+        (row, line) for row in _distinct(rows) if (line := _line(row, names, kinds)) is not None
+    ]
+    pairs.sort(key=lambda pair: pair[0].age, reverse=True)
+    return pairs
+
+
 def chosen(
     rows: Sequence[Row],
     now: Here,
@@ -212,21 +223,18 @@ def chosen(
     kinds: Mapping[EntityId, str],
 ) -> list[tuple[Row, SectionLine]]:
     """The rows the section shows, each with its line, newest first."""
-    held = [
-        (row, line) for row in _distinct(rows) if (line := _line(row, names, kinds)) is not None
-    ]
-    held.sort(key=lambda pair: pair[0].age, reverse=True)
-    about = [pair for pair in held if now.holds(pair[0].subject)]
-    own = sorted((pair for pair in held if pair[0].own), key=lambda pair: not pair[0].lasting)
+    pairs = held(rows, names, kinds)
+    about = [pair for pair in pairs if now.holds(pair[0].subject)]
+    own = sorted((pair for pair in pairs if pair[0].own), key=lambda pair: not pair[0].lasting)
 
     room = SECTION_BYTES - len(HEADER.encode("utf-8")) - 1
     taken: dict[EventId, list[tuple[Row, SectionLine]]] = {}
     picked: list[tuple[Row, SectionLine]] = []
     used = 0
 
-    def fill(pairs: Iterable[tuple[Row, SectionLine]], most: int) -> None:
+    def fill(some: Iterable[tuple[Row, SectionLine]], most: int) -> None:
         nonlocal used
-        for pair in pairs:
+        for pair in some:
             size = len(pair[1].render().encode("utf-8")) + 1
             if pair not in taken.get(pair[0].newest, []) and used + size <= most:
                 taken.setdefault(pair[0].newest, []).append(pair)
@@ -234,8 +242,8 @@ def chosen(
                 used += size
 
     fill(about, RESERVED)
-    for pairs in (own, about, held):
-        fill(pairs, room)
+    for part in (own, about, pairs):
+        fill(part, room)
     picked.sort(key=lambda pair: pair[0].age, reverse=True)
     return picked
 

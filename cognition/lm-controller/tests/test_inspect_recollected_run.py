@@ -1,0 +1,342 @@
+"""`mineworld-memory recollection` over a real session (`person-memory.md` §7): two scripted seats live in a Market Town
+that remembers, the run is stopped after a day and resumed, and the report is held against a recount of the raw logs
+that shares no code with it.
+
+No live model: `lockstep_teller.py` supplies a scripted one to the shipped `--lockstep` entry. Alice tells people the
+newest price in her section and quotes its line; Bob tells a dollar more and quotes nothing.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+from binary import REPOSITORY, mineworld
+from test_lockstep_closings import Lane
+from test_memory_quality import tool
+
+from mineworld_cognition.inspect.recollected import RecollectionReport
+
+pytestmark = pytest.mark.real_binary
+
+type Raw = dict[str, Any]
+HEADER = "What I did and know:"
+BYTES = 600
+
+
+@dataclass(frozen=True)
+class Session:
+    root: Path
+    logs: dict[str, list[Path]]
+    streams: dict[str, Path]
+
+    def raw(self, seat: str) -> list[Raw]:
+        """The seat's decisions as the log holds them, oldest first."""
+        lines = [
+            json.loads(line)
+            for path in self.logs[seat]
+            for line in path.read_text(encoding="utf-8").splitlines()
+        ]
+        return [line for line in lines if line["kind"] == "decision"]
+
+
+@pytest.fixture(scope="module")
+def session(tmp_path_factory: pytest.TempPathFactory) -> Session:
+    root = tmp_path_factory.mktemp("teller")
+    world = root / "world" / "market-town"
+    tool.town(REPOSITORY / "worlds" / "market-town", world)
+    lane = Lane(root, script="lockstep_teller.py", world=world)
+    config = lane.config()
+    lane.run(1, config)
+    lane.run(2, config)  # stopped after a day, and resumed from the save up to the second
+    streams = {seat: root / f"{seat}.jsonl" for seat in ("alice", "bob")}
+    for seat, stream in streams.items():
+        said = mineworld("perceived", world, "--save", lane.save, "--person", seat, "--json")
+        stream.write_text(said, encoding="utf-8")
+    logs = {
+        seat: sorted(lane.store.glob(f"{seat}.decisions.jsonl*"), reverse=True) for seat in streams
+    }
+    return Session(root, logs, streams)
+
+
+def _run(
+    streams: Iterable[Path], logs: Iterable[Path], *more: str
+) -> subprocess.CompletedProcess[str]:
+    command = [sys.executable, "-m", "mineworld_cognition.inspect.cli", "recollection", *more]
+    for option, paths in (("--perceived", streams), ("--log", logs)):
+        for path in paths:
+            command += [option, str(path)]
+    return subprocess.run(command, capture_output=True, encoding="utf-8", timeout=120, check=False)
+
+
+def _report(streams: Iterable[Path], logs: Iterable[Path]) -> RecollectionReport:
+    done = _run(streams, logs, "--json")
+    assert done.returncode == 0, done.stderr
+    return RecollectionReport.model_validate(json.loads(done.stdout), strict=False)
+
+
+def _of(session: Session, *seats: str) -> RecollectionReport:
+    return _report(session.streams.values(), [log for seat in seats for log in session.logs[seat]])
+
+
+def _rewritten(session: Session, change: Callable[[list[Raw]], list[Raw]]) -> RecollectionReport:
+    """The report on Bob's real log after `change`."""
+    path = session.root / "changed.jsonl"
+    path.write_text(
+        "".join(json.dumps(each) + "\n" for each in change(session.raw("bob"))), encoding="utf-8"
+    )
+    return _report(session.streams.values(), [path])
+
+
+# --- The recount, from the raw log -------------------------------------------------------------------------------
+
+
+def _section(decision: Raw) -> list[Raw]:
+    return [
+        line for line in decision["input"]["memory"]["lines"] if line["level"] == "recollection"
+    ]
+
+
+def _token(line: Raw) -> str:
+    return f" [#{line['citation']['ranges'][0]['first']}]"
+
+
+def _size(decision: Raw) -> int:
+    lines = [HEADER, *(line["text"] + _token(line) for line in _section(decision))]
+    return sum(len(line.encode()) + 1 for line in lines) if len(lines) > 1 else 0
+
+
+def _me(decision: Raw) -> Raw:
+    observed = decision["input"]["observation"]
+    return next(each for each in observed["entities"] if each["id"] == observed["observer"])
+
+
+def _rows(decision: Raw) -> list[Raw]:
+    """The rows that could be shown: the newest alone of a slot that says so, and of two rows of one subject and fact
+    the person's own."""
+    found = [
+        each for each in _me(decision)["components"] if each["component_type"] == "recollection"
+    ]
+    rows: list[Raw] = found[0]["payload"]["rows"] if found else []
+
+    def age(row: Raw) -> tuple[int, int]:
+        return row["last_at"], int(row["cites"][1])
+
+    def own(row: Raw) -> bool:
+        return row["source"] != "witnessed" or row["subject"] == "myself"
+
+    return [
+        row
+        for row in rows
+        if not (
+            row["newest_only"] and any(o["slot"] == row["slot"] and age(o) > age(row) for o in rows)
+        )
+        and (
+            own(row)
+            or not any(
+                own(o) and o["subject"] == row["subject"] and age(o) == age(row) for o in rows
+            )
+        )
+    ]
+
+
+def _telling(decision: Raw) -> str | None:
+    """What the script had the seat say of a price, when it did."""
+    proposal: Raw = decision["record"]["proposal"] or {}
+    words: str = proposal.get("words", "")
+    return words if proposal.get("kind") == "say" and " costs $" in words else None
+
+
+def _elsewhere(decision: Raw, words: str) -> bool:
+    """Whether the page has the price beside the thing's name outside the section."""
+    what, price = words.removeprefix("The ").removesuffix(".").split(" costs ")
+    given = decision["input"]
+    texts = [line["text"] for line in given["memory"]["lines"] if line["level"] != "recollection"]
+    texts += [
+        given["trigger"]["words"],
+        *(offer.get("wording") or "" for offer in given["situation"]["offers"]),
+    ]
+    first = what.split()[0].lower()
+    return any(price in text and first in text.lower() for text in texts)
+
+
+def _day(decision: Raw) -> int:
+    return decision["input"]["observation"]["at"] // 86_400 + 1
+
+
+# --- The tests -------------------------------------------------------------------------------------------------------
+
+
+def test_the_sections_bytes_and_the_rows_without_room_are_those_of_the_raw_log(
+    session: Session,
+) -> None:
+    report = _of(session, "alice", "bob")
+    assert (report.superseded, report.not_in_save) == (0, 0)
+    found = {(row.day, row.person.split()[0].lower()): row for row in report.fullness}
+    crowded = 0
+    for seat in ("alice", "bob"):
+        raw = session.raw(seat)
+        for day in {_day(each) for each in raw}:
+            of_day = [each for each in raw if _day(each) == day]
+            sizes = [size for each in of_day if (size := _size(each))]
+            out = [len(_rows(each)) - len(_section(each)) for each in of_day]
+            row = found.pop((day, seat))
+            assert (row.consults, row.shown) == (len(of_day), len(sizes))
+            assert (row.largest_bytes, row.no_room) == (max(sizes), sum(o > 0 for o in out))
+            assert row.rows_without_room == max(out)
+            assert (
+                sizes.count(row.median_bytes)
+                and row.median_bytes in sorted(sizes)[len(sizes) // 2 - 1 :][:2]
+            )
+            assert row.largest_bytes <= BYTES and not row.squeezed and not row.unnamed
+            crowded += row.no_room
+    assert not found and crowded, "the session is long enough to fill a section"
+
+
+def test_a_quoted_row_is_counted_by_slot_and_apart_when_the_page_said_it_elsewhere(
+    session: Session,
+) -> None:
+    report = _of(session, "alice", "bob")
+    raw = session.raw("alice")
+    told = [(each, words) for each in raw if (words := _telling(each)) is not None]
+    twice = sum(_elsewhere(each, words) for each, words in told)
+    assert told and twice and len(told) > twice, "the session holds both kinds"
+    assert (report.cited, report.cited_shown_twice, report.misquoted) == (
+        len(told) - twice,
+        twice,
+        0,
+    )
+
+    # Both kept and unkept recalls count: the controller keeps none of a record of my own act.
+    own = [each for each, _ in told if not each["record"]["proposal"]["recalls"]]
+    by_slot = {row.slot: row for row in report.slots}
+    bought, saw = by_slot["economy.i-bought"], by_slot["economy.price-at"]
+    assert own and bought.mine and not saw.mine
+    assert bought.cited + bought.cited_shown_twice == len(own)
+    assert saw.cited + saw.cited_shown_twice == len(told) - len(own)
+    assert not by_slot["consumption.i-ate"].cited and by_slot["consumption.i-ate"].on_page
+
+
+def test_a_price_said_is_held_against_the_row_and_a_false_one_is_listed(session: Session) -> None:
+    report = _of(session, "alice", "bob")
+    lines = {
+        fact["id"]: fact["payload"]["payload"]["utterance"]
+        for stream in session.streams.values()
+        for fact in map(json.loads, stream.read_text(encoding="utf-8").splitlines())
+        if fact["event_type"] == "spoke"
+    }
+    said = {
+        seat: [
+            (each, words)
+            for each in session.raw(seat)
+            if (words := _telling(each)) is not None
+            and any(lines.get(e) == words for e in each.get("said", ()))
+        ]
+        for seat in ("alice", "bob")
+    }
+    twice = sum(_elsewhere(each, words) for each, words in said["alice"])
+    assert (report.said.agrees, report.said.agrees_shown_twice) == (
+        len(said["alice"]) - twice,
+        twice,
+    )
+    assert [row.line for row in report.said.differs] == [words for _, words in said["bob"]]
+    assert said["bob"] and all(row.person.startswith("Bob") for row in report.said.differs)
+
+
+def test_the_share_stands_beside_the_words_lower_bound_and_no_use_is_said_to_be_none_found(
+    session: Session,
+) -> None:
+    everybody = _run(
+        session.streams.values(), [log for logs in session.logs.values() for log in logs]
+    )
+    [share] = [
+        line for line in everybody.stdout.splitlines() if line.startswith("decisions that cited")
+    ]
+    assert "lower bound" in share and "NO USE FOUND" not in everybody.stdout
+    bob = _run(session.streams.values(), session.logs["bob"])
+    assert "decisions that cited a row: 0 of" in bob.stdout and "NO USE FOUND" in bob.stdout
+    assert _of(session, "bob").shares_are == "lower bound"
+
+
+def test_a_stretch_that_was_run_again_counts_once(session: Session) -> None:
+    """A stop and a resume from an earlier instant log the stretch between them twice."""
+
+    def again(raw: list[Raw]) -> list[Raw]:
+        at = raw[-20]["input"]["observation"]["at"]
+        return raw + [each for each in raw if each["input"]["observation"]["at"] >= at]
+
+    whole, twice = _of(session, "bob"), _rewritten(session, again)
+    assert twice.superseded >= 20 and twice.decisions == whole.decisions + twice.superseded
+    assert twice.fullness == whole.fullness and twice.said == whole.said
+
+
+def test_a_row_that_would_have_fitted_is_not_one_without_room(session: Session) -> None:
+    """The whole memory part has a ceiling too, and the section's last line gives way to it."""
+
+    def squeezed(raw: list[Raw]) -> list[Raw]:
+        each = next(
+            one for one in raw if len(_section(one)) > 1 and len(_rows(one)) == len(_section(one))
+        )
+        each["input"]["memory"]["lines"].remove(_section(each)[-1])
+        return [each]
+
+    [row] = _rewritten(session, squeezed).fullness
+    assert (row.no_room, row.squeezed) == (0, 1)
+
+
+def test_a_row_about_a_thing_the_log_cannot_name_is_said_to_be_unnamed(session: Session) -> None:
+    def nameless(raw: list[Raw]) -> list[Raw]:
+        each = next(one for one in raw if _section(one))
+        for entity in each["input"]["observation"]["entities"]:
+            entity["components"] = [
+                c for c in entity["components"] if c["component_type"] != "item-catalogue"
+            ]
+        return [each]
+
+    [row] = _rewritten(session, nameless).fullness
+    assert (row.shown, row.no_room, row.squeezed, row.unnamed) == (1, 0, 0, 1)
+
+
+def test_a_quote_for_something_the_row_does_not_state_is_no_use_of_it(session: Session) -> None:
+    def misquoted(raw: list[Raw]) -> list[Raw]:
+        each = next(one for one in raw if _telling(one) and _section(one))
+        line = _section(each)[0]["text"]
+        each["record"]["proposal"]["quoted"] = [
+            {
+                "quote": line,
+                "resolved": None,
+                "outcome": "value_missing",
+                "fact": "rent is $7777.77",
+            }
+        ]
+        return [each]
+
+    report = _rewritten(session, misquoted)
+    assert (report.cited, report.cited_shown_twice, report.misquoted) == (0, 0, 1)
+
+
+def test_another_saves_streams_and_a_world_without_rows_are_refused(session: Session) -> None:
+    empty = session.root / "empty.jsonl"
+    empty.write_text("", encoding="utf-8")
+    refused = _run([empty], session.logs["bob"])
+    assert refused.returncode == 2 and "another save" in refused.stderr
+
+    forgetful = session.root / "forgetful.jsonl"
+    raw = session.raw("bob")
+    for each in raw:
+        me = _me(each)
+        me["components"] = [c for c in me["components"] if c["component_type"] != "recollection"]
+    forgetful.write_text("".join(json.dumps(each) + "\n" for each in raw), encoding="utf-8")
+    refused = _run(session.streams.values(), [forgetful])
+    assert refused.returncode == 2 and "recollection" in refused.stderr
+
+    raw[0]["world_instance"] = "f" * 32
+    forgetful.write_text("".join(json.dumps(each) + "\n" for each in raw), encoding="utf-8")
+    refused = _run(session.streams.values(), [forgetful])
+    assert refused.returncode == 2 and "2 worlds" in refused.stderr

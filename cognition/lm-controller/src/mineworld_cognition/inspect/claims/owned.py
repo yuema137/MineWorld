@@ -229,7 +229,7 @@ class World:
         return [
             shop
             for place, shop in self.shops.items()
-            if (label := self.places.get(place)) and _mentions(text, label)
+            if (label := self.places.get(place)) and mentions(text, label)
         ]
 
     def _shift(
@@ -256,7 +256,7 @@ class World:
 
     def _whose(self, clause: str, speaker: str, listener: str) -> str:
         for person, name in self.people.items():
-            if person not in (speaker, listener) and _mentions(clause, name.split()[0]):
+            if person not in (speaker, listener) and mentions(clause, name.split()[0]):
                 return person
         if re.search(r"\b(?:i|i'm|i'll|i've|my|me)\b", clause):
             return speaker
@@ -281,7 +281,7 @@ class World:
 
     def items_named(self, text: str) -> list[str]:
         """The items a text in small letters names, by id."""
-        return [item for item, name in self.items.items() if _mentions(text, _plain(name))]
+        return [item for item, name in self.items.items() if mentions(text, plain(name))]
 
     def _prices(self, item: str) -> Iterable[int]:
         """What it costs at each shop, and while an event changes prices there, both."""
@@ -329,9 +329,9 @@ def _dollars(cents: int) -> str:
     return f"${cents // 100}.{cents % 100:02}"
 
 
-def _plain(name: str) -> str:
+def plain(name: str) -> str:
     return re.sub(r"\s*\(.*?\)", "", name)
 
 
-def _mentions(text: str, name: str) -> bool:
+def mentions(text: str, name: str) -> bool:
     return re.search(rf"\b{re.escape(name.lower())}(?:s|es)?\b", text) is not None
