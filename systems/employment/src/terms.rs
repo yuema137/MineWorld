@@ -65,7 +65,7 @@ fn fitted(title: &str, room: usize) -> Option<String> {
 
 /// The notice's words on `topic`, in the employees' own perspective. A text past what notices can show would be
 /// refused or lose its end, where the largest fine stands, so the title gives way, never the clause.
-fn words(
+pub(crate) fn words(
     terms: &Terms,
     manager_decides: bool,
     title: &str,
@@ -96,6 +96,10 @@ struct Group {
 fn groups(world: &WorldRead<'_>, provision: &Condition, held: &BTreeSet<Condition>) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
     for bound in staff(world, provision, held) {
+        // A manager is never fined, so is told nothing here.
+        if bound.manages {
+            continue;
+        }
         let Some(topic) = bound.with.announce_topic.topic().map(str::to_owned) else {
             continue;
         };

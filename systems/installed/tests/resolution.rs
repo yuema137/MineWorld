@@ -46,9 +46,9 @@ fn every_type_on_an_extension_line_is_an_installed_pack_listed_once() {
     let lines = Capability::extension_types();
     assert_eq!(
         lines.len(),
-        6,
-        "the real set has presence's line, movement's, bodies', relationships', happenings' and the \
-         advance stops'"
+        7,
+        "the real set has presence's line, movement's, bodies', relationships', happenings', the advance \
+         stops' and governance's"
     );
     let installed = AVAILABLE.into_iter().map(Capability::type_name).collect();
     let faults = faults(lines, installed);
@@ -121,4 +121,43 @@ fn the_guard_sees_a_type_that_is_not_installed_and_one_listed_twice() {
             format!("'{stray}' is listed twice on one extension line"),
         ]
     );
+}
+
+/// Every installed pack whose configuration accepts `while:` answers what a provision would change (`ARC-412`). Without
+/// this, a voter could read "No rule in this world is tied to it." of a provision a later pack is tied to.
+#[test]
+fn every_pack_that_accepts_a_condition_words_what_a_provision_changes() {
+    use mineworld_installed_systems::{AVAILABLE, Capability};
+    use serde_json::Value;
+
+    fn names_while(schema: &Value) -> bool {
+        match schema {
+            Value::Object(fields) => {
+                fields
+                    .get("properties")
+                    .and_then(Value::as_object)
+                    .is_some_and(|properties| properties.contains_key("while"))
+                    || fields.values().any(names_while)
+            }
+            Value::Array(items) => items.iter().any(names_while),
+            _ => false,
+        }
+    }
+    Capability::register_extensions();
+    let answering = mineworld_governance::registered_effects().expect("registered");
+    let conditional: Vec<_> = {
+        let mut ids: Vec<_> = AVAILABLE
+            .into_iter()
+            .filter(|pack| {
+                pack.configuration_schema().is_some_and(|schema| {
+                    names_while(&serde_json::to_value(&schema).expect("a schema is JSON"))
+                })
+            })
+            .map(Capability::id)
+            .collect();
+        ids.sort();
+        ids
+    };
+    assert!(!conditional.is_empty(), "the gate sees conditions at all");
+    assert_eq!(answering, conditional);
 }

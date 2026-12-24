@@ -47,7 +47,7 @@ def _vote(choice: str) -> dict[str, Any]:
     }
 
 
-def _observation(governed: bool) -> Observation:
+def _observation(governed: bool, effects: list[dict[str, Any]] | None = None) -> Observation:
     records = [_record("display-name", {"name": "Alice"})]
     if governed:
         records += [
@@ -65,6 +65,7 @@ def _observation(governed: bool) -> Observation:
                         "closes_at": 33 * 3600,
                         "voted": False,
                     }
+                    | ({} if effects is None else {"effects": effects})
                 ],
             ),
         ]
@@ -141,3 +142,33 @@ def test_a_recorded_answer_votes_through_the_offer_it_names() -> None:
     dumped = request.model_dump(mode="json")
     assert dumped["payload"]["action_type"] == "vote"
     assert dumped["payload"]["payload"] == {"ballot": 1, "choice": "no"}
+
+
+def test_what_the_ballot_would_change_follows_its_own_line_in_my_names() -> None:
+    fine = "a shift started late or missed costs {0} for each started minute, at most {1} a shift."
+    money = [{"amount": {"value": value, "unit": "money"}} for value in (5, 300)]
+    effects = [
+        {
+            "text": f"If it passes, for 2 employees at {{2}}: {fine}",
+            "refs": [*money, {"entity": {"id": "77", "as": "place"}}],
+        },
+        {"text": "Now, for the same 2 employees: lateness costs no money.", "refs": []},
+    ]
+    names = NameBook.load(open_view())
+    names.learn_unit("money", "$", 2)
+    situation = Situation.of(_observation(governed=True, effects=effects), names)
+    # A voter who never learned the café's name reads "somewhere", as in every wording.
+    assert situation.governance == (
+        "Ballot 1 open until 09:00: enact lateness-fines; I have not voted",
+        "If it passes, for 2 employees at somewhere: a shift started late or missed costs $0.05 for each started "
+        "minute, at most $3.00 a shift.",
+        "Now, for the same 2 employees: lateness costs no money.",
+    )
+    assert "\n".join(situation.governance) in _user(situation)
+
+
+def test_a_ballot_without_effects_reads_as_before() -> None:
+    situation = Situation.of(_observation(governed=True), NameBook.load(open_view()))
+    assert situation.governance == (
+        "Ballot 1 open until 09:00: enact lateness-fines; I have not voted",
+    )

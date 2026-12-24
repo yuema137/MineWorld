@@ -1,5 +1,6 @@
 //! The one clause that says what lateness costs, and the one lookup of whom a provision binds and how (PR BT-a,
-//! `ARC-412`). Every statement of these terms — the notice to the staff (`src/terms.rs`) first — takes its words
+//! `ARC-412`). Every statement of these terms — the notice to the staff (`src/terms.rs`), the ballot
+//! (`src/effects.rs`) — takes its words
 //! from [`Terms::clause`] and its people from [`staff`], so no two statements can disagree.
 //!
 //! What the clause has to say rightly, because the rule does it (`src/lateness.rs`, `src/system.rs`):
@@ -12,7 +13,7 @@
 
 use std::collections::BTreeSet;
 
-use mineworld_contracts::{EntityType, OrganizationId, PersonId, WordingRef};
+use mineworld_contracts::{EntityType, OrganizationId, PersonId, PlaceId, WordingRef};
 use mineworld_kernel::WorldRead;
 use mineworld_sdk::interactions::Condition;
 
@@ -25,12 +26,15 @@ use crate::wording::MONEY;
 pub(crate) enum Voice {
     /// The staff themselves: "my manager".
     Mine,
+    /// Anybody else: "their manager".
+    Theirs,
 }
 
 impl Voice {
     const fn manager(self) -> &'static str {
         match self {
             Self::Mine => "my manager",
+            Self::Theirs => "their manager",
         }
     }
 }
@@ -96,14 +100,17 @@ impl Terms {
 pub(crate) struct Bound {
     pub(crate) person: PersonId,
     pub(crate) employer: OrganizationId,
+    pub(crate) workplace: PlaceId,
+    /// Whether they manage the employer's staff: a manager is never fined.
+    pub(crate) manages: bool,
     /// Whether the employer has a manager, who then decides about every fine.
     pub(crate) manager_decides: bool,
     pub(crate) without: EmploymentParameters,
     pub(crate) with: EmploymentParameters,
 }
 
-/// Every employee who can be fined — a manager never is — in employee-id order, with the parameters that apply
-/// while `held` holds without `provision` and with it.
+/// Every employee, managers included and marked, in employee-id order, with the parameters that apply while `held`
+/// holds without `provision` and with it.
 pub(crate) fn staff(
     world: &WorldRead<'_>,
     provision: &Condition,
@@ -120,12 +127,13 @@ pub(crate) fn staff(
         .collect();
     world
         .components::<Employment>()
-        .filter(|(_, employment)| !employment.job().manages())
         .filter_map(|(person, employment)| {
             let job = employment.job();
             Some(Bound {
                 person: PersonId::new(person, EntityType::Person).ok()?,
                 employer: job.employer(),
+                workplace: job.workplace(),
+                manages: job.manages(),
                 manager_decides: managed.contains(&job.employer()),
                 without: parameters_held(world, person, job, &without),
                 with: parameters_held(world, person, job, &with),

@@ -95,6 +95,11 @@
           "minimum": 0,
           "type": "integer"
         },
+        "show_effects": {
+          "default": false,
+          "description": "Whether every eligible voter reads, while a ballot is open, what the provision would change, such as what lateness would cost and for how many employees; false when unsaid. Where a rule applies to a single employee, voters may recognise that person.",
+          "type": "boolean"
+        },
         "title": {
           "default": null,
           "description": "A title for display, at most 80 bytes; no System reads it.",

@@ -239,6 +239,15 @@ pub(crate) fn records(world: &WorldRead<'_>, observer: EntityId) -> Vec<Componen
             change: ballot.change(),
             closes_at: ballot.closes_at(),
             voted: ballot.has_voted(observer),
+            effects: if state
+                .configuration()
+                .provision(ballot.provision())
+                .is_some_and(|provision| provision.show_effects)
+            {
+                crate::effects::lines(world, ballot.provision(), ballot.change())
+            } else {
+                Vec::new()
+            },
         })
         .collect();
     open.sort_by_key(|ballot| ballot.ballot);

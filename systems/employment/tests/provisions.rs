@@ -522,6 +522,11 @@ const ANNOUNCED: &str = r#"{ "parameters": [
 
 /// The support café with governance and notices; Carol works at the street; everybody subscribes to staff.rules.
 fn announcing_town() -> Town {
+    announcing_town_of(TWO_PROVISIONS, ANNOUNCED, "staff.rules", None)
+}
+
+/// The same town with other provisions, terms and topic, and `manager` managing the café.
+fn announcing_town_of(provisions: &str, section: &str, topic: &str, manager: Option<&str>) -> Town {
     use mineworld_notices::{NoticesSystem, Subscribe, TopicId};
 
     let mut world = compose(true);
@@ -538,28 +543,32 @@ fn announcing_town() -> Town {
         let seeding = Seeding::new(&read, &keys);
         for (person, _) in PLACED {
             let job = if person == "carol" {
-                &carol_job
+                carol_job.clone()
+            } else if manager == Some(person) {
+                support::JOB.replace("wage: 120", "manages: true, wage: 120")
             } else {
-                support::JOB
+                support::JOB.to_owned()
             };
             facts.extend(
-                EmploymentSystem::seed(&seeding, keys[&key(person)], &job_of(job)).expect("seeded"),
+                EmploymentSystem::seed(&seeding, keys[&key(person)], &job_of(&job))
+                    .expect("seeded"),
             );
         }
         let (classes, attached) = (EntityClasses::default(), Attached::none());
         let context = ConfigurationContext::new(&classes, &attached);
-        let governance = serde_saphyr::with_deserializer_from_str(TWO_PROVISIONS, |file| {
+        let governance = serde_saphyr::with_deserializer_from_str(provisions, |file| {
             GovernanceSystem::decode_configuration(file)
         })
         .expect("governance decodes");
         facts.extend(governance.seed(&seeding, &context).expect("seeds"));
-        let notices = serde_saphyr::with_deserializer_from_str(NOTICES, |file| {
-            NoticesSystem::decode_configuration(file)
-        })
+        let notices = serde_saphyr::with_deserializer_from_str(
+            &NOTICES.replace("staff.rules", topic),
+            |file| NoticesSystem::decode_configuration(file),
+        )
         .expect("notices decodes");
         facts.extend(notices.seed(&seeding, &context).expect("seeds"));
     }
-    facts.push(section_fact(ANNOUNCED));
+    facts.push(section_fact(section));
     let genesis = world.genesis(GENESIS, facts).expect("begins");
     let mut town = Town {
         world,
@@ -571,10 +580,8 @@ fn announcing_town() -> Town {
             ActionId::from_raw(100 + n as u64),
             town.id(person),
             ActionRecord::new::<Subscribe>(
-                serde_json::to_vec(&Subscribe::new(
-                    TopicId::new("staff.rules").expect("a topic"),
-                ))
-                .expect("encodes"),
+                serde_json::to_vec(&Subscribe::new(TopicId::new(topic).expect("a topic")))
+                    .expect("encodes"),
             ),
             t(60),
         );
@@ -722,4 +729,56 @@ fn an_employer_posts_each_groups_terms_and_withdraws_them_on_repeal() {
         Publisher::Person(_) => panic!("an employer's notice"),
     };
     assert_eq!(employer.entity_id(), town.id("cafe-company"));
+}
+
+/// PR BT-a: the longest notice there can be — an 80-byte title, a manager, a grace, and a topic of 64 bytes or of 4 —
+/// is read whole, with every number, both when it is posted and when it is taken down.
+#[test]
+fn the_longest_notice_is_read_whole_posted_and_withdrawn() {
+    use mineworld_notices::{NoticePublished, NoticeWithdrawn, NoticesSystem};
+
+    let title = "T".repeat(80);
+    for topic in ["t".repeat(64), "work".to_owned()] {
+        let mut town = announcing_town_of(
+            &TWO_PROVISIONS.replace("Fines for lateness", &title),
+            &ANNOUNCED.replace("staff.rules", &topic),
+            &topic,
+            Some("alice"),
+        );
+        let mut facts = vote(&mut town, 1, 9 * HOUR + 1, 3);
+        facts.extend(vote(&mut town, 3, 12 * HOUR + 31 * 60, 5));
+        facts.extend(town.advance(13 * HOUR));
+        let read = town.world.read();
+        let word = |fact: &EventEnvelope| {
+            NoticesSystem::default()
+                .word_fact(fact, town.id("dave"), &read)
+                .expect("worded")
+        };
+        let posted = of::<NoticePublished>(&facts)
+            .into_iter()
+            .find(|(published, _)| published.notice().standing() == Some("lateness-fines.1"))
+            .expect("posted");
+        let gone = of::<NoticeWithdrawn>(&facts)
+            .into_iter()
+            .next()
+            .expect("taken down");
+        let clause = "for a shift started more than {2} late, my manager may deduct up to {0} for each started \
+                      minute after that, or for every minute of a missed shift, at most {1} a shift.";
+        for (wording, frame) in [
+            (word(&posted.1), format!("Posted on {topic}: ")),
+            (
+                word(&gone.1),
+                format!("A notice on {topic} was taken down: "),
+            ),
+        ] {
+            assert!(wording.text().starts_with(&frame), "{wording}");
+            assert!(wording.text().ends_with(clause), "{wording}");
+            assert_eq!(wording.refs().len(), 3);
+            assert_eq!(
+                wording.text().contains("TT…\" is in force"),
+                topic == "work",
+                "a title only where there is room for one: {wording}"
+            );
+        }
+    }
 }

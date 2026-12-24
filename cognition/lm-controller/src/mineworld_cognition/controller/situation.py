@@ -29,7 +29,7 @@ from collections.abc import Sequence
 from typing import Any, NamedTuple, cast
 
 from mineworld_sdk import door_names, ways
-from mineworld_sdk.wire.contract import Observation, PlaceId
+from mineworld_sdk.wire.contract import Observation, PlaceId, Wording
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 from pydantic import Field
 
@@ -302,7 +302,7 @@ class Situation(CognitionModel):
             sleep_offered=any(
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
-            governance=_governance(ballots),
+            governance=_governance(ballots, names),
             speaking=speaking,
             talk_after=talk_after,
             home=home,
@@ -396,12 +396,15 @@ def _sleep_until_detail(action: ActionTypeId, payload: JsonValue) -> str | None:
     return f"until {clock(at)}" if isinstance(at, int) and not isinstance(at, bool) else None
 
 
-def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
+def _governance(ballots: list[dict[str, Any]], names: NameBook) -> tuple[str, ...]:
     """One line per open ballot of mine, as `governance` discloses them (ARC-380): what my `vote` offers ask.
 
     No provision line (FR-1 §6.3, Q-FR-5): a static `Provision … in force` shown to everybody from genesis was a rule
     shown to people who never perceived it. What a person knows of a provision is what they perceived — the
-    enactment, a posted notice, a worded deduction — and memory keeps it."""
+    enactment, a posted notice, a worded deduction — and memory keeps it.
+
+    Where the provision says `show_effects`, the lines its owners word follow the ballot's own, read with my names
+    like any other wording (`ARC-412`). They are information: nothing here says which vote is better."""
     lines: list[str] = []
     for ballot in ballots:
         closes = ballot.get("closes_at")
@@ -410,6 +413,10 @@ def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
         lines.append(
             f"Ballot {ballot.get('ballot')} open{until}: {ballot.get('change')}"
             f" {ballot.get('provision')}; {voted}"
+        )
+        lines.extend(
+            worded.read(Wording.model_validate(effect), names).text
+            for effect in ballot.get("effects", ())
         )
     return tuple(lines)
 

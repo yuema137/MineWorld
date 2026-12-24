@@ -343,6 +343,25 @@ fn fold(
     Ok(Vec::new())
 }
 
+/// This pack has no words yet for what a provision changes in its section, so a voter is told that there is something
+/// not described (`ARC-412`), never that no rule is tied to it.
+impl mineworld_governance::ProvisionEffects for ConversationSystem {
+    fn effects_of(&self) -> SystemId {
+        Self::ID
+    }
+
+    fn effects(
+        &self,
+        world: &WorldRead<'_>,
+        provision: &mineworld_governance::ProvisionId,
+        _change: mineworld_governance::Change,
+    ) -> Option<mineworld_governance::Effects> {
+        interactions::conditions::<Self>(world)
+            .contains(provision.condition())
+            .then(mineworld_governance::Effects::undescribed)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

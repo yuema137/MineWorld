@@ -315,3 +315,4 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-169](DEP-169.md) | A small town generator of our own over cited federal tables; no city, name or synthetic-population tool |
 | [DEP-170](DEP-170.md) | FIPS as an offline oracle for the three-process tiredness model |
 | [DEP-171](DEP-171.md) | Motivation models adopted, runtimes not |
+| [ARC-412](ARC-412.md) | The pack whose rule changes words what a ballot would do; one clause says what lateness costs |

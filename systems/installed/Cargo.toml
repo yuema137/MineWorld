@@ -47,3 +47,5 @@ mineworld-motivation = { path = "../motivation" }
 # The consistency guard's negative control installs two stub packs, which are systems.
 mineworld-contracts = { workspace = true }
 mineworld-kernel = { workspace = true }
+# The gate on provision effects reads each pack's configuration schema as JSON (ARC-412).
+serde_json = { workspace = true }

@@ -7,6 +7,7 @@
 //!   lateness-fines:
 //!     title: Fines for lateness        # display only; no System reads it
 //!     in_force: false                  # at genesis
+//!     show_effects: false              # true: voters read what it would change, staff terms included
 //!     electorate: { tag: resident }    # Persons carrying this tag; omitted = every Person
 //!     proposers:  { tag: resident }    # who may `propose`; omitted = the electorate
 //!     quorum: 3                        # votes cast, 1 … 10 000
@@ -56,6 +57,10 @@ pub struct Provision {
     pub title: Option<String>,
     /// Whether it is in force at genesis.
     pub in_force: bool,
+    /// Whether voters are shown what a ballot on it would change (`ARC-412`). Absent from the encoding when false,
+    /// so a world that does not say it keeps its bytes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub show_effects: bool,
     /// Who may vote on it.
     pub electorate: Selection,
     /// Who may propose a ballot on it.
@@ -163,6 +168,11 @@ struct RawProvision {
     /// Whether the provision is in force when the world begins; false when unsaid.
     #[serde(default)]
     in_force: bool,
+    /// Whether every eligible voter reads, while a ballot is open, what the provision would change, such as what
+    /// lateness would cost and for how many employees; false when unsaid. Where a rule applies to a single employee,
+    /// voters may recognise that person.
+    #[serde(default)]
+    show_effects: bool,
     /// Who may vote: the Persons carrying this tag; every Person when unsaid.
     #[serde(default)]
     electorate: Option<RawSelection>,
@@ -256,6 +266,7 @@ impl TryFrom<RawConfiguration> for GovernanceConfiguration {
                 id,
                 title: written.title,
                 in_force: written.in_force,
+                show_effects: written.show_effects,
                 electorate,
                 proposers,
             });
