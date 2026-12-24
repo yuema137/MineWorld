@@ -1,6 +1,6 @@
 # PR design: what a sleeping person perceives (G-29)
 
-**Lifecycle:** DRAFT. Not reviewed, not approved. Nothing is implemented.
+**Lifecycle:** DRAFT. Red-teamed at `78c14178a` (five corrections, all taken in here). Not approved. Nothing is implemented.
 **Issue:** #904. **Audit row:** D-7 in `audit-emergence.md`. **Origin:** D-LDL-6 and §11 (G-29) of `pr-lm-daily-life.md`.
 **Audit base:** `origin/main @ c3ffca954`. Work on open branches is named where it is cited.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1 … E-9); `CORE_CONCEPTS.md` INV-13; `ARC-25`, `ARC-39`, `ARC-43`, `ARC-62`,
@@ -21,7 +21,8 @@ A person who is asleep no longer learns what goes on around them. Three rules ho
 - Nothing is delivered late. What I slept through reaches me only if the world still shows it, or somebody tells me.
 - What wakes a person does not change: the alarm, their own act, and a line spoken to them (`woken_by_talk`).
 - The rule belongs to `sleep`. A world can switch it off, for everybody or for some people or places.
-- The log keeps every fact. Only who learned it changes.
+- What happened is still recorded in full; only who learned it changes. Two packs build state from what a person perceived, so
+  their facts change too: `price-survey` and the coming `recollection` (§3.7).
 
 **Not in the first version** (§7): noise that wakes people, half-heard speech, dreams, hiding who is in the room from the
 sleeper's screen, acts offered to sleepers (#810), and dormant or destroyed persons.
@@ -35,8 +36,9 @@ sleeper's screen, acts offered to sleepers (#810), and dormant or destroyed pers
 | `admits(whereabouts, fact, observer)` decides who learns a fact. `Public` reaches everybody. `Place` reaches participants, subjects and everybody in the place. Neither sleep nor lifecycle is asked | `systems/presence/src/audience.rs` |
 | The function reads the envelope, and of payloads only presence's own `arrived`. It names no other pack's event type | same file, module text |
 | `Whereabouts` is a fold over facts. A fold from the first fact must equal the seed read from the world | same file |
-| Five readers must agree: live server, lockstep run, resumed stream (backfill from a save), `mineworld perceived`, and MT-2's consults (#871) | `tools/cli/src/perceive.rs`, `lockstep/hearing.rs`, `history.rs`, `perceived.rs`; #871 `run/occasions.rs` |
-| Two of the five read facts only. They have no world state to ask | `history.rs`, `perceived.rs` |
+| Five readers outside the simulation must agree: live server, lockstep run, resumed stream (backfill from a save), `mineworld perceived`, and MT-2's consults (#871) | `tools/cli/src/perceive.rs`, `lockstep/hearing.rs`, `history.rs`, `perceived.rs`; #871 `run/occasions.rs` |
+| Two readers sit **inside** the simulation, and their answers become facts: `price-survey` states `price-noted` for each surveyor who perceived a `sold`; MA-2a's `recollection` will write rows and state `recollection-dropped`. Both seed `Whereabouts` from the world while a fact is handled | `systems/price-survey/src/witness.rs`; `systems/recollection/src/system.rs` on MA-2a's branch |
+| Two of the outside readers see facts only. They have no world state to ask | `history.rs`, `perceived.rs` |
 | The Observation lists everybody in my place with what they disclose, asleep or not | `systems/presence/src/observe.rs`, `present_with` |
 | `sleep` depends on `presence`. The reverse would be a cycle | `systems/sleep/src/system.rs`, `declaration` |
 | A sleep begins with `fell-asleep` (to the place) and `alarm-set` (to the sleeper alone), and ends with `woke`. `Asleep` exists exactly between them. A chosen sleep and being overcome by sleep state the same facts | `systems/sleep/src/{event,component,system}.rs` |
@@ -47,7 +49,7 @@ sleeper's screen, acts offered to sleepers (#810), and dormant or destroyed pers
 ### 2.2 How much reaches sleepers
 
 Counted over the 15 sessions of the v2.3 social simulation, 647.6 person-days
-(`evidence/asleep-perception/count_asleep.py`, output beside it):
+(`evidence/asleep-perception/count_asleep.py`, output beside it; `check_asleep.py` reads what each person really learned and gives the same 7,623):
 
 | Count | Value |
 | --- | --- |
@@ -159,7 +161,8 @@ may depend on a person's class or place, which needs world state. So `sleep` dec
   "perceives as before".
 - `change` reads it from `alarm-set`, and `closed_in` reads it from `Asleep`. Fold and seed agree by construction.
 - A change to the parameter while somebody sleeps applies to their next sleep.
-- `alarm-set` reaches the sleeper alone, so nobody else learns of the choice.
+- Nobody is shown the choice: `alarm-set` reaches the sleeper alone, and the disclosed `asleep` record does not include
+  `senses_closed`, not even for the sleeper.
 
 ### 3.3 The switch
 
@@ -185,7 +188,8 @@ was seen or heard. `woken_by_talk` already decides about speech to the sleeper.
 - It is the state now. It teaches the coming person memory nothing, because rows come from facts only (`person-memory.md` §3.2).
 - A model is no longer consulted because of bystanders. If it is consulted for another reason while asleep, it still reads who is there.
 
-This is an accepted limit, and it is Q2: a controller that polls the Observation can still see who is present while it sleeps.
+This is an accepted limit, and it is Q2. A controller that looks at the Observation can still see who is present while it sleeps.
+So the first version **falls short of §23.2**, which says that a sleeping person perceives nothing.
 
 ### 3.5 Controllers
 
@@ -193,17 +197,59 @@ This is an accepted limit, and it is Q2: a controller that polls the Observation
 `asleep_dropped` counter. The two report scripts keep reading the counter from old logs. An arrival heard while awake may still
 prompt one thought just after falling asleep, as anything heard awake does.
 
-**D8. One controller must learn the new day in another way.** The `publish-notice` filler is prompted by the fact `day-began`, at
-midnight. A clerk who sleeps then would never be prompted again. Today that clerk is consulted in their sleep. The filler will
-instead be due at the first Observation after waking whose `calendar-day` differs from the last day it handled. The place the
-clerk is in discloses that record. A clerk who is awake at midnight is prompted as today.
+**D8. The `publish-notice` filler learns the new day from what it sees, by one rule.** Today the fact `day-began` prompts it, at
+midnight, also in the clerk's sleep. The new rule replaces that trigger for everybody:
+
+> The filler is due at the first Observation in which I am awake and whose `calendar-day` differs from the last day handled.
+
+- A clerk awake at midnight is prompted at the first Observation after it. A clerk asleep then is prompted after waking.
+  Several days slept through give one prompt.
+- The place a person is in discloses `calendar-day`. A world without `calendar` never prompts, as today.
+- A seat's first Observation sets the last day handled and prompts nothing.
+- The day is handled at that Observation even if the filler is not listed then. Today such a day is lost in the same way.
+- The last day handled is saved with the seat: in `SeatState` for lockstep, beside the other daily state, and in the seat's `meta`
+  table for a hosted seat. A restart between midnight and waking therefore neither loses the prompt nor repeats it.
+
+**D11. Two thoughts in sleep remain, and are accepted by name.**
+
+| Consult while asleep | When | How often in the 15 sessions |
+| --- | --- | --- |
+| `complaint` | `late-for-shift` names me, as the employee or as the manager, while I sleep | 3, all of them employees asleep at the start of their own shift |
+| `spoken_to` | a line to me in a world where `woken_by_talk` is false | 0: no bundled world sets it to false |
+
+We looked for a way to make both wait until waking by the general rule. That rule would be: *asleep, I learn nothing, and on waking I
+see what the world still shows*. It is simpler than D1 and closer to §23.2. It is not in this version, because not everything addressed
+to a person is still there in the morning:
+
+| Learned asleep today | Still shown on waking? |
+| --- | --- |
+| a letter, a notice | yes: the mailbox; the notice board while the notice is valid |
+| a wage paid | the balance only, not that it was the wage |
+| my own lateness | that I was late, in my `employment` record; not how late, nor what follows |
+| a deduction for it, and the rule that caused it | **no**. An employee who sleeps through a shift would be fined and never told why, against E-3 |
+| the complaint, as the manager | only as the open lateness I may penalize, so nothing where deductions are off |
+| what was said to me | no, and it should not be |
+
+The strict rule therefore needs a standing record of the last lateness and its cost in `employment`, and a decision on what
+`recollection` keeps of a wage paid in the night. That is a change in two more packs. It is the natural next step (§7).
 
 | Controller | Effect |
 | --- | --- |
-| `rule`, `motivated` | They decide from the Observation, so their acts do not change |
+| `rule`, `motivated` | They decide from the Observation, so their acts change only where the Observation holds a price book or a memory built from perceived facts |
 | MT-2 `drive` (#871) | It asks `admits`, so a sleeper is not consulted about bystanders. Nothing to change |
 | `lm` | Fewer facts in memory, no thought about arrivals while asleep, D8 |
-| Outside agents, human players | The event feed is quiet while asleep. The room stays visible. Resuming a stream gives the same facts |
+| Outside agents | The event feed is quiet about others. The room stays visible. Resuming a stream gives the same facts |
+
+**What a sleeping player sees, in 2D and 3D.** The room, with people and objects in their present places, still moving. No speech
+bubbles and no notices about other people. Lines spoken to the player and their own events appear as before.
+
+The clients read these public or place facts, and lose them while the player sleeps:
+
+| Fact | Reader | Without it |
+| --- | --- | --- |
+| `object-moved` | 2D `scene/objects.gd`, 3D `object_view.gd` | the object goes to its new place, from the Observation, without its exact path |
+| `stopped-short` | 3D `slice_link.gd`, for the player's own body | nothing is lost: it names the player |
+| every type in the presentation's `events` table | 2D `scene/speech.gd` | no bubble or notice, which is intended |
 
 ### 3.6 Learning of a public result after waking
 
@@ -221,9 +267,22 @@ The outcome is therefore not lost: the rule is in force or it is not. **The coun
 tells them or KB-1 exists. The `shared-knowledge.md` plan files ballot results as its first content, so this design adds no
 second store in `governance`. The alternative is Q3.
 
-The same holds for other public facts: weather, daylight, the day, prices and happenings are visible as state where the person is.
+Weather, daylight, the day, and announced happenings are visible as state where the person is. **A happening that begins somewhere else
+while I sleep** leaves the list of announced ones and is then shown only at its place. I learn of it by going there or by being
+told. A ballot that fails in the night leaves the same trace as one that was never held, unless I knew of it.
 
-### 3.7 Dormant and destroyed persons
+### 3.7 Readers inside the simulation
+
+**D12.** `price-survey` and `recollection` ask the same rule while a fact is being handled, and state facts from the answer. A sleeping
+surveyor therefore stops noting sales, the `price-noted` facts disappear from the log, and what a price clerk later publishes may
+change. That is intended: a clerk cannot note a sale in their sleep. No bundled world enables `price-survey`.
+
+Both readers take the state from the world at that moment. This is correct only under one condition, which the seam's documentation
+and `ARC-408` state: **a kind of fact that such a reader judges must not itself open or close anybody's senses.** Otherwise the answer
+would depend on which pack handles the fact first. It holds today: only `alarm-set` and `woke` change senses, `price-survey` judges
+`sold`, and `recollection` judges none of the two.
+
+### 3.8 Dormant and destroyed persons
 
 **D10. Not in the first version.** No shipped pack makes a person dormant or destroys one: `World::destroy_entity` has no caller
 outside tests, and nothing sets `Dormant`. A change of lifecycle is also not a fact today, so the offline readers could not know of
@@ -234,22 +293,22 @@ can then close the person's senses through the same catalog.
 
 | Area | Change |
 | --- | --- |
-| Log | No fact is added or removed. `alarm-set` gains one field when senses are closed |
+| Log | `alarm-set` gains one field when senses are closed. Facts that are built from what a person perceived disappear for sleepers: `price-noted`, and later `recollection-dropped` (D12). No other fact is added or removed |
 | Saves | The resolved `sleep` section gains a field, so its schema goes from 2 to 3 and `sleep`'s version from 3 to 4. A world with `sleep` that was saved before is refused by name, as in `ARC-370`. Old saves can still be read offline, and give the same perceived facts as before, because the field is absent |
 | Committed saves | `visitor-in-flats/market-town` is made again. `pre-fe-save` and `pre-n2-market-town` exist to be refused and stay |
-| Goldens | Fingerprints of histories in which somebody sleeps change once. A golden of `mineworld perceived` changes only where somebody slept. Every changed line is explained in the PR by a held-back fact or by the new field |
+| Goldens | Fingerprints of histories in which somebody sleeps change once, and those of worlds with `price-survey` also because sales are no longer noted asleep. A golden of `mineworld perceived` changes only where somebody slept. Every changed line is explained in the PR by a held-back fact or by the new field |
 | Person memory (MA-2a, `ARC-405`) | It asks `admits` for each fact, so it needs no edit. A sleeper gets no `price-at` row from a sale beside them, and no `ballot-result` or `provision-in-force` row from a ballot that closes in the night. Their Observation still shows the rule in force. Forgetting happens at the first *perceived* taught fact of a day, so for a sleeper it moves to after waking |
-| Order with MA-2a | Either may merge first. The second one regenerates the goldens. Rows are state and are computed from this rule, so the rule must not change without a new `sleep` version |
+| Order of work (coordinator) | Built after MA-2a and #871 are on main, and before the first arm of the next language-model comparison, never between two arms. Rows are state computed from this rule, so a later change of the rule needs a new `sleep` version |
 | Experiments | Sessions before and after cannot be compared on who knew what. Reports state the switch |
 | Specifications | `ARC-408`; `ARC-43` gets a pointer; `CORE_CONCEPTS.md` (Visibility): one sentence that senses can be closed; `MODULE_SPEC.md` §8.1 and `server/PROTOCOL.md` §5.8: the table of §3.1; the reference of `sleep.yaml` |
-| Audit | Row D-7 closes when T7 and T8 have been measured |
+| Audit | Row D-7 asked for "consults while asleep = 0". It is restated: **consults while asleep caused by something the person has no part in = 0, with the drop removed**; `complaint` and `spoken_to` while asleep are counted and reported by name. The row closes on that measure and stays linked to the next step of D11 |
 
 **Emergence rules (§23).** The rule is class (a), owned by one pack and declared with its parameter (E-2). It chooses nothing for the
 person. A person perceives the effect as an ordinary consequence of sleep (E-3). It removes a patch (E-1).
 
 ## 5. Work
 
-One PR, four commits:
+One PR, four commits, in the order of work of §4:
 
 1. `presence`: the catalog, the closed set in `Whereabouts`, the rule of D1. With no entry registered, all output is byte-identical.
 2. `sleep`: the parameter, the field, the entry, the installed-set line, `ARC-408`, the specifications.
@@ -260,24 +319,27 @@ One PR, four commits:
 
 | ID | Test | Mutant it must catch |
 | --- | --- | --- |
-| T1 | Ann sleeps and Ben is awake in one room. Cat enters, talks to Ben, buys bread. Ben learns all of it, Ann nothing | the `Place` row of D1 removed |
+| T1 | Ann sleeps and Ben is awake in one room; both are surveyors. Cat enters, talks to Ben, buys bread. Ben learns all of it and gets a `price-noted`; Ann learns nothing and gets none | the `Place` row of D1 removed |
 | T2 | A ballot closes while Ann sleeps: she does not learn `ballot-closed`. After waking, her Observation shows the provision in force | the `Public` row removed |
 | T3 | Ben talks to Ann: she learns the line, wakes, and learns the next arrival. With `woken_by_talk: false` she learns the line and sleeps on | participants also cut |
 | T4 | A sleeper who is moved aside learns it. Their wage and a subscribed notice reach them | subjects or `Entities` cut |
-| T5 | One history with sleeps, wakes, an involuntary sleep and a restart in mid-sleep: live server, lockstep, resumed stream and `mineworld perceived` give the same facts to every person, and the seed equals the fold after every fact | `closed_in` returns nobody |
+| T5 | One history with a sleeping surveyor, sleeps, wakes, an involuntary sleep and a restart in mid-sleep: live server, lockstep, resumed stream and `mineworld perceived` give the same facts to every person, and the seed equals the fold after every fact | `closed_in` returns nobody |
 | T6 | `perceives_while_asleep: true` gives today's perceived facts and an `alarm-set` with today's bytes. A scoped entry closes one class only | the scope ignored |
-| T7 | LM seat, scripted model: arrivals beside a sleeper cause no consult and are not in the seat's memory, with the controller's drop gone | the rule off by default |
-| T8 | A clerk asleep at midnight is prompted once after waking; a clerk awake at midnight once at midnight | the fact alone as the trigger |
+| T7 | LM seat, scripted model: arrivals beside a sleeper cause no consult and are not in the seat's memory, with the controller's drop gone. A complaint and, with `woken_by_talk: false`, a line to the sleeper are counted by kind | the rule off by default |
+| T8 | A clerk asleep at midnight is prompted exactly once after waking, also with a restart between midnight and waking, in lockstep and hosted. A clerk awake at midnight is prompted exactly once, also with a restart just after | the last day handled not saved; the fact kept as a second trigger |
 | T9 | `mineworld perceived` on a save made before this change prints what it printed before | an absent field read as closed |
 | T10 | Removability: a world without `sleep` runs and gives today's bytes | |
 | T11 | A process that never registers the catalog refuses a world with `sleep`, and names the reason | the check removed |
+| T12 | By hand, once in the 2D and once in the 3D client: sleep in a room where people talk, walk and move an object. The picture is as §3.5 says, and the line that wakes the player is shown | |
 
-`evidence/asleep-perception/count_asleep.py` runs again on the first session after the merge; `held_back` must be 0. No paid model
-run is needed.
+**On the first session after the merge**, `mineworld perceived --person KEY --json` is exported for each person, and
+`evidence/asleep-perception/check_asleep.py` reads the files. It counts what a sleeper was given that names them in no way, from what
+they really learned, and it must be 0. On the 15 old sessions it gives 7,623. (`count_asleep.py` cannot serve here: it judges again by the old
+rule.) No paid model run is needed.
 
 **Stop and ask** if a fact is found that a sleeper must learn and that names them neither as participant nor as subject; if the
-kernel would have to change; or if a client turns out to draw state from public events instead of the Observation. The audit
-searched the controllers, the clients and the SDK for the public event names and found only the `day-began` reader of D8.
+kernel would have to change; or if a client turns out to draw state from public events instead of the Observation. The
+readers known today are the `day-began` filler of D8 and the client readers listed in §3.5.
 
 ## 7. Left out, and why
 
@@ -286,20 +348,20 @@ searched the controllers, the clients and the SDK for the public event names and
 | Noise that wakes people | The world has no loudness, and thresholds differ with the sound and the time of night [R5], [R6]. It needs its own design with `sleep` as the owner |
 | Half-heard speech, dreams | Nobody has asked for them, and [R1] says such words are not remembered |
 | Forgetting the last minutes before sleep | [R7], [R8]. A question for the memory design |
-| A line to a sleeper who is not to be woken | With `woken_by_talk: false` the line is still learned, as today |
+| **Next step:** asleep, one learns nothing at all | D11. It needs a standing record of a lateness and its cost first |
+| A line to a sleeper who is not to be woken | With `woken_by_talk: false` the line is still learned and remembered word for word, as today. **This is a known departure from [R1]** |
 | Reading a letter or notice only after waking | It reaches the sleeper at once, as today, so a memory may date it at 03:00 |
-| Acts offered to sleepers (#810) | What one may *do* asleep is a different rule from what one perceives. Q4 |
-| Dormant and destroyed persons | §3.7 |
+| Acts offered to sleepers (#810) | What one may *do* asleep is a different rule from what one perceives. It gets its own small design |
+| Dormant and destroyed persons | §3.8 |
 | `sleep` disabled during a run while somebody sleeps | Disabling is not a fact, so a fold cannot see it. The person's senses would stay closed until the pack is enabled again and they wake. The implementation states this limit in the pack's documentation |
 
 ## 8. Questions for the operator
 
 | ID | Question | Recommendation | Cost of the recommendation |
 | --- | --- | --- | --- |
-| **Q1** | Is the rule on by default? | Yes. A world can switch it off | Histories with sleep change once. Existing saves of worlds with sleep must be made again. That second cost is the same if it is off by default |
-| **Q2** | Should a sleeper's screen, and what an agent reads, still show who is in the room? | Yes, for now | A controller that looks at the room while asleep can see who is there. It learns no fact from it |
-| **Q3** | Somebody sleeps through a ballot's close. Is it enough that they see in the morning whether the rule is in force, and hear the count from others or, later, look it up in the town's records? | Yes. No message on waking | Until the records exist, the count may never reach them |
-| **Q4** | #810: sleepers are still offered acts such as posting a notice. A separate small design with one general rule: asleep, one is offered only what `sleep` offers? | Yes, separately and after this one | Until then a sleeping clerk can post a notice, though D8 no longer prompts it at midnight |
+| **Q1** | Please confirm: the rule is on by default, and a world can switch it off | On. ENGINEERING_RULES §23.2 already says a sleeping person perceives nothing | Recorded histories in which somebody sleeps change once, so their goldens are made again. Saves of worlds with sleep must be made again; that would also be so with the rule off |
+| **Q2** | May a sleeper's screen, and what an agent reads, still show who is in the room? | Yes, for now. The clients draw the room from it, and a player needs it to find "wake up" | It still falls short of §23.2: a controller that looks at the room while asleep can see who is there |
+| **Q3** | Somebody sleeps through a ballot's close. Is it enough that they see in the morning whether the rule is in force, and learn the count from others or, later, from the town's records? | Yes. No message on waking | Until the records exist, the count, or that a ballot failed, may never reach them |
 
 ## 9. Sources
 
@@ -319,6 +381,7 @@ searched the controllers, the clients and the SDK for the public event names and
 
 | Item | State |
 | --- | --- |
-| Red-team review of this draft | [ ] |
-| Operator rulings Q1 … Q4 | [ ] |
+| Red-team review at `78c14178a` | [x] L1 … L5 and three smaller points, all taken in. L3: the two consults are accepted by name (D11) |
+| Short re-read of the corrections | [ ] |
+| Operator rulings Q1 … Q3 | [ ] |
 | Implementation (§5) | [ ] |
