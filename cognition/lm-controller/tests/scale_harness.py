@@ -50,7 +50,7 @@ from mineworld_cognition.memory.scopes.anchored import AnchoredParameters
 from mineworld_cognition.memory.scopes.host import recall
 from mineworld_cognition.memory.scopes.interface import RecallQuery
 from mineworld_cognition.memory.scopes.registry import ScopeRegistry
-from mineworld_cognition.memory.scopes.stack import MemoryStack, resolve_stack
+from mineworld_cognition.memory.scopes.stack import PERSON, MemoryStack, resolve_stack
 
 MIB = 1_048_576
 DAY = 86_400
@@ -99,6 +99,9 @@ class ScaleSpec:
     """AS28-12' (a) and (c) (S-7a, S-7c): the café only."""
     plateau_day: int | None = None
     """AS28-12' (b) (S-7b): the day, counted from each seat's first fact, its private bytes are measured at."""
+    anchors_max: int | None = None
+    """A smaller limit on known places and things than the fixture's, so that S-6 sees the limit at work;
+    which row goes is `test_scope_tables.py`'s."""
     window_checks: bool = False
     """The probe's R-W0 and R-W1 (S-7w, step-28 §15.1.6): `consolidate` only."""
 
@@ -147,6 +150,9 @@ class HomeResult:
     peak_rss: int
     anchor_rows_max: int
     anchors_max: int
+    places_met_max: int
+    """The most different places one seat's facts happened in. S-6 saw the limit at work only if it is larger than
+    `anchors_max`."""
     wall: dict[str, float] = field(default_factory=dict[str, float])
     shared_physical: int = 0
     """The `fact`, `access` and `fact_who` lines' bytes (AS28-12' (a))."""
@@ -265,9 +271,10 @@ def people(world: Path) -> list[Person]:
     return out
 
 
-def memory_choice(world: Path) -> MemoryPolicyChoice:
+def memory_choice(world: Path, anchors_max: int | None = None) -> MemoryPolicyChoice:
     """The fixture's `memory.default`, read through `mineworld decisions --json` and the controller's document
-    model. Every person gets it, seats or not: memory is the controller's, and every person perceives."""
+    model. Every person gets it, seats or not: memory is the controller's, and every person perceives.
+    `anchors_max` replaces the limit of every scope but `person`, which has none."""
     document = ResolvedDecisions.model_validate_json(
         _mineworld("decisions", world, "--decisions", DECISIONS, "--json")
     )
@@ -277,7 +284,16 @@ def memory_choice(world: Path) -> MemoryPolicyChoice:
     assert len(choices) == 1, (
         f"the scale fixture gives every seat one memory choice, not {len(choices)}"
     )
-    return MemoryPolicyChoice.model_validate_json(choices.pop())
+    choice = MemoryPolicyChoice.model_validate_json(choices.pop())
+    if anchors_max is None:
+        return choice
+    scopes = tuple(
+        one
+        if one.id == PERSON
+        else one.model_copy(update={"parameters": {**one.parameters, "anchors_max": anchors_max}})
+        for one in choice.scopes or ()
+    )
+    return choice.model_copy(update={"scopes": scopes})
 
 
 def frames(
@@ -480,6 +496,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
     job.home_path.parent.mkdir(parents=True, exist_ok=True)
     anchor_rows = 0
     anchors_max = 0
+    places_met = 0
     try:
         with MemoryHome.open(job.home_path, job.instance, page_cache_kib=page_cache_kib) as home:
             for person in sorted(job.group, key=lambda one: one.key):
@@ -516,6 +533,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                 )
                 l2_days_asked = 0
                 fact_days: set[int] = set()
+                places: set[EntityId] = set()
                 day_passes: list[int] = []
                 private_at_plateau: int | None = None
                 for frame in chain(first, stream):
@@ -525,6 +543,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                     facts += len(frame)
                     passes += len(report.passes)
                     fact_days.update(one.at // DAY for one in frame)
+                    places.update(one.place.entity for one in frame if one.place is not None)
                     day_passes.extend(one.day for one in report.passes if one.cause == "day")
                     if (
                         spec.plateau_day is not None
@@ -614,6 +633,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                     )
                 )
                 anchor_rows = max(anchor_rows, _anchor_rows(home, view))
+                places_met = max(places_met, len(places))
             home.reclaim()
             began = time.monotonic()
             physical = sum(len(text.encode("utf-8")) + 1 for text in home.dump_lines())
@@ -632,6 +652,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
         peak_rss=peak_rss_bytes(),
         anchor_rows_max=anchor_rows,
         anchors_max=anchors_max,
+        places_met_max=places_met,
         wall=dict(wall),
         shared_physical=share.shared_physical,
         distinct_held=share.distinct_held,
@@ -707,7 +728,7 @@ def run_scale(spec: ScaleSpec, scratch: Path) -> ScaleRun:
     save, instance = run_world(spec, scratch)
     wall["run"] = time.monotonic() - began
     everyone = people(spec.world)
-    choice = memory_choice(spec.world)
+    choice = memory_choice(spec.world, spec.anchors_max)
     bounds = resolve(choice, PolicyRegistry.installed()).bounds
     sampled = sampled_seats(everyone, spec.sample)
     store = scratch / "store" / str(instance)
