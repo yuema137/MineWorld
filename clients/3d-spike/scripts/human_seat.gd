@@ -244,15 +244,16 @@ func seat_loop_start() -> bool:
 
 ## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
 ## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
-## body stands at once on the node. So it does while the sit is still being measured, when nobody has seen it sit; the
-## caller hears that standing ended (a player once stayed held for good, waiting for it).
+## body stands at once on the node. While the sit is still being measured nobody has seen it sit: it stands at once,
+## `depth_m` in front as if it had got up, and an `animate` caller hears that standing ended (a player once stayed held
+## for good, waiting for it).
 func stand(animate := false, depth_m := 0.0) -> void:
 	# a sit still measuring ([method sit_on]) is cancelled: it must not seat the body after this
 	var was_measuring := measuring
 	_overtake()
 	if was_measuring:
 		if animate:
-			h.seat_settled.emit("up", Vector3.ZERO)
+			h.seat_settled.emit("up", h.global_transform.basis * Vector3(0.0, 0.0, depth_m / maxf(h.scale.y, 0.01)))
 		return
 	if not _sitting:
 		return
@@ -547,13 +548,15 @@ func _measure_seat_flexion(surface_y: float, over: float) -> float:
 
 ## Whether the body is seated (or sitting down or getting up).
 func is_sitting() -> bool:
-	return _sitting
+	# a measured body stands up between its hidden poses, for two frames: it was asked to sit all the same, and
+	# whoever makes a seated body stand must not miss it there
+	return _sitting or measuring
 
 
 ## Whether a transition is running (sitting down, getting up, or the first measurement of a set), so a caller does
 ## not start another.
 func is_settling() -> bool:
-	return _seat_phase in ["down", "up", "measure", "fit"]
+	return measuring or _seat_phase in ["down", "up", "measure", "fit"]
 
 
 ## The seat set whose take sits nearest a hips height `hips_y` (world metres): each take's own seated hips height,

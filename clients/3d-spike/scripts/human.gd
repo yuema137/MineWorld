@@ -756,7 +756,7 @@ func clip_position(clip: String) -> Variant:
 ## up). `ArmClearance` sums its per-clip corrections by them.
 func clip_weights() -> Dictionary:
 	var out := {"Stand": 0.0, "Walk": 0.0, "Jog_Fwd": 0.0}
-	if _tree == null or is_sitting():
+	if _tree == null or seat._sitting:
 		return out
 	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	if playback != null and String(playback.get_current_node()) != MOVE_STATE:
