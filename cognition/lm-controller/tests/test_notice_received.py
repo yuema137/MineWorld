@@ -54,6 +54,7 @@ from mineworld_cognition.memory.names import NameBook
 ON: dict[str, object] = {"notice_received": True, "think_every_minutes": 0}
 BREAD, SOUP = "19", "20"
 SHOP, BOB = "30", "5"
+"""The shop's keeper is an organization: nobody perceives its name, only that of the place, `PLACE`."""
 NAMES = {BREAD: "Bread", SOUP: "Soup"}
 
 
@@ -107,8 +108,12 @@ def _seen(
     if named:
         kinds = [{"item": _item(item), "name": name} for item, name in NAMES.items()]
         entities += [
-            _entity(PLACE, "place", _record(PLACE, "item-catalogue", {"kinds": kinds})),
-            _entity(SHOP, "organization", _record(SHOP, "display-name", {"name": "Mart"})),
+            _entity(
+                PLACE,
+                "place",
+                _record(PLACE, "item-catalogue", {"kinds": kinds}),
+                _record(PLACE, "display-name", {"name": "Mart"}),
+            ),
             _entity(BOB, "person", _record(BOB, "display-name", {"name": "Bob"})),
         ]
     frame["observation"]["entities"] = entities
@@ -123,6 +128,35 @@ def _handed(
     body = {"event_type": "items-transferred", "schema_version": 1, "payload": payload}
     fact = spoke(event, speaker=giver, at=at)
     return fact | {"event_type": "items-transferred", "payload": body}
+
+
+def _bought(
+    event: int,
+    item: str,
+    at: int,
+    *,
+    count: int = 1,
+    seller: str = SHOP,
+    buyer: str = OBSERVER,
+) -> list[dict[str, Any]]:
+    """A purchase in the shop, mine or `buyer`'s, as economy and inventory state it."""
+    handed = _handed(str(event + 1), item, seller, at, count=count, to=buyer)
+    place = {"entity": PLACE, "entity_type": "place"}
+    sale = {"buyer": buyer, "seller": seller, "item": _item(item), "count": count, "price": 267}
+    body = {"event_type": "sold", "schema_version": 1, "payload": sale | {"place": place}}
+    return [handed | {"id": str(event), "event_type": "sold", "payload": body}, handed]
+
+
+def _comes_in(event: str, at: int) -> dict[str, Any]:
+    """Bob comes into my place from the street."""
+    payload = {
+        "person": {"entity": BOB, "entity_type": "person"},
+        "from": {"entity": "8", "entity_type": "place"},
+        "place": {"entity": PLACE, "entity_type": "place"},
+    }
+    body = {"event_type": "person-entered-place", "schema_version": 1, "payload": payload}
+    came = {"event_type": "person-entered-place", "payload": body}
+    return spoke(event, speaker=BOB, at=at) | came
 
 
 def _observed(at: int, held: dict[str, int], *, named: bool = True) -> Observation:
@@ -152,18 +186,27 @@ def _lockstep(
 @pytest.mark.parametrize(
     ("facts", "gained", "line"),
     [
-        ([_handed("2", BREAD, SHOP, 60)], {BREAD: 1}, "I now have: Bread from Mart."),
+        (_bought(2, BREAD, 60), {BREAD: 1}, "I now have: Bread from Mart."),
         ([_handed("2", BREAD, BOB, 60)], {BREAD: 1}, "I now have: Bread from Bob."),
         ([], {BREAD: 1}, "I now have: Bread."),
         ([_handed("2", BREAD, "77", 60)], {BREAD: 1}, "I now have: Bread."),
+        # Bob sells me his own bread, in the shop.
+        (_bought(2, BREAD, 60, seller=BOB), {BREAD: 1}, "I now have: Bread from Bob."),
+        # Handed over by the shop's keeper though I bought nothing: nobody I know the name of.
+        ([_handed("2", BREAD, SHOP, 60)], {BREAD: 1}, "I now have: Bread."),
+        (
+            [*_bought(2, BREAD, 60, buyer="77"), _handed("4", BREAD, SHOP, 60)],
+            {BREAD: 1},
+            "I now have: Bread.",
+        ),
         ([], {BREAD: 1, SOUP: 3}, "I now have: Bread; Soup (2 more, 3 in all)."),
         ([], {SOUP: 1, BREAD: 2}, "I now have: Bread (2)."),
         # One eaten and another kind got in the same half minute: as many things as before, not the same ones.
         ([], {BREAD: 1}, "I now have: Bread."),
-        ([_handed("2", BREAD, SHOP, 60, count=2)], {BREAD: 2}, "I now have: Bread (2) from Mart."),
-        ([_handed("2", BREAD, SHOP, 60)], {BREAD: 2}, "I now have: Bread (2)."),
+        (_bought(2, BREAD, 60, count=2), {BREAD: 2}, "I now have: Bread (2) from Mart."),
+        (_bought(2, BREAD, 60), {BREAD: 2}, "I now have: Bread (2)."),
         (
-            [_handed("2", BREAD, SHOP, 60), _handed("4", BREAD, BOB, 60)],
+            [*_bought(2, BREAD, 60), _handed("4", BREAD, BOB, 60)],
             {BREAD: 2},
             "I now have: Bread (2) from Mart and Bob.",
         ),
@@ -179,6 +222,9 @@ def _lockstep(
         "a gift",
         "a pick-up",
         "a stranger",
+        "bought from somebody I know",
+        "from a keeper, not bought",
+        "from a keeper while somebody else buys",
         "two kinds",
         "two of one",
         "swapped",
@@ -250,9 +296,9 @@ def test_a_line_said_to_me_goes_first_and_what_is_gone_by_then_is_not_told(
         # Given and gone again within one step: Bob is not the giver of what I pick up later.
         ([_handed("2", BREAD, BOB, 60)], 0, "I now have: Bread."),
         # Two bought, one eaten, one picked up: what I have is not all from the shop.
-        ([_handed("2", BREAD, SHOP, 60, count=2)], 2, "I now have: Bread (2)."),
+        (_bought(2, BREAD, 60, count=2), 2, "I now have: Bread (2)."),
         # One from each, one eaten: nobody can tell whose is left.
-        ([_handed("2", BREAD, SHOP, 60), _handed("4", BREAD, BOB, 60)], 2, "I now have: Bread."),
+        ([*_bought(2, BREAD, 60), _handed("4", BREAD, BOB, 60)], 2, "I now have: Bread."),
     ],
     ids=["never seen", "one eaten, one picked up", "one of two eaten"],
 )
@@ -260,7 +306,7 @@ def test_a_giver_is_not_named_for_what_i_got_another_way(
     facts: list[dict[str, Any]], then: int, line: str
 ) -> None:
     received = Received()
-    people = {EntityId(SHOP): "Mart", EntityId(BOB): "Bob"}
+    people = {EntityId(PLACE): "Mart", EntityId(BOB): "Bob"}
     names = NameBook(cast(Any, None), dict[Any, Any](people))
     grows = 2 if line.startswith("I now have: Bread (2)") else 1
     told = ""
@@ -286,15 +332,7 @@ def test_a_fact_that_runs_ahead_of_its_item_names_nobody_until_the_item_is_there
 
 
 def test_a_greeting_goes_before_what_i_got_and_displaces_nothing(tmp_path: Path) -> None:
-    comes = spoke("4", speaker=BOB, at=90)
-    comes |= {"event_type": "person-entered-place"}
-    payload = {"person": {"entity": BOB, "entity_type": "person"}}
-    comes["payload"] = {
-        "event_type": "person-entered-place",
-        "schema_version": 1,
-        "payload": payload,
-    }
-    arrives = _seen(step(90, comes), {BREAD: 1})
+    arrives = _seen(step(90, _comes_in("4", 90)), {BREAD: 1})
     arrives["observation"]["affordances"] = [_talk_to_bob(True)]
     told = _lockstep(
         tmp_path,
@@ -458,10 +496,10 @@ def test_two_thoughts_that_end_badly_between_two_observations_lose_nothing(first
 
 def test_what_comes_back_is_added_to_what_i_got_meanwhile() -> None:
     received = Received()
-    people = {EntityId(SHOP): "Mart", EntityId(BOB): "Bob"}
+    people = {EntityId(PLACE): "Mart", EntityId(BOB): "Bob"}
     names = NameBook(cast(Any, None), dict[Any, Any](people))
     received.observed(_observed(30, {}), names)
-    received.heard(_facts(_handed("2", BREAD, SHOP, 60)), EntityId(OBSERVER))
+    received.heard(_facts(*_bought(2, BREAD, 60)), EntityId(OBSERVER))
     received.observed(_observed(60, ONE), names)
     received.consulted(_got("I now have: Bread from Mart."))
     received.heard(_facts(_handed("4", BREAD, BOB, 90)), EntityId(OBSERVER))
@@ -595,12 +633,12 @@ def test_a_hosted_seat_keeps_what_it_saw_though_it_told_nothing(tmp_path: Path) 
 
 
 def test_a_hosted_gift_names_its_giver_also_when_the_history_is_sent_again(tmp_path: Path) -> None:
-    bought, given = _handed("2", BREAD, SHOP, 50), _handed("4", BREAD, BOB, 125)
+    bought, given = _bought(2, BREAD, 50), _handed("4", BREAD, BOB, 125)
     first = _hosted(
         tmp_path,
         _Model(),
         _frame(1, 30, {}),
-        perceived("2", bought),
+        perceived("3", *bought),
         _frame(2, 45, {}),  # the fact runs ahead of the observation that shows the bread
         _frame(3, 60, ONE),
     )
@@ -609,7 +647,7 @@ def test_a_hosted_gift_names_its_giver_also_when_the_history_is_sent_again(tmp_p
         tmp_path,
         _Model(),
         _frame(1, 120, ONE),
-        perceived("4", bought, given),
+        perceived("4", *bought, given),
         _frame(2, 130, TWO),
     )
     assert run(second) == ["I now have: Bread (1 more, 2 in all) from Bob."]
@@ -622,7 +660,7 @@ def test_a_giver_heard_of_just_before_the_process_ended_is_still_known(tmp_path:
 
 
 def test_a_history_from_before_i_looked_names_nobody(tmp_path: Path) -> None:
-    long_ago = perceived("2", _handed("2", BREAD, SHOP, 10))
+    long_ago = perceived("3", *_bought(2, BREAD, 10))
     told = _hosted(tmp_path, _Model(), _frame(1, 30, {}), long_ago, _frame(2, 60, ONE))
     assert run(told) == [GOT_BREAD]
 

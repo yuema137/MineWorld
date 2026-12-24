@@ -50,7 +50,7 @@ class _Life:
     def __init__(self, seed: int, *, hosted: bool, eats: bool) -> None:
         self.rng = random.Random(seed)
         self.hosted, self.eats = hosted, eats
-        people = {EntityId(BOB): "Bob", EntityId(SHOP): "Mart"}
+        people = {EntityId(BOB): "Bob"}
         self.names = NameBook(cast(Any, None), dict[Any, Any](people))
         self.received, self.pending = Received(), Pending()
         self.kept: ReceivedState = self.received.state

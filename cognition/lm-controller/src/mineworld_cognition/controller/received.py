@@ -7,6 +7,9 @@ A gain is told once. Until a model has answered the consult that told it, it is 
 person's words, with an abandoned consult or with the process; what I no longer hold by then is not told. Asleep I notice
 nothing: the comparison stays with what I last saw awake.
 
+A shop's keeper is often an organization, whose name nobody perceives. Then a purchase names the place it was made in,
+from the `sold` fact of the same purchase.
+
 ```text
 got          it waits to be told
 consulted    what the waiting line says is being told; what I get meanwhile waits for a line of its own
@@ -41,16 +44,22 @@ from mineworld_cognition.controller.triggers import person_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.render import Payload, decode
+from mineworld_cognition.memory.render.economy import ItemRef, Sold
 
 HOLDINGS = "holdings"
 ITEMS_TRANSFERRED = "items-transferred"
+SOLD = "sold"
 RECEIVED_META = "received"
 """The row of a hosted seat's memory that holds its `ReceivedState`; a lockstep seat has it in its state file."""
 
 
-class ItemRef(Payload):
+class PlaceRef(Payload):
     entity: EntityIdField
-    entity_type: Literal["item"]
+    entity_type: Literal["place"]
+
+
+class SoldAt(Sold):
+    place: PlaceRef
 
 
 class ItemsTransferred(Payload):
@@ -67,6 +76,13 @@ class Giver(CognitionModel):
     giver: EntityIdField
     count: int
     at: int
+    shop: EntityIdField | None = None
+    """Where I bought it, when I did."""
+
+    def name(self, names: NameBook) -> str | None:
+        """The giver's own name; for one without a name I know, the shop's."""
+        own = names.name(self.giver)
+        return names.name(self.shop) if own is None and self.shop is not None else own
 
 
 class Gain(CognitionModel):
@@ -123,13 +139,21 @@ class Received:
         new to me: a history sent again would name people for items they never gave me now."""
         handed: list[Giver] = []
         since = self.state.since
+        shops = _shops(facts, me)
         for fact in facts:
             if fact.event_type != ITEMS_TRANSFERRED or (since is not None and fact.at < since):
                 continue
             body = decode(ItemsTransferred, fact)
             if body is not None and body.to == me:
+                bought = (fact.at, body.from_, body.item.entity)
                 handed.append(
-                    Giver(item=body.item.entity, giver=body.from_, count=body.count, at=fact.at)
+                    Giver(
+                        item=body.item.entity,
+                        giver=body.from_,
+                        count=body.count,
+                        at=fact.at,
+                        shop=shops.get(bought),
+                    )
                 )
         if handed:
             self._now(handed=(*self.state.handed, *handed))
@@ -262,6 +286,18 @@ def _gathered(gains: Sequence[Gain], held: dict[EntityId, int]) -> tuple[Gain, .
     return tuple(reversed(kept))
 
 
+def _shops(
+    facts: Sequence[PerceivedEvent], me: EntityId
+) -> dict[tuple[int, EntityId, EntityId], EntityId]:
+    """Where I bought what, by when, from whom and which kind."""
+    sales = [(fact.at, decode(SoldAt, fact)) for fact in facts if fact.event_type == SOLD]
+    return {
+        (at, sale.seller, sale.item.entity): sale.place.entity
+        for at, sale in sales
+        if sale is not None and sale.buyer == me
+    }
+
+
 def _still_mine(givers: Sequence[Giver], gained: dict[EntityId, int]) -> tuple[Giver, ...]:
     """The givers of what I have got and still hold. When I hold fewer than one giver handed me, that many are theirs; when
     several did, nobody can tell whose are left, so none is named. Else what I pick up later would be put down to them."""
@@ -286,7 +322,7 @@ def _line(gain: Gain, held: dict[EntityId, int], names: NameBook) -> str:
         elif count > 1:
             said += f" ({count})"
         ours = [each for each in gain.givers if each.item == item]
-        known = dict.fromkeys(names.name(each.giver) for each in ours)
+        known = dict.fromkeys(each.name(names) for each in ours)
         # Givers are named only for all of it: with one unnamed, or some of it picked up, the source stays open.
         if known and None not in known and sum(each.count for each in ours) == count:
             said += " from " + " and ".join(name for name in known if name is not None)
