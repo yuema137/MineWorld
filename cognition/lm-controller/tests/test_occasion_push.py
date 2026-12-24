@@ -14,7 +14,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_lockstep_daily_life import SEATS, _config, _log, _run
+from test_lockstep_daily_life import (
+    SEATS,
+    _config,  # pyright: ignore[reportPrivateUsage]
+    _log,  # pyright: ignore[reportPrivateUsage]
+    _run,  # pyright: ignore[reportPrivateUsage]
+)
 
 STEP_S = 30
 GENESIS = 7 * 3_600

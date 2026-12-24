@@ -301,6 +301,18 @@ mod approaching {
         assert_eq!(content.chosen(), None, "nothing obliges them to ask");
     }
 
+    /// Walking up to somebody is something they are doing for company: sleep comes before company at an equal
+    /// band, and still has to be a band stronger to end the walk.
+    #[test]
+    fn walking_up_to_somebody_is_kept_until_another_motive_is_a_band_stronger() {
+        let on_the_way = room().walking_up_to(BO).offer("sleep-until", None);
+        assert_eq!(on_the_way.clone().urge("sleep", 1).chosen(), None);
+        assert_eq!(
+            on_the_way.urge("sleep", 2).chosen(),
+            did("sleep-until", None)
+        );
+    }
+
     #[test]
     fn somebody_within_reach_is_invited_first() {
         let both = room().open_offer("invite", Some(CY));
