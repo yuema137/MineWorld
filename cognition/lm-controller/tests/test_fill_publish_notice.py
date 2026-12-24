@@ -74,6 +74,65 @@ def test_a_kind_without_a_catalogue_name_is_numbered_and_a_crown_has_no_decimals
     )
 
 
+def _told(line: dict[str, JsonValue], *, topic: str = "prices.ingredients") -> tuple[str, ...]:
+    """The lines about the limit that a clerk whose `topics` record holds `line` is shown."""
+    observation = dollar()
+    clerk = next(entity for entity in observation.entities if entity.id == observation.observer)
+    record = clerk.components[0].model_copy(
+        update={"component_type": "topics", "payload": {"topics": [line]}}
+    )
+    told = clerk.model_copy(update={"components": [*clerk.components, record]})
+    others = [entity for entity in observation.entities if entity.id != observation.observer]
+    observation = observation.model_copy(update={"entities": [told, *others]})
+    with seat_view() as store:
+        names = NameBook.load(store)
+        Situation.of(observation, names)
+        shown = FILLER.listed(observation, names, settings(topic))
+    assert isinstance(shown, BookShown), "listed whether or not the limit leaves room"
+    lines = FILLER.section("F1", shown)
+    return lines[1 : lines.index("")]
+
+
+NOW = 2 * 86_400 + 5
+"""`dollar()`'s instant: day 3, five seconds after midnight."""
+
+
+def _topic(per_day: int, issued: list[JsonValue], may_publish: bool = True) -> dict[str, JsonValue]:
+    return {
+        "topic": "prices.ingredients",
+        "body": "prices",
+        "valid_min": 60,
+        "valid_max": 604_800,
+        "per_day": per_day,
+        "may_publish": may_publish,
+        "subscribed": False,
+        "issued": issued,
+    }
+
+
+def test_the_limit_and_my_own_recent_posts_are_stated_as_facts() -> None:
+    # Issue #872: a clerk refused `over-daily-limit` was told neither.
+    assert _told(_topic(2, [NOW - 10 * 3600, NOW - 2])) == (
+        "One person may post at most 2 notices on prices.ingredients in any 24 hours.",
+        "I posted on it at 14:00 yesterday, 00:00 today.",
+    )
+    assert _told(_topic(1, [])) == (
+        "One person may post at most 1 notice on prices.ingredients in any 24 hours.",
+        "I have not posted on it in the last 24 hours.",
+    )
+
+
+def test_a_post_leaves_the_24_hours_when_the_board_stops_counting_it() -> None:
+    # The board counts what was issued after `now - 24 h` (`board.rs`, `issued_within`).
+    assert _told(_topic(4, [NOW - 86_400, NOW - 86_399]))[1] == "I posted on it at 00:00 yesterday."
+
+
+def test_a_topic_that_is_not_mine_or_not_disclosed_adds_no_line() -> None:
+    assert _told(_topic(4, [], may_publish=False)) == ()
+    assert _told({**_topic(4, []), "topic": "news.daily"}) == ()
+    assert _shown().limit == ()
+
+
 def test_a_checked_answer_is_the_notices_packs_payload_in_item_order() -> None:
     checked = FILLER.check(_lines(("Juice", 340, 7), ("Bread", 330, 3)), _shown())
     assert not isinstance(checked, ContentFailure)
