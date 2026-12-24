@@ -5,6 +5,7 @@ copy of the results with one planted violation. The 300-day gates are the nightl
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -13,7 +14,7 @@ import pytest
 from binary import REPOSITORY
 from memory_fixtures import ALICE, BOB, CAFE, INSTANCE, spoke
 from mineworld_sdk.wire.ids import EntityKey
-from scale_checks import RSS_PEAKS, check, rss_bound, seat_explained
+from scale_checks import RSS_PEAKS, check, rss_bound, seat_explained, timings
 from scale_harness import (
     EXPLAINED_IDS,
     ScaleRun,
@@ -23,6 +24,7 @@ from scale_harness import (
     run_scale,
     tiled_world,
 )
+from scale_losses import Losses, Rule
 
 from mineworld_cognition.memory.home import MemoryHome
 from mineworld_cognition.memory.ingest import ingest
@@ -92,6 +94,12 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     assert _one(with_home(physical=home.logical + 1), "S-2")
     assert _one(with_home(file_bytes=home.physical * 10 + 9 * 1_048_576), "S-3")
     assert _one(with_home(peak_rss=10 * 1024**3), "S-4")
+    # S-9b: one seat lost a fact; and rules that a forced pass kept from being judged for every followed seat.
+    sound = Losses(Rule(1), Rule(1), Rule(1), Rule(1))
+    assert _one(with_seat(losses=replace(sound, covered=Rule(1, ("7",)))), "S-9b")
+    unjudged = with_seat(losses=replace(sound, covered=None, keepsakes=None))
+    assert len(_one(unjudged, "S-9b")) == 2
+    assert "not judged, forced pass" in json.dumps(timings(unjudged))
     sampled = next(key for key in smoke.rebuilt)
     owner = next(one for one in smoke.homes if any(s.seat == sampled for s in one.seats))
     planted = tuple(
