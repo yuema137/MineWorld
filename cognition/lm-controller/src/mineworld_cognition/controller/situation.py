@@ -247,7 +247,7 @@ class Situation(CognitionModel):
         speaking = _speaking(observation, labels)
         talk_after = _talk_after(observation, labels, speaking) if holding else ()
         ballots = _ballots(observation)
-        kinds = _item_names(observation)
+        kinds = item_names(observation)
         offers = tuple(
             Offer(
                 number=number,
@@ -297,7 +297,7 @@ class Situation(CognitionModel):
             plans=_plans(next_part, places),
             places=places,
             next=next_part,
-            walking=_component(observation, WALKING_COMPONENT) is not None,
+            walking=component(observation, WALKING_COMPONENT) is not None,
             feelings=_feelings(observation, locale),
             food_energy=_food_energy(observation),
             opened=_opened(observation),
@@ -340,7 +340,7 @@ def speaking_until(observation: Observation, entity: EntityId) -> int | None:
         for record in perceived.components:
             payload = record.payload
             if record.component_type == SPEAKING_COMPONENT and isinstance(payload, dict):
-                return _whole(payload.get("until"))
+                return whole(payload.get("until"))
     return None
 
 
@@ -389,7 +389,7 @@ def _amount(payload: JsonValue) -> int | None:
 
 def _ballots(observation: Observation) -> list[dict[str, Any]]:
     """My `ballots` record's entries (ARC-380): the open ballots I may vote on; empty when none."""
-    found = _component(observation, BALLOTS_COMPONENT)
+    found = component(observation, BALLOTS_COMPONENT)
     if not isinstance(found, list):
         return []
     return [entry for entry in found if isinstance(entry, dict)]
@@ -449,12 +449,13 @@ def clock(at: int) -> str:
     return f"{of_day // 3600:02d}:{of_day % 3600 // 60:02d}"
 
 
-def _component(observation: Observation, component: str) -> JsonValue:
+def component(observation: Observation, kind: str) -> JsonValue:
+    """The payload of my own `kind` record, or `None` when I am shown none."""
     for entity in observation.entities:
         if entity.id != observation.observer:
             continue
         for record in entity.components:
-            if record.component_type == component:
+            if record.component_type == kind:
                 return record.payload
     return None
 
@@ -475,9 +476,9 @@ def _asleep_record(observation: Observation, entity: EntityId) -> Asleep | None:
             found = record.payload
             if record.component_type != ASLEEP_COMPONENT or not isinstance(found, dict):
                 continue
-            since = _whole(found.get("since"))
+            since = whole(found.get("since"))
             if found.get("asleep") is True and since is not None:
-                return Asleep(since=since, alarm=_whole(found.get("alarm")))
+                return Asleep(since=since, alarm=whole(found.get("alarm")))
     return None
 
 
@@ -486,7 +487,8 @@ def observer_asleep(observation: Observation) -> bool:
     return _asleep_record(observation, observation.observer) is not None
 
 
-def _whole(value: JsonValue) -> int | None:
+def whole(value: JsonValue) -> int | None:
+    """`value` when it is a whole number; a JSON `true` is not one."""
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
@@ -529,7 +531,7 @@ def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ..
                     felt.append(feeling)
     if felt:
         return tuple(felt)
-    needs = _component(observation, NEEDS_COMPONENT)
+    needs = component(observation, NEEDS_COMPONENT)
     words = needs.get("words") if isinstance(needs, dict) else None
     if not isinstance(words, dict):
         return ()
@@ -555,7 +557,7 @@ def _food_energy(observation: Observation) -> FoodEnergy | None:
         ),
         None,
     )
-    needs = _component(observation, NEEDS_COMPONENT)
+    needs = component(observation, NEEDS_COMPONENT)
     if (
         schema not in NEEDS_SCHEMAS
         or not isinstance(needs, dict)
@@ -565,9 +567,9 @@ def _food_energy(observation: Observation) -> FoodEnergy | None:
     block = needs.get("food_energy")
     if not isinstance(block, dict) or block.get("unit") != "kcal":
         return None
-    available = _whole(block.get("available_kcal"))
-    capacity = _whole(block.get("capacity_kcal"))
-    use = _whole(block.get("use_kcal_per_world_day"))
+    available = whole(block.get("available_kcal"))
+    capacity = whole(block.get("capacity_kcal"))
+    use = whole(block.get("use_kcal_per_world_day"))
     if available is None or capacity is None or use is None:
         return None
     if not (1 <= capacity <= KCAL_MAX and 1 <= use <= KCAL_MAX and 0 <= available <= capacity):
@@ -586,11 +588,11 @@ def _opened(observation: Observation) -> tuple[OpenedFood, ...]:
     """My started foods from inventory's `opened-units`, named by the first `item-catalogue` perceived; an
     entry that does not read, or whose kind is not named, is left out. Bounds are checked; nothing is
     computed."""
-    record = _component(observation, OPENED_COMPONENT)
+    record = component(observation, OPENED_COMPONENT)
     entries = record.get("opened") if isinstance(record, dict) else None
     if not isinstance(entries, list):
         return ()
-    names = _item_names(observation)
+    names = item_names(observation)
     found: list[OpenedFood] = []
     for entry in entries:
         if not isinstance(entry, dict):
@@ -598,7 +600,7 @@ def _opened(observation: Observation) -> tuple[OpenedFood, ...]:
         item = entry.get("item")
         entity = item.get("entity") if isinstance(item, dict) else None
         name = names.get(EntityId(entity)) if isinstance(entity, str) else None
-        left, of = _whole(entry.get("left")), _whole(entry.get("of"))
+        left, of = whole(entry.get("left")), whole(entry.get("of"))
         if name is None or left is None or of is None:
             continue
         if 1 <= left < of <= PORTIONS_MAX:
@@ -606,7 +608,7 @@ def _opened(observation: Observation) -> tuple[OpenedFood, ...]:
     return tuple(found[:OPENED_MOST])
 
 
-def _item_names(observation: Observation) -> dict[EntityId, str]:
+def item_names(observation: Observation) -> dict[EntityId, str]:
     """Every kind's name from the first `item-catalogue` record perceived (a place's)."""
     for entity in observation.entities:
         for record in entity.components:
@@ -651,7 +653,7 @@ def _next_part(
 
 def _agenda_next(observation: Observation) -> tuple[str, str, int, bool] | None:
     """schedule's `agenda.next`: label, place, from, punctual."""
-    agenda = _component(observation, AGENDA_COMPONENT)
+    agenda = component(observation, AGENDA_COMPONENT)
     following = agenda.get("next") if isinstance(agenda, dict) else None
     if not isinstance(following, dict):
         return None
@@ -670,7 +672,7 @@ def _agenda_next(observation: Observation) -> tuple[str, str, int, bool] | None:
 def _next_shift(observation: Observation) -> tuple[str, str, int, bool] | None:
     """The next start of my shift, as employment discloses my job to me, strictly after now; `None` without
     one. Read by slug: no pack is named beyond its record."""
-    employment = _component(observation, EMPLOYMENT_COMPONENT)
+    employment = component(observation, EMPLOYMENT_COMPONENT)
     job = employment.get("job") if isinstance(employment, dict) else None
     if not isinstance(job, dict):
         return None
@@ -706,11 +708,11 @@ def _home(observation: Observation) -> EntityId | None:
 def _now_part(observation: Observation, here: PlaceId | None) -> CurrentPart | None:
     """schedule's agenda in force (`place`, `label`, `since`, `until`, flattened beside `next`), and whether my
     location is its place; `None` without one, or for a record that does not read."""
-    agenda = _component(observation, AGENDA_COMPONENT)
+    agenda = component(observation, AGENDA_COMPONENT)
     if not isinstance(agenda, dict):
         return None
     place, label = agenda.get("place"), agenda.get("label")
-    since, until = _whole(agenda.get("since")), _whole(agenda.get("until"))
+    since, until = whole(agenda.get("since")), whole(agenda.get("until"))
     entity = place.get("entity") if isinstance(place, dict) else None
     if not isinstance(entity, str) or not isinstance(label, str) or since is None or until is None:
         return None
@@ -801,7 +803,7 @@ def learn_from(observation: Observation, names: NameBook) -> None:
 def _units(observation: Observation) -> list[tuple[str, str, int]]:
     """The unit formats an owner disclosed to me (`units`, `ARC-396`): each `{unit, symbol, scale}`. The reader
     writes a worded amount with them and never learns what a unit measures."""
-    found = _component(observation, UNITS_COMPONENT)
+    found = component(observation, UNITS_COMPONENT)
     entries = found.get("units") if isinstance(found, dict) else None
     units: list[tuple[str, str, int]] = []
     for entry in entries if isinstance(entries, list) else []:
