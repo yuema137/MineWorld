@@ -415,10 +415,13 @@ class SeatRunner:
         store = self._store_or_raise()
         # Every `ResumingSeat` numbers its connections from 1 and every connection its frames from 1, so the last
         # frame and request of the seat I gave back would be taken for newer than this one's: I would see nothing,
-        # and hold every reply, for as many frames as I had served before (#879).
+        # and hold every reply, for as many frames as I had served before (#879). Until the first observation, a
+        # `due` fact in the catch-up raises no consult: which facts are due is read from an observation.
         self._newest = None
         self._last_action = None
         self._observed.clear()
+        if self._band is not None:
+            self._band.rejoined()
         self._pacer = Pacer(
             walking=lambda: self._walking(seat),
             paused=lambda: _paused(seat),

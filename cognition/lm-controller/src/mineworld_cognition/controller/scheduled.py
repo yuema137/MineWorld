@@ -219,6 +219,14 @@ class SeatBand:
         """The submit's connection ended before its answer, or nothing was sent (N3)."""
         self._waiting[index] = _Lost(connection)
 
+    def rejoined(self) -> None:
+        """A new seat serves after a handback, and numbers its connections from 1 again: any observation it receives
+        is later than the loss, so a lost act is decided on the first one, by the board and the log. An act still
+        without an answer keeps its wait, which runs on the clock."""
+        for index, state in list(self._waiting.items()):
+            if isinstance(state, _Lost):
+                del self._waiting[index]
+
 
 # ── The log: what was submitted, rebuilt when the seat opens ──────────────────────────────────────
 
