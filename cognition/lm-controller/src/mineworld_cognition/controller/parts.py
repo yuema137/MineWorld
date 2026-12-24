@@ -619,8 +619,8 @@ def _wanted(part: PartName, choice: PartsChoice, shown: Situation) -> str | None
     what = None
     if choice.act == "attempt":
         what = next((offer_text(o) for o in shown.offers if o.number == choice.offer), None)
-    elif choice.act == "go" and choice.place in [place.label for place in shown.places]:
-        what = f"walk to {choice.place}"
+    elif choice.act == "go" and (place := shown.place_called(choice.place)) is not None:
+        what = f"walk to {place.label}"
     elif choice.act == "sleep":
         what = "sleep"
     return NOUN["act"] + ("" if what is None else f' ("{what}")') + " did not happen"

@@ -244,6 +244,35 @@ def test_the_kind_beside_a_name_is_not_something_to_say() -> None:
     assert identifier_in("I am off to Everyday Mart, the shop.", situation) is None
 
 
+@pytest.mark.parametrize("tags", [["cafe"], ["Tea Room", "Open"], [f"tag-{n}" for n in range(20)]])
+def test_a_kind_in_its_brackets_is_not_something_to_say(tags: list[str]) -> None:
+    """Whatever it looks like: one tag, tags with capitals and spaces, and a kind that is cut."""
+    situation = _kinds({"51": "Corner"}, {"51": tags})
+    (corner,) = (place for place in situation.places if place.entity == "51")
+    assert identifier_in(f"Meet me at {corner.listed}.", situation) == f"({corner.kind})"
+    assert identifier_in(f"Meet me at {corner.listed.upper()}.", situation) == f"({corner.kind})"
+    assert identifier_in("Meet me at Corner, the cafe.", situation) is None
+    assert identifier_in(corner.listed, situation, heard=corner.listed) is None
+
+
+def test_a_name_that_holds_brackets_may_be_said_though_another_place_has_that_kind() -> None:
+    situation = _kinds({"51": "Corner", "52": "Corner (cafe)"}, {"51": ["cafe"], "52": []})
+    assert identifier_in("Meet me at Corner (cafe).", situation) is None
+
+
+def test_a_long_kind_is_cut_as_a_name_is() -> None:
+    """At 60 characters, beside a name and as the label of a place without one, which is then listed once."""
+    tags = [f"tag-{n}" for n in range(20)]
+    cut = "/".join(tags)[:60]
+    named, unnamed = _kinds({"51": "Corner"}, {"51": tags, "52": tags}).places
+    assert (named.listed, unnamed.listed) == (f"Corner ({cut})", cut)
+
+
+def test_a_place_without_a_kind_is_logged_as_before() -> None:
+    (place,) = _kinds({"51": "Old Mill"}, {"51": []}).places
+    assert place.model_dump(mode="json") == {"label": "Old Mill", "entity": "51"}
+
+
 def test_the_kinds_of_as_many_places_as_the_world_lists_stay_small() -> None:
     """movement lists at most 32 places: 20 characters each, for a shop in Market Town."""
     tags = {str(100 + n): SHOP for n in range(32)}

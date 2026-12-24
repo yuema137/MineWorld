@@ -211,6 +211,14 @@ class Situation(CognitionModel):
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
 
+    def place_called(self, answer: str | None) -> Place | None:
+        """The listed place an answer names: by its label, or as the list shows it, with its kind. A label goes first: it
+        may look like another place with its kind."""
+        for place in sorted(self.places, key=lambda each: each.label != answer):
+            if answer in (place.label, place.listed):
+                return place
+        return None
+
     @staticmethod
     def of(
         observation: Observation, names: NameBook, *, locale: str = "en", holding: bool = False

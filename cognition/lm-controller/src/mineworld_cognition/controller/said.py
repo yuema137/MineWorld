@@ -59,7 +59,8 @@ def checks_names(locale: str) -> bool:
 
 
 def identifier_in(words: str, situation: Situation, heard: str = "") -> str | None:
-    """The first internal identifier in `words`: an act's id that is no plain word, or a place's tag path. One that
+    """The first internal identifier in `words`: an act's id that is no plain word, or a place's tag path; or the
+    kind of a listed place in its brackets, which stands there for the eye only, unless a place bears it in its name. One that
     stands in wording the person was given (a ballot's text, an offer's detail, the line just `heard`) may be said."""
     acts = _CONTROLLER_ACTS | {str(offer.action_type) for offer in situation.offers}
     given = "\n".join(
@@ -77,6 +78,13 @@ def identifier_in(words: str, situation: Situation, heard: str = "") -> str | No
             identifier.casefold() not in given
         ):
             return identifier
+    named = "\n".join(
+        [given, situation.place, *(place.label for place in situation.places)]
+    ).casefold()
+    for kind in sorted({place.kind for place in situation.places if place.kind}):
+        beside = f"({kind})"
+        if beside.casefold() in said and beside.casefold() not in named:
+            return beside
     return None
 
 
