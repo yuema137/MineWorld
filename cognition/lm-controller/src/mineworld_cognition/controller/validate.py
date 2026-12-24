@@ -534,7 +534,7 @@ def _check(number: int, claim: _Claim, memory: MemorySection, reading: _Reading)
         quoted = _quoted(claim, named, "fact_not_said")
         reason = f"{which}: your words do not say {', '.join(unsaid)}; cite only facts you state"
         return _Checked(quoted, (), frozenset(), ("fact_not_said", reason), unsafe=False)
-    tokens = tuple(line.citation.token() for line in supporting)
+    tokens = tuple(dict.fromkeys(line.citation.token() for line in supporting))
     outcome: QuoteOutcome = (
         "no_value" if not fact.values else "traced" if named.traced else "resolved"
     )
@@ -574,7 +574,7 @@ def _resolve(quote: str, memory: MemorySection) -> _Resolved:
     ruling 2026-11-30, §11.20); a trace that reaches none is `own_line`, and a quote no line holds is `no_line`."""
     found = memory.quoted(quote)
     if len(found) == 1:
-        return _Resolved(_lines(memory, found), traced=False, outcome="resolved", resolved=found[0])
+        return _Resolved(memory.holding(quote), traced=False, outcome="resolved", resolved=found[0])
     if found:
         return _Resolved((), traced=False, outcome="ambiguous")
     own = memory.own_lines_holding(quote)
@@ -587,9 +587,11 @@ def _resolve(quote: str, memory: MemorySection) -> _Resolved:
 
 
 def _lines(memory: MemorySection, tokens: tuple[str, ...]) -> tuple[SectionLine, ...]:
-    """The citable shown line of each token, in the tokens' order."""
-    by_token: dict[str, SectionLine] = {}
-    for line in memory.lines:
-        if citable(line):
-            by_token.setdefault(line.citation.token(), line)
-    return tuple(by_token[token] for token in tokens if token in by_token)
+    """The citable shown lines of each token, in the tokens' order: one fact may stand on the page twice, and the two
+    lines need not say the same (who bought it; what it cost)."""
+    return tuple(
+        line
+        for token in tokens
+        for line in memory.lines
+        if citable(line) and line.citation.token() == token
+    )
