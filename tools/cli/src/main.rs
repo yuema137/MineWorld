@@ -750,7 +750,7 @@ async fn main() -> ExitCode {
             })
         }),
         Subcommand::Perceived(args) => perceived::perceived(args),
-        Subcommand::Recollection(args) => recollection::recollection(&args),
+        Subcommand::Recollection(args) => recollection::recollection(args),
         Subcommand::Interactions {
             world,
             place,

@@ -68,7 +68,7 @@ fn place(row: &Row) -> Place {
 }
 
 /// Prints what each Person held at `--at`.
-pub fn recollection(args: &RecollectionArgs) -> Result<(), String> {
+pub fn recollection(args: RecollectionArgs) -> Result<(), String> {
     let roots = args.packs.roots()?;
     let pack = WorldPack::read_with(&args.world, &roots).map_err(described)?;
     check_save(&args.save, pack.id())?;
