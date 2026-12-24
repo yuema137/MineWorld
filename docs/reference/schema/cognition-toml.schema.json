@@ -343,6 +343,12 @@
           "title": "Name Check",
           "type": "boolean"
         },
+        "open_choice": {
+          "default": false,
+          "description": "Whether the rules say what `say` needs and leave the choice open when the seat can talk to nobody, instead of telling it to choose nothing, and whether `Places I can walk to` leaves out the place the seat stands in (#945). `false`, the default, keeps the request byte for byte.",
+          "title": "Open Choice",
+          "type": "boolean"
+        },
         "reask_minutes": {
           "default": 15,
           "description": "World minutes between two `upcoming` asks while the seat has not set out, arrived, or seen the part begin, from 5 to 120.",
@@ -546,6 +552,19 @@
           "default": null,
           "description": "Overrides `[controller]` name_check for this seat.",
           "title": "Name Check"
+        },
+        "open_choice": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` open_choice for this seat.",
+          "title": "Open Choice"
         },
         "reask_minutes": {
           "anyOf": [

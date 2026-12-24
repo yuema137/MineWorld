@@ -81,6 +81,9 @@ class DecisionInput(CognitionModel):
     """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
     shuffle_people`, G-13); the order shown follows from it, the seat, the trigger and `situation.at`
     (`prompt.shown_situation`). Left out when false, so a log without the switch reads as before."""
+    open_choice: bool = Field(default=False, exclude_if=lambda value: not value)
+    """Whether the rules left the choice open when nobody could be talked to (`[controller] open_choice`). `situation`
+    holds the places as the prompt listed them. Left out when false."""
     speech_rule: str | None = Field(default=None, exclude_if=lambda value: value is None)
     """The rule the words were judged by (`said.SPEECH_RULE`); absent from a log written before it had a name."""
     name_check: bool = Field(default=False, exclude_if=lambda value: not value)
@@ -513,6 +516,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             trigger=inputs.trigger,
             attributes=inputs.attributes,
             shuffle_people=inputs.shuffle_people,
+            open_choice=inputs.open_choice,
             name_check=inputs.name_check,
             locale=inputs.locale,
             words_with_act=inputs.words_with_act,

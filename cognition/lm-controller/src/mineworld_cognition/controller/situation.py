@@ -201,13 +201,19 @@ class Situation(CognitionModel):
 
     @staticmethod
     def of(
-        observation: Observation, names: NameBook, *, locale: str = "en", holding: bool = False
+        observation: Observation,
+        names: NameBook,
+        *,
+        locale: str = "en",
+        holding: bool = False,
+        elsewhere_only: bool = False,
     ) -> Situation:
         """`locale` is the seat's language for the people's descriptions (S30-k): the world's offered locale of
         it, else English. How long a way takes follows from the seat's disclosed walking speed (`ARC-391`).
         `holding` is whether the seat can hold a decided line until the floor is free (the hosted seat; a lockstep
         consult is made at one instant and cannot): then a person whose `talk` is refused only for a line in
-        flight is in `talk_after`."""
+        flight is in `talk_after`. `elsewhere_only` leaves the place I stand in out of `places`, as `ways` does: the
+        part of my day in force and my home are added to them, and I may be there already (#945)."""
         learn_from(observation, names)
         people = _people(observation)
         labels = _labels(people, names)
@@ -291,7 +297,9 @@ class Situation(CognitionModel):
             end_with=tuple(end_with),
             offers=offers,
             plans=_plans(next_part, places),
-            places=places,
+            places=tuple(p for p in places if p.entity != here_id.entity)
+            if elsewhere_only and here_id is not None
+            else places,
             next=next_part,
             walking=_component(observation, WALKING_COMPONENT) is not None,
             feelings=_feelings(observation, locale),

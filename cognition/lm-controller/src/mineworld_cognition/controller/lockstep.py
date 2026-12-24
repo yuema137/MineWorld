@@ -459,7 +459,12 @@ class LockstepSeat:
                     self._last_line[speaker] = fact.id
 
     def _situation(self, store: SeatView, observation: Observation) -> Situation:
-        return Situation.of(observation, NameBook.load(store), locale=self._controller.locale)
+        return Situation.of(
+            observation,
+            NameBook.load(store),
+            locale=self._controller.locale,
+            elsewhere_only=self._controller.open_choice,
+        )
 
     def _offer_upcoming(self, store: SeatView, observation: Observation) -> None:
         """As the hosted seat's `_offer_upcoming`, at the step's observation."""

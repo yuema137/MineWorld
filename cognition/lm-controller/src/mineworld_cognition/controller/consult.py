@@ -189,6 +189,8 @@ class ConsultInput:
     """The seat's locale: it selects the attribution checks' stop list (B2 §2, Q4)."""
     shuffle_people: bool = False
     """Show the people lists in a seeded per-consult order (`[controller] shuffle_people`, G-13); off by default."""
+    open_choice: bool = False
+    """The rules leave the choice open when nobody can be talked to (`[controller] open_choice`); off by default."""
     name_check: bool = True
     """Refuse words that name nobody the person was shown (`[controller] name_check`), where the locale has a rule."""
     words_with_act: bool = False
@@ -357,6 +359,7 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             attributes=input.attributes,
             fillables=input.fillables,
             answer_tokens=input.answer_tokens,
+            open_choice=input.open_choice,
         )
 
     async def retry_or_end(layer: Layer, failure: FailureRecord) -> ConsultRecord | None:

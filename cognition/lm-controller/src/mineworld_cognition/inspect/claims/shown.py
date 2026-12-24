@@ -41,6 +41,7 @@ class Sources:
             given.trigger.model_copy(update={"words": ""}),
             (),
             attributes=given.attributes,
+            open_choice=given.open_choice,
         )
         speech = [line for line in given.memory.lines if SPEECH in line.text]
         facts = [line.text for line in given.memory.lines if SPEECH not in line.text]

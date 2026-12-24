@@ -95,6 +95,10 @@ judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 
 says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
 [`ARC-402`](../../docs/decisions/ARC-402.md).
 
+**An open choice.** `[controller] open_choice = true` changes two things in the request. When nobody can be talked to, the
+rules say so and no longer tell the person to choose nothing. And `Places I can walk to` leaves out the place the person
+stands in (#945). It is off by default, and then the request is byte for byte what it was.
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 

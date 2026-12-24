@@ -150,15 +150,20 @@ def build_request(
     attributes: SelfAttributes = NO_ATTRIBUTES,
     fillables: tuple[Fillable, ...] = (),
     answer_tokens: int = MAX_OUTPUT_TOKENS,
+    open_choice: bool = False,
 ) -> CompletionRequest:
     """The request for one attempt. `feedback` is empty for the first attempt; a re-ask adds the previous
     raw answer and the reason; a re-plan adds the refusal. The schema defaults to `choice_schema` of the
     situation. `attributes` adds who I am and how I speak (S30-f §5.6); empty, it adds nothing. `fillables`
     adds the `fill` act, its rule line, the `TO FILL` sections and the `fill` property (S31-d §5.8.3); empty, it
     adds nothing, so the request is byte for byte what it was before fillers (I-d-8). A consult with
-    `shuffle_people` (G-13) passes `shown_situation(…)` as `situation`."""
+    `shuffle_people` (G-13) passes `shown_situation(…)` as `situation`. `open_choice` words the
+    rule about whom I can talk to without naming a choice; `False` keeps it."""
     messages = [
-        Message(role="system", text=_system(persona, attributes, situation, bool(fillables))),
+        Message(
+            role="system",
+            text=_system(persona, attributes, situation, bool(fillables), open_choice),
+        ),
         Message(role="user", text=told(situation, memory, trigger, fillables)),
     ]
     for note in feedback:
@@ -224,7 +229,11 @@ def decision_request(
 
 
 def _system(
-    persona: Persona, attributes: SelfAttributes, situation: Situation, fill: bool = False
+    persona: Persona,
+    attributes: SelfAttributes,
+    situation: Situation,
+    fill: bool = False,
+    open_choice: bool = False,
 ) -> str:
     lines = who_i_am(persona, attributes, situation)
     if situation.places:
@@ -253,7 +262,7 @@ def _system(
             f' from {listed}, or null), "words" (what you say, or ""), "offer" (a number from'
             ' the list, or null), and "recalls" (the memories you rely on, or []).',
             f'Use "say" only to speak to someone listed under {listed}; when {nobody},'
-            ' choose "nothing". '
+            + (" there is nobody you can speak to. " if open_choice else ' choose "nothing". ')
             + answering(situation)
             + ' Use "attempt" only with a number listed under'
             " Offers.",
@@ -506,7 +515,7 @@ def _started(situation: Situation) -> str | None:
 def _my_day(situation: Situation) -> list[str]:
     """The `MY DAY` section: the time, the plan lines and the places a `go` may name. Nothing when the
     situation has none of them, so an older situation renders as it always did."""
-    if not situation.plans and not situation.places:
+    if not situation.plans and not situation.places and situation.home is None:
         return []
     lines = ["MY DAY", f"Now: {clock(situation.at)}", *_home_and_part(situation), *situation.plans]
     if situation.walking:
