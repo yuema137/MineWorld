@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from mineworld_sdk.wire.contract import Observation, PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EntityIdField
@@ -37,14 +37,29 @@ from mineworld_cognition.controller.situation import (
     observer_asleep,
     whole,
 )
-from mineworld_cognition.controller.triggers import body_of, person_of
+from mineworld_cognition.controller.triggers import person_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.render import Payload, decode
 
 HOLDINGS = "holdings"
 ITEMS_TRANSFERRED = "items-transferred"
 RECEIVED_META = "received"
 """The row of a hosted seat's memory that holds its `ReceivedState`; a lockstep seat has it in its state file."""
+
+
+class ItemRef(Payload):
+    entity: EntityIdField
+    entity_type: Literal["item"]
+
+
+class ItemsTransferred(Payload):
+    """The fact as inventory states it (`systems/inventory/src/event.rs`): who gave and who got are bare ids."""
+
+    from_: EntityIdField = Field(alias="from")
+    to: EntityIdField
+    item: ItemRef
+    count: int
 
 
 class Giver(CognitionModel):
@@ -107,16 +122,15 @@ class Received:
         """Remembers who handed me an item, and how many. The holdings, not these facts, say that I have it. `facts` are
         new to me: a history sent again would name people for items they never gave me now."""
         handed: list[Giver] = []
+        since = self.state.since
         for fact in facts:
-            body = body_of(fact)
-            if fact.event_type != ITEMS_TRANSFERRED or person_of(body, "to") != me:
+            if fact.event_type != ITEMS_TRANSFERRED or (since is not None and fact.at < since):
                 continue
-            item, giver = person_of(body, "item"), person_of(body, "from")
-            count, since = whole(body.get("count")), self.state.since
-            if item is None or giver is None or count is None:
-                continue
-            if since is None or fact.at >= since:
-                handed.append(Giver(item=item, giver=giver, count=count, at=fact.at))
+            body = decode(ItemsTransferred, fact)
+            if body is not None and body.to == me:
+                handed.append(
+                    Giver(item=body.item.entity, giver=body.from_, count=body.count, at=fact.at)
+                )
         if handed:
             self._now(handed=(*self.state.handed, *handed))
 

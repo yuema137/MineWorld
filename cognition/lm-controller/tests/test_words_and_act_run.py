@@ -8,7 +8,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from mineworld_sdk.wire.contract import PerceivedEvent
+from mineworld_sdk.wire.ids import EntityId
 from test_lockstep_closings import Lane
+
+from mineworld_cognition.controller.received import Received
 
 
 def _parts(decision: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -55,7 +59,8 @@ def test_one_decision_speaks_and_acts_in_a_real_world_and_after_a_resume(tmp_pat
 
 
 def _each_item_is_told_once(lane: Lane) -> None:
-    """`notice_received`: what Alice was handed is what she was told she got, over both runs, and from whom."""
+    """`notice_received`: what Alice was handed is what she was told she got, over both runs. The shop she buys from has
+    no name that anybody perceives in this town, so the line names nobody; who handed her what is read from the facts."""
     told, last = 0, 0
     for decision in lane.decisions("alice"):
         trigger = decision["input"]["trigger"]
@@ -64,16 +69,12 @@ def _each_item_is_told_once(lane: Lane) -> None:
                 continue
             last = decision["input"]["observation"]["at"]
             for item in line.removeprefix("I now have: ").rstrip(".").split("; "):
-                assert " from " in item, line
+                assert " from " not in item, line
                 count = re.search(r" \((\d+)", item)
                 told += 1 if count is None else int(count[1])
     me = lane.decisions("alice")[0]["input"]["observation"]["observer"]
-    handed = [
-        fact["payload"]["payload"]["count"]
-        for fact in lane.facts()
-        if fact["event_type"] == "items-transferred"
-        and fact["payload"]["payload"]["to"]["entity"] == me
-        and fact["at"] <= last
-    ]
+    facts = [PerceivedEvent.model_validate(fact) for fact in lane.facts()]
+    received = Received()
+    received.heard([fact for fact in facts if fact.at <= last], EntityId(me))
     assert told, "she was told of something"
-    assert told == sum(handed)
+    assert told == sum(giver.count for giver in received.state.handed)

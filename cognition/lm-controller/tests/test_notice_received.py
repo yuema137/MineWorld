@@ -118,13 +118,8 @@ def _seen(
 def _handed(
     event: str, item: str, giver: str, at: int, *, count: int = 1, to: str = OBSERVER
 ) -> dict[str, Any]:
-    """`items-transferred`: `giver` handed me, or `to`, so many of `item`."""
-    payload = {
-        "from": {"entity": giver, "entity_type": "person"},
-        "to": {"entity": to, "entity_type": "person"},
-        "item": _item(item),
-        "count": count,
-    }
+    """`items-transferred`, as inventory states it: `giver` handed me, or `to`, so many of `item`."""
+    payload = {"from": giver, "to": to, "item": _item(item), "count": count}
     body = {"event_type": "items-transferred", "schema_version": 1, "payload": payload}
     fact = spoke(event, speaker=giver, at=at)
     return fact | {"event_type": "items-transferred", "payload": body}
