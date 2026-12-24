@@ -441,6 +441,26 @@ def test_two_thoughts_that_failed_leave_two_lines_the_older_first() -> None:
     assert [each.trigger.words for each in pending.held()] == [f"Hungry.\n{lines}"]
 
 
+@pytest.mark.parametrize("first", ["interrupted", "failed"])
+def test_two_thoughts_that_end_badly_between_two_observations_lose_nothing(first: str) -> None:
+    received, names = Received(), NameBook(cast(Any, None), {})
+    received.observed(_observed(30, {}), names)
+    received.observed(_observed(60, ONE), names)
+    received.consulted(_got(GOT_BREAD))
+    received.observed(_observed(90, BOTH), names)
+    if first == "interrupted":
+        received.give_back()
+        received.consulted(_got("I now have: Soup."))
+        received.ended(answered=False)
+        lines = "Day 1 00:01: I now have: Soup.\nI now have: Bread."
+    else:
+        received.ended(answered=False)
+        received.consulted(_got("I now have: Soup."))
+        received.give_back()
+        lines = "Day 1 00:01: I now have: Bread.\nI now have: Soup."
+    assert received.observed(_observed(120, BOTH), names) == (lines, "", False)
+
+
 def test_what_comes_back_is_added_to_what_i_got_meanwhile() -> None:
     received = Received()
     people = {EntityId(SHOP): "Mart", EntityId(BOB): "Bob"}
