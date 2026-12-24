@@ -76,15 +76,16 @@ What follows from it:
 
 3. **15 of those 65 had chosen no alarm at all.** They had fallen asleep from exhaustion (`overcome-by-sleep`), where the
    world wakes a person when they are rested. They got up by choosing `walk-to`. The world refuses the act `wake` to such a
-   sleeper and accepts `walk-to` from them. That inconsistency has its own issue.
+   sleeper and accepts `walk-to` from them. That inconsistency is #908.
 4. **Awake, the picture is mixed.** All 45 awake people in Market Town who were late or absent had been asked by `upcoming`
-   at least once, as had 23 of the 25 in the other world. So the trigger does not make people come. But without it, some
+   at least once, as had 23 of the 25 in the other world. So the trigger does not always make people come. But without it, some
    would have had no occasion to think in time. In the hour before they had to leave, 32 of 121 awake people in Market Town
    and 39 of 62 in the other world had no consult of another kind (some of them had already left). Of those who left at an
    `upcoming` consult, all 25 in Market Town had another one in that hour, but only 5 of 10 in the other world. Occasions to
    think come in bursts: without `upcoming`, 54 % and 47 % of all awake time lies in gaps of more than two hours.
 5. **"On time" is flattered.** 22 and 14 of the people counted present were asleep at their workplace when the shift began:
-   `employment` asks only where they are. That is a separate finding and is not changed here (§8).
+   `employment` asks only where they are. That is a separate finding (#907) and is not
+   changed here.
 
 Method and limits: a person counts as woken by `upcoming` when such a consult, logged asleep, chose an act at most 60
 seconds before the `woke`. Consults that chose nothing are not counted. One model, one prompt, two worlds.
@@ -159,10 +160,10 @@ applied at bedtime only.
   next consult. The length is the pace the host already passes to the controller. It is the controller's own reaction
   delay, not a fact of the world, and it is never a setting. One period is enough: with the alarm at leave-by less one
   pace, a consult falls between the alarm and leave-by, and the due test holds at the last consult before leave-by. Rung 0
-  needed two, because its `wake` used up a consult and an alarm uses none. This is reasoning from the code, and AC-AP-1
-  checks it.
-- **A controller without a fixed pace uses zero.** `drive` (#871) is consulted at the instants themselves, and its facts
-  must not depend on a pace.
+  needed two, because its `wake` used up a consult and an alarm uses none. This is
+  reasoning from the code. AC-AP-1 checks the outcome and AC-AP-10 the instant.
+- **`drive` (#871) uses zero,** because its facts must not depend on a pace. It does not go to work before MT-4, which owns
+  when it leaves.
 - **Too little time for a sleep means no sleep.** Today a result below the shortest sleep (15 minutes) is raised to it, so
   the alarm of a nap just before leaving can fall after the time to leave, and rung 0 repairs that. From now on, when less
   than the shortest sleep remains until that alarm, `sleep_minutes_until` gives none, and neither `rule` nor `motivated`
@@ -241,9 +242,10 @@ Acceptance:
 | AC-AP-7 | An `until` that gives less than the shortest or more than the longest sleep is refused by the world, not changed by the seat. One that is not `HH:MM` is asked again |
 | AC-AP-8 | The hint gives the shortest and longest sleep of the place, and other numbers in a world with other bounds |
 | AC-AP-9 | A tired `rule` or `motivated` person with 14 minutes left until the alarm would ring does not lie down; with 15 they do, and leave in time |
+| AC-AP-10 | The alarm set at bedtime is leave-by less one pace, rounded down to whole minutes. The test reads the alarm's instant and uses a commute with `margin_minutes: 0` and `slack: 0`: the default lead keeps at least 5 minutes in hand and would hide an error of a pace of 5 minutes or less |
 
 Mutants that a test must catch: rung 0 restored; the alarm set at leave-by itself (zero paces) for a controller with a
-pace; a nap raised to the shortest sleep again; the bounds in the hint written as fixed numbers; `until` read as today
+pace (AC-AP-10); a nap raised to the shortest sleep again; the bounds in the hint written as fixed numbers; `until` read as today
 when that time has passed; the seat clamping `until`; `upcoming` still offered in one of the two hosts; the old clause
 restored.
 
@@ -253,8 +255,8 @@ counts all of it but the full distribution of sleep lengths, which C4 adds. This
 
 Left out:
 
-- Being asleep at the workplace counts as present (§3, point 5). It belongs to `employment` and needs its own issue.
-- `wake` refused and `walk-to` accepted from somebody who fell asleep from exhaustion (§3, point 3): its own issue.
+- Being asleep at the workplace counts as present (§3, point 5). It belongs to `employment`: #907.
+- `wake` refused and `walk-to` accepted from somebody who fell asleep from exhaustion (§3, point 3): #908.
 - `complaint` and `spoken_to` while asleep: #905 and its next step.
 - An alarm for use while awake (W5), and `until` in the MCP tool.
 - Whether a person who falls asleep from exhaustion had set a standing alarm, as many people do with a phone.
