@@ -1,13 +1,13 @@
 # PR OW: an act that expresses the person's own will is never made by a fallback
 
-**Lifecycle:** `DRAFT`. No code before the operator approves the contract change in §3.
+**Lifecycle:** `DRAFT` r2 (red team 2026-12-23, O1 to O3 applied). No code before the operator approves §3 and §6.
 **Base:** `origin/main` at `4824a74ab`. **Branch:** `docs/plan-own-will-acts`.
 
 ## 1. The ruling and what happens today
 
 Operator, 2026-12-23: when a model's answer fails, its call budget is spent or the model is unavailable, the fallback no
-longer votes for the person. Without a decision of their own they do not vote. A person whose controller is always
-`rule` or `motivated` votes as before.
+longer votes for the person. Without a decision of their own they do not vote, whatever the reason. A person whose
+controller is always `rule` or `motivated` votes as before.
 
 In report v2.3, 28 of 34 votes were cast by the fallback (five seeds; the model cast 6). Bob later told Ivan the vote was
 his own opinion.
@@ -24,43 +24,47 @@ shown the offer does not vote, and makes its next choice instead.
 
 ## 2. Where the line runs
 
-**An act is the person's own will when all it does is put on record what that person wants or holds, and not doing it is
-an ordinary outcome.** Such an act has no use except as that person's statement, so one made by somebody else is false.
+**An act is the person's own will when it counts only because it is that person's choice.** Made by somebody else, it is
+false, whatever it goes on to change.
 
 | Act | Declared | Why |
 | --- | --- | --- |
-| `vote`, `propose` | yes | The record is the whole effect. No fallback proposes today; declaring it keeps that true of later models |
+| `vote`, `propose` | yes | It counts as this person's voice, and as nothing else. No fallback proposes today; declaring it keeps that true of later models |
 | signing or endorsing (none exists yet) | yes, by the System that adds it | The same test |
+| `penalize` | the operator decides (§6, question 2) | A fine is the manager's own choice, and it is not needed to keep anybody living |
 | `eat`, `sleep`, `walk-to`, `buy`, `sit` | no | They keep the person living, which is what a fallback is for |
-| `accept-invitation`, `decline-invitation`, `give`, `penalize` | no | They change what people do or own, and another person waits for the answer or bears it |
-| `talk`, `send-message`, `publish-notice` | no | Not covered by the ruling. A line spoken by the fallback can also be remembered as the person's own: see question 3 |
+| `accept-invitation`, `decline-invitation`, `give` | no | Everyday dealings; with an invitation, somebody is waiting for the answer |
+| `talk`, `send-message`, `publish-notice` | no | Speech by the fallback, and how it is remembered, belongs to the memory design (#885) |
 
 ## 3. The declaration (public contract change)
 
-Both alternatives add one constant beside `Action::CATEGORY`. `vote` and `propose` set it to `true`:
+**A. Through the composed world (recommended).** The kernel's `System` trait gains one method with a default, so no
+existing System changes:
 
 ```rust
-/// Whether this act expresses the actor's own will, so that nobody may make it for them.
-const OWN_WILL: bool = false;
+/// The acts I provide that count only because they are the actor's own choice. A host lets nobody make them for a person.
+fn own_will(&self) -> OwnWillActs { OwnWillActs::none() }
 ```
 
-They differ in how a host learns it.
+Governance answers `OwnWillActs::none().with::<Vote>().with::<Propose>()`; the action type is read off the Rust type. A
+declared act that the System does not provide is refused at installation.
 
-**A. Through the composed world (recommended).** `SystemDeclaration::providing::<A>()` keeps the constant beside the
-action type, as it keeps the type today. At start, a host collects the declared types from the installed Systems. It
-wraps the model of each seat whose *assigned* model is out of process (`ResolvedSeat::assigned`). The wrapper is a
-`SeatModel` in `cognition/decision` that removes the declared offers from the observation, then asks the real model.
+- **Not in saves (O1).** `SystemDeclaration` is written into every save and compared on opening. The answer is therefore
+  kept beside it, in the registry's entry, and never enters `SystemDeclaration`, `InstalledSystemRecord` or
+  `check_composition`. That is also right in substance: it says who may choose, not what the state is. The save format
+  number does not change.
+- **One wrapper.** At start a host collects the declared types from the registry. It wraps the model of each seat whose
+  *assigned* model is out of process (`ResolvedSeat::assigned`). The wrapper is a `SeatModel` in `cognition/decision`. For
+  `decide` and `step` it removes the declared offers from the observation, then asks the real model.
+- **The same instants (O3).** The wrapper passes on `id`, `busiest_draw` and `addressed` unchanged, and the model keeps
+  its parameters, seed, period and elapsed time. When a seat is consulted therefore does not move.
+- The kernel stores the answer without acting on it, no controller names `vote`, and nothing changes on the wire or in
+  facts. Limit: a client or an outside agent is not told which offers are declared.
 
-- One wrapper serves both hosts. No controller names `vote`, and the kernel stores the flag without reading it.
-- Nothing changes on the wire, in saves or in facts. Worlds without an out-of-process seat keep their histories.
-- Limit: a client or an outside agent is not told which offers are declared.
-
-**B. On each offer.** `Offer` stamps the flag on the `Affordance`, as an optional field, and the wrapper reads it there.
-
-- Any controller or client can see it. For example, a client could ask a player to confirm.
-- It changes the wire. The Python SDK refuses unknown fields (`extra="forbid"`), so an older SDK would refuse every
-  observation that offers a vote. That needs protocol 3, the SDK, the Godot client and the golden frames, and nothing
-  needs the flag there yet. B can be added on top of A later.
+**B. On each offer.** `Offer` stamps an optional flag on the `Affordance`, and the wrapper reads it there. Any controller
+or client can see it, for example to ask a player to confirm. But the Python SDK refuses unknown fields
+(`extra="forbid"`), so this needs protocol 3, the SDK, the Godot client and the golden frames, and nothing needs the flag
+there yet. B can be added on top of A later.
 
 Rejected: a list of action names in a controller (each new System would edit it); removing the request after the fallback
 chose it (the consult is wasted, and the next one chooses the vote again); a refusal by the System (the world does not
@@ -70,13 +74,31 @@ know who drives a person, E-8).
 
 - **A failed or refused consult:** the fallback acts at that instant without the declared offers. The ballot stays open,
   so the model may still vote at a later consult. If it never does, the person has not voted, and `ballots` says so.
-- **An `lm` seat with no model process:** no declared act for the whole run. The person is assigned a model that is
-  unavailable, which is the ruling's own case. `run`'s header says so for these seats.
+- **An `lm` seat with no model process:** no declared act for the whole run (ruled). `run`'s header says so.
 - **Scheduled acts** still run. The author wrote them for that person, and they do not pass through the fallback.
 - **Reports** gain one row: eligible people who did not vote. Turnout will fall, and v2.3's vote counts cannot be
   compared with later ones.
 
-## 5. Acceptance
+## 5. Two switches of the same mechanism
+
+Neither needs a second mechanism. Each is included or left out by the operator's answer in §6.
+
+- **S1. A seat that a player or an outside agent has left.** The server gives it back to its assigned model, usually
+  `rule`, which then votes for the person. With S1, `HostedBinding` says whether the seat has been driven by a connection
+  since the server started, and the wrapper is applied from then on. A seat nobody ever joined votes as before. Limit: the
+  server does not store who drove a seat, so after a restart its `rule` votes again until somebody joins.
+- **S2. A fine in a model-controlled manager's name.** With S2, employment declares `penalize` in `own_will()`. A manager
+  on `rule` or `motivated` still fines. An `lm` manager's lateness case stays with the manager's own later consults.
+
+## 6. Questions for the operator
+
+1. A or B for the declaration? Recommended: A.
+2. May the fallback fine an employee in the name of a model-controlled manager? Recommended: no (S2 on).
+3. May `rule` vote for a person whose player or outside agent has left? Recommended: no (S1 on).
+
+Answered: an `lm` seat without a model process never votes. Speech by the fallback goes to #885.
+
+## 7. Acceptance
 
 1. Headless: an `lm` seat with a stance, a stub that always hands back, and an open ballot: no vote, and the fallback's
    other acts continue. The same seat on `rule` votes.
@@ -84,13 +106,13 @@ know who drives a person, E-8).
 3. The same seat without `--cognition`, and on `server --town` with no process joined: no vote.
 4. A test System declares its own act: the fallback leaves it alone, with no edit to a controller or a host.
 5. A world with only `rule` and `motivated` seats has the same history as before.
+6. **O1:** a save with governance made before this PR, kept as a fixture, opens after it and runs on; and a new save's
+   composition is byte-identical to the old one's.
+7. **O3:** a wrapped and an unwrapped model get the same consult instants, reply consults included. In a world that offers
+   no declared act the two histories are identical.
+8. S1, if chosen: a player joins and leaves, then a ballot opens: no vote. A seat nobody joined votes.
+9. S2, if chosen: an `lm` manager's fallback does not fine; a `rule` or `motivated` manager with the same settings does.
 
 Mutants that must be caught: the wrapper is not applied in `run`; not applied in `server`; `Vote` is not declared; the
-wrapper is applied to a `rule` seat.
-
-## 6. Questions for the operator
-
-1. A or B? Recommended: A.
-2. An `lm` seat in a run without any model process: never votes? Recommended: yes, one rule for every case.
-3. Speech by the fallback has the same effect on memory as Bob's vote had. Recommended: leave it out of this PR and
-   settle it in the memory design (#885).
+wrapper is applied to a `rule` seat; the declaration enters the composition; `addressed` answers `None` in the wrapper;
+with S1, the returned seat is not marked.
