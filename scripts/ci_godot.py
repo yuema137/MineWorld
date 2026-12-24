@@ -129,7 +129,21 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                "client_3d_sit_observer", "client_3d_sit_player",
                # S14 16e (ARC-347): Demo B — AC-13 and AC-15 with the real 2D and 3D clients, and "one
                # world, two views" (the 3D runs take the ARC-291 low-cost flags like every slice launch)
-               "ac13_clients", "ac15_clients", "shown_parity"]
+               "ac13_clients", "ac15_clients", "shown_parity",
+               # N2-C4 (ARC-374): both clients sleep until morning and the host runs the night fast. In no job until
+               # 2026-12-24, so #852 broke all six tests unseen
+               "client_advance"]
+# Test files with an ignored test that needs Godot and that no job runs, each with its reason. Any other such file
+# must be in GODOT_TESTS or named by a layer of ci_layer.py (`unrun_failures`, in the self-test), so a new one cannot
+# be left out silently as client_advance was. The list may only shrink: giving a file a job removes it here.
+_NO_JOB = "no job has run it (#913)"
+GODOT_NOT_RUN: dict[str, str] = {
+    **dict.fromkeys(["client_2d_bodies", "client_2d_many", "client_2d_occupancy", "client_2d_station",
+                     "client_3d_market", "client_3d_undrawn", "client_trade", "drawn_speed_3d", "label_declutter",
+                     "label_declutter_2d", "layout_coverage"], _NO_JOB),
+    "request_rate_2d": "an operator's machine only, as its tests say",
+}
+GODOT_IGNORE = re.compile(r'#\[ignore = "[^"]*\bGodot\b')
 # Godot test targets that a pull request's impact run gives their own job, never an `impact-godot` shard
 # (`tests --impact`), as a full run does: `client_far_field`'s 3D renders take about 63 min on lavapipe
 # (#657's proof run 46555274059: 3 756 s), so in a 60-minute impact shard they ran out the clock
@@ -211,6 +225,27 @@ HOSTED_UNRUNNABLE: dict[str, str] = {
 QC5B_RULED = frozenset({"two_d_display_settings_take_effect",
                         "the_language_chosen_in_2d_is_in_the_3d_clients_first_frame"})
 OSES = ("Linux", "Darwin", "Windows")
+
+
+def godot_test_files() -> set[str]:
+    """The CLI's test files with an ignored test whose reason names Godot."""
+    return {path.stem for path in (ROOT / "tools/cli/tests").glob("*.rs")
+            if GODOT_IGNORE.search(path.read_text(encoding="utf-8"))}
+
+
+def layer_test_targets() -> set[str]:
+    """The test targets that a layer of ci_layer.py runs with `--ignored`."""
+    import ci_layer  # here: ci_layer's own programs start this one
+    return {command[command.index("--test") + 1] for commands in ci_layer.LAYERS.values() for command in commands
+            if "--test" in command and "--ignored" in command}
+
+
+def unrun_failures(files: set[str], run: set[str], not_run: dict[str, str]) -> list[str]:
+    """Every ignored Godot test file is run by a job or listed as not run; never both, and no stale entry."""
+    return ([f"{name}: ignored Godot tests that no job runs; add it to GODOT_TESTS or to a layer"
+             for name in sorted(files - run - set(not_run))]
+            + [f"{name}: in GODOT_NOT_RUN, but a job runs it" for name in sorted(run & set(not_run))]
+            + [f"{name}: in GODOT_NOT_RUN, but it has no ignored Godot test" for name in sorted(set(not_run) - files)])
 
 
 def ruled_list_failures(unrunnable: dict[str, str]) -> list[str]:
@@ -1001,7 +1036,14 @@ def self_test() -> int:
     truncated = ["[slice] drive: walking in", "  ok  the door opens"]
     seated = ["rows     345", "all seat checks pass"]
     tests = ["client_2d::a", "client_2d::b"]
+    unrun = unrun_failures(godot_test_files(), set(GODOT_TESTS) | layer_test_targets(), GODOT_NOT_RUN)
+    for failure in unrun:
+        print(f"[self-test] {failure}")
     cases = [
+        ("every ignored Godot test file is run by a job or listed as not run", unrun == []),
+        ("a Godot test file in no job and on no list is named", len(unrun_failures({"a", "b"}, {"a"}, {})) == 1),
+        ("a file listed as not run that a job runs is named", len(unrun_failures({"a"}, {"a"}, {"a": "r"})) == 1),
+        ("a listed file without such a test is named", len(unrun_failures(set(), set(), {"a": "r"})) == 1),
         ("a summary pass and no FAIL line is PASS", judge_probe(passing)[0] == "PASS"),
         ("a CHECKS FAILED summary is FAIL, with the line", judge_probe(failing) == ("FAIL", ["1 DRIVE CHECKS FAILED",
                                                                                          "FAIL the door opens (expected Cafe.Door)"])),
