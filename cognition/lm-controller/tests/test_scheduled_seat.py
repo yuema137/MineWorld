@@ -88,6 +88,7 @@ def _runner(tmp_path: Path, server: ScriptedServer, model: _Nothing | None = Non
         {
             "recording": {"mode": "scripted"},
             "tiers": {"social": "local"},
+            "controller": {"handback_s": 10},
             "backends": {
                 "local": {
                     "kind": "openai-compatible",
@@ -345,6 +346,37 @@ def test_an_act_lost_before_a_handback_is_decided_by_the_rejoined_seats_first_ob
 
     assert run(scenario()) == sent
     assert _scheduled(tmp_path)[0]["answer"] == "lost"
+
+
+def test_an_act_still_without_an_answer_is_not_sent_again_by_a_seat_that_rejoins_soon(
+    tmp_path: Path,
+) -> None:
+    """Red team 893 N1: the act was submitted and not answered when the seat was handed back. The world may yet do it, so
+    the seat, back after 10 s with no notice on the board, waits out the rest of the 30 s before it sends the act again."""
+
+    async def scenario() -> int:
+        model = _Nothing()
+        first = Link(
+            welcome(resume=1, took_over="hosted"),
+            _observation(1, P, acted_through=None, posted=False),
+        )
+        second = Link(
+            welcome(resume=2, took_over="hosted"),
+            _observation(1, P + 60, acted_through=None, posted=False),
+        )
+        task = asyncio.create_task(_runner(tmp_path, ScriptedServer(first, second), model).run())
+        await until(lambda: len(_submits(first)) == 1, "the scheduled submit")
+        model.refusing = True
+        first.say(perceived("2", spoke("2", speaker="5", at=P + 1)))
+        await until(lambda: "leave" in first.kinds(), "the handback")
+        model.refusing = False
+        await until(lambda: len(second.joins()) == 1, "the rejoin")
+        await _settle()
+        count = len(_submits(second))
+        await _stop(task)
+        return count
+
+    assert run(scenario()) == 0
 
 
 def test_an_action_answered_before_a_handback_does_not_blind_the_rejoined_seat(
