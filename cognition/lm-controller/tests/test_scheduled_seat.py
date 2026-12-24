@@ -9,6 +9,8 @@ a delayed observation   after the submit, an observation computed before it (no 
                         notice: still one submit; one `scheduled` record answered `accepted`
 a restarted process     a new runner over the same store, inside the window, with no notice on the board: its log
                         says the act was submitted, so nothing is sent (D-SA-1)
+a handback              the act lost before it is decided on the rejoined seat's first observation; an action
+                        answered before it does not hold the rejoined seat's own frames as `unseen`
 ```
 """
 
@@ -19,16 +21,28 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import EntityKey
-from scripted_seat import INVITE, OBSERVER, FakeClock, Link, ScriptedServer, until, welcome
+from scripted_seat import (
+    INVITE,
+    OBSERVER,
+    FakeClock,
+    Link,
+    ScriptedServer,
+    perceived,
+    spoke,
+    until,
+    welcome,
+)
 from support import completion, run
 
-from mineworld_cognition.backend.model import Completion, CompletionRequest
+from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
 from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
 from mineworld_cognition.config import CognitionConfig
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.homes import SeatHomes
+from mineworld_cognition.controller.log import DecisionRecord, read_decisions
 from mineworld_cognition.controller.scheduled import ScheduledAct
 from mineworld_cognition.controller.seat import SeatRunner
 from mineworld_cognition.gateway import Budget, ModelGateway, Router
@@ -57,20 +71,24 @@ class _Wall:
 
 
 class _Nothing:
-    """A model that is never needed: no trigger is raised, and it chooses nothing if asked."""
+    """A model that chooses nothing if asked; while `refusing`, each consult fails and the seat is handed back."""
 
-    async def complete(self, request: CompletionRequest) -> Completion:
-        return completion(NOTHING)
+    def __init__(self) -> None:
+        self.refusing = False
+
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        return BackendFailure(reason="unauthorized") if self.refusing else completion(NOTHING)
 
     async def aclose(self) -> None:
         return None
 
 
-def _runner(tmp_path: Path, server: ScriptedServer) -> SeatRunner:
+def _runner(tmp_path: Path, server: ScriptedServer, model: _Nothing | None = None) -> SeatRunner:
     config = CognitionConfig.model_validate(
         {
             "recording": {"mode": "scripted"},
             "tiers": {"social": "local"},
+            "controller": {"handback_s": 10},
             "backends": {
                 "local": {
                     "kind": "openai-compatible",
@@ -86,7 +104,7 @@ def _runner(tmp_path: Path, server: ScriptedServer) -> SeatRunner:
     return SeatRunner(
         config,
         LmSeat(key=ALICE, memory=None, scheduled=(ACT,)),
-        router=Router({"social": ModelGateway(_Nothing(), budget)}, budget),
+        router=Router({"social": ModelGateway(model or _Nothing(), budget)}, budget),
         connector=server,
         invite=Invite(INVITE),
         nickname="cognition",
@@ -275,3 +293,120 @@ def test_with_the_log_gone_the_board_alone_keeps_an_accepted_act_from_a_second_p
         log.unlink()
     assert run(restarted(posted=True)) == 0, "the board shows the act done"
     assert run(restarted(posted=False)) == 1, "with neither log nor notice, nothing else guards it"
+
+
+def _answer(link: Link, action_id: str) -> None:
+    token = _submits(link)[0]["token"]
+    accepted = {"accepted": {"events": ["9"]}}
+    link.say(
+        json.dumps({"t": "result", "token": token, "action_id": action_id, "result": accepted})
+    )
+
+
+def _consults(tmp_path: Path) -> list[DecisionRecord]:
+    path = tmp_path / "store" / "alice.decisions.jsonl"
+    return read_decisions(path) if path.exists() else []
+
+
+@pytest.mark.parametrize(("posted", "sent"), [(False, 1), (True, 0)])
+def test_an_act_lost_before_a_handback_is_decided_by_the_rejoined_seats_first_observation(
+    tmp_path: Path, posted: bool, sent: int
+) -> None:
+    """Red team 887 R1: the act is lost on connection 1, and the seat is handed back before another observation. The
+    rejoined seat is on connection 1 again, which is not later than the loss, so the act was never sent. The board
+    still decides: when it shows the notice, nothing is sent."""
+
+    async def scenario() -> int:
+        model = _Nothing()
+        first = Link(
+            welcome(resume=1, took_over="hosted"),
+            _observation(1, P, acted_through=None, posted=False),
+        )
+        # The reconnected link brings no observation: the act is still lost when the seat is handed back.
+        second = Link(welcome(resume=2, took_over="held"))
+        third = Link(
+            welcome(resume=3, took_over="hosted"),
+            _observation(1, P + 60, acted_through=None, posted=posted),
+        )
+        server = ScriptedServer(first, second, third)
+        task = asyncio.create_task(_runner(tmp_path, server, model).run())
+        await until(lambda: len(_submits(first)) == 1, "the scheduled submit")
+        first.drop()
+        await until(lambda: len(_scheduled(tmp_path)) == 1, "the lost record")
+        await until(lambda: len(second.joins()) == 1, "the reconnection")
+        model.refusing = True
+        second.say(perceived("2", spoke("2", speaker="5", at=P + 1)))
+        await until(lambda: "leave" in second.kinds(), "the handback")
+        model.refusing = False
+        await until(lambda: len(third.joins()) == 1, "the rejoin")
+        await _settle()
+        count = len(_submits(third))
+        await _stop(task)
+        return count
+
+    assert run(scenario()) == sent
+    assert _scheduled(tmp_path)[0]["answer"] == "lost"
+
+
+def test_an_act_still_without_an_answer_is_not_sent_again_by_a_seat_that_rejoins_soon(
+    tmp_path: Path,
+) -> None:
+    """Red team 893 N1: the act was submitted and not answered when the seat was handed back. The world may yet do it, so
+    the seat, back after 10 s with no notice on the board, waits out the rest of the 30 s before it sends the act again."""
+
+    async def scenario() -> int:
+        model = _Nothing()
+        first = Link(
+            welcome(resume=1, took_over="hosted"),
+            _observation(1, P, acted_through=None, posted=False),
+        )
+        second = Link(
+            welcome(resume=2, took_over="hosted"),
+            _observation(1, P + 60, acted_through=None, posted=False),
+        )
+        task = asyncio.create_task(_runner(tmp_path, ScriptedServer(first, second), model).run())
+        await until(lambda: len(_submits(first)) == 1, "the scheduled submit")
+        model.refusing = True
+        first.say(perceived("2", spoke("2", speaker="5", at=P + 1)))
+        await until(lambda: "leave" in first.kinds(), "the handback")
+        model.refusing = False
+        await until(lambda: len(second.joins()) == 1, "the rejoin")
+        await _settle()
+        count = len(_submits(second))
+        await _stop(task)
+        return count
+
+    assert run(scenario()) == 0
+
+
+def test_an_action_answered_before_a_handback_does_not_blind_the_rejoined_seat(
+    tmp_path: Path,
+) -> None:
+    """Red team 887 R2: action 500 was answered on connection 1 of the seat given back. The rejoined seat's own
+    connection 1 has acted through nothing, so with that action kept its observations read as older than its last
+    request, and its daily-life consults are not raised."""
+
+    async def scenario() -> None:
+        model = _Nothing()
+        first = Link(
+            welcome(resume=1, took_over="hosted"),
+            _observation(1, P, acted_through=None, posted=False),
+        )
+        second = Link(
+            welcome(resume=2, took_over="hosted"),
+            _observation(1, P + 7_200, acted_through=None, posted=True),
+        )
+        task = asyncio.create_task(_runner(tmp_path, ScriptedServer(first, second), model).run())
+        await until(lambda: len(_submits(first)) == 1, "the scheduled submit")
+        _answer(first, "500")
+        await until(lambda: len(_scheduled(tmp_path)) == 1, "the scheduled record")
+        model.refusing = True
+        first.say(perceived("2", spoke("2", speaker="5", at=P + 1)))
+        await until(lambda: "leave" in first.kinds(), "the handback")
+        model.refusing = False
+        await until(lambda: len(second.joins()) == 1, "the rejoin")
+        await _settle()
+        await _stop(task)
+
+    run(scenario())
+    assert any(record.input.observation.at == P + 7_200 for record in _consults(tmp_path))
