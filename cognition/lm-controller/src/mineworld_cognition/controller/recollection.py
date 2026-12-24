@@ -13,7 +13,7 @@ rest   anything else I know, newest first, where room is left
 ```
 
 What one part leaves, the next may use. A slot its owner declares `newest_only` has one row at most (when I last ate).
-Two rows of one subject taught by one fact are one line, and my own act is the one shown. Where the memory home has a
+Two rows of one subject taught by one fact are one line, and my own act is the one shown. Where "The last day" has a
 line of a fact that a row of my own states, the row is the one shown: it is in its owner's words. My own is what I did
 and what was done to me, such as a wage. What I only witnessed may stand in both, for the two say different things
 (who bought it; what it cost). The rows are world state and the memory home is not, so a row
@@ -133,8 +133,9 @@ def with_recollection(
     memory: MemorySection, observation: Observation, names: NameBook, words: str
 ) -> MemorySection:
     """`memory` with the section added after its others, still at most `MEMORY_BYTES` in all: where the rows need the
-    room, the last of "People I know" gives way. A line of a fact that a row of my own states is left out, and stays
-    where that row found no room. Unchanged when there is nothing to add."""
+    room, the last of "People I know" gives way. A line of "The last day" about a fact that a row of my own states is
+    left out, and stays where that row found no room. A summary never is, even one that rests on that fact alone.
+    Unchanged when there is nothing to add."""
     kinds = item_names(observation)
     picked = chosen(rows_of(observation), here(observation, names, kinds, words), names, kinds)
     if not picked:
@@ -144,7 +145,7 @@ def with_recollection(
     while True:
         # `Row.own`, not the line's `mine`: that a wage came to me is my own, and is not a record of my own act.
         stated = [line.citation for row, line in picked if row.own]
-        others = [line for line in kept if line.citation not in stated]
+        others = [line for line in kept if line.level != "L0" or line.citation not in stated]
         lines = [line for _, line in picked]
         grown = memory.model_copy(
             update={"lines": (*others, *lines), "sections": (*memory.sections, heading)}

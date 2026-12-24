@@ -19,11 +19,12 @@ from mineworld_cognition.controller.recollection import (
     SECTION_BYTES,
     with_recollection,
 )
+from mineworld_cognition.memory.ingest import ingest
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import Citation, StoreIdentity
 from mineworld_cognition.memory.render import render
 from mineworld_cognition.memory.retrieve import SECTION_BYTES as MEMORY_BYTES
-from mineworld_cognition.memory.retrieve import MemorySection
+from mineworld_cognition.memory.retrieve import MemorySection, RecallQuery, retrieve
 from mineworld_cognition.memory.scopes.interface import SectionLine
 
 ANN = EntityId("11")
@@ -277,6 +278,39 @@ def test_a_wage_i_was_paid_is_shown_once(names: NameBook) -> None:
     assert page.render().count("paid me $8.00.") == 1
     [only] = page.lines
     assert only.level == "recollection" and not only.mine
+
+
+def test_a_summary_that_rests_on_one_fact_stays() -> None:
+    """All that Ann's home knows of Ben is that he paid her once. Who he is to her says more than the wage does, and
+    stays when the wage's row takes the place of the line in "The last day". Mutant: any line with the same citation
+    gives way."""
+    ben = EntityId("12")
+    refs: list[JsonValue] = [{"entity": {"id": "12", "as": "person"}}, money(800)]
+    text = "{0} paid me {1}."
+    paid = _economy(
+        95, "money-transferred", {"from": "12", "to": str(ANN), "amount": 800}, [ben, ANN]
+    )
+    wording: JsonValue = {"text": text, "refs": refs}
+    told = paid.model_dump(mode="json", by_alias=True) | {"at": NINE, "wording": wording}
+    identity = StoreIdentity(world_instance=INSTANCE, seat=EntityKey("ann"), self_entity=ANN)
+    with seat_view(identity) as store:
+        names = NameBook.load(store)
+        names.learn(ben, "Ben")
+        names.learn_unit("money", "$", 2)
+        ingest(store, [type(paid).model_validate(told)], paid.id)
+        names = NameBook.load(store)
+        memory = retrieve(store, RecallQuery(at=NINE + 7_300, counterparts=(ben,), words=""))
+        wage = row(
+            {"entity": "12"}, "economy.i-was-paid", NINE, 95, text, *refs, source="happened-to-me"
+        )
+        page = with_recollection(memory, observation([wage]), names, "")
+    cite = Citation.of(paid.id)
+    known = [line for line in memory.lines if line.level != "L0" and line.citation == cite]
+    assert any(line.level == "L3" and "Ben" in line.text for line in known), memory.render()
+    assert any(line.level == "L0" and line.citation == cite for line in memory.lines)
+    assert all(line in page.lines for line in known)
+    assert not any(line.level == "L0" and line.citation == cite for line in page.lines)
+    assert page.render().count("paid me $8.00.") == 1
 
 
 def test_a_row_without_room_leaves_the_homes_line_where_it_was(names: NameBook) -> None:
