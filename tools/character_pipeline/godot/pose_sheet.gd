@@ -54,7 +54,7 @@ const MWCF_VERSION := 1
 ## judges the arms on every full Stand frame (PR S36-CC10, Q-CC10-2: every 3rd, about 126 frames).
 const STAND_FULL_EVERY := 3
 ## A Stand frame's playback step counts as advance up to this many frame times (1 at rate 1; a reset back or a
-## jump forward does not count).
+## jump forward does not count). It assumes the probe's `--fixed-fps 30` (`FPS`): a frame is 1/30 s of clip time.
 const STEP_ALLOW := 2.0
 ## The stance-lift plant lifts the left foot while its ankle moves backward faster than this share of the gait speed
 ## (a plant's choice of frames, not a gate's rule; G-4w's planted rule is `mwcast/gait.py`'s).
@@ -62,6 +62,7 @@ const STANCE_SHARE := 0.25
 
 const TORSO := ["Spine", "Chest", "UpperChest"]
 const StandGates := preload("res://stand_gates.gd")
+const ProbeGait := preload("res://probe_gait.gd")
 const SEAT := ["Hips", "LeftUpperLeg", "RightUpperLeg"]
 
 var _args := {}
@@ -115,6 +116,10 @@ func _initialize() -> void:
 	_sole_offset = float(_args.get("plant-sole-offset", "0"))
 	_stance_lift = float(_args.get("plant-stance-lift", "0"))
 	_arm_adduct = float(_args.get("plant-arm-adduct", "0"))
+	# the arms' clearance (PR S26-ac): on, the drawn pose the gate judges; off, the asset-only reading and the bake's
+	# input. A table baked under another plant is refused, so the plant is the modifier's to know.
+	ArmClearance.enabled = String(_args.get("arm-clearance", "on")) != "off"
+	ArmClearance.plant_deg = _arm_adduct
 	if _args.has("dump-frames"):
 		DirAccess.make_dir_recursive_absolute(_args["dump-frames"])
 	if _args.has("outfit"):
@@ -319,6 +324,12 @@ func _run() -> void:
 	_cam.position = eye + Vector3(sin(face), 0, cos(face)) * 2.5
 	_cam.look_at(eye, Vector3.UP)
 	await _capture("P-8_face", "P-8", "face close-up, 2.5 m", s, {})
+	# P-8 side: the head and neck in profile, the same field, centred on the Head joint (the CC-13 neck review)
+	var profile := _facing + deg_to_rad(90.0)
+	var nape := Vector3(head.x, head.y + 0.02, head.z)
+	_cam.position = nape + Vector3(sin(profile), 0, cos(profile)) * 2.5
+	_cam.look_at(nape, Vector3.UP)
+	await _capture("P-8_neck-side", "P-8", "head and neck in profile, 2.5 m", s, {})
 	# P-9: each hand close up, the same stand (the operator's 2026-11-29 hand review)
 	for side in ["Left", "Right"]:
 		_frame_hand(s, side)
@@ -889,14 +900,23 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	h.set_gait(0.0)
 	await _frames_n(4)
 	var n := roundi(Human._stand_clip().length * FPS)
+	# the Stand loop plays continuously through two full loops and the second is measured (PR S26-ac §4.5): a
+	# modifier that carries state between frames (a rate limit) is judged as it runs, across the wrap from the
+	# last frame to the first, never posed in isolation. The first loop is played, not dumped.
+	await _frames_n(n)
 	var lo := INF
 	var hi := -INF
 	var hips_lo := INF
 	var lifts := PackedFloat32Array()
+	# every Stand frame carries every vertex for the arm bake (`--stand-full`, `cast.py arm-bake`); each frame's
+	# Stand clip position is recorded, the table's index
+	var full_every := 1 if _args.has("stand-full") else STAND_FULL_EVERY
+	var positions := PackedFloat32Array()
+	var theta := {"Left": PackedFloat32Array(), "Right": PackedFloat32Array()}
 	# the positive signal that the Stand loop played (`mwcast/ground.py` `unmeasured`): how far any bone's pose
 	# changed over the loop from its first frame, and how far the Stand clip's own playback advanced, counting only
 	# forward steps of at most STEP_ALLOW frames and the one wrap at the clip's end (a reset back is no advance),
-	# with the longest run of frames that did not advance. The position is read through `Human.stand_clip_position`,
+	# with the longest run of frames that did not advance. The position is read through `Human.clip_position("Stand")`,
 	# which follows the client's tree layout; a body whose position cannot be read is reported so, never guessed. A
 	# body the probe never animated (issue #704) reads about 0 for the change and the advance; the lowest point
 	# alone cannot say, since a body standing still on the floor reads the same lowest point throughout
@@ -910,7 +930,7 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 	var readable := true
 	var length := Human._stand_clip().length
 	var allow := STEP_ALLOW / FPS
-	var last_pos: Variant = h.stand_clip_position()
+	var last_pos: Variant = h.clip_position("Stand")
 	readable = typeof(last_pos) in [TYPE_FLOAT, TYPE_INT]
 	for k in n:
 		await process_frame
@@ -921,7 +941,7 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 				first.append(q)
 			else:
 				change = maxf(change, rad_to_deg((first[b] as Quaternion).angle_to(q)))
-		var pos_v: Variant = h.stand_clip_position()
+		var pos_v: Variant = h.clip_position("Stand")
 		if readable and typeof(pos_v) in [TYPE_FLOAT, TYPE_INT]:
 			var step := float(pos_v) - float(last_pos)
 			if step < 0.0:
@@ -940,65 +960,32 @@ func _ground(h: Human, walk_mps: float, jog_mps: float, gates: RefCounted = null
 		hi = maxf(hi, y)
 		hips_lo = minf(hips_lo, (sk.global_transform * (poses[hips] as Transform3D)).origin.y - h.global_position.y)
 		lifts.append(_last_lift(h))
-		_dump_frame(dump, "stand:%d" % k, k % STAND_FULL_EVERY == 0, poses)
+		positions.append(float(pos_v) if typeof(pos_v) in [TYPE_FLOAT, TYPE_INT] else -1.0)
+		for side: String in theta:
+			var applied: Dictionary = h._arms.last.get(side, {}) if h._arms != null else {}
+			(theta[side] as PackedFloat32Array).append(float(applied.get("theta", 0.0)))
+		_dump_frame(dump, "stand:%d" % k, k % full_every == 0, poses)
 		if gates != null:
 			gates.frame(poses, k)
 		if k == 0 and _dump != null:
 			_dump["stand"] = _deltas(h, poses)
 	out["stand"] = {"min_mm": _mm(lo), "max_mm": _mm(hi), "hips_m": snappedf(hips_lo, 0.0001), "frames": n,
 		"lift_mm": _lift_stats(lifts)}
+	# the recording and where in it each dumped Stand frame was (the arm bake's index), and the arms' correction as
+	# drawn (none when the body has no table or the clearance is off)
+	out["stand_clip"] = {"sha256": ArmClearance.clip_sha256(Human._stand_clip()), "fps": FPS,
+		"length_s": Human._stand_clip().length, "positions_s": Array(positions),
+		"arm_clearance": "applied" if h._arms != null else ("off" if not ArmClearance.enabled else "none"),
+		"theta_deg": {"Left": Array(theta["Left"]), "Right": Array(theta["Right"])}}
+	# the locomotion frames (`probe_gait.gd`, PR S26-ad): the Stand <-> Walk cross-fade, the walk and jog cycles, and
+	# the Walk <-> Jog switch, each frame with its clips' weights and positions
+	var gait := ProbeGait.new(self, h)
+	out["blend_track"] = await gait.ramp(walk_mps, dump)
 	out["stand_motion"] = {"position_readable": readable, "loop_change_deg": snappedf(change, 0.01),
 		"clip_advanced_s": snappedf(advanced, 0.001), "clip_length_s": snappedf(length, 0.001),
 		"longest_stall_s": snappedf(longest_stall / FPS, 0.001)}
-	for g in [["walk", "Walk", walk_mps], ["jog", "Jog_Fwd", jog_mps]]:
-		h.set_gait(g[2])
-		var period := roundi((h._player().get_animation(g[1]).length) * FPS)
-		await _frames_n(period)
-		var g_lo := INF
-		var g_lo_at := 0
-		var g_lo_bone := ""
-		var frame_hi := -INF
-		var feet := [INF, INF]
-		var h_lo := INF
-		var h_hi := -INF
-		lifts = PackedFloat32Array()
-		for k in period:
-			await process_frame
-			var poses: Array = _poses[sk]
-			var low := _ground_low(h, gset, poses)
-			if low[0] < g_lo:
-				g_lo = low[0]
-				g_lo_at = k
-				g_lo_bone = sk.get_bone_name(low[3]) if low[3] >= 0 else ""
-			frame_hi = maxf(frame_hi, low[0])
-			feet[0] = minf(feet[0], low[1])
-			feet[1] = minf(feet[1], low[2])
-			var hy := (sk.global_transform * (poses[hips] as Transform3D)).origin.y - h.global_position.y
-			h_lo = minf(h_lo, hy)
-			h_hi = maxf(h_hi, hy)
-			lifts.append(_last_lift(h))
-			_dump_frame(dump, "%s:%d" % [g[0], k], true, poses)
-			if g[0] == "walk" and _dump != null:
-				# the whole cycle for the 2D walk sheet (2D walk cycle design): every frame at 30 fps, and the
-				# distance one cycle covers at this gait, so the client advances frames by metres walked
-				if k == 0:
-					_dump["walk_cycle"] = []
-					_dump["walk_cycle_m"] = float(g[2]) * float(period) / float(FPS)
-					# world metres per unit of the export: the renderer works in the export's units
-					_dump["body_scale"] = h._inst.global_transform.basis.get_scale().y
-				(_dump["walk_cycle"] as Array).append(_deltas(h, poses))
-				# the stride frames for the 2D sprites: the largest left-foot-forward and right-foot-forward separations
-				var sep := ((poses[sk.find_bone("LeftFoot")] as Transform3D).origin - (poses[sk.find_bone("RightFoot")] as Transform3D).origin).z
-				if sep > float(_dump.get("_sep_a", -INF)):
-					_dump["_sep_a"] = sep
-					_dump["stride_a"] = _deltas(h, poses)
-				if sep < float(_dump.get("_sep_b", INF)):
-					_dump["_sep_b"] = sep
-					_dump["stride_b"] = _deltas(h, poses)
-		out[g[0]] = {"min_mm": _mm(g_lo), "min_at_frame": g_lo_at, "min_bone": g_lo_bone,
-			"frame_low_max_mm": _mm(frame_hi),
-			"foot_contact_mm": [_mm(feet[0]), _mm(feet[1])], "hips_m": [snappedf(h_lo, 0.0001), snappedf(h_hi, 0.0001)],
-			"frames": period, "lift_mm": _lift_stats(lifts)}
+	out.merge(await gait.cycles(gset, walk_mps, jog_mps, dump, _dump))
+	out["switch"] = await gait.switch(walk_mps, jog_mps, dump)
 	h.set_gait(0.0)
 	if lift_plant != null:
 		out["planted_stance_lift_frames"] = lift_plant.lifted

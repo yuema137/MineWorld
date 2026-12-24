@@ -210,8 +210,8 @@ Every seat is in exactly one of four states, and the server is the only writer o
 free        nobody drives the Person; it stands
 hosted      an in-server controller drives it (mineworld server --agent SEAT, --town)
 connected   one connection drives it
-held        its connection dropped without `leave`; nobody drives it — not even its in-server
-            controller — until the hold ends or the connection's `resume` comes back
+held        its connection was welcomed and then dropped without `leave`; nobody drives it — not
+            even its in-server controller — until the hold ends or the connection's `resume` comes back
 ```
 
 A seat's **default** is `hosted` when the server runs an in-server controller for it, and `free`
@@ -247,10 +247,26 @@ amended by `ARC-97`). A seat is never driven by two controllers at once: the dis
 unbound before the new one is welcomed.
 
 **Leaving and dropping.** A connection that sends `leave` gives its seat back at once: the seat returns
-to its default. A connection whose socket ends without `leave` leaves its seat **held** for the
+to its default. A **welcomed** connection whose socket ends without `leave` leaves its seat **held** for the
 server's hold (`welcome.hold_seconds`, wall seconds; `mineworld server --hold`, default 30; `0` means no
 hold, and a dropped seat returns to its default at once). When the hold ends the seat returns to its
 default. During a hold the world goes on — every other Person acts — and the held Person stands.
+
+A connection granted a seat but **never welcomed** gives the seat back as `leave` does: it returns to its
+default at once, and nothing is held, because no `resume` reached anybody. Never welcomed means the server
+found the client gone before its `welcome` was written — its close, or the end of its socket, had already
+arrived — or the `welcome` could not be written. No `closing` is sent to it. The server cannot know whether a
+written `welcome` was read, so a client whose close crosses its `welcome` in flight is a dropped, welcomed
+connection, and its seat is held. (Amended 2026-12-07 by operator ruling on #760: §4.2 was frozen in S11-B;
+`.structured-coding/plans/mvp0/pr-760-prewelcome-release.md`.) The frozen text before the amendment, kept for
+the record:
+
+> held — its connection dropped without `leave`; nobody drives it — not even its in-server controller — until
+> the hold ends or the connection's `resume` comes back
+>
+> A connection whose socket ends without `leave` leaves its seat **held** for the server's hold
+> (`welcome.hold_seconds`, wall seconds; `mineworld server --hold`, default 30; `0` means no hold, and a dropped
+> seat returns to its default at once).
 
 **Resuming.** `welcome.resume` is a secret for this connection's binding. A client whose socket drops
 may join the same seat presenting it, within the hold, and is welcomed `took_over: "held"`, as the same
@@ -386,6 +402,28 @@ The example abbreviates; the exact form of every field, including how a `PlaceId
 are written, is the contract's, and `server/tests/frames/perceived.json` holds one as the Rust types
 write it.
 
+**A fact's, an offer's and a refusal's wording (FR-1, `docs/DECISIONS.md` `ARC-396`).** A `PerceivedEvent`, an
+entry of `observation.affordances` and a `result` (§5.4) may carry a `wording`: the owning pack's one-line
+sentence about that fact, offer or refusal **for this connection's observer**, with the entities and quantities it
+mentions as typed references:
+
+```json
+"wording": { "text": "{0} deducted {1} from my pay for being {2} late for my shift on {3}.",
+             "refs": [ { "entity": { "id": "48", "as": "organization" } },
+                       { "amount": { "value": 165, "unit": "money" } },
+                       { "duration": 1921 }, { "instant": 39600 } ],
+             "rule": { "provision": "lateness-fines", "title": "Fines for lateness" } }
+```
+
+`text` is at most 280 bytes, one line; each `{n}` is replaced by the reader with `refs[n]`: an `entity` by the name
+the observer has learned (or "someone", "somewhere", "an item" by `as`), a `kind` by the item catalogue's name, an
+`amount` by its unit's disclosed format, an `instant` as a world time, a `duration` as a length of time. `rule` is
+present when a rule produced the fact or refusal. The field is **absent**, not `null`, when the pack words nothing,
+so an unworded fact is byte-identical to one sent before the field existed. A wording is presentation, never a fact:
+it is computed when the fact is learned, for each observer separately, and a fact read back from history (the
+`perceived` backfill of §5.8 and `mineworld perceived`) carries none, because the world as it was at that fact is not
+at hand.
+
 Every pack in this repository encodes its payloads as JSON, but that is each pack's convention, not a
 contract (`DEP-5`). A payload whose bytes are not JSON is delivered with `payload.payload: null`, and the
 server says so once per event type on its own output. A client names an `event_type` from `/status`'s
@@ -462,6 +500,8 @@ applier against.
 `result` is the contract's `ActionResult`: `accepted` with the events the request caused,
 `rejected` with a `Rejection`, or `unavailable` when no enabled system provides the action type at
 all (`INV-10` — a different statement from a rejection, and a client should say so differently).
+A `rejected` result may carry a `wording` (§5.2): the resolving pack's sentence about the refusal, for the actor,
+naming the rule that caused it where one did; absent otherwise.
 
 The `ActionId` is here and not inside `ActionResult` deliberately: `contracts/src/action.rs` records
 that correlation belongs to the protocol frame, and that a client which needs to recognize *later*
@@ -766,6 +806,24 @@ is drawn (a short glide, a snap) is the client's.
 Turning on the spot is a `move` to the same position with a new `facing`. A world that models no
 continuous position moves within a place and through passages with `local: null`.
 
+**Walking somewhere** (`DECISIONS.md` `ARC-75`, `ARC-391`). A client asks `walk-to { to }` once; the
+server plans the route and walks it as world time passes — one stride per world second at the walker's
+speed, 1 340 mm/s unless the world or the person says otherwise. There is no request for a stride
+(`walk-step` was removed by `ARC-391`; a client that sends it is answered `unavailable`). A walking
+person is disclosed to whoever perceives them as
+`walking { destination, next, speed_mm_s }`, and a person is told their own speed as
+`gait { speed_mm_s }`. A client draws a walk — anybody's, its own player's included — by interpolating
+the disclosed positions at `speed_mm_s × time_scale` millimetres per wall second (`time_scale` from the
+welcome and the `clock` frame, §5, `ARC-69`); at time scale 12 that is 16 m/s on screen, which is the
+honest picture of a fast-forwarded world. A `move` ends the walk (`walk-ended { stopped }`).
+
+**A player's keys** remain client physics reported by `move`. A client that moves its player at
+`own speed_mm_s × time_scale` (`pr-research-parity.md` Q-RP-2 A) reports a `move` every
+`max(500 mm, drawn speed ÷ 8 per second)`, never more than 1 900 mm ahead of the last accepted position,
+so that every request stays within `MAX_STRIDE` and below a budget of 10 requests per second. With
+`MAX_STRIDE` 2 m and that budget no budgeted client walks faster than 20 m/s of wall time: at 24× the
+keys are capped below everybody else's speed until a world-time speed bound on `move` exists.
+
 ## 7. Numbers, and the one rule a client with a single number type must follow
 
 **Identities are decimal strings.** `EntityId`, `EventId`, `ActionId`, `ProcessId` and `SessionId` are
@@ -862,6 +920,7 @@ server whose `PROTOCOL.md` lists it as landed.
 | `POST /admin/stop` (a graceful stop as a host command, §11.2) | TW-e (`pr-tw-e-set-c-world-clock-clients.md` §5.6; `ARC-268`) — **landed** | `404`, as any unknown path; the server stops only on Ctrl-C (and on Windows Ctrl-Break, console close, logoff, shutdown) |
 | seat grants (`mineworld server --grant`, presented in `join.invite`, §4.1); refusal `not_granted` (checks 4a and 6); `credential` in `GET /admin/sessions` (§11.2) | S27-a (`ARC-97`) — **landed** | no grant exists, so `not_granted` is never sent; no `credential` field |
 | the per-seat request budget (§8, `--request-budget`); refusal `rate_limited`; `refused.retry_after_ms`, on `rate_limited` only | S27-a (`ARC-97`) — **landed** | no budget: `rate_limited` is never sent and no `refused` frame carries `retry_after_ms` |
+| `wording` on a `PerceivedEvent`, an `Affordance` and a `result` (§§5.2, 5.4) | FR-1 (`pr-fr-worded-facts.md`, `ARC-396`) — **landed** | absent: no pack words anything |
 
 **Within revision 2, an additive refusal code reaches only a client that causes it.** S27-a's two codes
 are added to revision 2 rather than raising `protocol`, because neither can reach a client that keeps

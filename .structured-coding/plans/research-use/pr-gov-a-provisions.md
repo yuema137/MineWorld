@@ -113,6 +113,10 @@ parameters:
 - **Opt-in.** A pack opts in by declaring, in `InteractionSection`, that it answers conditions. A `while:` key in a
   section whose owner does not opt in is refused at load, at its line and column. Rules, consequences and regions
   cannot carry `while:`, which keeps this version small.
+- **Amended 2026-12-09 (`ARC-384`, PR G20-A1, operator ruling Q-G20-1 = (a)).** A region's rule entries of an
+  owner that answers conditions may also carry `while:`. World-level rules, consequences and a region's parameter
+  entries still cannot. The text below about rules is superseded only in that respect; the original wording is
+  kept.
 - **Precedence: specificity first, then condition.** The existing order is unchanged: levels (bounds, `default`,
   `extends`, the world's section, a region), then the entry naming most roles. Only between entries of **equal
   specificity** at the same level does a conditional entry whose condition holds win over an unconditional one.

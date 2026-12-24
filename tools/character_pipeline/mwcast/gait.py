@@ -2,10 +2,12 @@
 
 - **G-4w** sole vs floor: per foot, per frame of rest, the `Stand` loop and one `Walk` and one `Jog_Fwd`
   cycle, with "planted" defined by the gait itself.
-- **G-9w** arm vs body: per full frame of rest, the `Stand` loop, the walk and the jog, the arm groups against
-  the body core by winding number and pseudonormal sign (`contact_gates.arm_depths`), and the leg groups
-  against the trunk band (`contact_gates.limb_depths`, the same filters as C-1). Rest and stand frames are
-  judged; walk and jog frames are recorded (PR S36-CC10; operator question Q-S36P2-2).
+- **G-9w** arm vs body: per full frame of rest, the `Stand` loop, the walk, the jog, the Stand <-> Walk
+  cross-fade and the Walk <-> Jog switch, the arm groups against the body core by winding number and
+  pseudonormal sign (`contact_gates.arm_depths`), and the leg groups against the trunk band
+  (`contact_gates.limb_depths`, the same filters as C-1). Rest, stand, walk and jog frames are judged (walk
+  and jog since PR S26-ad, which lifted Q-S36P2-2's "recorded" for arms); the cross-fade and the switch are
+  recorded per arm with their bound keys, and `arm_record.transition_failures` judges them at the same bound.
 
 Godot skinned every frame (`godot/pose_sheet.gd --dump-frames`, I-S36-3); this module only decides. Every
 bound is a key of the tolerance file (I-S36-2). A gate that cannot look fails with the reason (I-S36-4). No
@@ -421,8 +423,12 @@ class Arms:
     block: Mapping[str, object]
 
 
-CLIPS_G9W = ("rest", "stand", "walk", "jog")
-JUDGED_G9W = ("rest", "stand")
+# "blend" is the cross-fade out of Stand and back (PR S26-ac AC-11) and "switch" the Walk <-> Jog switch (PR
+# S26-ad §2.5): G-9w records them per arm, and the transition rule (`arm_record.transition_failures`) judges
+# them at the same bound, without the strap grip's arm on the cross-fade. Walk and jog are judged since PR
+# S26-ad (#794).
+CLIPS_G9W = ("rest", "stand", "walk", "jog", "blend", "switch")
+JUDGED_G9W = ("rest", "stand", "walk", "jog")
 
 
 @dataclass
@@ -447,11 +453,26 @@ def _clip_block(per: Sequence[LimbFrame], judged: bool) -> dict[str, object]:
                     d.bound_key,
                     f"{lf.tag} {d.key}",
                 )
+    # each arm's own deepest readings and the bound key of each (the transition rule judges a transition per
+    # arm, at its region's bound, without the strap-grip arm on the cross-fade)
+    sides: dict[str, dict[str, object]] = {}
+    for lf in per:
+        for d in lf.depths:
+            side, _, group = d.key.partition(" ")
+            if group not in ARM_GROUPS:
+                continue
+            kind = "hand" if group == "hand" else "limb"
+            entry = sides.setdefault(side, {"limb_mm": 0.0, "hand_mm": 0.0, "limb_key": "", "hand_key": ""})
+            depth = _r(d.worst_mm)
+            if depth > cast(float, entry[f"{kind}_mm"]) or (depth > 0.0 and not entry[f"{kind}_key"]):
+                entry[f"{kind}_mm"] = max(cast(float, entry[f"{kind}_mm"]), depth)
+                entry[f"{kind}_key"] = d.bound_key
     return {
         "limb_mm": _r(worst["limb"].depth),
         "hand_mm": _r(worst["hand"].depth),
         "keys": {kind: w.key for kind, w in worst.items()},
         "at": {kind: w.at if w.depth > 0 else "" for kind, w in worst.items()},
+        "sides": dict(sorted(sides.items())),
         "frames": len(per),
         "judged": judged,
     }

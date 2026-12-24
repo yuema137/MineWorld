@@ -235,6 +235,7 @@ impl Town {
             ids,
             facts,
             providers,
+            ..
         } = assembled;
         world.genesis(GENESIS, facts).expect("the world begins");
         Self {
@@ -253,6 +254,7 @@ impl Town {
             ids,
             facts,
             providers,
+            ..
         } = WorldPack::read(path)
             .and_then(|pack| pack.assemble())
             .unwrap_or_else(|error| panic!("{} assembles: {error}", path.display()));
@@ -275,6 +277,15 @@ impl Town {
 
     pub fn place(&self, key: &str) -> PlaceId {
         PlaceId::new(self.id(key), mineworld_contracts::EntityType::Place).expect("a place")
+    }
+
+    /// Advances to `t(when)` and returns what fell due on the way: the stride clock's strides among it
+    /// (`ARC-391`).
+    pub fn advance(&mut self, when: i64) -> Vec<EventEnvelope> {
+        self.world
+            .advance_to(t(when))
+            .expect("the clock advances")
+            .into_events()
     }
 
     /// Advances to `t(when)`, then submits `record` as `actor`, directed at nobody, as a server would.

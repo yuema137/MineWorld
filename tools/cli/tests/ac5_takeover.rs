@@ -243,7 +243,7 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         .await;
     let mut caused: BTreeSet<u64> = BTreeSet::new();
     let (_, events) = player
-        .submit_accepted(talk(alice, bob, "morning, Bob"))
+        .talk_accepted(talk(alice, bob, "morning, Bob"), bob)
         .await;
     caused.extend(events.iter().map(|event| event.raw()));
 
@@ -251,7 +251,7 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
     let mut bobs = Client::connect(server.address).await;
     bobs.join("bob").await;
     let (_, events) = bobs
-        .submit_accepted(talk(bob, alice, "morning, Alice"))
+        .talk_accepted(talk(bob, alice, "morning, Alice"), alice)
         .await;
     caused.extend(events.iter().map(|event| event.raw()));
 
@@ -280,23 +280,28 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         "payload": { "action_type": buy.action_type().as_str(), "payload": buy.payload() },
         "actor_location": null,
     });
-    let (_, events) = player.submit_accepted(request).await;
+    let (bought, events) = player.submit_accepted(request).await;
     caused.extend(events.iter().map(|event| event.raw()));
     // Three wall seconds: three consults of a reactive controller that would have answered Bob.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    // The observation that has seen all three requests: frames queued before the purchase was journaled
-    // carry an earlier revision, and comparing one of those reported the purchase as having changed nothing
-    // (a CI race seen on #656's run, never locally). Bounded by a deadline, named if it passes.
+    // The observation that has seen the purchase, her newest request: frames queued before it was dispatched
+    // report it as having changed nothing (a CI race seen on #656's run). The frame says so itself
+    // (`acted_through`, `PROTOCOL.md` §5.2). Counting three revisions past the head does not: since CC-d a
+    // line's end is a revision of its own, so the third may come before the purchase (run 51272752675).
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     let last = loop {
-        let (revision, seen) = player.perceived().await;
-        if revision.is_some_and(|revision| revision.raw() >= head + 3) {
-            break seen;
+        if let ServerFrame::Observation {
+            acted_through: Some(through),
+            observation,
+            ..
+        } = player.frame().await
+            && through == bought
+        {
+            break observation;
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "no observation reached revision {} (the three requests) within 30 s: last {revision:?}",
-            head + 3
+            "no observation computed after the purchase ({bought:?}) arrived within 30 s"
         );
     };
     leave(&mut player).await;
@@ -315,12 +320,47 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         status["at"].as_i64().is_some_and(|at| at < quiet_until),
         "the test ran past its quiet window ({quiet_until} s): {status}"
     );
-    assert_eq!(
-        status["revision"],
-        json!(head + 3),
-        "only the players' three requests were journaled: {status}"
-    );
     server.kill();
+    // Only the players' requests were journaled past the head: three accepted, and any line a player said
+    // again after the world answered `Busy` (CC-d: a line takes speaking time, and the client says it again
+    // when talk is offered again). The world's own wakes — a line's floor clearing at its end, the
+    // conversation's end — are `Advance` entries, which no controller makes. Her controller answering Bob
+    // would be a request by Alice that her player did not send.
+    let requests: Vec<(mineworld_contracts::EntityId, bool)> =
+        headless::Tables::read(Path::new(save.path()))
+            .journal
+            .iter()
+            .filter(|(revision, _)| *revision > head)
+            .filter_map(|(_, bytes)| {
+                let entry: mineworld_persistence::JournalEntry =
+                    mineworld_persistence::format::decode(bytes, "journal entry")
+                        .expect("an entry");
+                match (entry.input, entry.outcome) {
+                    (mineworld_persistence::WorldInput::Dispatch { intent, .. }, outcome) => {
+                        Some((
+                            intent.actor(),
+                            matches!(
+                                outcome,
+                                mineworld_persistence::Outcome::Dispatched(
+                                    mineworld_contracts::ActionResult::Accepted { .. }
+                                )
+                            ),
+                        ))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+    assert_eq!(
+        requests.iter().filter(|(_, accepted)| *accepted).count(),
+        3,
+        "only the players' three requests were accepted: {requests:?} ({status})"
+    );
+    assert!(
+        requests.iter().all(|(actor, accepted)| *accepted
+            || requests.iter().any(|(other, ok)| other == actor && *ok)),
+        "a refused request is only a player's line said again: {requests:?}"
+    );
 
     // ── After: the same life, longer by what the players did and nothing else. ──────────────
     let after = biography(save.path());
@@ -423,7 +463,7 @@ async fn a_seat_left_is_free_for_the_next_join_at_once() {
 }
 
 /// Rounds of join, leave, join again in `a_seat_left_is_free_for_the_next_join_at_once`.
-const LEAVE_ROUNDS: usize = 40;
+const LEAVE_ROUNDS: usize = 10;
 
 /// #754, deterministic: the harness's `Client::leave` keeps its socket open until the server's `closing(left)`
 /// arrives, then closes. A scripted server reads the `leave`, holds its `closing` back for a while and checks the

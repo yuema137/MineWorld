@@ -253,6 +253,15 @@ pub enum KernelError {
         claimed_by: SystemId,
     },
 
+    /// A system declared an act as the actor's own will that it does not provide (`ARC-407`).
+    #[error("system '{system}' declares '{action_type}' as own will but does not provide it")]
+    OwnWillActNotProvided {
+        /// The system being installed.
+        system: SystemId,
+        /// The act it does not provide.
+        action_type: ActionTypeId,
+    },
+
     /// A system's `declaration()` handed back a declaration belonging to another system. Nothing in
     /// the type system stops that — `SystemDeclaration::of::<Another>()` is an ordinary expression —
     /// so installation compares the two, because a declaration is what ownership conflicts are
@@ -306,6 +315,20 @@ pub enum KernelError {
          which its own declaration does not list"
     )]
     EventTypeNotInSystemDeclaration {
+        /// The emitting system.
+        system: SystemId,
+        /// The kind of fact it emitted.
+        event_type: EventTypeId,
+    },
+
+    /// A system emitted a kind of fact its declaration calls internal
+    /// ([`SystemDeclaration::emitting_internal`](crate::SystemDeclaration::emitting_internal)) with an audience
+    /// other than `SystemInternal`: a fact declared to reach nobody may not be stated to somebody (`ARC-396`).
+    #[error(
+        "system '{system}' emitted event type '{event_type}', which its declaration calls internal, \
+         with an audience other than system_internal"
+    )]
+    InternalEventEmittedVisibly {
         /// The emitting system.
         system: SystemId,
         /// The kind of fact it emitted.

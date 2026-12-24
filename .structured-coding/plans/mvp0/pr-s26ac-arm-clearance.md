@@ -1,6 +1,45 @@
 # PR S26-ac — standing arms that clear the body core, then one relaxed hand for every body
 
-**Lifecycle:** DESIGN FROZEN 2026-12-05 (operator approved in the primary session: every question answered as recommended), revision 4 (2026-12-01). Revisions 2–4 answer red-team review
+**Lifecycle:** DESIGN FROZEN 2026-12-06, **revision 5** (§9a): the offline bake replaces O-1's runtime search,
+AC-5(b) is restated, AC-10 is moot, AC-11 (blends) is added, and AC-1 excludes the strap-grip arm (§9a.4b).
+- **Ruling.** The operator, 2026-12-06 evening, on the coordinator's list (the bake, recommended; AC-1 without the
+  grip arm, recommended): "我觉得这些可以都按建议". Relayed by the coordinator the same evening.
+- **Where r5 governs.** Wherever §§3–6 (revision 4) and §9a differ, §9a governs. In particular §§4.1–4.3's runtime
+  fields, queries and search become the bake's offline instrument (§9a.2).
+- **Ruling 2026-12-09 (operator-approved revision, relayed by the coordinator), all as recommended:**
+  1. **The stance is accepted:** each arm's measured minimum shoulder abduction per frame (§9a.4a, §9a.4c). The
+     look gate is closed. The range is as baked, superseded by ruling 7 below; "12–20°" was an understatement.
+  2. **The offline bake is the approved design:** the arm table is baked per Stand frame in the pipeline, and the
+     client looks it up (§9a.2). Revision 5 is operator-approved as dated here. This includes the sampled blend
+     check (AC-11: G-9w on the Stand ↔ Walk cross-fade; the end of #608's stand-up from sitting is recorded as the
+     limitation of §9a.4, since #608 is now on `main`).
+  3. **Vera's strap arm** is excluded from AC-1's ≤ 5 mm (§9a.4b). Its 37.2 mm reading is a recorded finding owed
+     by the grip lane.
+  4. **AC-11's bound is revised** (approved 2026-12-09): per arm, the drawn fade ≤ max(the worse drawn end, the
+     asset-only fade) + 0.1 mm (§9a.3, AC-11).
+  5. **Walking and jogging arm clearance (#794) is in B-3's scope.** Q-S36P2-2's "recorded, not judged" is lifted
+     for arms. This PR stays the Stand PR and lands first; the per-clip offline bake of `Walk` and `Jog_Fwd` follows
+     in the next PR, under its own design (G-9w / AC-1 per clip, with an AC-11-style blend rule).
+  6. **Grace's AC-11 exception (operator, 2026-12-09, option (a)):** her right arm's Stand ↔ Walk cross-fade reads
+     42.0 mm against AC-11's 41.9 mm. It is recorded as a finding at exactly that value
+     (`ground_findings.json`, `arms.blend.Right.limb_mm`, 42.0 mm), so any growth fails CC-10. Its single owner is
+     S26-ad, the walking and jogging arm bake (design PR #802, tracked by #794). **2026-12-11:** after #787's refit
+     and the re-bake, the 22-body run recorded 41.9 mm, at the bound. The finding was removed as stale, then
+     **restored at 42.0 mm** under condition C2-1 (§10): at raw precision the fade is 41.950 mm against the walk's
+     41.787 mm, 0.064 mm over the slack, and recorded at 0.1 mm it reads 41.9 or 42.0 from run to run. S26-ad
+     still judges this fade at its 5 mm transition rule (#802 §2.5).
+  7. **The stance's range is the baked one (operator, 2026-12-11, "接受，按实际角度合并", relayed by the
+     coordinator):** the stance is the baked minimum abduction, 9.6–26.4° over all 22 bodies. That replaces the
+     "12–20°" wording of ruling 1. Most arms fall in 12–20°; the outliers are Ines's right arm (9.6–10.4°) and
+     Grace's right arm (25.6–26.4°). Both were already in the tables the operator judged, and #787's refit did
+     not change them.
+- **The relaxed hanging hand (C3) is not in this PR.** It folds the skin at the knuckles on every body (§9a.4c), which
+  is step-26 F-S26-12's weight defect. The tool route is a re-derivation of the hand weights in pipeline stage 8b,
+  which re-exports every body: a separate batch, not a pose fix. So every body keeps the clip's default hand pose
+  (no finger keys on `Stand`, as on `main`). The tables are baked with that hand, and `hand_pose.gd` is one of their
+  inputs, so the C3 change after F-S26-12 makes every table stale in CC-15 until re-baked. AC-7 moves with C3.
+- **Revision 4's own lifecycle.** DESIGN FROZEN 2026-12-05 (the operator approved in the primary session: every
+  question answered as recommended), revision 4 (2026-12-01). Revisions 2–4 answer red-team review
 `_reviews/658-20261130.md` (FREEZE-AFTER-FIXES): H1, H2, M1–M3, L1–L3, then R2-H1, R2-M1 and R3 (the wrist search), listed in §9. Implementation starts in a fresh session
 after this design PR merges.
 **Ruling:** on 2026-11-30 the operator chose option A ("都按你的推荐"), relayed by the coordinator. Re-solve the
@@ -346,14 +385,225 @@ below: the grip stays outside `ArmClearance`, and F-S26-12 stays a separate foll
 | R2-M1 size and budget | Arithmetic corrected and measured on Bob and Alba (§4.1). 10 mm cells, ±60 mm band and delta encoding are the default: ≈ 0.094 MB per body, ≈ 2.1 MB for 22. Godot `ImageTexture3D` R8 `.res` storage. AC-10 capped at 3 MB. Base re-measured at C1. |
 | R3 wrist push undefined in the band | The gradient push is replaced by the same measured search as the shoulder: the smallest lateral offset at which every `hand`/`sleeve` point clears by 5 mm, a 10 mm coarse scan before bisection (not assumed monotone), capped where the IK leaves the AAOS ranges, `unreached` otherwise (§4.3.2). The shoulder search also scans first (2° steps). The band and AC-10 are unchanged. |
 
+## 9a. Revision 5: the offline bake (DESIGN FROZEN 2026-12-06)
+
+**Status: frozen.** The operator ruled 2026-12-06 ("我觉得这些可以都按建议"), relayed by the coordinator. This
+section governs wherever it differs from §§3–6. The look of the resulting stance is still pending the operator's
+visual confirmation, a gate before merge (see the header). Red-team view:
+`/Users/yuema137/mineworld-worktrees/_reviews/s26ac-ac9-20261206.md` (the bake, under the conditions below).
+
+### 9a.1 Why: AC-9 fails O-1 by two orders of magnitude, and the solve is nearly constant
+
+- **Cost, measured** (`_evidence/s26ac/bench/bench.gd`, Godot 4.7.2 headless, this machine). CPU skinning of the
+  ≈ 4,700 query vertices costs 1.5 ms per body-frame. A trilinear field sample costs ≈ 1.3 µs in GDScript. One arm's
+  search, with early rejection, still touches ≈ 4,900 samples: the accepting abduction step (≈ 1,440 points), the
+  wrist step (≈ 1,960) and the trunk re-check (≈ 1,440). Both arms then cost ≈ 13 ms per body per frame (≈ 25 ms
+  without early exit). Each candidate wrist offset also needs its own two-bone solve and re-skin, which
+  `TwoBoneIK3D`, a node modifier, cannot provide inside a scan.
+- **Budget.** AC-9 allows +0.3 ms p95 for the whole crowd view. §4.5's fallback (stand down beyond 20 m) still runs
+  every body inside 20 m, which is the crowd view. O-6 fails AC-5 by construction.
+- **What it would take at runtime.** The red team estimates optimised GDScript at 0.3–1 ms per body (subsampling to
+  the 10 mm cell, rigid bone-frame points, warm-started search). Only native code (GDExtension) reaches tens of µs.
+  That is a three-platform build toolchain, CI and release work: a material dependency this design never scoped.
+- **The solve barely moves** (prototype `_evidence/s26ac/proto/proto.py`, `bob.txt`, `vera.txt`, `wes.txt`). It
+  used G-9w's own query vertices and core shell, libigl signed distance with the winding-number sign, the 2° abduction
+  scan, then the 10 mm lateral scan, on every 33rd Stand frame of a kept dump. Smallest clearing abduction per arm
+  over the sampled frames:
+
+  | Body | Left arm | Right arm | Lateral shift | Unreached |
+  | --- | --- | --- | --- | --- |
+  | bob-achterberg | 14–16° | 16° | 0 mm | 0 |
+  | vera-lindgren | (strap grip, skipped) | 12–14° | 0 mm | 0 |
+  | wes-calloway (neck-lane dump, 2026-12-05) | 16–18° | 18–20° | 0 mm | 0 |
+
+  Each arm varies by one 2° scan step over the loop, and once abducted the forearm and hand clear the thigh with no
+  lateral shift. A runtime solve therefore buys little responsiveness for its cost. The prototype's own limits must
+  not carry into the bake: 12 of 394 frames, no bisection, query points rotated rigidly instead of re-skinned.
+  So far no body needs more than 20°, well inside AAOS abduction (§7's armpit stop rule did not trigger on these three).
+
+### 9a.2 The revision (smallest diff to §§3–6)
+
+O-1's runtime search is replaced by **O-3 carried out with O-1's measured search**: the same search, run offline in
+the pipeline, per body and per Stand frame. The client applies its result.
+
+- **Bake stage** (`cast.py arm-bake`, pipeline only). Per body, per arm (Vera's strap arm skipped, §4.3.5), for
+  **every one of the 394 Stand frames** (not samples), it runs §4.3's search in full: the 2° abduction scan with
+  bisection to 0.1°, the 10 mm lateral scan with bisection to 1 mm, the trunk re-check (at most two rounds), and the
+  AAOS caps. Inputs:
+  - the body's measured surface: §4.1's fields, or G-9w's instrument directly; the fields become pipeline-only;
+  - G-9w's query vertices, re-skinned per candidate;
+  - c from `contact_tolerances.json`.
+  It is computed on the **drawn pose**: the AnimationTree, then `Posture` (its constants as shipped), then
+  `GroundContact`, exactly as the ground dump draws it.
+- **Table.** Per body, per arm, per Stand frame: θ (degrees), s (in rest-hips units, so a uniform scale keeps it
+  exact), and the frame's `unreached` flag. A few KB per body.
+  - **Input hash:** the Stand clip, the body mesh and skin, the `Posture` constants, `contact_tolerances.json` and the
+    bake code. It is recorded beside the table and verified by `scripts/check_cast.py`. A stale hash fails, as a
+    `ground` block measured under another tolerance file does.
+  - The table is derived data, never hand-edited, the same status as `sit_zones.json`.
+  - An `unreached` frame is reported with its residual depth and keeps θ = s = 0. It is never forced to a limit, and
+    AC-4 still requires 0 of them.
+- **Client** (`ArmClearance`, after `FootGrounding`). Per frame it reads the Stand clip's own playback position and
+  interpolates the table between frames. It applies θ (rest-relative abduction about the body's forward axis through
+  the shoulder) and s (a lateral-only `TwoBoneIK3D` wrist target, forward and vertical 0), scaled by Stand's blend
+  weight. `LimitAngularVelocityModifier3D` then rate-limits the result at `max_arm_deg_per_s`.
+  - Cost: O(1) per arm per frame.
+  - **Refusal:** a table whose clip hash differs from the playing `Stand` is not applied at all, and the client logs
+    it once, naming the body. A stale table never corrects a different recording; the idle keeps driving.
+- **Gate (C2) unchanged.** G-9w judges the drawn pose over two continuous loops, modifier on, and the asset-only
+  reading stays recorded. G-9w remains the independent judge. The bake's own search is not trusted to pass.
+
+### 9a.3 Acceptance changes
+
+- **AC-1–AC-4, AC-6–AC-8:** unchanged.
+- **AC-5(a):** unchanged. A frame whose every query point is already clear by c bakes to θ = s = 0 exactly, and the
+  drawn joints equal the clip's within 0.5°.
+- **AC-5(b), restated for the bake.** The planted `--plant-arm-adduct` clip (the measured smallest abduction at which
+  the asset-only run reads ≤ −c on every frame of Vera and Bob) is **re-baked**: its table must be θ = s = 0 on every
+  frame. The client run with the planted clip and its own table must then equal the planted clip within 0.5° on every
+  frame. Applying the unplanted table to the planted clip must be **refused** by the clip-hash check, not applied.
+  This is the planted stale-table case.
+- **AC-5's jitter clause:** unchanged (frame-to-frame angular velocity ≤ the clip's maximum + `max_arm_deg_per_s`).
+- **AC-9:** met by construction. The applier's cost is still measured with the slice's `--frametime` (RL-b) on the
+  crowd view, ≤ 0.3 ms p95.
+- **AC-10: moot.** The fields are pipeline-only inputs and never enter `3d.pck`. Only the tables ship, a few KB per
+  body. Their total is reported against the same budget measurement.
+- **AC-11 (new, blends).** G-9w is sampled on cross-fade frames, recorded and bounded:
+  - Stand → Walk and Walk → Stand: the blend position ramped through the `Locomotion` space at the client's own
+    rate, every frame of the ramp dumped full;
+  - after #608 lands, its `StandUp` → `move` → Stand end.
+  - Bound: `arms.blend.hand_mm` and `limb_mm` are no deeper than the larger of the two endpoint poses' readings
+    (Stand drawn and the gait's recorded walk reading) + 0.1 mm. A linear weight cannot be shown to clear a cross-fade
+    by c, but it must never make one worse than either end.
+  - If the operator prefers not to gate it now, it is recorded only, and the limitation below is stated in the PR.
+  - **Revised bound, operator-approved 2026-12-09** (relayed by the coordinator, as proposed):
+    - Per arm, the drawn fade's depth is ≤ max(the worse drawn end, the asset-only fade) + 0.1 mm. The
+      correction may never make a fade worse than the uncorrected fade, nor worse than either end.
+    - Vera's strap-grip arm is excluded from AC-11, as it is from AC-1.
+    - Why: the first full run measured drawn fades of 5.5–13.0 mm (hand) on five bodies (alba, carol, grace, hana,
+      ivan), at the fade back into Stand, between ends of 0.0 mm. The asset fades on the same bodies read 32.6–75.1
+      mm. The correction improves every fade, but an intermediate of two clear poses need not be clear, so the
+      frozen bound failed by construction.
+    - Implementation: `ground.blend_failures`, judged after the asset-only run on G-9w's per-arm readings
+      (`sides`).
+    - #608's `StandUp` → Stand end: the table's weight is 0 in every sit state (`Human.stand_weight`), so the
+      end of a stand-up is drawn as the asset until `move` resumes. It is recorded here as §9a.4's limitation,
+      not sampled.
+
+### 9a.4 What the bake cannot follow (stated limitation)
+
+- **Blends are approximate.** θ and s scaled by Stand's blend weight are a linear guess. They over-correct toward a
+  clip whose arms are already out (the walk's swing) and under-correct toward one whose arms are further in (the end
+  of #608's `StandUp`). Two Stand instances at different phases in one blend are not represented. AC-11 bounds the
+  effect; it does not make a cross-fade clear by c.
+- **A new clip, body or `Posture` change needs a re-bake.** The input hash makes a stale table fail `check_cast`, and
+  the client refuses it. A forgotten re-bake therefore fails CI and leaves the idle uncorrected, never wrongly
+  corrected.
+- **Held items** other than Vera's strap do not exist yet. A later held item needs its own table or an exclusion,
+  decided then.
+- O-1 would have followed each of these live, but it was never proven on blends either: it was judged on the same
+  two Stand loops.
+
+### 9a.4a The minimum angle, bisected (the look)
+
+The operator reads the after stills (`_evidence/s26ac/stills/`) as arms held visibly out. Those stills used the 2°
+grid's first clearing step, rounded up per arm (Bob 16/16°, Vera R 14°, Wes 18/20°). The prototype was re-run with
+bisection to 0.1° inside the first clearing interval, as §4.3.1 specifies, on every 9th Stand frame (44 frames per
+arm; `proto/{bob,vera,wes}-bisect.txt`):
+
+| Body | Arm | Min | Mean | Max (the loop's worst frame) |
+| --- | --- | --- | --- | --- |
+| bob-achterberg | Left | 13.9° | 14.9° | 15.8° |
+| bob-achterberg | Right | 14.7° | 15.2° | 15.6° |
+| vera-lindgren | Right | 11.8° | 12.4° | 12.9° |
+| wes-calloway | Left | 15.2° | 15.7° | 16.3° |
+| wes-calloway | Right | 17.4° | 18.8° | 19.4° |
+
+- Bisection saves 0.2–1.9° against the stills, not more. A per-frame bake follows the mean, not the max, so the drawn
+  arm sits about 1–2° under the stills on most frames.
+- With bisection, Bob needs a 10 mm lateral wrist offset on three of 88 arm-frames (`stand:72` left; `stand:108` and
+  `stand:243` right). Elsewhere it is 0.
+- What sets the angle is the clearance c = 5 mm outside the core, applied to every `upper_arm` and `sleeve` query
+  vertex. These bodies' sleeves sit 50–70 mm inside their own cardigan or jacket front at rest of the idle
+  (`proto/*.txt`, "upper"), so a smaller angle cannot clear without changing c (a frozen bound, `contact_tolerances.json`)
+  or the asset.
+
+### 9a.4b Vera's strap-grip arm and AC-1 (option (a), FROZEN 2026-12-06)
+
+- G-9w on `main` (`_evidence/s26ac/i704/main2.log`, `cast.py ground --only vera-lindgren`):
+  `ground: vera-lindgren: G-9w Left sleeve, stand frames 0–393, 37.2 mm inside the core (bound 5 mm,
+  self.limb_in_trunk)`. That is Vera's left arm, the strap grip, on every Stand frame.
+- §4.3.5 and §8's ruling keep the grip outside `ArmClearance`, and G-9w tests both of the protagonist's arms
+  (Q-CC10-4). So AC-1 ("on every body … `limb_mm` ≤ 5 mm, `ground_findings.json` keeps no `arms.stand.*` entry")
+  cannot pass for Vera as frozen, under O-1 or under the bake. Her after still keeps 36.5 mm in that arm.
+- **Frozen (a), operator 2026-12-06:** AC-1 excludes the grip arm. Vera's left-sleeve `arms.stand.limb_mm` reading stays a recorded
+  finding in `ground_findings.json`, re-worded to name the strap grip, and owed by the grip lane (`Posture.holding_strap`).
+  `ground_findings.json` keeps no other `arms.stand.*` entry. CC-10 still fails it if it grows.
+- **Alternative (b):** re-derive the grip against the trunk inside this PR. That is out of scope (§8: the grip is
+  solved on the strap).
+
+### 9a.4c Evidence after the first bakes (2026-12-06; the look is still the operator's to judge)
+
+- **Real-client stills and clips** of Bob, Wes and Vera, before and after: `_evidence/s26ac/stills-real/`. Each is
+  the client's own build with the baked table applied. G-9w on the drawn pose, with the asset-only reading beside it
+  (`_evidence/s26ac/g9w3/judged.json`):
+
+  | Body | Asset limb / hand (mm) | Drawn limb / hand (mm) |
+  | --- | --- | --- |
+  | Bob | 86.6 / 95.8 | 3.9 / 0.0 |
+  | Wes | 103.4 / 56.9 | 0.0 / 0.0 |
+  | Vera, right arm (her left grip arm keeps 37.2 mm, §9a.4b) | 49.5 / 12.7 | clear / 0.0 |
+
+  On all three: AC-2's forward wrist displacement is ≤ 0.6 mm, and AC-5's arm speed stays under the asset's own. The
+  garments render clean, but the stance reads as arms held out, about 15° on Bob and up to 19° on Wes.
+- **Would another rotation direction give a more natural pose?** No. Measured with the same instrument and bound
+  (`_evidence/s26ac/proto/directions.py`, `dir-bob.txt`, `dir-wes.txt`; 12 Stand frames per body):
+  - Shoulder flexion alone needs 31–66° and puts the hand 290–530 mm forward.
+  - Rotating the arm chain about the vertical never clears within 90°.
+  - The best abduction + flexion combination saves 0–6° of abduction (only on Wes's right arm and Bob's right arm),
+    at the cost of a hand 21–86 mm forward, which AC-2 forbids.
+  - The binding constraint is the `upper_arm` and `sleeve` query vertices against the wearer's own garment bulk at
+    the flank, at c = 5 mm. Once the abduction clears them, the hand ends 66–160 mm clear of the core.
+  - So the operator has exactly two levers on the look: the bound on `upper_arm`/`sleeve` vertices against the
+    wearer's own garment (`contact_tolerances.json`), or a garment re-fit at the flank. Changing the search
+    direction is not one.
+- **The hanging hand reads as a claw because the skin folds, not because of the angles.**
+  - The drawn finger angles are exactly `HandPose.HANGING` on every body: PIP 18–25°, DIP 1–12°, MCP about 20° added
+    to each body's own rest (`_evidence/s26ac/fingers.txt`, seven bodies). The same hand is used everywhere.
+  - The skin between the fingers and at the knuckles folds through itself: back-face shards between index and
+    middle, and a bunched palm (`_evidence/s26ac/hands/bob_{left,right}_compare.png`, the real client, rest hand
+    against `HANGING`).
+  - This is step-26 F-S26-12, palm skin weighted to the proximal phalanges, and C3 as written would fail its own AC-7
+    fold check. The coordinator is taking a sequencing change to the operator: C3 waits for F-S26-12 (hand weights
+    re-derived in pipeline stage 8b).
+- **Baking is paused** until the operator rules on the stance. The tables code, the applier, CC-15 and the tests
+  stay on the branch. When the 22 bodies are baked, they are baked with whichever hand ships: `hand_pose.gd` is one
+  of each table's inputs, so a later hand change makes every table stale in CC-15 until re-baked. The three tables
+  baked so far (Bob, Wes, Vera, with `HANGING`) are evidence for the stills and will be re-baked then.
+
+### 9a.5 Commit plan delta
+
+- **C1** becomes: `mwcast/arm_bake.py` (the search, with its fixtures: a sphere field against the analytic distance
+  within half a cell, a planted sign flip, and a planted arm that must bake non-zero), the `cast.py arm-bake` stage,
+  per-body tables plus input hashes, `check_cast` verification, `scripts/arm_clearance.gd` (the applier and the
+  refusal), `assets/characters/arm_clearance.json` (references only, §4.4), `human.gd`, `PRESENTATION.md`,
+  `pose_sheet.py` COPIED, PIPELINE.md §15.
+- **C2** gains AC-11's blend sampling.
+- **C3:** unchanged.
+
 ## 10. Execution ledger (writable after freeze)
 
 Branch `mvp0/pr-s26ac-arm-clearance-impl`, worktree `/Users/yuema137/mineworld-worktrees/impl-s26ac`, base
 `origin/main` `ee7bf46a5`. Evidence under `/Users/yuema137/mineworld-worktrees/_evidence/s26ac/`.
 
-**Status on `main`:** only C0 below has landed, through its own PR (#717). C1 onward is on the implementation branch
-and **stopped at AC-9** (O-1's runtime cost). It waits for the operator's ruling on a revised design. Nothing beyond
-C0 is under way on `main`, and §§1–8 describe a design whose runtime part is not built.
+**Status:** C0 landed on `main` through its own PR (#717). C1 stopped at AC-9 (O-1's runtime cost) until the
+operator froze revision 5 on 2026-12-06. C1 onward is implemented on this branch to §9a; the branch was rebuilt on
+`origin/main` `a7559b9d7` without a duplicate of C0. **2026-12-09:** C1–C2 complete, every AC evidenced below; AC-11
+fails on one arm (Grace's right, by 0.1 mm beyond the slack), recorded as a finding owed by S26-ad (#802) under
+header ruling 6. C3 is out (#789). **Before merge (#801 red-team condition 2):** #787 merges first; then this
+branch merges `main`, re-bakes the 19 re-fitted bodies' tables, re-records every neck block with the tables applied
+(dropping this branch's Felix and Greta neck findings), and shows all 19 within bounds. **Done 2026-12-11**,
+§10 "Condition 2".
 
 ### C0 — issue #704: the record path, reproducible by one command (bounded tooling fix, before C1)
 
@@ -379,3 +629,204 @@ C0 is under way on `main`, and §§1–8 describe a design whose runtime part is
   diagnoses. `test_ground.py` 13 passed. Mutations planted and caught: the positive check removed (the #704-shape
   test with a clean log and the missing-row test fail); the import check removed (the import-error test fails); the
   script-error check removed (the #704 log test fails).
+
+### Stop on AC-9 (2026-12-06) and the revision 5 proposal
+
+- Before C1's runtime was built, a GDScript micro-benchmark (`bench/bench.gd`) put O-1 at ≈ 13 ms per body-frame
+  against AC-9's +0.3 ms for the crowd. Reported to the coordinator. The red team concurred with an offline bake
+  (`_reviews/s26ac-ac9-20261206.md`). §9a held the proposal until the operator froze it as revision 5 on 2026-12-06. Before that, no field resource,
+  table or client applier is built until the ruling.
+- Offline prototype and stills (`proto/`, `stills/`) went to the coordinator for the progress page.
+
+### C2 (part) — the two-loop Stand protocol (common to O-1 and the proposal)
+
+- [x] Implementation: `godot/pose_sheet.gd` `_ground` plays one full Stand loop undumped, then dumps the second,
+  continuously (§4.5). The `--arm-clearance on|off` flag waits for the modifier.
+- [x] Deterministic validation (`c2/twoloop-off`, Vera and Bob, through the slot): every `stand`, `arms.stand`,
+  `arms.rest` and `stand_gates` reading equals the record. **Bounded discovery:** the later clips start at another
+  phase, so `walk.min_at_frame`, `jog.min_at_frame` and `arms.walk.at.limb` name other frame indices (same values),
+  and Vera's `neck.head_pitch_deg[1]` reads 4.7 against a recorded 4.6. Any re-record carries that churn. The
+  judged readings are unchanged, so AC-6's within-0.1 mm holds on these two bodies. The edited script parsed and ran:
+  the probe log has no `SCRIPT ERROR` (C0's refusal would have fired). `scripts/ci_gdparse.py
+  tools/character_pipeline/godot` is INCONCLUSIVE ("no main scene defined", killed at 600 s): that directory is not a
+  project.
+- [x] Logic review: the modifier forced off under `on` is the table-not-applied case: `ground.run` refuses it, and
+  removing that refusal fails `test_ground.py` (planted 2026-12-09, caught).
+
+### C1–C2 under revision 5
+
+Commits (branch, oldest first, after the merge of `origin/main` with #608 and #738 at `4a35dbad6`): `3452e2661`
+and `b351fcb46` (work in progress, squashed in effect by the later ones), `871b2233c` (C3 out, the 2026-12-09
+ruling), `de08912b8` (parallel bake), `9fdd88789` (first 22 tables), `bdf9ec95f` (rounds on the drawn pose),
+`08ce0a2c6` (AC-11 per arm, revised bound), `9eba78959` + `c2e84cb25` (rounds settle at the resolution),
+`a44875fb8` (the settled 22 tables), `79dc97ae4` (re-recorded ground blocks and findings), `b3671f543` (CC-15
+self-test case).
+
+Bounded discoveries and decisions inside §9a's contract (recorded as they arose):
+
+- **The search's surface is G-9w's whole core, per drawn frame.** §4.1's per-segment fields were a runtime proxy for
+  speed. Offline, the bake asks G-9w's own instrument (`contact.closest` and `contact.inside(confirm_sign=True)` on
+  `core_shell`) of every drawn Stand frame. This is exact where the fields were approximate (bone-frame rigidity,
+  10 mm cells, the open trunk/thigh partition). The fields are not built.
+- **Re-skinning per candidate** is linear blend skinning of the one rotation applied to the whole arm chain, by each
+  vertex's limb weight share. It is exact for vertices weighted only to the arm chain, which covers the query
+  vertices (trunk share ≤ `MIX_W`). The lateral offset moves vertices rigidly with their dominant segment. G-9w
+  judges the drawn result regardless.
+- **Rounds on the drawn pose.** One bake from the asset pose left 6–10 mm drawn residuals on four bodies: flank and
+  thigh vertices partly weighted to the arm follow it, which the per-candidate skinning does not model. `arm-bake`
+  therefore iterates: round 1 bakes from the asset pose (arm clearance off), each later round re-probes with the
+  previous round's tables applied and adds the angle the drawn pose still needs (θ and s are additive). It stops when
+  no frame gains more than the search's resolution (0.1°, 1 mm), at most `ROUNDS = 6`; a body still moving after
+  that is `unreached` ("not settled") and CC-15 fails it. All 22 bodies settled.
+- **The client's wrist offset is the bake's own two-bone solve**, ported to GDScript, not a `TwoBoneIK3D` node. That
+  way the drawn pose is the pose that was baked; the node's own solver could differ. Every baked `shift_m` is 0 on
+  all 22 bodies (abduction alone clears the hand); the solve stays for a later clip that needs it.
+- **The Stand clip's position** is read through `Human.stand_clip_position()`, `parameters/move/Locomotion/Stand/
+  current_position` under #608's state machine (verified on Godot 4.7.2). `Human.stand_weight()` scales the table:
+  0 outside the `move` state or when seated, otherwise 1 − blend / walk speed. The clip is 13.166 s, 395 frames at
+  30 fps (§4.5 said 394).
+- **No hanging hand (C3 out, ruling 2026-12-09).** The tables are baked with the clip's default hand; `hand_pose.gd`
+  is one of their inputs, so C3 after F-S26-12 (#789) makes every table stale in CC-15 until re-baked.
+- **Bake cost:** about 9 min per body-round (a 3 min probe, then 395 frames × 2 arms), batches in parallel processes;
+  the 22 bodies took four rounds in all.
+- **CC-15, not CC-14:** #608 took CC-14 and PIPELINE §15.4 first; this PR's check is CC-15 and §15.5.
+- **Ground probe on a broken build:** a scratch project that fails to compile leaves Godot running until the
+  probe's timeout. C0's refusal reads the log only afterwards. Recorded, not fixed here.
+- **CC-13a side effect (Felix, Greta).** With the tables applied, the standing neck link reading shifts uniformly
+  through the loop, +2.6 mm (Felix) and +1.5 mm (Greta): the cervicale is framed by a Kabsch fit on upper-chest
+  vertices, and those near the armpit follow the abducted upper arms by skinning. Both readings were already
+  findings owed by the neck re-fit; they are re-recorded at the new worst ends (−14.0, +19.0 mm) in
+  `neck_reference.json`. The estimator's sensitivity to arm pose is the neck lane's to judge.
+
+Implementation, validation and review per commit group:
+
+- [x] Implementation (C1): `mwcast/arm_bake.py`, `mwcast/arm_tables.py`, `cast.py arm-bake`,
+  `scripts/cast_arm_check.py` (CC-15) wired into `check_cast.py`, `clients/3d-spike/scripts/arm_clearance.gd`,
+  `human.gd`, `assets/characters/arm_clearance.json` (references only), 22 tables, `pose_sheet.py` COPIED,
+  PIPELINE.md §3 and §15.5, PRESENTATION.md §2.2 step 6.
+- [x] Implementation (C2): `pose_sheet.gd` `--arm-clearance on|off`, the two-loop protocol, `stand_clip` positions
+  and hash, the 90-frame cross-fade dump; `mwcast/ground.py` (the gate refuses a body whose table was not applied,
+  the asset-only run as `arms_asset`, AC-2/AC-5 via `mwcast/arm_drawn.py`, AC-11 per arm via G-9w `sides`).
+- [x] Deterministic validation (local, 2026-12-09):
+  - `cast.py ground --out _evidence/s26ac/ground22 --write`, all 22, through the general slot (1 h 9 min):
+    G-9w stand 0.0 mm (limb and hand, both arms) on 21 bodies and Vera's right arm. **AC-1 PASS** (Vera's strap arm
+    excluded by the ruling: 37.2 mm sleeve, 18.3 mm upper arm, re-recorded as a grip-lane finding).
+  - **AC-2 PASS:** wrist forward displacement ≤ 0.63 mm on every arm-frame (bound 1 mm); CC-11 reach at most
+    +0.2 mm against `main` (bound +5 mm).
+  - **AC-3 PASS:** CC-11 passes on all 22; the forearm pronation range moves by at most 0.1° against `main`.
+  - **AC-4 PASS:** every table's θ inside AAOS; `unreached` = 0 on all 22 (CC-15).
+  - **AC-5(a):** vacuous on this pack: no arm-frame is already clear (0 idle frames on 22 bodies), as §1 measured.
+    **Jitter clause PASS:** each arm's speed is at most 0.3°/s over the clip's own maximum.
+  - **AC-5(b) PASS** (Bob and Vera, `plant.log`, `plant2.log`):
+    - Measured plant: 17° is the smallest whole degree. At 17° and 18° the planted re-bake is θ = s = 0 on every
+      frame, with nothing added in round 1. At 16° Bob's right arm still needs up to 0.9° (3 rounds), so 16° does
+      not clear. The 15° run was stopped as moot.
+    - Refusal: the committed (unplanted) tables under the 17° plant, with arm clearance on, are refused for both
+      bodies: "baked under the adduction plant 0.0, running under -17.0; not applied". G-9w on the planted asset
+      pose then reads 0.0 mm.
+    - Bounded deviation from §9a.3's wording: the plant is applied at runtime and leaves the clip file unchanged, so
+      it is the table's recorded plant, not the clip hash, that refuses the table. The clip-hash refusal covers a
+      changed `stand_lib.glb`.
+    - Not run separately: the client run with the planted clip and its own all-zero table. With θ = s = 0 the applier
+      adds no rotation, so this holds by construction.
+  - **AC-6 PASS:** the asset-only run reproduces all 44 pre-PR `arms.stand.*` findings exactly (worst 0.0 mm).
+  - **AC-7:** moves with C3 (#789).
+  - **AC-8 PASS:** `test_walk_sheets.py` passes; the walk sheets are untouched (the table weight is 0 when
+    walking), and the before/after walk clips are identical.
+  - **AC-9 PASS (bench):** `bench/arm_cost.gd`, 21 cast bodies headless, off vs on, two rounds: p95 1.145 → 1.232 ms
+    and 1.158 → 1.256 ms (+0.09 to +0.10 ms, bound +0.3 ms). The slice's `--frametime` is not used: it is the
+    promenade with one body, and its run-to-run range (about 1 ms, step-15) is wider than the bound.
+  - **AC-10:** moot (§9a.3); the 22 tables are 394 KB raw, 18 KB gzipped.
+  - **AC-11:** PASS on every arm of every body but one: **Grace's right arm, limb 42.0 mm at blend frame 71, against
+    the allowed 41.9 mm** (max(drawn Stand 0.0, walk 41.8, asset-only fade 41.8) + 0.1). The depth is the walk's
+    own swing (walk frame 27 reads 41.8 mm in both runs); the residual table weight on the ramp back to walk adds
+    0.2 mm. **Recorded as a finding** at exactly 42.0 mm (header ruling 6), owed by S26-ad (#802, #794). CC-10
+    re-judges AC-11 on the committed blocks (`mwcast/arm_record.blend_failures` with `ground_findings.json`), so
+    a growth past 42.1 mm fails, and the finding goes stale once the fade passes.
+  - `check_cast.py` valid, `--self-test` 75 cases (AC-11 in CC-10: fails raw, excused at the finding, a 0.2 mm
+    growth fails, the strap arm skipped, a stale finding fails); CC-15 clean; pipeline `ruff check`, `ruff format --check`,
+    `pyright` clean; `test_ground.py`, `test_arm_bake.py`, `test_arm_drawn.py`, `test_arm_tables.py` 43 passed.
+  - Real-client stills (Bob, Wes, Vera, Grace; 4 Stand frames front and three-quarter, before above after; walk
+    clips side by side): `/Users/yuema137/mineworld-demos/progress/visual/evidence-20261209/s26ac/`.
+- [x] Logic review: mutations planted and caught: the AC-2 forward check disabled (`test_arm_drawn.py` fails); the
+  AC-11 slack widened to 1 mm (`test_ground.py` fails); the grip skip applied to every arm (`test_ground.py`
+  fails); CC-15's combined-hash comparison disabled (survived the self-test at first; `b3671f543` adds the case,
+  now caught); the table-not-applied refusal removed (`test_ground.py` fails); in CC-10's AC-11, the finding's
+  excuse ignored and the stale check removed (each fails the self-test).
+- [x] Debt (#801 red-team N1–N3):
+  - `godot/pose_sheet.gd` grows from 1,637 to 1,670 lines. That is existing debt, already twice the 800-line
+    warning on `main`. Its split by probe mode is issue #803, owned by the cast lane after S26-ad.
+  - The asset-only record path and AC-11 moved out of `mwcast/ground.py` into `mwcast/arm_record.py` (152 lines,
+    no numpy, so the checker imports it). `ground.py` is 546 lines against `main`'s 505; the remaining growth is
+    the gate's own table refusal and the two-loop motion checks.
+  - The new modules are 486 (`arm_bake.py`), 253 (`arm_tables.py`), 152 (`arm_record.py`), 138 (`arm_drawn.py`)
+    and 258 (`arm_clearance.gd`) lines.
+  - The neck estimator moving with the arm pose is noted in PIPELINE §15.3 as a known artefact owned by the neck
+    lane.
+
+### Condition 2 (#801 red team): after #787's neck refit (2026-12-11)
+
+- [x] Implementation:
+  - Merged `origin/main` with #787 (`a66b9050f`). `neck_reference.json` and the 19 re-fitted manifests take
+    `main`, so this branch's Felix and Greta neck findings are dropped. The `check_cast` self-test count is
+    reconciled (base 46, `main` +4, this branch +13).
+  - CC-15 then marked exactly the 19 re-fitted bodies' tables stale (their `.gltf` and `.bin` changed). They were
+    re-baked fresh from the asset pose: `cast.py arm-bake --batch 3 --write --only <19>`, through the general slot
+    (`_evidence/s26ac/rebake19.log`). Each batch settled in 4–5 rounds, with 0 unreached arm-frames.
+  - The angles are unchanged from before the refit within 0.1°: θ spans 9.6–26.4° over all 22 bodies, and every
+    s is 0. Only the input hashes and bisection crumbs moved.
+  - `cast.py ground --write` on all 22 with the tables applied (`_evidence/s26ac/ground22b/`) re-recorded every
+    ground block, neck included.
+- [x] Deterministic validation:
+  - AC-1: G-9w stand 0.0 mm (limb and hand, both arms) on all 21 bodies and Vera's right arm.
+  - **The `ground` run's exit code 1 is the two recorded findings, not a regression.** `cast.py ground` judges
+    raw and never reads `ground_findings.json`; CC-10 and CC-9 excuse findings on the committed records. Its two
+    failing bodies are exactly the recorded ones: Vera's strap arm (G-9w stand, 37.2 mm, grip lane) and Bob's
+    walk planted float (G-4w, 10.5/10.6 mm, recorded on `main` before this PR). `check_cast.py` on the
+    recorded blocks reports every manifest valid.
+  - CC-13 with no neck findings left: every body is inside its CC-13a bound. The closest are Felix −9.2..−5.8 mm
+    of ±13.0 (71 %), Carol −7.8..−5.3 of ±11.6 (67 %) and Nils −4.2..+6.9 of ±13.2 (52 %).
+  - Applying the tables moves a neck reading by at most 2.7 mm (Grace) against `main`'s records, which were taken
+    without tables. That is the artefact noted in PIPELINE §15.3.
+  - AC-11: every arm passes but Grace's right arm, which is restored as a finding (C2-1 below). The 22-body run
+    recorded 41.9 mm, exactly at the bound (walk 41.8 + 0.1).
+  - `check_cast.py` reports nothing but `valid`; `--self-test` 79 cases; CC-15 clean. The pipeline's
+    `ruff check` and 301 tests pass.
+- [x] Logic review: no rule code changed in this step. The merge resolution was checked by the self-test, by
+  CC-15 marking exactly the 19 refit bodies stale before the re-bake and none after, and by CC-10 catching the
+  stale Grace finding.
+
+### C2-1 (#801 red team): Grace's fade at the bound (2026-12-11)
+
+- **Raw values.** A single-body re-run with the dumps kept (`cast.py ground --only grace-liu --keep-dumps`,
+  `_evidence/s26ac/grace_raw.log`), replayed through `gate_g9w` with the rounding off
+  (`_evidence/s26ac/raw_depths.py`):
+
+  | Right sleeve | Drawn | Asset-only |
+  | --- | --- | --- |
+  | stand | 0.000 mm | 36.932 mm |
+  | walk end | 41.787 mm | 41.787 mm |
+  | cross-fade | **41.950 mm** (blend frame 71) | 41.787 mm |
+
+  The raw margin over AC-11's bound (41.787 + 0.1 = 41.887) is **+0.064 mm, a fail at raw precision**. The
+  rounded record reads 42.0 in this run and 41.9 in the 22-body run: the raw value sits at the 41.95 rounding
+  edge, and a sub-micrometre difference between runs decides the rounded digit.
+- **Precision AC-11 compares at.** G-9w records arm readings rounded to 0.1 mm (`gait._r`). AC-11 now compares
+  explicitly at that precision (`arm_record.PRECISION_DP`): each difference is rounded to 0.1 mm before it meets
+  the slack, so a float sum (0.7 + 0.1 = 0.7999…) never decides a verdict. The bound is not widened.
+- **The finding.** Restored at exactly 42.0 mm (the deeper rounded reading), owner S26-ad (#802). A finding is
+  stale only once its reading is clear of it by more than one recorded step (`STALE_STEP_MM` = 0.1 mm), so it does
+  not flip between excused and stale on the rounding edge. Growth past 42.1 mm fails. A reading of 41.8 or less
+  makes it stale.
+- [x] Implementation: `mwcast/arm_record.py` (`PRECISION_DP`, `STALE_STEP_MM`); `ground_findings.json`.
+- [x] Deterministic validation: `test_ground.py` 32 passed, with two new tests (the 0.1 mm comparison, and the
+  rounding-edge finding at 41.9 / 42.0 / 41.8 / 42.2); pipeline tests 302 passed; ruff, format and pyright clean;
+  `check_cast.py` valid with the finding, `--self-test` 79 cases. **Second platform:** CC-10 is pure Python on
+  the committed JSON; CI's Linux `check_cast` run on the pushed head confirms the verdict.
+- [x] Logic review: mutants caught: the naive float comparison (`depth <= allowed + slack`) fails the 0.1 mm
+  test; the stale step removed fails the rounding-edge test.
+- [x] Red-team nit (C2-1 pass): AC-11 refuses an input that is not already at 0.1 mm
+  (`arm_record.PrecisionError`, for the cross-fade, either end, the asset-only fade and the finding). On raw
+  depths, `round(diff, 1) <= 0.1` would let up to 0.149 mm through. `test_a_raw_reading_is_refused_by_ac11`
+  covers a raw fade (41.95), a raw end (41.787) and a raw finding (42.04). Mutant caught: the guard disabled.
+  `test_ground.py` 33 passed; pipeline 303 passed; `check_cast.py` valid on the records (all recorded at 0.1 mm).

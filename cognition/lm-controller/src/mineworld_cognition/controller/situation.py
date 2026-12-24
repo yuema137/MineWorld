@@ -8,15 +8,25 @@ reads the server's verdict (`available`) and computes nothing. Pure: no clock, n
 
 `plans` (`pr-le-leave-early.md` §0.4 item 1, LE-c C3) states the next part of my day as schedule discloses it
 (`agenda.next`) and, for a punctual part, about how long the way there takes, from movement's `ways` at the
-seat's stride cadence (`mineworld_sdk.ways`; one `walk-step` per wall second is `time_scale` world seconds). It
+seat's own walking speed (`gait`, `mineworld_sdk.ways`; a stride a world second, `ARC-391`). It
 states facts only and gives no advice about when to leave. `places` are the places a `go` may name: those in
 `ways`, then the next part's place if it is not among them, labelled from the name book and made unique.
+
+`speaking` (CC-d §4.2, ARC-393) passes on conversation's `speaking { until }` disclosure: who still holds the
+floor, so the prompt can say "Bob is still speaking". `talk_after`, for a seat that holds a decided line (the
+hosted seat), lists those whose `talk` the world refuses `busy` for a line in flight; it reads the offer and the
+disclosure only.
+
+`home` and `now_part` (`pr-lm-daily-life.md` D-LDL-1, D-LDL-2): my own `home` record names the place that is my
+home, labelled `my home`, or `<name> (my home)` once the name book holds its name (pr-home-pack §7: no second route
+for a name); it is always among `places`. `now_part` is the part of my day in force now, as schedule discloses my
+agenda to me, and whether I am at its place. A world without the records renders exactly as before.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from mineworld_sdk import door_names, ways
 from mineworld_sdk.wire.contract import Observation, PlaceId
@@ -27,11 +37,16 @@ from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
 from mineworld_cognition.memory.names import NameBook, tag_label
+from mineworld_cognition.memory.render import worded
 
 DISPLAY_NAME_COMPONENT = "display-name"
 PASSAGES_COMPONENT = "passages"
 PLACE = "place"
 AGENDA_COMPONENT = "agenda"
+HOME_COMPONENT = "home"
+HOME_SCHEMA = 1
+MY_HOME = "my home"
+SLEEP_UNTIL = ActionTypeId("sleep-until")
 WALKING_COMPONENT = "walking"
 NEEDS_COMPONENT = "needs"
 NEEDS_SCHEMAS = (2, 3)
@@ -39,15 +54,14 @@ NEEDS_SCHEMAS = (2, 3)
 `portions` on a kind's entry (ARC-375)."""
 OPENED_COMPONENT = "opened-units"
 ITEM_CATALOGUE = "item-catalogue"
+UNITS_COMPONENT = "units"
 ASLEEP_COMPONENT = "asleep"
 EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
-PROVISIONS_COMPONENT = "provisions"
 BALLOTS_COMPONENT = "ballots"
-VOTE = ActionTypeId("vote")
-PROPOSE = ActionTypeId("propose")
 SLEEP = ActionTypeId("sleep")
 TALK = ActionTypeId("talk")
+END_CONVERSATION = ActionTypeId("end-conversation")
 DAY_S = 86_400
 
 
@@ -93,10 +107,14 @@ class Offer(CognitionModel):
     up_to: int | None = None
     """The integer `amount` the complete affordance carries, when it carries one: the most the model may
     choose (an LM boss's `penalize`, `pr-le-leave-early.md` §0.5). Read from the payload; never a rule."""
+    wording: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The providing pack's sentence for the offer, read with my names (`ARC-396`): `buy one newspaper for $2.00
+    here`. When present the prompt shows it instead of the action type and its details; `None`, and left out of the
+    log, for an offer its pack does not word."""
     detail: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    """What a governance offer chooses (ARC-380): `yes on ballot 1: enact lateness-fines` for a `vote`,
-    `enact lateness-fines` for a `propose`; read from the payload and my `ballots` record. `None`, and left
-    out of the log, for every other offer."""
+    """When a complete `sleep-until` offer ends (D-LDL-3). `None`, and left out of the log, for every other offer.
+    A governance offer's choice is governance's own wording since FR-1 (`ARC-396`), so it is no longer composed
+    here."""
 
 
 class Place(CognitionModel):
@@ -115,6 +133,27 @@ class NextPart(CognitionModel):
     punctual: bool
     minutes: int | None
     """About how many world minutes the way takes at the seat's cadence; `None` when it is not in `ways`."""
+
+
+class SpeakingNow(CognitionModel):
+    """A person conversation discloses as speaking (`speaking { until }`, CC-d §4.2, ARC-393): their line ends at
+    `until`, in world seconds. `mine` when it is my own line. The world clears the record at `until`; the
+    instant is used for wording only, never to decide."""
+
+    label: str
+    until: int
+    mine: bool = Field(default=False, exclude_if=lambda value: not value)
+
+
+class CurrentPart(CognitionModel):
+    """The part of my day in force now, as schedule discloses my agenda to me (D-LDL-2), and whether I am at its
+    place. A habit I may ignore (CORE_CONCEPTS §14.1), never an order."""
+
+    label: str
+    place: EntityId
+    since: int
+    until: int
+    here: bool
 
 
 class Situation(CognitionModel):
@@ -141,18 +180,35 @@ class Situation(CognitionModel):
     """When my alarm rings, while I sleep and sleep discloses it (to the sleeper only)."""
     sleep_offered: bool = False
     """Whether sleep offers me `sleep` now (S35 N-e): the act takes `minutes`, so its offer is never complete."""
+    end_with: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The people conversation offers me `end-conversation` with now, by label (pr-conversation-closings G1): the
+    partners of my running, unparted conversations. Empty, and left out of the log, when none is offered."""
     governance: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The provisions and my open ballots, as `governance` discloses them to me (ARC-380), one line each;
     empty, and left out of the log, in a world without governance."""
+    speaking: tuple[SpeakingNow, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """Who is still speaking, me included, as conversation discloses it (`speaking`, CC-d §4.2): the floor is
+    theirs until their line ends. Empty, and left out of the log, when nobody is."""
+    talk_after: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """With `holding` only (the hosted seat, CC-d §4.4): the people the world refuses me `talk` with as `busy`
+    while they or I are disclosed speaking. A line to them is held until the line in flight ends, then sent
+    on the world's re-offer (`hold`). Empty, and left out of the log, otherwise."""
+    home: Place | None = Field(default=None, exclude_if=lambda value: value is None)
+    """My home as my own `home` record names it, with the label it has under `places` (D-LDL-1); `None`, and left
+    out of the log, without the record."""
+    now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
 
     @staticmethod
     def of(
-        observation: Observation, names: NameBook, *, stride_s: int = 1, locale: str = "en"
+        observation: Observation, names: NameBook, *, locale: str = "en", holding: bool = False
     ) -> Situation:
-        """`stride_s` is the world seconds between two strides of this seat's walk: `time_scale` for a seat
-        whose walk is paced at one `walk-step` per wall second. `locale` is the seat's language for the
-        people's descriptions (S30-k): the world's offered locale of it, else English."""
-        _learn(observation, names)
+        """`locale` is the seat's language for the people's descriptions (S30-k): the world's offered locale of
+        it, else English. How long a way takes follows from the seat's disclosed walking speed (`ARC-391`).
+        `holding` is whether the seat can hold a decided line until the floor is free (the hosted seat; a lockstep
+        consult is made at one instant and cannot): then a person whose `talk` is refused only for a line in
+        flight is in `talk_after`."""
+        learn_from(observation, names)
         people = _people(observation)
         labels = _labels(people, names)
         here_id = None if observation.self_location is None else observation.self_location.place
@@ -177,7 +233,17 @@ class Situation(CognitionModel):
             label = None if affordance.target is None else labels.get(affordance.target)
             if label is not None and label not in talk_to:
                 talk_to.append(label)
+        end_with: list[str] = []
+        for affordance in observation.affordances:
+            if affordance.action_type != END_CONVERSATION or not affordance.available:
+                continue
+            label = None if affordance.target is None else labels.get(affordance.target)
+            if label is not None and label not in end_with:
+                end_with.append(label)
+        speaking = _speaking(observation, labels)
+        talk_after = _talk_after(observation, labels, speaking) if holding else ()
         ballots = _ballots(observation)
+        kinds = _item_names(observation)
         offers = tuple(
             Offer(
                 number=number,
@@ -189,7 +255,10 @@ class Situation(CognitionModel):
                 ),
                 position=position,
                 up_to=_amount(affordance.payload),
-                detail=_governance_detail(affordance.action_type, affordance.payload, ballots),
+                wording=None
+                if affordance.wording is None
+                else worded.read(affordance.wording, names, kinds).text,
+                detail=_sleep_until_detail(affordance.action_type, affordance.payload),
             )
             for number, (position, affordance) in enumerate(
                 (
@@ -202,20 +271,30 @@ class Situation(CognitionModel):
         )
         my_sleep = _asleep_record(observation, observation.observer)
         known_ways = ways.of(observation)
-        next_part = _next_part(observation, known_ways, stride_s)
-        places = _places(known_ways, next_part, names)
+        next_part = _next_part(observation, known_ways, ways.speed(observation))
+        home_id = _home(observation)
+        now_part = _now_part(observation, here_id)
+        extras = (
+            None if next_part is None else next_part.place,
+            None if now_part is None or now_part.here else now_part.place,
+        )
+        places = _places(known_ways, extras, names, home_id)
+        home = next((place for place in places if place.entity == home_id), None)
         return Situation(
             me=labels.get(observation.observer, names.person(observation.observer)),
-            place=here,
+            place=here
+            if home is None or here_id is None or here_id.entity != home_id
+            else home.label,
             at=observation.at,
             present=tuple(present),
             talk_to=tuple(talk_to),
+            end_with=tuple(end_with),
             offers=offers,
             plans=_plans(next_part, places),
             places=places,
             next=next_part,
             walking=_component(observation, WALKING_COMPONENT) is not None,
-            feelings=_feelings(observation),
+            feelings=_feelings(observation, locale),
             food_energy=_food_energy(observation),
             opened=_opened(observation),
             asleep_since=None if my_sleep is None else my_sleep.since,
@@ -223,8 +302,66 @@ class Situation(CognitionModel):
             sleep_offered=any(
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
-            governance=_governance(observation, ballots),
+            governance=_governance(ballots),
+            speaking=speaking,
+            talk_after=talk_after,
+            home=home,
+            now_part=now_part,
         )
+
+
+SPEAKING_COMPONENT = "speaking"
+BUSY = "busy"
+
+
+def _speaking(observation: Observation, labels: dict[EntityId, str]) -> tuple[SpeakingNow, ...]:
+    """Every perceived person conversation discloses as speaking, in observation order (CC-d §4.2)."""
+    found: list[SpeakingNow] = []
+    for entity in observation.entities:
+        until = speaking_until(observation, entity.id)
+        label = labels.get(entity.id)
+        if until is not None and label is not None:
+            found.append(
+                SpeakingNow(label=label, until=until, mine=entity.id == observation.observer)
+            )
+    return tuple(found)
+
+
+def speaking_until(observation: Observation, entity: EntityId) -> int | None:
+    """When `entity`'s line in flight ends, from its disclosed `speaking { until }`; `None` when not speaking."""
+    for perceived in observation.entities:
+        if perceived.id != entity:
+            continue
+        for record in perceived.components:
+            payload = record.payload
+            if record.component_type == SPEAKING_COMPONENT and isinstance(payload, dict):
+                return _whole(payload.get("until"))
+    return None
+
+
+def _talk_after(
+    observation: Observation, labels: dict[EntityId, str], speaking: tuple[SpeakingNow, ...]
+) -> tuple[str, ...]:
+    """The people whose `talk` the world refuses `busy` while they or I are disclosed speaking: the floor, which
+    the world frees at the line's end (CC-d §4.3). Read from the offers and the disclosure; no rule is applied."""
+    if not speaking:
+        return ()
+    me_speaking = any(line.mine for line in speaking)
+    found: list[str] = []
+    for affordance in observation.affordances:
+        target = affordance.target
+        if (
+            affordance.action_type != TALK
+            or target is None
+            or affordance.unavailable_reason != BUSY
+        ):
+            continue
+        label = labels.get(target)
+        if label is None or label in found:
+            continue
+        if me_speaking or speaking_until(observation, target) is not None:
+            found.append(label)
+    return tuple(found)
 
 
 def _payload_person(payload: JsonValue, labels: dict[EntityId, str], names: NameBook) -> str | None:
@@ -253,33 +390,19 @@ def _ballots(observation: Observation) -> list[dict[str, Any]]:
     return [entry for entry in found if isinstance(entry, dict)]
 
 
-def _governance_detail(
-    action: ActionTypeId, payload: JsonValue, ballots: list[dict[str, Any]]
-) -> str | None:
-    """What a `vote` or `propose` offer chooses, in words, from its payload (ARC-380)."""
-    if not isinstance(payload, dict):
-        return None
-    if action == VOTE:
-        number = payload.get("ballot")
-        ballot = next((entry for entry in ballots if entry.get("ballot") == number), None)
-        asked = "" if ballot is None else f": {ballot.get('change')} {ballot.get('provision')}"
-        return f"{payload.get('choice')} on ballot {number}{asked}"
-    if action == PROPOSE:
-        return f"{payload.get('change')} {payload.get('provision')}"
-    return None
+def _sleep_until_detail(action: ActionTypeId, payload: JsonValue) -> str | None:
+    """When a complete `sleep-until` offer ends (D-LDL-3): sleep's own instant, `at`, as the time of day."""
+    at = payload.get("at") if action == SLEEP_UNTIL and isinstance(payload, dict) else None
+    return f"until {clock(at)}" if isinstance(at, int) and not isinstance(at, bool) else None
 
 
-def _governance(observation: Observation, ballots: list[dict[str, Any]]) -> tuple[str, ...]:
-    """One line per provision and per open ballot of mine, as `governance` discloses them (ARC-380)."""
+def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
+    """One line per open ballot of mine, as `governance` discloses them (ARC-380): what my `vote` offers ask.
+
+    No provision line (FR-1 §6.3, Q-FR-5): a static `Provision … in force` shown to everybody from genesis was a rule
+    shown to people who never perceived it. What a person knows of a provision is what they perceived — the
+    enactment, a posted notice, a worded deduction — and memory keeps it."""
     lines: list[str] = []
-    provisions = _component(observation, PROVISIONS_COMPONENT)
-    for entry in provisions if isinstance(provisions, list) else []:
-        if not isinstance(entry, dict):
-            continue
-        title = entry.get("title")
-        named = f"{title} ({entry.get('provision')})" if title else str(entry.get("provision"))
-        state = "in force" if entry.get("in_force") else "not in force"
-        lines.append(f"Provision {named}: {state}")
     for ballot in ballots:
         closes = ballot.get("closes_at")
         until = f" until {clock(closes)}" if isinstance(closes, int) else ""
@@ -329,13 +452,54 @@ def _asleep_record(observation: Observation, entity: EntityId) -> Asleep | None:
     return None
 
 
+def observer_asleep(observation: Observation) -> bool:
+    """Whether sleep discloses the observer as asleep now."""
+    return _asleep_record(observation, observation.observer) is not None
+
+
 def _whole(value: JsonValue) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _feelings(observation: Observation) -> tuple[Feeling, ...]:
-    """My needs, in the order the `needs` record's `words` map gives them. Nothing is named here: the pack's
-    own need names and words are passed on as they are."""
+def _felt_text(entry: dict[str, Any], locale: str) -> Feeling | None:
+    """One `felt` entry in `locale`'s server-rendered words, else English, else its slugs (PS-1 D-PS1-3)."""
+    texts: object = entry.get("texts")
+    chosen: object = None
+    if isinstance(texts, dict):
+        table = cast(dict[str, object], texts)
+        chosen = table.get(locale.replace("-", "_")) or table.get("en")
+    if isinstance(chosen, dict):
+        said = cast(dict[str, object], chosen)
+        said_state, said_word = said.get("state"), said.get("word")
+        if isinstance(said_state, str) and isinstance(said_word, str):
+            return Feeling(need=said_state, word=said_word)
+    state, word = entry.get("state"), entry.get("word")
+    if isinstance(state, str) and isinstance(word, str):
+        return Feeling(need=state, word=word)
+    return None
+
+
+def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ...]:
+    """What I feel: every `felt` list of every record about me, in record order, in the owners' own words
+    for `locale` (PS-1 D-PS1-3) — so a new pack's felt states reach the prompt and the `feeling` trigger
+    with no change here. A record about anybody else is never read. With no `felt` anywhere (a world
+    recorded before PS-1), the `needs` record's `words` map as it was. Nothing is named or worded here."""
+    felt: list[Feeling] = []
+    for entity in observation.entities:
+        if entity.id != observation.observer:
+            continue
+        for record in entity.components:
+            payload = record.payload
+            entries: object = payload.get("felt") if isinstance(payload, dict) else None
+            if not isinstance(entries, list):
+                continue
+            for entry in cast(list[object], entries):
+                if not isinstance(entry, dict):
+                    continue
+                if (feeling := _felt_text(cast(dict[str, Any], entry), locale)) is not None:
+                    felt.append(feeling)
+    if felt:
+        return tuple(felt)
     needs = _component(observation, NEEDS_COMPONENT)
     words = needs.get("words") if isinstance(needs, dict) else None
     if not isinstance(words, dict):
@@ -432,7 +596,7 @@ def _item_names(observation: Observation) -> dict[EntityId, str]:
 
 
 def _next_part(
-    observation: Observation, known: tuple[ways.Way, ...], stride_s: int
+    observation: Observation, known: tuple[ways.Way, ...], speed_mm_s: int
 ) -> NextPart | None:
     following = _agenda_next(observation)
     shift = _next_shift(observation)
@@ -452,7 +616,7 @@ def _next_part(
         place=EntityId(entity),
         from_at=from_at,
         punctual=punctual,
-        minutes=None if way is None else ways.minutes(ways.estimate(way, stride_s)),
+        minutes=None if way is None else ways.minutes(ways.estimate(way, speed_mm_s)),
     )
 
 
@@ -495,20 +659,64 @@ def _next_shift(observation: Observation) -> tuple[str, str, int, bool] | None:
     return SHIFT_LABEL, entity, from_at, True
 
 
+def _home(observation: Observation) -> EntityId | None:
+    """My home's place, from my own schema-1 `home` record (`{"place": {"entity": …}}`); `None` without one, or
+    for a record that does not read."""
+    for entity in observation.entities:
+        if entity.id != observation.observer:
+            continue
+        for record in entity.components:
+            if record.component_type != HOME_COMPONENT or record.schema_version != HOME_SCHEMA:
+                continue
+            place = record.payload.get("place") if isinstance(record.payload, dict) else None
+            found = place.get("entity") if isinstance(place, dict) else None
+            return EntityId(found) if isinstance(found, str) else None
+    return None
+
+
+def _now_part(observation: Observation, here: PlaceId | None) -> CurrentPart | None:
+    """schedule's agenda in force (`place`, `label`, `since`, `until`, flattened beside `next`), and whether my
+    location is its place; `None` without one, or for a record that does not read."""
+    agenda = _component(observation, AGENDA_COMPONENT)
+    if not isinstance(agenda, dict):
+        return None
+    place, label = agenda.get("place"), agenda.get("label")
+    since, until = _whole(agenda.get("since")), _whole(agenda.get("until"))
+    entity = place.get("entity") if isinstance(place, dict) else None
+    if not isinstance(entity, str) or not isinstance(label, str) or since is None or until is None:
+        return None
+    at = None if here is None else here.entity
+    return CurrentPart(
+        label=label, place=EntityId(entity), since=since, until=until, here=at == entity
+    )
+
+
 def _places(
-    known: tuple[ways.Way, ...], next_part: NextPart | None, names: NameBook
+    known: tuple[ways.Way, ...],
+    extras: tuple[EntityId | None, ...],
+    names: NameBook,
+    home: EntityId | None,
 ) -> tuple[Place, ...]:
+    """The places a `go` may name: `ways`, then those not among them of the next part, of the part in force when I
+    am not there, and my home. My home is labelled first, so its label stays as it is and a place of the same name
+    takes the ` (n)` (D-LDL-1)."""
     entities = [way.place for way in known]
-    if next_part is not None and next_part.place not in entities:
-        entities.append(next_part.place)
+    for extra in (*extras, home):
+        if extra is not None and extra not in entities:
+            entities.append(extra)
     seen: dict[str, int] = {}
-    places: list[Place] = []
+    labels: dict[EntityId, str] = {}
+    if home is not None:
+        named = names.name(home)
+        labels[home] = MY_HOME if named is None else f"{named} ({MY_HOME})"
+        seen[labels[home]] = 1
     for entity in entities:
+        if entity == home:
+            continue
         name = names.place(entity)
         seen[name] = seen.get(name, 0) + 1
-        label = name if seen[name] == 1 else f"{name} ({seen[name]})"
-        places.append(Place(label=label, entity=entity))
-    return tuple(places)
+        labels[entity] = name if seen[name] == 1 else f"{name} ({seen[name]})"
+    return tuple(Place(label=labels[entity], entity=entity) for entity in entities)
 
 
 def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, ...]:
@@ -529,12 +737,15 @@ def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, 
     )
 
 
-def _learn(observation: Observation, names: NameBook) -> None:
+def learn_from(observation: Observation, names: NameBook) -> None:
     """Teaches every disclosed display name first (R-P6-2), in observation order; then the name over each
     doorway of the observer's place (`door-names`, ARC-363); then labels each place that has no name yet by
     its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's `to_tags`. A name always
     wins over a tag label, and a tag label never replaces a name. The default name is taught, never a form
-    in another language: a seat has no language setting yet (pr-pdn OQ-3)."""
+    in another language: a seat has no language setting yet (pr-pdn OQ-3).
+
+    A host calls it before it absorbs facts perceived with the observation: a remembered line is stored as text, so a
+    fact absorbed first would keep `somewhere` and `an amount` for ever (FR-1 B5)."""
     for entity in observation.entities:
         for record in entity.components:
             if record.component_type != DISPLAY_NAME_COMPONENT:
@@ -544,6 +755,8 @@ def _learn(observation: Observation, names: NameBook) -> None:
                 names.learn(entity.id, name)
     for door in door_names.of(observation):
         names.learn(door.to, door.name)
+    for unit, symbol, scale in _units(observation):
+        names.learn_unit(unit, symbol, scale)
     for entity in observation.entities:
         if entity.entity_type == PLACE:
             _learn_tags(names, entity.id, entity.tags)
@@ -551,6 +764,26 @@ def _learn(observation: Observation, names: NameBook) -> None:
             if record.component_type == PASSAGES_COMPONENT:
                 for place, tags in _doorway_tags(record.payload):
                     _learn_tags(names, place, tags)
+
+
+def _units(observation: Observation) -> list[tuple[str, str, int]]:
+    """The unit formats an owner disclosed to me (`units`, `ARC-396`): each `{unit, symbol, scale}`. The reader
+    writes a worded amount with them and never learns what a unit measures."""
+    found = _component(observation, UNITS_COMPONENT)
+    entries = found.get("units") if isinstance(found, dict) else None
+    units: list[tuple[str, str, int]] = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        unit, symbol, scale = entry.get("unit"), entry.get("symbol"), entry.get("scale")
+        if (
+            isinstance(unit, str)
+            and isinstance(symbol, str)
+            and isinstance(scale, int)
+            and not isinstance(scale, bool)
+        ):
+            units.append((unit, symbol, scale))
+    return units
 
 
 def _learn_tags(names: NameBook, place: EntityId, tags: Sequence[str]) -> None:

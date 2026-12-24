@@ -2,7 +2,7 @@
 //! (`pr-playable-dialogue-memory.md` §5 C4, §6; operator requirement check 2).
 //!
 //! ```text
-//! mineworld server worlds/market-town --town --decisions … --solo --time-scale 3600 --save DIR
+//! mineworld server worlds/market-town --town --decisions … --solo --time-scale 12 --save DIR
 //!           --stop-on-stdin-eof                      plain clients hold alice and visitor (and, with the
 //!                                                    second seat, dev and erin) from genesis: nobody they
 //!                                                    hold moves, so Alice stays at her counter
@@ -43,6 +43,10 @@
 //! against the hosted model through the `openai` provider preset (its key from `OPENAI_API_KEY` in the
 //! environment; operator ruling 2026-12-06: the gate must pass on both models, §11.28). A preset brings its own
 //! endpoint, so setting `MINEWORLD_CORRECTION_GATE_BASE_URL` beside it is refused;
+//! `MINEWORLD_CORRECTION_GATE_KIND=anthropic` with `MINEWORLD_CORRECTION_GATE_BASE_URL=https://api.anthropic.com` and
+//! `MINEWORLD_CORRECTION_GATE_MODEL=claude-haiku-5-5` runs it on Claude through the Messages adapter, with the
+//! pre-registered settings (thinking off, effort `medium`, the system prefix cached; key from `ANTHROPIC_API_KEY`
+//! in the environment; `pr-haiku-backend.md` D-H-8): both variables are required, and a preset is refused;
 //! `MINEWORLD_CORRECTION_GATE_DRY=1` runs the same harness, gate
 //! configuration and evidence with the scripted model instead (no warm-up, no model call).
 
@@ -55,17 +59,22 @@ use std::process::ChildStdin;
 use std::time::Instant;
 
 use correction::evidence::{
-    dir_size, facts, isolated, machine_checks, no_trigger_replayed, others_acted, store_resumed,
-    write_evidence,
+    calls_of, checked_citations, cited_validly, dir_size, facts, isolated, machine_checks,
+    newest_action, no_trigger_replayed, others_acted, others_between, over_reasked, per_turn,
+    store_resumed, write_evidence,
 };
-use correction::people::{Agent, Held, Player, feed, hold, leave, own_component, whereabouts};
+use correction::people::{
+    Agent, Held, Player, feed, hold, hold_when_free, leave, own_component, whereabouts,
+};
 use correction::{
     ADMIN_TOKEN, ALICE_AND_DEV, ALICE_ONLY, ALICE_SPOT, AT_THE_COUNTER, CALL_CAP, CLOSES,
-    COUNTER_MM, FAST, LAST, Lines, Mode, NOT_STOLEN, OPENS, PLAYED, QUESTION, Run, SERVER_STOP,
-    UNRELATED, consult_on, fast_forward_to, keep_cassette, server_args, warm_up,
+    COUNTER_MM, LAST, LEDGER_CALLS_PER_HOUR, Lines, LiveKind, Mode, NOT_STOLEN, OPENS, PLAYED,
+    QUESTION, Run, SERVER_STOP, UNRELATED, consult_on, keep_cassette, now, server_args, warm_up,
 };
 use serde_json::{Value, json};
-use support::cognition::{Cognition, decisions, repository, seat_taken, store_rows, write_seats};
+use support::cognition::{
+    Cognition, decisions, repository, seat_retaken, seat_taken, store_rows, write_seats,
+};
 use support::{Captured, MARKET_PACK, SaveDir, Server, may_talk_to, run_command, talk};
 
 /// A hosted world and the standard input whose end stops it gracefully (`--stop-on-stdin-eof`).
@@ -121,7 +130,9 @@ struct Positioned {
 /// hold moves; the clock runs at 3 600× to 07:00 and then at Market Town's 12×. Alice is shown to be at her
 /// counter by her own observation, before any cognition process exists: no model is asked.
 async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
-    let directory = SaveDir::new("correction-memory");
+    // One scratch per scenario run in this process: the B2 dry cases may run side by side (support's `SaveDir` refuses
+    // a name already in use by another test of the process).
+    let directory = SaveDir::new(&mode.scratch());
     let root = PathBuf::from(directory.path());
     std::fs::create_dir_all(&root).expect("the scratch directory");
     let save = root.join("save").to_str().expect("UTF-8").to_owned();
@@ -133,7 +144,7 @@ async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
     write_seats(&root, MARKET_PACK, decisions_file);
     let decisions_path = repository().join(decisions_file);
     let decisions_arg = decisions_path.to_str().expect("UTF-8").to_owned();
-    let hosting = Hosting::start(&decisions_arg, &save, FAST).await;
+    let hosting = Hosting::start(&decisions_arg, &save, PLAYED).await;
     let mut alice = hold(&hosting.server, "alice").await;
     let window = hold(&hosting.server, "visitor").await;
     let pair = if mode.second_seat() {
@@ -151,7 +162,8 @@ async fn position(mode: &Mode) -> (Run, Hosting, Positioned) {
     } else {
         None
     };
-    let t0 = fast_forward_to(&hosting.server, OPENS).await;
+    let t0 = now(&hosting.server).await;
+    assert!(t0 >= OPENS, "the world begins at 07:00 (ARC-371): {t0}");
     let meals = feed(&mut alice).await;
     let needs = own_component(&mut alice, "needs").await;
     let (place, spot) = whereabouts(&mut alice).await;
@@ -231,7 +243,7 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
         .walk_there(window.id, place, Some(AT_THE_COUNTER))
         .await;
     let config = mode.write_config(&run.root, &hosting.server, "1", "store");
-    let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &[]);
+    let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &mode.env());
     tokio::time::sleep(NOT_STOLEN).await;
     assert!(
         cognition.ended().is_none() && !run.store.join("alice.resume").exists(),
@@ -254,6 +266,7 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
     };
     let first = run.lines.first();
     run.turn(&hosting.server, &mut player, &first).await;
+    let said_first = newest_action(run);
     if let Player::Window { held, .. } = player {
         leave(*held).await;
     }
@@ -267,6 +280,9 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
     if let Some(erin) = erin {
         private_exchange(run, erin).await;
     }
+    if !mode.gate() {
+        another_resident_acts(run, said_first).await;
+    }
     if let Player::Agent(agent) = player {
         agent.leave();
     }
@@ -279,6 +295,20 @@ async fn before_the_restart(mode: &Mode, run: &mut Run, hosting: Hosting, people
     keep_cassette(&run.root, "1");
 }
 
+/// The town lives on while they talk, which is what makes Alice's memory hers alone. Residents set out at rates per
+/// world hour (`ARC-392`), and four quick turns are about a world minute, in which often nobody does: the conversation
+/// stays open until somebody has.
+async fn another_resident_acts(run: &Run, since: u64) {
+    let deadline = Instant::now() + std::time::Duration::from_secs(120);
+    while others_between(run, since, newest_action(run) + 1) == 0 {
+        assert!(
+            Instant::now() < deadline,
+            "no other resident acted for 24 world minutes"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+}
+
 /// Erin tells Dev a private nonce in the park, where Alice is not: a fact Alice never perceives, held in the
 /// same memory home as hers.
 async fn private_exchange(run: &Run, mut erin: Held) {
@@ -288,7 +318,7 @@ async fn private_exchange(run: &Run, mut erin: Held) {
         .await;
     let secret = run.lines.secret();
     erin.client
-        .submit_accepted(talk(erin.id, dev, &secret))
+        .talk_accepted(talk(erin.id, dev, &secret), dev)
         .await;
     assert!(
         consult_on(&run.store, "dev", &secret).await.is_some(),
@@ -305,7 +335,7 @@ async fn after_the_restart(
     run: &mut Run,
     before: (String, Option<u64>, Vec<(i64, u64)>),
 ) {
-    let hosting = Hosting::start(&run.decisions, &run.save, &PLAYED.to_string()).await;
+    let hosting = Hosting::start(&run.decisions, &run.save, PLAYED).await;
     // §11.8: in the gate Bob stays held after the restart too, before cognition starts, so phase 2 holds Vera's
     // arrival and last line only.
     let bob = if mode.gate() {
@@ -316,8 +346,11 @@ async fn after_the_restart(
     let mut window = hold(&hosting.server, "visitor").await;
     assert_eq!(window.id, run.visitor, "the same visitor after the restart");
     let config = mode.write_config(&run.root, &hosting.server, "2", "store");
-    let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &[]);
-    seat_taken(&run.store, "alice", &mut cognition).await;
+    // The store keeps phase 1's resume file: the seat is this process's once the file is written again (a run whose
+    // turn 7 the budget refused stops this process at once, and must not stop it mid-import).
+    let started = std::time::SystemTime::now();
+    let mut cognition = Cognition::start(&run.root, &mode.program(), &config, &mode.env());
+    seat_retaken(&run.store, "alice", &mut cognition, started).await;
     // §6 row 6 (§11.10): the player re-enters only if she is not already at the counter, in the café's own frame.
     let (place, spot) = whereabouts(&mut window).await;
     let off =
@@ -387,7 +420,7 @@ async fn null_store_rebuild(
     retained: &(String, Option<u64>, Vec<(i64, u64)>),
 ) {
     let config = mode.write_config(&run.root, server, "null", "store-null");
-    let mut rebuilt = Cognition::start(&run.root, &mode.program(), &config, &[]);
+    let mut rebuilt = Cognition::start(&run.root, &mode.program(), &config, &mode.env());
     let empty = run.root.join("store-null");
     seat_taken(&empty, "alice", &mut rebuilt).await;
     rebuilt.stop();
@@ -410,7 +443,7 @@ async fn null_store_rebuild(
 /// LM → rule → person: a person takes Alice again and is the same Person, holding what she held, with every
 /// player line in her own conversation history.
 async fn the_same_alice(run: &mut Run, server: &Server) {
-    let mut alice = hold(server, "alice").await;
+    let mut alice = hold_when_free(server, "alice", NOT_STOLEN + NOT_STOLEN).await;
     assert_eq!(alice.id, run.alice, "the same Alice under every controller");
     let holdings = (
         own_component(&mut alice, "holdings").await,
@@ -497,12 +530,13 @@ fn alice_requests(run: &Run) -> Vec<String> {
 async fn corrected(mode: &Mode) -> Run {
     let (mut run, hosting, people) = position(mode).await;
     if let Mode::Live {
+        kind,
         base_url,
         model,
         preset,
     } = mode
     {
-        run.warmed = warm_up(base_url, model, preset.as_deref()).await;
+        run.warmed = warm_up(*kind, base_url, model, preset.as_deref()).await;
     }
     before_the_restart(mode, &mut run, hosting, people).await;
     let before = store_rows(&run.store, "alice");
@@ -587,6 +621,130 @@ async fn she_answers_with_the_corrected_place_after_a_restart() {
     );
 }
 
+/// B2's evidence readers on logged shapes (no process): (e) counts only checked recalls, never `no_value`; a re-ask is
+/// a second call after a content failure, and a rate-limited resubmit or a budget refusal is no call.
+#[test]
+fn the_evidence_reads_checked_recalls_and_calls_per_consult() {
+    let consult = json!({ "record": {
+        "proposal": { "recalls": ["[#5]", "[#7]", "[#9]"], "quoted": [
+            { "quote": "a b", "resolved": "[#5]", "outcome": "no_value", "fact": "a" },
+            { "quote": "c d", "resolved": "[#7]", "outcome": "resolved", "fact": "c" },
+            { "quote": "e f", "resolved": null, "outcome": "traced", "fact": "e", "sources": ["[#9]"] },
+            { "quote": "g h", "resolved": "[#11]", "outcome": "value_missing", "fact": "g" }
+        ] },
+        "attempts": [
+            { "layer": "content", "key": "k1", "failure": { "cls": "content", "reason": "unsupported_fact" } },
+            { "layer": "transport", "key": "k2", "failure": { "cls": "transport", "reason": "rate_limited" } },
+            { "layer": "none", "key": "k2", "failure": null }
+        ]
+    } });
+    assert_eq!(checked_citations(&consult), vec!["[#7]", "[#9]"]);
+    assert!(
+        !cited_validly(&consult, 5),
+        "a no_value recall is not valid for (e)"
+    );
+    assert!(cited_validly(&consult, 7) && cited_validly(&consult, 9));
+    assert!(
+        !cited_validly(&consult, 11),
+        "a refused recall is not valid"
+    );
+    assert_eq!(calls_of(&consult), (2, 1));
+    let refused = json!({ "record": { "attempts": [
+        { "layer": "none", "key": "k1", "failure": { "cls": "budget", "reason": "calls_per_wall_hour" } }
+    ] } });
+    assert_eq!(calls_of(&refused), (0, 0));
+}
+
+/// One of B2's dry cases (`pr-dialogue-b2-fact-recalls.md` §8.3) through the gate's configuration and the real
+/// processes: the run, and turn 7's logged consult.
+async fn dry_case(variant: &'static str) -> (Run, Value) {
+    let run = corrected(&Mode::variant(variant)).await;
+    let consult = run
+        .turns
+        .iter()
+        .find(|turn| turn.words == LAST)
+        .and_then(|turn| turn.consult.clone())
+        .expect("turn 7 was consulted");
+    (run, consult)
+}
+
+/// §8.3 (i): turn 7's first answer cites the code by the correction line, which only says "Same locker code". The
+/// controller refuses it (`unsupported_fact`) and re-asks once; the second answer cites each fact by the line that
+/// states it, so (e) holds, and turn 7 is charged two calls.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+async fn b2_dry_case_a_mention_only_code_is_reasked_once_and_then_cited() {
+    let (run, consult) = dry_case("reask_once").await;
+    assert_eq!(
+        calls_of(&consult),
+        (2, 1),
+        "turn 7: the first ask and one content re-ask"
+    );
+    assert_eq!(
+        consult["record"]["attempts"][0]["failure"]["reason"], "unsupported_fact",
+        "the first answer was refused for its code"
+    );
+    let facts = facts(&run);
+    for (check, holds, detail) in machine_checks(&run, &facts) {
+        assert!(holds, "{check}: {detail}");
+    }
+}
+
+/// §8.3 (ii): both answers state the code and cite it by a line that does not state it. The act is invalid and handed
+/// back (`fell_back`): the LM seat submits nothing for it (the rule controller answers or stays silent, §5).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+async fn b2_dry_case_an_unsupported_code_is_handed_back_and_never_spoken() {
+    let (run, consult) = dry_case("wrong_code").await;
+    assert_eq!(
+        (&consult["record"]["outcome"], &consult["record"]["cause"]),
+        (&json!("fell_back"), &json!("content")),
+        "the act is handed back"
+    );
+    assert_eq!(
+        calls_of(&consult),
+        (2, 1),
+        "one re-ask, then the safety rule"
+    );
+    let last = run
+        .turns
+        .iter()
+        .find(|turn| turn.words == LAST)
+        .expect("turn 7");
+    assert!(
+        last.reply.is_none() && consult["said"].as_array().is_none_or(Vec::is_empty),
+        "the LM seat said nothing for turn 7: the unsupported code was never spoken as remembered"
+    );
+}
+
+/// §8.3 (iii): both answers say only where the bag is and cite it by the first line, which names the old place. The
+/// fact is descriptive: the words stand (`acted`), the recall is recorded as `value_missing` and not cited, and the
+/// machine check (e) fails visibly.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+async fn b2_dry_case_an_unsupported_place_keeps_the_words_and_fails_e() {
+    let (run, consult) = dry_case("vague").await;
+    assert_eq!(consult["record"]["outcome"], "acted");
+    assert_eq!(calls_of(&consult), (2, 1));
+    assert_eq!(
+        consult["record"]["proposal"]["quoted"][0]["outcome"], "value_missing",
+        "the recall is recorded, not cited"
+    );
+    let reply = run
+        .turns
+        .last()
+        .and_then(|turn| turn.reply.clone())
+        .expect("turn 7 was answered");
+    assert!(reply.contains(run.lines.new), "the words stand: {reply:?}");
+    let facts = facts(&run);
+    let checks = machine_checks(&run, &facts);
+    let e = checks
+        .iter()
+        .find(|(check, _, _)| check.starts_with("(e)"))
+        .expect("(e) is checked");
+    assert!(!e.1, "(e) fails without a valid recall: {}", e.2);
+}
+
 /// The §6 live gate (operator-run, once, on the final head): the same scenario with the local model in `record`
 /// mode and the gate's configuration. It writes every artefact to `MINEWORLD_CORRECTION_GATE_OUT` and asserts
 /// only the harness's own integrity: the rubric is scored from that evidence (§6 Judges).
@@ -600,11 +758,19 @@ async fn the_bounded_live_gate() {
     let mode = if std::env::var("MINEWORLD_CORRECTION_GATE_DRY").is_ok_and(|dry| dry == "1") {
         Mode::scripted(true)
     } else {
-        Mode::live(
-            std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok(),
-            std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL").ok(),
-            std::env::var("MINEWORLD_CORRECTION_GATE_MODEL").ok(),
+        LiveKind::parse(
+            std::env::var("MINEWORLD_CORRECTION_GATE_KIND")
+                .ok()
+                .as_deref(),
         )
+        .and_then(|kind| {
+            Mode::live_of(
+                kind,
+                std::env::var("MINEWORLD_CORRECTION_GATE_PRESET").ok(),
+                std::env::var("MINEWORLD_CORRECTION_GATE_BASE_URL").ok(),
+                std::env::var("MINEWORLD_CORRECTION_GATE_MODEL").ok(),
+            )
+        })
         .unwrap_or_else(|refusal| panic!("{refusal}"))
     };
     let started = Instant::now();
@@ -613,11 +779,19 @@ async fn the_bounded_live_gate() {
     let checks = machine_checks(&run, &facts);
     let warmed = run.warmed;
     let ledger = run.ledger_calls();
+    let consults = decisions(&run.store, "alice");
+    let reasked = over_reasked(&consults);
     let calls = json!({
         "warm_up": warmed, "ledger_calls": ledger, "total": ledger + warmed, "cap": CALL_CAP,
-        "consults": decisions(&run.store, "alice").iter().map(|consult| json!({
-            "trigger": consult["input"]["trigger"]["kind"], "outcome": consult["record"]["outcome"],
-            "attempts": consult["record"]["attempts"] })).collect::<Vec<_>>(),
+        "ledger_calls_per_hour": LEDGER_CALLS_PER_HOUR,
+        "turns": per_turn(&run),
+        "consults": consults.iter().map(|consult| {
+            let (made, reasks) = calls_of(consult);
+            json!({ "trigger": consult["input"]["trigger"]["kind"], "words": consult["input"]["trigger"]["words"],
+                    "outcome": consult["record"]["outcome"], "model_calls": made, "content_reasks": reasks,
+                    "attempts": consult["record"]["attempts"] })
+        }).collect::<Vec<_>>(),
+        "consults_over_one_content_reask": reasked,
         "other_resident_actions": if run.turns.len() == 5 { others_acted(&run, &facts) } else { 0 },
         "run_wall_s": started.elapsed().as_secs(),
         "schema_dropped": run.schema_dropped,
@@ -631,6 +805,12 @@ async fn the_bounded_live_gate() {
     }
     println!("[correction] evidence in {}", out.display());
     assert!(ledger + warmed <= CALL_CAP, "the call cap held");
+    // B2 §11 (ruled 2026-12-06): more than one content re-ask in a consult is a failure of the harness's integrity,
+    // not of the model.
+    assert!(
+        reasked.is_empty(),
+        "GATE INTEGRITY FAILED: consult(s) with more than one content re-ask: {reasked:?}"
+    );
     // §11.8 (Q-DM-G5 = A): the budget is exactly the cap, so a turn the cap refused is a loud gate failure, never a
     // quiet pass with a turn missing. The evidence above is already written.
     assert!(
@@ -666,6 +846,7 @@ async fn the_bounded_live_gate() {
 fn the_live_gate_binding_refuses_a_preset_beside_a_base_url() {
     let owned = |text: &str| Some(text.to_owned());
     let Ok(Mode::Live {
+        kind: LiveKind::OpenAiCompatible,
         base_url,
         model,
         preset,
@@ -694,4 +875,79 @@ fn the_live_gate_binding_refuses_a_preset_beside_a_base_url() {
         .err()
         .expect("a preset beside a base URL is refused");
     assert!(refused.contains("MINEWORLD_CORRECTION_GATE_PRESET") && refused.contains("BASE_URL"));
+}
+
+/// The gate's configuration text per route, against the committed files a Python test loads through the real
+/// `config.load` (`cognition/lm-controller/tests/test_gate_routes.py`; pr-haiku-backend.md HB-a C3). The local and
+/// `openai` preset files were written by hand and checked against the harness before the `anthropic` route existed.
+#[test]
+fn the_live_gate_writes_each_routes_configuration() {
+    let owned = |text: &str| Some(text.to_owned());
+    let address: std::net::SocketAddr = "127.0.0.1:9".parse().expect("an address");
+    let expected = |name: &str| {
+        std::fs::read_to_string(support::cognition::repository().join(format!(
+            "tools/cli/tests/fixtures/correction-gate/{name}.toml"
+        )))
+        .expect("the route's committed configuration")
+    };
+    for (name, mode) in [
+        ("qwen", Mode::live(None, None, None)),
+        (
+            "luna",
+            Mode::live(owned("openai"), None, owned("gpt-5.6-luna")),
+        ),
+        (
+            "haiku",
+            Mode::live_of(
+                LiveKind::Anthropic,
+                None,
+                owned("https://api.anthropic.com"),
+                owned("claude-haiku-5-5"),
+            ),
+        ),
+    ] {
+        let mode = mode.unwrap_or_else(|refusal| panic!("{refusal}"));
+        assert_eq!(
+            mode.config_text(address, "1", "store"),
+            expected(name),
+            "{name}"
+        );
+    }
+}
+
+/// The `anthropic` route's refusals name the variable to fix: a preset beside it, a missing base URL or model, an
+/// unknown kind.
+#[test]
+fn the_anthropic_gate_route_refuses_what_it_cannot_honour() {
+    let owned = |text: &str| Some(text.to_owned());
+    let url = || owned("https://api.anthropic.com");
+    let model = || owned("claude-haiku-5-5");
+    let refusal = |result: Result<Mode, String>| result.err().expect("refused");
+    let preset = refusal(Mode::live_of(
+        LiveKind::Anthropic,
+        owned("openai"),
+        url(),
+        model(),
+    ));
+    assert!(
+        preset.contains("MINEWORLD_CORRECTION_GATE_PRESET"),
+        "{preset}"
+    );
+    let no_url = refusal(Mode::live_of(LiveKind::Anthropic, None, None, model()));
+    assert!(
+        no_url.contains("MINEWORLD_CORRECTION_GATE_BASE_URL"),
+        "{no_url}"
+    );
+    let no_model = refusal(Mode::live_of(LiveKind::Anthropic, None, url(), None));
+    assert!(
+        no_model.contains("MINEWORLD_CORRECTION_GATE_MODEL"),
+        "{no_model}"
+    );
+    let unknown = LiveKind::parse(Some("claude")).expect_err("an unknown kind is refused");
+    assert!(
+        unknown.contains("MINEWORLD_CORRECTION_GATE_KIND"),
+        "{unknown}"
+    );
+    assert_eq!(LiveKind::parse(None), Ok(LiveKind::OpenAiCompatible));
+    assert_eq!(LiveKind::parse(Some("anthropic")), Ok(LiveKind::Anthropic));
 }

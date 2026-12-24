@@ -663,17 +663,17 @@ msgstr "Walk to {target}"
 msgid "action.walk-to.done"
 msgstr "You set off towards {target}"
 
-msgid "action.walk-step"
-msgstr "Take the next step"
-
-msgid "action.walk-step.done"
-msgstr "You took a step"
-
 msgid "action.talk"
 msgstr "Talk to {target}"
 
 msgid "action.talk.done"
 msgstr "You spoke to {target}"
+
+msgid "action.end-conversation"
+msgstr "Say goodbye to {target}"
+
+msgid "action.end-conversation.done"
+msgstr "You said goodbye to {target}"
 
 msgid "action.invite"
 msgstr "Invite {target} to…"
@@ -853,6 +853,19 @@ msgstr "Unsubscribe from notices"
 msgid "action.unsubscribe.done"
 msgstr "You unsubscribed"
 
+# Letters (MSG-a's `messages` actions, ARC-389).
+msgid "action.send-message"
+msgstr "Write a letter"
+
+msgid "action.send-message.done"
+msgstr "You posted a letter"
+
+msgid "action.read-message"
+msgstr "Read the letter"
+
+msgid "action.read-message.done"
+msgstr "You read the letter"
+
 # Sit down and stand up (S34-a's `posture` actions, ARC-147).
 msgid "action.sit"
 msgstr "Sit down"
@@ -897,6 +910,14 @@ msgstr "not possible now"
 
 msgid "reason.malformed-payload"
 msgstr "the world did not understand that"
+
+# conversation (ARC-390): the pair parted after a farewell; a new conversation may begin once the gap has passed.
+msgid "reason.conversation-closed"
+msgstr "conversation closed"
+
+# bodies (ARC-394): the place holds its occupancy limit; a resident is never refused at their own home.
+msgid "reason.place-full"
+msgstr "it is full in there"
 
 # Refusal codes (server/PROTOCOL.md §5.5): the frame was not accepted at all. In English each reads as
 # the 3D client showed it before S20 (the code made readable), so its English is unchanged (INV-SET-7).
@@ -1076,37 +1097,8 @@ msgstr "30"
 msgid "suggest.sleep.night"
 msgstr "480"
 
-# The words the packs disclose for needs and lateness (F-Ne-2): a key built from a word, `word.<word>`.
-# A need's name is a word too (`word.hunger` names the need in a row). The list holds every word that
-# systems/needs/src/level.rs (HungerWord, TirednessWord) and systems/employment/src/component.rs (Level)
-# can disclose, and the two need names.
-msgid "word.hunger"
-msgstr "Hunger"
-
-msgid "word.tiredness"
-msgstr "Tiredness"
-
-msgid "word.ok"
-msgstr "fine"
-
-msgid "word.peckish"
-msgstr "peckish"
-
-msgid "word.hungry"
-msgstr "hungry"
-
-msgid "word.famished"
-msgstr "famished"
-
-msgid "word.sleepy"
-msgstr "sleepy"
-
-msgid "word.tired"
-msgstr "tired"
-
-msgid "word.exhausted"
-msgstr "exhausted"
-
+# The words employment discloses for a lateness level (F-Ne-2): a key built from a word, `word.<word>`.
+# A need's name and words are the server's, rendered per locale in needs' `felt` list (PS-1 D-PS1-3).
 msgid "word.notice"
 msgstr "a notice"
 
@@ -1164,6 +1156,21 @@ msgstr "Say to {target}:"
 
 msgid "ui.input.hint"
 msgstr "Enter sends  ·  Esc cancels"
+
+# A line typed while the world offers talking unavailable `busy` is held and sent when it offers talking
+# again (PR CC-d, Q-CCd-6 (A); clients/shared/hud/held_line.gd). {time} is the disclosed end of the line in
+# flight, for wording only.
+msgid "ui.talk.waiting"
+msgstr "Waiting to say to {target}"
+
+msgid "ui.talk.waiting-speaking"
+msgstr "Waiting to say to {target}: {who} is still speaking until {time}"
+
+msgid "ui.talk.waiting-speaking-self"
+msgstr "Waiting to say to {target}: you are still speaking until {time}"
+
+msgid "ui.talk.not-sent"
+msgstr "Not said to {target}: the connection dropped"
 
 msgid "loading.quit"
 msgstr "Quit (Esc)"

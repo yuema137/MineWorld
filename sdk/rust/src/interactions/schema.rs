@@ -162,6 +162,19 @@ fn rule<S: InteractionSection>(in_region: bool) -> Value {
         "effect".to_owned(),
         effect("What the rule says: permit or forbid."),
     );
+    // `while` on a region's rule, where the owner answers conditions (`ARC-384`).
+    if S::CONDITIONS && in_region {
+        properties.insert(
+            "while".to_owned(),
+            serde_json::json!({
+                "type": "string",
+                "pattern": super::condition::PATTERN,
+                "description": "A condition this pack answers: the rule applies at this place only while it \
+                                holds. Between rules of equal specificity, a held conditional rule wins over \
+                                an unconditional one; between held conditional rules, forbid.",
+            }),
+        );
+    }
     serde_json::json!({
         "type": "object",
         "description": "A rule: an action, a selector per role it names, and permit or forbid. The \

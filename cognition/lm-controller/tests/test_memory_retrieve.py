@@ -32,7 +32,7 @@ RETRIEVE = Path(__file__).resolve().parent.parent / "src/mineworld_cognition/mem
 HOUR = 3600
 # The literals of D-P4-9, written here rather than read from the code under test.
 CEILING = 6000
-LINE = 160
+LINE = 320  # 160 until FR-1's N2 (retrieve.LINE_BYTES)
 SECTIONS = {
     # pr-p6c-fgd §4.1: `with` takes 1 000 of L0's 2 000 bytes; the ceiling is unchanged.
     "with": ("What {name} and I said to each other before:", 6, 1000),

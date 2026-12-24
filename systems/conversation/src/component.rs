@@ -22,23 +22,31 @@ pub const REMEMBERED_AT_MOST: usize = 32;
 
 /// One thing a person was told: who said it, when, and what.
 ///
-/// The three fields `docs/MVP.md` §9.2 names, and no fourth. In particular there is no importance, no
-/// sentiment, no summary and no embedding: every one of those is an interpretation, interpretation is
-/// a controller's business, and putting one here would make this component the beginning of the
+/// The three fields `docs/MVP.md` §9.2 names, and when the line ended (`ARC-393`): a line takes
+/// speaking time, and silence is measured from its end. There is no importance, no sentiment, no
+/// summary and no embedding: every one of those is an interpretation, interpretation is a
+/// controller's business, and putting one here would make this component the beginning of the
 /// cognition architecture this slice exists to postpone.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Heard {
     speaker: PersonId,
     at: WorldTime,
+    until: WorldTime,
     utterance: Utterance,
 }
 
 impl Heard {
-    /// Records that `speaker` said `utterance` at `at`.
-    pub const fn new(speaker: PersonId, at: WorldTime, utterance: Utterance) -> Self {
+    /// Records that `speaker` said `utterance` from `at` until `until`.
+    pub const fn new(
+        speaker: PersonId,
+        at: WorldTime,
+        until: WorldTime,
+        utterance: Utterance,
+    ) -> Self {
         Self {
             speaker,
             at,
+            until,
             utterance,
         }
     }
@@ -48,10 +56,15 @@ impl Heard {
         self.speaker
     }
 
-    /// When they spoke, on the world's clock — never on a wall clock, so a replay remembers the same
-    /// moment (`AC-12`).
+    /// When they began to speak, on the world's clock — never on a wall clock, so a replay remembers
+    /// the same moment (`AC-12`). A line is heard as it begins (Q-CCd-1).
     pub const fn at(&self) -> WorldTime {
         self.at
+    }
+
+    /// When they finished: `at` plus the line's speaking time (`ARC-393`).
+    pub const fn until(&self) -> WorldTime {
+        self.until
     }
 
     /// What they said.
@@ -142,5 +155,44 @@ owned_component! {
     component = ConversationHistory,
     owner = ConversationSystem,
     component_type = "conversation-history",
+    // 2 since CC-d: each entry gained `until` (ARC-393).
+    schema_version = 2,
+}
+
+/// A person holds the floor: their line to `listener` is still being said, until `until`
+/// (`pr-cc-d-speaking-time.md` §4.2, D-CCd-2).
+///
+/// Written on the speaker when a line is accepted, and **removed** by the pair's conversation Process
+/// waking at `until` — so its presence *is* the floor, and no reader compares a time with a clock. A
+/// line by them, or to them, is refused `Busy` while it exists (`floor.rs`). The kernel fires every
+/// wake due at an instant before it admits a request at that instant, so a request at exactly `until`
+/// finds it gone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Speaking {
+    until: WorldTime,
+    listener: PersonId,
+}
+
+impl Speaking {
+    /// Speaking to `listener` until `until`.
+    pub const fn new(until: WorldTime, listener: PersonId) -> Self {
+        Self { until, listener }
+    }
+
+    /// When the line ends. For wording only ("still speaking until T"); nothing decides on it.
+    pub const fn until(&self) -> WorldTime {
+        self.until
+    }
+
+    /// Whom the line is said to: which conversation's Process clears it.
+    pub const fn listener(&self) -> PersonId {
+        self.listener
+    }
+}
+
+owned_component! {
+    component = Speaking,
+    owner = ConversationSystem,
+    component_type = "speaking",
     schema_version = 1,
 }

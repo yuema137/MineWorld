@@ -143,3 +143,46 @@ fn references(world: &WorldRead<'_>) -> Vec<ReferenceLine> {
 pub(crate) fn tells(world: &WorldRead<'_>, observer: EntityId, subject: EntityId) -> bool {
     observer == subject && crate::offer::living_person(world, observer)
 }
+
+/// One unit a worded amount may be stated in, as a reader formats it (`ARC-396`): `value ÷ 10^scale` after
+/// `symbol`. The reader never learns what the unit measures.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unit {
+    /// The unit's id, as a wording's `amount` reference names it.
+    pub unit: String,
+    /// What is written before the number.
+    pub symbol: String,
+    /// How many digits of the value are below the unit's whole.
+    pub scale: u8,
+}
+
+/// `units`: the formats of the units this pack's amounts — and every pack's money amounts — are stated in, about
+/// the observer, to every living Person, beside the `currency` record (FR-1, `ARC-396`). One unit, `money`, the
+/// world's currency in its minor units. A declared component type, carried by no entity, like `currency`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Units {
+    /// The units, by id.
+    pub units: Vec<Unit>,
+}
+
+owned_component! {
+    component = Units,
+    owner = EconomySystem,
+    component_type = "units",
+    schema_version = 1,
+}
+
+/// The unit id the world's money is stated in by every pack's wording (`ARC-396`).
+pub const MONEY: &str = "money";
+
+/// The `units` record, if a currency is declared.
+pub(crate) fn units(world: &WorldRead<'_>) -> Option<Units> {
+    let currency = declared(currency_process(world)?).ok()?;
+    Some(Units {
+        units: vec![Unit {
+            unit: MONEY.to_owned(),
+            symbol: currency.symbol().to_owned(),
+            scale: currency.exponent(),
+        }],
+    })
+}

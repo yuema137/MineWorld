@@ -28,18 +28,22 @@ import time
 from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from garbage import Drawn, draw_attempt
 from mineworld_sdk import offers
 from mineworld_sdk.session import Answered, SeatSession, open_socket
-from mineworld_sdk.wire.contract import Accepted, ActionRecord, ActionRequest, Observation
+from mineworld_sdk.wire.contract import Accepted, ActionRequest, Observation
 from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EntityKey
 from pydantic import JsonValue
 from realserver import INVITE, REPOSITORY, Server, binary
 from support import completion, run
+from test_controller_server import (
+    _count,  # pyright: ignore[reportPrivateUsage]
+    _last_counters,  # pyright: ignore[reportPrivateUsage]
+)
 from test_provider_scan import PATTERN
 
 from mineworld_cognition.__main__ import serve
@@ -49,6 +53,7 @@ from mineworld_cognition.config import CognitionConfig, build_router
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.failures import RATE_LIMITED
 from mineworld_cognition.controller.log import DecisionRecord, read_decisions
+from mineworld_cognition.controller.triggers import Pending
 
 pytestmark = pytest.mark.real_binary
 
@@ -63,11 +68,14 @@ NOTHING = json.dumps({"act": "nothing", "to": None, "words": "", "offer": None, 
 TALK = ActionTypeId("talk")
 MOVE = ActionTypeId("move")
 WALK_TO = ActionTypeId("walk-to")
-WALK_STEP = ActionTypeId("walk-step")
 STRIDE_MM = 2_000
 IN_REACH_MM = 1_800
 """Inside the three-metre talk range the cafe offers (`people/visitor.yaml`)."""
 PATIENCE_S = 30.0
+HANDBACK_S = 10
+"""The runner's `handback_s` here: after a consult that falls back, the seat is the fallback's for this long."""
+HANDBACK_OUTCOMES = frozenset({"fell_back", "budget", "disconnected"})
+"""The outcomes after which the runner hands the seat back (`seat.FALLBACK_OUTCOMES`)."""
 HOLD_S, PACE_S = 3, 1
 LINES = 15
 """Scenario A: the visitor's lines (AP6-1, AP6-3)."""
@@ -76,6 +84,13 @@ FAILURE_PERMILLE = 50
 SEED = 7
 MAX_CALLS = 5
 """AP6-2: no consult makes more than `max_calls` model calls (the default, `[controller] max_calls`)."""
+CALLS_PER_WALL_HOUR = 2 * LINES * MAX_CALLS
+"""Scenario A's `[budgets] calls_per_wall_hour`. The scenario is about garbage and failure (AP6-1/2/3), not the budget,
+so it must not run out: each line starts a consult, other consults (greetings) come at most about one per line, and
+each makes at most `MAX_CALLS` calls. With the default of 20, the seeded schedule spent the budget by about line 11
+every run (#793), and each later line ended `budget`. Each such line handed the seat back for `handback_s` and made
+the next line's 30 s wait cover a rejoin, which is the server's timing, not the runner's. Budget refusals have their
+own tests (`test_budget.py`); this scenario asserts that it saw none."""
 TERMINAL = frozenset({"acted", "chose", "fell_back", "budget", "disconnected", "dropped"})
 """The terminal outcomes of a consult (`consult.ConsultOutcome`)."""
 MARKER = "<<<"
@@ -101,9 +116,15 @@ def _talkable(text: str) -> bool:
     )
 
 
-def _config(handback_s: int = 10) -> CognitionConfig:
+def _config(handback_s: int = 10, calls_per_wall_hour: int | None = None) -> CognitionConfig:
+    budgets = (
+        {}
+        if calls_per_wall_hour is None
+        else {"budgets": {"calls_per_wall_hour": calls_per_wall_hour}}
+    )
     return CognitionConfig.model_validate(
         {
+            **budgets,
             "recording": {"mode": "scripted"},
             "tiers": {"social": "local"},
             "backends": {
@@ -119,9 +140,11 @@ def _config(handback_s: int = 10) -> CognitionConfig:
     )
 
 
-def _start_with(server: Server, store: Path, backend: ScriptedBackend) -> asyncio.Task[None]:
+def _start_with(
+    server: Server, store: Path, backend: ScriptedBackend, calls_per_wall_hour: int | None = None
+) -> asyncio.Task[None]:
     """The seat runner for Alice, in-process, against `server` and `backend`."""
-    config = _config(handback_s=10)
+    config = _config(handback_s=HANDBACK_S, calls_per_wall_hour=calls_per_wall_hour)
     router = build_router(config, scripted=backend)
     return asyncio.create_task(
         serve(
@@ -284,10 +307,10 @@ def _talk_in(observation: Observation, alice: EntityId) -> bool:
 
 async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) -> None:
     """Follows Alice until talk to her is offered (D-P6b-43). A fallback hands her to her own rule, which may walk
-    her, even out of the cafe: her yaml start is not where she is. In the visitor's place she is followed by strides
+    her, even out of the cafe: her yaml start is not where she is. In the visitor's place she is followed by
     movement's `walk-to` her (a walk to a person, which follows her); in another place (read from the save) the
-    visitor walks there through movement's `walk-to`; one `walk-step` a frame either way. A refused request is planned again
-    from the next observation."""
+    visitor walks there through movement's `walk-to`. The world walks both (`ARC-391`). A refused request is planned
+    again from the next observation."""
     deadline = time.monotonic() + PATIENCE_S
     last = "no request was refused"
     walking_to: str | None = None
@@ -308,8 +331,8 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
         requests: list[ActionRequest] = []
         if there is not None:
             # In her place she is followed by movement's own walk to a person (`walk-to` with `person`, ARC-75),
-            # which routes round the furniture and follows her, one `walk-step` a frame: straight strides drawn here
-            # crossed solids and outran the host's request budget (`rate_limited`).
+            # which routes round the furniture and follows her, and which the world walks (ARC-391): straight
+            # strides drawn here crossed solids and outran the host's request budget (`rate_limited`).
             if _toward(here, there) is not None:
                 if walking_to != alice:
                     follow: JsonValue = {"person": {"entity": alice, "entity_type": "person"}}
@@ -317,14 +340,6 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
                         offers.request(observation, WALK_TO, target=None, payload={"to": follow})
                     )
                     walking_to = alice
-                requests.append(
-                    ActionRequest(
-                        actor=observation.observer,
-                        action_type=WALK_STEP,
-                        target=None,
-                        payload=ActionRecord(action_type=WALK_STEP, payload={}),
-                    )
-                )
         else:
             place = _place_of(save, alice)
             if place is not None and place != where.place.entity:
@@ -340,15 +355,6 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
                         offers.request(observation, WALK_TO, target=None, payload={"to": enter})
                     )
                     walking_to = place
-                # `walk-step` has no payload: the walk is the world's (movement, ARC-75).
-                requests.append(
-                    ActionRequest(
-                        actor=observation.observer,
-                        action_type=WALK_STEP,
-                        target=None,
-                        payload=ActionRecord(action_type=WALK_STEP, payload={}),
-                    )
-                )
         if not requests:
             # In reach, or Alice's move not yet in the save: wait for the next frame, then look again.
             await asyncio.wait_for(visitor.changed(frame.seq), 30)
@@ -448,6 +454,42 @@ class _AttemptDraws:
         )
         self.drawn.append(kind)
         return answer
+
+
+class _PreemptedCalls:
+    """The model calls of preempted consults, as index ranges into a script's draws (#813). A consult that a person's
+    newer words preempt (`Pending.unless_preempted`) is abandoned with no decision record, so the calls it already made
+    are drawn but never logged: a preemption after a call removes that call from the middle of the log, not its end."""
+
+    def __init__(self, drawn: list[Drawn]) -> None:
+        self.drawn = drawn
+        self.ranges: list[tuple[int, int]] = []
+        self.slots: set[int] = set()
+        """The pending slots (one per LM seat) that ran consults: the cut assumes one (`_loggable`)."""
+
+    def wrap(self, run: Any) -> Any:  # noqa: ANN401
+        """`Pending.unless_preempted`, recording the draws made while each preempted consult ran."""
+        ranges, drawn = self.ranges, self.drawn
+
+        async def tracked(pending: Pending, consult: Any, current: Any) -> Any:  # noqa: ANN401
+            self.slots.add(id(pending))
+            start, before = len(drawn), pending.preempted
+            result = await run(pending, consult, current)
+            if pending.preempted > before:
+                ranges.append((start, len(drawn)))
+            return result
+
+        return tracked
+
+
+def _loggable(drawn: list[Drawn], preempted: list[tuple[int, int]]) -> list[Drawn]:
+    """The draws a decision log can hold: every draw but exactly the calls of preempted consults.
+
+    Precondition: one LM seat drives the script. Its consults then run one at a time, so the draws made while a
+    preempted consult ran are that consult's alone. With two seats another seat's calls could fall inside the range.
+    Scenario A asserts it (`_PreemptedCalls.slots`)."""
+    cut = {index for start, end in preempted for index in range(start, end)}
+    return [draw for index, draw in enumerate(drawn) if index not in cut]
 
 
 def _logged_draws(records: list[DecisionRecord]) -> list[Drawn]:
@@ -603,7 +645,7 @@ def _assert_provider_free(store: Path, prompts: list[str]) -> None:
 
 
 def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_failure(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AP6-1 (no garbage reaches the world), AP6-2 (one terminal outcome per consult, at most `max_calls` calls),
     AP6-3 (inspect and replay succeed; the save resumes), AP6-11 (no movement request), AP6-12 (no provider concept).
@@ -611,11 +653,27 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
     save = tmp_path / "save"
     store = tmp_path / "store"
     prompts: list[str] = []
+    welcomes: list[float] = []
+    script = _AttemptDraws(prompts)
+    preempted = _PreemptedCalls(script.drawn)
+    monkeypatch.setattr(Pending, "unless_preempted", preempted.wrap(Pending.unless_preempted))
+    rejoins: list[float] = []
+    """For each handback, seconds from the test seeing its record to the runner's rejoin (printed)."""
+    """When each of the runner's joins to Alice's seat was welcomed: a rejoin after a handback adds one."""
+    join = SeatSession.join
+
+    async def counted(_: type[SeatSession], *args: Any, **kwargs: Any) -> SeatSession:  # noqa: ANN401
+        session = await join(*args, **kwargs)
+        if kwargs.get("seat") == ALICE:
+            welcomes.append(time.monotonic())
+        return session
+
+    monkeypatch.setattr(SeatSession, "join", classmethod(counted))
     server = Server(save)
     try:
 
         async def scenario() -> tuple[EntityId, int]:
-            task = _start_with(server, store, ScriptedBackend(script))
+            task = _start_with(server, store, ScriptedBackend(script), CALLS_PER_WALL_HOUR)
             await _wait_for(lambda: (store / "alice.resume").exists(), "the runner joined Alice")
             visitor = await _visitor(server.url)
             said = 0
@@ -629,7 +687,29 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
                     before = len(_decisions(store))
                     await _say_to_alice(visitor, alice, server.save, f"Line {line}.")
                     said += 1
-                    await _await_record(store, before, f"a consult for line {line}")
+                    joined = len(welcomes)
+                    # This line's own record, by its words: Alice's `arrived` consult logs one too, so a count let
+                    # each line's wait end on the line before it, and a handback was noticed a line late (#879).
+                    await _wait_for(
+                        lambda words=f"Line {line}.": any(
+                            r.input.trigger.words == words for r in _decisions(store)
+                        ),
+                        f"a consult for line {line}",
+                    )
+                    if any(
+                        r.record.outcome in HANDBACK_OUTCOMES for r in _decisions(store)[before:]
+                    ):
+                        handed_back = time.monotonic()
+                        # The seed's five percent failure ends a consult `fell_back`, and the runner hands the seat
+                        # back for `HANDBACK_S`. Wait for its rejoin (a new welcome) before the next line, so that each
+                        # line's wait covers a consult, not a handback. A rejoin slower than the handback plus the
+                        # patience is the server's join, named here (#760/#767).
+                        await _wait_for(
+                            lambda before=joined: len(welcomes) > before,
+                            f"the runner's rejoin after the handback at line {line} (#760)",
+                            HANDBACK_S + PATIENCE_S,
+                        )
+                        rejoins.append(round(welcomes[joined] - handed_back, 3))
             await _stop(task)
             return alice, said
 
@@ -638,8 +718,18 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
         assert "garbage" in _schedule(LINES), (
             "AP6-1: the seed draws no garbage in the first LINES calls"
         )
-        script = _AttemptDraws(prompts)
-        alice, said = run(scenario(), timeout_s=300)
+        try:
+            alice, said = run(scenario(), timeout_s=300)
+        except BaseException:
+            # #813: a failure says whether the server was still running and what it wrote, so a dropped session or a
+            # missing consult can be told apart from a server that stopped.
+            code = server.exit_code()
+            print(
+                f"scenario A failed; the server is {'running' if code is None else f'gone (exit {code})'}; "
+                f"its stderr ends:\n{server.stderr()[-8000:]}",
+                flush=True,
+            )
+            raise
         # AP6-3 is about the save the run left: the server stops before it is inspected, replayed and
         # resumed (D-P6b-42). Inspected live, the server's own commits raced the inspection's two passes.
         server.stop()
@@ -655,20 +745,32 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
         garbage = logged.count("garbage")
         print(
             f"AP6-1/2/3: {said} lines said, {len(records)} consults, outcomes {outcomes}, {len(requests)} acted, "
+            f"handback-to-rejoin {rejoins} s, "
             f"{garbage} content failures logged of {len(logged)} logged calls, {len(script.drawn)} calls drawn "
             f"{script.drawn}; Alice's spoke facts {len(spoken)}; Alice's arrivals {len(moved)} in places "
             f"{sorted(set(moved))}; "
             f"inspect exit {inspect_code}, replay exit {replay_code}"
         )
         assert said == LINES, "the visitor did not say every line: the scenario did not run in full"
+        assert "budget" not in outcomes, (
+            f"scenario A ran out of its budget: it tests garbage and failure, not the budget; its CALLS_PER_WALL_HOUR is "
+            f"{CALLS_PER_WALL_HOUR} and {len(script.drawn)} calls were drawn"
+        )
         # Each call drew what the schedule fixed for its index before the run, and every logged call is read back
-        # as that draw; a call the stop cut short is not logged, so the log is a prefix (D-P6b-43).
+        # as that draw. The calls of a preempted consult are never logged (#813), and a call the stop cut short is
+        # not logged either, so the log is a prefix of the draws without exactly those of preempted consults.
+        assert len(preempted.slots) <= 1, (
+            f"scenario A drives one LM seat, as `_loggable` assumes, but {len(preempted.slots)} consulted"
+        )
+        assert len(preempted.ranges) == _count(_last_counters(store), "preempted_consults"), (
+            f"the preempted consults seen ({preempted.ranges}) are not the runner's count"
+        )
         assert script.drawn == _schedule(len(script.drawn)), (
             f"AP6-3: the calls did not draw the seeded per-attempt schedule ({script.drawn})"
         )
-        assert logged == script.drawn[: len(logged)], (
+        assert logged == _loggable(script.drawn, preempted.ranges)[: len(logged)], (
             "AP6-1/AP6-3: the decision log's attempts do not match the seeded per-attempt draws "
-            f"(logged {logged}, drawn {script.drawn})"
+            f"(logged {logged}, drawn {script.drawn}, preempted consults' calls {preempted.ranges})"
         )
         assert len(logged) >= LINES, "AP6-2: fewer logged model calls than visitor lines"
         assert garbage >= 1, "AP6-1: no garbage was drawn, so the scenario proves nothing"
@@ -771,3 +873,43 @@ def test_b_a_late_answer_after_the_visitor_walks_out_is_dropped_locally(tmp_path
         )
     finally:
         server.stop()
+
+
+def test_a_consult_preempted_after_its_call_takes_exactly_that_call_out_of_the_loggable_draws() -> (
+    None
+):
+    """#813: scenario A compares the decision log with the seeded draws. A consult preempted after it made a call has no
+    record, so that call must leave the comparison, and only that call. Here a real `Pending` preempts a consult that
+    has drawn one call (an arrival greeting overtaken by a person's words), between two consults that run to their
+    end."""
+    from mineworld_sdk.wire.ids import EntityId, EventId
+
+    from mineworld_cognition.controller.prompt import Trigger
+
+    drawn: list[Drawn] = []
+    tracker = _PreemptedCalls(drawn)
+    run_consult = tracker.wrap(Pending.unless_preempted)
+    vera = EntityId("20")
+    arrived = Trigger(event=EventId("1"), kind="arrived", speaker=vera, words="")
+    line = Trigger(event=EventId("2"), kind="spoken_to", speaker=vera, words="Morning")
+
+    async def consult(draw: Drawn, then: float) -> str:
+        drawn.append(draw)  # the model call
+        await asyncio.sleep(then)  # e.g. its submit, still waiting
+        return "done"
+
+    async def scenario() -> list[object]:
+        pending = Pending()
+        results: list[object] = [await run_consult(pending, consult("valid", 0), line)]
+        greeting = asyncio.ensure_future(run_consult(pending, consult("garbage", 5), arrived))
+        await asyncio.sleep(0.05)
+        pending.offer(line, 3, 0.0)
+        results.append(await asyncio.wait_for(greeting, 2))
+        await pending.take()
+        results.append(await run_consult(pending, consult("valid", 0), line))
+        return results
+
+    assert run(scenario()) == ["done", None, "done"]
+    assert tracker.ranges == [(1, 2)], "the greeting's one call, drawn second"
+    assert _loggable(drawn, tracker.ranges) == ["valid", "valid"]
+    assert _loggable(["valid", "garbage", "garbage", "valid"], [(1, 3)]) == ["valid", "valid"]

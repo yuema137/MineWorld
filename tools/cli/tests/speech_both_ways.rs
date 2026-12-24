@@ -412,6 +412,75 @@ fn recall_names(recall: &str, id: u64) -> bool {
     })
 }
 
+/// The words her answer quotes from memory: the scripted model (`milestone_d_cognition.remembers`, since #565's
+/// DM-20261128-4 A2') answers `I remember you told me: "…<words>"`, echoing the remembered line less its first word.
+fn recalled_span(answer: &str) -> Option<&str> {
+    answer.split_once("\"…")?.1.strip_suffix('"')
+}
+
+/// The span the scripted model speaks for a remembered `told` line, exactly (`milestone_d_cognition.remembers`:
+/// `words.split(" ", 1)[-1]`): the line less its first word, or the whole line when it has no space.
+fn scripted_echo(told: &str) -> &str {
+    told.split_once(' ').map_or(told, |(_, rest)| rest)
+}
+
+/// The ids of every fact `person` perceived (`mineworld perceived --json`).
+fn perceived_ids(pack: &str, save: &str, person: &str) -> Vec<u64> {
+    let (status, out) = run_command(&[
+        "perceived",
+        pack,
+        "--save",
+        save,
+        "--person",
+        person,
+        "--json",
+    ]);
+    assert!(status.success(), "mineworld perceived ran for {person}");
+    out.lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("one PerceivedEvent per line"))
+        .map(|fact| id_of(&fact["id"]))
+        .collect()
+}
+
+#[test]
+fn the_recalled_span_is_exactly_the_told_line_less_its_first_word() {
+    let told = "I left a red umbrella by the door. (1e3fed00982)";
+    let answer = "I remember you told me: \"…left a red umbrella by the door. (1e3fed00982)\"";
+    assert_eq!(
+        recalled_span(answer),
+        Some("left a red umbrella by the door. (1e3fed00982)")
+    );
+    assert_eq!(
+        scripted_echo(told),
+        "left a red umbrella by the door. (1e3fed00982)"
+    );
+    assert_eq!(
+        scripted_echo("我叫小魏，我画船。（ab12）"),
+        "我叫小魏，我画船。（ab12）",
+        "a line without a space is echoed whole"
+    );
+    for wrong in [
+        "(1e3fed00982)",                                   // the tag alone (red team #748 R1)
+        "red umbrella by the door. (1e3fed00982)",         // more than the first word elided
+        told,                                              // nothing elided
+        "eft a red umbrella by the door. (1e3fed00982)",   // cut inside a word
+        "left a red umbrella by the door.",                // the tag dropped
+        "left a blue umbrella by the door. (1e3fed00982)", // different content
+        "",
+    ] {
+        assert_ne!(
+            scripted_echo(told),
+            wrong,
+            "{wrong:?} is not the scripted echo"
+        );
+    }
+    assert_eq!(
+        recalled_span("I remember you told me: \"left a red umbrella\""),
+        None,
+        "no ellipsis"
+    );
+}
+
 /// A short tag no other run shares, so a line can only be recalled from this run's memory.
 fn nonce() -> String {
     let nanos = SystemTime::now()
@@ -487,9 +556,17 @@ async fn told_then_recalled(world: &World, tells: View, asks: View, told: &str) 
         .iter()
         .find(|f| f.id > asked_fact.id && f.speaker == alice && f.listener == visitor)
         .unwrap_or_else(|| panic!("{label}: Alice answers the asking view: {facts:?}"));
-    assert!(
-        answer.words.contains(told),
-        "{label}: her answer to the {asks:?} view quotes what the {tells:?} view told her: {:?}",
+    let recalled = recalled_span(&answer.words).unwrap_or_else(|| {
+        panic!(
+            "{label}: her answer to the {asks:?} view quotes a remembered line as `\"…<words>\"`: {:?}",
+            answer.words
+        )
+    });
+    assert_eq!(
+        recalled,
+        scripted_echo(told),
+        "{label}: her answer to the {asks:?} view quotes what the {tells:?} view told her ({told:?}), less only its \
+         first word: {:?}",
         answer.words
     );
 
@@ -513,6 +590,26 @@ async fn told_then_recalled(world: &World, tells: View, asks: View, told: &str) 
     assert!(
         recalls.iter().any(|r| recall_names(r, told_fact.id)),
         "{label}: her recalls cite the told line #{}: {recalls:?}",
+        told_fact.id
+    );
+    // DM-20261128-4 A2': the model quotes; the controller resolves the quote to the one line holding it. Her quote is
+    // the told words themselves, and it resolved to the told fact.
+    let quoted = consult["record"]["proposal"]["quoted"]
+        .as_array()
+        .expect("the proposal's quoted recalls");
+    assert!(
+        quoted.iter().any(|q| q["quote"] == json!(told)
+            && q["outcome"] == "resolved"
+            && q["resolved"]
+                .as_str()
+                .is_some_and(|r| recall_names(r, told_fact.id))),
+        "{label}: her quote is the told words and resolves to #{}: {quoted:?}",
+        told_fact.id
+    );
+    // The cited id is a fact Alice herself perceived, not only one the visitor did.
+    assert!(
+        perceived_ids(&world.pack, &save, "alice").contains(&told_fact.id),
+        "{label}: the cited #{} is a fact Alice perceived",
         told_fact.id
     );
     assert_eq!(

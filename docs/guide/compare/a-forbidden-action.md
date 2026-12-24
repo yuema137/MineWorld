@@ -33,13 +33,13 @@ Then run it for three days:
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 324
+requests   talk accepted 360
 ...
-activity   days 1-3  ana move 150 talk 99  ben move 156 talk 116  cai move 152 talk 109
+activity   days 1-3  ana move 155 talk 99  ben move 165 talk 129  cai move 143 talk 132
 ...
 ```
 
-**You should see** these numbers: everyone talked, 324 times in all.
+**You should see** these numbers: everyone talked, 360 times in all.
 
 ### Step 1.2 — Tell the world it has configuration
 
@@ -133,8 +133,13 @@ section  conversation:
     "parameters": {
       "forget_after_days": 0,
       "gap": 300,
+      "han_per_minute": 228,
+      "longest_minutes": 0,
+      "morae_per_minute": 345,
+      "part_after_length": false,
       "range": 3000,
-      "remembered": 32
+      "remembered": 32,
+      "words_per_minute": 193
     },
     "rules": [
       {
@@ -163,9 +168,9 @@ section  conversation:
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 273
+requests   talk accepted 313
 ...
-activity   days 1-3  ana move 161 talk 72  ben move 165 talk 104  cai move 170 talk 97
+activity   days 1-3  ana move 151 talk 76  ben move 162 talk 119  cai move 146 talk 118
 ...
 ```
 
@@ -175,13 +180,13 @@ activity   days 1-3  ana move 161 talk 72  ben move 165 talk 104  cai move 170 t
 
 | | Step 1.1 | Step 1.4 |
 | --- | --- | --- |
-| `talk accepted`, everyone | 324 | 273 |
-| Ana's `talk` | 99 | 72 |
-| Ben's `talk` | 116 | 104 |
-| Cai's `talk` | 109 | 97 |
+| `talk accepted`, everyone | 360 | 313 |
+| Ana's `talk` | 99 | 76 |
+| Ben's `talk` | 129 | 119 |
+| Cai's `talk` | 132 | 118 |
 
-Ana works in the shop all day, so she loses the most talk. Ben and Cai only visit the shop, so they lose
-a little. Nobody tried to talk in the shop and was refused: the world never offers a forbidden action,
+Ana works in the shop all day, so she loses the most talk. Ben and Cai only visit the shop, so their
+numbers fall less. Nobody tried to talk in the shop and was refused: the world never offers a forbidden action,
 so a person does not pick it. The people now spend their day a little differently, so their walking
 numbers move too.
 

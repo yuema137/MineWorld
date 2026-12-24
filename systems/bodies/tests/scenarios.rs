@@ -26,7 +26,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use mineworld_bodies::{Degraded, Outcome, Route, explain};
 use mineworld_contracts::{ActionRecord, EntityType, Location, PersonId};
-use mineworld_movement::{Destination, WalkStep, WalkTo};
+use mineworld_movement::{Destination, WalkTo};
 use mineworld_presence::Arrived;
 use support::{
     CLEAR, Fact, GAP, Moved, Plan, Put, R, TOL, Xy, Yard, cafe, distance2, encode, shape, xy,
@@ -310,7 +310,7 @@ fn n2_a_standing_person_is_nudged_aside_a_little_at_a_time() {
     assert!(nudges >= 1 && moved > 0, "the standing person is nudged");
     assert!(a.0 < b.0, "no stride passes through b: a {a:?}, b {b:?}");
 
-    // …and a blocked walker re-plans round them: `walk-to` a point east of b, then `walk-step`s until
+    // …and a blocked walker re-plans round them: `walk-to` a point east of b, then world seconds until
     // the walk is over. The first stride may be stopped by b; the next plans round b (SD-N9).
     let mut yard = yard;
     let goal = (6_000, 5_000);
@@ -321,14 +321,8 @@ fn n2_a_standing_person_is_nudged_aside_a_little_at_a_time() {
     );
     assert!(walk.accepted(), "walk-to: {:?}", walk.result);
     let mut steps = 0;
-    loop {
-        let step = yard.submit(
-            "a",
-            ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        );
-        if !step.accepted() {
-            break;
-        }
+    while yard.walking("a") {
+        yard.tick();
         steps += 1;
         assert!(steps <= 40, "the walk ends");
         let (a_now, b_now) = (yard.point("a").expect("a"), yard.point("b").expect("b"));
@@ -802,7 +796,7 @@ fn a_place_without_a_body_and_an_arrival_without_a_position_are_recorded_exactly
 // S35 N-f — doorways stay passable (ARC-330; AC-Nf-1)
 // ---------------------------------------------------------------------------------------------
 
-/// How a walk ended, from the facts of one `walk-step`.
+/// How a walk ended, from the facts of one world second (one walker: the stride clock's, ARC-391).
 fn walk_outcome(moved: &Moved) -> Option<mineworld_movement::Ended> {
     moved.events.iter().find_map(|event| {
         event
@@ -845,10 +839,7 @@ fn a_walker_leaves_through_a_doorway_crowded_by_idle_people() {
     assert!(walk.accepted(), "walk-to: {:?}", walk.result);
     let mut ended = None;
     for step in 1..=10 {
-        let moved = yard.submit(
-            "walker",
-            ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        );
+        let moved = yard.tick();
         assert!(moved.accepted(), "step {step}: {:?}", moved.result);
         println!(
             "step {step}: walker at {:?}; {:?}",
@@ -901,10 +892,7 @@ fn a_walk_to_a_shaped_place_ends_clear_of_its_threshold() {
     assert!(walk.accepted(), "walk-to: {:?}", walk.result);
     let mut ended = None;
     for step in 1..=10 {
-        let moved = yard.submit(
-            "walker",
-            ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        );
+        let moved = yard.tick();
         assert!(moved.accepted(), "step {step}: {:?}", moved.result);
         if let Some(outcome) = walk_outcome(&moved) {
             ended = Some(outcome);
@@ -955,10 +943,7 @@ fn people_who_give_way_are_stated_with_the_walker_as_participant() {
     let walker = yard.people["walker"];
     let mut gave_way = 0;
     for _ in 1..=10 {
-        let moved = yard.submit(
-            "walker",
-            ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        );
+        let moved = yard.tick();
         for event in &moved.events {
             if let Ok(payload) = event.payload().payload_for::<mineworld_bodies::GaveWay>() {
                 let fact: mineworld_bodies::GaveWay =
@@ -990,8 +975,8 @@ fn people_who_give_way_are_stated_with_the_walker_as_participant() {
 // ARC-75 amendment 1 — a walk to a person ends on the walker's side of the furniture between them
 // ---------------------------------------------------------------------------------------------
 
-/// `who` walks to `whom` (`walk-to { person }`), stepping until the walk is over; returns where `who`
-/// ended and how many steps it took.
+/// `who` walks to `whom` (`walk-to { person }`), while world seconds pass until the walk is over; returns
+/// where `who` ended and how many strides it took.
 fn walk_to_person(yard: &mut Yard, who: &str, whom: &str) -> (Xy, usize) {
     let target = person(yard, whom);
     let walk = yard.submit(
@@ -1000,13 +985,8 @@ fn walk_to_person(yard: &mut Yard, who: &str, whom: &str) -> (Xy, usize) {
     );
     assert!(walk.accepted(), "walk-to: {:?}", walk.result);
     let mut steps = 0;
-    while yard
-        .submit(
-            who,
-            ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        )
-        .accepted()
-    {
+    while yard.walking(who) {
+        yard.tick();
         steps += 1;
         assert!(steps <= 40, "the walk ends");
     }

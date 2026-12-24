@@ -366,15 +366,16 @@ jobs:
         run: |
           echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      # #746: the replay half only; the `slow` cases run in stability-windows-slow (together they outran 90 min).
       - uses: ./.github/actions/native
         with:
-          layer: stability
+          layer: stability-replay
       - name: Verdict
         if: always()
         shell: bash
         env:
           STATUS: ${{ job.status }}
-        run: python scripts/ci_nightly.py verdict --job stability-windows --outcome "$STATUS" --layer stability
+        run: python scripts/ci_nightly.py verdict --job stability-windows --outcome "$STATUS" --layer stability-replay
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -382,18 +383,59 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
+  # #746: the cognition package's `slow` cases on Windows, apart from the replay (Linux 24.3 min, macOS 30.8; on
+  # Windows they were cancelled after 38 min at the shared job's 90, nightly 47687140210). No binary needed.
+  # Measured 39.8 min on its own (dispatch 47929666347 on #763's head, 2026-12-07); 55 is about 1.4x.
+  stability-windows-slow:
+    name: stability-windows-slow
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',stability,')
+    runs-on: windows-2025
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Scratch on the runner's local disk
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/native
+        with:
+          layer: stability-slow
+      - name: Verdict
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: python scripts/ci_nightly.py verdict --job stability-windows-slow --outcome "$STATUS" --layer stability-slow
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-stability-windows-slow
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
   # --------------------------------------------------------------------------------- memory-scale
   # The memory scale gate (pr-s28g): 12 people for 300 days, through the
   # shipped memory code; the cost formulas checked. Modelled line for line on the stability jobs.
   # The 12-person gate only, one job per OS (ARC-83 notes of 2026-11-30): it took 46-65 min of test on every
-  # OS (nightly 46296821527), so its jobs have 120. The 100-person gate runs weekly and before every release
-  # (operator ruling 2026-11-30), in weekly.yml.
+  # OS (nightly 46296821527), so its jobs had 120; since 2026-12-08 Linux 180 and Windows 240 (below), macOS 120.
+  # The 100-person gate runs weekly and before every release (operator ruling 2026-11-30), in weekly.yml.
+  # Linux 180 (coordinator ruling 2026-12-08; ARC-83 note): 102.7 min on 12-07 (nightly 47948251700) and 100.7 on
+  # 12-08 (48170943626), a 1.17x margin under 120.
   memory-scale-12-linux:
     name: memory-scale-12-linux
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -477,12 +519,15 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
+  # Windows 240 (coordinator ruling 2026-12-08; ARC-83 note): the job took 98.7 min on 12-02 (nightly 46837570854,
+  # about 89 of them the test) and 108.3 on 12-06 (47687140210), and nightly 47927508779 cancelled it at 120 after
+  # an uncached 11.3 min build with the test still running. Linux has 180 (above); macOS keeps 120 (at most 87.7 min).
   memory-scale-12-windows:
     name: memory-scale-12-windows
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',memory-scale,')
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -533,6 +578,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The cast's bodies (Git LFS; #720): the 3D sit tests (client_3d_sit_player, client_sit_checks) measure them, and a
+      # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
+      # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
+      # about 205 MB of LFS on a miss, which it then saves.
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
       # S36-P5: clients-probes ends with `uv run --locked python tools/character_pipeline/cast.py contact-scene`
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
@@ -637,6 +689,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The cast's bodies (Git LFS; #720): the 3D sit tests (client_3d_sit_player, client_sit_checks) measure them, and a
+      # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
+      # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
+      # about 205 MB of LFS on a miss, which it then saves.
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
       # S36-P5: clients-probes ends with `uv run --locked python tools/character_pipeline/cast.py contact-scene`
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
@@ -646,9 +705,19 @@ jobs:
       - uses: ./.github/actions/godot
       # ARC-291 (F-13c-impl-5 P-3): Godot's shader and pipeline caches, in the 3D project's user directory
       # (custom_user_dir MineWorld), kept between nights. A cold runner compiled every Forward+ material
-      # before the first frame (the warm-up took 373 s on nightly 39134198789). Keyed by the pin (in
-      # ci_godot.py), the shaders and the scripts that build materials; each night saves its own entry and
-      # the next restores the newest one with the same key prefix.
+      # before the first frame (the warm-up took 373 s on nightly 39134198789). With them, the OS's Metal
+      # cache of Godot's compiled pipelines ($DARWIN_USER_CACHE_DIR/org.godotengine.godot). #749: keyed by
+      # the arch, the runner image and the Godot build, never by a file hash (a hash of the client scripts
+      # changed most nights, so the prefix never matched and nothing restored). Each night saves its own entry
+      # and the next restores the newest; stale shaders in it are recompiled by Godot. A new Godot pin or a new
+      # runner image (ImageOS-ImageVersion, #750 review N1: never a Metal cache built by an older OS or driver)
+      # changes the prefix, so that first night restores nothing, the warm-up compiles, and a new line starts.
+      - id: godot-pin
+        name: The Godot build, the runner image and the Metal cache folder, for the shader cache
+        run: |
+          echo "version=$("$GODOT" --headless --version | tr -d '\r')" >> "$GITHUB_OUTPUT"
+          echo "metal=$(getconf DARWIN_USER_CACHE_DIR)org.godotengine.godot" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - id: shader-cache
         name: Restore Godot's shader cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -656,8 +725,9 @@ jobs:
           path: |
             ~/Library/Application Support/MineWorld/shader_cache
             ~/Library/Application Support/MineWorld/vulkan
-          key: godot-shaders-macOS-${{ hashFiles('scripts/ci_godot.py', 'clients/**/*.gdshader', 'clients/3d-spike/scripts/**') }}-${{ github.run_id }}
-          restore-keys: godot-shaders-macOS-${{ hashFiles('scripts/ci_godot.py', 'clients/**/*.gdshader', 'clients/3d-spike/scripts/**') }}-
+            ${{ steps.godot-pin.outputs.metal }}
+          key: godot-shaders-macOS-${{ runner.arch }}-${{ steps.godot-pin.outputs.image }}-${{ steps.godot-pin.outputs.version }}-${{ github.run_id }}
+          restore-keys: godot-shaders-macOS-${{ runner.arch }}-${{ steps.godot-pin.outputs.image }}-${{ steps.godot-pin.outputs.version }}-
       - id: clients
         uses: ./.github/actions/native
         with:
@@ -675,6 +745,7 @@ jobs:
           path: |
             ~/Library/Application Support/MineWorld/shader_cache
             ~/Library/Application Support/MineWorld/vulkan
+            ${{ steps.godot-pin.outputs.metal }}
           key: ${{ steps.shader-cache.outputs.cache-primary-key }}
       - name: Verdict
         if: always()
@@ -749,15 +820,46 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
-  # RL-e0 R-FF-1 (F-FF-CI-3, 2026-10-18): the 3D rendered far-field check alone on Windows (D3D12 WARP), which
-  # `clients-windows` skips by name (ci_godot.py DEDICATED). Beside the other Godot tests it outran that job's
-  # 75 minutes (nightly 39099056342); its own harness limit is 60 minutes, so this job ends with a verdict.
+  # #746: the whole `client_far_field` target on Linux (lavapipe), which the nightly clients-linux shards leave out
+  # (ci_godot.py OWN_JOB_SYSTEMS), as ci.yml's per-pull-request `farfield` job runs it (layer `farfield`: every test
+  # but Lakeside's sector check, which farfield-windows runs). 67 to 100 min there; 150 as there.
+  farfield-linux:
+    name: farfield-linux
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/native
+        with:
+          layer: farfield
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job farfield-linux --outcome "$STATUS" --layer farfield
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-farfield-linux
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  # RL-e0 R-FF-1 (F-FF-CI-3, 2026-10-18): the 3D rendered far-field checks on Windows (D3D12 WARP); since #746 the
+  # whole `client_far_field` target, which clients-windows leaves out (ci_godot.py OWN_JOB_SYSTEMS): its two sector
+  # checks took 33 min alone and its other tests ran more than 70 min inside clients-windows before that job was
+  # cancelled (nightly 47687140210). Measured 121.7 min for the whole job, the target 6708 s, with one test red
+  # (dispatch 47929666347 on #763's head, 2026-12-07); 160 is about 1.3x.
   farfield-windows:
     name: farfield-windows
     needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 160
     steps:
       # The clients' shared modules are symbolic links (W-11); without this they check out as text files.
       - name: Check symbolic links out as links
@@ -1129,6 +1231,12 @@ jobs:
         with:
           layer: removability-${{ matrix.target }}-warm
           cache: removability-${{ matrix.target }}
+      # S34-f X-34f-2 (operator ruling 2026-12-06): main writes the cast's Git LFS objects' cache too, so a pull
+      # request's seat3d-lfs restores main's entry instead of downloading 205 MB; one leg of the matrix does it.
+      - if: matrix.target == '3d'
+        uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
 
   # --------------------------------------------------------------------------------------- report
   # The night's verdict, its summary, and the one issue. The only job with a write permission (13c QC-1),
@@ -1145,10 +1253,12 @@ jobs:
       - stability-linux
       - stability-mac
       - stability-windows
+      - stability-windows-slow
       - clients-linux
       - clients-linux-2
       - clients-mac
       - clients-windows
+      - farfield-linux
       - farfield-windows
       - speech-linux
       - repeat-linux-1

@@ -21,7 +21,7 @@ use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, Causation, EntityId, EntityKey,
     EntityType, Event, EventTypeId, LifecycleState, Location, PersonId, Rejection, Tag, WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, ConversationSystem, Talk, Utterance};
+use mineworld_conversation::{ConversationHistory, ConversationSystem, Speaking, Talk, Utterance};
 use mineworld_kernel::SystemIdentity;
 use mineworld_naming::{DisplayName, Named};
 use mineworld_presence::{PerceptionProvider, Presence, PresenceSystem, observe, present_in};
@@ -79,6 +79,7 @@ fn the_pack_says_what_world_it_is() {
             Capability::Appearance,
             Capability::Calendar,
             Capability::Posture,
+            Capability::Home,
         ],
         "in the order the pack states, which is installation order",
     );
@@ -413,7 +414,7 @@ fn every_person_has_the_look_their_file_authors() {
 
 #[test]
 fn sections_do_not_move_the_facts_stated_before_them() {
-    // The same pack without `naming`, `schedule`, `bodies`, `persona`, `appearance` and `calendar`, and
+    // The same pack without `naming`, `schedule`, `bodies`, `persona`, `appearance`, `home` and `calendar`, and
     // without their sections (a world that does not enable a section's owner refuses the section; the loose objects
     // are then inert items): the bare pack's genesis facts (its passages and arrivals) must be the same bytes with or without
     // sections — passages and arrivals keep their event ids (ARC-31).
@@ -431,7 +432,7 @@ fn sections_do_not_move_the_facts_stated_before_them() {
                 .lines()
                 .take_while(|line| !line.starts_with("body:"))
                 .filter(|line| {
-                    if ["name:", "routine:", "appearance:", "persona:"]
+                    if ["name:", "routine:", "appearance:", "persona:", "home:"]
                         .iter()
                         .any(|key| line.starts_with(key))
                     {
@@ -461,6 +462,8 @@ fn sections_do_not_move_the_facts_stated_before_them() {
             .replace("  - bodies\n", "")
             .replace("  - persona\n", "")
             .replace("  - appearance\n", "")
+            // `home` (ARC-388, HOME-b) goes with its `home:` sections; its genesis facts follow theirs.
+            .replace("  - home\n", "")
             // `calendar` (ARC-269) and its configuration go too: its genesis fact follows the sections.
             .replace("configure:\n  - calendar\n", "")
             .replace("  - calendar\n", ""),
@@ -788,14 +791,14 @@ const IN_THE_DOORWAY: (i32, i32) = (1_610, 400);
 ///
 /// The person walks there as every client and controller does (`ARC-75`): one `walk-to`, for which the
 /// movement system plans the route round the café's solids and people (every drawn chair is a solid
-/// since ARC-306), then `walk-step`s until the walk is over. Whether `talk` is in reach is decided by
+/// since ARC-306), then world seconds until the stride clock has walked it (`ARC-391`). Whether `talk` is in reach is decided by
 /// the conversation system against `INTERACTION_RANGE`; this test computes no distance to Alice. With
 /// the pre-S8 café — Alice at (1 200, 2 400), the door on the east wall — the same walk ends 6.1 m from
 /// her and the talk is refused, which is the defect this test exists to keep fixed.
 #[test]
 fn a_person_at_the_counter_can_talk_to_alice() {
     use mineworld_contracts::{LocalPosition, Millimetres, PlaceId};
-    use mineworld_movement::{Destination, WalkStep, WalkTo};
+    use mineworld_movement::{Destination, WalkTo, Walking};
 
     let mut world = loaded();
     let alice = world.id(&key("alice")).expect("alice resolves");
@@ -809,10 +812,11 @@ fn a_person_at_the_counter_can_talk_to_alice() {
 
     let dispatch = |world: &mut LoadedWorld, id: &mut u64, record: ActionRecord| -> ActionResult {
         *id += 1;
-        let request = ActionIntent::new(ActionId::from_raw(*id), visitor, record, WorldTime::EPOCH);
+        let now = world.world().now();
+        let request = ActionIntent::new(ActionId::from_raw(*id), visitor, record, now);
         world
             .world_mut()
-            .dispatch(&request, WorldTime::EPOCH)
+            .dispatch(&request, now)
             .expect("dispatch answers")
             .result()
             .clone()
@@ -834,20 +838,16 @@ fn a_person_at_the_counter_can_talk_to_alice() {
             "the walk to {to:?} is planned: {planned:?}"
         );
         for _ in 0..200 {
-            let step = dispatch(
-                world,
-                id,
-                ActionRecord::new::<WalkStep>(
-                    serde_json::to_vec(&WalkStep::default()).expect("encodes"),
-                ),
-            );
-            match step {
-                ActionResult::Accepted { .. } => {}
-                ActionResult::Rejected(Rejection::PreconditionFailed) => return,
-                other => panic!("a step is accepted, or refused once the walk is over: {other:?}"),
+            if world.world().components().get::<Walking>(visitor).is_none() {
+                return;
             }
+            let next = WorldTime::from_seconds(world.world().now().seconds() + 1);
+            let _ = world
+                .world_mut()
+                .advance_to(next)
+                .expect("the clock advances");
         }
-        panic!("the walk to {to:?} did not end in 200 steps");
+        panic!("the walk to {to:?} did not end in 200 seconds");
     };
     let talk = |world: &mut LoadedWorld, id: &mut u64| -> ActionResult {
         *id += 1;
@@ -861,12 +861,13 @@ fn a_person_at_the_counter_can_talk_to_alice() {
                 ))
                 .expect("a payload encodes"),
             ),
-            WorldTime::EPOCH,
+            world.world().now(),
         )
         .with_target(alice);
+        let now = world.world().now();
         world
             .world_mut()
-            .dispatch(&request, WorldTime::EPOCH)
+            .dispatch(&request, now)
             .expect("the conversation system resolves its own action")
             .result()
             .clone()
@@ -874,6 +875,18 @@ fn a_person_at_the_counter_can_talk_to_alice() {
 
     walk_to(&mut world, AT_THE_COUNTER, &mut next_action);
     let at_counter = talk(&mut world, &mut next_action);
+    // A line takes speaking time and its speaker holds the floor (`ARC-393`): the second line is said once the
+    // first has ended, so that reach alone decides it.
+    let ends = world
+        .world()
+        .components()
+        .get::<Speaking>(visitor)
+        .expect("the line at the counter is being said")
+        .until();
+    let _ = world
+        .world_mut()
+        .advance_to(ends)
+        .expect("the clock advances");
     walk_to(&mut world, IN_THE_DOORWAY, &mut next_action);
     let at_door = talk(&mut world, &mut next_action);
     println!(

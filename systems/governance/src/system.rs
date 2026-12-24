@@ -8,7 +8,7 @@ use mineworld_contracts::{
     Visibility, WorldTime,
 };
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, Process, ProcessKind, ProcessStart, System,
+    Declarations, Emission, KernelError, OwnWillActs, Process, ProcessKind, ProcessStart, System,
     SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_presence::{Offer, PerceptionProvider};
@@ -41,6 +41,30 @@ impl SystemIdentity for GovernanceSystem {
 impl SystemPack for GovernanceSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::configures!();
+
+    /// Ballots and provisions, worded for each observer (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &mineworld_contracts::EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer, world)
+    }
+
+    /// `vote` and `propose`, worded by what they choose (`ARC-396`).
+    fn word_offer(
+        &self,
+        offer: &mineworld_contracts::Affordance<Value>,
+        _observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::offer(offer, world)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 impl PackConfiguration for GovernanceSystem {
@@ -113,7 +137,7 @@ impl System for GovernanceSystem {
             .owning::<Ballots>()
             .providing::<Vote>()
             .providing::<Propose>()
-            .emitting::<GovernanceConfigured>()
+            .emitting_internal::<GovernanceConfigured>()
             .emitting::<BallotOpened>()
             .emitting::<BallotPassedOver>()
             .emitting::<Voted>()
@@ -126,6 +150,11 @@ impl System for GovernanceSystem {
             .subscribing_to::<BallotClosed>()
             .subscribing_to::<ProvisionEnacted>()
             .subscribing_to::<ProvisionRepealed>()
+    }
+
+    /// A vote and a proposal count as this Person's voice and as nothing else (`ARC-407`).
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none().with::<Vote>().with::<Propose>()
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {

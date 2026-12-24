@@ -14,12 +14,21 @@ neck check pulls nothing and says so by name.
 Usage:
 
     python3 scripts/ci_cast_lfs.py --base SHA --head SHA
+    python3 scripts/ci_cast_lfs.py checkout --cache-hit true|false [--from cache|artifact]
     python3 scripts/ci_cast_lfs.py --self-test
+
+`checkout` (the seat gate, S34-f X-34f-2; operator ruling 2026-12-06; `.github/actions/cast-lfs`): every cast
+`.bin` and `.png` from the restored `.git/lfs/objects` (`git lfs checkout`, no network), pulling only what the
+objects lacked; it prints the bytes downloaded (the job summary carries them) and exits 1 if any file is still a
+pointer, or if any file's SHA-256 is not the one its pointer names (`git lfs ls-files --long`; #765 review N1: `git
+lfs checkout` does not re-hash, so a truncated or corrupt cache entry or artifact would otherwise feed a wrong body
+to the seat gate). `--from` names where the objects came from, for the summary line.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import subprocess
@@ -108,6 +117,62 @@ def run(base: str, head: str) -> int:
     return result.returncode
 
 
+def cast_files(root: Path) -> list[str]:
+    """Every cast `.bin` and `.png`: the LFS files the seat gate needs (#720's A/B: a body with `.png` pointers is
+    not built)."""
+    return sorted(p.relative_to(root).as_posix() for pattern in ("*/*.bin", "*/*.png")
+                  for p in (root / CLIENT_CAST).glob(pattern))
+
+
+def objects_bytes(root: Path) -> int:
+    objects = root / ".git" / "lfs" / "objects"
+    return sum(p.stat().st_size for p in objects.rglob("*") if p.is_file()) if objects.is_dir() else 0
+
+
+LS_LONG = re.compile(r"^([0-9a-f]{64}) [*-] (.+)$")
+
+
+def pointer_oids(listing: str) -> dict[str, str]:
+    """`path -> sha256` from `git lfs ls-files --long` (lines `<oid> <*|-> <path>`)."""
+    return {m.group(2): m.group(1) for m in map(LS_LONG.match, listing.splitlines()) if m}
+
+
+def mismatched(root: Path, paths: list[str], oids: dict[str, str]) -> list[str]:
+    """The cast files whose bytes do not hash to their pointer's oid, or that no pointer names (fail closed)."""
+    bad = []
+    for name in paths:
+        digest = hashlib.sha256((root / name).read_bytes()).hexdigest()
+        if oids.get(name) != digest:
+            bad.append(name)
+    return bad
+
+
+def checkout(cache_hit: bool, root: Path = ROOT, git: list[str] | None = None,
+             source: str = "cache") -> tuple[int, str]:
+    """The seat gate's cast (operator ruling 2026-12-06): the cast's files from the restored objects, pulling only
+    what they did not hold; the bytes downloaded, for the job summary; exit 1 if any file is still a pointer.
+    `source`: where the objects came from, `cache` or `artifact` (the run's `cast-lfs-objects`, ARC-154)."""
+    git = git or ["git"]
+    paths = cast_files(root)
+    before = objects_bytes(root)
+    if cache_hit:
+        subprocess.run([*git, "lfs", "checkout", CLIENT_CAST], cwd=root, check=True)
+    missing = still_pointers(root, paths)
+    if missing:
+        print(f"ci_cast_lfs: {f'{source} miss' if not cache_hit else f'the {source} objects lacked some'}: pulling "
+              f"{len(missing)} cast files through Git LFS", flush=True)
+        subprocess.run([*git, "lfs", "pull", "--include", ",".join(missing)], cwd=root, check=True)
+    downloaded = objects_bytes(root) - before
+    still = still_pointers(root, paths)
+    listing = subprocess.run([*git, "lfs", "ls-files", "--long", "--include", CLIENT_CAST], cwd=root,
+                             capture_output=True, text=True, check=True).stdout
+    corrupt = [] if still else mismatched(root, paths, pointer_oids(listing))
+    line = (f"cast LFS: {source} {'hit' if cache_hit else 'miss'}; {len(paths)} files; downloaded "
+            f"{downloaded / 1048576:.1f} MB" + (f"; FAIL: still pointers: {', '.join(still)}" if still else "")
+            + (f"; FAIL: not the bytes their pointer names: {', '.join(corrupt)}" if corrupt else ""))
+    return (1 if still or corrupt else 0), line
+
+
 def self_test() -> int:
     bodies = ["alba-ferreira", "wes-calloway"]
     cases = [
@@ -138,6 +203,51 @@ def self_test() -> int:
         if got != ["left.bin"]:
             print(f"self-test: the post-pull guard found {got}, expected ['left.bin']")
             return 1
+        # checkout: a git that does nothing (no network): real files pass with 0 MB downloaded; a file still a
+        # pointer afterwards fails, by name.
+        # The stub git does nothing, except answer `lfs ls-files --long` from `listing.txt` (the pointers' oids).
+        stub = root / "gitstub.py"
+        stub.write_text("import sys, pathlib\n"
+                        "if 'ls-files' in sys.argv:\n"
+                        "    print(pathlib.Path('listing.txt').read_text(), end='')\n", encoding="utf-8")
+        noop = [sys.executable, str(stub)]
+        cast = root / CLIENT_CAST / "alba-ferreira"
+        cast.mkdir(parents=True)
+        (cast / "alba-ferreira.bin").write_bytes(b"\x00real")
+        (cast / "alba-ferreira_base_color.png").write_bytes(b"\x89PNGreal")
+        rel = [f"{CLIENT_CAST}/alba-ferreira/alba-ferreira.bin", f"{CLIENT_CAST}/alba-ferreira/alba-ferreira_base_color.png"]
+        listing = "".join(f"{hashlib.sha256((root / name).read_bytes()).hexdigest()} * {name}\n" for name in rel)
+        (root / "listing.txt").write_text(listing, encoding="utf-8")
+        code, line = checkout(True, root, noop)
+        if code != 0 or "cache hit; 2 files; downloaded 0.0 MB" not in line:
+            print(f"self-test: checkout of real files: {code} {line}")
+            return 1
+        code, line = checkout(True, root, noop, source="artifact")
+        if code != 0 or "cast LFS: artifact hit; 2 files; downloaded 0.0 MB" not in line:
+            print(f"self-test: checkout from the run's artifact: {code} {line}")
+            return 1
+        if main(["checkout", "--cache-hit", "true", "--from", "elsewhere"]) != 2:
+            print("self-test: an unknown --from was accepted")
+            return 1
+        # #765 review N1: a truncated object (bytes that do not hash to the pointer's oid) fails by name, and so does
+        # a file no pointer names.
+        (cast / "alba-ferreira.bin").write_bytes(b"\x00re")
+        code, line = checkout(True, root, noop, source="artifact")
+        if code != 1 or "FAIL: not the bytes their pointer names" not in line or "alba-ferreira.bin" not in line:
+            print(f"self-test: a truncated object passed: {code} {line}")
+            return 1
+        (cast / "alba-ferreira.bin").write_bytes(b"\x00real")
+        (root / "listing.txt").write_text(listing.splitlines(keepends=True)[1], encoding="utf-8")
+        code, line = checkout(True, root, noop)
+        if code != 1 or "alba-ferreira.bin" not in line:
+            print(f"self-test: a file no pointer names passed: {code} {line}")
+            return 1
+        (root / "listing.txt").write_text(listing, encoding="utf-8")
+        (cast / "alba-ferreira_base_color.png").write_bytes(POINTER + b"v1\n")
+        code, line = checkout(False, root, noop)
+        if code != 1 or "cache miss" not in line or "FAIL: still pointers" not in line or "base_color.png" not in line:
+            print(f"self-test: checkout leaving a pointer: {code} {line}")
+            return 1
     if bad:
         return 1
     print(f"self-test: {len(cases) + 1} cases, all as expected")
@@ -145,6 +255,17 @@ def self_test() -> int:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["checkout"]:
+        source = argv[4] if len(argv) == 5 and argv[3] == "--from" else ("cache" if len(argv) == 3 else "")
+        if argv[1:2] != ["--cache-hit"] or source not in ("cache", "artifact"):
+            print("usage: ci_cast_lfs.py checkout --cache-hit true|false|'' [--from cache|artifact]", file=sys.stderr)
+            return 2
+        code, line = checkout(argv[2] == "true", source=source)
+        print(line, flush=True)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                summary.write(f"- {line}\n")
+        return code
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base")
     parser.add_argument("--head")

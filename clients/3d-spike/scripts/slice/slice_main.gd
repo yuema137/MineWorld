@@ -92,6 +92,8 @@ func _ready() -> void:
 	# connected or not is known from the arguments before anything is built
 	await _loading_stage("loading.world")
 	world = depiction.build(self, far_field, SliceLink.address_from_args() != "")
+	if world != null:
+		depiction.art.assign(world.get_children())
 	if depiction.refusal != "":
 		_refuse(depiction.refusal)   # a station kit or site refused by name (ARC-192)
 		world.queue_free()
@@ -122,14 +124,21 @@ func _ready() -> void:
 	_initialized = true
 	_hold_input(true)
 	await _loading_stage("loading.connecting" if link != null else "loading.ready")
-	# A player waits on the loading layer (status worded, Quit available) until the first view. A scripted
-	# run never does: its probe bounds its own join wait and fails by name (slice_probe_world.gd), as before.
-	while link != null and not _scripted() and not link.has_first_view():
+	# A player waits on the loading layer (status worded, Quit available) until the link knows where the seat
+	# is (3D-UP C2): placed when the place is drawn, else the worded undrawn state, never an endless wait. A
+	# scripted run never waits here: its probe bounds its own wait on `is_placed` and fails by name.
+	while link != null and not _scripted() and not link.is_known():
 		await get_tree().process_frame
 	await _loading.finish()
 	_hold_input(false)
 	Input.mouse_mode = mouse_before_loading
 	_loading = null
+	if link != null and link.is_known() and not link.is_placed():
+		# the worded undrawn state (C2): a real view -- the far field drawn (I-4), input and Quit live
+		var far := world.find_children("FarField", "", true, false).filter(
+			func(n: Node) -> bool: return n is Node3D and (n as Node3D).is_visible_in_tree())
+		print("[startup] %d ms: in an undrawn place, worded; far field drawn: %s; input held: %s" % [
+			Time.get_ticks_msec(), not far.is_empty(), _holds > 0])
 
 	_start_probe()
 
@@ -150,6 +159,10 @@ func _start_probe() -> void:
 			probe = SliceProbeSeat.new()
 		elif SliceProbeJoin.requested():
 			probe = SliceProbeJoin.new()
+		elif SliceProbeShell.requested():
+			probe = SliceProbeShell.new()
+		elif SliceProbeLayoutAudit.requested():
+			probe = SliceProbeLayoutAudit.new()
 		elif SliceProbeSit.requested():
 			probe = SliceProbeSit.new()
 		elif SliceProbeWorld.requested():
@@ -276,7 +289,7 @@ static func _scripted() -> bool:
 	return SliceProbe.scripted() or SliceProbeWorld.requested() or SliceProbeTown.requested() \
 		or SliceProbeMarket.requested() or SliceProbeSeat.requested() or SliceProbeJoin.requested() \
 		or SliceProbeGeometry.requested() or SliceProbeBodies.requested() or SliceProbeProps.requested() \
-		or SliceProbeSit.requested()
+		or SliceProbeSit.requested() or SliceProbeShell.requested() or SliceProbeLayoutAudit.requested()
 
 
 ## Every probe mode is a harness flag: a scripted run never reads the player's settings (INV-SET-5).
@@ -285,7 +298,7 @@ static func harness_flags() -> PackedStringArray:
 	for mode in SliceProbe.MODES + SliceProbeWorld.WORLD_MODES + SliceProbeTown.TOWN_MODES \
 			+ SliceProbeMarket.MARKET_MODES + SliceProbeGeometry.GEOMETRY_MODES + SliceProbeBodies.BODIES_MODES \
 			+ SliceProbeProps.PROPS_MODES + SliceProbeSeat.SEAT_MODES + SliceProbeJoin.JOIN_MODES \
-			+ SliceProbeSit.SIT_MODES:
+			+ SliceProbeSit.SIT_MODES + SliceProbeShell.SHELL_MODES + SliceProbeLayoutAudit.AUDIT_MODES:
 		out.append("slice-" + mode)
 	return out
 
@@ -850,9 +863,11 @@ func _link() -> void:
 			_loading.show_stage(MineWorldText.text(key, args))
 		if hud != null and notice:
 			hud.toast(MineWorldText.text(key, args)))
-	link.spoke.connect(func(line: String) -> void:
+	# A heard line is captioned for its world speaking time at the clock's scale (PR CC-d, PRESENTATION.md §11).
+	var caption_time := SliceCaptionTime.from_pack(SlicePack.current)
+	link.spoke.connect(func(line: String, at: Variant, until: Variant) -> void:
 		if hud != null:
-			hud.caption(line))
+			hud.caption(line, caption_time.seconds(at, until, clock.world_time.time_scale())))
 	link.start(address, SliceLink.seat_from_args(), SliceLink.invite_from_args(),
 		SliceLink.nickname_from_args())
 	# Connected only: the player targets by aiming (`SliceTargeting`), so the

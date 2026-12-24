@@ -12,16 +12,15 @@
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use mineworld_contracts::{EntityKey, EventEnvelope, WorldTime};
+use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, SimDuration, WorldTime};
 use mineworld_decision::{ResolvedDecisions, SeatModel};
 use mineworld_persistence::{
     Creation, Durability, PersistError, PersistenceBackend, PersistentWorld, SqliteBackend,
     WorldRevision, format,
 };
-use mineworld_presence::PerceptionProvider;
 use mineworld_server::{
     Access, AdminToken, Admission, HostConfig, HostError, HostedWorld, RequestBudget, SeatRoster,
     TimeScaleChoice, WorldHost, WorldInstanceId, app,
@@ -31,7 +30,7 @@ use mineworld_worldpack::{PackRoots, WorldPack};
 use crate::decisions::{self, DecisionArgs};
 use crate::history::SavedHistory;
 use crate::perceive::{PackEventPerception, PackPerception};
-use crate::{described, hosted, invite, listed};
+use crate::{described, hosted, invite, listed, scheduled};
 
 /// The largest scale that is a day in 24 hours (`ARC-69` item 5): above it, only `--solo` may run.
 const DAY_LENGTH_SCALE: u32 = 24;
@@ -86,6 +85,10 @@ enum Driver {
     Modelled {
         k: usize,
         model: Arc<dyn SeatModel>,
+        /// Whether it is the fallback of an assigned external model.
+        external: bool,
+        /// The seat's scheduled acts, run before its model (`pr-scheduled-acts.md` §4.2).
+        schedule: Option<hosted::SharedSchedule>,
     },
 }
 
@@ -96,6 +99,7 @@ fn drivers(
     agents: &[EntityKey],
     town: bool,
     resolved: &ResolvedDecisions,
+    schedules: &[Option<hosted::SharedSchedule>],
 ) -> Vec<(EntityKey, Driver, hosted::Tally)> {
     seats
         .iter()
@@ -105,13 +109,39 @@ fn drivers(
                 Driver::Reactive
             } else if town {
                 let model = Arc::clone(resolved.drives(k)?.model());
-                Driver::Modelled { k, model }
+                let schedule = schedules.get(k).cloned().flatten();
+                let external = resolved.seats().get(k)?.assigned.is_some();
+                Driver::Modelled {
+                    k,
+                    model,
+                    external,
+                    schedule,
+                }
             } else {
                 return None;
             };
             Some((seat.clone(), driver, hosted::Tally::default()))
         })
         .collect()
+}
+
+/// A `--town` lattice too slow for a seat's model, refused before anything binds (`ARC-392`, INV-RP-6): the period
+/// is `--cadence` times the time scale the world starts at (the flag's, else the pack's; a save's journal may
+/// still choose another, and a live rescale changes it, where each initiative chance saturates at one).
+fn check_cadence(
+    driven: &[(EntityKey, Driver, hosted::Tally)],
+    cadence: NonZeroU32,
+    scale: Option<NonZeroU32>,
+) -> Result<(), String> {
+    let scale = scale.unwrap_or(NonZeroU32::MIN);
+    let period = SimDuration::from_seconds(i64::from(cadence.get()) * i64::from(scale.get()));
+    let models = driven.iter().filter_map(|(_, driver, _)| match driver {
+        Driver::Modelled { model, .. } => Some(&**model),
+        Driver::Reactive => None,
+    });
+    mineworld_decision::check_period(models, period).map_err(|refused| {
+        format!("[mineworld] --cadence {cadence} at time scale {scale}: {refused}")
+    })
 }
 
 /// The operator's decision flags checked against the rest of the command line (QDLa-1): they choose how
@@ -240,7 +270,13 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
         }
     }
 
-    let driven = drivers(&roster, &agents, town, &resolved);
+    let schedules: Vec<Option<hosted::SharedSchedule>> = scheduled::bands(&resolved)
+        .into_iter()
+        .map(|schedule| schedule.map(|schedule| Arc::new(Mutex::new(schedule))))
+        .collect();
+    let rebuilt = schedules.clone();
+    let driven = drivers(&roster, &agents, town, &resolved, &schedules);
+    check_cadence(&driven, cadence, time_scale.or(pack.hosting_time_scale()))?;
     let tallies: Vec<(EntityKey, hosted::Tally)> = driven
         .iter()
         .map(|(seat, _, tally)| (seat.clone(), Arc::clone(tally)))
@@ -256,21 +292,29 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
     let recent = config.recent_events;
     let host = WorldHost::spawn(config, move || {
         let seats = SeatRoster::new(pack.seats().iter().cloned());
-        let hosted = match save {
+        let (hosted, own_will) = match save {
             None => {
                 let running = pack.load(epoch).map_err(HostError::build)?.into_running();
+                let own_will = decisions::own_will(&running.world);
                 let events = PackEventPerception::seeded(&running.world);
-                HostedWorld::new(running.world)
-                    .perceiving(PackPerception::new(running.providers))
-                    .perceiving_events(events)
+                let hosted = HostedWorld::new(running.world)
+                    .perceiving(PackPerception::new(running.providers, running.wordings))
+                    .perceiving_events(events);
+                (hosted, own_will)
             }
             Some(save) => {
-                let (persisted, providers) = persisted(&pack, &save, epoch)?;
+                let (persisted, perception) = persisted(&pack, &save, epoch)?;
+                // The acts each scheduled seat already submitted, from the journal (D-SA-1).
+                if rebuilt.iter().any(Option::is_some) {
+                    rebuild_submitted(&persisted, &save, pack.seats().iter(), &rebuilt)?;
+                }
+                let own_will = decisions::own_will(persisted.world());
                 let events = PackEventPerception::seeded(persisted.world());
-                HostedWorld::persisted(persisted, recent)?
-                    .perceiving(PackPerception::new(providers))
+                let hosted = HostedWorld::persisted(persisted, recent)?
+                    .perceiving(perception)
                     .perceiving_events(events)
-                    .with_history(SavedHistory::new(save))
+                    .with_history(SavedHistory::new(save));
+                (hosted, own_will)
             }
         };
         // Each seat's factory builds a fresh controller, bound at the instant it is given: at start,
@@ -283,20 +327,31 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                     Driver::Reactive => hosted.hosting(seat, move |bound| {
                         Box::new(hosted::ReactiveSeat::bound(bound.at, bound.scale, &tally))
                     }),
-                    Driver::Modelled { k, model } => hosted.hosting(seat, move |bound| {
-                        // The scale in force when this controller is bound (`ARC-69` item 2).
-                        let pacing = hosted::Pacing {
-                            scale: bound.scale,
-                            ..pacing
-                        };
-                        Box::new(hosted::PacedSeat::new(
-                            pacing,
-                            epoch,
-                            k,
-                            Arc::clone(&model),
-                            &tally,
-                        ))
-                    }),
+                    Driver::Modelled {
+                        k,
+                        model,
+                        external,
+                        schedule,
+                    } => {
+                        let in_their_place = decisions::in_their_place(&model, &own_will);
+                        hosted.hosting(seat, move |bound| {
+                            // The scale in force when this controller is bound (`ARC-69` item 2).
+                            let pacing = hosted::Pacing {
+                                scale: bound.scale,
+                                ..pacing
+                            };
+                            // For a model, or for whoever drove the seat and left: not their own will (`ARC-407`).
+                            let model = if external || bound.joined {
+                                &in_their_place
+                            } else {
+                                &model
+                            };
+                            Box::new(
+                                hosted::PacedSeat::new(pacing, epoch, k, Arc::clone(model), &tally)
+                                    .scheduled(schedule.clone()),
+                            )
+                        })
+                    }
                 });
         Ok(hosted.seating(seats))
     })
@@ -497,6 +552,30 @@ pub(crate) fn saved_genesis(backend: &SqliteBackend) -> Result<Vec<EventEnvelope
         .collect()
 }
 
+/// Each scheduled seat's submitted acts, read from the save's journal on a second, read-only connection
+/// (`pr-scheduled-acts.md` D-SA-1): a restarted server never submits an act its world already judged.
+fn rebuild_submitted<'a>(
+    world: &PersistentWorld,
+    save: &Path,
+    seats: impl Iterator<Item = &'a EntityKey>,
+    schedules: &[Option<hosted::SharedSchedule>],
+) -> Result<(), HostError> {
+    let read = world.world().read();
+    let observers: Vec<EntityId> = seats
+        .map(|seat| read.resolve_key(seat).map_err(HostError::build))
+        .collect::<Result<_, _>>()?;
+    let backend = SqliteBackend::open(save, Durability::PowerLoss).map_err(HostError::build)?;
+    scheduled::rebuild(&backend, &observers, |k, record, at| {
+        if let Some(schedule) = schedules.get(k).and_then(Option::as_ref) {
+            schedule
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .record(record, at);
+        }
+    })
+    .map_err(HostError::build)
+}
+
 /// The pack's world with a save in `save`: created from the pack, beginning at `epoch`, if `save` holds
 /// none; otherwise resumed — composed from the pack, everything else from the save.
 ///
@@ -507,7 +586,7 @@ fn persisted(
     pack: &WorldPack,
     save: &Path,
     epoch: WorldTime,
-) -> Result<(PersistentWorld, Vec<Box<dyn PerceptionProvider>>), HostError> {
+) -> Result<(PersistentWorld, PackPerception), HostError> {
     if SqliteBackend::exists(save) {
         let backend = SqliteBackend::open(save, Durability::PowerLoss).map_err(HostError::build)?;
         // The configuration-drift check before resume (IL-a, `ARC-61` item 7), carried here when
@@ -526,7 +605,10 @@ fn persisted(
             how.replayed,
             how.facts,
         );
-        return Ok((world, composed.providers));
+        return Ok((
+            world,
+            PackPerception::new(composed.providers, composed.wordings),
+        ));
     }
     // The save is made only once the world has assembled and begun in memory (`ARC-370`): a pack
     // whose genesis is refused leaves no save behind to be resumed by the next launch.
@@ -551,5 +633,8 @@ fn persisted(
         began.len(),
         world.revision().raw(),
     );
-    Ok((world, assembled.providers))
+    Ok((
+        world,
+        PackPerception::new(assembled.providers, assembled.wordings),
+    ))
 }

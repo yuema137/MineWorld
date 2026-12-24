@@ -65,8 +65,35 @@ pub fn file_schema<C: Catalog>() -> Schema {
                                 cognition process's own default for every seat.",
                 "$ref": "#/$defs/Memory",
             },
+            "scheduled": {
+                "description": "Acts a seat performs at set world instants, through the world's own \
+                                offers and judgement, before whatever model decides the rest of its \
+                                day. One entry per seat.",
+                "type": "array",
+                "items": { "$ref": "#/$defs/ScheduledSeat" },
+            },
         },
         "$defs": {
+            "ScheduledSeat": {
+                "description": "One seat's scheduled acts.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["seat"],
+                "properties": {
+                    "seat": {
+                        "description": "A person of the world listed under seats: in world.yaml.",
+                        "type": "string",
+                    },
+                    "acts": {
+                        "description": "The acts, each fired at most once: at the first consult at or \
+                                        after its instant at which the world offers it, inside its \
+                                        window; skipped when the window ends unfired. No two acts at \
+                                        one instant.",
+                        "type": "array",
+                        "items": { "oneOf": scheduled_acts::<C>(&mut generator) },
+                    },
+                },
+            },
             "Assignment": {
                 "description": "One assignment: exactly one of seat and class, and the model.",
                 "type": "object",
@@ -191,6 +218,63 @@ fn entry<C: Catalog>(model: C, generator: &mut SchemaGenerator, chained: &[&str]
             },
         }),
     }
+}
+
+/// One schema per installed act: the generic keys, `act` fixed to its name, and the adapter's own fields.
+fn scheduled_acts<C: Catalog>(generator: &mut SchemaGenerator) -> Vec<Value> {
+    C::acts()
+        .iter()
+        .map(|name| {
+            let own = C::act_schema(name, generator)
+                .map(Schema::to_value)
+                .unwrap_or_else(|| json!({}));
+            let mut properties = json!({
+                "day": {
+                    "description": "The absolute world day: world seconds // 86 400. A pack's begins: \
+                                    gives the first day of its runs; mineworld decisions prints each \
+                                    act's instant.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": u32::MAX,
+                },
+                "at": {
+                    "description": "The time of day, HH:MM, 00:00 … 23:59.",
+                    "type": "string",
+                    "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                },
+                "act": {
+                    "description": "The act, named by the action type it requests.",
+                    "const": name,
+                },
+                "window_minutes": {
+                    "description": "How long after its instant the act may still fire, in minutes: at a \
+                                    consult t with P ≤ t ≤ P + 60·window_minutes. Fixed, whatever the \
+                                    pace.",
+                    "type": "integer",
+                    "minimum": crate::scheduled::WINDOW_MIN,
+                    "maximum": crate::scheduled::WINDOW_MAX,
+                    "default": crate::scheduled::WINDOW_DEFAULT,
+                },
+            });
+            let mut required = vec![Value::from("day"), Value::from("at"), Value::from("act")];
+            if let (Some(map), Some(fields)) = (
+                properties.as_object_mut(),
+                own.get("properties").and_then(Value::as_object),
+            ) {
+                map.extend(fields.clone());
+            }
+            if let Some(fields) = own.get("required").and_then(Value::as_array) {
+                required.extend(fields.iter().cloned());
+            }
+            json!({
+                "description": format!("A scheduled {name}."),
+                "type": "object",
+                "additionalProperties": false,
+                "required": required,
+                "properties": properties,
+            })
+        })
+        .collect()
 }
 
 /// A memory entry's fields, with `seat` and `class` for an assignment.

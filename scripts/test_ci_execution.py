@@ -55,6 +55,49 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual(stream.call_count, 3)
             self.assertIn("exit 23", ci_layer.FAILED_TESTS.read_text())
 
+    def test_a_test_killed_at_its_limit_makes_the_layer_inconclusive_never_a_pass(self):
+        """#777: a `cargo test` whose every failure panicked with `INCONCLUSIVE:` (a Godot check killed at its slice
+        limit) is recorded `inconclusive at:` with the test and its first message line, and the layer still fails;
+        one real failure beside it, a non-INCONCLUSIVE panic, or counts that do not match, and it is `failed at:`.
+        The lines are libtest's own, as farfield-windows printed them (job 147014777372)."""
+        unreached = ["thread 'the_plain_shot_set' (10180) panicked at tools\\cli\\tests\\client_far_field.rs:578:9:",
+                     "INCONCLUSIVE: the shots did not finish in 3600s; reached: [farfield] shot ff_plain_n at 3383 s"]
+        real = ["thread 'other' panicked at tools/cli/tests/client_far_field.rs:90:5:", "assertion failed: x"]
+        summary = lambda n: [f"test result: FAILED. 11 passed; {n} failed; 0 ignored; 0 measured; 0 filtered out"]
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *summary(1)]),
+                         ["the_plain_shot_set: " + unreached[1]])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *real, *summary(2)]), [])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached, *summary(2)]), [], "a failure with no panic line")
+        self.assertEqual(ci_layer.inconclusive_in(summary(1)), [])
+        self.assertEqual(ci_layer.inconclusive_in([*unreached]), [], "no count: nothing proved")
+        # stream() keeps exactly what inconclusive_in reads: the panic line, its message, the summary.
+        with tempfile.TemporaryDirectory() as directory:
+            printer = Path(directory) / "printer.py"
+            noise = ["test the_plain_shot_set ... [godot] Godot Engine v4.7.2", "[godot] [startup] 5561 ms"]
+            printer.write_text(f"print({chr(10).join([*noise, *unreached, *summary(1)])!r})\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())):  # stream() echoes to stdout's buffer
+                status, kept = ci_layer.stream([sys.executable, str(printer)])
+        self.assertEqual(status, 0)
+        self.assertEqual(kept, [*unreached, *summary(1)])
+        command = ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored"]
+        for lines, want in (([*unreached, *summary(1)], "inconclusive at: "), ([*real, *summary(1)], "failed at: ")):
+            recorded: list[str] = []
+            with (
+                tempfile.TemporaryDirectory() as directory,
+                patch.object(ci_layer, "FAILED_TESTS", Path(directory) / "fail.md"),
+                patch.object(ci_layer, "commands_of", return_value=[command]),
+                patch.object(ci_layer, "report"),
+                patch.object(ci_layer, "disk"),
+                patch.object(ci_layer, "result", side_effect=lambda _layer, line: recorded.append(line)),
+                patch.object(ci_layer, "stream", return_value=(101, lines)),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(ci_layer.run("farfield-3d"), 101)
+            self.assertEqual(len(recorded), 2, recorded)
+            self.assertTrue(recorded[1].startswith(want), recorded)
+            if want == "inconclusive at: ":
+                self.assertIn("the_plain_shot_set: INCONCLUSIVE: the shots did not finish", recorded[1])
+
     def test_build_failure_stops(self):
         commands = ci_shard.commands(["x", ci_shard.DOC])
         with (
@@ -114,6 +157,32 @@ class ExecutionTests(unittest.TestCase):
 
         self.assertEqual(units(both), units(shards[0]) | units(shards[2]))
 
+    def test_every_full_run_python_shard_fits_its_windows_budget(self):
+        """2026-12-08: with three shards Windows 2/3 outran 75 minutes (the memory scale probe, weighed at an
+        estimated 300 s, took 1083 s there). Over the repository's real units, each of the FULL_SHARDS shards carries at
+        most NATIVE_SHARD_SECONDS Windows seconds, and three would not have fitted."""
+        files, others, weights = ci_python_shard.units(ci_layer.PYTHON_AREA_COMMANDS, ci_layer.ROOT)
+        self.assertGreater(len(files), 50)
+        probe = [w for c, w in zip(others, weights[len(files):]) if ci_layer.MEMORY_SCALE_PROBE in c]
+        # Measured 1083 and 1175 s on windows-2025; an estimate below that is what overran 2/3 on #683's run.
+        self.assertEqual(len(probe), 1)
+        self.assertGreaterEqual(probe[0], 1083.5)
+
+        def loads(count: int) -> list[float]:
+            shard_of = ci_python_shard.place(weights, count)
+            return [sum(w for u, w in enumerate(weights) if shard_of[u] == k) for k in range(count)]
+
+        self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
+        # Every measured file still exists (a renamed file would silently fall back to DEFAULT_FILE), and the
+        # shards stay within 10 % of one another by the measured weights (2026-12-09: Windows 3/4 was 59 min).
+        # The 10 % check tests the placement (no unit too heavy for a quarter), not the weights: whether the tables
+        # match real runner times only a hosted run shows (#795 review).
+        names = {Path(name).name for name in files}
+        self.assertFalse(set(ci_python_shard.LM_FILE_SECONDS) - names)
+        balanced = loads(ci_python_shard.FULL_SHARDS)
+        self.assertLessEqual(max(balanced), 1.1 * min(balanced), balanced)
+        self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
+
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
         """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
         passes its shard to the layer, so a shard dropped from the matrix cannot leave a Python area unrun on a
@@ -133,6 +202,8 @@ class ExecutionTests(unittest.TestCase):
         count = len(listed)
         self.assertGreater(count, 0)
         self.assertEqual(listed, [f"{k}/{count}" for k in range(1, count + 1)])
+        # The placement plans for the matrix's count (2026-12-08: four, so a Windows shard fits its 75 minutes).
+        self.assertEqual(count, ci_python_shard.FULL_SHARDS)
         self.assertIn("shard: ${{ matrix.shard }}", job)
         # Off Linux the shard goes through the shared native action (#713), which passes it to the layer.
         self.assertIn("uses: ./.github/actions/python-native\n        with:\n          shard: ${{ matrix.shard }}", job)
@@ -205,6 +276,98 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(gate.count('if [ "$WANT_FARFIELD" = true ]'), 1, "judged in one place")
         impact = text[text.index("\n  impact-godot:\n") :]
         self.assertIn("layer: clients-impact", impact[: impact.index("\n\n")])
+
+    def test_the_linux_impact_python_job_is_sharded_like_the_native_legs(self):
+        """#773's run 48367925973: lm-controller's whole area (3348 s) and clients/agent in one Linux impact-python
+        job outran 75 minutes. The job is a matrix over `impact_python_shards` (ci_python_shard.shard_count over the
+        selected areas, the probe excepted), every shard passing its K/N and the areas to the layer; the shards are
+        1/N..N/N, none dropped, and together run every selected unit once."""
+        import ci_changes
+        import ci_impact
+
+        def outputs(path: str) -> dict:
+            mode, _, found = ci_changes.resolve("impact", [path], ci_impact.synthetic, lambda prefix: [],
+                                                lambda: ["    return 1"], lambda: lambda p: [""])
+            self.assertEqual(mode, "impact", path)
+            return found
+
+        heavy = outputs("cognition/lm-controller/src/mineworld_cognition/controller/consult.py")
+        shards = json.loads(heavy["python_shards"])
+        areas = set(heavy["python"].split(","))
+        chosen = [(a, c) for a, c in ci_layer.PYTHON_AREA_COMMANDS if a in areas]
+        count = ci_python_shard.shard_count(chosen, ci_layer.ROOT)
+        self.assertGreater(count, 1, "lm-controller's area needs more than one shard")
+        self.assertEqual(shards, [f"{k}/{count}" for k in range(1, count + 1)])
+        self.assertEqual(json.loads(outputs("sdk/python/mineworld/client.py")["python_shards"]), ["1/1"])
+        # Together the shards run each selected unit exactly once (as the full run's shards do).
+        files, others, _ = ci_python_shard.units(chosen, ci_layer.ROOT)
+        seen_files: list[str] = []
+        seen_others: list[list[str]] = []
+        for shard in shards:
+            lm, rest = ci_python_shard.shard_commands(chosen, ci_layer.ROOT, [int(shard.split("/")[0])], count)
+            seen_files += [name for command in lm for name in command[4:]]
+            seen_others += rest
+        self.assertEqual(sorted(seen_files), sorted(files))
+        self.assertEqual(sorted(map(tuple, seen_others)), sorted(map(tuple, others)))
+        # The probe is never part of the shard basis (it has its own job, #797): a probe-only selection has no areas'
+        # shards, and lm-controller plus the probe shards exactly as lm-controller alone (#809 review mutant).
+        def with_python(python: set[str]) -> dict:
+            chosen_selection = ci_impact.Selection(python=set(python))
+            with patch.object(ci_impact, "select", return_value=chosen_selection):
+                return outputs("cognition/lm-controller/src/mineworld_cognition/memory/store.py")
+
+        probe_only = with_python({ci_layer.PROBE_AREA})
+        self.assertEqual((probe_only["python_shards"], probe_only["python_probe"], probe_only["python"]),
+                         ("[]", "true", ""))
+        lm_alone = with_python({"cognition/lm-controller"})
+        lm_and_probe = with_python({"cognition/lm-controller", ci_layer.PROBE_AREA})
+        self.assertEqual(lm_and_probe["python_shards"], lm_alone["python_shards"])
+        self.assertEqual(lm_and_probe["python_probe"], "true")
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("impact_python_shards: ${{ steps.classify.outputs.impact_python_shards }}", text)
+        job = self._gate(text, "impact-python")
+        self.assertIn("shard: ${{ fromJSON(needs.changes.outputs.impact_python_shards) }}", job)
+        self.assertIn("          areas: ${{ needs.changes.outputs.impact_python }}\n          shard: ${{ matrix.shard }}",
+                      job)
+
+    def test_the_memory_probe_runs_in_its_own_impact_job_and_test_judges_it(self):
+        """#788's run 48228567320: lm-controller's whole area and the memory scale probe in one `impact-python` job
+        outran 75 minutes with every test passed. The probe is its own job, selected by the same rule (a probe path puts
+        PROBE_AREA in the selection), never among `impact_python`'s areas; `test` judges it when wanted."""
+        import ci_changes
+        import ci_impact
+
+        def outputs(path: str) -> dict:
+            mode, _, found = ci_changes.resolve("impact", [path], ci_impact.synthetic, lambda prefix: [],
+                                                lambda: ["    return 1"], lambda: lambda p: [""])
+            self.assertEqual(mode, "impact", path)
+            return found
+
+        memory = outputs("cognition/lm-controller/src/mineworld_cognition/memory/store.py")
+        self.assertEqual(memory["python_probe"], "true")
+        self.assertNotIn(ci_layer.PROBE_AREA, memory["python"].split(","))
+        self.assertIn("cognition/lm-controller", memory["python"].split(","))
+        other = outputs("cognition/lm-controller/src/mineworld_cognition/controller/consult.py")
+        self.assertEqual(other["python_probe"], "false")
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("impact_python_probe: ${{ steps.classify.outputs.impact_python_probe }}", text)
+        job = self._gate(text, "impact-python-probe")
+        self.assertIn("needs.changes.outputs.impact_python_probe == 'true'", job)
+        self.assertIn(f"          areas: {ci_layer.PROBE_AREA}\n", job + "\n")
+        self.assertIn("          layer: python\n", job)
+        gate = self._gate(text, "test")
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertIn("impact-python-probe", [n.strip() for n in needs.group(1).split(",")])
+        impact = {"CHANGES": "success", "CODE": "true", "MODE": "impact", "WANT_CORE": "false", "WANT_PYTHON": "",
+                  "WANT_GODOT": "false", "WANT_FARFIELD": "false", "WANT_PROBE": "true", "PROBE": "success"}
+        self._run_gate(gate, [
+            ("probe wanted and green", impact, 0),
+            ("probe wanted and cancelled at its cap", {**impact, "PROBE": "cancelled"}, 1),
+            ("probe wanted and skipped", {**impact, "PROBE": "skipped"}, 1),
+            ("probe not wanted: not judged", {**impact, "WANT_PROBE": "false", "PROBE": "skipped"}, 0),
+            ("areas green, probe red", {**impact, "WANT_PYTHON": "cognition/lm-controller", "PYTHON": "success",
+                                        "PROBE": "failure"}, 1),
+        ])
 
     def _gate(self, text: str, name: str) -> str:
         start = text.index(f"\n  {name}:\n")
@@ -335,7 +498,8 @@ class ExecutionTests(unittest.TestCase):
             job = text[text.index(f"\n  {leg}:\n") :]
             job = job[: job.index("\n\n")]
             self.assertIn(selected, job, leg)
-            self.assertIn(f"runs-on: {runner}", job, leg)
+            # The macOS leg routes through LR1's expression, whose hosted fallback is `macos-26` (ARC-387).
+            self.assertRegex(job, rf"runs-on: ({runner}|\$\{{\{{ .* \|\| '{runner}' \}}\}})\n", leg)
             self.assertIn("shard: ${{ fromJSON(needs.changes.outputs.impact_python_native_shards) }}", job, leg)
             self.assertIn("uses: ./.github/actions/python-native", job, leg)
             self.assertIn("areas: ${{ needs.changes.outputs.impact_python_native }}", job, leg)
@@ -370,6 +534,215 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(lm, ci_python_shard.lm_files(ci_layer.ROOT))
         self.assertFalse([c for c in flat if c not in setup and "clients/agent" in " ".join(c)],
                          "an unselected area's tests never run (the static checks cover every area, as on Linux)")
+
+    def test_the_far_field_jobs_run_client_far_field(self):
+        """#746 (#763 review R2): the nightly jobs that own `client_far_field` on Linux and Windows run that target,
+        whole, through their layers; job names alone would let a layer run something else."""
+        nightly = (ci_layer.ROOT / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
+        for job, layer in (("farfield-linux", "farfield"), ("farfield-windows", "farfield-3d")):
+            start = nightly.index(f"\n  {job}:\n")
+            body = nightly[start : nightly.index("\n\n", start + 1)]
+            self.assertIn(f"          layer: {layer}\n", body, job)
+            self.assertIn(f"--layer {layer}", body, job)
+            tests = [c for c in ci_layer.LAYERS[layer] if c[:2] == ["cargo", "test"]]
+            self.assertTrue(tests, layer)
+            for command in tests:
+                self.assertEqual(command[command.index("--test") + 1], "client_far_field", (layer, command))
+                self.assertIn("--ignored", command, layer)
+        # Windows runs the whole target (no `--exact`), so its sector checks and every other test run there.
+        self.assertFalse([c for c in ci_layer.LAYERS["farfield-3d"] if "--exact" in c])
+
+    def test_the_variant_shards_server_survives_the_target_prune(self):
+        """#765, run 49013976724: the native action prunes target/ after the layer, and the four variant shards then
+        found target/debug/mineworld gone. `seat3d-build` copies the binary to ci_seat3d.SERVER, outside target/."""
+        import ci_seat3d
+
+        layer = ci_layer.LAYERS["seat3d-build"]
+        self.assertEqual(layer[0], ["cargo", "build", "-p", "mineworld-cli"])
+        copy = [c for c in layer if c[0] == "cp"]
+        self.assertEqual(len(copy), 1)
+        self.assertEqual(copy[0][1], "target/debug/mineworld")
+        self.assertEqual(ci_layer.ROOT / copy[0][2], ci_seat3d.SERVER)
+        self.assertNotIn("target", ci_seat3d.SERVER.relative_to(ci_layer.ROOT).parts)
+
+    def test_the_seat_gate_is_judged_by_test_when_selected_and_only_then(self):
+        """S34-f X-34f-2: `seat3d` (worlds x frame rates) and `seat3d-fps` run on every full code run and on an
+        impact run whose selection reached SEAT3D_PATHS; `test` judges both exactly then, as farfield: selected, only
+        success passes; not selected, not judged. WANT_SEAT3D is the jobs' own selection, verbatim."""
+        text = (ci_layer.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        gate = self._gate(text, "test")
+        want = re.search(r"WANT_SEAT3D: \$\{\{ (.*) \}\}", gate)
+        self.assertIsNotNone(want, gate)
+        for job in ("seat3d", "seat3d-fps"):
+            start = text.index(f"\n  {job}:\n")
+            body = text[start : text.index("\n    steps:", start)]
+            selection = re.search(r"    if: >-\n(.*?)\) && \(\n", body, re.DOTALL)
+            self.assertIsNotNone(selection, job)
+            self.assertEqual(" ".join(want.group(1).split()), " ".join(selection.group(1).split())[1:], job)
+        needs = re.search(r"^    needs: \[(.*)\]$", gate, re.MULTILINE)
+        self.assertLessEqual({"seat3d", "seat3d-fps"}, {n.strip() for n in needs.group(1).split(",")})
+        seat = text[text.index("\n  seat3d:\n") :]
+        self.assertIn("fps: ${{ fromJSON(needs.changes.outputs.mode == 'full' && '[60, 240]' || '[240]') }}", seat)
+        base = {"CHANGES": "success", "CODE": "true", "RESULT": "success", "ARCHIVE": "success", "FULL_PYTHON": "success",
+                "WANT_FARFIELD": "false", "FARFIELD": "skipped"}
+        full = {**base, "MODE": "full", "WANT_SEAT3D": "true", "SEAT3D": "success", "SEAT3D_FPS": "success"}
+        impact = {**base, "MODE": "impact", "RESULT": "skipped", "FULL_PYTHON": "skipped", "WANT_SEAT3D": "false",
+                  "SEAT3D": "skipped", "SEAT3D_FPS": "skipped"}
+        self._run_gate(gate, [
+            ("full, seat gate green", full, 0),
+            ("full, a seat3d shard red", {**full, "SEAT3D": "failure"}, 1),
+            ("full, the invariance check red", {**full, "SEAT3D_FPS": "failure"}, 1),
+            ("full, seat3d cancelled (a timeout)", {**full, "SEAT3D": "cancelled"}, 1),
+            ("full, seat3d skipped though selected", {**full, "SEAT3D": "skipped"}, 1),
+            ("impact, not selected: not judged", impact, 0),
+            ("impact, selected and green", {**impact, "WANT_SEAT3D": "true", "SEAT3D": "success",
+                                            "SEAT3D_FPS": "success"}, 0),
+            ("impact, selected and red", {**impact, "WANT_SEAT3D": "true", "SEAT3D": "failure",
+                                          "SEAT3D_FPS": "success"}, 1),
+            ("impact, seat selected and red beside a green farfield",
+             {**impact, "WANT_SEAT3D": "true", "SEAT3D": "success", "SEAT3D_FPS": "failure", "WANT_FARFIELD": "true",
+              "FARFIELD": "success"}, 1),
+            ("full, farfield red beside a green seat gate", {**full, "WANT_FARFIELD": "true", "FARFIELD": "failure"}, 1),
+        ])
+        # #765 review: the seat gate keeps its own flag, so a seat failure is never farfield's and the reverse. The
+        # gate's script up to its mode branch, then the two flags it judged.
+        script = "\n".join(line[10:] for line in gate.split("        run: |\n", 1)[1].splitlines())
+        flags = script[: script.index('if [ "$MODE" = impact ]')] + 'echo "farfield=$farfield seat=$seat"\n'
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash)
+        for env, want in (({**full, "SEAT3D": "failure", "WANT_FARFIELD": "true", "FARFIELD": "success"},
+                           "farfield=0 seat=1"),
+                          ({**full, "WANT_FARFIELD": "true", "FARFIELD": "failure"}, "farfield=1 seat=0"),
+                          ({**full, "SEAT3D_FPS": "cancelled"}, "farfield=0 seat=1")):
+            with tempfile.TemporaryDirectory() as scratch:
+                done = subprocess.run(
+                    [bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", flags],
+                    env={"PATH": os.environ["PATH"], "GITHUB_STEP_SUMMARY": str(Path(scratch) / "summary"), **env},
+                    capture_output=True, text=True, check=False)
+            self.assertEqual(done.stdout.strip().splitlines()[-1], want, f"{env}: {done.stdout}{done.stderr}")
+
+    def test_the_cast_is_pulled_once_per_run_and_handed_on_as_an_artifact(self):
+        """Coordinator ruling 2026-12-08 (ARC-154): `seat3d-lfs` is the run's one LFS source and uploads the objects
+        as `cast-lfs-objects`; the shards and seat3d-fps need it and only download that artifact (no cache, which the
+        10 GB quota evicted within two hours on run 47927895223); the nightly's cache-warm writes main's entry."""
+        root = ci_layer.ROOT
+        ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        roles = {}
+        for job in ("seat3d-lfs", "seat3d", "seat3d-fps"):
+            start = ci.index(f"\n  {job}:\n")
+            body = ci[start : ci.index("\n\n", start + 1)]
+            self.assertEqual(body.count("uses: ./.github/actions/cast-lfs"), 1, job)
+            roles[job] = re.search(r"uses: \./\.github/actions/cast-lfs\n        with:\n          role: (\w+)$", body,
+                                   re.MULTILINE)
+            self.assertIsNotNone(roles[job], job)
+            if job != "seat3d-lfs":
+                self.assertIn("seat3d-lfs", re.search(r"^    needs: \[(.*)\]$", body, re.MULTILINE).group(1), job)
+        self.assertEqual({j: m.group(1) for j, m in roles.items()},
+                         {"seat3d-lfs": "source", "seat3d": "consumer", "seat3d-fps": "consumer"})
+        nightly = (root / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
+        self.assertIn("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n", nightly)
+        # Operator ruling 2026-12-12 (option 1): the nightly clients jobs that measure cast bodies (the 3D sit tests)
+        # check the cast out, cache first, before Godot runs. The --sit-points probes are the seat gate's alone
+        # (option (b)): none stays in the nightly clients-probes.
+        self.assertFalse([c for c in ci_layer.LAYERS["clients-probes"] if "--sit-points" in c])
+        for job in ("clients-linux", "clients-mac"):
+            start = nightly.index(f"\n  {job}:\n")
+            body = nightly[start : nightly.index("\n\n", start + 1)]
+            step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n")
+            self.assertLess(step, body.index("uses: ./.github/actions/godot"), job)
+        action = (root / ".github" / "actions" / "cast-lfs" / "action.yml").read_text(encoding="utf-8")
+        steps = action.split("\n    - ")[1:]
+        def step(word: str) -> str:
+            found = [s for s in steps if word in s]
+            self.assertEqual(len(found), 1, word)
+            return found[0]
+        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/restore@"))
+        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/save@"))
+        upload, download = step("actions/upload-artifact@"), step("actions/download-artifact@")
+        self.assertIn("if: inputs.role == 'source'", upload)
+        self.assertIn("if: inputs.role == 'consumer'", download)
+        for part in (upload, download):
+            self.assertIn("name: cast-lfs-objects\n", part)
+            self.assertIn("path: .git/lfs/objects\n", part)
+        self.assertIn("include-hidden-files: true", upload)
+
+    def test_the_client_scans_are_every_acceptance_test_that_reads_the_clients(self):
+        """#608's red-team note: `ci_impact.CLIENT_SCANS` is exactly the acceptance test targets whose sources name
+        `clients/` (a module under tests/support/ counts for the targets that declare it), so a new scan of the
+        clients is selected by client changes the day it lands. Read with git grep, as the reader search does."""
+        import ci_impact
+        found = subprocess.run(["git", "grep", "-l", "-F", "clients/", "--", "tests/acceptance/tests/*.rs"],
+                               cwd=ci_layer.ROOT, capture_output=True, text=True, check=True).stdout.split()
+        targets = set()
+        for path in found:
+            name = Path(path).stem
+            if "/support/" in path or name in ("mod", "support"):
+                declared = subprocess.run(["git", "grep", "-l", "-F", f"mod {name};", "--",
+                                           "tests/acceptance/tests/*.rs"], cwd=ci_layer.ROOT, capture_output=True,
+                                          text=True, check=False).stdout.split()
+                targets |= {Path(p).stem for p in declared}
+            else:
+                targets.add(name)
+        self.assertEqual(targets, set(ci_impact.CLIENT_SCANS))
+
+    def test_macos_jobs_run_locally_only_when_ci_runner_is_local_and_never_for_a_fork(self):
+        """LR1 (ARC-387): exactly the macOS jobs carry the routing expression. CI_RUNNER unset or `hosted`
+        keeps them on `macos-26`; `local` sends them to the operator's runner unless the run is a fork's pull
+        request. Nothing else in any workflow names the self-hosted labels, and no workflow has
+        `pull_request_target`. The workflow's routing is defence in depth; the runner's hook is the control
+        (scripts/ci_runner/selftest.py)."""
+        workflows = ci_layer.ROOT / ".github" / "workflows"
+        text = (workflows / "ci.yml").read_text(encoding="utf-8")
+        local = (
+            "vars.CI_RUNNER == 'local' && (github.event_name != 'pull_request' || "
+            "github.event.pull_request.head.repo.full_name == github.repository) && "
+            "fromJSON('[\"self-hosted\",\"mineworld\",\"macOS\"]')"
+        )
+        single = "${{ " + local + " || 'macos-26' }}"
+        matrix = "${{ matrix.os == 'macos-26' && " + local + " || matrix.os }}"
+        jobs = text.index("\njobs:\n")
+        jobs_at = [(m.group(1), m.start()) for m in re.finditer(r"^  ([a-z0-9-]+):\n", text[jobs:], re.MULTILINE)]
+        jobs_at = [(name, jobs + start) for name, start in jobs_at]
+        runs_on = {}
+        for (name, start), (_, end) in zip(jobs_at, [*jobs_at[1:], ("", len(text))], strict=True):
+            found = re.findall(r"^    runs-on: (.*)$", text[start:end], re.MULTILINE)
+            self.assertEqual(len(found), 1, name)
+            runs_on[name] = found[0]
+        moved = {
+            "test-macos-archive": single,
+            "test-macos-shard": single,
+            "impact-python-macos": single,
+            "mac": single,
+            "impact-core-native": matrix,
+            "python": matrix,
+        }
+        for name, expected in moved.items():
+            self.assertEqual(runs_on[name], expected, name)
+        for name, value in runs_on.items():
+            if name not in moved:
+                self.assertNotIn("macos", value, name)
+                self.assertNotIn("self-hosted", value, name)
+        # The matrix legs that are not macOS keep their own label: the expression falls back to matrix.os.
+        for name in ("impact-core-native", "python"):
+            start = text.index(f"\n  {name}:\n")
+            self.assertIn("macos-26", text[start : text.index("runs-on:", start)], name)
+        self.assertEqual(text.count("self-hosted"), len(moved) + 1)  # the expressions and the header comment
+        for path in sorted(workflows.glob("*.yml")):
+            body = path.read_text(encoding="utf-8")
+            self.assertNotIn("pull_request_target", body, path.name)
+            if path.name != "ci.yml":
+                self.assertNotIn("self-hosted", body, path.name)
+
+    def test_a_native_cargo_cache_names_the_architecture_and_the_runner_kind(self):
+        """LR1 §4: a local runner's warm target/ and a hosted runner's never overwrite or restore each other,
+        and a self-hosted job never runs `rustup toolchain install` into its read-only toolchain."""
+        actions = ci_layer.ROOT / ".github" / "actions"
+        native = (actions / "native" / "action.yml").read_text(encoding="utf-8")
+        kind = "native-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment == 'self-hosted' && 'local' || 'hosted' }}-"
+        self.assertRegex(native, r"(?m)^\s+key: " + re.escape(kind))
+        self.assertRegex(native, r"(?m)^\s+restore-keys: " + re.escape(kind))
+        python = (actions / "python-native" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn("if: runner.environment != 'self-hosted'\n      shell: bash\n      run: rustup toolchain install", python)
 
     def test_fast_installs_godot_only_when_the_change_can_reach_the_parse(self):
         """DP-2 (operator, 2026-12-05): `fast`'s Godot action, the GDScript parse and the slice-probe regression run

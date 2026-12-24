@@ -1,0 +1,53 @@
+# Four MBTI preference axes as continuous scores (pr-mt1-traits-social.md D-MT1-1; motivation.md §2.3). MBTI
+# preference scores are continuous and unimodal (Bess & Harvey 2002), so a Person carries four signed scores,
+# never a stored 16-type label. Positive = E, N, F, P. Others learn a coarse word by acquaintance
+# (`perceived_as`), as for the Big Five in person-attributes' psychology.yaml.
+#
+# The derived 16-type label (`type`, D-MT1-1 option (a)) is not declared in MT-1: a `signs` derive form would
+# exceed the design's 80-line budget in the model crate, so option (b) applies (recorded in the design §7).
+format: 1
+attributes:
+  ei:
+    group: psychology
+    facets: [decision, prompt, motivation]
+    prompt_rank: 300
+    kind: { quantity: { unit: ratio, scale: 3, min: -1.000, max: 1.000 } }
+    visibility: learnable
+    mutability: evolving
+    label: Extraversion–Introversion
+    phrase: "{value} on extraversion (−1 introverted … +1 extraverted)"
+    perceived_as: { bands: [ { below: -0.5, words: reserved }, { below: 0.5, words: even-tempered in company }, { words: outgoing } ] }
+    since: 1.0.0
+  sn:
+    group: psychology
+    facets: [decision, prompt, motivation]
+    prompt_rank: 301
+    kind: { quantity: { unit: ratio, scale: 3, min: -1.000, max: 1.000 } }
+    visibility: learnable
+    mutability: evolving
+    label: Sensing–Intuition
+    phrase: "{value} on intuition (−1 sensing … +1 intuitive)"
+    perceived_as: { bands: [ { below: -0.5, words: practical }, { below: 0.5, words: down-to-earth yet curious }, { words: imaginative } ] }
+    since: 1.0.0
+  tf:
+    group: psychology
+    facets: [decision, prompt, motivation]
+    prompt_rank: 302
+    kind: { quantity: { unit: ratio, scale: 3, min: -1.000, max: 1.000 } }
+    visibility: learnable
+    mutability: evolving
+    label: Thinking–Feeling
+    phrase: "{value} on feeling (−1 thinking … +1 feeling)"
+    perceived_as: { bands: [ { below: -0.5, words: matter-of-fact }, { below: 0.5, words: even-handed }, { words: warm } ] }
+    since: 1.0.0
+  jp:
+    group: psychology
+    facets: [decision, prompt, motivation]
+    prompt_rank: 303
+    kind: { quantity: { unit: ratio, scale: 3, min: -1.000, max: 1.000 } }
+    visibility: learnable
+    mutability: evolving
+    label: Judging–Perceiving
+    phrase: "{value} on perceiving (−1 judging … +1 perceiving)"
+    perceived_as: { bands: [ { below: -0.5, words: orderly }, { below: 0.5, words: flexible within limits }, { words: spontaneous } ] }
+    since: 1.0.0

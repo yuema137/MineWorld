@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "about": "ArmClearance's tunables (PR S26-ac revision 5, .structured-coding/plans/mvp0/pr-s26ac-arm-clearance.md section 4.4). No new number: each entry names the existing value it uses, resolved at load. The per-body correction itself is baked data in arm_clearance/<id>.json (cast.py arm-bake), never authored.",
+  "tunables": {
+    "max_arm_deg_per_s": {
+      "reference": {"file": "res://assets/characters/foot_grounding.json", "key": "max_leg_deg_per_s"},
+      "reason": "The same reason as the legs': twice the fastest normal joint swing; it stops pops, not motion. Inherits that value's inconclusive status, closed by AC-5's angular-velocity measurement.",
+      "status": "inherited"
+    }
+  }
+}

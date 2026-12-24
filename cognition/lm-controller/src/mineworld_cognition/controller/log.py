@@ -1,7 +1,8 @@
 """The decision log, the counters, and logged-input replay (pr-s10-p6 §§5.11, 5.12, C10).
 
 The log is JSON Lines: one `decision` line per consult (its inputs, its terminal record, and the answers the world
-gave to each submit), and one `counters` line when asked. It holds no secret and no provider concept (I-P6-8): its
+gave to each submit), one `scheduled` line per scheduled act submitted (`controller.scheduled`; no model is called
+for it), and one `counters` line when asked. It holds no secret and no provider concept (I-P6-8): its
 records are the controller's own types. Rotation keeps one older file, `<path>.1`, so 8 MiB per file bounds it.
 
 `replay_log` re-runs every logged consult offline: a `ModelGateway` over a `ReplayBackend` on the cassette, a submit
@@ -42,7 +43,9 @@ from mineworld_cognition.controller.failures import FailureRecord
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
+from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
+from mineworld_cognition.controller.triggers import NotAnswered
 from mineworld_cognition.gateway import Budget, GateOutcome, ModelGateway
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -69,6 +72,10 @@ class DecisionInput(CognitionModel):
         default=NO_ATTRIBUTES, exclude_if=lambda value: value == NO_ATTRIBUTES
     )
     """Who I am and how I speak (S30-f §5.6); empty in a log written before them, and then left out."""
+    shuffle_people: bool = Field(default=False, exclude_if=lambda value: not value)
+    """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
+    shuffle_people`, G-13); the order shown follows from it, the seat, the trigger and `situation.at`
+    (`prompt.shown_situation`). Left out when false, so a log without the switch reads as before."""
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -121,8 +128,32 @@ class Counters(CognitionModel):
     superseded_triggers: int = Field(ge=0, default=0)
     preempted_consults: int = Field(ge=0, default=0)
     """Consults abandoned because a person's newer words superseded their trigger (`Pending.unless_preempted`)."""
-    """Triggers lost in the pending slot (`triggers.Pending.offer`): displaced, or dropped behind a person's words."""
+    """Triggers lost while waiting (`triggers.Pending.offer`): displaced by a newer one, or of another kind and
+    dropped behind a person's words. A line that lost its turn is counted below, by reason (`triggers.Unasked`)."""
+    unasked_full: int = Field(ge=0, default=0)
+    """Lines spoken to the seat never consulted because `speakers_waiting` other people's lines waited already."""
+    unasked_ended: int = Field(ge=0, default=0)
+    """Lines whose conversation had ended when their turn came."""
+    unasked_moved_on: int = Field(ge=0, default=0)
+    """Lines whose turn came after the seat had set out or fallen asleep."""
+    unasked_superseded: int = Field(ge=0, default=0)
+    """Lines whose speaker had spoken again when their turn came, so an answer would have been dropped."""
+    suppressed_closed: int = Field(ge=0, default=0)
+    """Lines spoken to the seat not consulted because the world parted the pair (pr-conversation-closings G4)."""
+    suppressed_repeat: int = Field(ge=0, default=0)
+    """Repeated lines not consulted once the conversation held a closing section (G5)."""
+    suppressed_budget: int = Field(ge=0, default=0)
+    """Lines not consulted past the conversation's consult budget (`consult_minutes`, D-CC-10)."""
     dropped: int = Field(ge=0, default=0)
+    held_replies: int = Field(ge=0, default=0)
+    """Lines spoken to the seat whose reply waited for the line in flight to end (CC-d §4.4): a decided line held
+    by the hosted seat, a consult held to the line's end by the lockstep seat. Counted by the runner."""
+    dropped_held: int = Field(ge=0, default=0)
+    """Of those, the ones dropped as stale before they were said (#821): the conversation ended, or the seat set
+    out or fell asleep. A hosted one is also a `dropped` consult (cause `stale-hold`)."""
+    asleep_dropped: int = Field(ge=0, default=0)
+    """Arrivals not consulted because I was asleep (pr-lm-daily-life D-LDL-6, an interim measure until G-29); the
+    memory home still holds them. Counted by the runner."""
     handbacks: int = Field(ge=0, default=0)
     unconfirmed_leaves: int = Field(ge=0, default=0)
     """Gives-back (`leave`) the server did not confirm (pr-p6-unconfirmed-leave.md, #709): at a handback or at a
@@ -200,8 +231,28 @@ class PassLine(CognitionModel):
         )
 
 
+class UnaskedRecord(CognitionModel):
+    """One line spoken to the seat that ended without a decision of its own, so that every line can be accounted for: a
+    `decision` names it as its trigger, or this row does. A `preempted` line may still have been answered: its reply was
+    sent before the speaker's newer words arrived. A lockstep seat resumed at an instant it had begun steps that instant
+    again and may repeat a row; `event` tells them apart. The line being asked about and the lines still waiting when
+    the process ends have none."""
+
+    kind: Literal["unasked"] = "unasked"
+    seat: str
+    event: EventIdField
+    """The `spoke` fact."""
+    reason: NotAnswered
+
+
 LogLine = Annotated[
-    DecisionRecord | Counters | ScopeDefectRecord | ScopeChangeRecord | PassLine,
+    DecisionRecord
+    | Counters
+    | ScopeDefectRecord
+    | ScopeChangeRecord
+    | PassLine
+    | ScheduledRecord
+    | UnaskedRecord,
     Field(discriminator="kind"),
 ]
 
@@ -266,6 +317,13 @@ class DecisionLog:
         self._write(record.model_dump_json())
 
     def scope_change(self, record: ScopeChangeRecord) -> None:
+        self._write(record.model_dump_json())
+
+    def unasked(self, record: UnaskedRecord) -> None:
+        self._write(record.model_dump_json())
+
+    def scheduled(self, record: ScheduledRecord) -> None:
+        """One scheduled act submitted, with the world's answer (`pr-scheduled-acts.md` §4.3)."""
         self._write(record.model_dump_json())
 
     def passes(self, seat: str, reports: Iterable[PassReport]) -> None:
@@ -363,9 +421,25 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             raise MineWorldError(f"logged answer {answer} is not one the log writes")
         return Answered(action_id=ActionId("1"), result=result)
 
+    # The re-ask notes the consult logged, in order (FR-1 §4.6): the replayed rejection is a placeholder, so the
+    # note is replayed from the log rather than recomputed from it.
+    notes = iter(
+        attempt.failure.note
+        for attempt in logged.record.attempts
+        if attempt.layer == "semantic" and attempt.failure is not None
+    )
+
+    def refusal(answer: Answered) -> str:
+        # A log written before the relay logged no note; its re-ask said `rejected` or `unavailable`.
+        logged_note = next(notes, None)
+        if logged_note is not None:
+            return logged_note
+        return "unavailable" if answer.result == "unavailable" else "rejected"
+
     deps = ConsultDeps(
         ask=ask,
         newest=lambda: NewestState(situation=inputs.situation, observation=inputs.observation),
+        refusal=refusal,
         # The pre-submit check read live state the log does not hold; its verdict is the logged outcome: a
         # consult logged `dropped` was superseded at submit time (S10 P7 F-P7-6).
         current=lambda: logged.record.outcome != "dropped",
@@ -383,6 +457,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             memory=inputs.memory,
             trigger=inputs.trigger,
             attributes=inputs.attributes,
+            shuffle_people=inputs.shuffle_people,
         ),
         deps,
     )

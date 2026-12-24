@@ -207,6 +207,20 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-379](ARC-379.md) | Social concepts at specification level: actors, inner state, Relation dimensions, Commitments, Institutions, interaction shapes, update functions |
 | [ARC-380](ARC-380.md) | Provisions: a governance pack; conditional parameter entries answered by their owner |
 | [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
+| [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
+| [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
+| [ARC-387](ARC-387.md) | The macOS CI jobs may run on the operator's Mac, through a self-hosted runner that refuses fork code |
+| [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
+| [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
+| [ARC-390](ARC-390.md) | Conversations close by farewell, by an optional length backstop, or by silence, and a parted pair waits |
+| [ARC-391](ARC-391.md) | Walking speed is movement's world-time rule: a walk is a Process that strides once a world second |
+| [ARC-392](ARC-392.md) | Initiative is a world-time rate; an addressed seat is consulted one world second after the line |
+| [ARC-393](ARC-393.md) | A line takes speaking time, which belongs to conversation; its speaker holds the floor until it ends |
+| [ARC-394](ARC-394.md) | A place may refuse an entry: occupancy, `place-full` at the door, residents always admitted |
+| [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure |
+| [ARC-396](ARC-396.md) | The owning pack words its facts, offers and refusals for each observer; readers substitute references |
+| [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
+| [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -297,3 +311,8 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-164](DEP-164.md) | The macOS bundle renders through Vulkan (MoltenVK), not Godot's Metal driver |
 | [DEP-165](DEP-165.md) | psutil for test-side process inspection |
 | [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |
+| [DEP-167](DEP-167.md) | unicode-normalization for a letter's NFC body |
+| [DEP-168](DEP-168.md) | unicode-segmentation and unicode-script for a line's speaking time |
+| [DEP-169](DEP-169.md) | A small town generator of our own over cited federal tables; no city, name or synthetic-population tool |
+| [DEP-170](DEP-170.md) | FIPS as an offline oracle for the three-process tiredness model |
+| [DEP-171](DEP-171.md) | Motivation models adopted, runtimes not |

@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `3a60fb22a7f4977ad68eb49940b6f541da0090cafe4b555f207bdf85e6eaf8a9` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `7939d0f3767b96d9d4ddadb78c454f29335b8903051878a7361085cf64dd7170` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -63,3 +63,55 @@ day lines move (revision / facts: day 1 2646 / 3814 → 2661 / 3842, day 2 5255 
 decision moved. Same withheld-offer method on this commit: a local, uncommitted build (separate target directory)
 with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed. The unmodified
 build printed the identical 87 compared lines (N2-I1b holds on AD-b); its sha256 is the one in the table.
+
+**Re-recorded 2026-12-07 for AD-a (#683, action-duration D-AD-1; `mvp0/pr-ad-a-conversation` at `d4bf64fa`, a merge
+with main after #601).** Every conversation now ends with a `conversation-ended` fact, so each day's revision and fact
+counts move and one line is added, `facts conversation-ended 173` (here as many as `conversation-started`; not a rule: a
+run may end with a conversation open); every consult, request and activity line is unchanged, so no decision moved. Same
+withheld-offer method on this commit: a local, uncommitted build with `offered()` returning `vec![sleep]`, then the same
+2-day seed-7 run with the three lines removed. The unmodified build printed the identical 88 compared lines (N2-I1b holds
+on AD-a); its sha256 is the one in the table (previous `3a60fb22…`).
+
+**Re-recorded 2026-12-09 for F-Ni-4 (#733, bodies v12: R2 makes room for an idle person hemmed in by idle people;
+`fix/giveway-sleeper` after its merge with main `cf9beafd`).** Day 1 is unchanged. On day 2 at 15:02:08 the run has its
+first chained give-way (in the café, a person in a walker's corridor and a neighbour who stood outside it move at one
+instant), and the day-2 counts follow from there: `gave-way` 222 → 226, `stopped-short` 66 → 68, and the walks,
+conversations, sits and per-person activity that come after. Same withheld-offer method on this commit: a local,
+uncommitted build with `offered()` returning `vec![sleep]`, then the same 2-day seed-7 run with the three lines removed.
+The unmodified build printed the identical 88 compared lines (N2-I1b holds on #733); its sha256 is the one in the table
+(previous `06bacfbc…`).
+
+**Re-recorded 2026-12-09 for HOME-b (`mvp1/pr-home-b-worlds` on main `672c2003`, after HOME-a #808; `ARC-388`).** Market
+Town now enables `home`, and its ten residents and the visitor have a `home:` section, so genesis gains 11
+system-internal `housed` facts: both day lines' fact counts move by exactly 11 (3925 → 3936, 7562 → 7573; revisions
+unchanged) and one line is added, `facts housed 11`; every consult, request, fact-type and activity line is unchanged, so
+no decision moved (the 30-day normalized fact comparison, pr-home-pack.md §18, shows the same for the whole log). Same
+withheld-offer method on this commit: a local, uncommitted debug build with `offered()` returning `vec![sleep]`, then
+the same 2-day seed-7 run with the three lines removed. The unmodified build printed the identical 89 compared lines
+(N2-I1b holds on HOME-b); its sha256 is the one in the table (previous `9adde17b…`).
+
+**Re-recorded 2026-12-13 (PR RP-b1, `ARC-392`, branch `impl/rp-b1-cadence` at `a3012f456`).** Initiative chances are
+world-time rates on one joint roll (operator ruling A), and an addressed seat is consulted one world second after the
+line. Both move every resident's day. The lines were captured by the same command, with the same three lines removed,
+from this branch's binary; the sha256 is the table's (previous `e3491fc3…`). The world.sqlite save is unchanged,
+and the test's drift refusal (N2-I14) is unaffected.
+
+**Re-recorded 2026-12-13 (PR CC-d, `ARC-393`, branch `impl/cc-d-speaking-time`, merged with main `8131701a0`).** A
+line takes speaking time, its speaker holds the floor, silence counts from its end, and an addressed seat's reply
+consult falls at the line's end: every resident's day moves (talk 347 lines in two days; none refused `Busy`). The
+lines were captured by the same command, with the same three lines removed, from this branch's binary; the sha256 is
+the table's (previous `d8d41bf8…`). The world.sqlite save is unchanged. Its conversation v7 composition is now refused
+by name with the sleep drift (N2-I14), which the refusal test still asserts.
+
+**Re-recorded 2026-12-22 (PR RP-a, `ARC-391`, branch `impl/rp-a-walking-speed` at its merge with main after CC-d,
+`efd1b15a7`).** A walk is movement's world-time Process (a stride a world second at 1.34 m/s), `walk-step` is gone and no
+seat is consulted for a stride, so every resident's day moves: consults 6 697 → 2 542 (the 4 258 `walk-step` requests
+leave), walks 587 → 603, lines 347 → 400, `stopped-short` 80 → 34. Captured by the same command from this branch's
+binary, the same three lines removed; the sha256 is the table's (previous `b5b23794…`). The world.sqlite save is
+unchanged.
+
+**Re-recorded 2026-12-23 (PR RP-a after merging main `3402ec52d` and #877, #873's fix; at `042c23dc8`).** A line is answerable from the instant it ends, so `rule` answers lines it used to miss:
+lines 400 → 425, consults 2 542 → 2 570, walks 603 → 603. Against main's file, `relationship-changed` goes 0 → 19 (16
+before #877): accepted activities go 26 → 37 and most of these facts are caused by an activity ending, so pairs reach
+"friendly" within the two days; main's own three-day file has 13. Captured by the same command, the same three
+lines removed; the sha256 is the table's (previous `0b2022f1…`). The world.sqlite save is unchanged.

@@ -100,7 +100,7 @@ func _record(n: NPC, into: Array, from: int, seconds: int) -> void:
 				sk.get_bone_rest(b).basis.get_rotation_quaternion())))
 		anim["off"] = worst
 		# the Stand clip's playback position through the body's own accessor (#738); none read, no advance counted
-		var at: Variant = n.body.stand_clip_position()
+		var at: Variant = n.body.clip_position("Stand")
 		if at == null:
 			return
 		var pos := float(at)

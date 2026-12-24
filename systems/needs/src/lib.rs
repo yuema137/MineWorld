@@ -8,21 +8,30 @@
 //! `fell-asleep` … `woke`). Nothing is written while they move: the pack stores a value and the instant
 //! it was true, and computes the current value wherever it is read (`ARC-86`).
 //!
+//! Tiredness moves in the model the world chooses (`tiredness_model`, PS-1): `linear` (the default,
+//! the rates below) or `three-process`, the Three-Process Model of Alertness (`src/three_process.rs`),
+//! where the person feels sleepiness on the Karolinska Sleepiness Scale instead of a tiredness word and,
+//! with `overcome_from_kss_tenths` set, falls asleep where they stand at that limit (`src/watch.rs`).
+//!
 //! ```text
 //! section     needs:        a person form and an item form, each unitless or food-energy
-//! configure   configure/needs.yaml (ARC-63): hunger model, daily use, rates, thresholds, restore
+//! configure   configure/needs.yaml (ARC-63): hunger and tiredness models, daily use, rates,
+//!             thresholds, restore, the three-process constants, sleepiness thresholds, overcome limit
 //! emits       needs-assigned        genesis, from a person's form; to the person
 //!             nourishment-assigned  genesis, from an item's form; SystemInternal
+//!             overcome-by-sleep     at the overcome limit, to the person (`mineworld-needs-facts`)
 //! owns        Needs                 on a person
 //!             Nourishment           on an item kind
-//! process     none
+//!             Watched               which overcome watch is a person's; only with the limit set
+//! process     overcome-watch        one per person, only with the limit set (ARC-284 amended)
 //! depends on  nothing (registry)
 //! hears       items-consumed, portion-used (inventory), fell-asleep, woke (sleep), through their
 //!             owners' types
 //! publishes   portions(world, item)  how many portions a unit of a kind is eaten in (ARC-375): read
 //!                                    by consumption to decide a bite
 //! discloses   needs                 to its holder only: levels, words, mode, rates, restore, the
-//!                                   nourishment of each kind they carry and, for a reserve, its kcal
+//!                                   nourishment of each kind they carry and, for a reserve, its kcal;
+//!                                   under three-process, sleepiness { kss_tenths, word } while awake
 //! refuses     a form of the other model, or a reserve above daily use, when genesis is reduced
 //!             (InvalidGenesisContent)
 //! ```
@@ -35,17 +44,22 @@ mod disclose;
 
 pub mod component;
 pub mod event;
+pub mod felt;
 pub mod food_energy;
 pub mod interactions;
 pub mod level;
 pub mod portion;
 pub mod section;
 pub mod system;
+pub mod three_process;
+pub mod waking;
+pub mod watch;
 
 pub use component::{Hunger, Needs, Nourishment};
 pub use event::{NeedsAssigned, NourishmentAssigned, StartingHunger};
 pub use food_energy::{Quantity, QuantityUnit, Reserve, Serving};
-pub use level::{HungerWord, Level, Mode, Need, Rates, TirednessWord};
+pub use level::{Curve, HungerWord, Level, Mode, Need, Rates, TirednessWord};
 pub use portion::portions;
 pub use section::{AuthoredNeeds, SECTION_KIND};
 pub use system::{INITIAL_ENERGY_OUT_OF_RANGE, MODEL_MISMATCH, NeedsSystem, PORTION_COUNT_DIFFERS};
+pub use three_process::{SleepinessWord, ThreeProcess};

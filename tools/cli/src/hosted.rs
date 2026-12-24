@@ -4,17 +4,16 @@
 //! --agent SEAT   ReactiveSeat   RuleController::since(bound): answers what it hears while bound,
 //!                               consulted every wall second (F-13)
 //! --town         PacedSeat      the seat's decision model (default `rule`, PacedRuleController) with
-//!                               Consult { seed, pace × scale, stride = scale, observation }: seat k
-//!                               consulted at
+//!                               Consult { seed, pace × scale, observation }: seat k consulted at
 //!                               genesis + k + m·pace·scale — `run`'s lattice, with --cadence in wall
-//!                               seconds — and, while its person walks, asked for the next stride
-//!                               at genesis + k + n·scale: once a wall second (ARC-75)
+//!                               seconds. Never asked for a stride: movement walks the walk (ARC-391)
 //! ```
 //!
-//! Cadence is wall time (operator ruling QTW-13, 2026-10-08, reversing QS11B-4): a hosted Person
-//! walks one stride per wall second and walking is embodied, so `--time-scale` must never make it walk
-//! or talk faster. The seam stays in world time; an adapter states its wall cadence as `cadence × scale`
-//! world seconds, the form S19 reschedules on a live scale change (`step-19-time-weather.md` §4.4).
+//! Cadence is wall time (operator ruling QTW-13, 2026-10-08, reversing QS11B-4). Walking is a world rule
+//! (`ARC-391`), so a hosted walker walks 1.34 m per world second at any scale; the wall-time lattice only
+//! sets how often the seat decides. The seam stays in world time; an adapter states its wall cadence as
+//! `cadence × scale` world seconds, the form S19 reschedules on a live scale change
+//! (`step-19-time-weather.md` §4.4).
 //!
 //! `mineworld-server` names no controller crate and `mineworld-rule-controller` names no transport,
 //! so the adapter lives in the only crate that depends on both: this binary. It also counts what
@@ -28,12 +27,14 @@ use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use mineworld_contracts::{
-    Action, ActionRequest, ActionResult, ActionTypeId, EntityKey, SimDuration, WorldTime,
+    ActionRequest, ActionResult, ActionTypeId, EntityId, EntityKey, EventEnvelope, SimDuration,
+    WorldTime,
 };
-use mineworld_decision::{Consult, SeatModel, Seed};
-use mineworld_movement::{WalkStep, WalkTo};
-use mineworld_rule_controller::{RuleController, walks};
+use mineworld_decision::{Consult, SeatModel, Seed, reply_instant};
+use mineworld_rule_controller::RuleController;
 use mineworld_server::{HostedAnswer, HostedController, WireObservation};
+
+use crate::scheduled::SeatSchedule;
 
 /// What one hosted seat's controllers did, across every rebinding of the seat.
 #[derive(Debug, Default)]
@@ -143,46 +144,39 @@ impl HostedController for ReactiveSeat {
     }
 }
 
-/// How often a hosted walker is asked for the next stride of its walk: once a **wall** second.
-///
-/// One `walk-step` carries at most `WALK_STRIDE` (1 340 mm), so one a wall second is 1.34 m/s on
-/// screen whatever the time scale. That is the mean free walking speed of pedestrians (Weidmann 1993);
-/// Bohannon (1997) measured a comfortable gait of 1.27–1.46 m/s for adults aged 20–59. This constant is
-/// the adapter's, never a pack's: it is stated to the world-time seam as `EMBODIED_STEP × scale` world
-/// seconds, QTW-13's form (`step-11-bodies.md` SD-N14; `DECISIONS.md` `ARC-42` note, `ARC-75`).
-const EMBODIED_STEP: i64 = 1;
-
 /// `--town`: the seat's resolved decision model (by default the paced rule controller), on `run`'s consult
-/// lattice with the server's pace, and asked for its walk's strides once a wall second while it walks.
-/// The lattice and walking logic are the adapter's and model-independent (SD-DLa-13).
+/// lattice with the server's pace, consulted again when a fact that addresses its Person is complete: at the
+/// end of a line said to it, and at least one world second after the fact (a reply consult, `ARC-392`,
+/// `ARC-393`). The lattice and the reply consults are the adapter's and model-independent (SD-DLa-13); a walk is
+/// movement's to stride (`ARC-391`).
 pub struct PacedSeat {
     model: Arc<dyn SeatModel>,
     seed: Seed,
-    /// The model's answer window: the pace in world seconds.
-    answer: SimDuration,
     /// `genesis + k`: this seat's first instant on the lattice.
     first: i64,
     /// The pace in world seconds: `--cadence` wall seconds times the time scale.
     pace: i64,
-    /// [`EMBODIED_STEP`] in world seconds: one wall second times the time scale. `pace` is a whole
-    /// number of these, so every lattice instant is also a step instant.
-    step: i64,
-    /// Whether the person was walking at the last consult: the last observation disclosed their walk,
-    /// or the last request asked for one or for its stride. Only then are step consults scheduled, so
-    /// an idle seat costs what it did before walks existed.
-    walking: bool,
-    /// The instant of the last consult, to tell a lattice consult from a step consult when the world
+    /// The instant of the last consult, to tell whether a lattice instant lies since it when the world
     /// had already moved past the due instant (the runtime observes at `due.max(now)`).
     last: Option<i64>,
-    /// The instant of the last **lattice** consult: the answering window of the next one ends where this
-    /// one's begins, so the first lattice consult after a rescale can span the real gap (F-TWc-2).
-    last_lattice: Option<i64>,
-    /// Set by a rescale and cleared by the first lattice consult after it (`ARC-69` item 4, SD-TWc-5).
-    straddling: bool,
+    /// The instant of the last consult that asked the model to decide (lattice or reply): the next one's
+    /// `Consult::elapsed` runs from it, so consecutive windows tile time, across a rescale too (F-TWc-2).
+    last_decided: Option<i64>,
+    /// Whether the consult about to be asked is a reply consult: set by [`HostedController::replying`], which the
+    /// server's slot (the one owner of owed replies, red team N5) calls just before it, and spent by `decide`.
+    replying: bool,
     /// `--cadence` in wall seconds: the lattice's period in wall time, which never changes with the scale.
     cadence: i64,
     counting: Counting,
+    /// The seat's scheduled acts, shared by every controller the seat's factory builds, so a rebinding never
+    /// forgets what was submitted (`pr-scheduled-acts.md` §4.2, D-SA-1); `None` for a seat without acts.
+    schedule: Option<SharedSchedule>,
+    /// The act the band asked for at the last consult, submitted once the world considers it.
+    fired: Option<usize>,
 }
+
+/// One seat's band and its submitted acts, shared across rebindings; the world thread is the only user.
+pub type SharedSchedule = Arc<Mutex<SeatSchedule>>;
 
 /// What a paced seat is told: the seed, `--cadence` in wall seconds, and the time scale.
 #[derive(Clone, Copy)]
@@ -195,8 +189,8 @@ pub struct Pacing {
 impl PacedSeat {
     /// Seat number `k` (roster order) of a world whose lattice begins at `genesis`, driven by `model`.
     ///
-    /// The model is told its pace in world seconds, because its answering window is one pace of the
-    /// world's time long (`mineworld_decision::Consult::pace`).
+    /// The model is told the lattice period in world seconds (`Consult::period`) and the world time since
+    /// its last decision (`Consult::elapsed`), its answer window and its initiative exposure (`ARC-392`).
     pub fn new(
         pacing: Pacing,
         genesis: WorldTime,
@@ -209,20 +203,25 @@ impl PacedSeat {
         Self {
             model,
             seed: Seed::new(pacing.seed),
-            answer: SimDuration::from_seconds(pace),
             // Seat k's offset is k wall seconds too, so seats stay spread across ticks at any scale.
             first: genesis
                 .seconds()
                 .saturating_add(i64::try_from(k).unwrap_or(i64::MAX).saturating_mul(scale)),
             pace,
-            step: EMBODIED_STEP * scale,
-            walking: false,
             last: None,
-            last_lattice: None,
-            straddling: false,
+            last_decided: None,
+            replying: false,
             cadence: i64::from(pacing.pace.get()),
             counting: Counting::new(tally),
+            schedule: None,
+            fired: None,
         }
+    }
+
+    /// With the seat's scheduled acts, run before its model at each lattice consult.
+    pub fn scheduled(mut self, schedule: Option<SharedSchedule>) -> Self {
+        self.schedule = schedule;
+        self
     }
 
     /// The first `first + m·period` (m ≥ 0) strictly after `after`.
@@ -242,81 +241,87 @@ impl PacedSeat {
         }
     }
 
-    /// The answering window of the lattice consult at `at` (SD-TWc-5, F-TWc-2): one pace, except for the first
-    /// lattice consult after a rescale, which spans exactly the real gap since the last lattice consult, so that
-    /// every line heard lies in exactly one consult's window.
-    fn lattice_window(&self, at: i64) -> i64 {
-        match self.last_lattice {
-            Some(last) if self.straddling => at - last,
-            _ => self.pace,
+    /// What the model is told at a deciding consult at `at`: the period, and the world time since the last
+    /// deciding consult — one period for the first after binding.
+    fn asked<'a>(&self, at: i64, observation: &'a WireObservation) -> Consult<'a> {
+        let elapsed = self.last_decided.map_or(self.pace, |last| at - last);
+        Consult {
+            seed: self.seed,
+            elapsed: SimDuration::from_seconds(elapsed),
+            period: SimDuration::from_seconds(self.pace),
+            observation,
         }
     }
 }
 
 impl HostedController for PacedSeat {
-    /// The first lattice instant `genesis + k + m·pace` strictly after `after`; while the person walks,
-    /// the first step instant `genesis + k + n·step` instead, of which the lattice is a subset.
+    /// The first lattice instant `genesis + k + m·pace` strictly after `after`. A reply consult is the
+    /// runtime's to hold (`heard`).
     fn next_consult(&self, after: WorldTime) -> WorldTime {
-        let period = if self.walking { self.step } else { self.pace };
-        WorldTime::from_seconds(self.next_on(period, after.seconds()))
+        WorldTime::from_seconds(self.next_on(self.pace, after.seconds()))
     }
 
-    /// On the lattice, `decide` — and, when it answers nothing for a walker, the next stride; between
-    /// lattice instants, only the next stride (`step-11-bodies.md` SD-N14, N-D13).
+    /// On the lattice, `decide`; at a reply consult the same, without the scheduled acts, which run on the
+    /// lattice only (`pr-scheduled-acts.md` §4.2); a consult that is neither asks nothing.
     fn decide(&mut self, observation: &WireObservation) -> Option<ActionRequest> {
         let at = observation.at().seconds();
         let lattice = self.on_lattice(at);
+        let reply = std::mem::take(&mut self.replying);
         self.last = Some(at);
-        let decided = if lattice {
-            // The window is the adapter's choice (F-TWc-2): the model is stateless and answers for the window it is given.
-            let window = self.lattice_window(at);
-            self.last_lattice = Some(at);
-            self.straddling = false;
-            let asked = Consult {
-                seed: self.seed,
-                pace: SimDuration::from_seconds(window),
-                stride: SimDuration::from_seconds(self.step),
-                observation,
-            };
-            self.model
-                .decide(&asked)
-                .or_else(|| self.model.step(&asked))
+        self.fired = None;
+        let decided = if lattice || reply {
+            let asked = self.asked(at, observation);
+            self.last_decided = Some(at);
+            match (&self.schedule, lattice) {
+                (Some(schedule), true) => {
+                    let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
+                    let (decided, fired) =
+                        schedule
+                            .band
+                            .decide(&*self.model, &asked, &schedule.submitted);
+                    self.fired = fired;
+                    decided
+                }
+                _ => self.model.decide(&asked),
+            }
         } else {
-            let asked = Consult {
-                seed: self.seed,
-                pace: self.answer,
-                stride: SimDuration::from_seconds(self.step),
-                observation,
-            };
-            self.model.step(&asked)
-        };
-        let asked_to_walk = decided.as_ref().is_some_and(|request| {
-            *request.action_type() == WalkTo::ACTION_TYPE
-                || *request.action_type() == WalkStep::ACTION_TYPE
-        });
-        // A step consult that answers nothing ends the stepping: the walk is over, or was refused.
-        self.walking = if lattice || decided.is_some() {
-            walks(observation) || asked_to_walk
-        } else {
-            false
+            None
         };
         self.counting.consulted(decided)
     }
 
     fn answered(&mut self, answer: &HostedAnswer) {
+        // The world considered it, so the journal holds it: the act is submitted, whatever the answer
+        // (D-SA-1). A request refused before the world saw it was never journaled, and may be tried again.
+        if let (Some(index), Some(schedule), HostedAnswer::Answered(_)) =
+            (self.fired.take(), &self.schedule, answer)
+        {
+            schedule
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .submitted
+                .insert(index);
+        }
         self.counting.answered(answer);
     }
 
     /// The server moved the pending consult to `pending` at a rescale (`ARC-69` item 2). The lattice and the
-    /// strides restart from it at the new scale: consults stay one cadence of wall time apart. The first
-    /// lattice consult after it answers the real gap since the last lattice consult (`lattice_window`).
+    /// reply consults follow at the new scale: consults stay one cadence of wall time apart. The first
+    /// deciding consult after it answers the real gap since the last one (`last_decided`).
     fn rescaled(&mut self, pending: WorldTime, scale: NonZeroU32) {
         let scale = i64::from(scale.get());
         self.first = pending.seconds();
         self.pace = self.cadence * scale;
-        self.step = EMBODIED_STEP * scale;
-        self.answer = SimDuration::from_seconds(self.pace);
-        self.straddling = true;
+    }
+
+    /// A fact that addresses my Person asks for a reply consult, at the instant the model's reply rule names
+    /// (`mineworld_decision::reply_instant`: at the line's end, and at least one world second after it).
+    fn heard(&mut self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
+        reply_instant(&*self.model, observer, fact)
+    }
+
+    fn replying(&mut self) {
+        self.replying = true;
     }
 }
 
@@ -377,9 +382,62 @@ mod tests {
         );
     }
 
+    /// `spoke` of a `seconds`-long line said at `at` by person 7 to `listener`, as conversation states it.
+    fn long_line(at: i64, seconds: i64, listener: u64) -> EventEnvelope {
+        use mineworld_contracts::{
+            Causation, EntityType, EventId, EventRecord, PersonId, Provenance, SystemId, Visibility,
+        };
+        use mineworld_conversation::{Spoke, Utterance};
+        let person =
+            |raw| PersonId::new(EntityId::from_raw(raw), EntityType::Person).expect("a person");
+        let line = Spoke::new(
+            person(7),
+            person(listener),
+            Utterance::new(
+                "I was going to tell you about the garden and the bees and the long summer we had",
+            )
+            .expect("an utterance"),
+            WorldTime::from_seconds(at + seconds),
+        );
+        EventEnvelope::new(
+            EventId::from_raw(1),
+            WorldTime::from_seconds(at),
+            EventRecord::new::<Spoke>(serde_json::to_vec(&line).expect("encodes")),
+            Causation::WorldGenesis,
+            Visibility::Public,
+            Provenance::new(SystemId::from_static("conversation")),
+        )
+    }
+
+    /// CC-d (red-team C1 of #862): the hosted seat's reply consult for a line said to its Person falls at the
+    /// line's end — a 12 s line said at 930 is answered at 942, not at 931 (M-4) — at every time scale, the
+    /// rule's `addressed` read through the hosted forwarding, never scaled (M-6 (b)). A line to someone else
+    /// asks for none.
+    #[test]
+    fn a_hosted_seat_is_consulted_at_the_end_of_a_long_line_said_to_it() {
+        let alice = EntityId::from_raw(3);
+        for scale in [1_u32, 12, 60] {
+            let mut seat = paced(0, 5, scale);
+            assert_eq!(
+                seat.heard(alice, &long_line(930, 12, 3)),
+                Some(WorldTime::from_seconds(942)),
+                "scale {scale}: at the line's end"
+            );
+            assert_eq!(
+                seat.heard(alice, &long_line(930, 1, 3)),
+                Some(WorldTime::from_seconds(931)),
+                "scale {scale}: a one-second line, one second after"
+            );
+            assert_eq!(
+                seat.heard(alice, &long_line(930, 12, 4)),
+                None,
+                "scale {scale}: a line to somebody else"
+            );
+        }
+    }
+
     /// QTW-13: `--cadence` and the reactive second are wall time. At scale 60 the consults are sixty
-    /// times further apart in world time — the same number per wall second — so the time scale never
-    /// makes a hosted Person walk or talk faster.
+    /// times further apart in world time — the same number per wall second.
     #[test]
     fn cadence_is_wall_time_whatever_the_scale() {
         assert_eq!(
@@ -392,41 +450,29 @@ mod tests {
         assert_eq!(consults(&reactive, 1_000, 2), [1_060, 1_120]);
     }
 
-    /// SD-N14: a walking seat is asked for a stride once a **wall** second — every `scale` world
-    /// seconds, at offset `k·scale` — at every scale, and its lattice instants are among them.
+    /// `ARC-391`: a seat is consulted on its lattice only, walking or not — nobody asks for a stride (M-a5's
+    /// host side: a seat that paced a walk would be consulted between lattice instants).
     #[test]
-    fn a_walking_seat_steps_once_a_wall_second_whatever_the_scale() {
-        for scale in [1_i64, 12, 60] {
-            let mut seat = paced(2, 5, u32::try_from(scale).expect("small"));
+    fn a_seat_is_consulted_on_the_lattice_only_walking_or_not() {
+        for scale in [1_u32, 12, 60] {
+            let mut seat = paced(2, 5, scale);
+            let scale = i64::from(scale);
             let lattice = consults(&seat, 990, 3);
-            seat.walking = true;
-            let steps = consults(&seat, 990, 16);
             let first = 1_000 + 2 * scale;
-            let expected: Vec<i64> = (0..16).map(|n| first + n * scale).collect();
+            assert_eq!(lattice, [first, first + 5 * scale, first + 10 * scale]);
             assert_eq!(
-                steps, expected,
-                "scale {scale}: one consult per wall second"
+                seat.decide(&alone(first, true))
+                    .map(|r| r.action_type().clone()),
+                None,
+                "a walker with nothing to decide asks for no stride"
             );
-            for instant in lattice {
-                assert!(
-                    steps.contains(&instant),
-                    "scale {scale}: lattice instant {instant} is a step instant"
-                );
-            }
+            assert_eq!(consults(&seat, first, 2), lattice[1..], "scale {scale}");
         }
-    }
-
-    /// Idle seats stay cheap: a seat that is not walking is consulted on its lattice only.
-    #[test]
-    fn a_seat_that_is_not_walking_is_consulted_on_the_lattice_only() {
-        let seat = paced(2, 5, 12);
-        assert!(!seat.walking, "a seat starts idle");
-        assert_eq!(consults(&seat, 990, 3), [1_024, 1_084, 1_144]);
     }
 
     /// A consult is the lattice's when a lattice instant lies between the previous consult and this
     /// one, even if the world had moved past the due instant (the runtime observes at
-    /// `due.max(now)`); otherwise it is a step consult.
+    /// `due.max(now)`); otherwise it asks nothing.
     #[test]
     fn a_lattice_consult_is_recognized_even_when_observed_late() {
         let mut seat = paced(2, 5, 12);
@@ -434,7 +480,7 @@ mod tests {
         seat.last = Some(1_024);
         assert!(
             !seat.on_lattice(1_036),
-            "a wall second later: a step consult"
+            "a wall second later: not the lattice"
         );
         assert!(
             !seat.on_lattice(1_072),
@@ -445,64 +491,75 @@ mod tests {
             seat.on_lattice(1_090),
             "observed after it, with no consult between"
         );
-        seat.last = Some(1_084);
-        assert!(
-            !seat.on_lattice(1_096),
-            "the next step after the lattice consult"
-        );
     }
 
-    /// The observer at `at`, alone, with their walk disclosed or not and `walk-step` offered or not.
+    /// The observer at `at`, alone, with their walk disclosed or not.
     fn alone(at: i64, walking: bool) -> WireObservation {
         use mineworld_contracts::{
-            Affordance, ComponentRecord, EntityId, EntityType, Observation, PerceivedEntity,
-            SpatialRequirement,
+            ComponentRecord, EntityId, EntityType, Observation, PerceivedEntity,
         };
         let me = EntityId::from_raw(3);
         let mut person = PerceivedEntity::new(me, EntityType::Person);
-        let mut offers = Vec::new();
         if walking {
             person =
                 person.with_components(vec![ComponentRecord::new::<mineworld_movement::Walking>(
                     me,
-                    serde_json::json!({ "destination": { "person": 4 }, "next": [] }),
+                    serde_json::json!({ "destination": { "person": 4 }, "next": [], "speed_mm_s": 1_340 }),
                 )]);
+        }
+        Observation::new(me, WorldTime::from_seconds(at)).perceiving(vec![person])
+    }
+
+    /// `pr-scheduled-acts.md` §4.2 in the in-server seat: the band fires at a lattice consult inside the act's
+    /// window; a request the server refused before the world considered it was never journaled, so it is tried
+    /// again at the next lattice consult; a consult between lattice instants never runs the band.
+    #[test]
+    fn a_paced_seat_runs_its_band_on_the_lattice_only() {
+        use mineworld_contracts::{Affordance, SpatialRequirement};
+        use mineworld_decision::{ActAdapter, Position, ScheduledEntry};
+        use mineworld_scheduled::{PublishNoticeAct, Scheduled, Submitted};
+
+        let fields =
+            serde_json::json!({ "topic": "rail", "text": "Delayed.", "valid_for_minutes": 240 });
+        let entry = ScheduledEntry {
+            day: 0,
+            minute: 16,
+            window_minutes: 60,
+            act: PublishNoticeAct::decode(fields.as_object().expect("an object")).expect("decodes"),
+            at: Position { line: 1, column: 1 },
+        };
+        let schedule = SeatSchedule {
+            band: Scheduled::new(vec![entry]).expect("one act"),
+            submitted: Submitted::new(),
+        };
+        let mut seat = paced(2, 5, 1).scheduled(Some(Arc::new(Mutex::new(schedule))));
+        let offered = |at: i64, walking: bool| {
+            let seen = alone(at, walking);
+            let mut offers = seen.affordances().to_vec();
             offers.push(Affordance::available(
-                WalkStep::ACTION_TYPE,
+                mineworld_contracts::ActionTypeId::from_static("publish-notice"),
                 None,
                 SpatialRequirement::NONE,
             ));
-        }
-        Observation::new(me, WorldTime::from_seconds(at))
-            .perceiving(vec![person])
-            .offering(offers)
-    }
-
-    /// A step consult asks for the stride while the walk is disclosed, and the first one that answers
-    /// nothing — the walk is over — returns the seat to its lattice.
-    #[test]
-    fn stepping_continues_while_the_walk_is_disclosed_and_stops_when_it_ends() {
-        let mut seat = paced(2, 5, 12);
-        let asked = seat.decide(&alone(1_024, true));
+            seen.offering(offers)
+        };
+        let publishes = |request: Option<ActionRequest>| {
+            request.is_some_and(|request| request.action_type().as_str() == "publish-notice")
+        };
         assert!(
-            asked.is_some_and(|request| *request.action_type() == WalkStep::ACTION_TYPE),
-            "a walker with nothing else to do on the lattice steps"
+            publishes(seat.decide(&offered(1_002, false))),
+            "fired on the lattice in the window"
         );
-        assert_eq!(
-            seat.next_consult(WorldTime::from_seconds(1_024)).seconds(),
-            1_036
+        seat.answered(&HostedAnswer::Refused(
+            mineworld_server::RefusalCode::MalformedFrame,
+        ));
+        assert!(
+            publishes(seat.decide(&offered(1_007, false))),
+            "refused before the world saw it: tried again"
         );
-        let asked = seat.decide(&alone(1_036, true));
-        assert!(asked.is_some_and(|request| *request.action_type() == WalkStep::ACTION_TYPE));
-        assert_eq!(
-            seat.decide(&alone(1_048, false)),
-            None,
-            "the walk has ended"
-        );
-        assert_eq!(
-            seat.next_consult(WorldTime::from_seconds(1_048)).seconds(),
-            1_084,
-            "back on the lattice"
+        assert!(
+            !publishes(seat.decide(&offered(1_008, true))),
+            "a consult between lattice instants never runs the band"
         );
     }
 
@@ -532,9 +589,10 @@ mod tests {
                 pending = moved;
                 continue;
             }
-            let window = seat.lattice_window(pending);
+            let observation = alone(pending, false);
+            let window = seat.asked(pending, &observation).elapsed.seconds();
             consults.push((pending, window));
-            seat.decide(&alone(pending, false));
+            seat.decide(&observation);
             pending = seat
                 .next_consult(WorldTime::from_seconds(pending))
                 .seconds();

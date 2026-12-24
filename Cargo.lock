@@ -979,6 +979,7 @@ version = "0.1.0"
 dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-home",
  "mineworld-item",
  "mineworld-kernel",
  "mineworld-movement",
@@ -1028,6 +1029,7 @@ dependencies = [
  "mineworld-group-activity",
  "mineworld-installed-models",
  "mineworld-kernel",
+ "mineworld-messages",
  "mineworld-movement",
  "mineworld-naming",
  "mineworld-needs",
@@ -1038,6 +1040,8 @@ dependencies = [
  "mineworld-relationships",
  "mineworld-rule-controller",
  "mineworld-schedule",
+ "mineworld-scheduled",
+ "mineworld-sdk",
  "mineworld-server",
  "mineworld-sleep",
  "mineworld-test-support",
@@ -1065,6 +1069,7 @@ dependencies = [
  "mineworld-kernel",
  "mineworld-movement",
  "mineworld-needs",
+ "mineworld-needs-facts",
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-rule-controller",
@@ -1091,13 +1096,18 @@ name = "mineworld-conversation"
 version = "0.1.0"
 dependencies = [
  "mineworld-contracts",
+ "mineworld-governance",
  "mineworld-kernel",
  "mineworld-movement",
+ "mineworld-persistence",
  "mineworld-presence",
  "mineworld-sdk",
+ "mineworld-test-support",
  "serde",
  "serde_json",
  "thiserror",
+ "unicode-script",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -1123,6 +1133,7 @@ dependencies = [
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-kernel",
+ "mineworld-messages-postage",
  "mineworld-movement",
  "mineworld-persistence",
  "mineworld-presence",
@@ -1145,11 +1156,13 @@ dependencies = [
  "mineworld-attributes-model",
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-employment-notice-requests",
  "mineworld-governance",
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-kernel",
  "mineworld-movement",
+ "mineworld-notices",
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-schedule",
@@ -1160,6 +1173,14 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "mineworld-employment-notice-requests"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "serde",
 ]
 
 [[package]]
@@ -1216,6 +1237,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-home"
+version = "0.1.0"
+dependencies = [
+ "mineworld-authoring",
+ "mineworld-contracts",
+ "mineworld-kernel",
+ "mineworld-presence",
+ "mineworld-sdk",
+ "schemars",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+]
+
+[[package]]
 name = "mineworld-installed-models"
 version = "0.1.0"
 dependencies = [
@@ -1224,6 +1260,7 @@ dependencies = [
  "mineworld-motivated",
  "mineworld-price-reporter",
  "mineworld-rule-controller",
+ "mineworld-scheduled",
 ]
 
 [[package]]
@@ -1243,10 +1280,13 @@ dependencies = [
  "mineworld-governance",
  "mineworld-group-activity",
  "mineworld-happenings",
+ "mineworld-home",
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-item-transfer",
  "mineworld-kernel",
+ "mineworld-messages",
+ "mineworld-motivation",
  "mineworld-movement",
  "mineworld-naming",
  "mineworld-needs",
@@ -1338,6 +1378,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-messages"
+version = "0.1.0"
+dependencies = [
+ "mineworld-authoring",
+ "mineworld-contracts",
+ "mineworld-conversation",
+ "mineworld-economy",
+ "mineworld-home",
+ "mineworld-inventory",
+ "mineworld-item",
+ "mineworld-kernel",
+ "mineworld-messages-postage",
+ "mineworld-movement",
+ "mineworld-persistence",
+ "mineworld-presence",
+ "mineworld-relationships",
+ "mineworld-sdk",
+ "mineworld-test-support",
+ "schemars",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "mineworld-messages-postage"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "serde",
+]
+
+[[package]]
 name = "mineworld-motivated"
 version = "0.1.0"
 dependencies = [
@@ -1359,9 +1433,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-motivation"
+version = "0.1.0"
+dependencies = [
+ "mineworld-attributes",
+ "mineworld-attributes-model",
+ "mineworld-authoring",
+ "mineworld-contracts",
+ "mineworld-conversation",
+ "mineworld-governance",
+ "mineworld-group-activity",
+ "mineworld-kernel",
+ "mineworld-movement",
+ "mineworld-needs",
+ "mineworld-persistence",
+ "mineworld-presence",
+ "mineworld-sdk",
+ "mineworld-sleep",
+ "mineworld-test-support",
+ "schemars",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+]
+
+[[package]]
 name = "mineworld-movement"
 version = "0.1.0"
 dependencies = [
+ "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-kernel",
@@ -1369,7 +1469,9 @@ dependencies = [
  "mineworld-presence",
  "mineworld-sdk",
  "mineworld-test-support",
+ "schemars",
  "serde",
+ "serde-saphyr",
  "serde_json",
 ]
 
@@ -1396,14 +1498,26 @@ version = "0.1.0"
 dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-home",
  "mineworld-inventory",
  "mineworld-kernel",
+ "mineworld-needs-facts",
  "mineworld-presence",
+ "mineworld-schedule",
  "mineworld-sdk",
  "mineworld-sleep",
  "schemars",
  "serde",
+ "serde-saphyr",
  "serde_json",
+]
+
+[[package]]
+name = "mineworld-needs-facts"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "serde",
 ]
 
 [[package]]
@@ -1414,6 +1528,7 @@ dependencies = [
  "mineworld-attributes-model",
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-employment-notice-requests",
  "mineworld-kernel",
  "mineworld-presence",
  "mineworld-sdk",
@@ -1590,6 +1705,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-scheduled"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "mineworld-decision",
+ "mineworld-notices",
+ "mineworld-packages",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mineworld-sdk"
 version = "0.1.0"
 dependencies = [
@@ -1633,6 +1761,7 @@ dependencies = [
  "mineworld-conversation",
  "mineworld-kernel",
  "mineworld-movement",
+ "mineworld-needs-facts",
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-sdk",
@@ -1683,6 +1812,7 @@ dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
+ "mineworld-home",
  "mineworld-installed-systems",
  "mineworld-kernel",
  "mineworld-movement",
@@ -2564,6 +2694,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "tokio"
 version = "1.53.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2737,6 +2873,27 @@ name = "unicode-ident"
 version = "1.0.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
+
+[[package]]
+name = "unicode-script"
+version = "0.5.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9fb421b350c9aff471779e262955939f565ec18b86c15364e6bdf0d662ca7c1f"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6ccf251212114b54433ec949fd6a7841275f9ada20dddd2f29e9ceea4501493"
 
 [[package]]
 name = "unicode-width"

@@ -25,8 +25,8 @@ def test_strides_and_estimate_follow_the_table_rust_is_checked_against() -> None
     assert len(rows) >= 6, "the table is not empty"
     for row in rows:
         way = ways.Way(place=EntityId("7"), doors=row["doors"], length_mm=row["length_mm"])
-        assert ways.strides(way) == row["strides"], row
-        assert ways.estimate(way, row["stride_s"]) == row["estimate_s"], row
+        assert ways.strides(way, row["speed_mm_s"]) == row["strides"], row
+        assert ways.estimate(way, row["speed_mm_s"]) == row["estimate_s"], row
 
 
 def test_minutes_round_up() -> None:
@@ -69,3 +69,14 @@ def test_the_disclosed_record_is_read_in_order_and_unknown_entries_are_skipped()
         ways.Way(place=EntityId("6"), doors=2, length_mm=0),
     )
     assert ways.of(_observation([])) == ()
+
+
+def test_the_walker_s_own_speed_is_read_from_gait_and_defaults_to_movement_s() -> None:
+    gait = {
+        "entity": "101",
+        "component_type": "gait",
+        "schema_version": 1,
+        "payload": {"speed_mm_s": 1_000},
+    }
+    assert ways.speed(_observation([gait])) == 1_000
+    assert ways.speed(_observation([])) == 1_340

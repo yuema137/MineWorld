@@ -5,10 +5,11 @@
 //! integration tests' claim (`tools/cli/tests/motivated.rs`).
 
 use mineworld_contracts::{
-    Action, Affordance, EntityId, EntityType, LocalPosition, Location, Millimetres, Observation,
-    PerceivedEntity, PersonId, PlaceId, Rejection, SimDuration, WorldTime,
+    Action, Affordance, ComponentRecord, EntityId, EntityType, LocalPosition, Location,
+    Millimetres, Observation, PerceivedEntity, PersonId, PlaceId, Rejection, SimDuration,
+    WorldTime,
 };
-use mineworld_conversation::{Talk, talk_requirement};
+use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
 use mineworld_decision::Draw;
 use serde_json::Value;
 
@@ -24,9 +25,6 @@ const CAFE: u64 = 1;
 
 /// A pace of fifteen minutes, the social-cafe pace.
 const PACE: SimDuration = SimDuration::from_seconds(900);
-
-/// `run`'s stride cadence: a stride every thirty world seconds.
-const STRIDE: SimDuration = SimDuration::from_seconds(30);
 
 fn id(raw: u64) -> EntityId {
     EntityId::from_raw(raw)
@@ -77,6 +75,51 @@ fn bob() -> PersonId {
     PersonId::new(id(BOB), EntityType::Person).expect("a person")
 }
 
+/// Issue #873, `rule`'s test of the same name in this model: Bob speaks for two seconds from noon and I am consulted
+/// every second. The consult that falls inside the line cannot answer it and does not use it up; the one at its end
+/// may; none after it. A floor of 1 000 answers every line it may, so the verdicts do not rest on a draw.
+#[test]
+fn a_line_is_answerable_at_its_end_and_only_there() {
+    let settings = Settings {
+        reply_floor: 1_000,
+        ..Settings::defaults()
+    };
+    let mut history = ConversationHistory::default();
+    history.remember(Heard::new(
+        bob(),
+        WorldTime::from_seconds(NOON),
+        WorldTime::from_seconds(NOON + 2),
+        Utterance::new("the coffee is good today").expect("an utterance"),
+    ));
+    let answered: Vec<i64> = (NOON + 1..NOON + 6)
+        .filter(|at| {
+            let mut observation = with_bob(*at, *at >= NOON + 2);
+            let mine = ComponentRecord::new::<ConversationHistory>(
+                id(ME),
+                serde_json::to_value(&history).expect("json"),
+            );
+            let me = PerceivedEntity::new(id(ME), EntityType::Person)
+                .at(here())
+                .with_components(vec![mine]);
+            let bob = PerceivedEntity::new(id(BOB), EntityType::Person).at(here());
+            observation = observation.perceiving(vec![me, bob]);
+            decide(
+                &settings,
+                7,
+                SimDuration::from_seconds(1),
+                PACE,
+                &observation,
+            )
+            .is_some_and(|request| {
+                request.payload().payload_for::<Talk>().is_ok_and(|bytes| {
+                    String::from_utf8_lossy(bytes).contains("the coffee is good today")
+                })
+            })
+        })
+        .collect();
+    assert_eq!(answered, [NOON + 2]);
+}
+
 fn choices_of(observation: &Observation<Value>) -> Vec<Choice> {
     crate::explain(&Settings::defaults(), observation)
         .expect("the observer is in the observation")
@@ -91,7 +134,7 @@ fn a_presence_only_observation_decides_and_the_only_choice_is_to_stay() {
     // and staying submits nothing.
     let observation = presence_only(NOON);
     assert_eq!(choices_of(&observation), vec![Choice::Stay]);
-    let decision = decide(&Settings::defaults(), 7, PACE, STRIDE, &observation);
+    let decision = decide(&Settings::defaults(), 7, PACE, PACE, &observation);
     assert_eq!(decision, None);
 }
 
@@ -184,8 +227,8 @@ fn the_same_observation_and_seed_decide_the_same() {
     let observation = with_bob(NOON, true);
     let settings = Settings::defaults();
     assert_eq!(
-        decide(&settings, 7, PACE, STRIDE, &observation),
-        decide(&settings, 7, PACE, STRIDE, &observation)
+        decide(&settings, 7, PACE, PACE, &observation),
+        decide(&settings, 7, PACE, PACE, &observation)
     );
 }
 

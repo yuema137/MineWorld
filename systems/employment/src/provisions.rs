@@ -42,11 +42,24 @@ impl ProcessKind for ProvisionsProcess {
     type Owner = EmploymentSystem;
 }
 
-/// What the process keeps: the provision ids the world declares, and the conditions in force.
+/// What the process keeps: the provision ids the world declares, the ones it declares in force at genesis,
+/// and the conditions in force.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProvisionsState {
     declared: BTreeSet<Condition>,
+    /// The provisions `governance-configured` says are in force when the world begins (#769): answered
+    /// with `provision-applied` once the section is known too, exactly as an enactment is. Absent from the
+    /// encoding when empty, so a world whose provisions all start out of force keeps its bytes.
+    ///
+    /// Genesis-only input, not "currently in force": it is read once, when the second genesis fact is
+    /// reduced, and stays in the state after a repeal. What is in force now is `in_force`.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    in_force_at_genesis: BTreeSet<Condition>,
     in_force: BTreeSet<Condition>,
+    /// The standing notices this pack asked `notices` to post for each provision in force, per employer (FR-1,
+    /// `src/terms.rs`), so a lift withdraws exactly those. Absent from the encoding when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    posted: Vec<crate::terms::Posted>,
 }
 
 impl ProvisionsState {
@@ -57,7 +70,9 @@ impl ProvisionsState {
 }
 
 /// `provision-applied`: a provision this pack's section names is in force, so its `while:` entries
-/// apply from this instant. Caused by governance's `provision-enacted`. SystemInternal.
+/// apply from this instant. Caused by governance's `provision-enacted`; for a provision in force when the
+/// world begins, by whichever of the two genesis facts — `governance-configured` and this pack's configured
+/// section — is reduced second (#769). SystemInternal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProvisionApplied {
     provision: Condition,
@@ -135,7 +150,7 @@ pub(crate) fn react(
 ) -> Option<Result<Vec<Emission>, KernelError>> {
     let kind = event.event_type();
     if section_configured {
-        return Some(check(&world.read(), event).map(|()| Vec::new()));
+        return Some(check(&world.read(), event));
     }
     if *kind == GovernanceConfigured::EVENT_TYPE {
         return Some(configured(world, event));
@@ -144,13 +159,21 @@ pub(crate) fn react(
         return Some(answer(&world.read(), event));
     }
     if *kind == ProvisionApplied::EVENT_TYPE {
-        return Some(fold(world, event, |state, provision| {
-            state.in_force.insert(provision);
+        return Some(fold(world, event, |read, state, provision| {
+            state.in_force.insert(provision.clone());
+            let (requests, posted) = crate::terms::posted(read, &provision, &state.in_force);
+            state.posted.extend(posted);
+            requests
         }));
     }
     if *kind == ProvisionLifted::EVENT_TYPE {
-        return Some(fold(world, event, |state, provision| {
+        return Some(fold(world, event, |read, state, provision| {
+            let requests = crate::terms::lifted(read, &provision, &state.posted);
+            state
+                .posted
+                .retain(|posted| posted.provision() != &provision);
             state.in_force.remove(&provision);
+            requests
         }));
     }
     None
@@ -168,26 +191,41 @@ fn configured(
             .iter()
             .map(|provision| provision.id.condition().clone())
             .collect(),
+        in_force_at_genesis: configured
+            .provisions()
+            .iter()
+            .filter(|provision| provision.in_force)
+            .map(|provision| provision.id.condition().clone())
+            .collect(),
         in_force: BTreeSet::new(),
+        posted: Vec::new(),
     };
     world.start_process(
         ProcessStart::<ProvisionsProcess>::new(codec::encode(&state)).uninterruptible(),
     )?;
-    check(&world.read(), event)?;
-    Ok(Vec::new())
+    check(&world.read(), event)
 }
 
 /// Every `while:` id of the configured section is one the world's governance declares — checked once
 /// both are known, so whichever of the two genesis facts comes second does it. An undeclared id is the
 /// author's error at genesis (`ARC-370`'s domain-neutral error), so no save is made (review H2: a typo
 /// must never make an experiment arm silently inert).
-fn check(world: &WorldRead<'_>, event: &EventEnvelope) -> Result<(), KernelError> {
+///
+/// The same moment answers the provisions in force at genesis that the section names: one
+/// `provision-applied` each, caused by the fact being reduced, so a provision in force from the start
+/// applies exactly as one enacted later (#769). Whichever genesis fact comes first finds the other
+/// missing — no process, or no section and so no condition named — and states nothing, so each is
+/// answered once.
+fn check(world: &WorldRead<'_>, event: &EventEnvelope) -> Result<Vec<Emission>, KernelError> {
     let Some((_, state)) = process(world)? else {
-        return Ok(());
+        return Ok(Vec::new());
     };
     let named = interactions::conditions::<EmploymentSystem>(world);
     let Some(undeclared) = named.iter().find(|id| !state.declared.contains(*id)) else {
-        return Ok(());
+        return Ok(named
+            .intersection(&state.in_force_at_genesis)
+            .map(|provision| applied(provision.clone()))
+            .collect());
     };
     let detail = format!(
         "configure/employment.yaml names 'while: {undeclared}', which configure/governance.yaml does \
@@ -267,10 +305,7 @@ fn answer(world: &WorldRead<'_>, event: &EventEnvelope) -> Result<Vec<Emission>,
     }
     Ok(vec![
         if *event.event_type() == ProvisionEnacted::EVENT_TYPE {
-            Emission::new::<ProvisionApplied>(
-                codec::encode(&ProvisionApplied { provision }),
-                Visibility::SystemInternal,
-            )
+            applied(provision)
         } else {
             Emission::new::<ProvisionLifted>(
                 codec::encode(&ProvisionLifted { provision }),
@@ -280,11 +315,20 @@ fn answer(world: &WorldRead<'_>, event: &EventEnvelope) -> Result<Vec<Emission>,
     ])
 }
 
-/// `provision-applied` or `provision-lifted` folded into the process by `change`.
+/// `provision-applied` for `provision`: the one answer to its being in force, at genesis or enacted.
+fn applied(provision: Condition) -> Emission {
+    Emission::new::<ProvisionApplied>(
+        codec::encode(&ProvisionApplied { provision }),
+        Visibility::SystemInternal,
+    )
+}
+
+/// `provision-applied` or `provision-lifted` folded into the process by `change`, which answers with the notice
+/// requests the change makes (`src/terms.rs`).
 fn fold(
     world: &mut WorldView<'_, EmploymentSystem>,
     event: &EventEnvelope,
-    change: impl FnOnce(&mut ProvisionsState, Condition),
+    change: impl FnOnce(&WorldRead<'_>, &mut ProvisionsState, Condition) -> Vec<Emission>,
 ) -> Result<Vec<Emission>, KernelError> {
     #[derive(Deserialize)]
     struct Named {
@@ -303,9 +347,9 @@ fn fold(
             reason: Rejection::PreconditionFailed,
         });
     };
-    change(&mut state, named.provision);
+    let requests = change(&world.read(), &mut state, named.provision);
     world.set_process_state::<ProvisionsProcess>(id, codec::encode(&state))?;
-    Ok(Vec::new())
+    Ok(requests)
 }
 
 #[cfg(test)]

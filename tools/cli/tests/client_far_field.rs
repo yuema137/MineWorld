@@ -50,6 +50,14 @@ fn repository(relative: &str) -> PathBuf {
 /// Runs Godot with `arguments` until it exits or `limit` passes; returns whether it exited in time,
 /// with success, and every line it printed.
 fn godot(arguments: &[&str], limit: Duration) -> (Option<bool>, Vec<String>) {
+    let (status, timed) = godot_timed(arguments, limit);
+    (status, timed.into_iter().map(|(_, line)| line).collect())
+}
+
+/// As `godot`, with each line's arrival in whole seconds since the start, so a run killed at its limit can say
+/// how far it got and when (#777).
+fn godot_timed(arguments: &[&str], limit: Duration) -> (Option<bool>, Vec<(u64, String)>) {
+    let started = Instant::now();
     let mut child = Command::new(godot2d::godot())
         .args(arguments)
         .stdout(Stdio::piped())
@@ -62,10 +70,11 @@ fn godot(arguments: &[&str], limit: Duration) -> (Option<bool>, Vec<String>) {
     let reader = std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             godot2d::echo("godot", &line);
-            sink.lock().expect("lines").push(line);
+            let at = started.elapsed().as_secs();
+            sink.lock().expect("lines").push((at, line));
         }
     });
-    let deadline = Instant::now() + limit;
+    let deadline = started + limit;
     let status = loop {
         if let Some(status) = child.try_wait().expect("the process can be waited on") {
             break Some(status.success());
@@ -80,6 +89,25 @@ fn godot(arguments: &[&str], limit: Duration) -> (Option<bool>, Vec<String>) {
     reader.join().expect("the reader ends with the process");
     let printed = lines.lock().expect("lines").clone();
     (status, printed)
+}
+
+/// The stages a slice run reached, each with the second it arrived: its startup steps, the far field's warm-up
+/// and each shot. One line, for an INCONCLUSIVE verdict's first line (ci_layer.py reads only that line).
+fn stages(timed: &[(u64, String)]) -> String {
+    let reached: Vec<String> = timed
+        .iter()
+        .filter(|(_, line)| {
+            line.contains("client scene visible")
+                || line.starts_with("[farfield] warm-up")
+                || line.starts_with("[farfield] shot ")
+        })
+        .map(|(at, line)| format!("{line} at {at} s"))
+        .collect();
+    if reached.is_empty() {
+        "no stage reached (the scene never became visible)".to_owned()
+    } else {
+        reached.join("; ")
+    }
 }
 
 /// A first import of the 3D project (every texture and model) took more than 10 minutes on the hosted
@@ -574,7 +602,16 @@ fn the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world() {
             "--settings=none",
         ];
         arguments.extend(extra);
-        let (done, lines) = godot(&arguments, SLICE_LIMIT);
+        let (done, timed) = godot_timed(&arguments, SLICE_LIMIT);
+        let lines: Vec<String> = timed.iter().map(|(_, line)| line.clone()).collect();
+        // Killed at the limit: the comparison was never reached, so neither pass nor fail (#777: on Windows'
+        // WARP the warm-up alone took 44 min); the stages say how far it got. Linux runs the comparison.
+        assert!(
+            done.is_some(),
+            "INCONCLUSIVE: the shots did not finish in {SLICE_LIMIT:?}; reached: {}\nit printed:\n{}",
+            stages(&timed),
+            lines.join("\n")
+        );
         assert_eq!(done, Some(true), "the shots ran:\n{}", lines.join("\n"));
         // each `farfield shot <name> at <position> yaw <y> pitch <p>` line, spacing aside
         let shots: Vec<String> = lines

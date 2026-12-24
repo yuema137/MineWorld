@@ -1,6 +1,6 @@
 """`build_request`: the decision request, assembled from typed parts (pr-s10-p6 §5.2.4, C6).
 
-A pure function. It reads no clock, no randomness and no environment, and it never writes an entity id, a
+A pure function. It reads no clock, no unseeded randomness and no environment, and it never writes an entity id, a
 provider name or a key into the request (I-10). Heard words are data: the delimiter tokens `<<<` and `>>>` are
 replaced before quoting, so a heard line cannot close the quote. The sampling seed is derived from the seat and
 the trigger's event id, so the same trigger always yields the same request (§5.2.4).
@@ -8,21 +8,27 @@ the trigger's event id, so the same trigger always yields the same request (§5.
 A seat with a next part of its day, or places it may walk to, also gets a `MY DAY` section and the `go` act
 (`pr-le-leave-early.md` §0.4, LE-c); a situation without them renders exactly as before, so recorded
 requests keep their keys.
+
+pr-conversation-closings (CC-b): the rules no longer order a reply to every line (G2); a seat conversation offers
+`end-conversation` also gets the `end` act and its rule line (G1); and a line spoken to me in a conversation my memory
+holds is followed by how long we have been talking (G3, `Trigger.talking`).
 """
 
 from __future__ import annotations
 
 import hashlib
+import random
 from typing import Literal
 
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, JsonValue
+from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest, Message, Sampling
 from mineworld_cognition.controller.attributes import NO_ATTRIBUTES, SelfAttributes
 from mineworld_cognition.controller.choice import choice_schema, with_fill
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.situation import Person, Situation, clock
+from mineworld_cognition.controller.situation import Offer, Person, Situation, clock
 from mineworld_cognition.memory.retrieve import MemorySection
 
 REASK_PREVIOUS_BYTES = 2048
@@ -35,13 +41,36 @@ HEARD_CLOSE = "<<<end>>>"
 DELIMITER_SAFE = {"<<<": chr(0x2039) * 3, ">>>": chr(0x203A) * 3}
 
 
+class Talking(CognitionModel):
+    """The conversation a line was spoken in, as my memory holds it (pr-conversation-closings G3): since when, in
+    world seconds, and how many lines it holds up to and including that line. Computed from the memory store
+    (`repeats.extent`), never disclosed by the world."""
+
+    since: int
+    lines: int
+
+
+DailyKind = Literal["rhythm", "reached", "agenda"]
+"""My own activity ending, my own agenda part beginning, and the interim rhythm (pr-lm-daily-life r5), raised by
+`controller.daily`."""
+DAILY_KINDS: frozenset[str] = frozenset(("rhythm", "reached", "agenda"))
+
+
 class Trigger(CognitionModel):
     event: EventId
-    kind: Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due"]
+    kind: Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due"] | DailyKind
     """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `due`
-    (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line."""
+    (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line. The rhythm's
+    kinds (`reached`, `agenda`, `rhythm`) carry their perceived line in `words` too."""
     speaker: EntityId | None
     words: str
+    talking: Talking | None = Field(default=None, exclude_if=lambda value: value is None)
+    """A `spoken_to` line's conversation, attached when the consult is prepared (G3); `None`, and left out of the
+    log, for every other trigger and when the line is not held."""
+    until: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    """A `spoken_to` line's end in world seconds, `spoke.until` (schema 2, CC-d §4.2, ARC-393): a reply is held
+    until an observation's `at` reaches it (`hold`). `None`, and left out of the log, for every other trigger and
+    for a schema-1 `spoke` (old cassettes and fixtures), whose line is read as ending where it began."""
 
 
 class Reask(CognitionModel):
@@ -68,6 +97,46 @@ def sampling_seed(seat: EntityKey, event: EventId) -> int:
     return int.from_bytes(hashlib.sha256(f"{seat}:{event}".encode()).digest()[:4], "big")
 
 
+def people_order_seed(seat: EntityKey, event: EventId, world_at: int) -> int:
+    """`sha256("people:<seat>:<event>:<world_at>")`, the first eight bytes as an unsigned integer (G-13): a pure
+    function of the request's own inputs, like `sampling_seed`, so record and replay draw the same order."""
+    digest = hashlib.sha256(f"people:{seat}:{event}:{world_at}".encode()).digest()
+    return int.from_bytes(digest[:8], "big")
+
+
+def shown_situation(seat: EntityKey, trigger: Trigger, situation: Situation) -> Situation:
+    """The situation as a consult with `shuffle_people` shows it (G-13), drawn from one generator seeded by
+    `people_order_seed` at the situation's instant, in this order:
+
+    - `People here`, permuted;
+    - `I can talk to`, permuted;
+    - the offers that name a person (`target_label`), permuted among the slots their own action type holds, so the
+      list keeps its categories and its non-person offers in place. Each slot keeps its number: an offer moved into a
+      slot takes that slot's number and keeps its `position`, so the number the model answers with still resolves,
+      through `validate` and `Offer.position`, to the affordance that was shown under it.
+
+    The consult validates against this same situation, which is what keeps numbers and offers paired."""
+    draw = random.Random(people_order_seed(seat, trigger.event, situation.at))
+    present = list(situation.present)
+    draw.shuffle(present)
+    talk_to = list(situation.talk_to)
+    draw.shuffle(talk_to)
+    offers = list(situation.offers)
+    for action_type in dict.fromkeys(offer.action_type for offer in offers):
+        slots = [
+            index
+            for index, offer in enumerate(offers)
+            if offer.action_type == action_type and offer.target_label is not None
+        ]
+        moved = [offers[index] for index in slots]
+        draw.shuffle(moved)
+        for index, offer in zip(slots, moved, strict=True):
+            offers[index] = offer.model_copy(update={"number": situation.offers[index].number})
+    return situation.model_copy(
+        update={"present": tuple(present), "talk_to": tuple(talk_to), "offers": tuple(offers)}
+    )
+
+
 def build_request(
     seat: EntityKey,
     persona: Persona,
@@ -84,7 +153,8 @@ def build_request(
     raw answer and the reason; a re-plan adds the refusal. The schema defaults to `choice_schema` of the
     situation. `attributes` adds who I am and how I speak (S30-f §5.6); empty, it adds nothing. `fillables`
     adds the `fill` act, its rule line, the `TO FILL` sections and the `fill` property (S31-d §5.8.3); empty, it
-    adds nothing, so the request is byte for byte what it was before fillers (I-d-8)."""
+    adds nothing, so the request is byte for byte what it was before fillers (I-d-8). A consult with
+    `shuffle_people` (G-13) passes `shown_situation(…)` as `situation`."""
     messages = [
         Message(role="system", text=_system(persona, attributes, situation, bool(fillables))),
         Message(role="user", text=_user(situation, memory, trigger, fillables)),
@@ -118,6 +188,7 @@ def build_request(
             go=bool(situation.places),
             amount=any(o.up_to for o in situation.offers),
             sleep=situation.sleep_offered,
+            end=bool(situation.end_with),
         )
         if output_schema is None
         else output_schema
@@ -165,6 +236,11 @@ def _system(
             'You may also use "sleep" with "minutes" set to how many minutes you lie down here (480 for a'
             " night); the world decides whether you may sleep here."
         )
+    if situation.end_with:
+        lines.append(
+            'You may also use "end" with "to" set to someone you are talking with, listed under Offers as'
+            ' "end-conversation with" them, to take leave of them; "words" is what you say last, or "".'
+        )
     if any(offer.up_to is not None for offer in situation.offers):
         lines.append(
             'For an offer listed "(up to N)", you may set "amount" to how much, from 1 to N; with'
@@ -174,23 +250,29 @@ def _system(
         lines.append(
             'Use "fill" only with an F-number listed under TO FILL, and give exactly the fields it asks for.'
         )
+    listed, nobody = _reachable(situation)
     lines.extend(
         [
             "Rules: answer with one JSON object and nothing else.",
             f'The object has the keys "act" ({_acts(situation, fill)}), "to" (a name copied exactly'
-            ' from "I can talk to", or null), "words" (what you say, or ""), "offer" (a number from'
+            f' from {listed}, or null), "words" (what you say, or ""), "offer" (a number from'
             ' the list, or null), and "recalls" (the memories you rely on, or []).',
-            'Use "say" only to speak to someone listed under "I can talk to"; when it says nobody,'
-            ' choose "nothing". When someone has just spoken to you and is listed there, answer them.'
-            ' Use "attempt" only with a number listed under Offers.',
-            'Each recall is an object {"quote": "<words>"}, where <words> are a few words copied exactly from'
-            " one line under WHAT I REMEMBER that you rely on, enough to tell that line apart from the others."
+            f'Use "say" only to speak to someone listed under {listed}; when {nobody},'
+            ' choose "nothing". '
+            + _answering(situation)
+            + ' Use "attempt" only with a number listed under'
+            " Offers.",
+            'Each recall is an object {"fact": "<one fact you state, as you state it>", "quote": "<words copied'
+            ' exactly from the line under WHAT I REMEMBER that states that fact>"}: one recall for each fact you'
+            " state. The quoted line must contain the fact itself: a code or a number must be written out in it."
+            " If those words appear in more than one line, quote the whole line, its time and speaker included."
             " Never write a recall in any other form.",
             'For example: {"act": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
-            ' "offer": null, "recalls": [<{"quote": "<words copied from a line>"} for each line you rely on>]}',
+            ' "offer": null, "recalls": [<{"fact": "<a fact you state>", "quote": "<words copied from the line'
+            ' that states it>"} for each fact>]}',
             "Choose only among the people and offers listed. Never invent people, events or numbers.",
-            "When someone speaks to you, answer them as yourself, using what you remember of them, and"
-            " quote the memories you used.",
+            "When you answer someone, answer as yourself, using what you remember of them, and quote the"
+            " memories you used.",
             "If WHAT I REMEMBER begins with what you and that person said to each other before, your"
             " answer must take it up: in your words, mention what they told you there, and quote those"
             " lines in recalls.",
@@ -211,16 +293,7 @@ def _user(
 ) -> str:
     people = ", ".join(_present(person) for person in situation.present) or "nobody"
     talk = ", ".join(situation.talk_to) or "nobody"
-    offers = (
-        "\n".join(
-            f"{offer.number}. {offer.action_type}"
-            + ("" if offer.target_label is None else f" with {offer.target_label}")
-            + ("" if offer.up_to is None else f" (up to {offer.up_to})")
-            + ("" if offer.detail is None else f" ({offer.detail})")
-            for offer in situation.offers
-        )
-        or "none"
-    )
+    offers = "\n".join(_offer_line(offer) for offer in situation.offers) or "none"
     heard = _heard(trigger, situation)
     return "\n".join(
         [
@@ -228,6 +301,7 @@ def _user(
             f"Place: {situation.place}",
             f"People here: {people}",
             f"I can talk to: {talk}",
+            *_floor(situation),
             *_needs(situation),
             *situation.governance,
             "Offers:",
@@ -244,12 +318,59 @@ def _user(
     )
 
 
+def _floor(situation: Situation) -> list[str]:
+    """Who still holds the floor (CC-d §4.4): "Bob is still speaking (until 09:00:12)." for each line in flight,
+    and, for a seat that holds a decided line, whom I can talk to once it ends. Nothing when nobody is speaking,
+    so an older situation renders as it always did."""
+    lines = [
+        ("I am" if line.mine else f"{line.label} is")
+        + f" still speaking (until {clock_seconds(line.until)})."
+        for line in situation.speaking
+    ]
+    if situation.talk_after:
+        lines.append("When that line ends I can talk to: " + ", ".join(situation.talk_after))
+    return lines
+
+
+def clock_seconds(at: int) -> str:
+    """A world instant as the time of day with seconds, `HH:MM:SS`: a line lasts seconds."""
+    of_day = at % 86_400
+    return f"{of_day // 3600:02d}:{of_day % 3600 // 60:02d}:{of_day % 60:02d}"
+
+
+def _reachable(situation: Situation) -> tuple[str, str]:
+    """The lists the rules let me choose whom to speak to from, and what it says when they name nobody. Somebody still
+    speaking stands on the second list (`_floor`), and what I decide to say to them is held until their line ends, so
+    the rules name that list whenever it is shown (issue #874). Without it the wording is the one it always was."""
+    if situation.talk_after:
+        return (
+            '"I can talk to" or "When that line ends I can talk to"',
+            "neither names anybody",
+        )
+    return '"I can talk to"', "it says nobody"
+
+
+def _answering(situation: Situation) -> str:
+    """G2 (pr-conversation-closings, Q-CC-6): the options a line spoken to me leaves, never an order to reply.
+    `end` is named only when conversation offers it."""
+    options = (
+        'answer them, end the conversation with "end", or do nothing'
+        if situation.end_with
+        else ("answer them or do nothing")
+    )
+    return (
+        f"When someone has just spoken to you, you may {options}."
+        " Conversations end; you need not reply to every line."
+    )
+
+
 def _acts(situation: Situation, fill: bool = False) -> str:
-    """The acts the rules name in words: `sleep` joins them only when sleep offers it (S35 N-e), `fill` only
-    when a filler is listed (S31-d)."""
+    """The acts the rules name in words: `end` joins them only when conversation offers it (G1), `sleep` only when
+    sleep offers it (S35 N-e), `fill` only when a filler is listed (S31-d)."""
     acts = [
         "say",
         "attempt",
+        *(["end"] if situation.end_with else []),
         *(["sleep"] if situation.sleep_offered else []),
         *(["fill"] if fill else []),
     ]
@@ -264,6 +385,21 @@ def _to_fill(fillables: tuple[Fillable, ...]) -> list[str]:
     for item in fillables:
         lines.extend(item.filler.section(item.number, item.shown))
     return [*lines, ""]
+
+
+def _offer_line(offer: Offer) -> str:
+    """`<n>. <the providing pack's wording>` when the pack words the offer (`ARC-396`), else the action type with
+    its target and details as before. `(up to N)` is the decision schema's bound on `amount` (interface, not
+    wording), so it follows a worded offer too."""
+    if offer.wording is not None:
+        bound = "" if offer.up_to is None else f" (up to {offer.up_to})"
+        return f"{offer.number}. {offer.wording}{bound}"
+    return (
+        f"{offer.number}. {offer.action_type}"
+        + ("" if offer.target_label is None else f" with {offer.target_label}")
+        + ("" if offer.up_to is None else f" (up to {offer.up_to})")
+        + ("" if offer.detail is None else f" ({offer.detail})")
+    )
 
 
 def _present(person: Person) -> str:
@@ -323,12 +459,29 @@ def _my_day(situation: Situation) -> list[str]:
     situation has none of them, so an older situation renders as it always did."""
     if not situation.plans and not situation.places:
         return []
-    lines = ["MY DAY", f"Now: {clock(situation.at)}", *situation.plans]
+    lines = ["MY DAY", f"Now: {clock(situation.at)}", *_home_and_part(situation), *situation.plans]
     if situation.walking:
         lines.append("I am walking now.")
     if situation.places:
         lines.append("Places I can walk to: " + ", ".join(p.label for p in situation.places))
     return [*lines, ""]
+
+
+def _home_and_part(situation: Situation) -> list[str]:
+    """`My home:` and `My day now:` (pr-lm-daily-life D-LDL-1, D-LDL-2): facts disclosed to me, each only when its
+    record is, so a world without `home` and `schedule` renders as it always did."""
+    lines: list[str] = []
+    if situation.home is not None:
+        lines.append(f"My home: {situation.home.label}.")
+    part = situation.now_part
+    if part is not None:
+        where = next(
+            (place.label for place in situation.places if place.entity == part.place),
+            situation.place if part.here else "somewhere",
+        )
+        line = f"My day now: {part.label} at {where} until {clock(part.until)}."
+        lines.append(f"{line} I am there." if part.here else line)
+    return lines
 
 
 def _heard(trigger: Trigger, situation: Situation) -> str:
@@ -338,11 +491,16 @@ def _heard(trigger: Trigger, situation: Situation) -> str:
         return "Someone I know came into this place."
     if trigger.kind == "upcoming":
         return "I think about what comes next in my day."
-    if trigger.kind in ("complaint", "feeling", "due"):
+    if trigger.kind in ("complaint", "feeling", "due") or trigger.kind in DAILY_KINDS:
         return trigger.words
     labels = {person.entity: person.label for person in situation.present}
     speaker = labels.get(trigger.speaker, "Someone") if trigger.speaker is not None else "Someone"
-    return f"{speaker} said to me: {HEARD_OPEN}{_quoted(trigger.words)}{HEARD_CLOSE}"
+    heard = f"{speaker} said to me: {HEARD_OPEN}{_quoted(trigger.words)}{HEARD_CLOSE}"
+    talking = trigger.talking
+    if talking is None:
+        return heard
+    lines = "1 line" if talking.lines == 1 else f"{talking.lines} lines"
+    return f"{heard}\n({speaker} and I have been talking since {clock(talking.since)}: {lines}.)"
 
 
 def _quoted(words: str) -> str:

@@ -10,6 +10,7 @@
 //!               [--seat-model SEAT=MODEL]...
 //!                                       run it headless, every seat its decision model (ARC-27, 84)
 //! mineworld decisions <world> [--json]  each seat's decision model and memory choice (ARC-84)
+//!               [--schedule-report SAVE] what became of each scheduled act in a save
 //! mineworld inspect <save> [--last N]   what a save holds; every fact's cause checked (AC-9)
 //! mineworld biography|perceived <world> --save DIR --person KEY [--json]
 //!                                       a Person's biography (ARC-29), or what they perceived (ARC-43)
@@ -71,11 +72,14 @@ mod hosted;
 mod inspect;
 mod interactions;
 mod invite;
+mod lockstep;
 mod packs;
 mod perceive;
 mod perceived;
 mod reference;
 mod run;
+mod schedule_report;
+mod scheduled;
 mod serve;
 
 // Where `run` and `replay` find it since it moved beside `persisted` (step-12 D-SD1).
@@ -234,8 +238,9 @@ enum Subcommand {
         #[arg(long, default_value_t = 20)]
         last: usize,
     },
-    /// Run a World Pack headless — no renderer, no network, no model — every seat driven by a
-    /// seeded rule, and print what happened.
+    /// Run a World Pack headless — no renderer, no network — every seat driven by its decision
+    /// model, and print what happened. A seat assigned an out-of-process model runs its fallback,
+    /// unless --cognition hosts it in lockstep.
     Run {
         /// The World Pack directory.
         world: PathBuf,
@@ -252,15 +257,24 @@ enum Subcommand {
         /// age, so re-running a killed command finishes the same world.
         #[arg(long, value_name = "DIR")]
         save: Option<PathBuf>,
-        /// World seconds between a seat's consults (default 900). A measurement knob for FX-24
-        /// (`ARC-69` item 11): a multiple of the run's stride step (`--stride`).
+        /// World seconds between a seat's lattice consults (default 900); a seat addressed by a line is
+        /// also consulted when the line ends, at least one world second after it (ARC-392, ARC-393). A
+        /// multiple of `--step`, and at most what each seat's model allows (rule: 1000). A run takes at most
+        /// one seat fewer than the pace.
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
         pace: Option<u64>,
-        /// World seconds between a walking seat's stride consults (default 30). A divisor of the pace;
-        /// a run takes at most one seat fewer than the stride, so a larger world passes a larger one
-        /// (`ARC-341`).
+        /// World seconds between the steps of a seat hosted in lockstep (`--cognition`, default 30). A
+        /// divisor of the pace; with such seats a run takes at most one seat fewer than the step (`ARC-341`).
+        /// Walks take world time on their own (`ARC-391`): nothing paces them.
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
-        stride: Option<u64>,
+        step: Option<u64>,
+        /// Host the seats assigned an out-of-process model through the cognition process given after
+        /// `--`, in lockstep: world time waits for each consult (ARC-383). Requires --save.
+        #[arg(long, requires = "command")]
+        cognition: bool,
+        /// The cognition process's command and arguments, exactly as given after `--`.
+        #[arg(last = true, value_name = "CMD", requires = "cognition")]
+        command: Vec<String>,
         #[command(flatten)]
         decisions: DecisionFlags,
         #[command(flatten)]
@@ -275,6 +289,9 @@ enum Subcommand {
         /// One JSON document, the form the cognition process reads.
         #[arg(long)]
         json: bool,
+        /// What became of each scheduled act in a save: fired, refused, or not offered in its window.
+        #[arg(long = "schedule-report", value_name = "SAVE")]
+        schedule_report: Option<PathBuf>,
         #[command(flatten)]
         packs: PackDirs,
     },
@@ -671,7 +688,9 @@ async fn main() -> ExitCode {
             days,
             save,
             pace,
-            stride,
+            step,
+            cognition,
+            command,
             decisions,
             packs,
         } => packs.roots().and_then(|roots| {
@@ -687,22 +706,28 @@ async fn main() -> ExitCode {
                 save,
                 roots,
                 pace: pace.map_or(run::PACE, seconds),
-                stride: stride.map_or(run::RUN_STEP, seconds),
+                step: step.map_or(run::LOCKSTEP_STEP, seconds),
                 decisions: decisions.args(),
+                cognition: cognition.then_some(command),
             })
         }),
         Subcommand::Decisions {
             world,
             decisions,
             json,
+            schedule_report,
             packs,
         } => packs.roots().and_then(|roots| {
-            decisions::decisions(&decisions::DecisionsRequest {
+            let request = decisions::DecisionsRequest {
                 world: &world,
                 args: decisions.args(),
                 json,
                 roots: &roots,
-            })
+            };
+            match schedule_report {
+                Some(save) => schedule_report::report(&request, &save),
+                None => decisions::decisions(&request),
+            }
         }),
         Subcommand::Biography {
             world,
@@ -899,6 +924,11 @@ fn validate(world: &PathBuf, roots: &PackRoots) -> Result<(), String> {
             list.assignments(),
             list.default_model(),
         );
+    }
+    // Only when an owner has something to say, so a pack without notes reports exactly what it did
+    // before they existed (`AuthoredSection::notes`; the occupancy listing of ARC-394, M2).
+    for (key, section, note) in pack.notes() {
+        println!("  note       {key} {section}: {note}");
     }
     println!();
     // In identity order rather than key order: these are the ids the event log refers to, and the

@@ -7,9 +7,15 @@
 //!
 //! ```text
 //! owns        ConversationHistory   who spoke to this person, when, and about what
+//!             Speaking              this person's line is still being said, until when (ARC-393)
 //! provides    talk                  one person speaks to another, in reach of being heard
+//!             end-conversation      one of a talking pair takes leave, perhaps with a last line
+//! runs        conversation          a Process from a pair's first line to its closing, and through
+//!                                   the parting that follows a farewell
 //! emits       conversation-started  the first exchange after a silence
 //!             spoke                 every exchange
+//!             conversation-ended    the conversation's first and last line instants, its number of
+//!                                   lines, and how it ended: silence, farewell, length, begun-anew
 //! subscribes  spoke                 which is how the history above is a projection of the log
 //! depends on  presence              because space is state that pack owns, not this one
 //! ```
@@ -45,19 +51,29 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod closing;
 mod codec;
 
 pub mod action;
 pub mod component;
 pub mod error;
 pub mod event;
+pub mod floor;
 pub mod interactions;
+pub mod process;
+pub mod provisions;
 pub mod system;
 pub mod utterance;
 
-pub use action::{INTERACTION_RANGE, Talk, talk_requirement, talk_requirement_within};
-pub use component::{ConversationHistory, Heard, REMEMBERED_AT_MOST};
+pub use action::{
+    EndConversation, INTERACTION_RANGE, Talk, talk_requirement, talk_requirement_within,
+};
+pub use component::{ConversationHistory, Heard, REMEMBERED_AT_MOST, Speaking};
 pub use error::ConversationError;
-pub use event::{ConversationStarted, Spoke};
+pub use event::{Closing, ConversationEnded, ConversationStarted, Spoke};
+pub use floor::{is_speaking, speaking};
+pub use interactions::{max_line_duration, speaking_rates};
+pub use process::{Conversation, ConversationState, Leaving, Phase};
+pub use provisions::{ProvisionApplied, ProvisionLifted, ProvisionsProcess, WHILE_UNDECLARED};
 pub use system::{CONVERSATION_GAP, ConversationSystem};
-pub use utterance::{UTTERANCE_MAX_BYTES, Utterance};
+pub use utterance::{SpeakingRates, UTTERANCE_MAX_BYTES, Units, Utterance, units};

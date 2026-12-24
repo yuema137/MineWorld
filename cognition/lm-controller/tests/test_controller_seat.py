@@ -110,7 +110,7 @@ def _nothing(request: CompletionRequest) -> Completion:
     return completion(NOTHING)
 
 
-def _config() -> CognitionConfig:
+def _config(*, daily_life: bool = True) -> CognitionConfig:
     return CognitionConfig.model_validate(
         {
             "recording": {"mode": "scripted"},
@@ -123,7 +123,7 @@ def _config() -> CognitionConfig:
                     "structured_output": "none",
                 }
             },
-            "controller": {"handback_s": 10, "consult_deadline_s": 20},
+            "controller": {"handback_s": 10, "consult_deadline_s": 20, "daily_life": daily_life},
         }
     )
 
@@ -135,11 +135,12 @@ def _runner(
     backend: ModelBackend,
     key: EntityKey = ALICE,
     policy: BudgetPolicy | None = None,
+    daily_life: bool = True,
 ) -> SeatRunner:
     budget = Budget.of(policy or BudgetPolicy(), MemoryLedger(), _WallClock())
     router = Router({"social": ModelGateway(backend, budget)}, budget)
     return SeatRunner(
-        _config(),
+        _config(daily_life=daily_life),
         LmSeat(key=key, memory=None),
         router=router,
         connector=server,
@@ -375,6 +376,36 @@ def test_a_fallback_at_a_hosted_seat_hands_it_back_and_rejoins_after_the_handbac
     assert [record.record.outcome for record in _decisions(tmp_path)] == ["fell_back"]
 
 
+def test_after_a_handback_the_rejoined_seat_sees_the_new_connections_frames(tmp_path: Path) -> None:
+    """#879: the first seat served 500 frames; the rejoined one starts again at frame 1 of connection 1. A consult
+    there reads that frame. Keeping the old frame as the newest blinded the seat until the new connection had sent
+    500 of its own, and a reply held for a line's end waited as long."""
+    refusals = iter([True])
+
+    async def scenario() -> None:
+        first = Link(welcome(resume=1, took_over="hosted"), observation(500, at=10))
+        second = Link(welcome(resume=2, took_over="hosted"), observation(1, at=60))
+        server = ScriptedServer(first, second)
+        backend = ScriptedAnswers(
+            lambda request: REFUSING if next(refusals, False) else _nothing(request)
+        )
+        task = asyncio.create_task(
+            _runner(tmp_path, server, FakeClock(), backend, daily_life=False).run()
+        )
+        await until(lambda: "join" in first.kinds(), "the first join")
+        first.say(perceived("2", spoke("2", speaker="5", at=11)))
+        await until(lambda: len(second.joins()) == 1, "the rejoin after the handback")
+        second.say(perceived("3", spoke("3", speaker="5", utterance="again", at=61)))
+        await _logged(tmp_path, 2)
+        await _cancel(task)
+
+    run(scenario())
+    assert [
+        (record.input.trigger.event, record.input.observation.at, record.record.outcome)
+        for record in _decisions(tmp_path)
+    ] == [("2", 10, "fell_back"), ("3", 60, "chose")]
+
+
 def _world_day_capped_seat(where: Path, backend: ModelBackend) -> list[str]:
     """MA-3a C-a2: a hosted seat with `calls_per_world_day = 1`. Day 3 brings two lines and day 4 one. Returns the
     kinds the first connection sent."""
@@ -391,6 +422,9 @@ def _world_day_capped_seat(where: Path, backend: ModelBackend) -> list[str]:
                 FakeClock(),
                 backend,
                 policy=BudgetPolicy(calls_per_world_day=1),
+                # The observations jump whole world days, so the thinking rhythm (pr-lm-daily-life r4) would add a
+                # consult of its own at day 4; this case counts line consults only.
+                daily_life=False,
             ).run()
         )
         await until(lambda: "join" in first.kinds(), "the first join")
@@ -695,7 +729,7 @@ def test_an_assisted_seat_with_no_summarize_model_resolves_to_its_no_model_fallb
     )
 
 
-FORMAT_3 = Path(__file__).parent / "fixtures" / "decisions_format3.json"
+FORMAT_4 = Path(__file__).parent / "fixtures" / "decisions_format4.json"
 
 
 def _retention_for(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seat: LmSeat) -> Retention:
@@ -737,7 +771,7 @@ def test_a_seats_configured_store_bound_reaches_its_retention_host(
 ) -> None:
     """D-P6b-39: format 2's `store_bound_mib: 40` read from the decision JSON is the bound, target and size
     trigger `absorb` and the retention host run with (FG-b2 §4.1), not the 20 MiB default."""
-    (alice,) = read_assignment(FORMAT_3, None).seats
+    (alice,) = read_assignment(FORMAT_4, None).seats
     bounds = _retention_for(tmp_path, monkeypatch, alice).bounds
     assert (bounds.bound, bounds.target, bounds.trigger) == (41_943_040, 31_457_280, 39_321_600)
 
@@ -846,6 +880,13 @@ def _stale_triggers(tmp_path: Path) -> int:
     return int(counters[-1]["stale_triggers"])
 
 
+def _late(tmp_path: Path) -> list[str]:
+    """The lines the log says were too late to ask about."""
+    lines = (tmp_path / "store" / "alice.decisions.jsonl").read_text(encoding="utf-8").splitlines()
+    rows = [json.loads(line) for line in lines]
+    return [row["event"] for row in rows if row["kind"] == "unasked" and row["reason"] == "late"]
+
+
 def test_a_trigger_whose_deadline_passes_before_the_first_observation_is_discarded_unasked(
     tmp_path: Path,
 ) -> None:
@@ -870,6 +911,192 @@ def test_a_trigger_whose_deadline_passes_before_the_first_observation_is_discard
     assert backend.requests == []
     assert _decisions(tmp_path) == []
     assert _stale_triggers(tmp_path) == 1
+    assert _late(tmp_path) == ["2"]
+
+
+def test_an_arrival_too_late_to_ask_about_is_counted_but_has_no_row(tmp_path: Path) -> None:
+    # The rows account for lines spoken to the seat (pr-conversation-closings §15.7); an arrival is not one.
+    arrived = Trigger(event=EventId("2"), kind="arrived", speaker=EntityId("5"), words="")
+
+    async def scenario() -> None:
+        clock = FakeClock()
+        link = Link(welcome(resume=1))
+        runner = _runner(tmp_path, ScriptedServer(link), clock, ScriptedAnswers(_nothing))
+        task = asyncio.create_task(runner.run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        runner._pending.offer(arrived, 1, clock.now)  # pyright: ignore[reportPrivateUsage]
+        await _settle()
+        clock.now += 25.0
+        link.say(observation(1))
+        await _settle()
+        await _cancel(task)
+
+    run(scenario())
+    assert _stale_triggers(tmp_path) == 1
+    assert _late(tmp_path) == []
+
+
+def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keeps_the_seat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #821 (operator, 2026-12-12): a person's line carried across handback periods can reach its consult just before
+    # its deadline, and the deadline then passes before the model is asked. That consult ends `stale`: counted in
+    # `stale_triggers`, no decision logged, and the hosted seat is NOT handed back (before the ruling it ended
+    # `fell_back` and the runner left the seat for another `handback_s`). The consult is made to end `stale` here;
+    # a refused consult on the next line shows the seat was still served and still hands back as before.
+    from mineworld_cognition.controller import consult as consult_module
+
+    real = seat_module.consult  # pyright: ignore[reportPrivateImportUsage]
+    calls: list[str] = []
+
+    async def first_stale(input: object, deps: object) -> object:
+        calls.append("consult")
+        if len(calls) == 1:
+            return consult_module._end("stale", "deadline", [])  # pyright: ignore[reportPrivateUsage]
+        return await real(input, deps)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(seat_module, "consult", first_stale)
+
+    async def scenario() -> list[str]:
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(
+            _runner(
+                tmp_path,
+                ScriptedServer(link),
+                FakeClock(),
+                ScriptedAnswers(lambda request: REFUSING),
+            ).run()
+        )
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", spoke("2", speaker="5")))
+        await until(lambda: len(calls) >= 1, "the stale consult")
+        await _settle()
+        kinds_after_stale = list(link.kinds())
+        link.say(perceived("3", spoke("3", speaker="5")))
+        await until(lambda: "leave" in link.kinds(), "the refused consult's handback")
+        await _cancel(task)
+        return kinds_after_stale
+
+    kinds_after_stale = run(scenario())
+    assert "leave" not in kinds_after_stale, (
+        f"a stale consult handed the seat back: {kinds_after_stale}"
+    )
+    records = _decisions(tmp_path)
+    assert [record.record.outcome for record in records] == ["fell_back"], (
+        "only the refused consult is logged"
+    )
+    assert _stale_triggers(tmp_path) == 1
+    assert _late(tmp_path) == ["2"]
+
+
+def _scripted_outcomes(monkeypatch: pytest.MonkeyPatch, outcomes: list[str]) -> list[str]:
+    """Makes the seat's consults end with `outcomes` in turn (`stale` or `chose`), recording each one run."""
+    from mineworld_cognition.controller import consult as consult_module
+
+    ran: list[str] = []
+
+    async def scripted(input: object, deps: object) -> object:
+        outcome = outcomes[len(ran)]
+        ran.append(outcome)
+        cause = "deadline" if outcome == "stale" else None
+        return consult_module._end(outcome, cause, [])  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+
+    monkeypatch.setattr(seat_module, "consult", scripted)
+    return ran
+
+
+def _stale_streak_run(tmp_path: Path, ran: list[str], lines: int) -> list[str]:
+    """A hosted seat hears `lines` lines, one consult each; returns the message kinds the runner sent."""
+
+    async def scenario() -> list[str]:
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(
+            _runner(
+                tmp_path,
+                ScriptedServer(link),
+                FakeClock(),
+                ScriptedAnswers(lambda request: REFUSING),
+            ).run()
+        )
+        await until(lambda: "join" in link.kinds(), "the join")
+        for n in range(lines):
+            link.say(perceived(str(n + 2), spoke(str(n + 2), speaker="5")))
+            await until(lambda n=n: len(ran) > n, f"consult {n + 1}")
+            await _settle()
+        kinds = list(link.kinds())
+        await _cancel(task)
+        return kinds
+
+    return run(scenario())
+
+
+def test_three_stale_consults_in_a_row_hand_the_seat_back_as_a_stale_streak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Operator, 2026-12-12 (#822 F1): a runner too slow to reach the model in time must not leave its Person inert.
+    # The third consecutive `stale` consult is logged as a handback (cause `stale-streak`) and the seat is given back.
+    ran = _scripted_outcomes(monkeypatch, ["stale", "stale", "stale"])
+    kinds = _stale_streak_run(tmp_path, ran, 3)
+    assert "leave" in kinds, kinds
+    assert [(r.record.outcome, r.record.cause) for r in _decisions(tmp_path)] == [
+        ("fell_back", "stale-streak")
+    ]
+    assert _stale_triggers(tmp_path) == 3
+    decided = [record.input.trigger.event for record in _decisions(tmp_path)]
+    assert len(_late(tmp_path)) == 2 and not set(decided) & set(_late(tmp_path)), (
+        "each line has a decision or a row, never both"
+    )
+
+
+def test_a_non_stale_consult_resets_the_stale_streak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Any non-stale consult resets the streak: stale, stale, chose, stale is one stale after the reset, not three, so
+    # the seat is kept (the coordinator's "stale, acted, stale" with one more stale before, which also catches a
+    # streak that is never reset).
+    ran = _scripted_outcomes(monkeypatch, ["stale", "stale", "chose", "stale"])
+    kinds = _stale_streak_run(tmp_path, ran, 4)
+    assert "leave" not in kinds, kinds
+    assert [r.record.outcome for r in _decisions(tmp_path)] == ["chose"]
+    assert _stale_triggers(tmp_path) == 3
+
+
+class _PastTheDeadline:
+    """A backend whose one call takes longer than the whole consult deadline and then fails transiently."""
+
+    def __init__(self, clock: FakeClock) -> None:
+        self.clock = clock
+        self.calls = 0
+
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        self.calls += 1
+        self.clock.now += 30.0
+        return BackendFailure(reason="unreachable")
+
+    async def aclose(self) -> None:
+        return None
+
+
+def test_a_deadline_reached_after_a_call_falls_back_and_hands_the_hosted_seat_back(
+    tmp_path: Path,
+) -> None:
+    # #822 review: a deadline reached after the model was asked is still `fell_back` (cause `deadline`), logged, and
+    # the hosted seat is handed back; only a deadline before the first call is `stale` (#821).
+    async def scenario() -> int:
+        clock = FakeClock()
+        backend = _PastTheDeadline(clock)
+        link = Link(welcome(resume=1, took_over="hosted"), observation(1))
+        task = asyncio.create_task(_runner(tmp_path, ScriptedServer(link), clock, backend).run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", spoke("2", speaker="5")))
+        await until(lambda: "leave" in link.kinds(), "the handback after the post-call deadline")
+        await _cancel(task)
+        return backend.calls
+
+    assert run(scenario()) == 1
+    (record,) = _decisions(tmp_path)
+    assert (record.record.outcome, record.record.cause) == ("fell_back", "deadline")
+    assert _stale_triggers(tmp_path) == 0
 
 
 class _EachHeld:
@@ -956,7 +1183,9 @@ def test_a_submit_waiting_for_the_lock_past_its_expiry_is_never_sent() -> None:
 def test_a_waiting_persons_words_are_never_displaced_by_another_kind_of_trigger() -> None:
     """PR-B red-team #565: during the live gate a consult fell back while the player's line waited, and the next
     `arrived` overwrote it, so the line was never answered and no counter said so. A waiting `spoken_to` now stays;
-    the other trigger is dropped; a newer `spoken_to` still supersedes an older one; every loss is counted."""
+    the other trigger is dropped; a newer `spoken_to` of the same speaker still supersedes an older one; every loss is
+    counted. Until 2026-12-22 this test also pinned the loss of Bob's line, said while another person's waited; it now
+    waits its turn, as `unless_preempted` always said (red team, 870-r2)."""
     from mineworld_cognition.controller.triggers import Pending
 
     said = Trigger(
@@ -982,12 +1211,11 @@ def test_a_waiting_persons_words_are_never_displaced_by_another_kind_of_trigger(
         pending.offer(said_again, 5, 4.0)
         pending.offer(bob_says, 6, 5.0)
         taken.append((await pending.take()).trigger)
-        assert pending.superseded == 4, (
-            "a displaced arrival, a superseded line and Bob's dropped line"
-        )
+        taken.append((await pending.take()).trigger)
+        assert pending.superseded == 3, "a displaced arrival and a superseded line; Bob's waited"
         return taken
 
-    assert run(scenario()) == [said, said_again]
+    assert run(scenario()) == [said, said_again, bob_says]
 
 
 def test_a_greeting_nobody_can_hear_waits_and_is_offered_when_the_person_comes_within_range() -> (

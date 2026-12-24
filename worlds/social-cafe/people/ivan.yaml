@@ -12,6 +12,9 @@ routine:
   - { from: "16:00", place: park, label: walk }
   - { from: "20:00", place: apartments, label: home }
 
+# Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
+home: { place: apartments }
+
 persona:
   summary: Walks the street a lot and stops to talk to anyone who will. Curious about everything.
   traits: [chatty, curious]

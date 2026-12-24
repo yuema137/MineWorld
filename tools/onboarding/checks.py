@@ -42,6 +42,10 @@ CEILING_S = 7200.0
 FAR_FIELD_REFUSAL = re.compile(r"FAR_FIELD_(MISSING|UNKNOWN)|far[ -]field", re.IGNORECASE)
 # How long a restarted server runs before it is stopped, and how long the kill variant runs before the kill.
 RESTART_RUN_S = 8.0
+# The pace of A6's servers while they run. People act of their own accord at rates per world hour (ARC-392), so in
+# eight wall seconds at a world's own pace most people do nothing, and a person who did nothing after the restart
+# verifies nothing. At 900 with `--cadence 1` the same seconds are two world hours, one consult a quarter hour.
+RESTART_SCALE = 900
 
 
 @dataclass
@@ -131,7 +135,6 @@ def r3(ctx: Context, validated: str, days: str) -> tuple[bool, str]:
         days,
         "--save",
         str(save),
-        *score.stride(validated),
     )
     if code != 0:
         return False, f"R3 the saved {days}-day run exited {code}"
@@ -155,7 +158,6 @@ def long_run(ctx: Context, validated: str, days: int) -> tuple[bool, str]:
         SEED,
         "--days",
         str(days),
-        *score.stride(validated),
         timeout=ctx.left(),
     )
     took = time.monotonic() - started
@@ -200,8 +202,9 @@ def a4(scored: dict[str, score.Check]) -> Row:
 
 def restart_once(ctx: Context, save: Path, people: list[str], label: str) -> tuple[bool, list[str]]:
     boundary = fact_count(ctx, save)
-    server = Server(ctx, save, "--town", "--cadence", "1")
+    server = Server(ctx, save, "--town", "--cadence", "1", "--solo")
     try:
+        server.rescale(RESTART_SCALE)
         server.run_for(RESTART_RUN_S)
     finally:
         code = server.stop()
@@ -218,8 +221,9 @@ def a6(ctx: Context, save: Path, people: list[str]) -> Row:
     evidence += lines
     killed_save = ctx.out / "saves" / "a6-kill"
     shutil.copytree(save, killed_save)
-    server = Server(ctx, killed_save, "--town", "--cadence", "1")
+    server = Server(ctx, killed_save, "--town", "--cadence", "1", "--solo")
     try:
+        server.rescale(RESTART_SCALE)
         server.run_for(RESTART_RUN_S)
     finally:
         server.kill()

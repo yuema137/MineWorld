@@ -42,6 +42,7 @@ RECORDED = (
     "feet",
     "shin_sink_mm",
     "arms",
+    "arms_asset",
     "ground_contact_lift_mm",
     "gates",
     "pass",
@@ -65,7 +66,9 @@ COMMAND = "uv run --locked python tools/character_pipeline/cast.py ground --out 
 NEEDED = {"numpy": "numpy", "igl": "libigl"}
 # What says the Stand loop played (filters, not bounds; PR #738 review, measured through the real probe):
 # - some bone's pose changed at least this much over the loop from its first frame (a frozen body reads about
-#   0; the turn from the global rest cannot tell, an unanimated body reads 71° from it);
+#   0; the turn from the global rest cannot tell, an unanimated body reads 71° from it). Measured on the
+#   100STYLE `Neutral` idle (2026-12-06): animated 4.66-4.87°, frozen 0.06°. A change of Stand clip must
+#   re-measure both before this value is kept, since a stiller idle could read under it;
 STAND_CHANGE_DEG = 1.0
 # - the Stand clip's playback advanced at least this share of the clip, forward steps only (an animated body
 #   reads 1.000 of it, a frozen tree 0.0);
@@ -113,7 +116,7 @@ def import_errors(log: str) -> list[str]:
 def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str]:
     """The positive check, whatever Godot printed: every body asked for has a row with numeric rest and Stand
     readings, and its Stand loop played. "Played" is the probe's own `stand_motion` (`pose_sheet.gd`): the
-    Stand clip's position could be read (`Human.stand_clip_position`, which follows the client's tree layout),
+    Stand clip's position could be read (`Human.clip_position`, which follows the client's tree layout),
     some bone's pose changed at least `STAND_CHANGE_DEG` over the loop, the clip advanced at least
     `STAND_ADVANCE_SHARE` of its length in forward steps, and it never stalled longer than `STAND_STALL_S`.
     The lowest point alone cannot say: a body standing still on the floor reads the same at rest and through
@@ -139,7 +142,7 @@ def unmeasured(report: Mapping[str, object], chosen: Sequence[Body]) -> list[str
         if readable is False:
             problems.append(
                 f"{body.id}: no Stand position: the probe could not read the Stand clip's playback position "
-                "(Human.stand_clip_position returned no number; does it follow the client's tree layout?)"
+                "(Human.clip_position returned no number; does it follow the client's tree layout?)"
             )
         elif readable is not True or None in (change, advanced, length, stall):
             problems.append(f"{body.id}: no Stand motion reading in the probe's result")
@@ -216,6 +219,7 @@ def stage(repo_root: Path, project: Path, chosen: Sequence[Body]) -> None:
         imp.write_text(pose_sheet.clean_import(imp.read_text()))
     shutil.copy2(repo_root / "tools/character_pipeline/godot/pose_sheet.gd", project / "pose_sheet.gd")
     shutil.copy2(repo_root / "tools/character_pipeline/godot/stand_gates.gd", project / "stand_gates.gd")
+    shutil.copy2(repo_root / "tools/character_pipeline/godot/probe_gait.gd", project / "probe_gait.gd")
     (project / "project.godot").write_text(pose_sheet.PROJECT_GODOT)
 
 
@@ -236,13 +240,32 @@ def run(
     plants: Plants | None = None,
     keep_dumps: bool = False,
     tolerances: Tolerances | None = None,
+    arm_clearance: str = "on",
+    stand_full: bool = False,
+    judge: bool = True,
+    tables: Path | None = None,
 ) -> dict[str, object]:
-    """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept."""
+    """Run the probe and judge every body from its dump. Each dump is deleted once read, unless kept.
+
+    `arm_clearance` "on" draws each body with its baked arm table (the pose the gate judges); "off" draws the
+    asset alone (the asset-only reading, and the arm bake's first input). `stand_full` dumps every Stand frame
+    with every vertex (the arm bake's input). With `judge` False the dumps are kept unjudged for the caller
+    (the bake). `tables`, when given, replaces the client's arm tables in the scratch project (the bake's
+    later
+    rounds, drawn with the previous round's tables)."""
+    if arm_clearance not in ("on", "off"):
+        raise GroundError(f"--arm-clearance is on or off, not {arm_clearance!r}")
     plants = plants or Plants()
     require_judge()
     godot = pose_sheet.find_godot(environ)
     project = out / ".project"
     stage(repo_root, project, chosen)
+    if tables is not None:
+        # the arm bake's later rounds draw each body with the previous round's tables, not the committed ones
+        target = project / "assets/characters/arm_clearance"
+        target.mkdir(parents=True, exist_ok=True)
+        for table in sorted(tables.glob("*.json")):
+            shutil.copy2(table, target / table.name)
     out.mkdir(parents=True, exist_ok=True)
     dumps = out / "dumps"
     if dumps.exists():
@@ -279,6 +302,9 @@ def run(
         "--dump-frames",
         str(dumps.resolve()),
         *plants.args(),
+        "--arm-clearance",
+        arm_clearance,
+        *(["--stand-full"] if stand_full else []),
     ]
     if dump_pose:
         (out / "poses").mkdir(parents=True, exist_ok=True)
@@ -303,10 +329,28 @@ def run(
     problems = unmeasured(report, chosen)
     if problems:
         raise GroundError(f"the probe did not measure every body: {'; '.join(problems)}")
+    report["arm_clearance"] = arm_clearance
+    if arm_clearance == "on" and not plants.arm_adduct_deg:
+        # the gate forces the clearance on (§4.5): a body drawn without its table (none, or refused as stale)
+        # is not the pose the client draws
+        missing = [
+            f"{r['id']}: {_get(r.get('stand_clip'), 'arm_clearance') or 'not reported'}"
+            for r in cast(list[dict[str, object]], report["bodies"])
+            if _get(r.get("stand_clip"), "arm_clearance") != "applied"
+        ]
+        if missing:
+            raise GroundError(
+                "--arm-clearance on, but these bodies were drawn without their arm table (re-bake: cast.py "
+                f"arm-bake --write; see probe.log): {'; '.join(missing)}"
+            )
+    if not judge:
+        return report
     tol = tolerances or Tolerances.load(repo_root / TOLERANCES)
+    grips = {b.id: b.grip for b in chosen if b.grip}
     for row in cast(list[dict[str, object]], report["bodies"]):
         dump = dumps / f"{row['id']}.mwcf"
         measure(row, dump, tol)
+        judge_transitions(row, tol, grips.get(str(row["id"]), ""))
         measure_neck(repo_root, row, dump)
         if not keep_dumps:
             dump.unlink(missing_ok=True)
@@ -503,3 +547,21 @@ def gates_block(row: Mapping[str, object], godot: str) -> dict[str, object]:
         f"tools/character_pipeline/cast.py ground (stand_gates.gd on every Stand frame, Godot {godot})"
     )
     return block
+
+
+def judge_transitions(row: dict[str, object], tolerances: Tolerances, grip: str = "") -> None:
+    """The transition rule (PR S26-ad §2.5, `arm_record.transition_failures`) on one judged row, in place: the
+    Stand <-> Walk cross-fade (without the strap grip's arm) and the Walk <-> Jog switch, every frame at its
+    region's G-9w bound. A failure fails the body. Raw, like every gate `cast.py ground` runs: findings are
+    CC-10's."""
+    from mwcast import arm_record
+
+    arms = row.get("arms")
+    if not isinstance(arms, dict):
+        return
+    failed = arm_record.transition_failures(
+        cast(dict[str, object], arms), tolerances.bound, [grip] if grip else []
+    )
+    if failed:
+        row["reasons"] = [*cast(list[str], row.get("reasons", [])), *failed]
+        row["pass"] = False

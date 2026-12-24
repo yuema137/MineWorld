@@ -1,28 +1,36 @@
-"""Trigger detection and the one-in-flight pending slot (pr-s10-p6 §5.4, C11).
+"""Trigger detection and what waits while one consult is in flight (pr-s10-p6 §5.4, C11).
 
 T1 (spoken to): a `spoke` fact whose listener is me and whose speaker is not me. T3 (a remembered person entered my
 place): an `arrived` or `person-entered-place` fact for a person with a stable L3 fact, in the place I am in, at
 most once per counterpart per cooldown. `detect` reads a batch the store has already absorbed (R-P6-FG-1, I-P6-6);
-it reads no clock, the caller passes the world time. `Pending` holds one consult in flight and at most one trigger
-that waits: a newer trigger replaces an older one (the seat is dirty; step-17 §3.4.5).
+it reads no clock, the caller passes the world time. `Pending` holds one consult in flight and what waits for the
+next: each speaker's newest line to me, in the order heard, or one trigger of another kind, of which the newer
+replaces the older (the seat is dirty; step-17 §3.4.5).
 
 Two kinds come from `pr-le-leave-early.md` (LE-c). `complaint` (§0.5): a `late-for-shift` fact in which I am the
 employee or the manager, rendered as one line in my words. `upcoming` (§0.4 item 2): not a fact but the time; the
 runner asks `upcoming_due` at each observation, once when a punctual next part is within `horizon_minutes`, then
 every `reask_minutes` until I set out, arrive, or the part begins. Neither decides anything: the model does.
+
+`Guard` (pr-conversation-closings D-CC-9 G4, G5, D-CC-10) decides only whether a line spoken to me is worth a
+consult, never what the world allows: a line from someone the world has parted me from (`closed`), a repeated line
+once the conversation has had room for a closing section (`repeat`), or a line past the conversation's consult budget
+(`budget`) is absorbed into memory and not consulted. Each is counted per seat, by reason.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine, Mapping, Sequence
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
-from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId
-from mineworld_sdk.wire.ids import EntityId, JsonValue
+from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId, SystemRejection
+from mineworld_sdk.wire.ids import EntityId, EntityIdField, JsonValue
 
-from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.backend.model import CognitionModel
+from mineworld_cognition.controller.prompt import DAILY_KINDS, Trigger
+from mineworld_cognition.controller.repeats import exchange, repeated
 from mineworld_cognition.controller.situation import NextPart, Situation
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import SOMEONE, NameBook
@@ -67,6 +75,7 @@ def detect(
                         kind="spoken_to",
                         speaker=speaker,
                         words=words if isinstance(words, str) else "",
+                        until=line_until(body),
                     )
                 )
         elif fact.event_type in ARRIVAL_EVENTS and here is not None and fact.place == here:
@@ -172,6 +181,13 @@ def _int(value: JsonValue) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def line_until(body: dict[str, JsonValue]) -> int | None:
+    """The world second a `spoke` line ends: its `until` (schema 2, CC-d §4.2). A schema-1 `spoke` has none, and its
+    line is read as ending where it began (`None`: nothing to hold). Only old cassettes and the suite's own
+    fixtures still carry schema 1; every world since CC-d states `until` (ARC-393)."""
+    return _int(body.get("until"))
+
+
 def body_of(fact: PerceivedEvent) -> dict[str, JsonValue]:
     """The owning pack's payload object of a fact; an empty object when the payload is not one."""
     body = fact.payload.payload
@@ -195,60 +211,136 @@ def _stable_people(store: SeatView) -> set[EntityId]:
 
 
 class Waiting(NamedTuple):
-    """A trigger in the pending slot, with the world time of the fact it was detected on (`heard_at`) and the
-    runner's clock when it was offered (`received_at`)."""
+    """A trigger that waits, with the world time of the fact it was detected on (`heard_at`) and the runner's clock
+    when it was offered (`received_at`)."""
 
     trigger: Trigger
     heard_at: int
     received_at: float
+    waited: bool = False
+    """A person's line heard while the seat was busy with something else: another person's line waited before it, or a
+    consult ran. When its turn comes the world may have moved on, so it is checked first (`hold.turn_lost`)."""
+
+
+type Unasked = Literal["full", "ended", "moved-on", "superseded"]
+"""Why a person's line lost its turn: too many people were waiting; the conversation ended (which is also how the
+world ends it when the speaker leaves for good); I set out or fell asleep; its speaker has said something since that
+does not wait here, so the answer would be dropped before it was sent."""
+UNASKED: tuple[Unasked, ...] = ("full", "ended", "moved-on", "superseded")
+
+type NotAnswered = Literal[
+    "full",
+    "ended",
+    "moved-on",
+    "superseded",
+    "newer",
+    "closed",
+    "repeat",
+    "budget",
+    "late",
+    "preempted",
+]
+"""Every way a person's line to me ends without a decision of its own: `Unasked`; its speaker said something `newer`
+before its turn; a `suppression` (`closed`, `repeat`, `budget`); its reply deadline had passed before it was asked about
+(`late`, hosted); or its consult was abandoned for the speaker's newer words (`preempted`, hosted)."""
+
+type Unanswered = Callable[[Trigger, NotAnswered], None]
+"""Told of each such line, once: the seat's decision log writes a row (`log.UnaskedRecord`)."""
+
+
+def _untold(_line: Trigger, _reason: NotAnswered) -> None:
+    pass
 
 
 class Pending:
-    """One slot for the trigger that waits while a consult runs; `take` waits for one and removes it.
+    """What waits while a consult runs: people's lines to me, one per speaker, or one trigger of another kind.
+    `take` waits for the first and removes it.
 
-    `offer` replaces a waiting trigger with the newer one, except that a waiting `spoken_to` (a person's words to
-    me) is never displaced by another kind of trigger: the newer one is dropped instead (PR-B red-team #565: an
-    `arrived` once overwrote a player's unanswered line), nor by another speaker's words (red-team P-1): only a newer
-    line of the same speaker supersedes it (a burst is answered at its newest line, §4.5). Every trigger lost either way is counted in `superseded`."""
+    **Lines** (`spoken_to`) wait in the order their speakers were heard, at most `speakers_waiting` of them. A newer
+    line of the same speaker supersedes the older one and keeps its turn (a burst is answered at its newest line,
+    §4.5; keeping the turn means two people who talk on cannot push each other back for ever). Another speaker's
+    line never displaces one (red-team P-1): it waits behind it. Waiting is about being asked: whoever is asked may
+    still say nothing.
 
-    def __init__(self) -> None:
-        self._waiting: Waiting | None = None
+    **Another kind** of trigger never displaces a person's words (PR-B red-team #565: an `arrived` once overwrote a
+    player's unanswered line) and does not wait behind them: it is dropped. A line displaces it. Among themselves
+    the newer replaces the older, except that a waiting `upcoming` (the commute to a Commitment, red team #825 C3)
+    or `feeling` (a body signal, pr-lm-daily-life r3) is not displaced by a trigger of `controller.daily`
+    (`reached`, `agenda`, `rhythm`). Every trigger lost by these rules is counted in `superseded`; a line that lost
+    its turn is counted in `unasked`, by reason."""
+
+    def __init__(self, speakers_waiting: int = 4, unanswered: Unanswered = _untold) -> None:
+        self._unanswered = unanswered
+        self._speakers_waiting = speakers_waiting
+        """`[controller] speakers_waiting`. At 1, whoever speaks second is never asked about."""
+        self._waiting: list[Waiting] = []
+        """Lines of distinct speakers, or a single trigger of another kind; never both."""
+        self._consulting = False
         self._ready = asyncio.Event()
         self._changed = asyncio.Event()
-        """Set by every `offer` that changes the slot; `unless_preempted` waits on it."""
+        """Set by every `offer` that changes what waits; `unless_preempted` waits on it."""
         self.superseded = 0
-        """Triggers lost to the slot: displaced by a newer one, or dropped behind a waiting `spoken_to`."""
+        """Triggers displaced by a newer one, or of another kind dropped behind a person's words."""
+        self.unasked: dict[Unasked, int] = dict.fromkeys(UNASKED, 0)
+        """People's lines that lost their turn, by reason."""
         self.preempted = 0
         """Consults abandoned because a person's newer words superseded their trigger (`unless_preempted`)."""
 
     def offer(self, trigger: Trigger, heard_at: int, received_at: float) -> None:
-        waiting = self._waiting
-        if waiting is not None:
+        if trigger.kind == "spoken_to":
+            self._offer_line(trigger, heard_at, received_at)
+            return
+        if self._waiting:
             self.superseded += 1
-            kept = waiting.trigger
-            if kept.kind == "spoken_to" and (
-                trigger.kind != "spoken_to" or trigger.speaker != kept.speaker
+            kept = self._waiting[0].trigger.kind
+            if kept == "spoken_to" or (
+                kept in ("upcoming", "feeling") and trigger.kind in DAILY_KINDS
             ):
                 return
-        self._waiting = Waiting(trigger, heard_at, received_at)
+        self._set([Waiting(trigger, heard_at, received_at)])
+
+    def _offer_line(self, trigger: Trigger, heard_at: int, received_at: float) -> None:
+        lines = [waiting for waiting in self._waiting if waiting.trigger.kind == "spoken_to"]
+        self.superseded += len(self._waiting) - len(lines)
+        line = Waiting(trigger, heard_at, received_at, waited=bool(lines) or self._consulting)
+        for turn, older in enumerate(lines):
+            if older.trigger.speaker == trigger.speaker:
+                self.superseded += 1
+                self._unanswered(older.trigger, "newer")
+                lines[turn] = line._replace(waited=older.waited)
+                break
+        else:
+            if len(lines) >= self._speakers_waiting:
+                self.drop(trigger, "full")
+                return
+            lines.append(line)
+        self._set(lines)
+
+    def drop(self, line: Trigger, why: Unasked) -> None:
+        """A person's line that lost its turn: counted, and told."""
+        self.unasked[why] += 1
+        self._unanswered(line, why)
+
+    def _set(self, waiting: list[Waiting]) -> None:
+        self._waiting = waiting
         self._ready.set()
         self._changed.set()
 
     async def take(self) -> Waiting:
         while True:
             await self._ready.wait()
-            self._ready.clear()
-            if self._waiting is not None:
-                waiting, self._waiting = self._waiting, None
+            waiting = self.take_waiting()
+            if waiting is not None:
                 return waiting
 
     async def unless_preempted[T](
         self, consult: Coroutine[Any, Any, T], current: Trigger
     ) -> T | None:
-        """Runs the consult on `current`, abandoning it (cancelled, `None`) as soon as a person's newer words wait in the
-        slot and would supersede it: `current` is not someone's words, or is older words of the same speaker. The
+        """Runs the consult on `current`, abandoning it (cancelled, `None`) as soon as a person's newer words wait and
+        would supersede it: `current` is not someone's words, or is older words of the same speaker. The
         player's line then gets the model next instead of queueing behind an answer that would be dropped (red team
-        #565, gate 2). Another speaker's line waits its turn. A started model call is charged on cancellation (C1).
+        #565, gate 2), after any line heard before it. Another speaker's line waits its turn. A started model call is
+        charged on cancellation (C1).
 
         Cancelled itself (a stop, D-P6-43), it cancels and awaits the consult before re-raising, so no consult outlives
         its seat (red team, gate 3: an orphan ran on after the stop and its started call went uncharged).
@@ -256,10 +348,13 @@ class Pending:
         Either way the consult is cancelled until it has ended ([`cancel_until_done`]), not once (#703)."""
         task = asyncio.ensure_future(consult)
         changed: asyncio.Future[Any] | None = None
+        self._consulting = True
         try:
             while True:
                 if self._preempts(current):
                     self.preempted += 1
+                    if current.kind == "spoken_to":
+                        self._unanswered(current, "preempted")
                     await cancel_until_done(task)
                     return None
                 self._changed.clear()
@@ -271,18 +366,122 @@ class Pending:
             await cancel_until_done(task)
             raise
         finally:
+            self._consulting = False
             if changed is not None:
                 changed.cancel()
 
+    def peek(self) -> Waiting | None:
+        """The next waiting trigger, left where it is."""
+        return self._waiting[0] if self._waiting else None
+
+    def held(self) -> tuple[Waiting, ...]:
+        """Everything that waits, in order: what a lockstep seat saves between steps."""
+        return tuple(self._waiting)
+
+    def restore(self, waiting: Sequence[Waiting]) -> None:
+        """What `held` said, in a new process."""
+        self._set(list(waiting))
+
+    def take_waiting(self) -> Waiting | None:
+        """The next waiting trigger, removed, or `None`, without waiting: lockstep's one-thread step (`lockstep.py`)."""
+        waiting = self._waiting.pop(0) if self._waiting else None
+        if not self._waiting:
+            self._ready.clear()
+        return waiting
+
     def counts(self) -> dict[str, int]:
-        """The slot's counters, as the decision log names them."""
-        return {"superseded_triggers": self.superseded, "preempted_consults": self.preempted}
+        """The counters of what waited, as the decision log names them."""
+        unasked = {f"unasked_{why.replace('-', '_')}": n for why, n in self.unasked.items()}
+        return {
+            "superseded_triggers": self.superseded,
+            "preempted_consults": self.preempted,
+        } | unasked
 
     def _preempts(self, current: Trigger) -> bool:
-        waiting = self._waiting
-        if waiting is None or waiting.trigger.kind != "spoken_to":
-            return False
-        return current.kind != "spoken_to" or current.speaker == waiting.trigger.speaker
+        return any(
+            waiting.trigger.kind == "spoken_to"
+            and (current.kind != "spoken_to" or current.speaker == waiting.trigger.speaker)
+            for waiting in self._waiting
+        )
+
+
+CLOSED = "conversation-closed"
+"""conversation's refusal of `talk` between a parted pair (D-CC-6)."""
+CLOSING_SECTION = 4
+"""K of G5 (b): the lines a conversation must already hold before a repeated line is suppressed. The minimal closing
+section, a pre-closing pair plus a terminal pair (Schegloff & Sacks 1973, pp. 303-304; design §2)."""
+SUPPRESSIONS = ("closed", "repeat", "budget")
+
+
+class Guard:
+    """Whether a trigger is worth a consult (G4, G5, D-CC-10), counting each one it suppresses by reason.
+
+    Only a `spoken_to` trigger is ever suppressed, and every condition is read from the newest observation (G4) or the
+    seat's memory store (G5, the budget), never from process memory, so a resumed seat decides the same way
+    (`ARC-383`). `consult_s` is `[controller] consult_minutes` in world seconds; 0, the default, is no budget."""
+
+    def __init__(self, consult_s: int = 0, unanswered: Unanswered = _untold) -> None:
+        self._unanswered = unanswered
+        self.consult_s = consult_s
+        self.suppressed = dict.fromkeys(SUPPRESSIONS, 0)
+
+    def admits(self, trigger: Trigger, store: SeatView, observation: Observation | None) -> bool:
+        reason = suppression(trigger, store, observation, self.consult_s)
+        if reason is None:
+            return True
+        self.suppressed[reason] += 1
+        self._unanswered(trigger, reason)
+        return False
+
+    def counts(self) -> dict[str, int]:
+        """The guard's counters, as the decision log names them."""
+        return {f"suppressed_{reason}": count for reason, count in self.suppressed.items()}
+
+
+def suppression(
+    trigger: Trigger, store: SeatView, observation: Observation | None, consult_s: int
+) -> Literal["closed", "repeat", "budget"] | None:
+    """Why `trigger` gets no consult, or `None`. In order:
+
+    - `closed` (G4): the observation shows my `talk` to the speaker refused `conversation-closed`. Out of reach alone
+      never suppresses: I may decide to walk over.
+    - `repeat` (G5): the line, in the guard's normal form (digits kept), repeats one of the speaker's last 3 lines to
+      me, and the conversation already held `CLOSING_SECTION` lines before it.
+    - `budget` (D-CC-10): the line came `consult_s` or more world seconds after the conversation started."""
+    speaker = trigger.speaker
+    if trigger.kind != "spoken_to" or speaker is None:
+        return None
+    if observation is not None and parted(observation, speaker):
+        return "closed"
+    held = exchange(store, speaker, trigger.event)
+    if held.lines - 1 >= CLOSING_SECTION and repeated(held):
+        return "repeat"
+    if consult_s > 0 and held.since is not None and held.at - held.since >= consult_s:
+        return "budget"
+    return None
+
+
+def parted(observation: Observation, speaker: EntityId) -> bool:
+    """Whether the observation shows my `talk` to `speaker` refused `conversation-closed`: the world parted us (G4)."""
+    for offer in observation.affordances:
+        reason = offer.unavailable_reason
+        if (
+            offer.action_type == "talk"
+            and offer.target == speaker
+            and isinstance(reason, SystemRejection)
+            and reason.system.code == CLOSED
+        ):
+            return True
+    return False
+
+
+class GreetingsState(CognitionModel):
+    """`Greetings` as data: who was greeted when, the arrivals waiting, and who the last observation let me talk to."""
+
+    greeted: dict[EntityIdField, int]
+    waiting: list[tuple[Trigger, int]]
+    reach: list[EntityIdField]
+    reach_at: int | None
 
 
 RECANCEL_AFTER_S = 0.5
@@ -347,6 +546,35 @@ class Greetings:
         for trigger in self.in_reach(reach, observation.at):
             pending.offer(trigger, observation.at, received_at)
         self._reach, self._reach_at = reach, observation.at
+
+    def drop_waiting(self) -> int:
+        """Forgets every arrival waiting for reach, unmarked, and says how many (pr-lm-daily-life D-LDL-6: a person who
+        has fallen asleep is not consulted about an arrival they saw before, an interim measure until G-29)."""
+        dropped = len(self._waiting)
+        self._waiting.clear()
+        return dropped
+
+    def snapshot(self) -> GreetingsState:
+        """Everything a greeting decision depends on, for a lockstep seat that resumes in a new process."""
+        return GreetingsState(
+            greeted=dict(self.greeted),
+            waiting=[(trigger, at) for trigger, at in self._waiting.values()],
+            reach=sorted(self._reach),
+            reach_at=self._reach_at,
+        )
+
+    @staticmethod
+    def restored(state: GreetingsState) -> Greetings:
+        greetings = Greetings()
+        greetings.greeted = dict(state.greeted)
+        greetings._waiting = {
+            trigger.speaker: (trigger, at)
+            for trigger, at in state.waiting
+            if trigger.speaker is not None
+        }
+        greetings._reach = set(state.reach)
+        greetings._reach_at = state.reach_at
+        return greetings
 
     def in_reach(self, talkable: set[EntityId], now_at: int) -> list[Trigger]:
         """The waiting arrivals of people I may talk to now, marked greeted at `now_at` and no longer waiting."""

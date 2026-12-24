@@ -28,8 +28,12 @@ const MOVE_ACTION := "move"
 ## body is reported every REPORT_DIST of travel, a quarter of that bound: at the
 ## controller's 3.10 m/s jog that is every ~0.16 s, against the rule's ~0.65 s.
 ## It is a request cadence, not a rule this client enforces -- the server decides
-## every stride.
+## every stride. A faster body (the keys at the time scale, `ARC-391`) reports
+## every eighth of a second of travel instead, never more than REPORT_MOST apart
+## (`PROTOCOL.md` sec.6.2): about 8.5 reports a second at 12x.
 const REPORT_DIST := 0.50
+const REPORT_MOST := 1.90
+const REPORTS_PER_S := 8.0
 const REPORT_TURN := deg_to_rad(20.0)
 ## The shortest gap between two reports, so a body standing still and turning
 ## does not flood the connection.
@@ -54,8 +58,9 @@ const REPORT_HEIGHT := false
 ## display labels: never an entity id (the ids go to the log only). The HUD words
 ## it in the language selected (S20). `notice` marks the ones worth a toast.
 signal said(key: String, args: Dictionary, notice: bool)
-## One line of conversation, as a player reads it: `Barista: words`.
-signal spoke(line: String)
+## One line of conversation, as a player reads it: `Barista: words`, with the world seconds it was said
+## from and until (PR CC-d: a heard line's history entry carries both; `null` when the record does not).
+signal spoke(line: String, at: Variant, until: Variant)
 ## Every observation the link receives, before anything is drawn (S35 N-e: the needs rows show in any place).
 signal observed(obs: MineWorldObservation)
 ## The player asked to say something to `target` (E facing them, or "talk" in their menu): the
@@ -106,6 +111,8 @@ var furnishings: SliceFurnishings = null
 var seating: SliceSeating = null
 ## Every place no depiction draws, drawn plainly from its disclosure, styled by the pack (16f-b, ARC-52).
 var shells: SliceShells = null
+## Every closed drawn door a shell is bound behind, made passable (3D-UP R-1, C1).
+var shell_doors := SliceShellDoors.new()
 ## The world instance the layout was learned in; a new one drops it (`ARC-45` point 2).
 var _instance := ""
 ## The drawn place's loose objects (SD-E7).
@@ -189,6 +196,7 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	add_child(client)
 	client.submitted_request.connect(_on_submitted)
 	client.welcomed.connect(_on_welcomed)
+	client.clock_changed.connect(func(_at: int, scale: int, _paused: bool) -> void: _scaled(scale))
 	client.observed.connect(_on_observed)
 	client.resolved.connect(_on_resolved)
 	client.refused.connect(_on_refused)
@@ -218,18 +226,28 @@ func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
 	if _instance != "" and instance != _instance:
 		layout.forget()
 		shells.forget()
+		shell_doors.forget()
 	_instance = instance
+	_scaled(int(world.get("time_scale", 1)))
 	_say("seated as %s" % seat, "link.seated", {"seat": seat}, true,
 		"observer %s, world %s" % [observer, world.get("instance", "?")])
 
 
-## Whether the link is seated and has drawn its first view: the world has named the
-## place the body is in, the body stands where the first observation put it, and an
-## observation is at hand. Probes wait on this before they act, through this one
-## predicate rather than each re-reading the link's fields.
-func has_first_view() -> bool:
-	return client != null and client.is_seated() and client.latest != null \
-		and here != "" and not _reconcile
+## Whether the link knows where the seat is (3D-UP C2): seated, the world has named the
+## place the body is in, and an observation of it is at hand. The player's loading layer
+## waits on this: in a place this client cannot draw it ends on the worded state
+## (`link.in_place_undrawn`) with input and Quit working, and the body is placed by the
+## first observation of a drawn place, whenever that comes (`_reconcile` stays set).
+func is_known() -> bool:
+	return client != null and client.is_seated() and client.latest != null and here != ""
+
+
+## Whether the body is placed: known, and standing where the first observation of a drawn
+## place put it. Probes wait on this before they act, through this one predicate rather
+## than each re-reading the link's fields, so a scripted run in an undrawn place still
+## fails by name.
+func is_placed() -> bool:
+	return is_known() and not _reconcile
 
 
 ## THE ONE PLACE an entity is named for the player: every figure label, every
@@ -340,14 +358,33 @@ static func _role(tags: Variant) -> String:
 
 ## Reconcile the scene with the newest view. An observation is exhaustive, so a
 ## person no longer listed is no longer perceived and their figure goes.
+## The time scale everyone is drawn at (`ARC-391`): the world walks 1.34 m per world second, so at scale s a walk
+## is drawn s times faster, the player's keys included. Drawing only.
+var time_scale := 1
+
+
+func _scaled(scale: int) -> void:
+	time_scale = maxi(1, scale)
+	if _figures != null:
+		_figures.time_scale = time_scale
+	if player != null:
+		player.time_scale = time_scale
+
+
 func _on_observed(obs: MineWorldObservation) -> void:
 	observed.emit(obs)
+	if player != null:
+		var gait: Dictionary = obs.own_component("gait")
+		if gait.has("speed_mm_s"):
+			player.world_speed = float(gait["speed_mm_s"]) / 1000.0
+		player.time_scale = time_scale
 	var place := obs.place()
 	if place == "":
 		return
 	var misses_before := layout.misses.size()
 	layout.learn(obs)
 	shells.observe(obs, layout, world_root)
+	shell_doors.observe(layout, shells, world_root)
 	things.learn(obs)
 	# The station's fixtures show what the world disclosed in their places (S29-e §5.6, ARC-108).
 	StationFixtures.learn(obs)
@@ -433,6 +470,10 @@ func _on_observed(obs: MineWorldObservation) -> void:
 			"yaw": MineWorldSpace.yaw_to_3d_radians(loc.get("facing")) + PI, "label": shown_text(id)}
 		seen[id]["look"] = obs.look(id)
 		seen[id]["name"] = obs.display_name(id)
+		# Walking: drawn at the world's speed for them × the time scale (`ARC-391`, `PROTOCOL.md` sec.6.2).
+		var walking: Variant = obs.component_value(id, "walking")
+		if typeof(walking) == TYPE_DICTIONARY and walking.has("speed_mm_s"):
+			seen[id]["drawn_speed"] = float(walking["speed_mm_s"]) / 1000.0 * float(time_scale)
 	var gone := {}
 	for id in figures:
 		if not seen.has(id):
@@ -521,7 +562,7 @@ func _hear(obs: MineWorldObservation) -> void:
 		var who := ""
 		if typeof(e.get("speaker")) == TYPE_DICTIONARY:
 			who = String(e["speaker"].get("entity", ""))
-		_speak(who, e.get("utterance"), "heard from %s" % who)
+		_speak(who, e.get("utterance"), "heard from %s" % who, e.get("at"), e.get("until"))
 
 
 ## Put one line of conversation on screen and in the log. The words are shown
@@ -529,13 +570,14 @@ func _hear(obs: MineWorldObservation) -> void:
 ## escaping it is a transport's business, not the player's. The speaker is named
 ## in English in the log and in the language selected on screen (S20); the words
 ## are the world's and are never translated.
-func _speak(who: String, utterance: Variant, log_detail: String) -> void:
+func _speak(who: String, utterance: Variant, log_detail: String, at: Variant = null,
+		until: Variant = null) -> void:
 	var words := (String(utterance) if typeof(utterance) == TYPE_STRING
 		else str(utterance)).strip_edges()
 	var logged := display_label(who) if who != "" else "Someone"
 	var shown := shown_text(who) if who != "" else MineWorldText.text("link.someone")
 	print("[link] %s  [%s]" % ["%s: %s" % [logged, words], log_detail])
-	spoke.emit("%s: %s" % [shown, words])
+	spoke.emit("%s: %s" % [shown, words], at, until)
 
 
 ## The player's own body follows the Person the world seated it as: the observer's
@@ -641,7 +683,8 @@ func _physics_process(delta: float) -> void:
 	if _since >= REPORT_GAP and _rests_unreported(at):
 		report_position(at)
 		return
-	if _since < REPORT_GAP or (flat < REPORT_DIST and turned < REPORT_TURN):
+	var report_at := minf(REPORT_MOST, maxf(REPORT_DIST, Vector2(player.velocity.x, player.velocity.z).length() / REPORTS_PER_S))
+	if _since < REPORT_GAP or (flat < report_at and turned < REPORT_TURN):
 		return
 	report_position(at)
 
@@ -787,6 +830,17 @@ func talk_to(target: String, utterance: String) -> String:
 			false, "target %s" % target)
 	return intents.talk(client, target, utterance,
 		_location(here, to_world(here, player.global_position)))
+
+
+## A typed line is held while the world offers talking to `target` `busy` (PR CC-d; `SliceTalkLine`): the
+## status line and a toast say so, in `words` (`MineWorldHeldLine.waiting_words`), each person by their label.
+func say_held(target: String, words: Dictionary) -> void:
+	var args: Dictionary = (words["args"] as Dictionary).duplicate()
+	args["target"] = shown_label(target)
+	if args.has("who"):
+		args["who"] = shown_label(String(args["who"]))
+	_say("holding a line for %s: the world says talking is busy" % display_label(target), words["key"], args,
+		true, "target %s" % target)
 
 
 ## A server's reason code, as words: `too_far_away` -> "too far away".

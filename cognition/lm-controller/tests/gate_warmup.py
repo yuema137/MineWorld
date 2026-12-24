@@ -7,13 +7,17 @@ trigger — sent once through the shipped OpenAI-compatible adapter to the local
 consult-sized prompt before the scenario starts; its answer is printed and never used. `tools/cli/tests/correction`
 runs it and counts it as one call of the gate's cap of 8.
 
-    python gate_warmup.py <base_url> <model>
+    python gate_warmup.py [--kind anthropic] <base_url> <model> [<preset>]
+
+`--kind anthropic` sends it through the Messages adapter with the pre-registered Claude settings the gate's harness
+writes (`reasoning = "off"`, `effort = "medium"`, `prompt_cache = "system"`, key from `ANTHROPIC_API_KEY`;
+pr-haiku-backend.md D-H-3, D-H-8); a preset is refused with it.
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
-import sys
 import time
 
 from mineworld_sdk.wire.ids import EntityKey, EventId
@@ -28,8 +32,37 @@ from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.memory.retrieve import MemorySection
 from mineworld_cognition.secrets import resolve_key
 
+ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY"
 
-async def warm(base_url: str, model: str, preset: str | None = None) -> int:
+
+def warm_config(
+    base_url: str, model: str, preset: str | None = None, kind: str = "openai-compatible"
+) -> BackendConfig:
+    """The warm-up's backend: the same table the gate's harness writes for its `social` tier."""
+    fields: dict[str, str]
+    if kind == "anthropic":
+        if preset is not None:
+            raise ValueError("--kind anthropic takes a base URL and a model, never a preset")
+        fields = {
+            "kind": "anthropic",
+            "base_url": base_url,
+            "model": model,
+            "key_env": ANTHROPIC_KEY_ENV,
+            "effort": "medium",
+            "prompt_cache": "system",
+        }
+    elif preset is not None:
+        fields = {"preset": preset, "model": model}
+    else:
+        fields = {"base_url": base_url, "model": model}
+    return BackendConfig.model_validate(
+        {**fields, "structured_output": "json_schema", "reasoning": "off"}
+    )
+
+
+async def warm(
+    base_url: str, model: str, preset: str | None = None, kind: str = "openai-compatible"
+) -> int:
     situation = Situation(
         me="Alice Moreau", place="Café", at=25200, present=(), talk_to=(), offers=()
     )
@@ -45,15 +78,8 @@ async def warm(base_url: str, model: str, preset: str | None = None) -> int:
         (),
         choice_schema(go=False, amount=False),
     )
-    fields: dict[str, str] = (
-        {"preset": preset, "model": model}
-        if preset is not None
-        else {"base_url": base_url, "model": model}
-    )
-    config = BackendConfig.model_validate(
-        {**fields, "structured_output": "json_schema", "reasoning": "off"}
-    )
-    # A hosted preset names its key's variable (`key_env`); the key is read from the environment and never shown.
+    config = warm_config(base_url, model, preset, kind)
+    # A hosted preset or the Anthropic kind names its key's variable (`key_env`); the key is read from the environment and never shown.
     key = resolve_key(config.key_env, None, backend="warm-up") if config.key_env else None
     backend = build_backend(config, key)
     started = time.monotonic()
@@ -80,6 +106,14 @@ async def warm(base_url: str, model: str, preset: str | None = None) -> int:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="The live gate's counted warm-up.")
+    parser.add_argument(
+        "--kind", choices=("openai-compatible", "anthropic"), default="openai-compatible"
+    )
+    parser.add_argument("base_url")
+    parser.add_argument("model")
+    parser.add_argument("preset", nargs="?")
+    arguments = parser.parse_args()
     raise SystemExit(
-        asyncio.run(warm(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None))
+        asyncio.run(warm(arguments.base_url, arguments.model, arguments.preset, arguments.kind))
     )

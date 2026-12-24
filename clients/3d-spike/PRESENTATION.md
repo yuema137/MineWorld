@@ -61,7 +61,8 @@ pack today. Each kind of file has one location; nothing is copied between them.
 Also read as data: the far field (`far_field/<world-key>.yaml`, `docs/MODULE_SPEC.md` §6.1.1), the
 furnishing bindings (§5) and, for a world drawn from data, its depiction file
 (`depictions/<world-key>.yaml`, §7; `ARC-177`) and the place assets it places (`assets/places/`, §8; loaded
-from 16f-d2), and a world's sit-point depictions (`sit_points/<world-key>.yaml`, §10; `ARC-145`).
+from 16f-d2), a world's sit-point depictions (`sit_points/<world-key>.yaml`, §10; `ARC-145`), and how long a
+line of conversation is shown (`renderer/godot.yaml`'s `events.bubble_min_seconds`, §11; PR CC-d).
 
 **A world's chosen far field (`--far-field=<pack-dir>`, `ARC-376`).** A world this pack does not present
 gets its far field from a setting its author chose: `mineworld far-field <world> --setting <s> --into <dir>`
@@ -197,6 +198,23 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
    pipeline's G-4w gate still judges the asset, because it measures bodies with grounding off
    (`Human.foot_grounding = false` in the pose-sheet probe).
 5. **`LimitAngularVelocityModifier3D`**: holds the leg bones' turn rate, so a correction never pops.
+6. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5, PR S26-ad): the arms clear the body standing,
+   walking and jogging. The pipeline bakes, per body, per locomotion clip (`Stand`, `Walk`, `Jog_Fwd`) and per clip
+   frame, the smallest shoulder abduction (and, where the forearm still meets the thigh, the smallest outward wrist
+   offset) at which every arm query vertex is the contact tolerance outside the body core, on the drawn pose
+   (`cast.py arm-bake`; PIPELINE.md §15.5). The client reads the table (`assets/characters/arm_clearance/<id>.json`,
+   format 2, one block per clip) by each clip's own playback position (`Human.clip_position`: under the blend
+   space's `sync` a hidden clip keeps advancing, so a clip that takes over is read where it has got to) and sums the
+   clips' rows by their blend weights (`Human.clip_weights`: the 1D blend space's own; all 0 in every sit state);
+   both are read through `Human`, which knows the tree layout. The sum is exact at weight 1 and a linear
+   approximation on the Stand ↔ Walk cross-fade, which the pipeline judges at the full contact bound. It turns the
+   upper arm outward about the body's forward axis and moves the wrist outward only, never forward, back or up. A
+   `LimitAngularVelocityModifier3D` after it holds the arm chains at `max_arm_deg_per_s`
+   (`assets/characters/arm_clearance.json`, a reference to `foot_grounding.json`'s `max_leg_deg_per_s`). A table
+   whose clip block was baked from another recording is refused and logged, never applied; a body without a table
+   (the town figure) is drawn as its clips. The protagonist's strap arm is `Posture`'s while she holds the strap
+   (no `Stand` rows), and baked in `Walk` and `Jog_Fwd`, where her hand has let go. Its cost is three table lookups
+   per arm per frame.
 
 Every tunable of step 4 is in `assets/characters/foot_grounding.json` with its reason; the bounds its probe
 (`tools/feet_course.gd`, judged by `cast.py feet`) is held to are in
@@ -320,6 +338,34 @@ A shell builds **no collider** but its floor, which is ground (`Build.LAYER_WORL
 that stop the body are `scripts/slice/client_bodies.gd`'s, from the same disclosure. Art a depiction
 draws collides on `Build.LAYER_ART`, which the body ignores wherever the current place discloses its
 walls (`ARC-52`).
+
+### 6.1 Which places are drawn as shells (3D-UP layer 1)
+
+`scripts/slice/slice_layout.gd` (`SliceLayout`) binds every place a seat can stand in that discloses a
+`place-shape`. The 3D-UP-1 rules (`.structured-coding/plans/mvp0/pr-3d-undrawn-seat-place.md` §3.1):
+
+| Case | Binding |
+| --- | --- |
+| a doorway that lands on no drawn door | a SHELL glued at the passage: origin = origin(from) + here − there (16f-b) |
+| a doorway that lands on a drawn **closed** door (a `doors` row with no room behind it, §8) | a SHELL with its doorway on the door's in-point, exactly as an enterable door's room: origin = in_point(door) − there (R-1) |
+| the seat's **first** place is one no entry is a candidate for | the depiction's one STREET entry with a declared frame binds the street at that frame, through the passage whose door sign names it. The place is then bound from the street side by the two rows above (R-2). With no framed street, or no passage to it, the place anchors at the scene's origin as a SHELL |
+| a place that discloses no `place-shape` | not drawn: the player's loading layer ends on the worded `link.in_place_undrawn` state (`SliceLink.is_known`), and the body is placed by the first observation of a drawn place |
+
+A closed door a shell is bound behind is made a passage (`scripts/places/shell_doors.gd`,
+`SliceShellDoors`):
+
+- Every art collider and occluder that meets the passage is switched off. The passage is the box from the
+  door's sill to its in-point, the disclosed colliders' gap wide and their walls high. Once the shell is
+  drawn, the same is done for the shell's room.
+- A threshold is drawn through the door's reveal: a `Build.step` from the sill to the room's inner face, its
+  top at the drawn ground outside, walked onto from the room by its walk aid, in the shell's floor style.
+- The depiction's art drawn wholly inside the passage box is hidden: the leaf, its glazing and its reveal
+  linings. It is a containment test, so the frontage's mass and anything proud of the façade (the
+  architrave, the step) stay drawn. The door reads as open, as the world says it is. Later, an authored
+  place asset whose door is made enterable (§8, `depicts`) replaces the shell (3D-UP-2).
+
+`./mineworld-slice --world=market-town --shell-door` walks into and out of every such place and checks
+that the door is a passage and that the shell stands where the plan's doorway rule puts it.
 
 ## 7. `depictions/<world-key>.yaml`
 
@@ -709,3 +755,31 @@ on the point's facing line, within the takes' own sideways travel, is sat on by 
 (`SliceSeating.slide_of`); any other (a chair's point behind the chair, `table-2.2`'s point to the side) is `cut`,
 taken in one frame, until S34-f2. Each depicted point of the drawn place also carries a pick volume on
 `Build.LAYER_TARGET` (`SlicePlayerSeat`), so E sits on the seat the reticle meets.
+
+## 11. `renderer/godot.yaml`: how long a line of conversation is shown (PR CC-d, `ARC-393`)
+
+Optional. JSON (as the 2D pack's file of the same name), read by `scripts/slice/caption_time.gd`
+(`SliceCaptionTime`) through `SlicePack.current.path("renderer/godot.yaml")`. The 3D client reads one key from
+it, the one the 2D client reads under the same name ([`clients/2d/PRESENTATION.md`](../2d/PRESENTATION.md) §4.1):
+
+```json
+{ "format": 1, "events": { "bubble_min_seconds": 2.5 } }
+```
+
+- **A heard line's caption** (a new entry of the observer's `conversation-history`, `SliceLink._hear`) stays
+  `max(events.bubble_min_seconds, (until − at) ÷ time_scale)` wall seconds, where `at` and `until` are the
+  entry's own fields (a line takes speaking time in world time: CC-d) and `time_scale` is the hosted clock's
+  scale from the latest `clock` frame (`SliceClock.world_time`). The shared rule is
+  `clients/shared/hud/line_time.gd` (`MineWorldLineTime`).
+- **A line with no `until`** — a history entry from before CC-d, or the player's own line echoed on its
+  accepted result, whose end the result does not carry — keeps the caption's own reading time
+  (`ControlsHud.caption`: 2.5 s plus one second per 14 characters, within 6 … 14 s).
+- **Absent file or key** (the greybox pack): `bubble_min_seconds` is 2.5. A value that is not a positive number
+  is ignored, and a file that is not a JSON object is reported as a warning; neither refuses the pack.
+- Presentation only: the span is the world's, the scale a unit conversion, and nothing decides what is sent.
+
+**A line typed while the floor is held** (not a pack setting; `scripts/slice/talk_line.gd`, the shared
+`clients/shared/hud/held_line.gd`). While the newest observation offers talking to the person `busy`, a typed line
+is held and the status line says "Waiting to say to {who}…", with "… is still speaking until {time}" when the
+world discloses `speaking { until }`. It is sent exactly as typed at the first observation whose offer no longer
+says `busy`; the client compares no time, and a `busy` the server still answers is shown as every refusal is.

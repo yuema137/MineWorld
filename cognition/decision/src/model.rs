@@ -1,7 +1,7 @@
 //! The trait every in-process decision model implements, and the object-safe form a host holds.
 //!
 //! ```text
-//! DecisionModel        a model type: an id, a package, typed parameters, decide and step — pure, &self
+//! DecisionModel        a model type: an id, a package, typed parameters, decide — pure, &self
 //! Configured<M>        that model with the parameters a decision list gave it
 //! SeatModel            what a host holds per seat: Arc<dyn SeatModel>, built by the installed set
 //! ```
@@ -11,12 +11,15 @@
 
 use core::fmt;
 
-use mineworld_contracts::{ActionRequest, Observation, SimDuration, SystemId};
+use mineworld_contracts::{
+    ActionRequest, EntityId, EventEnvelope, Observation, SimDuration, SystemId, WorldTime,
+};
 use mineworld_sdk::Package;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::parameters::ModelParameters;
+use crate::rate::PerHour;
 
 /// The run's seed, the same for every seat. Every draw a model takes is mixed from it ([`crate::Draw`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -39,13 +42,16 @@ impl Seed {
 pub struct Consult<'a> {
     /// The run's seed.
     pub seed: Seed,
-    /// The answer window: the host's consult period, in world seconds. A line heard in
-    /// `(t − pace, t]` is the consult at `t`'s to answer.
-    pub pace: SimDuration,
-    /// How often the host asks for the next stride of a walk, in world seconds: the cadence that
-    /// turns a way's length into a duration (`ARC-282`). Host context like `pace`; a model that
-    /// ignores it decides as before.
-    pub stride: SimDuration,
+    /// The world time since this seat's previous consult, lattice or reply (`ARC-392`): both the answer
+    /// window `(t − elapsed, t]` and the exposure `Δt` every initiative chance is derived from
+    /// ([`crate::chance_ppm`]). Consecutive consults' windows tile time, so each line lies in exactly one
+    /// window and each second of initiative exposure is counted once. A seat's first consult is given one
+    /// [`Consult::period`].
+    pub elapsed: SimDuration,
+    /// The host's lattice period: the longest it waits before consulting this seat again. The look-ahead
+    /// of condition rungs ("would waiting until the next consult make me late?"); never an answer window
+    /// and never an exposure, which are [`Consult::elapsed`] (`ARC-392`; it replaces the old `pace`).
+    pub period: SimDuration,
     /// What the seat perceives now, and nothing else (`INV-13`).
     pub observation: &'a Observation<Value>,
 }
@@ -91,7 +97,7 @@ impl fmt::Display for ModelId {
 ///
 /// `&self`, no interior mutability (each model crate's `clippy.toml`), no clock, and no randomness but
 /// [`crate::Draw`] over [`Consult::seed`]: what a model returns is a function of `(parameters, seed,
-/// pace, observation)`, so a model rebuilt after a restart decides exactly as the one that died
+/// elapsed, period, observation)`, so a model rebuilt after a restart decides exactly as the one that died
 /// (`DECISIONS.md` `ARC-27`). A model returns at most one request, which the world revalidates at
 /// dispatch; its parameters change preferences among what the world offers, never what is offered.
 pub trait DecisionModel: Default + Send + Sync + 'static {
@@ -107,8 +113,25 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     fn decide(&self, parameters: &Self::Parameters, consult: &Consult<'_>)
     -> Option<ActionRequest>;
 
-    /// The next stride of a disclosed walk, between consults; nothing when there is no walk to step.
-    fn step(&self, parameters: &Self::Parameters, consult: &Consult<'_>) -> Option<ActionRequest>;
+    // No `step`: a walk is strided by `movement` once a world second (`ARC-391`), never by a model.
+
+    /// The largest sum of initiative rates that share one draw under `parameters` (`ARC-392`): a host refuses
+    /// a consult period longer than `1 / this` ([`crate::check_period`]). [`PerHour::ZERO`] for a model that
+    /// takes no initiative by chance.
+    fn busiest_draw(&self, parameters: &Self::Parameters) -> PerHour;
+
+    /// Whether `fact` addresses `observer`, this seat's Person, as a stimulus its reactive rungs answer (a
+    /// line said to them, an invitation to them), and if so the instant the stimulus is complete: a line's
+    /// end (`spoke.until`, CC-d `ARC-393`), or the fact's own instant for one that takes no time. A host then
+    /// gives the seat a reply consult ([`reply_instant`]). The model's to say, so no host or server learns
+    /// conversation vocabulary (`ARC-392`). A pure function of the fact, so a resumed host recomputes it from
+    /// the log.
+    fn addressed(
+        &self,
+        parameters: &Self::Parameters,
+        observer: EntityId,
+        fact: &EventEnvelope,
+    ) -> Option<WorldTime>;
 }
 
 /// The object-safe form a host holds per seat: a model with its decoded parameters.
@@ -119,8 +142,11 @@ pub trait SeatModel: Send + Sync {
     /// [`DecisionModel::decide`] with this seat's parameters.
     fn decide(&self, consult: &Consult<'_>) -> Option<ActionRequest>;
 
-    /// [`DecisionModel::step`] with this seat's parameters.
-    fn step(&self, consult: &Consult<'_>) -> Option<ActionRequest>;
+    /// [`DecisionModel::busiest_draw`] with this seat's parameters.
+    fn busiest_draw(&self) -> PerHour;
+
+    /// [`DecisionModel::addressed`] with this seat's parameters.
+    fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime>;
 }
 
 /// `SeatModel` stays object-safe: a host holds `Arc<dyn SeatModel>`, and this line stops compiling first.
@@ -170,7 +196,46 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
         self.model.decide(&self.parameters, consult)
     }
 
-    fn step(&self, consult: &Consult<'_>) -> Option<ActionRequest> {
-        self.model.step(&self.parameters, consult)
+    fn busiest_draw(&self) -> PerHour {
+        self.model.busiest_draw(&self.parameters)
     }
+
+    fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
+        self.model.addressed(&self.parameters, observer, fact)
+    }
+}
+
+/// The first instant a stimulus begun at `begun` and complete at `complete` can be answered: `max(begun + 1,
+/// complete)`. A line cannot be answered while it is being said, because its speaker holds the floor (CC-d,
+/// `ARC-393`), and nothing is answered at its own instant (`ARC-392`, Q-RP-6).
+///
+/// One rule for the host, which consults the seat then ([`reply_instant`]), and for a model, which finds the lines
+/// that became answerable since its last consult by it. Were the model to go by a line's beginning instead, a consult
+/// that came while the line was being said would use the line up, and it would never be answered (issue #873).
+pub fn answerable_from(begun: WorldTime, complete: WorldTime) -> WorldTime {
+    WorldTime::from_seconds(begun.seconds().saturating_add(1)).max(complete)
+}
+
+/// The instant a host consults a seat whose Person `fact` addresses ([`SeatModel::addressed`]): when the
+/// stimulus is complete — a line's end, `until` (CC-d, `ARC-393`) — and never sooner than one world second
+/// after the fact (`ARC-392`, Q-RP-6): `max(h + 1, until)`. `None`: the fact calls for no reply consult.
+///
+/// The one place a reply consult's instant is decided, for `run` and the server alike. The time scale never
+/// enters: `until` is the world's.
+pub fn reply_instant(
+    model: &dyn SeatModel,
+    observer: EntityId,
+    fact: &EventEnvelope,
+) -> Option<WorldTime> {
+    let complete = model.addressed(observer, fact)?;
+    Some(answerable_from(fact.at(), complete))
+}
+
+/// How long before a resumed host's first instant a fact may have been recorded and still owe a reply consult
+/// at or after that instant: the longest gap [`reply_instant`] puts between a fact and its consult — one world
+/// second (`ARC-392`), or the longest line the world allows, `longest_line` (the conversation pack's
+/// `max_line_duration`, CC-d `ARC-393`), whichever is longer. The one place a resume's look-back is decided; a
+/// host passes the world's own maximum, never a constant.
+pub fn reply_lookback(longest_line: SimDuration) -> SimDuration {
+    SimDuration::from_seconds(longest_line.seconds().max(1))
 }

@@ -17,7 +17,7 @@
 //! seat rather than by binding so that no transition refills it. It is host state too, never saved.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -26,12 +26,12 @@ use governor::clock::Clock;
 use governor::middleware::NoOpMiddleware;
 use governor::state::{InMemoryState, NotKeyed};
 use governor::{Quota, RateLimiter};
-use mineworld_contracts::{EntityKey, WorldTime};
+use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, WorldTime};
 use serde::Serialize;
 
 use crate::admission::{OfferedResume, ResumeSecret, SeatRights};
 use crate::host::{RequestBudget, SubscriptionId};
-use crate::hosted::{HostedFactory, HostedSlot};
+use crate::hosted::{HostedBinding, HostedFactory, HostedSlot};
 use crate::protocol::{ClosingReason, Refusal, RefusalCode, SessionId, TookOver};
 
 /// What a connection asks for when it joins: a seat, and how it means to take it.
@@ -151,6 +151,8 @@ pub(crate) struct SeatTable {
     /// Each seat's bucket, made on its first spend. Keyed by seat and kept outside [`Binding`], so no
     /// join, departure, kick, release, hold or expiry refills it.
     buckets: BTreeMap<EntityKey, Bucket>,
+    /// The seats a connection has driven since the table was made ([`HostedBinding::joined`]).
+    joined: BTreeSet<EntityKey>,
 }
 
 /// One seat's token bucket: a `governor` GCRA limiter (`DEP-57`) whose clock is the instant the seat
@@ -210,6 +212,7 @@ impl SeatTable {
             scale,
             budget: None,
             buckets: BTreeMap::new(),
+            joined: BTreeSet::new(),
         };
         for seat in seats {
             let default = table.default(&seat, at);
@@ -258,7 +261,12 @@ impl SeatTable {
     /// The binding a seat returns to: its controller, built afresh at `at` with the scale in force, or nobody.
     fn default(&self, seat: &EntityKey, at: WorldTime) -> Binding {
         self.factories.get(seat).map_or(Binding::Free, |factory| {
-            Binding::Hosted(HostedSlot::bind(factory, at, self.scale))
+            let binding = HostedBinding {
+                at,
+                scale: self.scale,
+                joined: self.joined.contains(seat),
+            };
+            Binding::Hosted(HostedSlot::bind(factory, binding))
         })
     }
 
@@ -290,6 +298,7 @@ impl SeatTable {
             .get(&request.seat)
             .ok_or_else(|| Refusal::new(RefusalCode::UnknownSeat))?;
         let grant = decide(binding, request)?;
+        self.joined.insert(request.seat.clone());
         self.seats.insert(
             request.seat.clone(),
             Binding::Connected(Connected {
@@ -423,7 +432,9 @@ impl SeatTable {
         })
     }
 
-    /// The hosted seats due by `now`, in instant order and then seat order.
+    /// The hosted seats due by `now`, in instant order and then seat order: the order the runtime consults
+    /// them in, one [`first_due`](Self::first_due) at a time.
+    #[cfg(test)]
     pub(crate) fn due(&self, now: WorldTime) -> Vec<(WorldTime, EntityKey)> {
         let mut due: Vec<(WorldTime, EntityKey)> = self
             .seats
@@ -462,6 +473,47 @@ impl SeatTable {
                 _ => None,
             })
             .min()
+    }
+
+    /// The earliest hosted consult due by `now`: its instant and seat, ties in seat order — the order
+    /// [`due`](Self::due) lists them in. Read again after each consult, so that a reply consult asked for
+    /// during this tick runs at its own instant, in time order with the rest (`ARC-392`).
+    pub(crate) fn first_due(&self, now: WorldTime) -> Option<(WorldTime, EntityKey)> {
+        self.seats
+            .iter()
+            .filter_map(|(seat, binding)| match binding {
+                Binding::Hosted(slot) if slot.next() <= now => Some((slot.next(), seat)),
+                _ => None,
+            })
+            .min()
+            .map(|(due, seat)| (due, seat.clone()))
+    }
+
+    /// Tells every hosted seat's controller of `fact` when its Person perceives it: `observer` resolves a
+    /// seat's Person and `admits` is the event perception's verdict (`ARC-392`).
+    pub(crate) fn hear(
+        &mut self,
+        fact: &EventEnvelope,
+        observer: impl Fn(&EntityKey) -> Option<EntityId>,
+        admits: impl Fn(EntityId) -> bool,
+    ) {
+        for (seat, binding) in &mut self.seats {
+            if let Binding::Hosted(slot) = binding
+                && let Some(person) = observer(seat)
+                && admits(person)
+            {
+                slot.heard(person, fact);
+            }
+        }
+    }
+
+    /// Moves `seat`'s due consult on without asking its controller: the world could not be brought to its
+    /// instant, or its Person is not in the world. Otherwise [`first_due`](Self::first_due) would answer it
+    /// again.
+    pub(crate) fn pass(&mut self, seat: &EntityKey, now: WorldTime) {
+        if let Some(slot) = self.hosted_mut(seat) {
+            slot.pass(now);
+        }
     }
 
     /// The controller bound to a seat, if an in-server controller drives it now.

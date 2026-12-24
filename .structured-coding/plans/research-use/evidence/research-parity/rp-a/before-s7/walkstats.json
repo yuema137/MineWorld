@@ -1,0 +1,42 @@
+{
+ "duration_s": {
+  "max": 2070,
+  "mean": 238.6,
+  "p50": 60,
+  "p90": 870
+ },
+ "interpenetration": {
+  "count": 1,
+  "first": [
+   {
+    "a": "21",
+    "at": 768602,
+    "b": "16",
+    "mm": 498
+   }
+  ]
+ },
+ "late_for_shift": 0,
+ "per_1000_walks": {
+  "gave_way": {
+   "by a walker": 109.3,
+   "by an idle person": 307.8
+  },
+  "person_shoved": 40.4,
+  "stalled": 1.9,
+  "stopped_short": {
+   "by a person": 124.5,
+   "by a solid": 25.2
+  }
+ },
+ "walks": {
+  "by_outcome": {
+   "arrived": 7717,
+   "no-route": 11,
+   "replaced": 34,
+   "stalled": 15
+  },
+  "ended": 7777,
+  "started": 7777
+ }
+}

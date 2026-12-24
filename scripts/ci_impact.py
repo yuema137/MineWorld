@@ -101,6 +101,20 @@ BINARY_AREAS = tuple(
 PYTHON_ROOT_FILES = frozenset({"pyproject.toml", "uv.lock", ".python-version"})
 # The area whose tests scan the whole repository's Python manifests (`test_mcp_confined.py`, INV-S27-9).
 CONFINEMENT_AREA = "clients/agent"
+# Data outside a Python area that the area's own tests read (#829 red-team N2), as (prefix, suffix, area): the live
+# gate's route fixtures, each loaded through the real `config.load` by `test_gate_routes.py`, and every `.jsonl`
+# under the plans, which `test_cassette_roundtrip.py` opens to find the committed cassettes by their header line.
+# The second is inside the audited docs set, so ci_changes.is_docs excludes these from it (a PR that adds only
+# evidence cassettes still runs the round-trip).
+PYTHON_AREA_DATA = (
+    ("tools/cli/tests/fixtures/correction-gate/", "", "cognition/lm-controller"),
+    (".structured-coding/plans/", ".jsonl", "cognition/lm-controller"),
+)
+
+
+def python_data_areas(path: str) -> set[str]:
+    """The Python areas whose tests read `path` as data (PYTHON_AREA_DATA); empty for any other path."""
+    return {area for prefix, suffix, area in PYTHON_AREA_DATA if path.startswith(prefix) and path.endswith(suffix)}
 # The package that builds the `mineworld` binary. Every Godot client test and every Python real_server test
 # drives it, so a selection that reaches this package (any crate it links, by reverse dependency) also runs
 # the Godot client tests and the binary-driving Python areas (red-team M-1).
@@ -122,6 +136,67 @@ GODOT_PREFIXES = (
 FARFIELD_CLIENT_PREFIXES = ("clients/2d/", "clients/3d-spike/", "clients/shared/", "clients/protocol/",
                             "clients/runtime/", "tools/far-field/")
 GODOT_FILES = frozenset({"mineworld-2d", "mineworld-3d", "mineworld-slice"})
+
+# S34-f X-34f-2: the 3D seat gate (`seat3d`: `--sit-points` items 1-5 at fixed frame rates, the variant, the
+# frame-rate invariance check) runs on an impact run only for a change that can move a seated or standing body or
+# the seat under it (coordinator, 2026-12-06: "each PR runs what its change can reach, and no more"). Each entry:
+# why it reaches, then the paths (a trailing `/` is a directory). Not all of tools/cli, not every Godot file, not a
+# world's whole pack: a world's decisions or prices cannot move a calf into a chair. What this misses (a server-side
+# change elsewhere to where a seated Person is placed, the kernel's spatial model, the protocol's pose fields, the
+# slice's own scene wiring) is left to the full runs, whose seat3d runs unconditionally (ARC-154).
+SEAT3D_PATHS: dict[str, tuple[str, ...]] = {
+    "the server's posture system: where a seated or standing Person is and how": ("systems/posture/",),
+    "the 3D client's bodies, their skinning, feet, joints and seat contact": (
+        "clients/3d-spike/scripts/human.gd", "clients/3d-spike/scripts/human_seat.gd",
+        "clients/3d-spike/scripts/npc.gd", "clients/3d-spike/scripts/player.gd",
+        "clients/3d-spike/scripts/posture.gd", "clients/3d-spike/scripts/seat_contact.gd",
+        "clients/3d-spike/scripts/foot_grounding.gd", "clients/3d-spike/scripts/ground_contact.gd",
+        "clients/3d-spike/scripts/joint_angles.gd", "clients/3d-spike/scripts/skin_arrays.gd",
+    ),
+    "the slice's seating, bodies and furnishings": (
+        "clients/3d-spike/scripts/slice/seating.gd", "clients/3d-spike/scripts/slice/player_seat.gd",
+        "clients/3d-spike/scripts/slice/clip_contact.gd", "clients/3d-spike/scripts/slice/furnishings.gd",
+        "clients/3d-spike/scripts/slice/client_bodies.gd", "clients/3d-spike/scripts/slice/cast_binding.gd",
+        "clients/3d-spike/scripts/slice/character_slot.gd",
+    ),
+    "the station's pieces: the depot's bench rows a seated body rests on are built there (pieces.gd)": (
+        "clients/3d-spike/scripts/station/",
+    ),
+    "the sit chain both clients share": ("clients/3d-spike/mineworld_sitting/", "clients/shared/sitting/"),
+    "the character assets and their clips": ("clients/3d-spike/assets/characters/",),
+    "the character pipeline: the cast, the clips, their fitting": ("tools/character_pipeline/",),
+    "the 3D pack's characters, sit-point depictions, furniture, place depictions and shells": (
+        "presentation/mineworld-default/3D/characters/", "presentation/mineworld-default/3D/sit_points/",
+        "presentation/mineworld-default/3D/furniture/", "presentation/mineworld-default/3D/depictions/",
+        "presentation/mineworld-default/3D/places/",
+    ),
+    "the gated worlds' places: their floors, solids, furnishings and sit points": (
+        "worlds/social-cafe/places/", "worlds/market-town/places/", "worlds/lakeside/places/",
+    ),
+    # A gated world's composition decides whether anybody sits at all (world.yaml loads `sitting` and `posture`
+    # and lists the places), and its people decide which bodies the probe requests and where they start
+    # (people/<key>.yaml: `appearance.look` binds the cast body, `location` its first place). A change there can
+    # leave a body unbuilt or a sitter without a seat, so it runs the gate (#765 review R1; ARC-154's note).
+    "the gated worlds' composition and people: which systems seat a body, which bodies, starting where": (
+        "worlds/social-cafe/world.yaml", "worlds/market-town/world.yaml", "worlds/lakeside/world.yaml",
+        "worlds/social-cafe/people/", "worlds/market-town/people/", "worlds/lakeside/people/",
+    ),
+    "the seat gate itself: its probes, tools, the variant generator and the launcher flags it runs with": (
+        "clients/3d-spike/scripts/slice/slice_probe_seat.gd", "clients/3d-spike/scripts/slice/slice_probe_sit.gd",
+        "clients/3d-spike/scripts/slice/slice_probe_bodies.gd", "clients/3d-spike/tools/sit_gates.gd",
+        "clients/3d-spike/tools/fps_invariance.gd", "clients/3d-spike/tools/feet_course.gd",
+        "tools/presentation/sit_point_variant.py", "tools/presentation/sit_point_depictions.py",
+        "mineworld-slice", "scripts/ci_seat3d.py",
+    ),
+}
+
+
+def reaches_seat3d(path: str) -> str | None:
+    """Why `path` can move a seated or standing body or the seat under it (SEAT3D_PATHS), or None."""
+    for why, paths in SEAT3D_PATHS.items():
+        if any(path.startswith(p) if p.endswith("/") else path in (p, p + ".uid") for p in paths):
+            return why
+    return None
 
 # IC-7 and ARC-347 (ci_removability.py): what deleting the LM controller or the 3D client touches, by path,
 # and by a changed line that names them (a new reader breaks removability too; red-team M-3).
@@ -166,6 +241,10 @@ NATIVE_RUNS = "macOS and Windows run the Rust selection, and the Python areas th
 
 # The repository-scan suite: joins every non-empty Rust selection.
 SCAN_PACKAGE_DIR = "tests/acceptance"
+# The repository-scan tests that read the clients' own files (scripts, scenes, resources, shaders): a change to one
+# of those files selects them by this rule, whatever else it reaches.
+CLIENT_SCANS = ("client_rules", "client_text", "attribute_labels", "attribute_consumers", "currency_names")
+CLIENT_FILE_SUFFIXES = (".gd", ".tscn", ".tres", ".gdshader", ".gdshaderinc")
 
 # Seconds of selected tests per Linux shard (ARC-110 weights are Windows seconds, ~1.3x Linux): a hub change
 # lands on 6 shards, like the full run, and a single crate on one.
@@ -256,6 +335,7 @@ class Selection:
     python: set[str] = field(default_factory=set)
     godot: bool = False
     farfield: bool = False  # a Godot target an impact run gives its own job (ci_godot.IMPACT_OWN_JOB)
+    seat3d: bool = False  # the 3D seat gate (SEAT3D_PATHS)
     removability: bool = False
     platforms: bool = False
     native_python: set[str] = field(default_factory=set)  # areas holding a platform-marked changed file (#713)
@@ -540,6 +620,10 @@ def flag_data(selection: Selection, path: str) -> bool:
             selection.python.add(area)
             selection.reasons.append(f"{path}: Python area {area}")
             claimed = True
+    for area in sorted(python_data_areas(path)):
+        selection.python.add(area)
+        selection.reasons.append(f"{path}: data that Python area {area}'s tests read")
+        claimed = True
     if posixpath.basename(path) == "pyproject.toml" and CONFINEMENT_AREA not in selection.python:
         # clients/agent's confinement test (INV-S27-9, test_mcp_confined.py) reads every pyproject.toml in the
         # repository: a member's manifest that declares `mcp` breaks it (#631).
@@ -592,6 +676,9 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
         if path in GLOBAL_FILES or path.startswith(GLOBAL_PREFIXES):
             selection.full.append(f"{path}: a build root or the CI definition")
             continue
+        if (seat := reaches_seat3d(path)) is not None:
+            selection.seat3d = True
+            selection.reasons.append(f"{path}: {seat}: seat3d runs")
         area_script = path in PYTHON_AREA_SCRIPTS
         if area_script:
             # Checked before `fast`: a script `fast` runs one way (a scan, a self-test) may also be run another
@@ -641,6 +728,16 @@ def select(paths: list[str], workspace: Workspace, readers: Readers, changed_lin
     scan = workspace.scan_package()
     if rust and scan is not None:
         selection.packages.add(scan)
+    # The scans that read the clients' own files, explicitly, for any client script, scene, resource or shader
+    # (#608's red-team note, coordinator 2026-12-07): today a client path reaches them only because some Rust files
+    # happen to name the client prefixes; this must not rest on that.
+    client_files = [path for path in paths if path.startswith("clients/") and path.endswith(CLIENT_FILE_SUFFIXES)]
+    if client_files and scan is not None:
+        present = [t for t in CLIENT_SCANS if t in workspace.packages[scan].tests]
+        for target in present:
+            selection.add_test(target, scan)
+        if present:
+            selection.reasons.append(f"{client_files[0]}: a client file the client scans read: {', '.join(present)}")
     cover_selected(selection, workspace)
     return selection
 

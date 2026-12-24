@@ -9,11 +9,12 @@
 use std::collections::BTreeMap;
 
 use mineworld_contracts::{
-    Action, Component, EntityId, EntityType, LocalPosition, Location, Observation, PerceivedEntity,
-    PlaceId, Tag,
+    Action, Component, EntityId, EntityType, EventEnvelope, LocalPosition, Location, Observation,
+    PerceivedEntity, PlaceId, SimDuration, Tag, WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, Heard, Talk};
-use mineworld_group_activity::Participation;
+use mineworld_conversation::{ConversationHistory, Heard, Spoke, Talk};
+use mineworld_decision::answerable_from;
+use mineworld_group_activity::{Invited, Participation};
 use mineworld_movement::{Destination, Passages, Walking};
 use mineworld_naming::DisplayName;
 use serde::Deserialize;
@@ -63,6 +64,18 @@ pub fn newest_per_speaker(
         newest.insert(speaker, heard);
     }
     newest
+}
+
+/// Whether `heard` became answerable in this consult's window: `(now − elapsed, now]`, by
+/// [`answerable_from`], the instant its reply consult is held for. Consecutive consults' windows tile time, so each
+/// line is considered at exactly one consult, the first at which it can be answered: a consult that comes while the
+/// line is still being said leaves it to a later one (issue #873). For a line of one second this is `[now − elapsed,
+/// now)` by the line's beginning, the window `ARC-27`'s note of 2026-11-27 fixed.
+pub fn answerable_now(heard: &Heard, now: WorldTime, elapsed: SimDuration) -> bool {
+    let from = answerable_from(heard.at(), heard.until()).seconds();
+    now.seconds()
+        .checked_sub(elapsed.seconds())
+        .is_some_and(|last| last < from && from <= now.seconds())
 }
 
 /// Whether the **server** says this observer may speak to that person right now.
@@ -231,4 +244,28 @@ pub fn walks(observation: &Observation<Value>) -> bool {
                 .iter()
                 .any(|record| *record.component_type() == Walking::COMPONENT_TYPE)
         })
+}
+
+/// Whether `fact` addresses `observer`: a line said to them (`spoke`, the listener), or an invitation to them
+/// (`invited`, the invitee). What a host gives a reply consult for (`DECISIONS.md` `ARC-392`), and the stimuli
+/// the reactive rungs answer: [`PacedRuleController`](crate::PacedRuleController)'s reply and invitation
+/// answer, and `motivated`'s. A letter, a notice or a line overheard addresses nobody here.
+///
+/// When it does, the instant the stimulus is complete: a line's end, `spoke.until` (CC-d, `ARC-393`: a line
+/// takes speaking time, and its speaker holds the floor until then); an invitation's own instant.
+pub fn addresses(observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
+    let record = fact.payload();
+    if let Ok(bytes) = record.payload_for::<Spoke>() {
+        return serde_json::from_slice::<Spoke>(bytes)
+            .ok()
+            .filter(|spoke| spoke.listener().entity_id() == observer)
+            .map(|spoke| spoke.until());
+    }
+    if let Ok(bytes) = record.payload_for::<Invited>() {
+        return serde_json::from_slice::<Invited>(bytes)
+            .ok()
+            .filter(|invited| invited.invitee().entity_id() == observer)
+            .map(|_| fact.at());
+    }
+    None
 }

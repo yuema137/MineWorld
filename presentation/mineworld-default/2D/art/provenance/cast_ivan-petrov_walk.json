@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.3533,
     "cell": [
-      74,
+      75,
       118
     ],
     "anchor": [
@@ -60,9 +60,9 @@
     "hold_slide_mm": 112.8,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "ivan-petrov.gltf",
-    "source_sha256": "3dd1f375e916cd1713fd03aa2e09652a2828280390cbd668c1356a2e952c11fb",
-    "source_bin_sha256": "896bba626e71379f4fd12759952cb57c5968307e4601b0dab49a8b914f91c9ec",
-    "pose_sha256": "21fef85279033ddb8b274f9f16c30532a729faa0be1a6101a4de15473ca17818",
+    "source_sha256": "7d9ed47b03332629e03477a6cee59186d3cfe5888bde84096ef01d79db91d0f1",
+    "source_bin_sha256": "d51cc3858d8f6614df5575b80443742b05d8c9be9ed490f1deb44bbc12dd098e",
+    "pose_sha256": "aebaa04a070f46271cc904e5021bfd02fc6aaa377dcbe53ef24124dde3627533",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "bbe7d3335ab9f636db630d126f4d1c6badd52e175634c6773f6e9d52a3557466"
   },
   "license": {
     "redistribution_allowed": true,

@@ -215,9 +215,9 @@ pub fn depiction(pack: &str) -> String {
 }
 
 /// The requests that move a body rather than act on the world (`clients/protocol/ADOPTION.md` §4): the
-/// 3D client walks by `move` strides, the 2D client by `walk-to` and paced `walk-step`s (§4.2). How a
-/// client walks is its own; AC-13 compares what it then does.
-pub const LOCOMOTION: [&str; 3] = ["move", "walk-to", "walk-step"];
+/// 3D client walks by `move` strides, the 2D client by `walk-to`, which the world walks (§4.2, `ARC-391`).
+/// How a client walks is its own; AC-13 compares what it then does.
+pub const LOCOMOTION: [&str; 2] = ["move", "walk-to"];
 
 /// The requests a run sent other than LOCOMOTION (`REQUEST {token, request}`, both clients' format),
 /// each with its token, read through the contract: a request the server could not parse fails here.

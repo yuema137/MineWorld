@@ -28,6 +28,7 @@ use serde_saphyr::Spanned;
 use crate::format::{ClassRef, JsonObject, PolicyId, Position, Roster, ScopeId};
 use crate::model::ModelId;
 use crate::models::{Catalog, Decoded};
+use crate::scheduled::{RawScheduledSeat, ScheduledEntry};
 
 /// A decision list refused: the file, where in it, and what was wrong.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,6 +128,8 @@ pub struct DecisionList<C> {
     pub(crate) seats: BTreeMap<EntityKey, ModelId>,
     pub(crate) classes: BTreeMap<ClassRef, ModelId>,
     pub(crate) memory: Option<MemorySection>,
+    /// Each seat's scheduled acts, in the order written (`pr-scheduled-acts.md` §4.1).
+    pub(crate) scheduled: BTreeMap<EntityKey, Vec<ScheduledEntry>>,
     /// The build's models every id above was checked against.
     catalog: PhantomData<C>,
 }
@@ -141,6 +144,7 @@ impl<C: Catalog> DecisionList<C> {
             seats: BTreeMap::new(),
             classes: BTreeMap::new(),
             memory: None,
+            scheduled: BTreeMap::new(),
             catalog: PhantomData,
         }
     }
@@ -217,6 +221,7 @@ struct Raw<C> {
     default: Option<Spanned<String>>,
     assign: Vec<Spanned<RawAssign>>,
     memory: Option<RawMemory>,
+    scheduled: Vec<Spanned<RawScheduledSeat>>,
 }
 
 struct RawModel<C> {
@@ -289,7 +294,7 @@ struct RawMemoryAssign {
 }
 
 /// The file's top-level keys, in the order a refusal lists them.
-pub(crate) const FILE_KEYS: &[&str] = &["models", "default", "assign", "memory"];
+pub(crate) const FILE_KEYS: &[&str] = &["models", "default", "assign", "memory", "scheduled"];
 
 /// A `models:` entry's keys.
 pub(crate) const ENTRY_KEYS: &[&str] = &["parameters", "fallback"];
@@ -308,7 +313,7 @@ impl<'de, C: Catalog> Visitor<'de> for FileSeed<C> {
     type Value = Raw<C>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a decision list: models, default, assign, memory")
+        formatter.write_str("a decision list: models, default, assign, memory, scheduled")
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Raw<C>, A::Error> {
@@ -317,6 +322,7 @@ impl<'de, C: Catalog> Visitor<'de> for FileSeed<C> {
             default: None,
             assign: Vec::new(),
             memory: None,
+            scheduled: Vec::new(),
         };
         while let Some(key) = map.next_key::<String>()? {
             match key.as_str() {
@@ -324,6 +330,7 @@ impl<'de, C: Catalog> Visitor<'de> for FileSeed<C> {
                 "default" => raw.default = Some(map.next_value()?),
                 "assign" => raw.assign = map.next_value()?,
                 "memory" => raw.memory = Some(map.next_value()?),
+                "scheduled" => raw.scheduled = map.next_value()?,
                 other => return Err(A::Error::unknown_field(other, FILE_KEYS)),
             }
         }
@@ -436,7 +443,7 @@ impl<'de, C: Catalog> DeserializeSeed<'de> for ParametersSeed<C> {
 // ---------------------------------------------------------------------------------------------------
 // The checks: every judgement against the catalog and the roster, at the node's own position.
 
-struct Checker<'a, C> {
+pub(crate) struct Checker<'a, C> {
     path: &'a Path,
     roster: &'a Roster,
     _catalog: PhantomData<C>,
@@ -449,7 +456,11 @@ enum Target {
 }
 
 impl<C: Catalog> Checker<'_, C> {
-    fn refuse<T>(&self, at: Position, detail: impl Into<String>) -> Result<T, DecisionsError> {
+    pub(crate) fn refuse<T>(
+        &self,
+        at: Position,
+        detail: impl Into<String>,
+    ) -> Result<T, DecisionsError> {
         Err(DecisionsError {
             path: self.path.to_path_buf(),
             line: at.line,
@@ -544,6 +555,7 @@ impl<C: Catalog> Checker<'_, C> {
         if let Some(memory) = &raw.memory {
             list.memory = Some(self.memory(memory)?);
         }
+        list.scheduled = self.scheduled(&raw.scheduled)?;
         Ok(list)
     }
 
@@ -681,7 +693,11 @@ impl<C: Catalog> Checker<'_, C> {
         }
     }
 
-    fn seat(&self, spanned: &Spanned<String>, place: &str) -> Result<EntityKey, DecisionsError> {
+    pub(crate) fn seat(
+        &self,
+        spanned: &Spanned<String>,
+        place: &str,
+    ) -> Result<EntityKey, DecisionsError> {
         let at = Position::from(spanned);
         let Ok(key) = EntityKey::new(spanned.value.as_str()) else {
             return self.refuse(

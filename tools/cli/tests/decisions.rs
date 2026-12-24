@@ -140,7 +140,44 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// days 1–4 are unchanged and the counts move from day 5; taken from CI's own output of this test on Linux
 /// (milestone run 46355920823, head 8dc2c877, #613). Re-captured by S34-d1 #551 (the rest band: residents
 /// sit) and again by fix/rest-band-group-activity (D-d1-4: the band never acts for a group-activity member),
-/// from this build's own `run`.
+/// from this build's own `run`. Re-captured by AD-a (action-duration D-AD-1, 2026-12-05): every
+/// conversation now ends with a `conversation-ended` fact, so each day's count moves by the conversations
+/// ended that day and a `facts conversation-ended 5514` line appears (here as many as `conversation-started`;
+/// not a rule: a run may end with a conversation open); every
+/// consult, request and activity line is unchanged; from this build's own `run`. Re-captured by #733 (F-Ni-4,
+/// bodies v12: R2 makes room for an idle person hemmed in by idle people): days 1–11 are unchanged; the first
+/// chained give-way of this run is on day 12 at 09:46:30 (in the café, a person in a walker's corridor and a
+/// neighbour who stood outside it moving at one instant), and the counts move from day 12 on (`gave-way`
+/// 6574 → 6335, `stopped-short` 1685 → 1662, and the consults and activities that follow); from this
+/// build's own `run`. Re-captured by HOME-b (`ARC-388`, pr-home-pack.md §12): Social Café enables `home`
+/// and eleven people have a `home:` section, so genesis gains 11 system-internal `housed` facts, every
+/// day's count is exactly 11 higher, a `facts housed 11` line appears and the `history` line moves;
+/// nothing else moved (the normalized fact comparison of pr-home-pack.md §18); from this build's own
+/// `run` on main 672c2003.
+/// Re-captured by CC-a #815 (`pr-conversation-closings.md`, `ARC-390`, conversation v7) on main 3066650a:
+/// `conversation-ended` gains its `how`, so only the history fingerprint moves (bf821ce783ed582a →
+/// a8571c7716f760ff, 125 180 facts both); every day, facts, consult, request and activity line is unchanged
+/// (V4); from this build's own `run`.
+/// Re-captured by RP-b1 (`pr-research-parity.md` §14.2, `ARC-392`) on `impl/rp-b1-cadence` a3012f456. Rule's
+/// initiatives are world-time rates on one joint roll (operator ruling A, whose 900 s outcome distribution matches the
+/// base's: `evidence/research-parity/distribution-20261213.txt`), and an addressed seat answers one second after the
+/// line. Consults go from 85 343 to 102 943, the reply consults. Conversations are fewer and longer: 5 597 → 3 503
+/// started, 8 541 → 13 581 lines. Walks rise from 11 337 to 13 489. From this build's own `run`.
+/// Re-captured by CC-d (`pr-cc-d-speaking-time.md` c6, `ARC-393`): a line takes speaking time, its speaker holds
+/// the floor, silence counts from its end, and an addressed seat's reply consult falls at the line's end. Lines
+/// 13 581 → 12 255, conversations 3 503 → 3 552 started, consults 102 943 → 102 440, walks 13 489 → 13 441; no
+/// `talk` is refused `Busy` (in-process seats reply at `until`). From this build's own `run`.
+/// Re-captured 2026-12-22 by CC-d after merging main bf0ec80c5 (LT-a #851, `ARC-394`: movement v4, `walk-ended`
+/// schema 2, whose version is part of every such fact's stored bytes): only the history fingerprint moves
+/// (0d6f3dba682dadf9 → db70f94ef580656c, 137 680 facts both); every day, facts, consult, request and activity line
+/// is unchanged. From this build's own `run`.
+/// Re-captured 2026-12-22 by RP-a (`pr-research-parity.md` §4.10, `ARC-391`) on its merge with CC-d (`efd1b15a7`): a walk
+/// is movement's world-time Process at 1.34 m/s and `walk-step` is gone. Consults 102 440 → 45 247 (the 58 571
+/// `walk-step` requests leave), walks 13 441 → 13 634, lines 12 255 → 12 562, `stopped-short` 1 833 → 917; no `kick` or
+/// `throw` is drawn in these 30 days (3 and 2 before). From this build's own `run`.
+/// Re-captured 2026-12-23 by RP-a after merging main 3402ec52d and #877 (#873's fix): a line is answerable from the
+/// instant it ends, so `rule` answers lines it used to miss. Lines 12 562 → 13 319, consults 45 247 → 46 041, walks
+/// 13 634 → 13 642. From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

@@ -117,6 +117,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # otherwise be found only by a red night that never comes.
         ["python3", "scripts/ci_nightly.py", "--self-test"],
         ["python3", "scripts/ci_godot.py", "--self-test"],
+        # The seat gate's own verdicts (#765 review): its judge, the fps verdict, the variant rule, the limits.
+        ["python3", "scripts/ci_seat3d.py", "--self-test"],
         ["python3", "scripts/ci_gdparse.py", "--self-test"],
         ["python3", "scripts/ci_repeat.py", "--self-test"],
         ["python3", "scripts/ci_stability.py", "--self-test"],
@@ -196,6 +198,17 @@ LAYERS: dict[str, list[list[str]]] = {
 # Layer 4, nightly (docs/DECISIONS.md ARC-83; .github/workflows/nightly.yml). None of these runs on a
 # pull request or in `core`; each writes its result to artifacts/nightly/ for the night's verdict.
 NIGHTLY_OUT = "artifacts/nightly"
+# The stability layer's two halves (#746): the release binary's restarts and the 300-day saves replayed byte for
+# byte (with CA-13), and the cognition package's `slow` cases, which no PR runs (pr-s28a D-a-15; primary ruling
+# 2026-10-16): the busy-store retention tests, the transparency harness's frames of 1 and 4 096, and the full
+# 50-kill test. None of the `slow` cases needs the binary. `-m slow` replaces the member's `addopts` expression.
+STABILITY_REPLAY = [
+    ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
+    ["uv", "run", "--locked", "python", "scripts/ci_stability.py", "restarts", "--binary", "target/release/mineworld"],
+    ["python3", "scripts/ci_stability.py", "replay", "--binary", "target/release/mineworld"],
+]
+STABILITY_SLOW = [["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "slow"]]
+SCRATCH_LEFT = ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"]
 MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
 MEMORY_SCALE_PROBE = "cognition/lm-controller/tests/test_memory_scale_probe.py"
 PROBE_AREA = "memory-scale-probe"
@@ -209,16 +222,12 @@ LAYERS.update({
     ],
     # The server killed and restarted under a seated SDK client, every world's 300-day save replayed, and
     # CA-13 on market-town's save (ENGINEERING_STANDARDS.md §16 layer 4). The SDK runs through the lock.
-    "stability": [
-        ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
-        ["uv", "run", "--locked", "python", "scripts/ci_stability.py", "restarts", "--binary", "target/release/mineworld"],
-        ["python3", "scripts/ci_stability.py", "replay", "--binary", "target/release/mineworld"],
-        # The cognition package's `slow` cases, which no PR runs (pr-s28a D-a-15; primary ruling
-        # 2026-10-16): the busy-store retention tests, the transparency harness's frames of 1 and 4 096, and
-        # the full 50-kill test. None needs the binary. `-m slow` replaces the member's `addopts` expression.
-        ["uv", "run", "--locked", "pytest", "cognition/lm-controller", "-m", "slow"],
-        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
-    ],
+    "stability": [*STABILITY_REPLAY, *STABILITY_SLOW, SCRATCH_LEFT],
+    # #746: on Windows the two halves are separate nightly jobs (stability-windows, stability-windows-slow): together
+    # they outran 90 min (nightly 47687140210: build 10.8, restarts 0.9, replay 39.5 min, then `-m slow` cancelled
+    # after 38 min; Linux 24.3 and macOS 30.8 min for it).
+    "stability-replay": [*STABILITY_REPLAY, SCRATCH_LEFT],
+    "stability-slow": [*STABILITY_SLOW, SCRATCH_LEFT],
     # The memory scale gates (pr-s28g §5.5): 12 people and the tiled 100-person café, each for 300 days, through
     # the release binary (the gates set MINEWORLD_BIN to it) and the shipped memory code. `-m scale` replaces the
     # member's `addopts` expression; the timings land in artifacts/nightly/timings-memory-scale.json. One layer
@@ -258,6 +267,9 @@ LAYERS.update({
     # client_settings with `--ignored --test-threads=1`, minus this OS's named skips (QC-5), which
     # ci_godot.py holds with their reasons; it records the failing tests' names for the night's verdict.
     "clients": [
+        # #750: the warm-up's kill test runs on each OS (on Windows it is the taskkill tree kill); `fast` is
+        # Linux only.
+        ["python3", "scripts/ci_godot.py", "--self-test"],
         ["cargo", "build", "-p", "mineworld-cli"],
         ["python3", "scripts/ci_godot.py", "tests"],
         ["python3", "scripts/ci_godot.py", "coverage"],
@@ -285,6 +297,16 @@ LAYERS.update({
     # a client, a Presentation Pack or a launcher changed (the `farfield` job of ci.yml) -- the hosted Linux
     # run of the 3D check; the nightly `farfield-3d` layer runs the 3D check on Windows, and the `clients`
     # layer the 2D check and the validators on all three OSes (ci_godot.py SKIPS and DEDICATED, R-FF-1).
+    # S34-f X-34f-2: the binary the seat gate's slices and its variant servers run (ci.yml `seat3d`, which then runs
+    # scripts/ci_seat3d.py per world and frame rate)
+    # The seat shards' server (ci_seat3d.py SERVER): built here, then copied out of target/, because the native
+    # action prunes target/ after the layer (`--prune-cache`) and a variant shard hosts its copy with this binary
+    # after that (#765: run 49013976724's four variant shards found target/debug/mineworld gone). Linux only.
+    "seat3d-build": [
+        ["cargo", "build", "-p", "mineworld-cli"],
+        ["mkdir", "-p", "artifacts/seat3d-bin"],
+        ["cp", "target/debug/mineworld", "artifacts/seat3d-bin/mineworld"],
+    ],
     "farfield": [
         ["cargo", "build", "-p", "mineworld-cli"],
         # S33-d: Lakeside's 3D check runs nightly on Windows (farfield-3d), not in this 50-min job
@@ -294,13 +316,13 @@ LAYERS.update({
     ],
     # RL-e0 R-FF-1 on Windows (F-FF-CI-3, 2026-10-18): the 3D rendered far-field check alone, in the nightly
     # `farfield-windows` job (120 min), which `clients-windows` skips by name (ci_godot.py DEDICATED).
+    # #746: the whole `client_far_field` target on Windows, its two 3D sector checks (R-FF-1, S33-d AC-d-1) among
+    # them: since #657 its other tests finish instead of hanging and take an hour or more, which outran
+    # clients-windows (cancelled 70 min into the target, nightly 47687140210). The nightly clients jobs on Linux and
+    # Windows leave the target out (ci_godot.py OWN_JOB_SYSTEMS); Linux runs it in `farfield` (nightly farfield-linux).
     "farfield-3d": [
         ["cargo", "build", "-p", "mineworld-cli"],
-        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--exact",
-         "three_d_far_field_closes_every_open_sector", "--test-threads=1"],
-        # S33-d AC-d-1: Lakeside drawn from its depiction file
-        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--exact",
-         "three_d_lakeside_far_field_closes_every_open_sector", "--test-threads=1"],
+        ["cargo", "test", "-p", "mineworld-cli", "--test", "client_far_field", "--", "--ignored", "--test-threads=1"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # The bash launchers' probes, Linux and macOS (W-9): the 3D slice's verdicts parsed (they exit 0 on
@@ -315,15 +337,10 @@ LAYERS.update({
         # S33-f the bakery's and the boat shed's rooms (S33-d sec.15, C11; D-S33d-16)
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--link"],
         ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--geometry"],
-        # S33-f (AC-f-2, AC-S33-3): every Lakeside sit point holds every body the cast names within
-        # 20 mm of the drawn seat; a body it cannot build (LFS pointers) FAILS by name, and ci_godot
-        # asserts `bodies N requested, 0 not built` (S34-f, red team R6)
-        ["python3", "scripts/ci_godot.py", "slice", "--world=lakeside", "--sit-points"],
-        # S34-f (SD-34f-7 items 1-3, 5): Social Café's and Market Town's disclosed points (the café's and the
-        # street benches') each have a depiction, a pelvis over the drawn seat with margin, and every body within
-        # 20 mm; 15 points x 23 bodies take ~870 s locally, so the limit is twice the default
-        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=social-cafe", "--sit-points"],
-        ["python3", "scripts/ci_godot.py", "slice", "--limit", "1800", "--world=market-town", "--sit-points"],
+        # The three worlds' `--sit-points` probes (S33-f AC-f-2, S34-f SD-34f-7 items 1-5) are not here: ci.yml's
+        # seat3d gate runs them per pull request, with the cast's real bodies, on every full run and every change
+        # that can move a seat (scripts/ci_seat3d.py, ARC-154). Here, with real bodies, Lakeside's outran ci_godot's
+        # 900 s (nightly 49079289981; the gate measured 1565-3980 s). Operator ruling 2026-12-12, option (b).
         # SJ C3: the world-agnostic join check (seated, a place disclosed, then leave; nothing submitted),
         # self-hosted so CI needs no external server
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--join-check"],
@@ -380,8 +397,11 @@ LAYERS.update({
 # The nightly's layers record how they ended (artifacts/nightly/layer-<layer>.txt): `started`, then
 # `passed` or `failed at: <command>`. The night's verdict reads it, so that a layer that never started is
 # INCONCLUSIVE and one that ran and failed is FAIL (I-13c-3). Per-PR layers write nothing.
+# `farfield` is also the per-PR `farfield` job's layer (ci.yml), so that job writes a nightly status file too. That
+# is harmless: only nightly.yml's jobs upload artifacts/nightly/, and the per-PR job is judged by its exit status
+# through `test` (#763 review N1).
 NIGHTLY_LAYERS = {
-    "parity-long", "stability", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
+    "parity-long", "stability", "stability-replay", "stability-slow", "farfield", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
     "memory-scale-12", "memory-scale-100", "speech", "optional",
 }
 
@@ -477,9 +497,23 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
         "cargo", "test", "-p", "mineworld-cli", "--test", "correction_memory", "--",
         "--ignored", "--exact", "she_answers_with_the_corrected_place_after_a_restart",
     ]),
+    # B2 (pr-dialogue-b2-fact-recalls.md §8.3): the three dry cases of the fact-recall checks, the same scenario under
+    # the gate's configuration with scripted models (`correction_b2_cognition.py`).
+    ("cognition/lm-controller", [
+        "cargo", "test", "-p", "mineworld-cli", "--test", "correction_memory", "--",
+        "--ignored", "b2_dry_case_", "--test-threads=1",
+    ]),
     # S31-d AC-d-11: the price clerk on a scripted LM (the real cognition process) and on `price-reporter`
     # post the same kind of notice, in two worlds; ignored in `core` for the same reason as Milestone D.
     ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "price_reporter_lm", "--",
+                                 "--ignored"]),
+    # MA-3b (ARC-383): `run --cognition` with a scripted stub child, run by the workspace's interpreter; ignored in
+    # `core` for the same reason. Its refusals start no child and run in `core`.
+    ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "lockstep_run", "--",
+                                 "--ignored"]),
+    # FR-1 (ARC-396, I-FR-3): one save read by lockstep, `perceived`, a joined client and a resumed lockstep run gives
+    # one Observation, wordings included; ignored in `core` for the same reason.
+    ("cognition/lm-controller", ["cargo", "test", "-p", "mineworld-cli", "--test", "worded_parity", "--",
                                  "--ignored"]),
     # The memory scale probe (step-28 §15.1.6, AS28-12' approved 2026-12-06): the café for 70 days through the debug
     # binary, about 4 min. A pseudo-area, not a path: scripts/ci_impact.py PROBE_PATHS selects it. `-m scale_probe`
@@ -755,6 +789,11 @@ CARGO_RUNNING = re.compile(r"^\s*(?:Running|Doc-tests)\s+(.*)$")
 # nextest's status line for a failed test: `FAIL [   0.010s] (1/9) mineworld-cli::far_field name` (the
 # counter appears in newer versions); TIMEOUT and SIGSEGV-style aborts are failures too (DEP-163).
 NEXTEST_FAILED = re.compile(r"^\s*(?:FAIL|TIMEOUT|SIGSEGV|SIGABRT|ABORT)\s+\[[^\]]*\]\s+(?:\([^)]*\)\s+)?(\S+)\s+(.+?)\s*$")
+# A test that could not reach its judgement says so: its panic message begins `INCONCLUSIVE:` (the Godot checks
+# killed at their slice limit, client_far_field.rs). libtest prints `thread '<name>' (<id>) panicked at <file>:` and
+# the message on the next line; its summary `test result: FAILED. N passed; M failed; …` counts the failures.
+PANICKED = re.compile(r"^thread '([^']+)'(?: \(\d+\))? panicked at ")
+TEST_RESULT = re.compile(r"^test result: FAILED\. \d+ passed; (\d+) failed;")
 
 
 def is_test(command: list[str]) -> bool:
@@ -774,6 +813,7 @@ def stream(command: list[str]) -> tuple[int, list[str]]:
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     lines: list[str] = []
+    after_panic = False
     assert process.stdout is not None
     for raw in process.stdout:
         sys.stdout.flush()
@@ -781,9 +821,30 @@ def stream(command: list[str]) -> tuple[int, list[str]]:
         sys.stdout.buffer.flush()
         line = raw.decode("utf-8", errors="replace")
         clean = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line).rstrip("\r\n")
-        if CARGO_RUNNING.match(clean) or TEST_FAILED.match(clean) or NEXTEST_FAILED.match(clean):
+        if (after_panic or CARGO_RUNNING.match(clean) or TEST_FAILED.match(clean) or NEXTEST_FAILED.match(clean)
+                or PANICKED.match(clean) or TEST_RESULT.match(clean)):
             lines.append(clean)
+        after_panic = bool(PANICKED.match(clean))
     return process.wait(), lines
+
+
+def inconclusive_in(lines: list[str]) -> list[str]:
+    """`test: first line of its message` for each test whose panic message begins `INCONCLUSIVE:`, when every
+    test that failed was one (the `test result:` counts match the panics); otherwise [] and the command failed.
+    A command with no panic and no count proves nothing either way, so it is a failure too."""
+    panics: list[tuple[str, str]] = []
+    failed = 0
+    for index, line in enumerate(lines):
+        panicked = PANICKED.match(line)
+        if panicked:
+            message = lines[index + 1] if index + 1 < len(lines) else ""
+            panics.append((panicked.group(1), message))
+        counted = TEST_RESULT.match(line)
+        if counted:
+            failed += int(counted.group(1))
+    if not panics or failed != len(panics) or not all(m.startswith("INCONCLUSIVE:") for _, m in panics):
+        return []
+    return [f"{name}: {message}" for name, message in panics]
 
 
 def failures_in(lines: list[str]) -> list[str]:
@@ -836,6 +897,7 @@ def run(layer: str, shard: str | None = None, archive: Path | None = None, selec
     commands = commands_of(layer, shard, archive, selection, areas)
     failed: list[tuple[list[str], int]] = []
     failures: list[str] = []
+    inconclusive: dict[int, list[str]] = {}  # index into `failed`: a test command whose every failure was one
     for command in commands:
         print(f"[ci] $ {shlex.join(command)}", flush=True)
         began = time.monotonic()
@@ -852,8 +914,11 @@ def run(layer: str, shard: str | None = None, archive: Path | None = None, selec
                 print(f"[ci] invalid/missing nextest result: {error}", flush=True)
                 status = status or 2
         if status != 0:
+            unreached = inconclusive_in(lines) if is_test(command) and command[:2] == ["cargo", "test"] else []
+            if unreached:
+                inconclusive[len(failed)] = unreached
             failed.append((command, status))
-            failures += failures_in(lines)
+            failures += failures_in(lines) or [f"`{test}`" for test in unreached]
             # A failing `cargo test` does not stop the layer: every later test binary still runs and
             # reports (F-1), and the layer fails at the end. Any other failure stops it, as before.
             if not is_test(command):
@@ -861,7 +926,14 @@ def run(layer: str, shard: str | None = None, archive: Path | None = None, selec
     if failed:
         if measured:
             disk("after (failed)")
-        for command, status in failed:
+        for index, (command, status) in enumerate(failed):
+            if index in inconclusive:
+                # The night reads `inconclusive at:` as INCONCLUSIVE, never as a pass (ci_nightly.judge_job); the
+                # job still fails, so a per-PR gate never reads it as green either.
+                tests = "; ".join(inconclusive[index])
+                print(f"[ci] layer {layer} INCONCLUSIVE at: {shlex.join(command)}: {tests}", flush=True)
+                result(layer, f"inconclusive at: {shlex.join(command)} (exit {status}): {tests}")
+                continue
             print(f"[ci] layer {layer} FAILED at: {shlex.join(command)}", flush=True)
             result(layer, f"failed at: {shlex.join(command)} (exit {status})")
         write_failure_summary(layer, shard, failed, failures)

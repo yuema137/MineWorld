@@ -275,6 +275,9 @@ def test_no_id_is_ever_converted_to_a_number() -> None:
         "int(rendered.fallback)",
         'int(involved and record.salience == "notable")',
         "int(value)",
+        # A wording's placeholder index `{n}` (FR-1, `memory/render/worded.py`): a position in its refs list,
+        # never an id.
+        "int(match.group(1)",  # the regex stops at the first `)`
     }
 
 

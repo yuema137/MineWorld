@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ac10_harness import unlabelled_digits
 from memory_fixtures import (
     ALICE,
     BOB,
@@ -9,6 +10,7 @@ from memory_fixtures import (
     CAROL,
     DEV,
     arrived,
+    conversation_ended,
     entered,
     fact,
     names_of_everyone,
@@ -54,6 +56,80 @@ def test_speech_renders_as_heard_said_and_overheard() -> None:
     assert gists["1"] == "I am called Alice Moreau"
     assert gists["2"] == "I learned the name Bob Achterberg"
     assert report.decode_fallbacks == 0
+
+
+def test_a_conversations_end_is_remembered_with_its_extent_from_each_side() -> None:
+    # action-duration D-AD-1: not the generic "conversation-ended at …, with me" line.
+    day_one_noon = 12 * 3600
+    gists, report = _gists(
+        [
+            conversation_ended(
+                10, day_one_noon + 601, BOB, ALICE, CAFE, day_one_noon, day_one_noon + 300, 4
+            ),
+            conversation_ended(
+                11, day_one_noon + 602, ALICE, BOB, CAFE, day_one_noon, day_one_noon + 60, 1
+            ),
+            conversation_ended(12, 90_000, BOB, CAROL, CAFE, 86_000, 87_000, 2),
+        ]
+    )
+    assert gists["10"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:05 (4 exchanges)"
+    assert gists["11"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:01 (1 exchange)"
+    assert (
+        gists["12"]
+        == "Bob Achterberg talked with Carol Mensah, Day 1 23:53 to Day 2 00:10 (2 exchanges)"
+    )
+    assert report.decode_fallbacks == 0
+    # AP4-4 (d): every number stands in a labelled field, so no entity id can hide in the line.
+    assert [unlabelled_digits(gists[key]) for key in ("10", "11", "12")] == [None, None, None]
+
+
+def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
+    # pr-conversation-closings C2: a farewell by either party, a length closing, a silence, a line begun
+    # anew; the schema-1 fact above has no `how` and reads as before.
+    noon = 12 * 3600
+    gists, report = _gists(
+        [
+            conversation_ended(
+                20, noon + 301, BOB, ALICE, CAFE, noon, noon + 300, 4, farewell_by=ALICE
+            ),
+            conversation_ended(
+                21, noon + 301, ALICE, BOB, CAFE, noon, noon + 300, 4, farewell_by=BOB
+            ),
+            conversation_ended(
+                22, noon + 3180, ALICE, BOB, CAFE, noon, noon + 3150, 106, how="length"
+            ),
+            conversation_ended(
+                23, noon + 601, BOB, ALICE, CAFE, noon, noon + 300, 4, how="silence"
+            ),
+            conversation_ended(24, noon + 60, BOB, ALICE, CAFE, noon, noon, 1, how="begun-anew"),
+            conversation_ended(
+                25, noon + 301, BOB, CAROL, CAFE, noon, noon + 300, 2, farewell_by=CAROL
+            ),
+            conversation_ended(
+                26, noon + 3180, BOB, CAROL, CAFE, noon, noon + 3150, 9, how="length"
+            ),
+        ]
+    )
+    extent = "Day 1, 12:00\N{EN DASH}12:05 (4 exchanges)"
+    assert (
+        gists["20"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg and I said goodbye"
+    )
+    assert (
+        gists["21"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg and I said goodbye"
+    )
+    assert gists["22"] == (
+        "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:52 (106 exchanges);"
+        " we talked until we had to stop"
+    )
+    assert gists["23"] == f"I talked with Bob Achterberg, {extent}"
+    assert gists["24"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:00 (1 exchange)"
+    assert gists["25"] == (
+        "Bob Achterberg talked with Carol Mensah, Day 1, 12:00\N{EN DASH}12:05 (2 exchanges);"
+        " Bob Achterberg and Carol Mensah said goodbye"
+    )
+    assert gists["26"].endswith("; they talked until they had to stop")
+    assert report.decode_fallbacks == 0
+    assert all(unlabelled_digits(gists[key]) is None for key in gists)
 
 
 def test_quoted_words_cannot_close_the_quote_or_break_the_line() -> None:
@@ -252,63 +328,27 @@ def _notice(
     )
 
 
-def test_a_notice_is_remembered_with_its_publisher_and_its_end() -> None:
-    # AC-b-10: the gist names the publisher, the topic and when the notice stops being valid, in recall's
-    # own `Day n HH:MM` (13 600 s is day 1, 03:46). A text body is quoted.
-    gists, report = _gists(
-        [
-            _notice(10, 10_000, BOB, {"text": "The market opens late tomorrow."}, until=13_600),
-            _notice(11, 10_100, ALICE, {"text": "Fresh bread at noon."}, until=97_200),
-        ]
+def test_a_notice_is_remembered_in_the_words_the_notices_pack_gives_it() -> None:
+    # FR-1 C5 (ARC-396): notices words its own fact; the cognition plug-in is deleted. The wording here is the one
+    # `systems/notices/src/wording.rs` writes for a person's text notice, from another reader's side.
+    plain = _notice(10, 10_000, BOB, {"text": "The market opens late tomorrow."}, until=13_600)
+    worded = PerceivedEvent.model_validate(
+        {
+            **plain.model_dump(mode="json"),
+            "wording": {
+                "text": "{0} posted on news.daily until {1}: «The market opens late tomorrow.»",
+                "refs": [{"entity": {"id": str(BOB), "as": "person"}}, {"instant": 13_600}],
+            },
+        }
     )
+    unworded = _notice(11, 10_100, ALICE, {"text": "Fresh bread at noon."}, until=97_200)
+    gists, report = _gists([worded, unworded])
     assert gists["10"] == (
-        "Bob Achterberg posted news.daily (valid until Day 1 03:46): «The market opens late tomorrow.»"
+        "Bob Achterberg posted on news.daily until Day 1 03:46: «The market opens late tomorrow.»"
     )
-    assert gists["11"] == "I posted news.daily (valid until Day 2 03:00): «Fresh bread at noon.»"
-    assert report.decode_fallbacks == 0
-
-
-def test_a_price_notice_names_six_lines_and_counts_the_rest_without_any_id() -> None:
-    # AC-b-10: eight lines, six shown, then how many more. No item has a name this seat knows, so each is
-    # "an item": a rendered line never shows an entity id (P4-5; D-S31b-4).
-    items = [f"71000000{index:02d}" for index in range(1, 9)]
-    lines: list[JsonValue] = [
-        {"item": item, "price": 100 * (index + 1), "basis": 3} for index, item in enumerate(items)
-    ]
-    gists, report = _gists([_notice(10, 10_000, BOB, {"prices": lines}, until=13_600)])
-    assert gists["10"] == (
-        "Bob Achterberg posted prices.ingredients (valid until Day 1 03:46): an item 100, an item 200, "
-        "an item 300, an item 400, an item 500, an item 600 … and 2 more"
-    )
-    assert not any(item in gists["10"] for item in items)
-    assert report.decode_fallbacks == 0
-
-
-def test_a_notice_is_mine_only_when_i_posted_it() -> None:
-    from mineworld_cognition.memory.names import NameBook
-    from mineworld_cognition.memory.render import render
-
-    with seat_view() as store:
-        names = NameBook(store, {})
-        theirs = render(_notice(10, 10, BOB, {"text": "x"}, until=7_200), ALICE, names)
-        mine = render(_notice(11, 10, ALICE, {"text": "x"}, until=7_200), ALICE, names)
-    assert (theirs.mine, mine.mine) == (False, True)
-    assert (theirs.salience, theirs.importance) == ("notable", 400)
-    assert theirs.counterparts == (BOB,)
-    assert mine.counterparts == ()
-
-
-def test_a_notice_that_does_not_decode_falls_back_and_is_counted() -> None:
-    # A body that is both kinds, and one that is neither, are not notices this renderer can read.
-    gists, report = _gists(
-        [
-            _notice(10, 10_000, BOB, {"text": "x", "prices": []}, until=13_600),
-            _notice(11, 10_000, BOB, {}, until=13_600),
-        ]
-    )
-    assert gists["10"].startswith("notice-published at somewhere")
+    # With no plug-in left, a notice nobody worded is remembered as any unworded fact is.
     assert gists["11"].startswith("notice-published at somewhere")
-    assert report.decode_fallbacks == 2
+    assert report.decode_fallbacks == 0
 
 
 FLOWERS = EntityId("4000000040")

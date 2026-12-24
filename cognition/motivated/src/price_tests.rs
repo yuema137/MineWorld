@@ -17,7 +17,6 @@ const GRACE: u64 = 4;
 const STORE: u64 = 31;
 const BREAD: u64 = 11;
 const PACE: SimDuration = SimDuration::from_seconds(900);
-const STRIDE: SimDuration = SimDuration::from_seconds(30);
 /// Index 2 of the 240-minute period that starts at 08:00 on day 2: bread's.
 const BREAD_SLOT: i64 = 86_400 + 8 * 3_600 + 2 * 900;
 
@@ -104,8 +103,7 @@ fn payload(request: &ActionRequest) -> Value {
 #[test]
 fn a_motivated_keeper_moves_toward_the_suggestion_at_its_index() {
     let toward = parameters(json!({ "sell": { "policy": "toward-suggestion" } }));
-    let decided =
-        decide(toward.settings(), 7, PACE, STRIDE, &store(BREAD_SLOT)).expect("a request");
+    let decided = decide(toward.settings(), 7, PACE, PACE, &store(BREAD_SLOT)).expect("a request");
     assert_eq!(decided.action_type().as_str(), "set-price");
     assert_eq!(
         payload(&decided),
@@ -115,7 +113,7 @@ fn a_motivated_keeper_moves_toward_the_suggestion_at_its_index() {
     let plain = MotivatedParameters::default();
     for n in 0..16 {
         let at = BREAD_SLOT + n * 900;
-        let decided = decide(plain.settings(), 7, PACE, STRIDE, &store(at));
+        let decided = decide(plain.settings(), 7, PACE, PACE, &store(at));
         assert!(
             decided.is_none_or(|request| request.action_type().as_str() != "set-price"),
             "consult {n}"

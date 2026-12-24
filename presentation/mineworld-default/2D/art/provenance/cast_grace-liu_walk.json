@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.2867,
     "cell": [
-      66,
+      67,
       111
     ],
     "anchor": [
@@ -60,9 +60,9 @@
     "hold_slide_mm": 107.2,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "grace-liu.gltf",
-    "source_sha256": "2473e58e0af64573b3862ec841ac13337287e996c4f5783f6d1bb74f9f81c4d5",
-    "source_bin_sha256": "23737613a7f75f814e43e65ad9fb7736397d1a544f9034b5c9f712200b115bd1",
-    "pose_sha256": "ed3cb3b6a1ca3993c712903f1e812aaea9f8ba28c94d777db4794d744c43a22c",
+    "source_sha256": "a925a8e68acda1e22cc8e3fa768508744401fc9eca74c9afadf37a5770eb5532",
+    "source_bin_sha256": "f3fca2d8e8107fbf029c06ea948b7786445286490095091a0cc105503d1218fb",
+    "pose_sha256": "421e61675a0b764eb2ad53e2899e9441cff8d9bc49ac8fc9eba84d71b49ba5cd",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "62e6e7b0b1379dea0f3ad249fbc83ced7148c916a9608026ad55dedcccfc5157"
   },
   "license": {
     "redistribution_allowed": true,

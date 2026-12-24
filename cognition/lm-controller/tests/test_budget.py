@@ -93,6 +93,27 @@ def test_the_21st_call_in_a_wall_hour_is_refused_before_the_backend() -> None:
     assert backend.calls == 22  # 20 + bob + later: the refused call never reached it
 
 
+def test_affords_answers_the_precheck_without_a_call_a_charge_or_a_notice() -> None:
+    """B2 §4: the consult asks before an attribution re-ask whether the ledger would admit one more call."""
+    clock = FakeClock()
+    backend = ScriptedBackend(_answer)
+    ledger = MemoryLedger()
+    gateway = _gateway(backend, ledger, clock, BudgetPolicy(calls_per_wall_hour=2))
+
+    async def session() -> list[bool]:
+        seen = [gateway.affords(ALICE, request("a"))]
+        await gateway.complete(ALICE, request("a"))
+        seen.append(gateway.affords(ALICE, request("b")))
+        await gateway.complete(ALICE, request("b"))
+        seen.append(gateway.affords(ALICE, request("c")))
+        seen.append(gateway.affords(BOB, request("c")))
+        return seen
+
+    assert run(session()) == [True, True, False, True]
+    assert backend.calls == 2, "asking never calls"
+    assert ledger.window(ALICE, clock.now(), 3600).calls == 2, "asking never charges"
+
+
 def test_a_call_that_could_exceed_the_daily_tokens_is_refused_before_it_is_made() -> None:
     # (iii): the reservation is the estimated input plus every output token the call may use.
     backend = ScriptedBackend(

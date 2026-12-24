@@ -45,18 +45,12 @@ use gdscript::lex;
 mod client_3d;
 
 /// The GDScript string literals that name an action: (file, literal, why it may be written there).
-const ACTION_LITERALS: [(&str, &str, &str); 44] = [
+const ACTION_LITERALS: [(&str, &str, &str); 42] = [
     (
         "clients/2d/scripts/intents.gd",
         "walk-to",
         "composed by the 2D client's only submitter: a click on the floor asks the server to plan the \
-         walk (walk-to, ARC-75); the server routes and the client paces, as every client does",
-    ),
-    (
-        "clients/2d/scripts/intents.gd",
-        "walk-step",
-        "composed by the 2D client's only submitter: a click on the floor asks the server to plan the \
-         walk (walk-step, ARC-75); the server routes and the client paces, as every client does",
+         walk (walk-to, ARC-75); the server routes and walks it (ARC-391), as for every client",
     ),
     (
         "clients/2d/scripts/intents.gd",
@@ -175,12 +169,6 @@ const ACTION_LITERALS: [(&str, &str, &str); 44] = [
         "walk-to",
         "the 3D client's one request builder asks the server to plan a walk (ARC-75), as the 2D client's \
          intents.gd does; a probe walks through it, never building the request itself",
-    ),
-    (
-        client_3d!("scripts/slice/intents.gd"),
-        "walk-step",
-        "the 3D client's one request builder steps the walk the server planned (ARC-75, `ADOPTION.md` §4.2), \
-         as the 2D client's intents.gd does; the server routes and the client paces (S34-f C5)",
     ),
     (
         client_3d!("scripts/slice/intents.gd"),

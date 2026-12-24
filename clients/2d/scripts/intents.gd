@@ -15,7 +15,7 @@ extends Node
 
 ## The action types this client composes. `scripts/check_client_rules.py` reads this list: no other
 ## script may hold one of these as a string literal.
-const COMPOSED := ["move", "walk-to", "walk-step", "talk", "invite", "accept-invitation", "decline-invitation", "join-group-activity", "leave-group-activity", "sleep", "throw", "list-for-sale", "set-price", "withdraw", "propose-price", "accept-proposal", "decline-proposal", "withdraw-proposal"]
+const COMPOSED := ["move", "walk-to", "talk", "invite", "accept-invitation", "decline-invitation", "join-group-activity", "leave-group-activity", "sleep", "throw", "list-for-sale", "set-price", "withdraw", "propose-price", "accept-proposal", "decline-proposal", "withdraw-proposal"]
 
 ## The seller actions this client composes from the trade panel (S31-e §5.4, `clients/shared/TRADE.md` §5.2):
 ## what the player supplies, which rows of the panel each serves, and the wording of its button. The shared
@@ -35,6 +35,10 @@ const TRADE_INPUTS := {
 ## complete offers, sent as offered; this file composes neither, and nothing reads their verdict here (R3).
 const SIT := "sit"
 const STAND := "stand"
+
+## The composed action a typed line is said with: `held_talk.gd` holds a line while the world offers it
+## `busy` (PR CC-d, Q-CCd-6 (A)) and, when it lets the line go, sends it through `compose` like any other.
+const TALK := "talk"
 
 ## The one event type the client reads to draw (`scene/objects.gd`): the owner's statement that an
 ## object moved, with the path to play (`bodies`' `object-moved`, ARC-342). Named here, beside the
@@ -70,14 +74,9 @@ func move(place: String, local: Dictionary, yaw_mdeg: Variant) -> String:
 
 
 ## Asks to walk to `destination` — `{place: <Location>}` or `{person: <PersonId>}` — the server
-## planning the route (`ADOPTION.md` §4.2, `ARC-75`). Returns the token, or "".
+## planning the route and walking it (`ADOPTION.md` §4.2, `ARC-75`, `ARC-391`). Returns the token, or "".
 func walk_to(destination: Dictionary) -> String:
 	return link.client.submit("walk-to", null, {"to": destination})
-
-
-## Asks for the next stride of my own walk (no payload; the walk is the world's). Returns the token.
-func walk_step() -> String:
-	return link.client.submit("walk-step", null, {})
 
 
 ## Whether this client knows how to ask for an incomplete affordance of `action_type` from the menu.

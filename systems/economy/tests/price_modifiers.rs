@@ -118,6 +118,7 @@ fn load(scratch: &Scratch) -> Loaded {
         ids,
         facts,
         providers,
+        ..
     } = WorldPack::read(scratch.path())
         .expect("reads")
         .assemble()

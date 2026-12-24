@@ -32,15 +32,17 @@ from pydantic import (
 from mineworld_cognition.backend.model import ModelBackend
 from mineworld_cognition.backend.providers import (
     PRESETS,
+    Effort,
     OutputLimit,
     PresetName,
+    PromptCache,
     Reasoning,
     StructuredOutput,
     TemperatureMode,
 )
 from mineworld_cognition.budget import BudgetPolicy, Clock, MemoryLedger, SqliteLedger, SystemClock
 from mineworld_cognition.errors import ConfigError
-from mineworld_cognition.gateway import Budget, ModelGateway, Router, Tier
+from mineworld_cognition.gateway import Budget, Lockstep, ModelGateway, Router, Tier
 from mineworld_cognition.memory.config import MemoryConfig, SharingModeUnavailable
 from mineworld_cognition.record import Cassette, RecordingBackend, ReplayBackend
 
@@ -167,7 +169,28 @@ class BackendConfig(ConfigModel):
         default="unset",
         description=(
             "The reasoning effort the server should use: `off`, `low`, `medium` or `high`. `unset` "
-            'sends no reasoning setting. Not allowed with `kind = "anthropic"`.'
+            'sends no reasoning setting. With `kind = "anthropic"`, `off` disables thinking, and '
+            "`low`, `medium` or `high` send that effort with the model's adaptive thinking (then "
+            "`effort` must stay `unset`); older Claude models refuse these settings."
+        ),
+    )
+    effort: Effort = Field(
+        default="unset",
+        description=(
+            "How much effort a Claude model spends, set apart from whether it thinks: `low`, `medium` "
+            'or `high`. `unset` sends none, leaving the model\'s default. Only with `kind = "anthropic"`, '
+            "and not together with `reasoning` set to `low`, `medium` or `high`. Pin the model's "
+            'documented default with `reasoning = "off"` for a run that must not drift if the server\'s '
+            "default changes."
+        ),
+    )
+    prompt_cache: PromptCache = Field(
+        default="off",
+        description=(
+            "`system` asks the server to cache each request's system prompt for 5 minutes, which "
+            "lowers the cost of later requests that repeat it; it never changes an answer. Token "
+            "ceilings still count the cached tokens in full. `off` sends no cache setting. `system` "
+            'is allowed only with `kind = "anthropic"`.'
         ),
     )
     temperature: TemperatureMode = Field(
@@ -191,6 +214,16 @@ class BackendConfig(ConfigModel):
         description=(
             "Seconds to wait for one answer from this backend, from 1 to 3600. Unset means this "
             "table sets no request timeout."
+        ),
+    )
+
+    consult_deadline_s: Annotated[int, Field(ge=1, le=120)] | None = Field(
+        default=None,
+        description=(
+            "Wall seconds from a trigger's receipt to the submit for the seats whose `social` tier uses this "
+            "backend, from 1 to 120: a slow local model may need more than a hosted one. It is keyed on the backend "
+            "of the `social` tier, and applies to every consult of those seats, even one routed to another tier. "
+            "Between a seat's own override and `[controller]` consult_deadline_s; unset uses `[controller]`."
         ),
     )
 
@@ -259,10 +292,19 @@ class BackendConfig(ConfigModel):
                 raise ValueError(
                     'structured_output: kind = "anthropic" supports "json_schema" or "none"'
                 )
-            if self.reasoning != "unset":
-                raise ValueError('reasoning: kind = "anthropic" does not map a reasoning setting')
             if self.output_limit != "max_tokens":
                 raise ValueError('output_limit: kind = "anthropic" always sends max_tokens')
+            if self.effort != "unset" and self.reasoning not in ("unset", "off"):
+                raise ValueError(
+                    f'effort: reasoning = "{self.reasoning}" already sets the effort; set one of them'
+                )
+        elif self.effort != "unset":
+            raise ValueError('effort: only kind = "anthropic" maps an effort setting')
+        elif self.prompt_cache != "off":
+            raise ValueError(
+                'prompt_cache: only kind = "anthropic" maps a cache setting; an OpenAI-compatible '
+                "server caches on its own"
+            )
         return self
 
 
@@ -367,6 +409,14 @@ class ControllerConfig(ConfigModel):
             " part begin, from 5 to 120."
         ),
     )
+    shuffle_people: bool = Field(
+        default=False,
+        description=(
+            "Whether the prompt shows `People here` and `I can talk to` in an order drawn per consult from the seat,"
+            " the trigger and the world instant (G-13), so that a person's place in a list carries no information;"
+            " `false` keeps the world's order. The draw is seeded, so a recording replays."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -382,6 +432,51 @@ class ControllerConfig(ConfigModel):
             " The prompt's own frame stays English."
         ),
     )
+    consult_minutes: Annotated[int, Field(ge=0, le=1440)] = Field(
+        default=0,
+        description=(
+            "World minutes from a conversation's start during which a line spoken to the seat in it is consulted"
+            " (pr-conversation-closings D-CC-10), from 0 to 1440; later lines are remembered, not consulted. 0, the"
+            " default, is no budget. Its pre-registered value, when §7.1's over-talk outcome switches it on, is 11:"
+            " the median real conversation (Mastroianni et al. 2021, Study 1)."
+        ),
+    )
+    speakers_waiting: Annotated[int, Field(ge=1, le=16)] = Field(
+        default=4,
+        description=(
+            "How many people's lines to the seat may wait at once, one line per person, from 1 to 16. A line that finds"
+            " them all taken is remembered, never consulted, and counted (`unasked_full`). The default is the usual"
+            " largest conversation, four people (Dunbar, Duncan & Nettle 1995), so three of them speaking to me and"
+            " one passer-by."
+        ),
+    )
+    daily_life: bool = Field(
+        default=True,
+        description=(
+            "Whether the seat is consulted on its own life's turns (pr-lm-daily-life r5): when a walk it chose ends"
+            " (`reached`), when a part of its own agenda begins (`agenda`), and on the interim rhythm"
+            " (`think_every_minutes`). `false` pins all three off, as a bounded live check or a counterfactual does;"
+            " the home and day lines of the prompt stay, since they only state disclosed facts."
+        ),
+    )
+    think_every_minutes: Annotated[int, Field(ge=0, le=240)] = Field(
+        default=60,
+        description=(
+            "INTERIM until the motivation pack, then off by default (operator, 2026-12-13: a fixed rhythm is too"
+            " rigid; people think when they perceive a change, when a felt state crosses a band, and when their own"
+            " activity ends or commitment comes). The period of the seat's thinking rhythm in world minutes: 0 is off,"
+            " else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult"
+            " restarts it, and each seat's first tick has a seeded phase. The default, 60, and the sweep 30/60/120"
+            " are the ruling on the emergence audit (2026-12-13, audit-emergence.md §7.1, Q-EM-1); the period is"
+            " reported with every run, and its effect is a measured finding."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _rhythm_off_or_bounded(self) -> Self:
+        if 0 < self.think_every_minutes < 15:
+            raise ValueError("think_every_minutes is 0 (off) or from 15 to 240")
+        return self
 
 
 TOPIC_ID = r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$"
@@ -448,6 +543,15 @@ class ControllerOverrides(ConfigModel):
     )
     locale: SeatLocale | None = Field(
         default=None, description="Overrides `[controller]` locale for this seat."
+    )
+    shuffle_people: bool | None = Field(
+        default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
+    daily_life: bool | None = Field(
+        default=None, description="Overrides `[controller]` daily_life for this seat."
+    )
+    think_every_minutes: Annotated[int, Field(ge=0, le=240)] | None = Field(
+        default=None, description="Overrides `[controller]` think_every_minutes for this seat."
     )
 
 
@@ -527,9 +631,15 @@ def layer_policy(
 
 
 def controller_for(config: CognitionConfig, seat: str) -> ControllerConfig:
-    """The seat's controller bounds: `[controller]` with the seat's overrides applied, validated."""
+    """The seat's controller bounds: `[controller]`, then the `consult_deadline_s` of the backend its `social` tier
+    uses (B2, operator ruling 2026-12-07: a reply deadline per backend), then the seat's own overrides, validated."""
     seat_override = config.seat_overrides.get(seat)
     merged = config.controller.model_dump()
+    # Keyed on the `social` tier's backend: a seat's consults go through that tier today, and the deadline applies to
+    # every consult of the seat, even one a later change routes to another tier (red team 774-771 N4).
+    social = config.backends.get(config.tiers.get("social", ""))
+    if social is not None and social.consult_deadline_s is not None:
+        merged["consult_deadline_s"] = social.consult_deadline_s
     if seat_override is not None:
         merged.update(seat_override.controller.model_dump(exclude_none=True))
     return ControllerConfig.model_validate(merged)
@@ -633,6 +743,14 @@ class CognitionConfig(ConfigModel):
             "`seat_overrides` is used so that `seats` can name the subset of seats (D-P6b-3)."
         ),
     )
+    lockstep_attempts: Annotated[int, Field(ge=1, le=10)] = Field(
+        default=3,
+        description=(
+            "Under `--lockstep` (`mineworld run --cognition`) only: how many times one model call is sent, the "
+            "same request each time, before the process reports the model unavailable and the run stops "
+            "(resumable), from 1 to 10. A hosted seat ignores it."
+        ),
+    )
 
     @field_validator("invite_env")
     @classmethod
@@ -730,15 +848,17 @@ def build_router(
     *,
     clock: Clock | None = None,
     scripted: ModelBackend | None = None,
+    lockstep: Lockstep | None = None,
 ) -> Router:
-    """Builds every tier's gateway. Only `live` and `record` import the adapter or read a key."""
+    """Builds every tier's gateway. Only `live` and `record` import the adapter or read a key. `lockstep` is
+    `run --cognition`'s rule, shared by every gateway of the process (`gateway.Lockstep`)."""
     policy = BudgetPolicy.model_validate(config.budgets.model_dump(exclude={"ledger"}))
     ledger = (
         MemoryLedger()
         if config.budgets.ledger is None
         else SqliteLedger(Path(config.budgets.ledger))
     )
-    budget = Budget.of(policy, ledger, clock or SystemClock())
+    budget = Budget.of(policy, ledger, clock or SystemClock(), lockstep)
     mode = config.recording.mode
     gateways: dict[str, ModelGateway] = {}
     if mode == "replay":

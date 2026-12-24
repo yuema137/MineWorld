@@ -57,10 +57,6 @@ CONTINUITY_FROM_DAY = 8
 EXPLAINED_IDS = 1_000
 SAMPLE_SEED = 7
 FILE_SLACK = 8 * MIB
-RSS_SLACK = 256 * MIB
-RECORD_BYTES = 512
-CACHE_RECORDS = 0
-"""No record LRU exists (QS28f-1 as ruled), so AS28-17's `cache_records` term is 0 (R-S28g-f-1)."""
 SHARED_STATE = 0.70
 """AS28-12' (a) (step-28 §15.1, operator 2026-12-06): the shareable part's physical bytes at most 0.70 of what the
 seats would store alone. A measured bound with a margin, as `K_FILE` is: the largest measured value, 0.577 at
@@ -213,10 +209,8 @@ def tiled_world(source: Path, people: int, out: Path) -> Path:
 
 
 PACE_S = 900
-"""`mineworld run`'s default `--pace` (`tools/cli/src/run.rs` `PACE`), passed explicitly so the stride below is
-computed against the pace the run actually uses."""
-DEFAULT_STRIDE_S = 30
-"""`mineworld run`'s default `--stride` (`RUN_STEP`, `ARC-341`)."""
+"""`mineworld run`'s default `--pace` (`tools/cli/src/run.rs` `PACE`), passed explicitly. The run consults each
+in-process seat on its lattice only, so it takes up to `pace - 1` seats (`ARC-341` note of 2026-12-13, `ARC-391`)."""
 
 
 def seat_count(world: Path) -> int:
@@ -228,18 +222,9 @@ def seat_count(world: Path) -> int:
     return len(cast(list[object], seats))
 
 
-def stride_for(seats: int, pace: int) -> int:
-    """The smallest divisor of `pace` that is at least the run's default stride and greater than `seats`
-    (a run takes at most stride - 1 seats, `ARC-341`): the default for any world it already fits."""
-    for stride in range(DEFAULT_STRIDE_S, pace + 1):
-        if pace % stride == 0 and stride > seats:
-            return stride
-    raise AssertionError(f"no divisor of the pace {pace} s exceeds {seats} seats")
-
-
 def run_world(spec: ScaleSpec, scratch: Path) -> tuple[Path, WorldInstanceId]:
     save = scratch / "save"
-    stride = stride_for(seat_count(spec.world), PACE_S)
+    assert seat_count(spec.world) < PACE_S, "a run takes at most pace - 1 seats"
     _mineworld(
         "run",
         spec.world,
@@ -250,8 +235,6 @@ def run_world(spec: ScaleSpec, scratch: Path) -> tuple[Path, WorldInstanceId]:
         str(spec.days),
         "--pace",
         str(PACE_S),
-        "--stride",
-        str(stride),
         "--save",
         save,
     )

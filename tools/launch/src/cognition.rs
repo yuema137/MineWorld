@@ -219,7 +219,7 @@ impl Setup {
     }
 
     /// Writes `run/assignment.json`: the owned server binary's `decisions <world> --decisions <file>
-    /// --json`, the format-3 document of the same decision list the server was started with. A command
+    /// --json`, the format-4 document of the same decision list the server was started with. A command
     /// that fails, or runs past its patience (then killed), is `AssignmentInvalid`.
     pub fn assignment(&self, bundle: &Bundle, world: &Path) -> Result<PathBuf, Reason> {
         let folder = self.run_folder();

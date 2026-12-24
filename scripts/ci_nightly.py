@@ -70,9 +70,10 @@ JOBS = (
     ("parity-long-linux", "parity-long"), ("parity-long-arm", "parity-long"), ("parity-long-mac", "parity-long"),
     ("parity-long-windows", "parity-long"), ("parity-long", "parity-long"),
     ("stability-linux", "stability"), ("stability-mac", "stability"), ("stability-windows", "stability"),
+    ("stability-windows-slow", "stability"),
     ("clients-linux", "clients"), ("clients-linux-2", "clients"), ("clients-mac", "clients"),
     ("clients-windows", "clients"),
-    ("farfield-windows", "clients"), ("speech-linux", "clients"),
+    ("farfield-linux", "clients"), ("farfield-windows", "clients"), ("speech-linux", "clients"),
     *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),
     # pr-s28g: the 12-person memory scale gate for 300 days, one job per OS (ARC-83 notes of 2026-11-30). The
     # 100-person gate runs weekly and before every release, in WEEKLY_WORKFLOW (operator ruling 2026-11-30).
@@ -269,6 +270,11 @@ def judge_job(outcome: str, layers: dict[str, list[str] | None], steps: dict[str
             unknown.append(f"layer {layer} never started (a setup step failed before it)")
         elif any(line.startswith("failed at: ") for line in lines):
             fails += [f"layer {layer} {line}" for line in lines if line.startswith("failed at: ")]
+            unknown += [f"layer {layer} {line}" for line in lines if line.startswith("inconclusive at: ")]
+        elif any(line.startswith("inconclusive at: ") for line in lines):
+            # Every failure of that command was a test that could not reach its judgement (ci_layer.inconclusive_in):
+            # the night says which, as INCONCLUSIVE, never as a pass.
+            unknown += [f"layer {layer} {line}" for line in lines if line.startswith("inconclusive at: ")]
         elif not any(line.startswith("passed") for line in lines):
             unknown.append(f"layer {layer} started and never finished")
     for step, result in steps.items():
@@ -1287,6 +1293,9 @@ def self_test_weekly_report() -> list[tuple[str, bool]]:
 
 def self_test_verdicts() -> list[tuple[str, bool]]:
     passed, failed_at = ["started", "passed in 9 s"], ["started", "failed at: cargo test (exit 101)"]
+    unreached = ["started", "inconclusive at: cargo test -p mineworld-cli --test client_far_field (exit 101): "
+                 "the_plain_shot_set: INCONCLUSIVE: the shots did not finish in 3600s; reached: "
+                 "[farfield] warm-up: 29 pipeline compilations at 2954 s"]
     probe_fail = ["verdict FAIL", "probe drive: FAIL (exit 0, 40 s)", "1 DRIVE CHECKS FAILED"]
     probe_none = ["verdict INCONCLUSIVE", "probe drive: INCONCLUSIVE (exit 0, 3 s)", "no summary line"]
     cases = [
@@ -1294,6 +1303,14 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
         ("a layer that failed at a command is FAIL, naming it",
          judge_job("failure", {"l": failed_at}, {}, [], []) == ("FAIL", ["layer l failed at: cargo test (exit 101)"])),
         ("a layer that never started is INCONCLUSIVE (MN-8)", judge_job("failure", {"l": None}, {}, [], [])[0] == "INCONCLUSIVE"),
+        ("#777: a layer whose only failure was a test killed at its limit is INCONCLUSIVE and names it",
+         judge_job("failure", {"l": unreached}, {}, [], [])
+         == ("INCONCLUSIVE", [f"layer l {unreached[1]}"])),
+        ("#777: an INCONCLUSIVE command beside a failed one is FAIL, and says both",
+         judge_job("failure", {"l": [*failed_at, unreached[1]]}, {}, [], [])
+         == ("FAIL", ["layer l failed at: cargo test (exit 101)", f"layer l {unreached[1]}"])),
+        ("#777: an INCONCLUSIVE layer is never PASS, even in a successful job",
+         judge_job("success", {"l": unreached}, {}, [], [])[0] == "INCONCLUSIVE"),
         ("a layer that started and never finished is INCONCLUSIVE",
          judge_job("cancelled", {"l": ["started"]}, {}, [], [])[0] == "INCONCLUSIVE"),
         ("a cancelled job is never PASS", judge_job("cancelled", {"l": passed}, {}, [], [])[0] == "INCONCLUSIVE"),

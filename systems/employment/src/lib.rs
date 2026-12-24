@@ -41,6 +41,10 @@
 mod codec;
 mod lateness;
 mod section;
+mod terms;
+mod wording;
+
+pub use mineworld_employment_notice_requests::{NoticeRequested, NoticeWithdrawalRequested};
 
 pub mod provisions;
 

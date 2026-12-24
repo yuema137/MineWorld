@@ -7,7 +7,9 @@ use mineworld_contracts::{
     WorldTime,
 };
 use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
-use mineworld_movement::{Destination, WalkTo, Walking, Way, Ways, move_offer_requirement};
+use mineworld_movement::{
+    Destination, WALKING_SPEED, WalkTo, Walking, WalkingSpeed, Way, Ways, move_offer_requirement,
+};
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
 
@@ -58,8 +60,8 @@ fn arrived_early_by_chance_i_wait_only_when_going_back_would_not_fit() {
         way_home: true,
         ..View::at_home(at)
     };
-    // The way home is the way here: estimate 360 s, lead 840 s, so the window is 1 200 s.
-    let window = 360 + LEAD;
+    // The way home is the way here: estimate 12 s, lead 318 s, so the window is 330 s.
+    let window = 12 + LEAD;
     assert!(
         held(&there(FROM - window - PACE + 1), &commute),
         "a round trip would not fit: wait"
@@ -72,8 +74,8 @@ fn arrived_early_by_chance_i_wait_only_when_going_back_would_not_fit() {
         !held(&there(FROM - 5_400), &commute),
         "90 minutes early, inside the cap: no longer held"
     );
-    // A commute's own arrival (it set out `LEAD` before `from` and walked 360 s) is always held.
-    assert!(held(&there(FROM - LEAD + 360), &commute));
+    // A commute's own arrival (it set out `LEAD` before `from` and walked 12 s) is always held.
+    assert!(held(&there(FROM - LEAD + 12), &commute));
     // Not held, the agenda sends me home on most seeds.
     let home = (0..SEEDS)
         .filter(|seed| {
@@ -88,7 +90,7 @@ fn arrived_early_by_chance_i_wait_only_when_going_back_would_not_fit() {
 }
 
 fn held(view: &View, commute: &Commute) -> bool {
-    holds(&view.build(), commute, seconds(PACE), seconds(STRIDE))
+    holds(&view.build(), commute, seconds(PACE))
 }
 
 const CAFE: u64 = 1;
@@ -96,12 +98,12 @@ const HOME: u64 = 20;
 const ME: u64 = 3;
 const BOB: u64 = 4;
 const PACE: i64 = 900;
-const STRIDE: i64 = 30;
 /// When the punctual part begins: 05:30 on day 2.
 const FROM: i64 = 86_400 + 5 * 3_600 + 1_800;
-/// 13.4 m and one doorway: 10 + 1 + 1 = 12 strides, 360 s at 30 s; lead 360 × 1.5 + 300 = 840 s.
+/// 13.4 m and one doorway: 10 + 1 + 1 = 12 strides at the default 1 340 mm/s, 12 s (a stride is one
+/// world second, `ARC-391`); lead 12 × 1.5 + 300 = 318 s.
 const LENGTH: i32 = 13_400;
-const LEAD: i64 = 840;
+const LEAD: i64 = 318;
 const SEEDS: u64 = 64;
 
 fn id(raw: u64) -> EntityId {
@@ -216,11 +218,11 @@ impl View {
 }
 
 fn controller(seed: u64, commute: Commute) -> PacedRuleController {
-    PacedRuleController::new(seed, seconds(PACE)).commuting(commute, seconds(STRIDE))
+    PacedRuleController::new(seed, seconds(PACE)).commuting(commute)
 }
 
 fn due(view: &View, commute: Commute) -> Option<PlaceId> {
-    commute.due(&view.build(), seconds(PACE), seconds(STRIDE))
+    commute.due(&view.build(), seconds(PACE))
 }
 
 fn walks_into(request: &ActionRequest) -> Option<PlaceId> {
@@ -236,12 +238,13 @@ fn line(at: i64) -> Heard {
     Heard::new(
         PersonId::new(id(BOB), EntityType::Person).expect("a person"),
         WorldTime::from_seconds(at),
+        WorldTime::from_seconds(at + 1),
         Utterance::new("off to work?").expect("an utterance"),
     )
 }
 
 /// The literal table the Python estimate (`mineworld_sdk.ways`) is checked against too (LE-c,
-/// AC-LE2-6): (length mm, doors, stride s) → (strides, estimate s, lead s at the default policy).
+/// AC-LE2-6): (length mm, doors, speed mm/s) → (strides, estimate s, lead s at the default policy).
 const TABLE: &str = include_str!("../tests/estimate-table.json");
 
 #[test]
@@ -252,29 +255,27 @@ fn strides_estimate_and_lead_follow_the_literal_table() {
     assert!(rows.len() >= 6, "the table is not empty");
     let int = |row: &Value, key: &str| row[key].as_i64().expect(key);
     for row in rows {
-        let (length, doors, stride) = (
+        let (length, doors, speed) = (
             int(row, "length_mm"),
             int(row, "doors"),
-            int(row, "stride_s"),
+            int(row, "speed_mm_s"),
         );
+        let speed = WalkingSpeed::new(u32::try_from(speed).expect("speed")).expect("in range");
         let way = Way {
             place: place(CAFE),
             doors: u8::try_from(doors).expect("doors"),
             length: Millimetres::new(i32::try_from(length).expect("length")),
         };
         assert_eq!(
-            strides(&way),
+            strides(&way, speed),
             int(row, "strides"),
             "{length} mm, {doors} doors"
         );
-        assert_eq!(estimate(&way, seconds(stride)), int(row, "estimate_s"));
-        assert_eq!(
-            commute.lead(Some(&way), seconds(stride)),
-            int(row, "lead_s")
-        );
+        assert_eq!(estimate(&way, speed), int(row, "estimate_s"));
+        assert_eq!(commute.lead(Some(&way), speed), int(row, "lead_s"));
     }
     assert_eq!(
-        commute.lead(None, seconds(STRIDE)),
+        commute.lead(None, WALKING_SPEED),
         7_200,
         "the cap when the way is unknown"
     );

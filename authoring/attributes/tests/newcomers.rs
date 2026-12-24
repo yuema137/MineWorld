@@ -45,7 +45,7 @@ fn profile(catalogue: &Catalogue) -> Profile {
     let file: ProfileFile = serde_saphyr::from_str(&text).expect("decodes");
     let configuration = AttributesConfiguration {
         format: 1,
-        profile: Some("test-town".to_owned()),
+        profile: Some("test-town".to_owned().into()),
         seed: Some("newcomers".to_owned()),
         salt: 0,
         lock: None,

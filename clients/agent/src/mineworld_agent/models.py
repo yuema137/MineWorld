@@ -464,9 +464,9 @@ class PlansLine(AgentModel):
     punctual: bool
     """Whether I mean to be there when it begins, rather than set out then."""
     walk_minutes: int | None
-    """About how many world minutes walking there takes at this session's time scale (one `walk-step` per
-    wall second, so one stride per `time_scale` world seconds; `mineworld_sdk.ways.estimate`). `None` when
-    movement discloses no way to it."""
+    """About how many world minutes walking there takes: a stride a world second at my walking speed
+    (`gait`, `ARC-391`; `mineworld_sdk.ways.estimate`), whatever the time scale. `None` when movement
+    discloses no way to it."""
 
 
 class AcquaintanceLine(AgentModel):
@@ -509,11 +509,38 @@ class NeedLine(AgentModel):
     """The need's level, `0 … 1000`; the pack decides what a level means, not this adapter."""
 
 
+class FeltText(AgentModel):
+    """One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3)."""
+
+    state: WorldText
+    """The state's name in that locale: the owning pack's label."""
+    word: WorldText
+    """The word in that locale: the owning pack's label."""
+
+
+class FeltLine(AgentModel):
+    """One state I feel, from any of my own records' `felt` lists (PS-1 D-PS1-3): the owner's slugs, the
+    band among the state's bands, and the owner's words per locale. Passed on; never translated here."""
+
+    state: Identifier
+    """The state's slug (`hunger`, `sleepiness`, …)."""
+    word: Identifier
+    """The word's slug (`peckish`, `drowsy`, …)."""
+    band: Annotated[int, Field(ge=0)]
+    """Its band, `0 … bands - 1`: severity without knowing the words."""
+    bands: Annotated[int, Field(ge=1)]
+    """How many bands the state has."""
+    texts: dict[str, FeltText]
+    """The owner's words per locale (`en` always)."""
+
+
 class NeedsLine(AgentModel):
     """needs' `Needs`, disclosed to me only: how I feel, in the pack's own words."""
 
     needs: list[NeedLine]
     """Each need of my `words` map, in the record's order."""
+    felt: list[FeltLine] = Field(default_factory=list[FeltLine], exclude_if=lambda value: not value)
+    """What I feel, from every `felt` list of my own records, in record order."""
     food_energy: FoodEnergyLine | None = Field(default=None, exclude_if=lambda value: value is None)
     """My food-energy reserve in kcal, only in a world whose hunger is a reserve (ARC-370)."""
 
@@ -1004,6 +1031,20 @@ class Refused(AgentModel):
     code: RefusalReason
 
 
+class StillSpeaking(AgentModel):
+    """`say` only: the line was not said, because `speaker` (the person spoken to, or I) is still speaking until
+    world second `until`. The world offers no `talk` by or to a person who is speaking, and refuses one `busy`
+    (conversation, `ARC-393`); `until` is what the world discloses about that person (its `speaking` record).
+    Nothing waits: say it again once a view offers talking to that person (`wait` for `offer_available`)."""
+
+    kind: Literal["still_speaking"] = "still_speaking"
+    """Always `still_speaking`."""
+    speaker: Ref
+    """Who is still speaking: the person spoken to, or my own person."""
+    until: int
+    """The world second the line in progress ends, as the world disclosed it."""
+
+
 class SeatLost(AgentModel):
     """The seat ended while the act was in flight; the handle is gone after this answer."""
 
@@ -1012,7 +1053,8 @@ class SeatLost(AgentModel):
 
 
 type Outcome = Annotated[
-    Accepted | Rejected | Unavailable | Refused | SeatLost, Field(discriminator="kind")
+    Accepted | Rejected | Unavailable | Refused | StillSpeaking | SeatLost,
+    Field(discriminator="kind"),
 ]
 """What one act came to (step-27 §5.1)."""
 

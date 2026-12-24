@@ -1,0 +1,126 @@
+[mineworld] run Market Town (market-town): seats alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer; seed 7; to day 30; pace 900s; created after-s7/save/world.sqlite; decisions a2a0e779a366a6e1 (11 rule)
+day 1  revision 1194  facts 4097
+day 2  revision 2303  facts 7648
+day 3  revision 3448  facts 11166
+day 4  revision 4572  facts 14694
+day 5  revision 5701  facts 18152
+day 6  revision 6789  facts 21728
+day 7  revision 7918  facts 25373
+day 8  revision 9054  facts 28968
+day 9  revision 10144  facts 32506
+day 10  revision 11273  facts 35967
+day 11  revision 12384  facts 39758
+day 12  revision 13483  facts 43352
+day 13  revision 14600  facts 46850
+day 14  revision 15729  facts 50771
+day 15  revision 16868  facts 54401
+day 16  revision 17985  facts 57915
+day 17  revision 19145  facts 61775
+day 18  revision 20243  facts 65474
+day 19  revision 21332  facts 69155
+day 20  revision 22438  facts 72994
+day 21  revision 23547  facts 76537
+day 22  revision 24673  facts 80230
+day 23  revision 25783  facts 83980
+day 24  revision 26890  facts 87749
+day 25  revision 27976  facts 91122
+day 26  revision 29097  facts 94751
+day 27  revision 30186  facts 98393
+day 28  revision 31332  facts 101925
+day 29  revision 32430  facts 105407
+day 30  revision 33588  facts 109088
+consults   31680
+requests   accept-invitation accepted 468
+requests   buy accepted 551
+requests   decline-invitation accepted 225
+requests   drink accepted 7
+requests   eat accepted 1282
+requests   give accepted 791
+requests   invite accepted 768
+requests   join-group-activity accepted 120
+requests   kick accepted 1
+requests   leave-group-activity accepted 159
+requests   shove accepted 317
+requests   sit accepted 538
+requests   sleep accepted 335
+requests   talk accepted 3811
+requests   wake accepted 89
+requests   walk-to accepted 7897
+requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 17
+facts      agenda-changed 1182
+facts      alarm-set 335
+facts      appeared 12
+facts      arrived 64440
+facts      became-acquainted 130
+facts      body-formed 4
+facts      calendar-configured 1
+facts      conversation-ended 2485
+facts      conversation-started 2485
+facts      currency-declared 1
+facts      day-began 31
+facts      daylight-changed 180
+facts      economy-configured 1
+facts      fell-asleep 335
+facts      funded 15
+facts      gave-way 3640
+facts      group-activity-ended 468
+facts      group-activity-started 468
+facts      happening-announced 13
+facts      happening-began 12
+facts      happening-ended 12
+facts      happening-withheld 1
+facts      happenings-configured 1
+facts      hired 3
+facts      housed 11
+facts      invitation-accepted 468
+facts      invitation-declined 225
+facts      invited 768
+facts      item-kind-declared 20
+facts      items-consumed 200
+facts      items-produced 323
+facts      items-transferred 1342
+facts      joined-group-activity 120
+facts      left-group-activity 281
+facts      listed 11
+facts      meal-ended 1119
+facts      money-transferred 639
+facts      named 12
+facts      needs-assigned 12
+facts      needs-interactions-configured 1
+facts      nourishment-assigned 10
+facts      object-moved 2
+facts      object-placed 4
+facts      passage-opened 8
+facts      person-entered-place 3119
+facts      person-shoved 317
+facts      persona-authored 9
+facts      place-named 9
+facts      place-shaped 9
+facts      place-sit-points 3
+facts      portion-used 1089
+facts      prices-adjusted 4
+facts      prices-restored 4
+facts      relationship-changed 217
+facts      routine-assigned 12
+facts      sat-down 538
+facts      shift-ended 88
+facts      shift-started 90
+facts      shop-opened 3
+facts      sleep-interactions-configured 1
+facts      sold 551
+facts      spoke 3811
+facts      stocked 39
+facts      stood-up 538
+facts      stopped-short 527
+facts      wage-due 88
+facts      walk-ended 7897
+facts      walk-started 7897
+facts      weather-changed 38
+facts      weather-configured 1
+facts      weather-day 31
+facts      woke 327
+activity   days 1-30  alice move 708 talk 313  bob move 750 talk 363  carol move 653 talk 397  dev move 649 talk 380  erin move 718 talk 297  felix move 684 talk 423  grace move 649 talk 465  hana move 744 talk 336  ivan move 816 talk 300  visitor move 760 talk 331  wanderer move 766 talk 206
+faults     0
+history    109088 facts, fingerprint ee09724b6ab008e7 (FNV-1a 64, for reading; not evidence)
+wall       9.1 s
+wall_s 9

@@ -13,6 +13,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, ProcessKind, ProcessStart, System, SystemDeclaration,
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
+use mineworld_messages_postage::PostageRequested;
 use mineworld_presence::{Offer, PerceptionProvider, PresenceSystem};
 use mineworld_sdk::SystemPack;
 use serde_json::Value;
@@ -23,7 +24,7 @@ use crate::code::{self, CURRENCY_UNDECLARED};
 use crate::codec;
 use crate::component::{Ask, Asks, ReferenceValue, Shop, ShopStock, Wallet, Wealth};
 use crate::configuration::EconomyConfiguration;
-use crate::currency::{self, CurrencyProcess, CurrencyRecord, currency_process};
+use crate::currency::{self, CurrencyProcess, CurrencyRecord, Units, currency_process};
 use crate::event::{
     CurrencyDeclared, DeductionUnpaid, EconomyConfigured, Funded, Listed, MoneyTransferred,
     PriceProposed, PriceSet, PricesAdjusted, PricesRestored, ProposalAccepted, ProposalDeclined,
@@ -33,6 +34,7 @@ use crate::haggle::{self, AcceptProposal, DeclineProposal, ProposePrice, Withdra
 use crate::listing::{self, judge_listing, seller_offers};
 use crate::money::{admit_payment, balance, is_holder, pay, price_in_range};
 use crate::offer::{asks_of, asks_view, listing, living_person, shop_stock, wealth};
+use crate::postage::{self, PostagePaid, PostageRefused};
 use crate::proposal::{self, Proposals};
 use crate::sale;
 
@@ -52,6 +54,31 @@ impl SystemPack for EconomySystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::owns_section!();
     mineworld_sdk::configures!();
+
+    /// Money moved, and wages or deductions that could not be paid, worded for each observer (`ARC-396`,
+    /// `src/wording.rs`). Sales, asks and prices are FR-2's.
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer, world)
+    }
+
+    /// `buy`: which kind, for how much (G-28).
+    fn word_offer(
+        &self,
+        offer: &mineworld_contracts::Affordance<Value>,
+        _observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::offer(offer)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 /// `configure/economy.yaml` (`ARC-61`, `ARC-111`; WE-a design §6.2): the world's currency, required, and
@@ -152,8 +179,11 @@ impl System for EconomySystem {
     /// written by version 1 is refused by name (`ARC-25`). 3 since PR LE-b (`ARC-287`): it answers
     /// `wage-deduction-due` and states `deduction-unpaid`. 4 since S31-a (`ARC-111`, `ARC-112`): the
     /// currency is required configuration, and prices are the sellers' asks. 5 since S31-h
-    /// (`ARC-118`): it owns `proposals`, provides four haggling actions and states four facts.
-    const VERSION: SystemVersion = SystemVersion::new(5);
+    /// (`ARC-118`): it owns `proposals`, provides four haggling actions and states four facts. 6 since
+    /// MSG-a (`ARC-389`): it answers messages' `postage-requested` with `postage-paid` or
+    /// `postage-refused`. 7 since FR-1 (`ARC-396`): it owns `units`, discloses it beside `currency`, and words its
+    /// money facts and its offers.
+    const VERSION: SystemVersion = SystemVersion::new(7);
 
     /// Depends on inventory, whose `items-transferred` a purchase states and whose stock a listing
     /// reads (`ARC-26`), and on presence, whose positions it reads. Subscribes to employment's
@@ -169,6 +199,7 @@ impl System for EconomySystem {
             .owning::<Shop>()
             .owning::<ReferenceValue>()
             .owning::<CurrencyRecord>()
+            .owning::<Units>()
             .owning::<Wealth>()
             .owning::<ShopStock>()
             .providing::<Buy>()
@@ -184,8 +215,8 @@ impl System for EconomySystem {
             .emitting::<ProposalDeclined>()
             .emitting::<ProposalWithdrawn>()
             .emitting::<ProposalAccepted>()
-            .emitting::<CurrencyDeclared>()
-            .emitting::<ReferenceDeclared>()
+            .emitting_internal::<CurrencyDeclared>()
+            .emitting_internal::<ReferenceDeclared>()
             .emitting::<Funded>()
             .emitting::<ShopOpened>()
             .emitting::<Listed>()
@@ -195,8 +226,10 @@ impl System for EconomySystem {
             .emitting::<MoneyTransferred>()
             .emitting::<WageUnpaid>()
             .emitting::<DeductionUnpaid>()
+            .emitting::<PostagePaid>()
+            .emitting::<PostageRefused>()
             .emitting::<ItemsTransferred>()
-            .emitting::<EconomyConfigured>()
+            .emitting_internal::<EconomyConfigured>()
             .emitting::<PricesAdjusted>()
             .emitting::<PricesRestored>()
             .subscribing_to::<CurrencyDeclared>()
@@ -208,6 +241,8 @@ impl System for EconomySystem {
             .subscribing_to::<Withdrawn>()
             .subscribing_to::<MoneyTransferred>()
             .subscribing_to::<WageDue>()
+            // messages' postage, with no dependency on messages: a world without it never asks.
+            .subscribing_to::<PostageRequested>()
             .subscribing_to::<WageDeductionDue>()
             .subscribing_to::<EconomyConfigured>()
             .subscribing_to::<HappeningBegan>()
@@ -226,6 +261,7 @@ impl System for EconomySystem {
         tables.component::<Shop>()?;
         tables.component::<ReferenceValue>()?;
         tables.component::<CurrencyRecord>()?;
+        tables.component::<Units>()?;
         tables.component::<Wealth>()?;
         tables.component::<ShopStock>()?;
         tables.component::<Proposals>()
@@ -377,6 +413,9 @@ impl System for EconomySystem {
                 .ok_or_else(overflow)?;
             world.insert(moved.from(), Wallet::new(from))?;
             world.insert(moved.to(), Wallet::new(to))?;
+        } else if *kind == PostageRequested::EVENT_TYPE {
+            let request: PostageRequested = codec::event_payload(event.payload())?;
+            return Ok(postage::answer(&world.read(), &request));
         } else if *kind == WageDue::EVENT_TYPE {
             let due: WageDue = codec::event_payload(event.payload())?;
             return Ok(vec![answer(&world.read(), &due)]);
@@ -679,6 +718,14 @@ impl PerceptionProvider for EconomySystem {
             disclosed.push(ComponentRecord::new::<CurrencyRecord>(
                 subject,
                 codec::to_value(&record),
+            ));
+        }
+        if currency::tells(world, observer, subject)
+            && let Some(units) = currency::units(world)
+        {
+            disclosed.push(ComponentRecord::new::<Units>(
+                subject,
+                codec::to_value(&units),
             ));
         }
         if observer == subject && world.component::<Wallet>(subject).is_some() {

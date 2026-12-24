@@ -18,11 +18,12 @@ use serde_json::Value;
 use crate::action::{Sleep, SleepUntil, Wake};
 use crate::codec;
 use crate::component::{Asleep, SleepTerms};
-use crate::event::{AlarmSet, FellAsleep, Woke, WokeReason};
+use crate::event::{AlarmSet, FellAsleep, How, Woke, WokeReason};
 use crate::interactions::{audience, terms};
 use crate::offer::{disclosed, offered};
 use crate::place::allowed;
 use crate::process::{SleepProcess, SleepState};
+use mineworld_needs_facts::OvercomeBySleep;
 
 /// Sleeping, and getting up.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -46,7 +47,8 @@ pub const OUT_OF_BOUND: RejectionCode = RejectionCode::from_static("sleep-for-ou
 impl System for SleepSystem {
     // 2 since `sleep-until` and `morning_minute` (pr-nightlife N2-C1): the resolved section it owns changed
     // encoding (`ARC-370`'s precedent).
-    const VERSION: SystemVersion = SystemVersion::new(2);
+    // 3 since needs' `overcome-by-sleep` and `how` (PS-1, Q-PS-12).
+    const VERSION: SystemVersion = SystemVersion::new(3);
 
     /// Depends on presence, whose positions it reads. Hears presence's `arrived` and conversation's
     /// `spoke` through their published types, with no dependency on conversation (`ARC-28`).
@@ -65,7 +67,8 @@ impl System for SleepSystem {
                 .subscribing_to::<AlarmSet>()
                 .subscribing_to::<Woke>()
                 .subscribing_to::<Arrived>()
-                .subscribing_to::<Spoke>(),
+                .subscribing_to::<Spoke>()
+                .subscribing_to::<OvercomeBySleep>(),
         )
     }
 
@@ -80,14 +83,16 @@ impl System for SleepSystem {
     /// `sleep`: 1. the payload decodes — `PreconditionFailed` otherwise; 2. the actor is a living
     /// Person and there is no target — `NoSupportedInteraction`; 3. not already asleep — `Busy`;
     /// 4. located — `PreconditionFailed`; 5. `for` within the bounds in force for the actor there —
-    /// [`OUT_OF_BOUND`], naming them; 6. sleep is allowed there (`src/place.rs`) — `PermissionDenied`.
+    /// [`OUT_OF_BOUND`], naming them; 6. sleep is allowed there (`src/place.rs`) — `PermissionDenied`;
+    /// 7. not saying a line (conversation's `is_speaking`, CC-d) — `Busy`. 6 before 7 is LT-s's order
+    /// (`pr-lt-s-sleep-home.md` §7.1).
     ///
     /// `sleep-until`: the same checks in the same order (one admission, [`may_sleep`]); at 5. `at − now`
     /// within the same bounds, in seconds — [`OUT_OF_BOUND`] for an `at` that is past, now, too near, too
     /// far or overflows.
     ///
     /// `wake`: the payload decodes, a living Person with no target, and asleep —
-    /// `NoSupportedInteraction` otherwise.
+    /// `NoSupportedInteraction` otherwise; not overcome by sleep — `Unavailable` ([`may_wake`]).
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection> {
         let kind = intent.payload().action_type();
         if *kind == Sleep::ACTION_TYPE {
@@ -150,14 +155,14 @@ impl System for SleepSystem {
             let person = PersonId::new(actor, EntityType::Person)?;
             return Ok(vec![
                 Emission::new::<FellAsleep>(
-                    codec::encode(&FellAsleep::new(person, here)),
+                    codec::encode(&FellAsleep::new(person, here, How::Chosen)),
                     audience(&read, &FellAsleep::EVENT_TYPE, actor, here),
                 )
                 .about(vec![actor])
                 .with_participants(vec![actor])
                 .at_place(here),
                 Emission::new::<AlarmSet>(
-                    codec::encode(&AlarmSet::new(person, alarm)),
+                    codec::encode(&AlarmSet::new(person, alarm, How::Chosen)),
                     Visibility::Entities([actor].into_iter().collect()),
                 )
                 .about(vec![actor])
@@ -201,7 +206,10 @@ impl System for SleepSystem {
                 start = start.at_place(place);
             }
             let process = world.start_process(start)?;
-            world.insert(person, Asleep::new(event.at(), set.alarm(), process))?;
+            world.insert(
+                person,
+                Asleep::new(event.at(), set.alarm(), process, set.how()),
+            )?;
         } else if *kind == Woke::EVENT_TYPE {
             let woke: Woke = codec::event_payload(event.payload())?;
             let person = woke.person().entity_id();
@@ -210,6 +218,12 @@ impl System for SleepSystem {
             {
                 world.end_process::<SleepProcess>(asleep.process())?;
             }
+        } else if *kind == OvercomeBySleep::EVENT_TYPE {
+            let overcome: OvercomeBySleep = codec::event_payload(event.payload())?;
+            return Ok(overcome_where_they_are(&world.read(), &overcome)
+                .into_iter()
+                .flatten()
+                .collect());
         } else if *kind == Spoke::EVENT_TYPE {
             let spoke: Spoke = codec::event_payload(event.payload())?;
             let read = world.read();
@@ -333,6 +347,13 @@ pub(crate) fn may_sleep(
     if !allowed(world, actor, here) {
         return Err(Rejection::PermissionDenied);
     }
+    // Nobody falls asleep mid-sentence (CC-d Q-CCd-8 (A), `ARC-393`): refused `Busy` while the
+    // sleeper's own line is being said. Read through conversation's published function only, so no
+    // system dependency (ARC-28): without conversation it answers "not speaking". After the place
+    // permission, which LT-s (`pr-lt-s-sleep-home.md` §7.1) orders first.
+    if mineworld_conversation::is_speaking(world, actor) {
+        return Err(Rejection::Busy);
+    }
     Ok((here, alarm))
 }
 
@@ -377,7 +398,9 @@ pub(crate) fn alarm_within(
     }
 }
 
-/// SD-Na-2's `wake` checks after decoding; the sleep it ends.
+/// SD-Na-2's `wake` checks after decoding; the sleep it ends. A sleeper overcome by sleep cannot ask to
+/// get up before the alarm: `Unavailable` (PS-1 Q-PS-5). Dispatch and the offer both ask this one
+/// function (I-PS1-7). Being spoken to and acting still wake them (D-PS1-5).
 pub(crate) fn may_wake(
     world: &WorldRead<'_>,
     actor: EntityId,
@@ -386,10 +409,51 @@ pub(crate) fn may_wake(
     if !living_person(world, actor) || target.is_some() {
         return Err(Rejection::NoSupportedInteraction);
     }
-    world
+    let asleep = world
         .component::<Asleep>(actor)
         .copied()
-        .ok_or(Rejection::NoSupportedInteraction)
+        .ok_or(Rejection::NoSupportedInteraction)?;
+    if asleep.how() == How::Overcome {
+        return Err(Rejection::Unavailable);
+    }
+    Ok(asleep)
+}
+
+/// needs' `overcome-by-sleep` (D-PS1-5): a living, located person who is awake falls asleep where they
+/// are — no place rule is consulted (Q-PS-6) — until `rested_at`, held within the bounds in force there.
+/// Anybody else: nothing.
+fn overcome_where_they_are(
+    read: &WorldRead<'_>,
+    overcome: &OvercomeBySleep,
+) -> Option<[Emission; 2]> {
+    let person = overcome.person();
+    let actor = person.entity_id();
+    if !living_person(read, actor) || read.has_component::<Asleep>(actor) {
+        return None;
+    }
+    let here = located(read, actor)?;
+    let bounds = terms(read, actor, here);
+    let now = read.at().seconds();
+    let alarm = WorldTime::from_seconds(overcome.rested_at().seconds().clamp(
+        now + i64::from(bounds.shortest_minutes) * 60,
+        now + i64::from(bounds.longest_minutes) * 60,
+    ));
+    Some([
+        Emission::new::<FellAsleep>(
+            codec::encode(&FellAsleep::new(person, here, How::Overcome)),
+            audience(read, &FellAsleep::EVENT_TYPE, actor, here),
+        )
+        .about(vec![actor])
+        .with_participants(vec![actor])
+        .at_place(here),
+        Emission::new::<AlarmSet>(
+            codec::encode(&AlarmSet::new(person, alarm, How::Overcome)),
+            Visibility::Entities([actor].into_iter().collect()),
+        )
+        .about(vec![actor])
+        .with_participants(vec![actor])
+        .at_place(here),
+    ])
 }
 
 /// The `woke` facts one reaction states: at most one per person, and only for a person asleep, so two

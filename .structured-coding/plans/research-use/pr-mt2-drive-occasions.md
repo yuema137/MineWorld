@@ -1,0 +1,774 @@
+# PR MT-2: the `drive` controller and thinking occasions (a Person thinks when their own world changes)
+
+## DESIGN FROZEN
+
+**Approved by / evidence:** the operator, 2026-12-14, relayed by the coordinator: "全部照建议，审过即定稿" ("all as
+recommended; final once reviewed"). Q-MT2-1 … Q-MT2-8 answered as recommended (§10), **including an explicit yes to
+Q-MT2-1's reversal of LDL r4's "one 60-minute rhythm" default for LM seats** (red team C2; LDL amendment dated
+2026-12-14 in `pr-lm-daily-life.md`). The red team passed r1 (head `9f90db4c8`) PASS-WITH-NITS
+(`/Users/yuema137/mineworld-worktrees/_reviews/865-20261214.md`); this revision (r2) folds C1, C2 and N1–N3 in (§0.3).
+**Frozen scope:** §§0–10. Progress, evidence and bounded discoveries (§11) stay writable.
+**Lifecycle:** `DESIGN FROZEN` r2 (2026-12-14). Implementation needs a fresh session, the filled execution contract
+(§9), and the dependencies of §0.2 on `main` (RP-a for C4–C6).
+**Step:** [`motivation.md`](motivation.md) (AGREED DIRECTION r2), stage MT-2 (§8). Binding sections: §4.2 (the choice
+rule as data), §4.3 (cadence invariance by construction), §4.5 (when a Person thinks), §7 (what RP-b1 becomes).
+**Sibling designs:** [`pr-mc1-conversation-world.md`](pr-mc1-conversation-world.md) (MC-1) and
+[`pr-mc2-drive-conversation.md`](pr-mc2-drive-conversation.md) (MC-2) build on this PR.
+**Audit base:** `origin/main @ 92ea967a3` (MT-1 #860 merged), 2026-12-14. Worktree
+`/Users/yuema137/mineworld-worktrees/design-mt2`, branch `docs/pr-design-mt2-mc`.
+**Binding:** [`CLAUDE.md`](../../../CLAUDE.md) §4 (rules 1, 3, 5, 7, 9, 10, 13); [`ENGINEERING_RULES.md`](../../../docs/ENGINEERING_RULES.md)
+§8 (offers carry dispatch's verdict), §23 (E-1 … E-9; **E-4 as amended on #849**); `CORE_CONCEPTS.md` INV-4, INV-11,
+INV-13; `ARC-27`, `ARC-341`, `ARC-383`, `ARC-392` (reply consults), `ARC-397` (motivation); `pr-research-parity.md`
+§5.2 (D-RP-9), §7.2; `pr-lm-daily-life.md` r5; `pr-mt1-traits-social.md` §7 (ledger D1–D10).
+
+---
+
+## 0. Inputs, dependencies and what this PR folds in
+
+### 0.1 Inputs folded in
+
+| Input | Where folded |
+| --- | --- |
+| Red team on #860 (`_reviews/860-20261214.md`) **N1**: state why T-2's tolerance is 2 min while `next_band_change` is exact | C2: a comment and a named constant in `systems/motivation/tests/balance.rs` (the 50-digit reference's continuous crossing against the integer fold's world-second instants) |
+| **N2**: whole-crate dependencies of `motivation` on `conversation`, `group-activity`, `governance`, `needs`, `attributes-model` | Recorded as debt with its exit in the ARC of C1 (§3 D-MT2-12): owners publish types-only fact crates (the `mineworld-needs-facts` precedent). MT-2 adds **no** new system dependency to `motivation`; MC-1 must not reverse an edge (stated in MC-1 I-MC1-6) |
+| **N3**: a region-scoped `while:` provision must apply per Person's place, not town-wide | C2: T-9b and mutant M-N3 |
+| **N4**: derived urges (`food`, `sleep`) are in the disclosed `motives` list, so an MCP `inspect` shows hunger twice | **Kept, as intended, and labelled** (D-MT2-11): `drive` decides only from the Observation (E-9), so it must read the urges on the common scale from `motives`; recomputing the curve from `needs`' record inside a Controller would duplicate `motivation`'s mapping (CLAUDE.md §4 rule 1). Each `motives` entry gains `form: owned | derived` and, for derived ones, `input` (`needs.hunger`); `felt` stays owned-only (M-11). MODULE_SPEC states the record is the decision record and the `felt` list the perceived words. Mutant M-N4 |
+| **N5**: `verify` population figures must bite in confirmatory arms | C7: every run report names each sampled attribute's source status; `mineworld attributes check --strict-sources` exits non-zero on a `verify` source a world samples from; MODULE_SPEC: a confirmatory arm whose world samples a `verify` figure is `INCONCLUSIVE` by rule (T-21) |
+| CC-d review **C3** (`_reviews/862-20261214.md`; coordinator 2026-12-14): `drive` must satisfy shop hours **N1-I7** (`pr-nightlife.md` l.185: nobody enters a closed shop more than once per closed interval; at most one refused `buy shop-closed` per shop per closed interval). `legacy` `rule` violates it through its agenda heading (Lili at 13:30) and stays byte-identical (Q-MC-3) | D-MT2-8 (`drive` never walks into a shop disclosed closed, and never attempts `buy` there); economy publishes its hours' next change on the scheduling channel (D-MT2-4); `economy`'s `shop-stock` view gains `open` per shop (D-MT2-9); T-16 asserts N1-I7, and the stronger zero-entry property, for `drive` seats in Market Town; mutant M-14 |
+| v2 Haiku evidence (`_evidence/exp-v2/report-v2-20261214.html`, EXPLORATORY) | §1.4: meals 0.15–0.24 h/person-day (ATUS 1.21), 35–43 % of sleep involuntary, 23/23 model votes "yes", the interim rhythm doubling calls with no gain in sleep or meals. MT-2 acts on two of them (the rhythm default; a `drive` arm that eats and sleeps from motives) and states that it does not act on the votes (FR-1's) |
+
+### 0.3 Red-team review of r1 (`_reviews/865-20261214.md`, PASS-WITH-NITS) and where each item is folded in (r2)
+
+| Item | Disposition |
+| --- | --- |
+| **C1** remote stock is omniscience (Q-EM-10); the opening hours are a public sign | `stocks:` **dropped** from `drive`'s walk filter (D-MT2-8). The food walk goes to a shop that is **open** (the posted hours, public knowledge) and whose **public tags** say it sells food; "sold out" is learned on arrival (no `buy` offered there), and the walk goes on to the next candidate. `V` holds no remote stock (D-MT2-10). N1-I7 now depends on the sign only. The residual (no memory of a sold-out shop, so a Person may return to it later) is gap G-MT2-5, counted in AC-MT2-8's report |
+| **C2** the rhythm flip reverses an operator ruling (LDL r4 "one 60-minute rhythm") | Q-MT2-1 now says so plainly; the operator's explicit yes is recorded in the header; `pr-lm-daily-life.md` carries a dated amendment (2026-12-14); frozen experiments that used 60 state `think_every_minutes = 60` (Q-MT2-2, D-MT2-7) |
+| **N1** P5 needs every accepted `drive` act to change the actor's own `V` | C3's audit adds a table of every act `drive` can submit and the disclosed record it changes for the actor (D-MT2-10 "P5 audit"); an act with no such record is not admitted to `serves` (refused at load, `UnperceivedEffect`) |
+| **N2** a late `economy` hours provider is not planted | mutant M-15 (`next_hours_change + 1 s`), caught by T-15 and T-16 |
+| **N3** "the company walk excludes closed shops" must be knowledge of the sign, not an N1-I7 guard | D-MT2-8 rewritten: one does not go to a closed café to meet people because its sign says closed; the filter is the same `shop: open` knowledge every walk uses, documented as such |
+| P5 mutant | M-16: an act whose acceptance changes nothing the actor sees (a `serves` entry whose effect record is suppressed from the actor's disclosure), caught by T-12's induction check |
+
+### 0.2 Dependencies (each named with its state at the audit base)
+
+| Dependency | State 2026-12-14 | Why MT-2 needs it | If it is not merged when MT-2 starts |
+| --- | --- | --- | --- |
+| MT-1 #860 (`motivation`, `next_band_change`) | **merged** | the bands and the band-change function | — |
+| RP-b1 #852 (reply consults, `Consult::elapsed`) | **merged** | the reply-consult machinery generalised here (`tools/cli/src/run/replies.rs`, `server/src/hosted.rs`) | — |
+| MC-0 #855 (fallback tagging) | **merged** | the journal's `driver` column, reused in run reports | — |
+| **RP-a** #845 (walking speed; the stride clock; `walk-step` removed) | open, draft | **Hard.** Today `run` steps every walk with a `walk-step` request at `--stride` (`tools/cli/src/run/schedule.rs` l.116–150, `Kind::Stride`). A walker's position, and therefore reach, arrivals and every fact a walk causes, move at instants the **host's cadence** chooses, so no fact log can be cadence-invariant. RP-a makes walks a world Process (one stride per world second) and lets `movement` publish reach changes in closed form | C3–C6 do not start. C1, C2 and C7 may (they do not touch hosts) |
+| **CC-d** #862 (a line takes speaking time; the floor) | open, in review | CC-d moves the reply instant from `h + 1` to the line's `until` in `mineworld_decision::reply_instant` (`cognition/decision/src/model.rs` l.217–230, "a world rule that gives a line a duration changes it here (CC-d)") and makes `talk` unavailable while a floor is held. MT-2's occasion (b) and the floor's clear instant must compose with it (D-MT2-3, D-MT2-4: `conversation` publishes the floor's end) | MT-2 rebases onto CC-d; if MT-2 merges first, CC-d's c3 changes `occasion_instant` instead of `reply_instant` (one function, §3 D-MT2-3) |
+| **FR-1** #861 (worded facts) | open, in review | Not needed by MT-2's mechanism. Needed by MC-2's speech content. Named here because MT-2's LM-seat push (D-MT2-7) carries no text: a consult's "what prompted it" stays the LM controller's own trigger line | none for MT-2 |
+| LT-a #851 (per-place occupancy; `place-full` at the door) | **merged** (main @ `bf0ec80c5`, merged into this branch) | `bodies::occupancy::admits` judges an entry at the arrival stride (`systems/bodies/src/occupancy.rs` l.291–330), so a full place stops a walk at the door, a world outcome stated as a fact. That is compatible with P4 (no refused `walk-to`). C3 confirms that `walk-to` to a full place is not itself refused at dispatch; if it is, its availability must be in the offer (P4) or the case is a listed exception | — |
+| **LT-e** (round-snapshot lockstep, `pr-lt-e-lockstep.md`, FROZEN r2; implementation not merged) | design frozen, code open | External LM seats in `run --cognition` are stepped by the lockstep. MT-2 adds channel instants as step instants (D-MT2-7). In LT-e's round mode they become round instants | If LT-e is merged first, C5 adds channel instants to `lockstep/round.rs`; if MT-2 is first, C5 adds them to the sequential loop and LT-e's c-commit inherits the obligation (recorded in both ledgers) |
+
+---
+
+## 1. Audit (repository truth at `92ea967a3`)
+
+### 1.1 When each host consults today
+
+| Host | Mechanism | Evidence |
+| --- | --- | --- |
+| `run`, in-process seats | Rounds of `--stride`; every `pace / stride`-th round is the **lattice** (`Kind::Lattice`); between lattice rounds only a walker (`Kind::Stride`, `model.step`) or an external lockstep seat is consulted; **reply consults** at `reply_instant` (fact + 1 s) for facts the model's `addressed` accepts, merged with a lattice consult at the same `(instant, seat)` | `tools/cli/src/run/schedule.rs` l.83–110 (`run`), l.116–197 (`round_consult`), l.234–267 (`replies_before`); `run/replies.rs` (`Replies::hear`, `take`, `elapsed`, `resumed`); `run/consult.rs` (`Kind`) |
+| `run`, resume | position `(instant, roster k)`; pending reply consults recomputed from the save's facts since `start − pace − reply_lookback` | `schedule.rs` l.48–78, l.274–289; `replies.rs` l.99–137 |
+| `run`, scheduled acts (#807) | a seat's `scheduled:` band runs **on the lattice only**; a reply consult never runs it | `run/consult.rs` l.92–103; `pr-scheduled-acts.md` §4.2 |
+| `run --cognition`, external seats | stepped at every `--step` instant (default 30 world s); they get no reply consults from `run` (their own process triggers on lines) | `schedule.rs` l.136–158; `ARC-383` |
+| server, hosted in-process seats | `HostedSlot`: `next_consult` (the lattice, `cadence × scale`) plus `heard` → a reply consult at `fact + 1`; a consult missed because the wall clock outran the ticks is **skipped, never queued** | `server/src/hosted.rs` l.33–67 (`HostedController`), l.88–171 (`HostedSlot::next`, `decide`, `pass`, `heard`) |
+| LM seats (lockstep or hosted) | the model is asked only on a trigger: `triggers.detect` (perceived change), `feeling_due` (a felt word changed; waking), `daily.due` (`reached`, `agenda`, `rhythm`). **`rhythm` = `think_every_minutes`, default 60** (INTERIM) | `cognition/lm-controller/src/mineworld_cognition/controller/daily.py` l.1–31, l.85–147; `triggers.py` l.146–158; `config.py` l.453–470 |
+
+**F-MT2-1.** Occasions 2 and 3 reach LM seats today only by **polling**: the LM process compares the felt words and the
+agenda part of each observation it is given with the previous one. Latency is one `--step` (30 s) in lockstep and one
+observation interval when hosted. No owner publishes the instant. In-process seats have neither occasion: they are
+consulted on the lattice and on addressed facts only.
+
+**F-MT2-2 (defect in MT-1's function).** `next_band_change` returns `None` for a Person with no `Motivation` component
+(`systems/motivation/src/next_change.rs` l.87: `read.component::<Motivation>(person)?`). The component is created on
+the first contact fact (MT-1 D-MT1-5: absent means the configured `start`). A Person who has never talked or joined an
+activity therefore has **no** band-change instant for `food` and `sleep` either, though both bands exist and are
+disclosed. MT-2 fixes it (C2): absent means `start` at genesis or at the Person's arrival, as the disclosure already
+treats it.
+
+**F-MT2-3.** `next_band_change` returns `None` when no band changes within its 48 h horizon. A host that took `None`
+as "never" would miss a change after 48 h. The channel's contract is therefore a **lower bound** (D-MT2-2): an owner
+returns the horizon as an instant to ask again.
+
+**F-MT2-4.** Walks are host-stepped (RP-a not merged): see §0.2. No exactness claim can be stated before RP-a.
+
+**F-MT2-5.** Action ids are a global counter in `run` (`begun.next_action += 1` per dispatched intent,
+`run/consult.rs` l.110–116), and a fact's causation carries the intent id. A refused request still takes an id. So
+**a refused request at a lattice consult shifts the ids of every later fact**, and the fact logs differ in bytes.
+Exactness therefore needs `drive` to submit no request the world refuses (D-MT2-10, premise P4).
+
+**F-MT2-6 (shop hours).** `economy` discloses every shop's stocked kinds, with nothing stocked while it is closed
+("still listed, so a passer-by sees the sign and does not walk in", `systems/economy/src/offer.rs` l.89–112,
+`shop_stock`). A closed shop and a sold-out one look the same (empty `stocked`). `Shop::open_at` is a pure function
+of the time of day (`component.rs` l.186–195); nobody publishes when it next opens or closes. Entering a place is never
+refused for hours; only `buy` is (`shop-closed`, `code.rs` l.17).
+
+**F-MT2-7.** `legacy` `rule` walks into a closed café through its agenda heading (CC-d review C3: `shop_hours`
+red at `13:30`). `legacy` stays byte-identical (Q-MC-3, ruled); the disposition of that red test is CC-d's (an
+`#[ignore]` with an issue naming the rule-controller owner). MT-2 states and tests N1-I7 for `drive` only.
+
+### 1.2 Controllers
+
+| Model | Where | Relevant facts |
+| --- | --- | --- |
+| `rule` | `cognition/rule-controller/src/` (`paced.rs`, `social.rs`, `agenda.rs`, `offered.rs`, `act.rs`) | dice per consult as world-time rates (RP-b1 b2); the `reply_to` echo (`act.rs` l.119); `GREETINGS`. **Untouched by MT-2** |
+| `motivated` | `cognition/motivated/src/` (`model.rs`, `score.rs`, `considerations.rs`, `settings.rs`) | utility with ATUS curves and the λ_init gate (RP-b1 b3); `Draw::salted(MOTIVATED_SALT, seed, observation)` keys on the Observation's instant (F-MT-2). **Untouched by MT-2** (MT-3) |
+| the trait | `cognition/decision/src/model.rs` | `DecisionModel { ID, PACKAGE, Parameters; decide, step, busiest_draw, addressed }`; `SeatModel` object-safe; `Consult { seed, elapsed, period, stride, observation }`; `reply_instant`, `reply_lookback` |
+| the installed set | `cognition/installed/src/lib.rs` l.23–24 | `Rule`, `Motivated`; `drive` is added here |
+
+### 1.3 Owners whose reads depend on the instant (the premise-5 audit set)
+
+`grep -l "world.at()\|read.at()\|.at();" systems/*/src/*.rs` (tests excluded) gives 34 files in 25 packs. MT-2 C3
+classifies every one, in a table committed to the ARC: **(i) enters `drive`'s decision view** and must publish its next
+change, **(ii) does not enter the view** (no publication needed for exactness; still a candidate publisher for LM
+pushes), or **(iii) a listed exception**. The expected classification, to be confirmed against the code in C3:
+
+| Pack | What changes with time alone | Class (expected) | Publisher in MT-2 |
+| --- | --- | --- | --- |
+| `motivation` | bands of owned and derived motives | (i) | `next_band_change` (with F-MT2-2, F-MT2-3 fixed) |
+| `needs` | felt words of hunger, tiredness / sleepiness | (ii) for `drive` (it reads `motives`), occasion 2 for LM seats | new `needs::next_felt_change` (bisection on the monotone level; the KSS grid as `motivation` does) |
+| `economy` | a shop opening or closing (`shop-stock`'s `open`, D-MT2-9) | (i) | new `economy::next_hours_change` (exact: the next boundary of the day's intervals) |
+| `movement` (after RP-a) | another walker entering or leaving an interaction radius; a walk's lazy position | (i) | new `movement::next_reach_change` (closed-form per pair, rounded up to the world second); a walk's end is a fact |
+| `conversation` (after CC-d) | the floor's end (`talk` re-offered at `until`); the silence closing is a Process wake that states a fact | (i) | new `conversation::next_floor_change` |
+| `group-activity` | an invitation's expiry (`perception.rs`); an activity's end is a fact | (i) | new `group_activity::next_offer_change` |
+| `sleep` | `sleep-until`'s offered bounds (`offer.rs`); waking by alarm is a fact | (i) if the bounds' availability moves with time | `sleep::next_offer_change`, or (ii) if C3 finds availability constant |
+| `schedule` | the start of my next agenda part (a Commitment's own instant, E-4 item 3) | (ii) for MT-2's `drive` (no `commitment` motive before MT-4), occasion 3 for every seat | new `schedule::next_part_start` |
+| `employment` | a shift's start and end (`lateness.rs`) | occasion 3 | covered by `schedule`'s part when the routine names the shift (LDL r5: "a job's shift is a part of the agenda in every shipped world"); else `employment::next_shift_change` |
+| `calendar`, `weather`, `happenings`, `governance` (ballot open/close), `notices`, `messages`, `price-survey`, `consumption` (meal end), `relationships`, `attributes`, `bodies`, `presence` reads | various | (ii) for `drive`'s view, or facts | none required for exactness; C3 records each verdict. `calendar` (the clock) is **excluded from the view by rule** (D-MT2-10) |
+
+An owner that cannot compute an exact instant may publish a **lower bound** (D-MT2-2): exactness holds as long as no
+change happens before the published instant. A pack that cannot do even that is class (iii): the claim is not stated
+for a world that installs it, and C3 returns to the operator before freezing the list (stop condition, §9).
+
+### 1.4 What the v2 Haiku evidence says (EXPLORATORY, no pre-registration; Market Town 11 LM + 1 rule, 5 seeds × 3 days per arm)
+
+| Observation | Figure | Bearing on MT-2 |
+| --- | --- | --- |
+| Meals are the main failure | 0.15–0.24 h/person-day against ATUS 1.21; 55–61 % of person-days with no completed meal; every session INVALID on the daylife check | Nothing in the world *pushes* an LM person to eat beyond the `famished` word; the same word gets `eat` from one person and `nothing` from another. MT-2 gives `drive` people a food motive that acts (an exploratory arm, §5 AC-MT2-8), and delivers the band crossing to LM seats at its instant. Whether LM people eat more is a **model finding**, not a target (E-5, E-6) |
+| Involuntary sleep | 35–43 % of sleep hours are `overcome-by-sleep` in a café, shop, street or station | The 60-minute rhythm asked "time has passed" at 01:03 and 02:03 and got `nothing`; Alice slept at the café at 02:34. With the band crossing as an occasion, an LM person is asked when `sleepy` begins, not on the hour. `drive` sleeps from the `sleep` band (`act_from`) before KSS reaches the overcome limit when home is reachable |
+| Votes | 23/23 model votes "yes"; 49 of 72 votes were fallback | Not MT-2's: FR-1 (the voter sees no amount or target) and option order. Stated so that no reader expects MT-2 to change it |
+| The fixed rhythm | 27.5 → 54 calls/person-day, 36 → 79 conversations per session, budget hits 6 → 54; sleep, meals and the invalid share unchanged; model-started meals 41–51 per 99 person-days at every period (off/120/60/30) | The rhythm buys calls, not daily life: the default goes off (D-MT2-7), as E-4 already rules |
+
+---
+
+## 2. Goal
+
+### 2.1 Outcome
+
+1. **Every Controller kind is consulted on E-4's three occasions.** (1) one world second after a fact the Person
+   perceives; (2) at the instant one of their own felt states crosses a band; (3) at the instant one of their own
+   Processes ends (a fact, so (1)) or their own Commitment comes due. The instants of (2) and (3) come from their
+   owners on a **host-only scheduling channel** and never enter an Observation.
+2. **`drive`**, a new in-process decision model: it compares motive bands by its declared choice rule (data), does the
+   first offered act that serves the winning motive, keeps an engaged act unless out-banded by a margin, and breaks
+   ties with a time-free hash. **No dice, no clock, no rate.**
+3. **The interim rhythm is off by default** for `drive` and LM seats (`think_every_minutes` 60 → 0; the in-process
+   lattice off for `drive`). `legacy` (`rule`, `motivated`) keep their lattice as part of their declared baseline
+   (Q-MT2-1).
+4. **Exact cadence invariance.** A world whose seats are all `drive` produces a **byte-identical fact log** at lattice
+   60, 300 and 900 s and with the lattice off.
+5. **Frequency emerges.** In a pair world, the interval between two people's gatherings equals the closed form of
+   `motivation.md` §4.3 to the world second, and changes with E–I, not with the lattice.
+
+### 2.2 Integration checkpoint (real binary)
+
+World `cognition/drive/tests/worlds/pair-town/` (committed, ~10 files): Ivy (`traits-mbti.ei: −0.8`) and Ed
+(`+0.8`), each with a home; a café with a shop (hours 07:00–20:00, a nourishing item) and a park; `needs`
+(`three-process`, `food-energy`), `sleep`, `motivation` with the `traits-mbti` binding, `group-activity`,
+`conversation`, `economy`, `presence`, `movement`; both seats `drive`; a third person, Bo, `drive`, in the park.
+
+```text
+mineworld run cognition/drive/tests/worlds/pair-town --headless --seed 1 --days 3 --lattice off --save A.sqlite
+mineworld run … --pace 60  --lattice on --save B.sqlite
+mineworld run … --pace 300 --lattice on --save C.sqlite
+mineworld run … --pace 900 --lattice on --save D.sqlite
+→ the four saves' fact logs are byte-identical (facts compared as stored bytes, in log order)
+→ Ed and Ivy each eat at the café while it is open, never enter it while closed, sleep at home
+→ gatherings (invite → join … leave) repeat at intervals equal to the closed form for each person's ei
+→ the run report states: lattice off|on (period), think_every_minutes, occasions counted by kind
+→ kill run A at a band-crossing instant, at one second after a fact, and mid-gathering; resume; the fact log
+  equals the uninterrupted run's byte for byte
+```
+
+### 2.3 In scope
+
+| Path | Change |
+| --- | --- |
+| `systems/presence/src/occasion.rs` (new), `lib.rs` | the `OccasionProvider` trait, beside `PerceptionProvider` (D-MT2-2) |
+| `systems/{motivation,needs,economy,movement,conversation,group-activity,sleep,schedule}/src/…` | each implements `OccasionProvider` with its own pure function (§1.3); `motivation` fixes F-MT2-2/3 and gains D7's skip-ahead; `economy`'s `shop-stock` gains `open` (D-MT2-9); `motives` entries gain `form`/`input` (N4) |
+| `systems/installed/src/` | collects the installed packs' occasion providers, as it collects perception providers |
+| `cognition/decision/src/{model.rs, occasion.rs}` | `SeatModel::occasions()` (D-MT2-5); `occasion_instant` replaces `reply_instant` as the one place an occasion-(b) instant is decided; `Lattice` default per model |
+| `cognition/drive/` (new crate) | `Cargo.toml`, `src/{lib, model, view, choice, serves, door, hash, parameters}.rs`, `tests/` and `tests/worlds/pair-town/` |
+| `cognition/installed/src/lib.rs` | register `Drive` |
+| `tools/cli/src/run/{schedule.rs, replies.rs → occasions.rs, consult.rs}`, `run.rs` (flag only), `lockstep/` (step instants) | occasions (b) and (c) for in-process seats; perception latency (D-MT2-6); the lattice per seat; resume; the report lines |
+| `server/src/{hosted.rs, runtime/advance/town.rs}` | `HostedSlot` takes channel instants; occasions for hosted in-process seats; observation pushes to external seats (D-MT2-7) |
+| `cognition/lm-controller/src/mineworld_cognition/config.py` | `think_every_minutes` default 0; the description amended |
+| `authoring/attributes`, `tools/cli/src/attributes.rs`, run report | N5 (C7) |
+| docs | `MODULE_SPEC.md` (occasion provider contract; `drive` model; `motives` `form`; `shop-stock.open`), `docs/reference/` regenerated, ARC (occasions + channel), ARC amendment of ARC-341/ARC-392, the `drive` model reference page, `cognition/README.md` row |
+
+### 2.4 Non-goals
+
+- No change to `rule` or `motivated` decisions, parameters or goldens (Q-MC-3; MT-3 for `utility`).
+- No `commitment` or `novelty` motive (MT-4, MT-5). `drive` in MT-2 does **not** go to work: a Market Town `drive`
+  arm shows no shift hours, and says so.
+- No conversation policy in `drive` (no `talk` reply rule, no content): MC-2. MT-2's company acts are gatherings
+  (`invite`, `accept-invitation`, `join-group-activity`) and walking to a place (§3 D-MT2-8).
+- No change to the LM prompt text, triggers' wording or the decision schema. The LM process keeps detecting its own
+  triggers; MT-2 only gives it observations at the right instants and turns its rhythm off by default.
+- No exactness claim for the server (wall-clock ticks skip missed consults, `hosted.rs` l.120–122) or for LM seats.
+- No change to `--step` for external lockstep seats: a step that finds no trigger costs no model call. Its removal
+  is a later question (Q-MT2-6).
+- No change to the CC-d `shop_hours` disposition for `legacy` (F-MT2-7).
+
+### 2.5 Invariants
+
+- **I-MT2-1 (removal).** A world with no `drive` seat, and LM seats with `think_every_minutes` set explicitly, encodes
+  every fact byte-identically to the base build; bundled worlds' goldens (all `rule` seats) do not move.
+- **I-MT2-2 (host-only instants).** No Observation, disclosure record, render, prompt, HUD row, MCP tool result,
+  journal row or run-report line carries an instant from the channel. The run report counts occasions by kind only.
+- **I-MT2-3 (no clock in `drive`).** `drive`'s decision is a function of its parameters, the run seed, the seat's
+  Person id and the decision view `V` (D-MT2-10). It never reads `Consult::elapsed`, `period`, `stride`, the
+  Observation's instant, the calendar record or any wall time.
+- **I-MT2-4 (cadence invariance, facts).** With all seats `drive`, the fact log is byte-identical at lattice 60, 300,
+  900 and off, from genesis and after any resume. The request journal is not claimed equal (motivation.md N1).
+- **I-MT2-5 (no refusal by `drive`).** `drive` submits only acts its Observation offers as available; any refusal of a
+  `drive` request is a defect, counted in the run report and failing T-12.
+- **I-MT2-6 (restart).** Pending occasions are a pure function of the save and the installed packs; a resumed run
+  consults exactly as the uninterrupted one.
+- **I-MT2-7 (same rules).** Occasions apply to every Controller kind that declares them; no world rule changes;
+  the server does not learn who drives a Person (E-8).
+- **I-MT2-8 (N1-I7 for `drive`).** No `drive` seat that is not the shop's keeper enters a shop while it is disclosed
+  closed, or attempts `buy` there.
+
+---
+
+## 3. Design
+
+### D-MT2-1 · The three occasions, as hosts see them
+
+| Occasion (E-4) | Host trigger | Instant |
+| --- | --- | --- |
+| (b) perceived change | a fact the seat's Person perceives (`PackEventPerception::admits`, the `perceived` stream's judgement) | `occasion_instant(fact)`: `fact.at + 1` today; CC-d's `until` for a line once CC-d is merged (D-MT2-3) |
+| (c) own state crosses a band; own Commitment comes due; an offer the Person sees changes with time | the minimum over installed `OccasionProvider`s for the Person | the provider's instant |
+| first | the seat's first instant in a run | `genesis + k` (the lattice's `m = 0` instant, shared by every pace) |
+
+A Process end is a fact (walk-ended, conversation-ended, left-group-activity, woke …), so it is (b). Consults of
+one seat at one instant merge into one. Seats at one instant are ordered by roster (RP-b1 §5.2).
+
+### D-MT2-2 · The host-only scheduling channel: `OccasionProvider`
+
+```rust
+// systems/presence/src/occasion.rs — beside PerceptionProvider, which hosts already hold per installed pack
+pub trait OccasionProvider {
+    /// A lower bound on the next instant strictly after `after` at which something this pack owns, and that
+    /// `person` could perceive or be offered, changes with time alone (no new fact): no such change happens in
+    /// `(after, returned)`. `None`: never, absent new facts. Host-only: never disclosed, rendered or journaled.
+    fn next_occasion(&self, world: &WorldRead<'_>, person: EntityId, after: WorldTime) -> Option<WorldTime>;
+}
+```
+
+- **A lower bound, not an exact instant.** The host consults at the returned instant. If nothing changed, the consult
+  sees the same view and decides as before (harmless, §3 D-MT2-10 proof); the host then asks again. This lets an
+  owner with a horizon (motivation's 48 h, F-MT2-3) or a grid (KSS) publish safely. **Too late is a defect** (a change
+  would be seen first by a lattice consult): every provider's exactness test (T-7 style) checks that no change happens
+  before its instant.
+- **Placement.** `presence` already hosts `PerceptionProvider`, which every host holds per installed pack, and which a
+  pack's System type implements. A second trait beside it keeps hosts on the same seam, adds no dependency, and keeps
+  the instants out of `PerceptionProvider` (whose output becomes an Observation). Rejected: a method on
+  `PerceptionProvider` (one wrong call site would disclose it); a kernel trait (the kernel would learn about "felt
+  states", CLAUDE.md §4 rule 2).
+- **Lint (M-D, AC-MT1 inheritance).** A test in `systems/installed/tests/occasion_lint.rs` greps every crate under
+  `cognition/`, `clients/`, `sdk/`, `server/src/protocol*` and `tools/cli/src/{perceive,perceived,inspect}.rs` for
+  `next_occasion`, `next_band_change`, `next_felt_change`, `next_hours_change`, `next_reach_change`,
+  `next_floor_change`, `next_offer_change`, `next_part_start`: allowed only in `tools/cli/src/run/occasions.rs`,
+  `server/src/hosted.rs`, `server/src/runtime/advance/town.rs` and the providers' own crates. The Python packages are
+  grepped too. Plus a behavioural check (T-13): serialised Observations of the pair run contain no value equal to any
+  instant the channel returned.
+
+### D-MT2-3 · `occasion_instant`: one function for occasion (b)
+
+`mineworld_decision::reply_instant(model, observer, fact)` becomes
+`occasion_instant(model, observer, fact) -> Option<WorldTime>`:
+
+- for a model whose `occasions()` is `Perceived` (D-MT2-5): every fact handed to it is perceived by construction (the
+  host filters by perception), so `Some(fact.at + 1)`;
+- for `Addressed` (legacy): `model.addressed(observer, fact).then(|| fact.at + 1)`, exactly today's;
+- CC-d changes the `+ 1` for a `spoke` fact to its `until` here, once (its frozen M-4). `reply_lookback` becomes
+  `occasion_lookback` unchanged in value.
+
+### D-MT2-4 · Owners' providers (C3)
+
+| Provider | Function | Exactness |
+| --- | --- | --- |
+| `motivation` | `next_band_change` with F-MT2-2 (absent component = `start` at genesis/arrival) and F-MT2-3 (`None` within the horizon → `Some(after + 48 h)`); D7's skip-ahead for the KSS scan | exact to the second (owned, food, linear sleep), on the grid (three-process sleep); T-7 (MT-1) extended |
+| `needs` | `next_felt_change`: the next instant a felt word of hunger or tiredness/sleepiness changes; monotone levels by bisection; KSS on `motivation`'s declared grid of 60 s from the epoch (one grid constant per world, read from needs' own parameters) | as above |
+| `economy` | `next_hours_change`: the next boundary of any shop's daily intervals after `after` (all shops: `shop-stock` lists every shop to every person) | exact (time-of-day arithmetic, `hours.rs`) |
+| `movement` | `next_reach_change`: for each other person whose walk is under way, the first second at which their distance to the Person crosses one of the declared interaction radii (piecewise-linear walk after RP-a; integer root rounded up); a walk's end is a fact | exact to the second; T-17 |
+| `conversation` | `next_floor_change`: the earliest `until + 1` of a floor held by the Person's partners or the Person (CC-d) | exact |
+| `group-activity` | `next_offer_change`: the earliest invitation expiry concerning the Person | exact |
+| `sleep` | `next_offer_change` if `sleep-until`'s availability moves with time (C3 decides from `offer.rs`) | exact or not needed |
+| `schedule` | `next_part_start`: the `since` of the Person's next agenda part (the Commitment's own instant, never a lead time) | exact |
+
+The host takes the minimum over providers. Each provider names no other pack.
+
+### D-MT2-5 · What a model declares: occasions and the lattice
+
+```rust
+// cognition/decision/src/model.rs
+pub enum Occasions { Addressed, Perceived }   // legacy: Addressed (RP-b1's reply consults); drive: Perceived
+pub enum Lattice   { On, Off }                // the interim rhythm for in-process seats
+trait DecisionModel { …; fn occasions(&self, p: &Self::Parameters) -> Occasions; fn lattice(&self, p: &Self::Parameters) -> Lattice; }
+```
+
+- `rule`, `motivated`: `Addressed`, `On`, **fixed** (their initiative is a Δt rate that needs exposure; their consult
+  period is a declared property of the null model, named in every report, Q-EM-6). Their consults, goldens and bytes do
+  not change (I-MT2-1). The operator confirmed this reading of E-4's "off by default" (Q-MT2-1, 2026-12-14).
+- `drive`: `Perceived`, lattice `Off` by default, `consult: { lattice: on }` in its parameters to turn it on (declared
+  in the report; changes no fact, I-MT2-4).
+- **Channel instants for `Addressed` seats:** not used (they would change legacy bytes). `Perceived` seats use them.
+
+### D-MT2-6 · `run`: the occasion loop and perception latency (C4)
+
+`run/replies.rs` becomes `run/occasions.rs` (`Occasions` replaces `Replies`; the tests move with it):
+
+```text
+hear(facts)            for each in-process seat: a pending (b) at occasion_instant(fact) for each fact its
+                       Person perceives (Perceived) or that addresses it (Addressed), as today
+channel(world, after)  after every instant at which facts were recorded, and after each consult of a Perceived seat:
+                       its pending (c) = min over providers of next_occasion(world, person, now)   (one entry per seat)
+next_before(position)  the earliest pending (b) or (c) before the loop's next lattice/first consult, (instant, roster)
+take((at, k))          a pending occasion at the loop's own consult merges into it
+deferred((at, k))      PERCEPTION LATENCY: a Perceived seat that is owed a (b) at at + 1 for a fact recorded at `at`
+                       before its consult is not consulted at `at` (any kind); its consult is the one at at + 1
+resumed(save, start)   (b): facts since start − occasion_lookback, as RP-b1's N1; (c): recomputed from the world
+                       at start − 1 (a pure function of the save); last deciding consult as today
+```
+
+- **Why the latency rule.** A fact recorded at `t` changes the Person's view at `t` for any consult that comes after
+  it in the same instant (a Process wake in `advance_to(t)`, or an earlier seat's request). With the lattice on, a
+  consult at `t` would act on it at `t`; with the lattice off, the Person acts at `t + 1`. The fact logs would differ.
+  Deferring that consult makes the view a fact enters "from `t + 1`" (`motivation.md` §4.3 item 2) regardless of
+  cadence. A consult at `t` that comes before the fact in the instant sees the old view, which is unchanged since the
+  seat's last occasion, and returns `nothing` (P5 below).
+- **Walk strides.** After RP-a there is no `Kind::Stride` and no `--stride`; rounds are only lattice instants. If C4
+  starts before RP-a merges, stop (§9).
+- **Scheduled acts (#807).** A `Perceived` seat with a `scheduled:` band is consulted at each act's window start
+  `P` (an occasion of the seat's own declared plan, a host-known instant). The band runs there; the model is not
+  asked at `P` unless `P` is also an occasion. Lattice-on keeps today's behaviour for legacy seats.
+- **Cost.** The channel is recomputed once per instant with facts, not once per fact. The KSS scan gets D7's skip-ahead.
+  C4's validation records the pair world's wall time at each cadence (budget: lattice-off ≤ 1.5 × lattice-900).
+
+### D-MT2-7 · Server, LM seats, and the rhythm default (C5)
+
+- **Hosted in-process seats.** `HostedController` gains `fn occasions(&self) -> Occasions` (default `Addressed`) and
+  `HostedSlot` holds the seat's pending (c), refreshed from the runtime's providers after each advance that recorded
+  facts. `PacedSeat` with a `Perceived` model has `next_consult = never` when its lattice is off. No exactness claim
+  (missed consults are skipped).
+- **External seats (LM, MCP agents, humans).** At a channel instant for the seat's Person, the host pushes a fresh
+  Observation: in `run --cognition`, an extra lockstep step at that instant (sequential loop now; LT-e's round loop when
+  merged); on the server, an observation frame to the seat's session at that instant. The pushed Observation is an
+  ordinary one: it shows the changed state and nothing else (no reason, no instant). The LM process's own triggers
+  (`feeling_due`, `daily.due` `agenda`) fire on it as they do today; no prompt line changes.
+- **`think_every_minutes` default 60 → 0** (`config.py` l.453), description amended to "INTERIM; off by default since
+  MT-2 (E-4); a run that sets it declares it". `daily_life` keeps `reached` and `agenda`. Every run report prints the
+  seat's rhythm (Q-MT2-2 asks about the sweep arms).
+- **Bundled worlds.** LM worlds that relied on the rhythm (`worlds/*/cognition*.toml`, the Gate configs of LDL) are
+  listed in C5; a config that needs the rhythm for a frozen experiment states `think_every_minutes = 60` explicitly
+  (no silent change of a pre-registered arm).
+
+### D-MT2-8 · `drive`: the choice rule (data)
+
+```yaml
+# decisions.yaml
+models:
+  drive:
+    parameters:
+      choice:
+        act_from:   { company: 1, solitude: 1, food: 2, sleep: 1 }          # 0-based band per motive (motivation.md N5)
+        precedence: [sleep, food, solitude, company]                         # ties within a band (prepotency, data)
+        keep_margin_bands: 1                                                 # PSI selection threshold
+        serves:
+          company:  [accept-invitation, join-group-activity, invite, { walk-to: { tags: [cafe, park], people: present } }]
+          solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
+          food:     [eat, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]   # public tags; no remote stock (C1)
+          sleep:    [sleep-until, { walk-to: { home: own } }]
+      consult: { lattice: off }
+```
+
+- **Decision.** Read the `motives` record (bands). Candidates = motives whose band ≥ `act_from`. Order by band
+  descending, then `precedence`. For the first candidate, take the first entry of its `serves` list that the
+  Observation offers **available** and complete (or completable from the Observation alone: a target present, a
+  destination disclosed); if none, the next candidate; if none at all, `nothing`.
+- **Engaged act** (an own Process the Observation discloses: membership of a group activity, an open conversation, a
+  walk under way, sleep, eating). It serves the motive whose `serves` list contains it (a walk serves the motive that
+  chose its destination: the destination's class is recomputed from `V`). Keep it (return `nothing`) unless the top
+  candidate's band exceeds the engaged motive's band by `keep_margin_bands`. A walk under way toward a destination that
+  still serves the top motive is kept.
+- **`walk-to` filters** (all from the Observation): `home: own` (home's disclosure to the Person, LT-s);
+  `tags` (the place's disclosed tags); `people: present` (at least one acquaintance disclosed there, a later MC-2
+  refinement); **`shop: open`** (the shop's posted hours say it is open now: `shop-stock`'s `open`, D-MT2-9; public
+  knowledge, like a local café's hours). **No filter reads another place's current stock** (red team C1: remote stock
+  is omniscience under Q-EM-10); whether a shop has food is learned on arrival, where `buy` is offered or not. A
+  destination equal to the current place is never chosen.
+- **Ties** between equal options (two open shops, two invitations): the smallest `hash(seed, person, option key)`
+  (SipHash-1-3 with the run seed, as `mineworld_decision::Draw` mixes; **no instant in the key**). Option keys are
+  stable ids (place id, activity id, offer id).
+- **Bounds and refusals at load:** `act_from` beyond a motive's bands → `ActFromOutOfRange`; an unknown motive id →
+  `UnknownMotive`; a `serves` act not installed → `UnknownAct`; a filter on an act that cannot take it →
+  `FilterNotApplicable`. All with file, line and column (ARC-63).
+- **N1-I7 by construction.** A `drive` Person walks to a shop only through a `walk-to` whose filter requires
+  `shop: open`; `buy` is taken only when offered available (closed shops offer none, F-MT2-6). No `serves` entry walks
+  to a shop's place unconditionally. **The company walk excludes closed shops as knowledge of the sign** (red team
+  N3): one does not go to a closed café to meet people, because its posted hours say it is closed. It is the same
+  `shop: open` knowledge every walk uses, carried in the default data (`company`'s café entry carries `shop: open`
+  where the place is a shop), not a guard written for N1-I7; a world may remove it, and T-16 then measures the
+  consequence. A keeper's commute is MT-4's.
+
+### D-MT2-9 · `economy`: `shop-stock` says whether each shop is open
+
+`StockedShop { place, stocked }` gains `open: bool` (`shop.open_at(now) && !kept_by(observer)` is split: `open` is
+`open_at(now)`; `stocked` stays as today). This is the shop's sign ("Closed"), which N1-I6 already intends a passer-by
+to see; it adds no knowledge the empty `stocked` list did not already imply for a closed shop, and distinguishes it from
+sold out. `shop-stock` schema bump with a default (`open: true` decoded from an old record). `next_hours_change`
+publishes the boundary instants. E-9 note: `shop-stock` is still disclosed everywhere (N1-I6); `drive` reads only its
+`open` sign remotely (public hours) and the `stocked` list only of the shop it stands in (red team C1). Q-EM-10's
+memory of shops replaces the remote disclosure later (G-MT2-3).
+
+### D-MT2-10 · The decision view and the invariance proof, restated for the code
+
+**The view `V`** (`cognition/drive/src/view.rs`, a value type built from the Observation only):
+
+```text
+bands       per motive id: band index                                   (motives record)
+engaged     the Person's own Processes disclosed, as (kind, stable id)   (group-activity, conversation, movement, sleep, consumption)
+offers      per offered act: (act, target id, available, complete)       (offers)
+place       the Person's place id; per disclosed place: tags, own-home flag; per shop: open (the sign); no remote stock
+present     person ids disclosed present
+```
+
+`V` has no clock, no continuous quantity (no intensity: bands only, motivation.md C3), no instant, no `elapsed`. A
+test (T-11) builds the Observation of one world state at two instants an hour apart with no fact between and no band
+change: `V` and the decision are equal.
+
+**Premises** (each with its check):
+
+| P | Premise | Check |
+| --- | --- | --- |
+| P1 | Every band changes only at a fact concerning the Person or at an instant the channel returns (lower bound) | providers' exactness tests (MT-1 T-7, T-15, T-17) |
+| P2 | `drive`'s decision is a function of `V` (and parameters, seed, person) | I-MT2-3; T-11; the lint |
+| P3 | Every change of `V` other than bands is caused by a fact the Person perceives, or happens at an instant some provider returns | C3's audit table (§1.3), T-15 (offers and disclosures sampled every second over the pair run never change between occasions) |
+| P4 | `drive` submits only available offers; offers carry dispatch's verdict (ENGINEERING_RULES §8), so no `drive` request is refused | I-MT2-5; T-12 counts refusals = 0 |
+| P5 | An accepted `drive` request changes the **actor's own** `V` from `t + 1` (progress) | the P5 audit table below (C3); T-12: no `drive` seat has accepted identical requests at consecutive occasions with no other fact between; M-16 |
+
+**P5 audit (red team N1; filled and verified against the code in C3).** Every act `drive` can submit, and the record
+its acceptance changes in the actor's own Observation. An act without such a record is refused in `serves` at load
+(`UnperceivedEffect { act }`).
+
+| Act | Record changed for the actor (expected; C3 confirms file and line) |
+| --- | --- |
+| `walk-to` | `movement`'s `walking { destination, … }` appears (then `arrived` changes the place) |
+| `buy` | `economy`'s `Wallet` (money) and the actor's held items (inventory) |
+| `eat` | `needs`' hunger record and the `motives` food band's input; the eating Process disclosed (`consumption`) |
+| `sleep-until` / `sleep` | `sleep`'s `Asleep` / the sleeping record |
+| `invite` | `group-activity`'s invitation record of the inviter (pending invitation) |
+| `accept-invitation`, `join-group-activity` | `group-activity`'s membership record |
+| `leave-group-activity` | membership removed |
+| `end-conversation` | `conversation`'s open-conversation record removed / parting |
+| `talk` (MC-2) | `conversation`'s `said` record (MC-2 D-MC2-4) and the floor (CC-d `Speaking`) |
+| P6 | Perception latency: a fact at `t` enters `V` at `t + 1` for every cadence (D-MT2-6 deferral) | T-10 (lattice instants placed on fact instants) |
+
+**Proof.** Sort the (b), (c) and first instants. Between consecutive ones `V` is constant (P1, P3, P6). The first
+consult in an interval returns `D(V)`. If it is an act, it is accepted (P4), yields a fact the Person perceives and a
+(b) at `t + 1` where `V` changes (P5): the interval is one second long and no lattice instant lies strictly inside. If
+it is `nothing`, every later consult in the interval (any lattice consult) returns `nothing` (P2) and records nothing:
+no fact and, since no request is made, **no action id** (F-MT2-5). So the lattice adds no fact and shifts no id. By
+induction over the sorted instants, the fact logs are equal byte for byte. ∎
+
+### D-MT2-11 · The `motives` record (N4)
+
+Each entry gains `form` and, for derived motives, `input`:
+`{ "id": "food", "form": "derived", "input": "needs.hunger", "intensity": 140, "band": 0, "bands": 4, "word": "not-hungry" }`.
+MODULE_SPEC: `motives` is the decision record on the common scale; `felt` is the perceived words and carries owned
+motives only, so hunger is felt once (as `needs`' word). The MCP adapter's `inspect` renders derived entries under the
+heading "urges (from needs)". No version bump is needed for an added field (MT-1's record is unversioned JSON; a reader
+ignores unknown fields; C2 confirms against `codec.rs`).
+
+### D-MT2-12 · Records
+
+- **ARC** (next free): "A Person is consulted on E-4's three occasions; owners publish lower bounds of their next
+  time-driven change on a host-only `OccasionProvider` channel; a fact enters the view one second after it is recorded;
+  `drive` decides from banded state with no clock; the interim rhythm is off by default for `drive` and LM seats;
+  `legacy` keeps its lattice as its declared baseline." Amends `ARC-341` (rounds), `ARC-392` (reply consults
+  generalised), `ARC-383` (lockstep step instants gain channel instants). Records N2's debt and exit.
+- **No DEP**: no dependency added (the hash is the existing `Draw` mixer).
+
+---
+
+## 4. Tests (integration first; no getter tests)
+
+| ID | Where | What it proves |
+| --- | --- | --- |
+| T-1 | `cognition/drive/tests/cadence.rs` (real binary on `pair-town`, 3 days, seeds 1 and 2) | **I-MT2-4.** Lattice off and lattice 60/300/900: fact logs byte-identical (stored bytes in log order, action ids included); the journal is printed, not compared |
+| T-2 | `cognition/drive/tests/restart.rs` (real binary) | I-MT2-6: kill and resume at a channel instant, at a fact's instant, at one second after it, mid-gathering, and on a deferred consult's instant; each resumed log equals the uninterrupted one |
+| T-3 | `cognition/drive/tests/interval.rs` (in-process, real kernel) | **Frequency emerges.** Ivy and Ed alone in the pair world (no Bo): the instants of `invited`, `joined-group-activity`, `left-group-activity` equal a committed reference table computed by an independent exact-rational generator (`tests/reference/interval.py`, as MT-1's `balance.py`) from `h_alone(ei)`, `h_contact(ei)`, the band thresholds, `act_from`, `keep_margin_bands` and the walking times; to the world second; changing `ei` changes the table and the run identically |
+| T-4 | `cognition/drive/tests/choice.rs` | Decision-list semantics on constructed Observations: highest band wins; `precedence` breaks ties; nothing below `act_from`; an engaged act is kept unless out-banded by the margin; an unavailable offer is skipped; no candidate → `nothing`; load refusals by name with positions |
+| T-5 | same | Ties by hash: the same seed and person choose the same option at any instant; a different seed may choose another; the key holds no instant (two Observations differing only in instant) |
+| T-6 | `cognition/drive/tests/door.rs` | `walk-to` filters: own home (none without a disclosed home), tags, `shop: open`; no filter reads a remote shop's `stocked` (a fixture with an open, sold-out shop: the Person walks there, finds no `buy` offered, and walks on); never the current place |
+| T-7 | `systems/motivation/tests/next_change.rs` (extended) | F-MT2-2: a Person who never had contact gets food and sleep changes; F-MT2-3: no change in 48 h returns the horizon; D7 skip-ahead returns the same instants as the full scan on 500 seeded states |
+| T-8 | `tools/cli/tests/occasions.rs` | `run`'s loop: a perceived fact gives a `Perceived` seat a consult at `+1` (CC-d: at `until`); a channel instant gives one; same-instant occasions merge; roster order at shared instants; `Addressed` seats unchanged (RP-b1's reply tests still pass unmodified) |
+| T-9 | `tools/cli/tests/goldens` (existing) and the base baselines | I-MT2-1: every bundled world's goldens and `scripts/baselines.txt` unchanged |
+| T-10 | `cognition/drive/tests/latency.rs` | P6: lattice instants placed exactly on fact instants (a fact from a Process wake, and one from an earlier seat's request at the same instant): the deferred seat acts at `t + 1` under every cadence |
+| T-11 | `cognition/drive/tests/view.rs` | P2: the same world state observed at two instants with no fact and no band change between gives equal `V` and equal decisions; `drive`'s source never names `elapsed`, `period`, `stride`, `calendar` or the Observation's instant (grep in the test) |
+| T-12 | `cognition/drive/tests/cadence.rs` (same runs as T-1) | P4, P5, I-MT2-5: zero refused `drive` requests; no accepted identical requests at consecutive occasions with no other fact between |
+| T-13 | `systems/installed/tests/occasion_lint.rs` and `cognition/drive/tests/cadence.rs` | I-MT2-2: the grep lint (D-MT2-2); serialised Observations and the journal of the pair run contain no value equal to any channel instant returned during it |
+| T-14 | `cognition/lm-controller/tests/test_occasion_push.py` (fake backend, recorded fixture) | With `think_every_minutes = 0`, an LM seat in lockstep gets an observation at the `sleepy` crossing instant and at its agenda part's start, and its `feeling` / `agenda` trigger fires there (not 30 s later); no prompt text changed (golden prompt unchanged except the trigger's timing); default config has the rhythm off |
+| T-15 | `systems/{needs,economy,conversation,group-activity,schedule,sleep}/tests/occasion.rs` | Each provider: for 200 seeded states, nothing it owns that a Person could perceive or be offered changes in `(after, returned)` (checked every second for the first 2 h, then every 60 s, plus the second before the instant), and something changes at it when exact |
+| T-16 | `tools/cli/tests/shop_hours.rs` (a `drive` arm added) | **N1-I7 for `drive`** (I-MT2-8): Market Town with every resident `drive` (decisions file in the test), seed 7, 2 days: the existing N1-I7 oracles pass, and the stronger property: **zero** entries of a non-keeper into a shop while closed and zero `shop-closed` refusals. The `legacy` arm is untouched (its disposition is CC-d's) |
+| T-17 | `systems/movement/tests/reach_change.rs` (after RP-a) | `next_reach_change` exact to the second against a brute-force second-by-second evaluation for 300 seeded walk pairs |
+| T-18 | `systems/motivation/tests/governed.rs` (T-9b) | N3: a region-scoped `while: provision.<id>` on `alone_half_life` applies only to Persons inside the region, by each Person's place at the fold |
+| T-19 | `systems/motivation/tests/disclosure.rs` (extended) | N4: derived entries carry `form: derived` and `input`; `felt` stays `company`/`solitude` |
+| T-20 | `tools/cli/tests/run_report.rs` | The report prints, per seat, model, lattice on/off and period, `think_every_minutes`, occasions counted by kind (b, c, first, scheduled), deferred consults, refusals by model; no instant |
+| T-21 | `authoring/attributes/tests/strict_sources.rs`, `tools/cli/tests/run_report.rs` | N5: `attributes check --strict-sources` exits 1 naming `traits-mbti/us-adults-mbti` (`mbti-manual-1998`, verify) when a world samples it, 0 when the values are authored; the run report lists unverified sampled sources |
+
+**Not owned by MT-2's tests:** the LM's behaviour after a push (a model finding; Gate below), conversation behaviour
+(MC-2), the server's timing (no exactness claim; its existing reply-consult tests keep passing).
+
+### 4.1 Planted mutants (each must be caught; the reviewer plants at least one more)
+
+| ID | Mutation | Caught by |
+| --- | --- | --- |
+| M-1 | `drive` keys its tie hash on the Observation's instant | T-5, T-1 |
+| M-2 | `drive` reads a motive's intensity instead of its band (a threshold at 50 points inside a band) | T-11, T-1 |
+| M-3 | no perception latency (consult at `t` sees the fact at `t`) | T-10, T-1 |
+| M-4 | `next_band_change` one second late in the channel adapter | T-1, T-7 |
+| M-5 | channel not recomputed after facts (only after consults) | T-1 (a governance provision in the pair world changes a rate with no fact the Person perceives) |
+| M-6 | `drive` submits a `walk-to` offered unavailable | T-12 (refusal count), T-1 (ids shift) |
+| M-7 | engaged act never kept (`keep_margin_bands` ignored) | T-4, T-3 |
+| M-8 | `rule` given `Perceived` occasions | T-9 (goldens move), T-8 |
+| M-9 | pending channel instants not recomputed on resume | T-2 |
+| M-10 | `think_every_minutes` default left at 60 | T-14 |
+| M-11 | a channel instant written into the run report or journal | T-13, T-20 |
+| M-12 | `None` within the horizon treated as never (F-MT2-3) | T-7 (a 50 h fixture) |
+| M-13 | absent `Motivation` component returns `None` (F-MT2-2) | T-7, T-3 (Bo has no contact on day 1 and must still eat) |
+| M-14 | `walk-to` for food without `shop: open` | T-16 |
+| M-N3 | region-scoped provision applied town-wide | T-18 |
+| M-N4 | `drive` computes the food urge from `needs`' hunger record (a second curve) | T-19 grep in `cognition/drive`, T-11 |
+| M-D | a decision model reads a channel instant | T-13 lint |
+| M-15 | `economy`'s `next_hours_change` one second late (red team N2) | T-15 (economy), T-16, T-1 |
+| M-16 | an act whose acceptance changes nothing the actor sees (its effect record suppressed from the actor's disclosure; red team P5 mutant) | T-12 induction check |
+| M-17 | the food walk reads a remote shop's `stocked` (red team C1) | T-6 (sold-out fixture), T-11 grep |
+
+---
+
+## 5. Acceptance
+
+- **AC-MT2-1** The integration checkpoint (§2.2) passes on the real binary; evidence under `evidence/mt-2/`.
+- **AC-MT2-2 (cadence, exact).** T-1: for seeds 1 and 2, the `pair-town` fact logs at lattice off, 60, 300 and 900 s are
+  byte-identical (SHA-256 of the concatenated stored fact bytes equal, recorded), and `drive`'s refusal count is 0.
+- **AC-MT2-3 (frequency).** T-3: every gathering instant equals the reference to the second, for `ei = −0.8, 0, +0.8`.
+- **AC-MT2-4** T-1 … T-21 pass locally (package-scoped) and on CI on the exact head; every mutant in §4.1 is caught.
+- **AC-MT2-5** I-MT2-1: bundled worlds' goldens and baselines unchanged.
+- **AC-MT2-6** I-MT2-2: the lint and T-13 pass; no record, report line or prompt carries a channel instant.
+- **AC-MT2-7 (N1-I7).** T-16's `drive` arm: zero closed-shop entries by non-keepers, zero `shop-closed` refusals.
+- **AC-MT2-8 (exploratory, reported, not gated).** Market Town, all residents `drive`, seeds 1–3, 3 days, lattice off,
+  free: meal hours, sleep hours, share of sleep `overcome-by-sleep`, share of sleep at home, gatherings per
+  person-day, wall time, and walks to an open shop that turned out sold out (G-MT2-5). Reported beside v2's figures with the caveats that `drive` has no commitment motive (no
+  shifts) and no conversation policy (MC-2), and that ATUS is a held-out evaluation for MT-5, never a target here (E-6).
+- **AC-MT2-9 (Gate, LM, bounded).** One Haiku session (Market Town, 11 LM + 1 `drive`, seed 101, 1 world day,
+  `think_every_minutes = 0`, `--lockstep`), ≤ US$0.10 under the HB route: the run report shows `feeling` and `agenda`
+  consults at the crossing and part instants (from the decision log), zero `rhythm` consults, and no budget hit
+  caused by occasions. A finding, not a pass condition on behaviour.
+
+## 6. Test ownership and CI impact
+
+| Layer | Owns |
+| --- | --- |
+| Static | `cargo clippy -D warnings` (incl. `deny(clippy::float_arithmetic)` in `cognition/drive`); the occasion lint (T-13) as a test; `ruff`/`pyright` on the LM config change |
+| Unit / in-process | choice semantics (T-4 … T-6, T-11), providers' exactness (T-7, T-15, T-17), the interval closed form (T-3), governance scoping (T-18), record shape (T-19), strict sources (T-21) |
+| Real binary (Gate 2 analogue, free) | cadence invariance and restart (T-1, T-2, T-10, T-12), `run` loop (T-8), N1-I7 (T-16), report (T-20), goldens (T-9) |
+| Gate 1 (real LLM) | AC-MT2-9 only: occasions reach an LM seat at their instants. Not repeated in CI |
+| CI impact | `scripts/ci_impact.py`: `cognition/decision` and `tools/cli/src/run` reach every in-process run test, so the selection is broad (cognition shard + CLI tests); `systems/presence` reaches every pack's tests. **C4 touches the run loop: the impact selector may fall back to the full suite**; that one full run on the final head is the PR's single expensive run (no repeat locally, R-LOAD-1) |
+
+## 7. Commit plan
+
+Each commit tracks implementation, deterministic validation and LLM logic review separately. `[x]` needs the work and
+its evidence; an inapplicable item is `N/A` with the audited reason.
+
+### C1 `docs: occasions, the scheduling channel and drive (ARC, MODULE_SPEC, reference)`
+
+- **Goal.** The contracts exist before code (CLAUDE.md §2.2): the `OccasionProvider` contract, the `drive` model, the
+  `motives` `form`, `shop-stock.open`, the ARC and its amendments, N2's debt record.
+- **Scope.** `docs/MODULE_SPEC.md` (§4.1 decision models: `drive`; the occasion-provider contract in the perception
+  section; `motivation`'s record; `economy`'s `shop-stock`), `docs/decisions/ARC-<n>.md`, `INDEX.md`, `DECISIONS.md`,
+  `docs/reference/` (regenerated in C6), `cognition/README.md` row. Non-goal: no code.
+- **Implementation.**
+  - [ ] ARC text (D-MT2-12) with the premise table and the proof; amendments of ARC-341, ARC-383, ARC-392.
+  - [ ] MODULE_SPEC sections; terminology checked against CORE_CONCEPTS (no new core term: "occasion" is a host term).
+  - [ ] C3's audit table skeleton (§1.3) in the ARC, to be filled by C3.
+- **Validation.** [ ] the repository's doc link check; [ ] terminology grep (no synonym of a defined term).
+- **Acceptance.** Every rule an implementer needs is in a specification document, not in this design alone.
+- **Review.** [ ] doc/design agreement; E-4/E-9 wording; no instant disclosed anywhere in the specified records.
+- **Commit boundary.** Docs only.
+
+### C2 `fix(motivation): band changes for Persons without contact; lower-bound horizon; skip-ahead; record form (N1, N3, N4)`
+
+- **Goal.** `motivation`'s publisher is correct and ready for the channel; MT-1's review nits N1, N3, N4 closed.
+- **Scope.** `systems/motivation/src/{next_change.rs, disclose.rs, felt.rs?}`, `tests/{next_change, governed,
+  disclosure, balance}.rs`. Non-goal: no new dependency; no change to any band value.
+- **Implementation.**
+  - [ ] F-MT2-2: absent component → `start` at genesis or arrival (the disclosure's own rule, reused, not copied).
+  - [ ] F-MT2-3: `None` within horizon → `Some(after + HORIZON)` in the provider adapter (C3); the pure function keeps
+        its MT-1 contract, documented.
+  - [ ] D7 skip-ahead for the KSS scan (D-MT1-6's bound).
+  - [ ] N4: `form`/`input` per entry.
+  - [ ] N1: T-2's tolerance named and explained in `balance.rs`.
+- **Validation.** [ ] T-7 (extended), T-18 (N3), T-19 (N4); MT-1's T-1 … T-13 unchanged and passing; mutants M-12,
+  M-13, M-N3.
+- **Acceptance.** Every MT-1 test still passes with no expected value changed; the new tests pass.
+- **Failure cases.** A Person arriving mid-run: `start` at their arrival instant (A-1); a world without `three-process`:
+  linear sleep bisection.
+- **Commands.** `cargo test -p mineworld-motivation` (slotted), `cargo clippy -p mineworld-motivation --all-targets`.
+- **Review.** [ ] no band value moves; integer-only; sizes.
+
+### C3 `feat(presence,systems): the OccasionProvider channel and its publishers; shop-stock says open`
+
+- **Goal.** Owners publish lower bounds of their next time-driven change (D-MT2-2, D-MT2-4); `shop-stock.open`.
+- **Scope.** `systems/presence/src/occasion.rs`, `lib.rs`; providers in `motivation`, `needs`, `economy`, `movement`
+  (after RP-a), `conversation` (after CC-d), `group-activity`, `sleep` (if needed), `schedule`; `systems/installed`
+  collects them; `economy`'s `StockedShop` (schema bump with default). The §1.3 audit table filled in the ARC.
+- **Implementation.**
+  - [ ] the trait; installed-set collection beside perception providers.
+  - [ ] each provider as a pure function of `WorldRead`, named in its pack only.
+  - [ ] the audit of the 34 files: verdict (i)/(ii)/(iii) per file, committed.
+  - [ ] the P5 audit (D-MT2-10): every act `drive` can submit, with the record it changes for the actor, file and line.
+  - [ ] `shop-stock.open` and `next_hours_change`.
+- **Validation.** [ ] T-15 per provider; T-17 (movement, after RP-a); the occasion lint (T-13 part 1); mutant M-15.
+- **Acceptance.** No provider returns an instant after a change it owns (T-15); no class (iii) pack is installed in any
+  bundled or test world — or C3 stops and returns to the operator with the list.
+- **Failure cases.** An owner whose next change is unbounded (e.g. weather drawn per hour): publish the next grid
+  instant as a lower bound, or declare (ii) with evidence that it never enters `drive`'s view.
+- **Review.** [ ] each provider names no other pack; no instant in any `discloses`; `shop-stock` bump decodes old saves.
+
+### C4 `feat(cli): run consults on occasions; perception latency; the lattice per model; resume`
+
+- **Goal.** `run` consults `Perceived` seats on (b), (c), first and scheduled-act instants, with the latency rule;
+  `Addressed` seats exactly as today.
+- **Scope.** `cognition/decision/src/{model.rs, occasion.rs}` (`Occasions`, `Lattice`, `occasion_instant`);
+  `tools/cli/src/run/{occasions.rs (from replies.rs), schedule.rs, consult.rs}`; `run.rs` (`--lattice on|off` override
+  flag, report lines). Non-goals: no `Kind::Stride` (RP-a removed it), no server change.
+- **Implementation.**
+  - [ ] `occasion_instant`, `occasion_lookback`; `rule`/`motivated` declare `Addressed`/`On`.
+  - [ ] `Occasions`: (b) and (c) pending sets, `deferred`, `take`, `next_before`, `resumed`.
+  - [ ] the loop: lattice only for `On` seats; channel recompute once per instant with facts.
+  - [ ] report lines (T-20).
+- **Validation.** [ ] T-8, T-10, T-2 (in-process part), T-9 (goldens unchanged), RP-b1's tests unchanged and passing;
+  mutants M-3, M-5, M-8, M-9.
+- **Acceptance.** Legacy runs byte-identical (T-9); `Perceived` seats consulted exactly at the specified instants.
+- **Failure cases.** A resumed save whose head is a deferred consult's instant; a channel instant equal to a lattice
+  instant (merge); a seat with no model (never consulted, as today); a provider panicking → refuse the run naming the
+  pack (no silent skip).
+- **Commands.** `cargo test -p mineworld-cli --test occasions --test cadence_invariance`, the golden tests (slotted).
+- **Review.** [ ] `schedule.rs` stays ≤ ~350 lines (the loop gains a branch, the occasion state lives in
+  `occasions.rs`); no function past ~60 lines; the latency rule documented at its one site.
+
+### C5 `feat(server,lm): occasions for hosted seats; observation pushes at channel instants; the rhythm off by default`
+
+- **Goal.** Hosted and external seats get occasions 2 and 3; `think_every_minutes` default 0.
+- **Scope.** `server/src/{hosted.rs, runtime/advance/town.rs}`; `tools/cli/src/lockstep/` (step instants: sequential,
+  or `round.rs` if LT-e is merged); `cognition/lm-controller/.../config.py`; LM world configs listed in D-MT2-7.
+- **Implementation.**
+  - [ ] `HostedController::occasions`; `HostedSlot` pending (c).
+  - [ ] lockstep step at each channel instant of an external seat's Person; server observation push.
+  - [ ] the default flip; explicit `think_every_minutes = 60` where a frozen experiment config relied on it.
+- **Validation.** [ ] server's existing hosted tests unchanged; a server test: a `Perceived` hosted seat consulted at a
+  channel instant; T-14 (LM push, fake backend); M-10.
+- **Acceptance.** An LM seat with the rhythm off is consulted at the `sleepy` crossing and the agenda part's start.
+- **Failure cases.** A rescale between a push's scheduling and its instant (the push moves like a pending consult,
+  `rescale`); a disconnected session (no push queued; the next observation shows the state).
+- **Review.** [ ] the push carries no reason or instant; E-5 (no prompt change).
+
+### C6 `feat(drive): the needs-comparing decision model; pair-town; cadence, interval and N1-I7 evidence`
+
+- **Goal.** `drive` exists and the step's acceptance AC-MT-2 / AC-MT-3 holds.
+- **Scope.** `cognition/drive/` (new crate; `deny(clippy::float_arithmetic)`; `clippy.toml` no interior mutability, as
+  the other model crates); `cognition/installed`; `tools/cli/tests/shop_hours.rs` (`drive` arm); `evidence/mt-2/`;
+  `docs/reference/` regenerated.
+- **Implementation.**
+  - [ ] `parameters.rs` (D-MT2-8, bounds, refusals), `view.rs`, `choice.rs`, `serves.rs`, `door.rs`, `hash.rs`, `model.rs`.
+  - [ ] `pair-town` world and the interval reference generator.
+  - [ ] AC-MT2-8 exploratory run (free) and its table.
+- **Validation.** [ ] T-1, T-3 … T-6, T-11, T-12, T-13 (part 2), T-16; mutants M-1, M-2, M-4, M-6, M-7, M-14, M-16, M-17, M-N4, M-D.
+- **Acceptance.** AC-MT2-2, AC-MT2-3, AC-MT2-7.
+- **Failure cases.** A motive in `act_from` the world does not install (refused at load: `UnknownMotive`); a world
+  without `motivation` (every seat `nothing`, and `mineworld decisions` warns); a Person with no disclosed home
+  (`home: own` never matches).
+- **Review.** [ ] E-6: no rate, no time literal in `drive` (grep for `3600`, `PerHour`, `chance`); file sizes; the
+  view holds no continuous quantity.
+
+### C7 `feat(attributes,cli): unverified population sources reported and refused under --strict-sources (N5)`
+
+- **Goal.** `verify` bites (N5).
+- **Scope.** `authoring/attributes` (sampled-source status per attribute), `tools/cli/src/attributes.rs`
+  (`--strict-sources`), the run report line; MODULE_SPEC §4.1 rule for confirmatory arms.
+- **Validation.** [ ] T-21.
+- **Review.** [ ] authored values never flagged; the rule is stated as a pre-registration rule, not a hidden switch.
+
+## 8. Risks and gaps
+
+| ID | Risk / gap | Handling |
+| --- | --- | --- |
+| R-1 | Perceived-fact occasions multiply consults in busy places (every line heard) | in-process consults are cheap; C4 records wall time; LM seats are unaffected (their own triggers decide whether to call) |
+| R-2 | P3 fails for an owner not yet audited | C3's table; class (iii) stops the PR |
+| R-3 | RP-a slips | C3 (except movement), C1, C2, C7 proceed; C4–C6 wait (§9) |
+| G-MT2-1 | `drive` has no commitment motive: no shifts | MT-4 |
+| G-MT2-2 | `drive` neither answers nor starts conversations | MC-2 |
+| G-MT2-3 | `shop-stock` disclosed everywhere (E-9 debt from N1-I6) | Q-EM-10's shop memory; `drive` then reads the remembered sign |
+| G-MT2-4 | No exactness on the server | stated; research runs use `run` |
+| G-MT2-5 | `drive` keeps no memory of a shop it found sold out, so it may walk there again later (no remote stock, red team C1) | counted in AC-MT2-8; Q-EM-10's shop memory |
+
+## 9. Execution contract
+
+- **Base:** `origin/main` with RP-a merged for C4–C6 (C1–C3 except movement's provider, and C7, may start on the
+  audit base); CC-d merged or its `reply_instant` change rebased onto `occasion_instant` (one function).
+- **Owner:** one implementation session, one worktree under `/Users/yuema137/mineworld-worktrees/`, one branch
+  `impl/mt2-drive-occasions`.
+- **Validation scope:** package-scoped tests through the slot wrapper; the real-binary tests of §4; CI by impact
+  selection, with the one full-suite run the run-loop change triggers on the final head; no local full-workspace run.
+- **Spending:** AC-MT2-9 only, ≤ US$0.10 (Haiku, HB route), under the generation and luna budget gates; everything
+  else free.
+- **Stop and return to the operator if:** RP-a is not merged when C4 starts; any bundled world's golden moves; a
+  class (iii) owner is found in a bundled or research world; exactness needs a kernel change (e.g. per-seat action
+  ids); `drive`'s refusal count cannot be made zero without changing an owner's offer availability (that is an owner
+  defect under ENGINEERING_RULES §8, raised with evidence); `legacy` behaviour would change.
+
+## 10. Operator questions
+
+**Ruled 2026-12-14: every question as recommended** ("全部照建议，审过即定稿", relayed by the coordinator), with an explicit
+yes to Q-MT2-1's reversal of LDL r4's rhythm default (red team C2).
+
+| Q | Question | Recommendation |
+| --- | --- | --- |
+| Q-MT2-1 | E-4's "rhythm off by default": apply to `drive` and LM seats — **this reverses LDL r4's operator ruling "one 60-minute rhythm" as the LM default** (`pr-lm-daily-life.md` r4; amended 2026-12-14) — while `rule` and `motivated` (`legacy`) keep their lattice and their RP-b1 reply consults unchanged as their declared baseline? | **Yes.** Their initiative is a Δt rate that needs exposure; with no lattice they would never take initiative. Keeping them byte-identical follows Q-MC-3 and keeps every golden still. Their lattice period is named in every report as a baseline input |
+| Q-MT2-2 | Keep the 30/60/120 rhythm sweep available as an explicit arm setting (`think_every_minutes`), with 0 the default? | **Yes.** v2 measured it; a frozen experiment that used 60 states it explicitly |
+| Q-MT2-3 | Make `drive`'s company acts in MT-2 gatherings and walking to company places only, leaving replies and starting conversations to MC-2? | **Yes.** Conversation content needs MC-1's facts and FR-1's Wordings; gatherings give the closed-form interval check now |
+| Q-MT2-4 | Add `open` to `economy`'s `shop-stock` entries (the sign) so that `drive` can tell closed from sold out, satisfying N1-I7 by construction? | **Yes.** The sign is what N1-I6 already intends a passer-by to see; it adds no knowledge beyond today's empty list |
+| Q-MT2-5 | MT-2 waits for RP-a for its run-loop commits (C4–C6), because exact invariance is impossible while hosts step walks? | **Yes.** Without RP-a the claim is false; C1–C3 and C7 proceed meanwhile |
+| Q-MT2-6 | Leave `--step` (30 s observation steps for external lockstep seats) unchanged in MT-2? | **Yes.** A step without a trigger makes no model call; replacing it by fact + 1 steps is a separate measurement |
+| Q-MT2-7 | Classify N4 as "duplication intended and labelled" (derived urges stay in `motives` with `form: derived`), rather than dropping them from disclosure? | **Yes.** `drive` must decide from the Observation (E-9); dropping them would force a second copy of the curve inside the Controller |
+| Q-MT2-8 | N5: refuse `verify` sources only under `--strict-sources` and mark confirmatory arms INCONCLUSIVE by rule, rather than refusing every run? | **Yes.** Exploratory research may use labelled figures; confirmatory claims may not |
+
+## 11. Ledger (live)
+
+Not started. Implementation session, base, and evidence are recorded here.
+
+| Commit | Implementation | Validation | Review | Evidence |
+| --- | --- | --- | --- | --- |
+| C1 docs | [ ] | [ ] | [ ] | |
+| C2 motivation fixes | [ ] | [ ] | [ ] | |
+| C3 channel, publishers | [ ] | [ ] | [ ] | |
+| C4 run occasions | [ ] | [ ] | [ ] | |
+| C5 server, LM, default | [ ] | [ ] | [ ] | |
+| C6 drive | [ ] | [ ] | [ ] | |
+| C7 strict sources | [ ] | [ ] | [ ] | |

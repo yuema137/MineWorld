@@ -17,6 +17,14 @@ extends CharacterBody3D
 
 const WALK_SPEED := 1.45
 const JOG_SPEED := 3.10
+## The keys' ceiling, metres per wall second: MAX_STRIDE's 1.9 m a report at a budget of 10 reports a second
+## (`PROTOCOL.md` §6.2; `pr-research-parity.md` §4.6 N2). Above it a budgeted client would be refused.
+const KEY_CEILING := 19.0
+## How fast the world walks me, metres per world second (my disclosed `gait`; movement's default 1.34 m/s), and
+## the time scale (`ARC-69`): the keys move me at their product, as the world draws everyone else (`ARC-391`,
+## Q-RP-2 A), never above KEY_CEILING. The link sets both.
+var world_speed := 1.34
+var time_scale := 1
 const ACCEL := 9.0
 const DECEL := 12.0
 const EYE_HEIGHT := CameraRig.EYE_HEIGHT
@@ -255,7 +263,8 @@ func _physics_process(delta: float) -> void:
 		if wish.length() > 1.0:
 			wish = wish.normalized()
 
-	var target_speed := JOG_SPEED if (driving and Input.is_action_pressed("jog")) else WALK_SPEED
+	var base := world_speed * (JOG_SPEED / WALK_SPEED) if (driving and Input.is_action_pressed("jog")) else world_speed
+	var target_speed := minf(base * float(maxi(1, time_scale)), KEY_CEILING)
 	var target := wish * target_speed
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rate := ACCEL if wish.length() > 0.01 else DECEL
@@ -278,7 +287,7 @@ func _physics_process(delta: float) -> void:
 
 	# The same mannequin the NPCs use, walking at the speed the body is
 	# actually moving.
-	body.step(delta, _speed_smooth)
+	body.step(delta, _speed_smooth, float(maxi(1, time_scale)))
 
 	# Cameras last: the body transform is final for this tick, and the
 	# third-person collision ray is a space query, which is legal here.
@@ -304,19 +313,59 @@ func _held_step(delta: float) -> void:
 	_held_wish = wish
 	_speed_smooth = 0.0
 	rig.bob = Vector2.ZERO
+	_follow_drawn_head()
 	rig.eye_height = head_height()
 	rig.update(delta)
 
 
-## The `Head` bone's height above this node (metres), or NAN without a skinned body.
+## The `Head` bone's height above this node (metres) as the body was last drawn, or NAN without a skinned body.
+## Held, the eye takes it from every skeleton update ([method _on_drawn]): the pose is animated every drawn frame
+## and physics ticks fall between them, so an eye set only per tick trailed a moving head by up to a tick
+## (measured 10 mm while a seat's cross-fade raised the head, `client_3d_sit_player`, 2026-12-08).
 func head_height() -> float:
 	var human: Human = body.body if body != null else null
 	if human == null or human.skeleton == null:
 		return NAN
-	var b := human.skeleton.find_bone("Head")
+	if human.skeleton == _drawn_skeleton and not is_nan(_drawn_head):
+		return _drawn_head
+	return _head_now(human.skeleton)
+
+
+## The skeleton whose updates the held eye follows, and its `Head` height at the last one (NAN before any).
+var _drawn_skeleton: Skeleton3D
+var _drawn_head := NAN
+
+
+func _head_now(sk: Skeleton3D) -> float:
+	var b := sk.find_bone("Head")
 	if b < 0:
 		return NAN
-	return (human.skeleton.global_transform * human.skeleton.get_bone_global_pose(b)).origin.y - global_position.y
+	return (sk.global_transform * sk.get_bone_global_pose(b)).origin.y - global_position.y
+
+
+## Follows the body's skeleton: each update (after every modifier, the pose drawn this frame) records the head
+## and, while held, puts the first-person eye there at once.
+func _follow_drawn_head() -> void:
+	var human: Human = body.body if body != null else null
+	var sk: Skeleton3D = human.skeleton if human != null else null
+	if sk == _drawn_skeleton:
+		return
+	if _drawn_skeleton != null and is_instance_valid(_drawn_skeleton) \
+			and _drawn_skeleton.skeleton_updated.is_connected(_on_drawn):
+		_drawn_skeleton.skeleton_updated.disconnect(_on_drawn)
+	_drawn_skeleton = sk
+	_drawn_head = NAN
+	if sk != null:
+		sk.skeleton_updated.connect(_on_drawn)
+
+
+func _on_drawn() -> void:
+	_drawn_head = _head_now(_drawn_skeleton)
+	# assumes the held eye has no bob: `_held_step` sets `rig.bob` to zero every tick while held, so this is the
+	# position `CameraRig.update` would give; a bob while held would need `update` here instead
+	if held and rig != null:
+		rig.eye_height = _drawn_head
+		rig.first_person.position.y = _drawn_head + rig.bob.y
 
 
 ## Back to the controller (the seat let go): the eye returns to standing height.

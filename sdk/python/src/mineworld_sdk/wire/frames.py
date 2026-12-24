@@ -28,6 +28,7 @@ from mineworld_sdk.wire.contract import (
     Observation,
     PerceivedEvent,
     WireModel,
+    Wording,
 )
 from mineworld_sdk.wire.delta import ObservationDelta
 from mineworld_sdk.wire.ids import (
@@ -266,6 +267,8 @@ class Result(WireModel):
     token: CorrelationTokenField
     action_id: ActionIdField
     result: ActionResult
+    wording: Wording | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The resolving pack's wording of a refusal, for the actor (`ARC-396`); omitted when absent."""
 
 
 class Refused(WireModel):

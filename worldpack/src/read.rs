@@ -55,7 +55,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use mineworld_authoring::{EntityClasses, OwnerContext};
+use mineworld_authoring::{EntityClasses, OwnerContext, SectionName};
 use mineworld_contracts::{EntityKey, EntityType, SystemId, WorldTime};
 use mineworld_packages::{Compatibility, Composition, LicencePolicy, License, PackRoots, Version};
 use serde::de::DeserializeOwned;
@@ -351,6 +351,32 @@ impl WorldPack {
                      (MODULE_SPEC.md §4.3)"
                 .to_owned(),
         })
+    }
+
+    /// What each section's owner would tell an author about it — information `mineworld validate`
+    /// prints, never a refusal (`AuthoredSection::notes`): `(file key, section, note)`, in the order
+    /// sections are seeded (items', organizations', places', people's, each in key order).
+    pub fn notes(&self) -> Vec<(EntityKey, SectionName, String)> {
+        let tags = |kind: ContentKind, key: &EntityKey| match kind {
+            ContentKind::Item => self.items.get(key).map(|item| &item.tags),
+            ContentKind::Organization => self.organizations.get(key).map(|org| &org.tags),
+            ContentKind::Place => self.places.get(key).map(|place| &place.tags),
+            ContentKind::Person => self.people.get(key).map(|person| &person.tags),
+        };
+        let mut notes = Vec::new();
+        for (kind, key, sections) in self.sectioned_files() {
+            let Some(tags) = tags(kind, key) else {
+                continue;
+            };
+            for section in sections {
+                if let SectionState::Decoded(content) = &section.state {
+                    for note in content.notes(tags) {
+                        notes.push((key.clone(), section.name, note));
+                    }
+                }
+            }
+        }
+        notes
     }
 
     /// The directory this pack was read from.

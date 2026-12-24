@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.3307,
     "cell": [
-      74,
+      76,
       118
     ],
     "anchor": [
@@ -60,9 +60,9 @@
     "hold_slide_mm": 110.9,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "hugo-marchetti.gltf",
-    "source_sha256": "7900049f21aa7ac8d5a7117698361fe125c745d3467775323e7bed1dba9f9d59",
-    "source_bin_sha256": "6038fcbd5d61a772c29cd9ad3912e83fb366b67a2b4ac04c8ebb759931627bd7",
-    "pose_sha256": "c890c96074ca278e24d320067c9eafb4fc8fa25d146b3a50943eabb11257064a",
+    "source_sha256": "bd10bf628715208796c5d9ca34a8307f0af3363c91e72374e8962f8a58ab7b6c",
+    "source_bin_sha256": "f5567fb540c2b46c5e0638b2e86d25f739d58251dfc17da1c41df0eae87092fb",
+    "pose_sha256": "daadc278d36a2544943bd11fb636f5e68c01fe5e2ef63be8db6691645cc68e64",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "cf22de7389e3e97a54d9e242ed4c15deed0c4052c0c17bfa21ef15344051a57d"
   },
   "license": {
     "redistribution_allowed": true,

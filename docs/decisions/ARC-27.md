@@ -125,3 +125,13 @@ exactly one window whether it was applied before or after the consult at its own
 still holds with no record. In a headless run no line is ever stamped at another seat's consult instant
 (item 2: no two seats share an instant), so the two windows select the same lines and no run's bytes change.
 The 75-in-100 answer chance (`ANSWERS`) is unchanged.
+
+**Note, 2026-12-13 (RP-b1; `ARC-392`).** Two things above are amended. (1) **Chances per consult become rates.** Every
+*initiative* chance of `rule` and `motivated` is a world-time rate converted at each consult to `p = min(1, λ·Δt)`, with
+`Δt` the world time since the seat's previous consult; reactive chances (answer a line, accept an invitation) stay per
+stimulus, and conditions take no draw. At the 900 s pace every band decides draw for draw as before. (2) **The answer
+window is `Consult::elapsed`, not the pace.** `Consult::pace` is removed; `elapsed` is the window `[t − elapsed, t)` and
+`period` (the host's lattice period) is the look-ahead of condition rungs. A seat addressed by a line is consulted one
+world second after it (a *reply consult*), so "answer each line once" now holds because consecutive consults' windows
+tile time, not because consults are one pace apart. The model stays stateless and seeded: what it attempts is a
+function of `(parameters, seed, elapsed, period, observation)`.

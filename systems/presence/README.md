@@ -1,7 +1,22 @@
-# systems/presence/
+# presence
 
-**`mineworld-presence`** — where people are, what one of them perceives, and what the server says
-they may attempt.
+**`mineworld-presence` knows where everyone is, and what each person may see and attempt.** Every
+playable world installs it: it is how a client learns what is around its player and which actions
+the server would accept right now.
+
+## How it fits
+
+Presence owns location. Other packs decide *movement* (`movement`, `bodies`) and offer their own
+*actions* (`conversation` offers `talk`, `economy` offers `buy`). Presence asks each installed pack
+what it offers and checks each offer against where people are. The answer is the observation every
+client and controller receives. No client ever decides a rule.
+
+**One example.** Vera stands at the café door. Her observation lists `talk` to Alice, marked
+unavailable with the reason `too_far_away`. She walks to the counter, and the next observation lists
+it as available. Presence did not know what `talk` is. `conversation` declared that talking needs
+the same place and a short distance, and presence evaluated that against the two positions.
+
+## What it owns and states
 
 ```text
 owns        Presence               where a person is: a place, and optionally where in it
@@ -56,6 +71,11 @@ people out of the way — checks each answer as the owner, and records only the 
 move people use `arrivals`; `arrival` is for placement and refuses what a resolver would change.
 With no resolver registered, both build exactly the facts they always did
 ([`DECISIONS.md` `ARC-39`](../../docs/DECISIONS.md), [`src/resolve.rs`](src/resolve.rs)).
+
+A resolver may also refuse an arrival that **enters** a place — never a move within one — through
+`admits`. `admission` asks presence's own `admit` and then every resolver's `admits`; a deciding system's
+`validate` and every arrival build ask that one function, so they cannot disagree
+([`DECISIONS.md` `ARC-394`](../../docs/DECISIONS.md)).
 
 ```sh
 cargo test -p mineworld-presence

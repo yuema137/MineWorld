@@ -29,6 +29,7 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `needs`          | needs          | the holder           | `MeLine.needs`               |
 | `asleep`         | sleep          | the sleeper sees `alarm`; anyone perceiving sees `since` | `MeLine.asleep`, `PersonLine.asleep` |
 | `posture-state`  | posture        | anyone perceiving the person | `MeLine.seated`, `PersonLine.seated` |
+| `speaking`       | conversation   | anyone perceiving the speaker | `say`'s `still_speaking { speaker, until }` |
 | `sit-points`     | posture        | anyone in the place  | `Here.sit_points`; each `SeatedLine.words` |
 | `traits`         | attributes     | the holder: every non-hidden entry; anyone else: perceivable ones | `MeLine.attributes`, `PersonLine.description` |
 | an owner's `attributes` member | the owning pack | as `traits` | `MeLine.attributes`, `PersonLine.description` |
@@ -77,6 +78,8 @@ from mineworld_agent.models import (
     AttributeValueLine,
     CurrencyLine,
     DoingLine,
+    FeltLine,
+    FeltText,
     InvitationLine,
     ItemCount,
     JobLine,
@@ -515,9 +518,9 @@ def agenda(refs: RefTable, me: PerceivedEntity | None) -> AgendaLine | None:
     )
 
 
-def plans(refs: RefTable, me: PerceivedEntity | None, stride_s: int) -> PlansLine | None:
-    """The next part of my day (`agenda.next`) and, from `ways`, about how long walking there takes when
-    one stride is `stride_s` world seconds."""
+def plans(refs: RefTable, me: PerceivedEntity | None) -> PlansLine | None:
+    """The next part of my day (`agenda.next`) and, from `ways` and my `gait`, about how long walking there
+    takes: a stride a world second at my walking speed (`ARC-391`)."""
     found = _obj(payload(me, "agenda"))
     following = None if found is None else _obj(found.get("next"))
     if following is None:
@@ -536,7 +539,7 @@ def plans(refs: RefTable, me: PerceivedEntity | None, stride_s: int) -> PlansLin
         place=refs.ref(place),
         from_at=begins,
         punctual=following.get("punctual") is True,
-        walk_minutes=None if way is None else ways.minutes(ways.estimate(way, stride_s)),
+        walk_minutes=None if way is None else ways.minutes(ways.estimate(way, _speed(me))),
     )
 
 
@@ -635,7 +638,48 @@ def needs(me: PerceivedEntity | None) -> NeedsLine | None:
             lines.append(NeedLine(need=need, word=word, level=level))
         except ValidationError:
             continue
-    return NeedsLine(needs=lines, food_energy=food_energy(found))
+    return NeedsLine(needs=lines, food_energy=food_energy(found), felt=felt(me))
+
+
+def felt(me: PerceivedEntity | None) -> list[FeltLine]:
+    """Every `felt` entry of every record about me, in record order (PS-1 D-PS1-3): any pack's felt states,
+    with no change here. An entry that does not read is skipped; nothing is translated or compared."""
+    out: list[FeltLine] = []
+    for record in me.components if me else []:
+        found = _obj(record.payload)
+        entries = None if found is None else found.get("felt")
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            line = _felt_line(_obj(entry))
+            if line is not None:
+                out.append(line)
+    return out
+
+
+def _felt_line(entry: Json | None) -> FeltLine | None:
+    """One `felt` entry, its texts as the owner's labels (`WorldText`, kind `label`); `None` when it does not read."""
+    if entry is None:
+        return None
+    texts: dict[str, FeltText] = {}
+    for locale, said in (_obj(entry.get("texts")) or {}).items():
+        pair = _obj(said)
+        state = None if pair is None else pair.get("state")
+        word = None if pair is None else pair.get("word")
+        if isinstance(state, str) and isinstance(word, str):
+            texts[locale] = FeltText(
+                state=WorldText(text=state, kind="label"), word=WorldText(text=word, kind="label")
+            )
+    try:
+        return FeltLine(
+            state=entry.get("state"),  # pyright: ignore[reportArgumentType]
+            word=entry.get("word"),  # pyright: ignore[reportArgumentType]
+            band=entry.get("band"),  # pyright: ignore[reportArgumentType]
+            bands=entry.get("bands"),  # pyright: ignore[reportArgumentType]
+            texts=texts,
+        )
+    except ValidationError:
+        return None
 
 
 SIT = "sit"
@@ -702,6 +746,14 @@ def asleep(entity: PerceivedEntity | None) -> AsleepLine | None:
     if found is None or found.get("asleep") is not True or since is None:
         return None
     return AsleepLine(since=since, alarm=_int(found.get("alarm")))
+
+
+def speaking_until(entity: PerceivedEntity | None) -> int | None:
+    """The world second `entity`'s line in progress ends (conversation's `speaking { until }`, `ARC-393`), or
+    `None` when it is not disclosed speaking. The record is disclosed exactly while the person speaks; `until`
+    is wording for an answer, never compared with a clock here."""
+    found = _obj(payload(entity, "speaking"))
+    return None if found is None else _int(found.get("until"))
 
 
 DESCRIPTION_FACET = "observed"
@@ -813,3 +865,10 @@ def weather(place: PerceivedEntity | None, time_of_day_s: int | None) -> Weather
         wind_dms=None if this is None else _int(this.get("wind_dms")),
         wind_from_deg=None if this is None else _int(this.get("wind_from_deg")),
     )
+
+
+def _speed(me: PerceivedEntity | None) -> int:
+    """My walking speed as movement tells me (`gait`), in mm per world second; movement's default otherwise."""
+    found = _obj(payload(me, ways.GAIT))
+    value = None if found is None else _int(found.get("speed_mm_s"))
+    return value if value is not None and value > 0 else ways.WALKING_SPEED_MM_S

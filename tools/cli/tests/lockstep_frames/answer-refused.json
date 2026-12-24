@@ -1,0 +1,4 @@
+{ "t": "answer", "seat": "alice",
+  "result": { "t": "refused", "code": "actor_not_observer",
+              "detail": "a controller acts only as its own seat's person" },
+  "perceived": [], "through": "1908" }

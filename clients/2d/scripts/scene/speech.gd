@@ -10,7 +10,10 @@ extends Node
 ## ```text
 ## bubble   over the person the payload field `who` names (for `spoke`, the speaker: a fact is
 ##          *about* its listener), else the event's first subject, if that person is drawn; the text
-##          is the payload field `text` names; a newer bubble over the same person replaces it
+##          is the payload field `text` names; a newer bubble over the same person replaces it; it
+##          lasts max(bubble_min_seconds, (until − at) ÷ time_scale) wall seconds, `until` the payload
+##          field the entry's `until` names and `at` the fact's instant (PR CC-d), or bubble_seconds
+##          for a fact that carries no such field
 ## notice   a toast worded `ui.event.<event_type>` with {who} (the subjects' names) and the payload's
 ##          top-level strings and whole numbers
 ## once     a fact is shown at most once per world instance, by its id, across reconnects
@@ -20,7 +23,7 @@ extends Node
 
 const Words := preload("res://scripts/hud/words.gd")
 
-## A fact was drawn as a bubble: `{id, event_type, who, text}`.
+## A fact was drawn as a bubble: `{id, event_type, who, name, text, seconds}` (`seconds`: how long it stays).
 signal bubbled(record: Dictionary)
 ## A fact was shown as a notice: `{id, event_type, who, text}`.
 signal noticed(record: Dictionary)
@@ -41,7 +44,13 @@ var _toasts: CanvasLayer
 var _world: Node2D
 var _types: Dictionary = {}
 var _bubble_s := 6.0
+var _bubble_min_s := MineWorldLineTime.DEFAULT_MIN_SECONDS
 var _notice_s := 5.0
+## The hosted clock's scale, world seconds per wall second (the composition root passes
+## `MineWorldWorldTime.time_scale`); 1 until it is set.
+var time_scale: Callable = func() -> int: return 1
+## Wall seconds now; a check replaces it to step frames by hand.
+var clock: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
 var _instance := ""
 var _seen := {}
 ## Who has a bubble now: person id → {node, until}.
@@ -55,6 +64,8 @@ func setup(people: Node, toasts: CanvasLayer, presentation, world: Node2D) -> vo
 	var table: Variant = presentation.setting(["events", "types"], {})
 	_types = table if typeof(table) == TYPE_DICTIONARY else {}
 	_bubble_s = float(presentation.setting(["events", "bubble_seconds"], 6.0))
+	_bubble_min_s = float(presentation.setting(["events", "bubble_min_seconds"],
+		MineWorldLineTime.DEFAULT_MIN_SECONDS))
 	_notice_s = float(presentation.setting(["events", "notice_seconds"], 5.0))
 
 
@@ -90,15 +101,18 @@ func present(observation: MineWorldObservation) -> void:
 			"bubble":
 				var over := _ref(payload.get(String(how["who"]))) if how.has("who") else \
 					(String(subjects[0]) if not subjects.is_empty() else "")
+				var until: Variant = payload.get(String(how["until"])) if how.has("until") else null
 				_bubble(id, type, over, observation.display_name(over),
-					String(payload.get(String(how.get("text", "")), "")))
+					String(payload.get(String(how.get("text", "")), "")),
+					MineWorldLineTime.shown_seconds(event.get("at"), until, int(time_scale.call()),
+						_bubble_min_s, _bubble_s))
 			"notice":
 				_notice(id, type, who, payload)
 			_:
 				_skip(id, type, "unlisted")
 
 
-func _bubble(id: String, type: String, speaker: String, who: String, text: String) -> void:
+func _bubble(id: String, type: String, speaker: String, who: String, text: String, seconds: float) -> void:
 	if speaker == "" or text == "" or _people.figure_at(speaker) == null:
 		_skip(id, type, "undrawn")
 		return
@@ -123,10 +137,10 @@ func _bubble(id: String, type: String, speaker: String, who: String, text: Strin
 	box.add_child(label)
 	anchor.add_child(box)
 	_world.add_child(anchor)
-	_bubbles[speaker] = {"node": anchor, "box": box, "until": _now() + _bubble_s}
+	_bubbles[speaker] = {"node": anchor, "box": box, "until": _now() + seconds}
 	_follow(speaker)
 	shown += 1
-	bubbled.emit({"id": id, "event_type": type, "who": speaker, "name": who, "text": text})
+	bubbled.emit({"id": id, "event_type": type, "who": speaker, "name": who, "text": text, "seconds": seconds})
 
 
 func _notice(id: String, type: String, who: String, payload: Dictionary) -> void:
@@ -204,4 +218,4 @@ static func _names(observation: MineWorldObservation, subjects: Array) -> String
 
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return float(clock.call())

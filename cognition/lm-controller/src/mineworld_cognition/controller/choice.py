@@ -40,20 +40,27 @@ ContentReason = Literal[
     "duplicate_item",
     "price_out_of_range",
     "basis_out_of_range",
+    "unsupported_fact",
+    "fact_not_said",
+    "uncovered_value",
 ]
-"""The content failure reasons of §5.2.6, one per row of its table; the last six are a filler's (S31-d §5.8.3,
-`ARC-183`): an F-number not listed, then the `publish-notice` filler's checks."""
+"""The content failure reasons of §5.2.6, one per row of its table; then six of a filler's (S31-d §5.8.3,
+`ARC-183`): an F-number not listed, then the `publish-notice` filler's checks; then the three attribution reasons
+(`pr-dialogue-b2-fact-recalls.md` §4): a recall whose line does not state its fact (C1, C2), a fact the words do not
+say (C3), and a spoken number no supported fact covers (C4)."""
 
 
 class SocialChoice(CognitionModel):
     """What the model answers. Strict and closed; `words` and `recalls` are bounded for the model too."""
 
-    act: Literal["say", "attempt", "go", "sleep", "fill", "nothing"]
+    act: Literal["say", "attempt", "end", "go", "sleep", "fill", "nothing"]
+    """`end` (pr-conversation-closings G1): take leave of `to`, saying `words` last if not empty."""
     to: str | None
     words: Annotated[str, Field(max_length=WORDS_MAX_CHARS)]
     offer: int | None
     recalls: Annotated[list[JsonValue], Field(max_length=RECALLS_MAX)]
-    """Each `{"quote": "<words>"}` (DM-20261128-4 A2'): the shape is judged by `validate`, never loosened here."""
+    """Each `{"fact": "<a fact the answer states>", "quote": "<words of the line that states it>"}`
+    (`pr-dialogue-b2-fact-recalls.md` §1): the shape is judged by `validate`, never loosened here."""
     place: str | None = None
     """`go`: a place listed under "Places I can walk to" (LE-c). Absent from an answer to the base schema."""
     amount: int | None = None
@@ -73,10 +80,11 @@ class ContentFailure(CognitionModel):
 RECALL_SCHEMA: dict[str, JsonValue] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["quote"],
-    "properties": {"quote": {"type": "string"}},
+    "required": ["fact", "quote"],
+    "properties": {"fact": {"type": "string"}, "quote": {"type": "string"}},
 }
-"""One citation (DM-20261128-4 A2'): words copied from one memory line shown; the controller finds the line."""
+"""One recall per stated fact (`pr-dialogue-b2-fact-recalls.md` §1): the fact as the answer states it, and words
+copied from the one memory line shown that states it; the controller finds the line and checks the fact against it."""
 
 SOCIAL_CHOICE_SCHEMA: dict[str, JsonValue] = {
     "type": "object",
@@ -92,17 +100,56 @@ SOCIAL_CHOICE_SCHEMA: dict[str, JsonValue] = {
 }
 """The schema every decision request carries (§5.2.5). Generated once, committed as a golden (C6)."""
 
+LAST = "recalls"
+"""The key every schema ends with (#812). Strict structured output produces the keys in the schema's order, and the
+prompt describes and shows `recalls` as the object's last key. With keys after it, a model that has just written
+`"recalls": []` wants to close the object, the grammar refuses `}`, and the one thing it may still write is JSON
+whitespace: on luna that ran to `max_output_tokens` (`finish: length`, then a re-ask) in 17 of 201 calls of CC-b's
+Gate 1 and 19 of 2 131 of round 1, every time right after `recalls`. Probe: 8 of 51 padded as recorded, 0 of 51 with
+`recalls` last (`research-use/evidence/f4-812/`)."""
 
-def choice_schema(*, go: bool, amount: bool, sleep: bool = False) -> dict[str, JsonValue]:
+
+def _recalls_last(schema: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """`schema` with `recalls` moved to the end of its `properties` and `required`; the same schema otherwise (a JSON
+    object's member order carries no meaning to a validator, only to a model that generates in that order)."""
+    properties, required = schema["properties"], schema["required"]
+    assert isinstance(properties, dict) and isinstance(required, list)
+    ordered = {key: value for key, value in properties.items() if key != LAST}
+    ordered[LAST] = properties[LAST]
+    return {
+        **schema,
+        "required": [key for key in required if key != LAST] + [LAST],
+        "properties": ordered,
+    }
+
+
+def choice_schema(
+    *, go: bool, amount: bool, sleep: bool = False, end: bool = False
+) -> dict[str, JsonValue]:
     """The schema of one request: the base schema when the seat can neither walk to a listed place, choose an
-    amount, nor sleep, so such a request is the same as before; otherwise the base schema with the `go` act
-    and the `place` and `amount` keys (`pr-le-leave-early.md` §0.4 and §0.5), and with the `sleep` act and its
-    `minutes` key when sleep is offered (S35 N-e, §4.7). A seat without the sleep pack keeps the LE-c schema."""
+    amount, sleep, nor end a conversation, so such a request is the same as before; otherwise the base schema with
+    the `go` act and the `place` and `amount` keys (`pr-le-leave-early.md` §0.4 and §0.5), and with the `sleep` act
+    and its `minutes` key when sleep is offered (S35 N-e, §4.7). A seat without the sleep pack keeps the LE-c schema.
+
+    `end` (pr-conversation-closings G1): conversation offers me `end-conversation`. It adds only the `end` act, which
+    uses the base keys `to` and `words`; with nothing else offered, the schema is the base schema with that one act
+    more."""
     if not go and not amount and not sleep:
-        return SOCIAL_CHOICE_SCHEMA
+        if not end:
+            return SOCIAL_CHOICE_SCHEMA
+        base = SOCIAL_CHOICE_SCHEMA["properties"]
+        assert isinstance(base, dict)
+        return {
+            **SOCIAL_CHOICE_SCHEMA,
+            "properties": {
+                **base,
+                "act": {"type": "string", "enum": ["say", "attempt", "end", "nothing"]},
+            },
+        }
     acts: list[JsonValue] = [
         "say",
         "attempt",
+        *(["end"] if end else []),
         *(["go"] if go else []),
         *(["sleep"] if sleep else []),
         "nothing",
@@ -120,12 +167,14 @@ def choice_schema(*, go: bool, amount: bool, sleep: bool = False) -> dict[str, J
     if sleep:
         required.append("minutes")
         properties["minutes"] = {"type": ["integer", "null"]}
-    return {
-        "type": "object",
-        "additionalProperties": False,
-        "required": required,
-        "properties": properties,
-    }
+    return _recalls_last(
+        {
+            "type": "object",
+            "additionalProperties": False,
+            "required": required,
+            "properties": properties,
+        }
+    )
 
 
 def with_fill(
@@ -157,7 +206,7 @@ def with_fill(
         "act": {**act, "enum": [*acts[:-1], "fill", acts[-1]]},
         "fill": fill,
     }
-    return {**schema, "required": [*required, "fill"], "properties": extended}
+    return _recalls_last({**schema, "required": [*required, "fill"], "properties": extended})
 
 
 def parse_choice(completion: Completion, *, fillers: bool = False) -> SocialChoice | ContentFailure:

@@ -104,6 +104,9 @@ var _posture: Posture
 var _ground: GroundContact
 ## Each planted foot on its own ground (`foot_grounding.gd`, PR S36-P4); null when [member foot_grounding] was off.
 var _feet: FootGrounding
+## The standing arms clear the body (`arm_clearance.gd`, PR S26-ac): null for a body with no baked table (the town
+## figure), when [member ArmClearance.enabled] is off, or when its table was refused.
+var _arms: ArmClearance
 var _speed := 0.0
 ## The seat logic ([HumanSeat]), made with the body.
 var seat := HumanSeat.new(self)
@@ -405,6 +408,8 @@ static func build(height_m: float, skin: Color, hair: Color,
 	h._stand_on_soles(inst)
 
 	h._build_tree(inst, pack.a > 0.0, body)
+	if body == Body.REFERENCE:
+		h._clear_arms(ArmClearance.reference_id())
 	return h
 
 
@@ -450,6 +455,7 @@ static func build_character(m: Dictionary) -> Human:
 	h.skeleton.add_child(h._posture)
 	h._stand_on_soles(inst)
 	h._build_tree(inst, false, Body.TOWN, path)
+	h._clear_arms(String(m.get("id", "")))
 	return h
 
 
@@ -494,6 +500,16 @@ func ik_state() -> String:
 ## instance is raised by its rest sole's depth (the cast exports' soles are at y = -0.0177, pipeline
 ## standard G-4), and a `GroundContact` modifier, after `Posture`, keeps the lowest sole on the floor
 ## through every clip. Every body takes the same path; nothing here is per person.
+## The arms' clearance standing, walking and jogging (`arm_clearance.gd`), from the body's baked table (one block per
+## locomotion clip, each checked against the playing clip), after the tree is built and after `GroundContact` and
+## `FootGrounding` in the skeleton's modifier order. Nothing here is per person.
+func _clear_arms(id: String) -> void:
+	var ap := _player()
+	var anims := {"Stand": _stand_clip(), "Walk": ap.get_animation("Walk") if ap else null,
+		"Jog_Fwd": ap.get_animation("Jog_Fwd") if ap else null}
+	_arms = ArmClearance.for_body(self, skeleton, id, anims)
+
+
 func _stand_on_soles(inst: Node3D) -> void:
 	var chain := Transform3D.IDENTITY
 	var n: Node = skeleton
@@ -717,18 +733,47 @@ static func _stand_clip() -> Animation:
 	return _stand
 
 
-## The `Stand` clip's playback position, seconds, or null when the tree has no Stand point. The pipeline's ground
-## probe reads it to tell a played Stand loop from a frozen one (`tools/character_pipeline/godot/pose_sheet.gd`); the
-## path is this file's tree layout, so it is kept here, beside the tree it names: the locomotion blend space at the
-## root of the blend tree, or under the state machine's `move` state (PR #608's layout, `stand_animates_check.gd`).
-func stand_clip_position() -> Variant:
-	if _tree == null:
+## The locomotion clips of the blend space, in the order of their points (`_build_tree`).
+const LOCOMOTION := ["Stand", "Walk", "Jog_Fwd"]
+
+
+## A locomotion clip's playback position, seconds, or null when the tree has no such point: the blend point's own
+## `current_position`. Under `sync = true` a point whose weight is 0 keeps advancing at the tree's rate, wrapped at
+## its own clip's length (verified on Godot 4.7.2, PR S26-ad AC-12), so a clip that takes over is read where it has
+## got to, never from 0. `ArmClearance` indexes each clip's baked rows by it, and the pipeline's ground probe reads it
+## to tell a played Stand loop from a frozen one and to index its dumps (`tools/character_pipeline/godot/pose_sheet.gd`,
+## `probe_gait.gd`). The path is this file's tree layout, kept here beside the tree it names.
+func clip_position(clip: String) -> Variant:
+	if _tree == null or clip not in LOCOMOTION:
 		return null
-	for path in ["parameters/Locomotion/Stand/current_position", "parameters/move/Locomotion/Stand/current_position"]:
-		var at: Variant = _tree.get(path)
-		if typeof(at) in [TYPE_FLOAT, TYPE_INT]:
-			return at
-	return null
+	var at: Variant = _tree.get("parameters/move/Locomotion/%s/current_position" % clip)
+	return at if typeof(at) in [TYPE_FLOAT, TYPE_INT] else null
+
+
+## Each locomotion clip's weight in what the body draws, {clip: 0..1}: the 1D blend space's own, linear between
+## neighbouring points (below walking pace Stand 1 - b / walk and Walk b / walk; above it `set_gait` pins the blend
+## to the walk or the jog point, so one of them is 1). All 0 in any state but `move` (sitting down, seated, getting
+## up). `ArmClearance` sums its per-clip corrections by them.
+func clip_weights() -> Dictionary:
+	var out := {"Stand": 0.0, "Walk": 0.0, "Jog_Fwd": 0.0}
+	if _tree == null or is_sitting():
+		return out
+	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	if playback != null and String(playback.get_current_node()) != MOVE_STATE:
+		return out
+	var blend: Variant = _tree.get("parameters/move/Locomotion/blend_position")
+	if typeof(blend) not in [TYPE_FLOAT, TYPE_INT]:
+		return out
+	var b := clampf(float(blend), 0.0, _jog_mps)
+	if b <= _walk_mps:
+		var u := b / maxf(_walk_mps, 1e-3)
+		out["Stand"] = 1.0 - u
+		out["Walk"] = u
+	else:
+		var v := (b - _walk_mps) / maxf(_jog_mps - _walk_mps, 1e-3)
+		out["Walk"] = 1.0 - v
+		out["Jog_Fwd"] = v
+	return out
 
 
 ## Drive the body from a ground speed measured elsewhere -- the same contract the
@@ -742,11 +787,17 @@ func stand_clip_position() -> Variant:
 ## position is the speed expressed in the clip's own (unscaled) units, and the
 ## playback rate is then exactly 1.0. Above the fastest clip there is nothing
 ## left to blend toward, so the rate takes over.
-func set_gait(speed_mps: float) -> void:
+##
+## `time_scale` is how many world seconds pass in a wall second. Which gait it is, a walk or a jog, is the
+## world's pace (`speed_mps / time_scale`): at 12x a person walking 1.34 m a world second is a time-lapse of a
+## walk, the walk clip played faster, never a jog (operator, 2026-12-22; `ARC-391`).
+func set_gait(speed_mps: float, time_scale := 1.0) -> void:
 	if _tree == null:
 		return
 	var s := maxf(scale.y, 0.01)
 	var want := maxf(speed_mps, 0.0) / s
+	if _arms != null and absf(speed_mps - _speed) > 1e-4:
+		_arms.reset_limit()
 	_speed = speed_mps
 
 	# Below walking pace the blend is idle-to-walk, which scales the stride
@@ -758,16 +809,21 @@ func set_gait(speed_mps: float) -> void:
 	var blend := want
 	var rate := 1.0
 	if want > _walk_mps:
-		var jog := want >= (_walk_mps + _jog_mps) * 0.5
+		var jog := want / maxf(time_scale, 1.0) >= (_walk_mps + _jog_mps) * 0.5
 		blend = _jog_mps if jog else _walk_mps
 		rate = want / blend
 	_tree.set("parameters/move/Locomotion/blend_position", blend)
 	_tree.set("parameters/move/Rate/scale", rate)
+	# the joints of a time-lapse turn as many times faster as it is played: so do the limits that only stop pops
+	var lapse := clampf(rate, 1.0, maxf(time_scale, 1.0))
+	if _arms:
+		_arms.time_lapse = lapse
 	if _ground:
 		# standing and walking, a foot is always on the floor: hold it there; a jog leaves the floor on purpose
 		_ground.pin = 1.0 - smoothstep(_walk_mps, _jog_mps, blend)
 	if _feet:
 		_feet.body_speed = maxf(speed_mps, 0.0)
+		_feet.time_lapse = lapse
 	if _posture:
 		_posture.tweak_weight = clampf(blend / _walk_mps, 0.0, 1.0)
 		if _body == Body.REFERENCE:
