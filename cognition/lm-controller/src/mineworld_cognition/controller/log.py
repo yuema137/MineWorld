@@ -47,6 +47,7 @@ from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.triggers import NotAnswered
 from mineworld_cognition.gateway import Budget, GateOutcome, ModelGateway
+from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
 from mineworld_cognition.record import Cassette, ReplayBackend
@@ -81,6 +82,10 @@ class DecisionInput(CognitionModel):
     """The rule the words were judged by (`said.SPEECH_RULE`); absent from a log written before it had a name."""
     name_check: bool = Field(default=False, exclude_if=lambda value: not value)
     """Whether words were checked for the name of nobody: the switch, and a rule for the seat's language."""
+    locale: str = Field(default=DEFAULT_LOCALE, exclude_if=lambda value: value == DEFAULT_LOCALE)
+    """The seat's language, for a reader of its words."""
+    to_fill: str = Field(default="", exclude_if=lambda value: not value)
+    """The fillers' section the prompt showed (`prompt.to_fill_text`); nothing else in the log holds it."""
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:

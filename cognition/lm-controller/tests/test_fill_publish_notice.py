@@ -14,18 +14,23 @@ import pytest
 from memory_fixtures import seat_view
 from mineworld_sdk.session import Answered
 from mineworld_sdk.wire.contract import ActionRequest, Rejected
-from mineworld_sdk.wire.ids import ActionId, JsonValue
+from mineworld_sdk.wire.ids import ActionId, EntityKey, JsonValue
 from reporter_fixtures import APPLE, BREAD, JUICE, crown, dollar, settings
-from reporter_harness import accepted, run_due
+from reporter_harness import accepted, due, run_due
 from scripted_reporter import reporter
 
 from mineworld_cognition.backend.model import Completion, CompletionRequest, Usage
 from mineworld_cognition.backend.scripted import ScriptedBackend
+from mineworld_cognition.config import ControllerConfig
 from mineworld_cognition.controller import fill
 from mineworld_cognition.controller.choice import ContentFailure
+from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.fill.publish_notice import BookShown, PublishNoticeFiller
+from mineworld_cognition.controller.prompt import build_request
+from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.scopes.stack import MemoryStack
 
 GOLDEN = Path(__file__).resolve().parent / "fixtures" / "fill_choice.schema.json"
 FILLER = PublishNoticeFiller()
@@ -213,3 +218,32 @@ def test_a_world_refusal_re_plans() -> None:
     assert [attempt.layer for attempt in record.attempts] == ["semantic", "none"]
     # FR-1 §4.6 (N3): the wire's own refusal, relayed.
     assert "The world refused your choice: busy." in requests[1].messages[-1].text
+
+
+def test_the_decision_log_keeps_what_the_prompt_showed_of_a_filler() -> None:
+    """A name said from the book was shown: the `claims` report reads the section back from the log."""
+    with seat_view() as store:
+        prepared = prepare(
+            seat=EntityKey("alice"),
+            store=store,
+            stack=MemoryStack(seat=EntityKey("alice"), scopes=()),
+            controller=ControllerConfig(),
+            fill_config=settings(),
+            said_from=SaidFrom(),
+            observation=dollar(),
+            trigger=due(),
+            heard_at=dollar().at,
+            stride_s=0,
+        )
+    section = prepared.decision.to_fill
+    assert section.startswith("TO FILL")
+    request = build_request(
+        prepared.consult.seat,
+        prepared.consult.persona,
+        prepared.consult.situation,
+        prepared.consult.memory,
+        prepared.consult.trigger,
+        (),
+        fillables=prepared.consult.fillables,
+    )
+    assert section in request.messages[1].text

@@ -20,7 +20,7 @@ from mineworld_cognition.controller.consult import ConsultInput
 from mineworld_cognition.controller.log import DecisionInput
 from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Talking, Trigger
+from mineworld_cognition.controller.prompt import Talking, Trigger, to_fill_text
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.repeats import exchange
 from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
@@ -83,6 +83,7 @@ def prepare(
         controller.recall_episodes,
     )
     memory = said_from.annotate(recalled.section)
+    fillables = fill.listed(observation, names, fill_config)
     return Prepared(
         consult=ConsultInput(
             seat=seat,
@@ -91,7 +92,7 @@ def prepare(
             memory=memory,
             trigger=trigger,
             attributes=attributes,
-            fillables=fill.listed(observation, names, fill_config),
+            fillables=fillables,
             locale=controller.locale,
             shuffle_people=controller.shuffle_people,
             name_check=names_checked,
@@ -106,6 +107,8 @@ def prepare(
             shuffle_people=controller.shuffle_people,
             speech_rule=SPEECH_RULE,
             name_check=names_checked,
+            locale=controller.locale,
+            to_fill=to_fill_text(fillables),
         ),
         world_at=world_at,
         defects=tuple(recalled.defects),

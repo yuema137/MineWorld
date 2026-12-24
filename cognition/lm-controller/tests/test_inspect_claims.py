@@ -11,7 +11,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from memory_fixtures import ALICE, BOB, CAFE, CAROL, DEV, HOUR, fact, named, spoke
@@ -116,9 +116,13 @@ def _decision(
     words: str = "",
     unsaid: bool = False,
     outcome: QuoteOutcome = "resolved",
+    cause: Literal["unknown_name", "leak"] = "unknown_name",
+    at: int = EIGHT,
+    locale: str = "en",
+    to_fill: str = "",
 ) -> DecisionRecord:
     """The decision that said the line `event`, with what its prompt held."""
-    observed: dict[str, JsonValue] = {"observer": who, "at": EIGHT, "self_location": None}
+    observed: dict[str, JsonValue] = {"observer": who, "at": at, "self_location": None}
     empty: dict[str, JsonValue] = {
         "entities": [],
         "relations": [],
@@ -145,7 +149,7 @@ def _decision(
             situation=Situation(
                 me="Carol Mensah",
                 place="The Flats",
-                at=EIGHT,
+                at=at,
                 present=(),
                 talk_to=(),
                 offers=(),
@@ -155,10 +159,12 @@ def _decision(
             memory=MemorySection(lines=memory),
             trigger=Trigger(event=EventId("20"), kind="spoken_to", speaker=BOB, words=heard),
             observation=Observation.model_validate(observed | empty),
+            locale=locale,
+            to_fill=to_fill,
         ),
         record=ConsultRecord(
             outcome="chose" if unsaid else "acted",
-            cause="unknown_name" if unsaid else None,
+            cause=cause if unsaid else None,
             attempts=(attempt,),
             proposal=None if unsaid else said,
             request=None,
@@ -337,6 +343,57 @@ def test_a_name_nothing_showed_the_speaker_is_a_value_of_its_own() -> None:
     }
 
 
+def test_a_name_nobody_bears_is_followed_from_a_player_through_everybody_who_repeats_it() -> None:
+    """Dev plays without a log. Those he tells hold the name in their own prompts, so to each of them it is `told`."""
+    facts = [
+        *WORLD,
+        _line(20, DEV, ALICE, "Go and ask Marco Conti about the soup."),
+        _line(21, ALICE, CAROL, "Dev says to ask Marco."),
+        _line(22, CAROL, BOB, "Marco knows, I hear."),
+        _line(23, DEV, BOB, "Let's meet Alice at Everyday Mart, with Bread or Soup."),
+        _line(24, DEV, BOB, "Or ask Mr Tanaka."),
+        _line(25, BOB, DEV, "Not Mr Achterberg? Tanaka, then."),
+    ]
+    heard = "Dev says to ask Marco."
+    report = claims(facts, [_decision(22, heard=heard)])
+    rows = [r for r in report.values if r.value == "marco conti"]
+    assert [(r.speaker, r.status) for r in rows] == [
+        ("Dev Raman", "no_log"),
+        ("Alice Moreau", "no_log"),
+        ("Carol Mensah", "told"),
+    ]
+    assert all(r.strange and r.doubtful and r.origin and r.origin.event == 20 for r in rows)
+    (widely,) = [each for each in report.widely if each.kind == "name"]
+    assert (widely.value, widely.first) == ("marco conti", "#20 Dev Raman")
+    assert "marco conti is doubtful and was said by 3 people" in report.days[0].flagged
+    assert [(r.event, r.said) for r in report.values if r.value == "mr tanaka"] == [
+        (24, "Mr Tanaka"),
+        (25, "Tanaka"),
+    ]
+    real = [r for r in report.values if r.event == 23]
+    assert real and not any(r.strange or r.traced for r in real), "real names are no claims"
+
+
+@pytest.mark.parametrize("languages", [("de",), ("en", "de"), ()])
+def test_a_strange_name_is_not_guessed_in_a_language_without_a_rule(
+    languages: tuple[str, ...],
+) -> None:
+    """German writes every noun with a capital. A speaker without a log is read in the one language of the logs."""
+    logs = [_decision(20 + n, locale=each) for n, each in enumerate(languages) if each == "de"]
+    logs += [_decision(30, locale="en") for each in languages if each == "en"]
+    facts = [
+        *WORLD,
+        _line(20, CAROL, BOB, "Ich habe Hunger."),
+        _line(25, DEV, BOB, "Ich habe Hunger."),
+    ]
+    assert not any(row.strange for row in claims(facts, logs).values)
+
+
+def test_a_name_shown_only_among_the_fillers_was_shown() -> None:
+    facts = [*WORLD, _line(20, CAROL, BOB, "The notice names Marco.")]
+    assert claims(facts, [_decision(20, to_fill="F1. a notice for Marco")]).values == ()
+
+
 # --- days and flags -------------------------------------------------------------------------------------------------
 
 
@@ -356,6 +413,37 @@ def test_a_day_is_flagged_by_share_with_its_count_or_by_three_people() -> None:
     ]
     (three,) = claims([*WORLD, *told_on], []).days
     assert three.flagged == ("9:00 is doubtful and was said by 3 people",)
+
+
+def test_a_rumour_that_takes_three_days_is_flagged_on_the_third() -> None:
+    told_on = [
+        _line(20 + n, who, to, "The dance is at nine.", at=EIGHT + n * 24 * HOUR)
+        for n, (who, to) in enumerate(((CAROL, BOB), (BOB, ALICE), (ALICE, DEV)))
+    ]
+    later = _line(23, DEV, BOB, "Hello.", at=EIGHT + 72 * HOUR)
+    days = claims([*WORLD, *told_on, later], []).days
+    reason = "9:00 is doubtful and was said by 3 people"
+    assert [day.flagged for day in days] == [(), (), (reason,), ()]
+
+
+def test_lines_not_said_are_counted_by_person_day_and_cause() -> None:
+    """On the first day Carol says one of three; on the second none of one, and nobody else speaks."""
+    day_2 = EIGHT + 24 * HOUR
+    decisions = [
+        _decision(20),
+        _decision(None, unsaid=True),
+        _decision(None, unsaid=True, cause="leak"),
+        _decision(None, unsaid=True, at=day_2),
+    ]
+    report = claims([*WORLD, _line(20, CAROL, BOB, "Hello.")], decisions)
+    assert [
+        (day.day, day.lines, [(x.person, x.causes, x.of) for x in day.not_said])
+        for day in report.days
+    ] == [
+        (1, 1, [("Carol Mensah", {"leak": 1, "unknown_name": 1}, 3)]),
+        (2, 0, [("Carol Mensah", {"unknown_name": 1}, 1)]),
+    ]
+    assert "not said: Carol Mensah 2 of 3 lines (leak 1, unknown_name 1)" in report.text()
 
 
 def test_a_true_line_without_a_log_is_not_doubtful() -> None:

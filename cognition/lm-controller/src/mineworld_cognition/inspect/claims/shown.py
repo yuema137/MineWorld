@@ -26,6 +26,7 @@ class Sources:
 
     def __init__(self, decision: DecisionRecord) -> None:
         given = decision.input
+        self.language = given.locale
         seat = EntityKey(decision.seat)
         people = (
             shown_situation(seat, given.trigger, given.situation)
@@ -44,7 +45,10 @@ class Sources:
         speech = [line for line in given.memory.lines if SPEECH in line.text]
         facts = [line.text for line in given.memory.lines if SPEECH not in line.text]
         texts: list[tuple[Status, str]] = [
-            ("shown", "\n".join([*(message.text for message in request.messages), *facts])),
+            (
+                "shown",
+                "\n".join([*(message.text for message in request.messages), given.to_fill, *facts]),
+            ),
             ("told", "\n".join([given.trigger.words, *(x.text for x in speech if not x.mine)])),
             ("own", "\n".join(x.text for x in speech if x.mine)),
         ]

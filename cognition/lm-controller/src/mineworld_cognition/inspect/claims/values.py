@@ -18,6 +18,8 @@ class Value(NamedTuple):
     words: str
     start: int
     """Where the words stand in the text."""
+    named: str = ""
+    """For a name nobody bears: the name as it was first said, however this line writes it."""
 
     @property
     def key(self) -> str:
@@ -30,7 +32,7 @@ class Value(NamedTuple):
             case "number":
                 return str(self.amount)
             case "name":
-                return self.words.casefold()
+                return (self.named or self.words).casefold()
 
 
 _UNITS = {

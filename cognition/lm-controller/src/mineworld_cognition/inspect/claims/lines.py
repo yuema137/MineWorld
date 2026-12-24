@@ -85,14 +85,15 @@ def names_said(words: str, people: Sequence[str], places: Sequence[str]) -> tupl
     }
     for name, written in forms.items():
         for form in written:
-            start = _find(words, form)
+            start = find_name(words, form)
             if start is not None:
                 found.setdefault(name, Value("name", 0, form, start))
                 break
     return tuple(found.values())
 
 
-def _find(words: str, name: str) -> int | None:
+def find_name(words: str, name: str) -> int | None:
+    """Where `name` stands in `words` as whole words, written as given."""
     at = words.find(name)
     while at >= 0:
         end = at + len(name)

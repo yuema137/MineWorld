@@ -15,9 +15,9 @@ from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.summarize import clock, day_number
 from mineworld_cognition.controller.consult import UNSAID
 from mineworld_cognition.controller.log import DecisionRecord
-from mineworld_cognition.controller.said import invented_name
 from mineworld_cognition.controller.validate import SUPPORTED
-from mineworld_cognition.inspect.claims.lines import Descent, Line, line_of, names_said
+from mineworld_cognition.inspect.claims.lines import Descent, Line, line_of
+from mineworld_cognition.inspect.claims.names import Names
 from mineworld_cognition.inspect.claims.owned import Compared, Verdict, World
 from mineworld_cognition.inspect.claims.promises import Promise, promises
 from mineworld_cognition.inspect.claims.shown import Sources, Status
@@ -31,7 +31,8 @@ FLAG_SHARE_PERCENT = 5
 FLAG_LEAST = 5
 FLAG_PEOPLE = 3
 """A day is flagged when more than `FLAG_SHARE_PERCENT` of the values said that day, and at least `FLAG_LEAST` of them,
-are doubtful; or when `FLAG_PEOPLE` people said one such value. Proposed, without a source (§6)."""
+are doubtful; or when one such value is said again and `FLAG_PEOPLE` people have said it by then, on whichever days: a
+rumour takes its time. Proposed, without a source (§6)."""
 
 
 SOURCELESS: frozenset[Status] = frozenset({"unshown", "no_log"})
@@ -56,6 +57,8 @@ class ValueRow(CognitionModel):
     value: str
     said: str
     status: Status
+    strange: bool
+    """A name nobody and no place in the world bears."""
     origin: Origin | None
     """`None` for a bare number, whose descent is not followed."""
     verdict: Verdict | None
@@ -63,10 +66,11 @@ class ValueRow(CognitionModel):
 
     @property
     def traced(self) -> bool:
-        """Whether the day's share counts it: not a bare number, nor the name of somebody the speaker was shown."""
-        return self.origin is not None and not (
-            self.kind == "name" and self.origin.status not in SOURCELESS
-        )
+        """Whether the day's share counts it: not a bare number, nor the name of somebody the speaker was shown, nor a
+        real name said by somebody without a log."""
+        if self.origin is None or self.kind != "name":
+            return self.origin is not None
+        return self.origin.status == "unshown" or (self.strange and self.origin.status == "no_log")
 
     @property
     def doubtful(self) -> bool:
@@ -111,6 +115,14 @@ class Unsaid(CognitionModel):
     answers: tuple[str, ...]
 
 
+class NotSaid(CognitionModel):
+    """How many of the lines a person decided on that day were not said, by cause."""
+
+    person: str
+    causes: dict[str, int]
+    of: int
+
+
 class Day(CognitionModel):
     """One world day in counts. A percentage is given only with its count and total (`text`)."""
 
@@ -125,6 +137,7 @@ class Day(CognitionModel):
     doubtful: int
     """Of `traced`, the ones `ValueRow.doubtful` says so of."""
     traced: int
+    not_said: tuple[NotSaid, ...]
     flagged: tuple[str, ...]
 
 
@@ -172,6 +185,10 @@ class ClaimsReport(CognitionModel):
             ):
                 listed = ", ".join(f"{key} {count}" for key, count in counts.items())
                 out.append(f"  {name}: {listed or 'none'}")
+            for each in day.not_said:
+                causes = ", ".join(f"{cause} {count}" for cause, count in each.causes.items())
+                missing = sum(each.causes.values())
+                out.append(f"  not said: {each.person} {missing} of {each.of} lines ({causes})")
             out += [f"  FLAG {reason}" for reason in day.flagged]
         out += ["", f"differs from the world: {len(self.differs)}"]
         for row in self.differs:
@@ -209,6 +226,7 @@ def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord])
     ordered = sorted({fact.id: fact for fact in facts}.values(), key=lambda fact: int(fact.id))
     deciding = {int(event): record for record in decisions for event in record.said}
     world = World(places=_places(decisions))
+    names = Names(world, decisions)
     lines: list[Line] = []
     values: list[ValueRow] = []
     compared: list[ComparedRow] = []
@@ -221,7 +239,7 @@ def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord])
             continue
         decision = deciding.get(said.event)
         sources = None if decision is None else Sources(decision)
-        line = replace(said, values=_values(said.words, world, sources))
+        line = replace(said, values=(*values_of(said.words), *names.of(said.words, sources)))
         lines.append(line)
         descent.take(line)
         settled = world.compare(line.words, speaker=line.speaker, listener=line.listener)
@@ -229,7 +247,8 @@ def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord])
         status_of: dict[str, Status] = {value.key: _status(sources, value) for value in line.values}
         for value in line.values:
             judged[line.event, value.key] = status_of[value.key]
-            values.append(_value_row(line, value, verdicts.get(value.key), descent, judged, world))
+            row = _value_row(line, value, verdicts.get(value.key), descent, judged, world)
+            values.append(row.model_copy(update={"strange": value.named != ""}))
         for each in settled:
             compared.append(
                 ComparedRow(
@@ -244,7 +263,7 @@ def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord])
             )
     return ClaimsReport(
         lines=len(lines),
-        days=_days(lines, values, compared, deciding),
+        days=_days(lines, values, compared, deciding, _not_said(lines, decisions, world.people)),
         logs=_coverage(decisions, world.people),
         differs=tuple(row for row in compared if row.compared.verdict == "differs"),
         compared=tuple(compared),
@@ -273,15 +292,6 @@ def _places(decisions: Sequence[DecisionRecord]) -> Mapping[str, str]:
         for place in record.input.situation.places
         if "/" not in place.label
     }
-
-
-def _values(words: str, world: World, sources: Sources | None) -> tuple[Value, ...]:
-    """The typed values of a line, the known names in it, and a name nothing shown to the speaker holds."""
-    known = names_said(words, [*world.people.values()], [*world.places.values()])
-    invented = None if sources is None else invented_name(words, sources.everything(), "en")
-    strange = () if invented is None else (Value("name", 0, invented, words.find(invented)),)
-    named = {value.words for value in known}
-    return (*values_of(words), *known, *(x for x in strange if x.words not in named))
 
 
 def _status(sources: Sources | None, value: Value | None) -> Status:
@@ -317,6 +327,7 @@ def _value_row(
         value=value.key,
         said=value.words,
         status=judged[line.event, value.key],
+        strange=False,
         origin=origin,
         verdict=verdict,
     )
@@ -325,8 +336,9 @@ def _value_row(
 def _widely(
     descent: Descent, values: Sequence[ValueRow], people: Mapping[str, str]
 ) -> tuple[Widely, ...]:
-    """A name counts only when somebody said it without having been shown it: everybody says their friends' names."""
-    unseen = {(row.kind, row.value) for row in values if row.status == "unshown"}
+    """A name counts only when nobody bears it, or somebody said it without having been shown it: everybody says their
+    friends' names."""
+    unseen = {(row.kind, row.value) for row in values if row.status == "unshown" or row.strange}
     out: list[Widely] = []
     for (kind, value), speakers in descent.said_by.items():
         if len(speakers) < FLAG_PEOPLE or (kind == "name" and (kind, value) not in unseen):
@@ -349,9 +361,12 @@ def _days(
     values: Sequence[ValueRow],
     compared: Sequence[ComparedRow],
     deciding: Mapping[int, DecisionRecord],
+    not_said: Mapping[int, tuple[NotSaid, ...]],
 ) -> tuple[Day, ...]:
     out: list[Day] = []
-    for number in sorted({day_number(line.at) for line in lines}):
+    people: dict[str, set[str]] = defaultdict(set)
+    """A doubtful value → everybody who has said it so far."""
+    for number in sorted({day_number(line.at) for line in lines} | set(not_said)):
         said = [line for line in lines if day_number(line.at) == number]
         rows = [row for row in values if row.day == number]
         traced = [row for row in rows if row.traced]
@@ -361,13 +376,12 @@ def _days(
             record = deciding.get(line.event)
             if record is not None and record.record.proposal is not None:
                 quoted.update({each.outcome for each in record.record.proposal.quoted})
-        people: dict[str, set[str]] = defaultdict(set)
         for row in doubtful:
             people[row.value].add(row.speaker)
         flagged = [
-            f"{value} is doubtful and was said by {len(who)} people"
-            for value, who in people.items()
-            if len(who) >= FLAG_PEOPLE
+            f"{value} is doubtful and was said by {len(people[value])} people"
+            for value in dict.fromkeys(row.value for row in doubtful)
+            if len(people[value]) >= FLAG_PEOPLE
         ]
         if len(doubtful) >= FLAG_LEAST and 100 * len(doubtful) > FLAG_SHARE_PERCENT * len(traced):
             flagged.insert(0, f"{len(doubtful)} of {len(traced)} values are doubtful")
@@ -386,10 +400,34 @@ def _days(
                 ),
                 doubtful=len(doubtful),
                 traced=len(traced),
+                not_said=not_said.get(number, ()),
                 flagged=tuple(flagged),
             )
         )
     return tuple(out)
+
+
+def _not_said(
+    lines: Sequence[Line], decisions: Sequence[DecisionRecord], people: Mapping[str, str]
+) -> dict[int, tuple[NotSaid, ...]]:
+    """World day → each person with a line that was not said, in the order of their ids."""
+    missing: dict[tuple[int, str], list[str]] = defaultdict(list)
+    for record in decisions:
+        if (cause := record.record.cause) in UNSAID:
+            key = day_number(record.input.situation.at), str(record.input.observation.observer)
+            missing[key].append(cause)
+    said = Counter((day_number(line.at), line.speaker) for line in lines)
+    out: dict[int, tuple[NotSaid, ...]] = {}
+    for (day, person), causes in sorted(
+        missing.items(), key=lambda each: (each[0][0], int(each[0][1]))
+    ):
+        row = NotSaid(
+            person=people.get(person, person),
+            causes=_counted(causes),
+            of=len(causes) + said[day, person],
+        )
+        out[day] = (*out.get(day, ()), row)
+    return out
 
 
 def _counted(keys: Iterable[str]) -> dict[str, int]:

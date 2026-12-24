@@ -465,14 +465,16 @@ def _consult(
     submitted: list[ActionRequest] | None = None,
     fillables: tuple[Fillable, ...] = (),
     name_check: bool = True,
+    answer: Answered | RefusedRequest | None = None,
 ) -> ConsultRecord:
+    """`answer`: what the world says to every request, instead of accepting it."""
     clock = _Clock()
     state = NewestState(situation=_situation(), observation=_observation())
 
     async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
         if submitted is not None:
             submitted.append(request)
-        return Answered(
+        return answer or Answered(
             action_id=ActionId("1"), result=Accepted.model_validate({"accepted": {"events": []}})
         )
 

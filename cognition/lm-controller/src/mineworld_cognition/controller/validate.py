@@ -248,17 +248,17 @@ def validate(
     if isinstance(proposal, Fill):
         return judged
     if delivered is not None:
-        refused = _unsayable(delivered, situation, names_in, locale)
+        refused = _unsayable(delivered, situation, heard, names_in, locale)
         if refused is not None:
             return refused
     return judged.checked if isinstance(judged, Unattributed) else judged
 
 
 def _unsayable(
-    words: str, situation: Situation, names_in: str | None, locale: str
+    words: str, situation: Situation, heard: str, names_in: str | None, locale: str
 ) -> ContentFailure | None:
     """The words hold an internal identifier, or the name of nobody the person was shown."""
-    identifier = identifier_in(words, situation)
+    identifier = identifier_in(words, situation, heard)
     if identifier is not None:
         return ContentFailure(
             reason="leak", detail=f"the words contain the identifier {identifier}"

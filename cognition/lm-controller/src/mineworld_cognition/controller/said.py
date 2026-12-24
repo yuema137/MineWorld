@@ -58,12 +58,12 @@ def checks_names(locale: str) -> bool:
     return _language(locale) in _CAPITALISED
 
 
-def identifier_in(words: str, situation: Situation) -> str | None:
+def identifier_in(words: str, situation: Situation, heard: str = "") -> str | None:
     """The first internal identifier in `words`: an act's id that is no plain word, or a place's tag path. One that
-    stands in wording the person was given (a ballot's text, an offer's detail) may be said."""
+    stands in wording the person was given (a ballot's text, an offer's detail, the line just `heard`) may be said."""
     acts = _CONTROLLER_ACTS | {str(offer.action_type) for offer in situation.offers}
     given = "\n".join(
-        [*situation.governance, *(offer.detail or "" for offer in situation.offers)]
+        [heard, *situation.governance, *(offer.detail or "" for offer in situation.offers)]
     ).casefold()
     labels = (situation.place, *(place.label for place in situation.places))
     said = words.casefold()
@@ -93,6 +93,12 @@ def invented_name(words: str, shown: str, locale: str) -> str | None:
         if known.isdisjoint(_plain(word) for word in telling):
             return " ".join(run)
     return None
+
+
+def unknown_words(name: str, known: str) -> list[str]:
+    """The words of `name` that `known` holds in no form, without its titles."""
+    held = {_plain(match[0]) for match in _WORD.finditer(known)} | _TITLES
+    return [match[0] for match in _WORD.finditer(name) if _plain(match[0]) not in held]
 
 
 def _runs(words: str) -> list[list[str]]:

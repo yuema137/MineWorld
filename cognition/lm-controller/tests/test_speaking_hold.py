@@ -199,7 +199,11 @@ def _ended(event: str, at: int) -> dict[str, Any]:
 
 
 def _runner(
-    tmp_path: Path, server: ScriptedServer, backend: ModelBackend, clock: FakeClock
+    tmp_path: Path,
+    server: ScriptedServer,
+    backend: ModelBackend,
+    clock: FakeClock,
+    breaker: dict[str, Any] | None = None,
 ) -> SeatRunner:
     config = CognitionConfig.model_validate(
         {
@@ -214,6 +218,7 @@ def _runner(
                 }
             },
             "controller": {"handback_s": 10, "consult_deadline_s": 20},
+            **({} if breaker is None else {"breaker": breaker}),
         }
     )
     budget = Budget.of(BudgetPolicy(), MemoryLedger(), _Wall())

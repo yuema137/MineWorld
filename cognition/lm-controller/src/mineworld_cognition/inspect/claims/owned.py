@@ -86,6 +86,8 @@ class World:
     """When the person's own `work` part begins, for somebody no organization employs."""
     fines: dict[str, set[int]] = field(default_factory=dict[str, set[int]])
     """Amounts of each posted rule, and of the deductions made."""
+    notices: list[str] = field(default_factory=list[str])
+    """The wording of every notice posted so far."""
 
     def take(self, fact: PerceivedEvent) -> None:
         """Folds one fact, in id order."""
@@ -158,6 +160,8 @@ class World:
         if not isinstance(notice, dict) or not isinstance(body := notice.get("body"), dict):
             return
         worded = body.get("worded")
+        if posted:
+            self.notices.append(str(worded.get("text") if isinstance(worded, dict) else body))
         if not isinstance(worded, dict) or not re.search(r"\blate|\bfine", str(worded.get("text"))):
             return
         key = f"notice {notice.get('id')}"
@@ -169,6 +173,12 @@ class World:
             amount = ref.get("amount") if isinstance(ref, dict) else None
             if isinstance(amount, dict) and amount.get("unit") == "money":
                 self.fines.setdefault(key, set()).update(_whole(amount.get("value")))
+
+    def names_text(self) -> str:
+        """Every name the world itself uses: its people, places, items, and the wording of its posted notices."""
+        return "\n".join(
+            (*self.people.values(), *self.places.values(), *self.items.values(), *self.notices)
+        )
 
     # ── A line ────────────────────────────────────────────────────────────────────────────────────
 

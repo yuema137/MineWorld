@@ -56,6 +56,7 @@ from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
     STALE_STREAK,
+    UNSAID,
     ConsultDeps,
     ConsultLimits,
     ConsultRecord,
@@ -716,6 +717,11 @@ class SeatRunner:
     async def _consults(self, seat: ResumingSeat) -> bool:
         """Runs one consult at a time. Returns `True` when the seat must be handed back (§5.8)."""
         while True:
+            await self._pending.ready()
+            if self._breaker_open() and self._hosted_here(seat):
+                # Opened by a decision whose words were refused, which hands nothing back itself (`_handback_due`): it
+                # acts now, before the next decision is begun. What waits keeps its place, as at any handback.
+                return True
             waiting = await self._pending.take()
             trigger, heard_at, received, _ = waiting
             expiry = Expiry.after(received, self._controller.consult_deadline_s)
@@ -944,8 +950,13 @@ class SeatRunner:
             self._log.counters(self._counters())
 
     def _handback_due(self, record: ConsultRecord) -> bool:
+        """The fallback is not asked for a decision whose words were refused (`pr-spoken-claims.md` §3.1), not even when
+        the failed call after it opens the breaker."""
         if record.outcome in FALLBACK_OUTCOMES:
             return True
+        return record.cause not in UNSAID and self._breaker_open()
+
+    def _breaker_open(self) -> bool:
         return self._breaker.state(self._clock()).kind == "open"
 
     # ── Ending ────────────────────────────────────────────────────────────────────────────────────

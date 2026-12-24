@@ -23,8 +23,9 @@ from memory_fixtures import (
     seat_view,
 )
 from memory_fixtures import spoke as lie
-from mineworld_sdk.wire.contract import ActionRequest
-from mineworld_sdk.wire.ids import ActionTypeId, JsonValue
+from mineworld_sdk.session import Answered, RefusedRequest
+from mineworld_sdk.wire.contract import ActionRequest, Rejected
+from mineworld_sdk.wire.ids import ActionId, ActionTypeId, JsonValue
 from scripted_seat import PLACE, FakeClock, Link, ScriptedServer, perceived, spoke, until, welcome
 from support import completion, run
 from test_fact_recalls import (
@@ -41,6 +42,7 @@ from test_speaking_hold import (
     _frame,  # pyright: ignore[reportPrivateUsage]
     _line,  # pyright: ignore[reportPrivateUsage]
     _runner,  # pyright: ignore[reportPrivateUsage]
+    _settle,  # pyright: ignore[reportPrivateUsage]
     _stop,  # pyright: ignore[reportPrivateUsage]
 )
 
@@ -51,6 +53,7 @@ from mineworld_cognition.backend.model import (
     Usage,
 )
 from mineworld_cognition.backend.scripted import ScriptedBackend
+from mineworld_cognition.budget import BudgetRefusal
 from mineworld_cognition.controller import lockstep
 from mineworld_cognition.controller.breaker import BreakerOutcome
 from mineworld_cognition.controller.choice import ContentFailure, SocialChoice, parse_choice
@@ -69,6 +72,7 @@ from mineworld_cognition.controller.said import (
 )
 from mineworld_cognition.controller.situation import Offer
 from mineworld_cognition.controller.validate import Say, validate
+from mineworld_cognition.gateway import GateOutcome, Refused
 from mineworld_cognition.memory.ingest import ingest
 from mineworld_cognition.memory.retrieve import RecallQuery, retrieve
 from mineworld_cognition.record import RecordingBackend
@@ -201,6 +205,57 @@ def test_a_reask_that_fails_for_its_own_cause_asks_no_fallback_and_counts_as_a_f
 def test_with_the_name_check_off_the_line_is_said() -> None:
     record = _consult(_Model(_say("Ask Marco for it.")), name_check=False)
     assert record.outcome == "acted"
+
+
+class _ThenRefused(_Model):
+    """The first answer; then the ledger refuses the call, although its precheck had said yes."""
+
+    async def ask(self, request: CompletionRequest, timeout: float) -> GateOutcome:
+        if self.requests:
+            self.requests.append(request)
+            refusal = BudgetRefusal(limit="calls_per_world_day", spent=5, asked=1, ceiling=5)
+            return Refused(refusal=refusal)
+        return await super().ask(request, timeout)
+
+
+REJECTED = Answered(
+    action_id=ActionId("1"), result=Rejected.model_validate({"rejected": "too_far_away"})
+)
+
+
+@pytest.mark.parametrize(
+    ("model", "answer", "stopped_by", "counted"),
+    [
+        (_ThenRefused(_say(MARCO)), None, "budget", None),
+        (_Model(_say(MARCO), _say("Ask Vera.")), RefusedRequest("paused", None), "frame", None),
+        (_Model(_say(MARCO), _say("Ask Vera.")), REJECTED, "semantic", "failure"),
+    ],
+)
+def test_whatever_stops_the_decision_after_refused_words_no_fallback_is_asked(
+    model: _Model,
+    answer: Answered | RefusedRequest | None,
+    stopped_by: str,
+    counted: BreakerOutcome | None,
+) -> None:
+    """The breaker counts what it counts without them: neither the budget's stop nor the world's pause."""
+    record = _consult(model, max_calls=5, answer=answer)
+    assert (record.outcome, record.cause, record.stopped_by) == (
+        "chose",
+        "unknown_name",
+        stopped_by,
+    )
+    assert breaker_outcome(record) == counted and len(model.requests) >= 2
+
+
+def test_a_word_the_other_person_just_used_may_be_said() -> None:
+    offer = Offer(number=1, action_type=ActionTypeId("sit-down"), target_label=None, position=0)
+    situation = _open_situation().model_copy(update={"offers": (offer,)})
+    words = "A sit-down dinner sounds lovely."
+    assert identifier_in(words, situation) == "sit-down"
+    assert identifier_in(words, situation, "Do you want a sit-down dinner?") is None
+    said = _parsed(_say(words))
+    outcome = validate(said, situation, _memory(), heard="Do you want a sit-down dinner?")
+    assert isinstance(outcome, Say)
 
 
 # --- through a seat ------------------------------------------------------------------------------------------------
@@ -344,6 +399,35 @@ def test_a_seat_whose_reask_times_out_is_not_handed_back(tmp_path: Path) -> None
         assert breaker_outcome(record) == failure
 
 
+def test_a_breaker_opened_after_refused_words_acts_at_the_next_decision(tmp_path: Path) -> None:
+    """The failed re-ask opens the breaker. The seat stays until Bob's next line, and leaves before it is asked about,
+    so the fallback has that whole line and nothing of the refused one."""
+    say = json.dumps({"act": "say", "to": "Bob", "words": MARCO, "offer": None, "recalls": []})
+    backend = _ThenTimesOut(say)
+    log = tmp_path / "store" / "alice.decisions.jsonl"
+    trips = {"policy": "failure-rate", "parameters": {"window": 1, "min_consults": 1}}
+
+    async def scenario() -> tuple[list[str], int]:
+        link = Link(welcome(resume=1, took_over="hosted"), _frame(1, 4, speaking_until=None))
+        runner = _runner(tmp_path, ScriptedServer(link), backend, FakeClock(), trips)
+        task = asyncio.create_task(runner.run())
+        await until(lambda: "join" in link.kinds(), "the join")
+        link.say(perceived("2", _line("2", at=4, ends=None)))
+        await until(lambda: log.exists() and bool(read_decisions(log)), "the decision")
+        await _settle()
+        after_refusal, asked = link.kinds(), backend.calls
+        link.say(_frame(2, 40, speaking_until=None), perceived("3", _line("3", at=40, ends=None)))
+        await until(lambda: "leave" in link.kinds(), "the open breaker's handback")
+        more = backend.calls - asked
+        await _stop(task)
+        return after_refusal, more
+
+    kinds, more = run(scenario())
+    assert "leave" not in kinds, "the refused decision hands nothing back"
+    assert more == 0, "the next line is the fallback's from the start"
+    assert len(read_decisions(log)) == 1
+
+
 @pytest.mark.parametrize("controller", [{"name_check": False}, {"locale": "zh_Hans"}])
 def test_the_log_says_when_names_were_not_checked_and_the_line_is_said(
     tmp_path: Path, controller: dict[str, object]
@@ -351,6 +435,7 @@ def test_the_log_says_when_names_were_not_checked_and_the_line_is_said(
     received, (decision,) = _seat(tmp_path, _say("Ask Marco for it."), controller)
     assert [f["t"] for f in received] == ["ready", "submit", "done"]
     assert (decision.input.speech_rule, decision.input.name_check) == (SPEECH_RULE, False)
+    assert decision.input.locale == controller.get("locale", "en")
 
 
 def test_the_decision_log_keeps_the_size_its_seat_configures(

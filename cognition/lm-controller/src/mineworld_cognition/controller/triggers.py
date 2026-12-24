@@ -326,6 +326,10 @@ class Pending:
         self._ready.set()
         self._changed.set()
 
+    async def ready(self) -> None:
+        """Returns once something waits, and leaves it where it is."""
+        await self._ready.wait()
+
     async def take(self) -> Waiting:
         while True:
             await self._ready.wait()
