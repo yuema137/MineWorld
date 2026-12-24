@@ -2,8 +2,8 @@
 
 Usage: python3 ebb_model.py
 
-The felt value is read every GRID seconds counted from the person's last meal, and at a meal; every second is scanned.
-Usual meals start empty and are learned only from the meals eaten."""
+The felt value is read every GRID seconds counted from the person's last eating act of any size, and at that act; every
+second is scanned. Usual meals start empty and are learned only from acts of MEAL kcal or more."""
 
 import random
 
@@ -11,7 +11,7 @@ GRID, DAY = 900, 86_400
 WORDS = ("fine", "peckish", "hungry", "famished")
 THRESHOLDS = (400, 600, 900)
 CAPACITY = 2_000 * DAY  # kcal-seconds, so that the drain is an integer
-EBB, SIDE, LEARN, MATCH, FLOOR = 300, 7_200, 140, 5_400, 50
+EBB, EBB_MAX, SIDE, LEARN, MATCH, FLOOR, MEAL = 300, 400, 7_200, 140, 5_400, 50, 200
 
 
 def gap(a, b):
@@ -40,6 +40,8 @@ class Body:
     def eat(self, t, kcal):
         self.reserve = min(CAPACITY, max(0, self.reserve - 2_000 * (t - self.fold)) + kcal * DAY)
         self.fold = t
+        if kcal < MEAL:
+            return
         near = min(self.usual, key=lambda u: abs(gap(t, u[0])), default=None)
         if near is not None and abs(gap(t, near[0])) <= MATCH:
             near[0] = (near[0] + gap(t, near[0]) * LEARN // 1_000) % DAY
@@ -64,7 +66,7 @@ def run(meals, days, ebb, body=None, start=0):
     for t in range(start, start + days * DAY):
         if t in plan:
             body.eat(t, plan[t])
-            eaten = [e for e in eaten if t - e < 2 * DAY] + [t]
+            eaten = [e for e in eaten if t - e < 2 * DAY] + [t] * (plan[t] >= MEAL)
         if body.usual:
             body.forget(t, eaten)
         if (t - body.fold) % GRID and last is not None:
@@ -81,13 +83,16 @@ def run(meals, days, ebb, body=None, start=0):
 
 
 def exact(states):
-    """In random states: no word changes off the grid, and the shortest time between two changes without a meal."""
+    """In random states with one 50 kcal snack: word changes off the grid, and the shortest time between two changes without eating."""
     draw, off, shortest = random.Random(1), 0, DAY
     for _ in range(states):
         body = Body(draw.randrange(DAY), [(draw.randrange(DAY), draw.randrange(50, 1_001)) for _ in range(draw.randrange(5))])
         body.reserve = draw.randrange(CAPACITY + 1)
-        ebb, last, since = draw.randrange(0, 1_001), None, None
+        ebb, last, since, snack = draw.randrange(0, EBB_MAX + 1), None, None, body.fold + draw.randrange(DAY)
         for t in range(body.fold, body.fold + DAY):
+            if t == snack:
+                body.eat(t, 50)
+                since = None
             now = sum(body.felt(t, ebb) >= x for x in THRESHOLDS)
             if last is not None and now != last:
                 off += (t - body.fold) % GRID != 0
@@ -105,11 +110,16 @@ def three(day, jitter=random.Random(7)):
 if __name__ == "__main__":
     *_, learned = run(three, 14, EBB)
     print("usual meals after 14 days at three times:", [(f"{m // 3600:02d}:{m % 3600 // 60:02d}", s) for m, s in learned.usual])
-    for name, meals in (("three full meals", three), ("nothing eaten", lambda d: []), ("500 kcal at 12:30", lambda d: [(45_000, 500)])):
+    for name, meals in (("three full meals", three), ("nothing eaten", lambda d: []), ("500 kcal at 12:30", lambda d: [(45_000, 500)]), ("500 kcal at 12:30, snack of 50 at 16:07", lambda d: [(45_000, 500), (58_020, 50)])):
         for ebb in (0, EBB):
             body = Body(0, learned.usual)
             changes, shortest, after = run(meals, 4, ebb, body)
             print(f"{name}; ebb {ebb}: [rises, falls] by day {changes}; shortest spell without a meal {shortest} s; strengths after {[s for _, s in after.usual]}")
     changes, *_ = run(lambda d: [], 4, EBB)
     print("nobody's habit, nothing eaten:", changes)
+    for ebb in (0, EBB, EBB_MAX, EBB_MAX + 1):
+        body = Body(0, [(0, 1_000)])
+        between = next((t for t in range(3 * SIDE, DAY - SIDE, GRID) if body.felt(t, ebb) >= 600), None)
+        empty = Body(0, [(0, 1_000)]).level(DAY) * (1_000 - ebb) // 1_000
+        print(f"ebb {ebb}: between swells `hungry` first after {'never within the day' if between is None else f'{between / 3600:.2f} h'}; empty reserve feels {empty}")
     print("random states: changes off the grid, shortest spell in seconds:", exact(120))

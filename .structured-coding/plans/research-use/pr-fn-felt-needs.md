@@ -1,6 +1,12 @@
 # PR FN: hunger swells and ebbs while it is unmet, and a missed meal is felt
 
-## DRAFT r2: for the operator's rulings. Not frozen; nothing here is implemented.
+## DRAFT r3: not frozen; nothing here is implemented. Two questions are ruled, the cost is open.
+
+**Ruled (operator, 2026-12-23, relayed by the coordinator):**
+- **Q-FN-1, yes:** hunger swells around the person's own learned meal times. Off by default, free runs first.
+- **Q-FN-2, the feeling only:** after about two missed meals a person feels low on energy. No penalty on thinking, work or walking within days.
+
+**Open:** Q-FN-4 (the paid arms) and Q-FN-5 (thirst).
 
 **Audit base:** `origin/main @ 3402ec52d`. **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
 **Owner:** `needs`. **Decision record:** `ARC-401`, proposed.
@@ -10,7 +16,9 @@
 `ARC-284`, `ARC-370`, `ARC-382`, `ARC-395`, `ARC-397`; [`motivation.md`](motivation.md) §4; [`health-affect.md`](health-affect.md).
 
 **What r2 changes** (red team, 2026-12-23): the whole felt value is read on one grid (F1); company is a separate document (F2); usual meal times are learned from the person's own meals, with no
-authored hour (F3); the experiment has a matched reminder arm and strict margins fixed in advance (F4); the sources are stated as narrowly as they are (F5); the threshold of the energy word is explained (F7).
+authored hour (F3); the experiment gets margins fixed in advance (F4; its reminder arm is dropped again in r3); the sources are stated as narrowly as they are (F5); the threshold of the energy word is explained (F7).
+**What r3 changes** (re-review, same day): the ebb is limited to 400 and `drive`'s later eating is stated (H1); any eating act starts the grid, only a meal of 200 kcal makes a habit (H2); five thoughts a day, not four (H3); the paid experiment asks only whether the rule helps at all (H4);
+authored hours, short spells and whose habits they are are reported (H5 to H7); a changed feeling is told with what it was before (D-FN-5).
 
 ---
 
@@ -35,7 +43,7 @@ model's own decisions, taken at a need's last word with a way to meet it at hand
 - **F-FN-3. Sleepiness does not stick in this way.** Its level has a daily rhythm (three-process model), so its word changes
   several times a day. It needs no new rule. It is the precedent for this one.
 - **F-FN-4. The figures are associations.** A need's own decisions also fall at the moment the word is new. A repeat of the
-  same word may move people less than the first. §7 is built to find that out.
+  same word may move people less than the first. §7.2 tests only whether the extra occasions help at all.
 - **F-FN-5. A correction.** The 2,359 decisions and 82 food acts come from these five sessions. The build's three
   sessions with a posted fine give 53 of 1,302, and its two in the larger town 50 of 742. All ten together: 185 of 4,403 (4.2 %). In every
   group the pattern is the same: hunger's own prompts led to food in 59 to 95 % of decisions, every other prompt in 2 to 5 %.
@@ -80,14 +88,14 @@ we infer that felt hunger also ebbs at a missed meal. A search found no study th
 felt = level × (1 − ebb × (habit − swell))        integers, per mille
 habit   the strength of the person's strongest usual meal time, 0 … 1; 0 for somebody with no usual times
 swell   0 … habit: how close the nearest usual meal time is, times its strength (D-FN-2)
-instant every value above is read at  m + ⌊(t − m) / 900 s⌋ × 900 s,  m = the person's last meal, or their arrival
+instant every value above is read at  e + ⌊(t − e) / 900 s⌋ × 900 s,  e = the person's last eating act of ANY size, or their arrival
 ```
 
 - At a usual meal time a person feels the whole level. Between meal times the feeling eases by at most `ebb`. It never exceeds the level, so nobody becomes hungrier than today.
 - `ebb: 0`, or a person without habits, gives today's words, read every 15 min.
-- **One grid for the whole value.** Level, habit and swell are all read at the same instant, so a word can change only at a grid instant or at a meal. A provider can name the next change exactly.
+- **One grid for the whole value.** Level, habit and swell are all read at the same instant, so a word can change only at a grid instant or when the person eats. A snack restarts the grid too, because it moves the level; it makes no habit (D-FN-2). A provider can name the next change exactly.
 - **Why 15 minutes.** On a 60 s grid the slowly rising level and the falling swell can carry a word over its threshold and back within one minute, which would be three thoughts. In 120 random states the
-  shortest spell was 60 s on a 60 s grid and 900 s on this one. The nearest measure of people is that a felt desire had lasted 16 to 20 min when they were asked (Hofmann). The grid counts from the person's own last meal, so people do not change words in step.
+  shortest spell was 60 s on a 60 s grid and 900 s on this one. The nearest measure of people is that a felt desire had lasted 16 to 20 min when they were asked (Hofmann). The grid counts from the person's own last bite, so people do not change words in step.
 - The rule is a pure function in `needs`. There is no shared crate: hunger is its only user.
 - The level keeps its meaning for the body: the reserve, `eat`, malnutrition (H-1) and the food-energy line are unchanged.
 
@@ -101,7 +109,8 @@ instant every value above is read at  m + ⌊(t − m) / 900 s⌋ × 900 s,  m =
 | Does it name a behaviour? | No. It has no list of acts, and no hour is written anywhere |
 | When does it stop? | When the person eats |
 
-Whether it *works* only as a reminder would is an empirical question. Arm 1y of §7 asks it directly.
+**What it is for a language-model person.** Their prompt shows a feeling as a word. At a swell it reads the same as a reminder at that moment would. So for them the swell works **as a reminder with a bodily cause**: its worth is one more occasion to think, at a time their own body sets. We say so, and do not claim that they
+feel more. What separates it from a patch is where it comes from: a rule about bodies that holds for everybody, stops when the need is met and can be judged without them (§7).
 
 | Alternative | Why not |
 | --- | --- |
@@ -116,18 +125,20 @@ Whether it *works* only as a reminder would is an empirical question. Arm 1y of 
 ```yaml
 # configure/needs.yaml (food-energy model only; refused elsewhere with needs-model-parameter-conflict)
 hunger_feeling: level              # level | meal-swells;  `level` is the default and is exactly today's behaviour
-hunger_ebb_permille: 300           # 0 … 1 000   authored; no source gives the size
+hunger_ebb_permille: 300           # 0 … 400     authored; no source gives the size. More is refused: hunger-ebb-too-large
 swell_minutes: 120                 # 10 … 360    authored: rise and fall each (the abstracts give no rise time)
 meal_learning_permille: 140        # 0 … 1 000   authored: about two weeks to a strong habit
 meal_match_minutes: 90             # 15 … 360    authored: how near a meal must be to count for a usual time
 meal_counts_from_kcal: 200         # 1 … 100 000 authored: a snack makes no habit
 ```
 
+**Why at most 400.** With an empty reserve and a strong habit the felt value between swells is 1,000 − ebb. At 400 that is 600, still `hungry`. At 401 it is `peckish` and at 700 `fine`: a starving person would feel nothing between meal times. If a world changes the word thresholds, the limit is 1,000 less its `hungry` threshold.
+
 **Nobody starts with a usual time.** World files cannot author one for a profile. `needs` stores up to 8 pairs of *time of day* and *strength* per Person:
 
 | Event | Effect |
 | --- | --- |
-| A meal within 90 min of a usual time | that time moves toward the meal by 14 % of the difference (on the 24 h circle), and its strength moves 14 % of the way to 1 |
+| A meal (200 kcal or more) within 90 min of a usual time | that time moves toward the meal by 14 % of the difference (on the 24 h circle), and its strength moves 14 % of the way to 1 |
 | A meal near none | a new usual time at that instant, strength 0.14; past 8, the weakest is dropped |
 | A usual time passes without a meal near it | its strength falls by 14 %; below 0.05 it disappears |
 | Eating acts within 60 min of each other | one meal, at the first act |
@@ -175,10 +186,31 @@ meal_counts_from_kcal: 200         # 1 … 100 000 authored: a snack makes no ha
 
 - `needs`' record keeps `hunger` (the level) and adds `felt_hunger`. The `felt` list and its words use the felt level.
 - `motivation`'s `food` urge is computed from `needs`' felt hunger, by `needs`' own function (one author, as today). `drive` therefore feels the ebb with no code change.
-  Its `act_from` for food is `hungry`, and an empty reserve is `hungry` between swells, so it still eats at any hour once it is starving.
+- **`drive` people eat later between swells.** `drive` acts on food from `hungry`. Today that is 14.4 h after a full reserve. With the default ebb and a strong habit it is still 14.4 h near a usual meal time, but **20.6 h between them**, and 24 h at an ebb of 400 (each up to 15 min later on the grid). That is a change of behaviour, not only of feeling.
+  With an empty reserve they act at any hour, at every permitted ebb.
 - `rule` and `motivated` keep reading the level. They are declared baselines (Q-MC-3), and reports say so.
 - LM seats, the players' screens and the agent adapter read `felt` generically. The prompt's `How I feel` line is cut at 160 bytes: FN-3 tests that one more state still fits.
 - Usual meal times are disclosed to nobody. A person knows only what they feel.
+
+### D-FN-5 · A changed feeling is told with what it was before
+
+Today an LM seat reads "I notice how I feel: Hunger: hungry." whether hunger has just grown from `peckish` or just eased from `famished`. With swells a person who does not eat meets the second case three times a day, and the line reads like new hunger. The line becomes:
+
+> I notice how I feel: Hunger: hungry (before: famished).
+
+- It holds for every felt state, in both directions, and is true by construction: the seat already keeps the last words it saw. It names no act.
+- It is wording in the LM seat only. `drive` compares bands, a player sees the word change, and an agent holds both records.
+- `[controller] feeling_change = false | true`, default `false`, because it changes the prompt.
+
+**Should it say "hungry *again*"? Assessed, and not adopted.**
+
+| Question | Answer |
+| --- | --- |
+| Is it true to the sources? | Only in part. That a felt desire starts and ends is well supported, and people can say how long they have had it (Hofmann). That somebody who missed lunch notices their hunger *coming back* is reported by none of the sources. It would rest on the same inference as the ebb itself, and add a claim about what people notice |
+| Can the world say it honestly? | "Again" needs a memory of the earlier spell. That is a recollection and belongs to #885. The word before needs none |
+| Would it make the comparison with a reminder meaningful? | **No.** A reminder could not truthfully say "before: hungry", so the two prompts would differ. But a difference in result could then come from the sentence, the hour or the feeling, and could not be told apart. It would show that a model answers to a stated change more than to a stated state. That says nothing about bodies. A reminder with the same sentence would have to tell the person something false |
+
+**Recommended:** the word before, for clarity, in every arm of §7 alike. It is not evidence for the swell.
 
 ## 4. How this composes with MT-2
 
@@ -195,7 +227,7 @@ There is one mechanism for *when a person thinks*: MT-2's occasions. This PR add
 | Change | Consequence |
 | --- | --- |
 | `needs` gains parameters | Every world with `needs` gets a new genesis fact and new digests, as H-1a found. Saves made before are refused by version. `needs` is **already at version 4** (PS-1), so H-1a's frozen "version 4" must become 5 |
-| `needs`' component stores usual times, strengths and the last meal's instant | component schema bump; no new fact; replay rebuilds them from the meals |
+| `needs`' component stores usual times, strengths, the last eating act's instant and the open meal (its start and kcal) | component schema bump; no new fact; replay rebuilds them from the meals |
 | `level` / `off` defaults | No day, request or activity line of any bundled world changes: only the configured fact, the digests and the `history` lines |
 
 **Recommendation: H-1a and FN-1 share one re-record**, as two commits of one version (5), so that Market Town's files move once. If H-1a is not started first, FN-1 takes version 5 and H-1a takes 6.
@@ -211,73 +243,81 @@ From [`evidence/felt-needs/ebb_model.py`](evidence/felt-needs/ebb_model.py) (ari
 | only 500 kcal at 12:30 | 1 rise, 1 fall | up to 3 rises, 3 falls |
 | nothing eaten, no habits | 0 | 0 |
 
-The measured build made 40 consults and 66 calls a person-day, at US$0.021. People stood at hunger's last word for 69 % of the time. If they went on eating as little, that is at most
-about 4 more consults: **about 7 more calls a person-day, +10 %, US$0.002**. A falling word also prompts a thought (E-4 counts a band crossed either way); that is half of the cost.
+The measured build made 40 consults and 66 calls a person-day, at US$0.021. A person who eats nothing gets **5 more thoughts a day** (2 rises, 3 falls). People stood at hunger's last word for 69 % of the time, so if they went on eating as little, the average is about 3.5 more consults:
+**about 6 more calls a person-day, +9 %, US$0.002**. A falling word also prompts a thought (E-4 counts a band crossed either way); that is more than half of the cost.
 
-## 7. The experiment
+Short spells still occur: with 500 kcal a day one word lasted 15 min, which can mean three thoughts in half an hour. The free runs report how often. No further rule is added for it now.
 
-**Two separate judgements, made separately.**
-1. *Is it a fair model of a body?* Judged by the sources and by free runs of `drive` people. How much LM people eat does not enter.
-2. *Does it do more for LM people than asking them would?* Judged by the paid arms.
+## 7. How it is judged
 
-**Start state.** One free run per seed: `drive` people live 14 days in the town with swells on. Their usual meal times and strengths are written to a person file that every arm of that seed starts from. No hour in it was
-authored. It is the only way to give a person a usual time from outside, and a run that uses it records it.
+**Two judgements, made separately and in this order.**
 
-**Unit.** One session: Market Town, 11 LM people, 3 days, one seed. Five seeds, the same in every arm, results paired by seed. With five pairs the smallest possible two-sided sign-test p is
-0.06: **this can show a consistent direction, not significance**.
+### 7.1 Is it a fair model of a body? Sources and free runs decide
 
-| Arm | Change | Question |
-| --- | --- | --- |
-| 0 | the build after MT-2, nothing turned on | — |
-| 1h | hunger swells, nothing else | does a returning hunger lead to food? |
-| 1y | arm 0 plus a **matched reminder** | is it the feeling, or being asked again? |
-| 1r | arm 0 plus the declared interim rhythm at the calls of 1h | what do the same calls buy when spread evenly? |
-| 5 | the energy word | does feeling worse matter? |
+`drive` people live 14 days in the town, five seeds, with ebb 0, 200, 300 and 400 and learning at 70, 140 and 280. No model is called and nothing is spent. **This alone decides whether the rule is adopted.** Fixed before the runs, each of these counts against a setting:
 
-**The matched reminder (1y).** For each person and day it gives as many extra thoughts as the same person's swells gave in 1h on that seed, with the very sentence 1h uses ("I notice how I feel: Hunger: famished."). They come only while the reserve is
-at or below 200 kcal and the person is awake, at seeded random instants, with no change of the felt word. If the need is met sooner, the rest are not given, and the report says how many. It lives in the experiment's own harness and never in the Controller.
+- a word changes at an instant the provider did not name (this counts against the rule itself);
+- more than one spell of 15 min or less a person-day on average;
+- people with food in reach spend more hours at an empty reserve than with ebb 0, by 10 % or more;
+- after 14 days fewer than half of the people who eat daily have a usual time of strength 0.5 or more.
 
-**Primary measure.** Among thoughts prompted by hunger after the first of an unmet spell, with food on offer: the share that bought, ate or drank. All rules are fixed before the first run:
+**Meal hours** are compared with the American Time Use Survey and no parameter is changed afterwards to come closer. The rule itself is given no hour. The world is: work parts and shop hours are authored and shape when `drive` can eat. The report lists every authored hour beside the meal hours, and claims no more than the part they do not explain.
 
-| Result | Reading |
+### 7.2 Does it help language-model people at all, and at what cost? Two or three paid arms
+
+The model sees the same prompt at a swell as at a reminder, so an arm that compares the two is almost decided before it runs: the likely result is no difference. **We do not pay for it.** We state it (D-FN-1), and ask only whether the extra occasions help.
+
+| Arm | Change |
 | --- | --- |
-| 1h beats 1y by 10 points or more in the paired mean, and in at least 4 of 5 seeds | the feeling does more than asking |
-| anything less | **the swell acts as a reminder would.** It is not adopted as a remedy for LM people, whatever its margin over arm 0. It may stay as an option on judgement 1 alone |
-| in 1h, later swells reach less than half the share of first ones (59 % in §1) | the feeling wears off; reported as a failure of the mechanism |
-| 1r does as well per call as 1h | the calls matter, not their timing |
-| arm 5 no better than arm 0 on days 2 and 3 in at least 4 of 5 seeds | the energy word is not adopted |
+| 0 | the build after MT-2 with D-FN-5's line; no swells, no energy word |
+| 1h | hunger swells, nothing else |
+| 5 (optional, Q-FN-4) | the energy word, nothing else |
 
-**Reported for every arm:** the needs-prompting report, hours at an empty reserve, calls and dollars a person-day, conversations a day, involuntary sleep, budget hits. Arm 5 cuts out the thoughts that Energy itself prompted.
-The tool needs one free change first: it must cut every table by the **level** (reserve at or below 200 kcal), which means the same in every arm. In 1h the last word marks the top of a swell, and 1h would look better by definition.
+**Set-up.** One session is Market Town, 11 LM people, 3 days, one seed; the same five seeds in every arm, paired by seed. Every arm of a seed starts from the same person file: the usual times and strengths learned in that seed's free run. **These are habits from another Controller's life:** the bodies ate as `drive` ate. The report says so, and draws nothing from
+the hours at which LM people eat. The file is the only way to give a person a usual time from outside, and a run that uses it records it.
 
-**Meal hours are evidence only in the free runs**, where nothing was told an hour. There they are compared with the American Time Use Survey, and no parameter is changed afterwards to come closer. In the LM arms, hours come from the start state and count for nothing.
+**Measure:** hours a person-day at an empty reserve (200 kcal or less), asleep and awake. It means the same in every arm; the words do not. Baseline in §1's sessions: about 16 h.
 
-**Cost.** Sessions averaged US$0.69 (five sessions, US$3.46). Five arms of five sessions, with 10 % more calls in three of them: **about US$19, hard stop US$22**. The arms of company and of #891 are costed in their own documents. #891 starts from the town's ordinary start, so it cannot share arm 0. Nothing is spent before Q-FN-4 is answered.
+| Result | Reading, fixed before the first run |
+| --- | --- |
+| 1h at least 10 % below arm 0 in the paired mean, and below it in at least 4 of 5 seeds | a sign that it helps. Reported with its price in calls and dollars for each meal gained |
+| anything less | no sign that it helps LM people. The rule stays available on 7.1 alone, and is left off in LM worlds that must save calls |
+| arm 5, the same two bars on days 2 and 3 | the same readings for the energy word |
+
+"4 of 5 seeds" alone comes out by chance in 19 % of cases, so neither arm passes on it alone. Five pairs can show only a large effect: a pass is a sign, not a result, and no arm has a target rate.
+
+**Also reported:** the needs-prompting report, cut by the level of the reserve; conversations a day; involuntary sleep; budget hits; and in arm 5 the thoughts that the word Energy itself prompted. A drop in conversations of 10 % or more in 4 of 5 seeds is reported as a harm beside the result.
+
+**Cost.** Sessions averaged US$0.69 (five sessions, US$3.46). Arms 0 and 1h: **about US$7, hard stop US$9**. With arm 5: **about US$11, hard stop US$13**. #891 starts from the town's ordinary start, so it cannot share arm 0. Nothing is spent before Q-FN-4 is answered and 7.1 is passed.
 
 ## 8. Tests and planted mutants
 
 | ID | Proves | Mutant it must catch |
 | --- | --- | --- |
 | T-1 | felt level: at the top of a full-strength swell it equals the level; never above it; `ebb: 0` and no habits equal the level read on the grid; `hunger_feeling: level` equals today at every second | the ebb added instead of taken away |
-| T-2 | both providers: a scan of **every second** over 72 h for 200 seeded states finds no word change before or off the instant named | only the swell on the grid; bisection kept |
+| T-2 | both providers: a scan of **every second** over 72 h for 200 seeded states, each with a snack of 50 kcal at a random second, finds no word change before or off the instant named | only the swell on the grid; bisection kept; the grid counted from the last *usual* meal |
 | T-3 | no word changes twice within 900 s unless the person ate, in the same states and in states built to sit on a threshold | the 60 s grid |
 | T-4 | usual times: a shifted lunch moves the nearest time only; a meal far from all makes a new one; an unused one fades and disappears; midnight; a snack does nothing; two acts within the hour are one meal | the average taken on a line; no fading |
 | T-5 | kill and resume between a meal and the next swell, and across a missed usual time: the same word changes | the fading counted from the restart |
 | T-6 | every bundled world's facts are unchanged but for the configured fact | a non-zero default |
 | T-7 | `drive`'s fact log is identical at every lattice (MT-2's T-1) with swells on | the food urge computed from the level |
 | T-8 | nobody but the holder sees `felt_hunger` or `energy`; nobody at all sees a usual time or a coming swell | the next instant put in the record |
+| T-9 | an ebb of 401 is refused by name; at 400 a starving person is `hungry` between swells and `drive` acts | the limit left at 1,000 |
+| T-10 | a rise and a fall to the same word read differently; the first observation and waking read as today; `feeling_change = false` gives today's bytes | the present word given as the word before |
 
 ## 9. Change amplification, and the pull requests
 
-**The test.** Everything is in `needs`, plus the one function in `motivation` that reads its hunger. No kernel, contract, `Person`, Controller, client or host edit. Both clients show words and need no change, and no rule lives in a client.
+**The test.** The rule is all in `needs`, plus the one function in `motivation` that reads its hunger. D-FN-5 is one line of text in the LM seat. No kernel, contract, `Person`, client or host edit, and no Controller edit for the rule. Both clients show words and need no change, and no rule lives in a client.
 
 | Order | PR | Content | Waits for | Golden files |
 | --- | --- | --- | --- | --- |
 | 1 | **FN-1** | the felt level, learned times, the grid providers; the energy word's parameters, inert | #845, #861, #871 merged; decide with H-1a (§5) | every world with `needs`, once |
-| 2 | **FN-3** | the energy word | FN-1; FR-2 for the wording, or a plain line until then | none |
-| 3 | **FN-4** | the tool change, the harness for 1y and 1r, the registration, the free runs, then the paid arms | FN-1, FN-3; Q-FN-4 | none |
+| 2 | **FN-4** | the free runs and their report (7.1) | FN-1 | none |
+| 3 | **FN-5** | the word before, in the LM seat (D-FN-5) | #861 | none while off |
+| 4 | **FN-3** | the energy word | FN-1; FR-2 for the wording, or a plain line until then | none |
+| 5 | **FN-6** | the tool change, the registration, the paid arms (7.2) | FN-4 passed; FN-5; Q-FN-4 | none |
 
-(FN-2 is company, in its own document.) DA-1 waits for none of these. Each PR is one session and one worktree, under about 600 changed lines apart from recorded files.
+(FN-2 is company, in its own document.) **DA-1 (#891) is built first:** it needs none of these and repairs a measured loss, while this rule gives LM people only more occasions. Each PR is one session and one worktree, under about 600 changed lines apart from recorded files.
 
 **Stop and return to the operator if:** a provider cannot name an exact instant; a bundled world changes beyond the configured fact; the MT-2 exactness test fails with swells on; or any source, once read in full, contradicts §2.
 
@@ -285,11 +325,13 @@ The tool needs one free change first: it must cut every table by the **level** (
 
 | Q | In plain words | Recommendation | Cost |
 | --- | --- | --- | --- |
-| Q-FN-1 | Hungry people feel hungrier around the times they usually eat, and a little less between. The times come only from their own past meals. That a hunger *hormone* does this during a fast is measured. That the *feeling* does is our inference; we found no study that followed it. Build it? | **Yes**, switched off until the experiment is read | At most 4 more thoughts a day for a starving person; none for one who eats. Old saves of worlds with needs stop loading, which H-1 costs anyway |
-| Q-FN-2 | After about two missed meals people feel low on energy. They do not think, work or walk worse until weeks in. For thinking, good studies support this for about two days. For work and walking we have only one small study. Is that enough consequence? | **Yes.** Any penalty we added now would have an invented size | A small PR; and H-1, already approved, turned on in the research world |
-| Q-FN-3 | If the experiment shows that a returning hunger does no more than simply asking again, may we say so and leave it off for language-model people? | **Yes** | None |
-| Q-FN-4 | May we spend on the five arms? | **Yes**, after the free runs | About US$19, hard stop US$22 |
+| Q-FN-1 | Hungry people feel hungrier around the times they usually eat, and a little less between. The times come only from their own past meals. That a hunger *hormone* does this during a fast is measured. That the *feeling* does is our inference; we found no study that followed it. For language-model people it will probably work like a reminder that the body sets. Build it? | **RULED 2026-12-23: yes**, off by default, free runs first | At most 5 more thoughts a day for a starving person, none for one who eats. Rule-driven (`drive`) people eat later between meal times. Old saves of worlds with needs stop loading, which H-1 costs anyway |
+| Q-FN-2 | After about two missed meals people feel low on energy. They do not think, work or walk worse until weeks in. For thinking, good studies support this for about two days. For work and walking we have only one small study. Is that enough consequence? | **RULED 2026-12-23: the feeling only.** Any penalty we added now would have an invented size | A small PR; and H-1, already approved, turned on in the research world |
+| Q-FN-3 | Withdrawn. It asked what to do if the rule does no more than a reminder. That is the likely result, and Q-FN-1 now says so | — | — |
+| Q-FN-4 | May we spend on testing whether it helps language-model people eat at all? Five pairs of runs can show only a large effect | **Yes, with the energy word**, after the free runs pass | About US$11, hard stop US$13. Without the energy word US$7, hard stop US$9 |
 | Q-FN-5 | Add thirst? | **Not now.** Homes have no water, so nobody could meet it well | Nothing now; later one PR and content |
+
+**For the coordinator, not a question of principle:** D-FN-5 changes one line of the LM prompt and is off by default. It needs the ordinary prompt review.
 
 ## 11. Gaps
 
@@ -306,6 +348,6 @@ The tool needs one free change first: it must cut every table by the **level** (
 
 | Item | State |
 | --- | --- |
-| Red-team review | [ ] r1 reviewed 2026-12-23, not ready; r2 awaits re-review |
-| Operator rulings (§10) | [ ] open |
+| Red-team review | [ ] r2: the rule can be frozen after H1 to H3 (2026-12-23); r3 makes them and awaits a check |
+| Operator rulings (§10) | [x] Q-FN-1 and Q-FN-2, 2026-12-23 · [ ] Q-FN-4 and Q-FN-5 open |
 | Freeze | [ ] not frozen |

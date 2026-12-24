@@ -4,7 +4,7 @@
 
 **Audit base:** `origin/main @ 3402ec52d`. **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
 **Owner:** `motivation`. **Decision record:** `ARC-403`, proposed.
-**Companion:** [`pr-fn-felt-needs.md`](pr-fn-felt-needs.md) (hunger), whose §1 holds the measurements and whose §7 holds the experiment's method.
+**Companion:** [`pr-fn-felt-needs.md`](pr-fn-felt-needs.md) (hunger), whose §1 holds the measurements and whose §7.2 holds the experiment's method.
 **Binding:** `ENGINEERING_RULES.md` §23; `ARC-395`, `ARC-397`; [`motivation.md`](motivation.md) §4; [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) (on its own branch until it merges).
 
 ---
@@ -64,7 +64,7 @@ At an ease of 400 it would never change at all. People were mostly either among 
 | **C. Leave company alone** | — | invents nothing | the word speaks once |
 | D. People differ in when they return, by a random draw | — | — | dice in place of a cause |
 
-**Recommended: C now, and A as the next step** after the hunger experiment has shown whether a returning feeling does anything that asking does not. If it does not, A is not worth building. B is not recommended.
+**Recommended: C now, and A as the next step** after the hunger experiment has shown whether a returning feeling helps language-model people at all. If it does not, A is not worth building for them. B is not recommended.
 MT-2, MC-2 and the ruling that a `drive` person may walk up to somebody already change how lonely people find each other, and should be measured first.
 
 ## 5. If A is built
@@ -72,7 +72,7 @@ MT-2, MC-2 and the ruling that a `drive` person may walk up to somebody already 
 - **Cost in calls:** about 0.8 consults, or 1.3 calls, a person-day (+2 %).
 - **Persistence:** `motivation` version 2 and component schema 2 (`among`, its instant). No bundled world installs `motivation`; only test and research worlds move.
 - **Tests:** the next change is exact against a scan of every second; a sleeping companion does not count; a kill and resume between a departure and the return changes nothing; `level` is today byte for byte.
-- **Experiment:** two arms with the method of `pr-fn-felt-needs.md` §7, A and its matched reminder, ten sessions, about US$7, hard stop US$9. With 0.4 returns a day, 165 person-days give about 70 returns an arm. That can show a large effect only.
+- **Experiment:** two arms with the method of `pr-fn-felt-needs.md` §7.2, arm 0 and A, ten sessions, about US$7, hard stop US$9. With 0.4 returns a day, 165 person-days give about 70 returns an arm. That can show a large effect only.
 - **Size:** one PR in `motivation`. No Controller, client, host or contract edit.
 
 ## 6. Question for the operator
