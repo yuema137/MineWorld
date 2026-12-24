@@ -6,6 +6,7 @@ name said again after one re-ask leaves the line unsaid: the consult ends `chose
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,7 @@ from memory_fixtures import (
 from memory_fixtures import spoke as lie
 from mineworld_sdk.wire.contract import ActionRequest
 from mineworld_sdk.wire.ids import ActionTypeId, JsonValue
-from scripted_seat import PLACE, spoke
+from scripted_seat import PLACE, FakeClock, Link, ScriptedServer, perceived, spoke, until, welcome
 from support import completion, run
 from test_fact_recalls import (
     CODE_QUOTE,
@@ -36,8 +37,19 @@ from test_fact_recalls import (
     _text,  # pyright: ignore[reportPrivateUsage]
 )
 from test_lockstep_seat import hello, serve, step
+from test_speaking_hold import (
+    _frame,  # pyright: ignore[reportPrivateUsage]
+    _line,  # pyright: ignore[reportPrivateUsage]
+    _runner,  # pyright: ignore[reportPrivateUsage]
+    _stop,  # pyright: ignore[reportPrivateUsage]
+)
 
-from mineworld_cognition.backend.model import Completion, Usage
+from mineworld_cognition.backend.model import (
+    BackendFailure,
+    Completion,
+    CompletionRequest,
+    Usage,
+)
 from mineworld_cognition.backend.scripted import ScriptedBackend
 from mineworld_cognition.controller import lockstep
 from mineworld_cognition.controller.breaker import BreakerOutcome
@@ -135,20 +147,30 @@ def test_an_invented_name_is_asked_again_once_and_the_corrected_line_is_said() -
     assert reask.startswith('That answer was not usable: unknown_name: the words name "Marco"')
 
 
-@pytest.mark.parametrize("again", ["Ask Marco for it.", "Ask our Tanaka for it."])
-def test_a_name_invented_again_leaves_the_line_unsaid_and_hands_nothing_back(again: str) -> None:
+MARCO, WALK = "Ask Marco for it.", "I will walk-to you."
+
+
+@pytest.mark.parametrize(
+    ("first", "again", "causes"),
+    [
+        (MARCO, MARCO, ["unknown_name", "unknown_name"]),
+        (MARCO, "Ask our Tanaka for it.", ["unknown_name", "unknown_name"]),
+        (WALK, WALK, ["leak", "leak"]),
+        (WALK, MARCO, ["leak", "unknown_name"]),
+    ],
+)
+def test_words_refused_again_are_not_said_and_nothing_is_handed_back(
+    first: str, again: str, causes: list[str]
+) -> None:
     """The re-ask repeats the refused answer; the name it repeats is still nobody's."""
     submitted: list[ActionRequest] = []
-    model = _Model(_say("Ask Marco for it."), _say(again))
+    model = _Model(_say(first), _say(again))
     record = _consult(model, max_calls=5, submitted=submitted)
-    assert (record.outcome, record.cause) == ("chose", "unknown_name")
+    assert (record.outcome, record.cause, record.stopped_by) == ("chose", causes[-1], None)
     assert submitted == [] and len(model.requests) == 2
     success: BreakerOutcome = "success"
     assert breaker_outcome(record) == success
-    assert [a.failure.reason if a.failure else None for a in record.attempts] == [
-        "unknown_name",
-        "unknown_name",
-    ]
+    assert [a.failure.reason if a.failure else None for a in record.attempts] == causes
 
 
 def test_with_no_reask_left_the_line_is_unsaid_too() -> None:
@@ -162,10 +184,18 @@ def test_with_no_reask_left_the_line_is_unsaid_too() -> None:
     assert (record.outcome, record.cause) == ("chose", "unknown_name")
 
 
-def test_a_reask_that_fails_for_its_own_cause_ends_as_that_cause() -> None:
-    model = _Model(_say("Ask Marco for it."), "not json")
+@pytest.mark.parametrize("first", [MARCO, WALK])
+def test_a_reask_that_fails_for_its_own_cause_asks_no_fallback_and_counts_as_a_failure(
+    first: str,
+) -> None:
+    model = _Model(_say(first), "not json")
     record = _consult(model, max_calls=5)
-    assert (record.outcome, record.cause) == ("fell_back", "content") and len(model.requests) == 2
+    cause = "unknown_name" if first == MARCO else "leak"
+    assert (record.outcome, record.cause, record.stopped_by) == ("chose", cause, "content")
+    failure: BreakerOutcome = "failure"
+    assert breaker_outcome(record) == failure and len(model.requests) == 2
+    before = _consult(_Model("not json", "not json"), max_calls=5)
+    assert (before.outcome, before.stopped_by) == ("fell_back", None), "no words were refused"
 
 
 def test_with_the_name_check_off_the_line_is_said() -> None:
@@ -218,7 +248,10 @@ def _spoken_to(at: int, event: str) -> dict[str, Any]:
 
 
 def _seat(
-    tmp_path: Path, answer: str, controller: dict[str, object] | None = None, lines: int = 1
+    tmp_path: Path,
+    answer: str,
+    controller: dict[str, object] | None = None,
+    lines: int = 1,
 ) -> tuple[list[dict[str, Any]], list[DecisionRecord]]:
     """The `done` frames and the logged decisions of a lockstep seat that always answers `answer`."""
     steps = [_spoken_to(100 + 30 * n, str(2 + 2 * n)) for n in range(lines)]
@@ -248,6 +281,67 @@ def test_a_seat_that_names_nobody_twice_is_not_handed_back_and_its_log_replays(
         replay_log(tmp_path / "store" / "alice.decisions.jsonl", tmp_path / "cassette.jsonl")
     )
     assert report.checked == 1 and report.mismatches == ()
+
+
+class _ThenTimesOut:
+    """The first answer, and no answer to any later call."""
+
+    def __init__(self, first: str) -> None:
+        self.first = first
+        self.calls = 0
+
+    async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
+        self.calls += 1
+        return completion(self.first) if self.calls == 1 else BackendFailure(reason="timeout")
+
+    async def aclose(self) -> None:
+        return None
+
+
+def test_a_seat_whose_reask_times_out_is_not_handed_back(tmp_path: Path) -> None:
+    """The hosted seat, the only one a timeout can reach: in lockstep a model that stays away stops the run. Without
+    words refused first, the same timeout hands the seat back."""
+    say = json.dumps({"act": "say", "to": "Bob", "words": MARCO, "offer": None, "recalls": []})
+    for first, kept in ((say, True), ("not json", False)):
+        backend, root = _ThenTimesOut(first), tmp_path / str(kept)
+        log = root / "store" / "alice.decisions.jsonl"
+        link = Link(welcome(resume=1, took_over="hosted"), _frame(1, 4, speaking_until=None))
+
+        async def scenario(
+            link: Link = link,
+            root: Path = root,
+            log: Path = log,
+            backend: _ThenTimesOut = backend,
+            kept: bool = kept,
+        ) -> list[str]:
+            runner = _runner(root, ScriptedServer(link), backend, FakeClock())
+            task = asyncio.create_task(runner.run())
+            await until(lambda: "join" in link.kinds(), "the join")
+            link.say(perceived("2", _line("2", at=4, ends=None)))
+            await until(lambda: log.exists() and bool(read_decisions(log)), "the decision")
+            if kept:
+                asked = backend.calls
+                link.say(
+                    _frame(2, 40, speaking_until=None), perceived("3", _line("3", at=40, ends=None))
+                )
+                await until(lambda: backend.calls > asked, "the same seat answers the next line")
+            else:
+                await until(lambda: "leave" in link.kinds(), "the handback")
+            kinds = link.kinds()
+            await _stop(task)
+            return kinds
+
+        kinds = run(scenario())
+        record = read_decisions(log)[0].record
+        assert backend.calls > 1, "the re-ask was sent"
+        assert "submit" not in kinds and ("leave" in kinds) != kept
+        ended = (record.outcome, record.cause, record.stopped_by)
+        if kept:
+            assert ended[:2] == ("chose", "unknown_name") and ended[2] is not None
+        else:
+            assert ended[0] == "fell_back" and ended[2] is None
+        failure: BreakerOutcome = "failure"
+        assert breaker_outcome(record) == failure
 
 
 @pytest.mark.parametrize("controller", [{"name_check": False}, {"locale": "zh_Hans"}])

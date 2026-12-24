@@ -13,6 +13,7 @@ from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.summarize import clock, day_number
+from mineworld_cognition.controller.consult import UNSAID
 from mineworld_cognition.controller.log import DecisionRecord
 from mineworld_cognition.controller.said import invented_name
 from mineworld_cognition.controller.validate import SUPPORTED
@@ -102,10 +103,11 @@ class Widely(CognitionModel):
 
 
 class Unsaid(CognitionModel):
-    """A line not said because it named nobody, twice: for a reader to judge whether the name was wrong."""
+    """A line not said because of a word in it: for a reader to judge whether the name was wrong, or the prompt at fault."""
 
     day: int
     seat: str
+    cause: Literal["unknown_name", "leak"]
     answers: tuple[str, ...]
 
 
@@ -186,8 +188,11 @@ class ClaimsReport(CognitionModel):
                 for each in self.widely
             ],
         )
-        out += ["", f"lines not said, for a name nobody bears: {len(self.unsaid)}"]
-        out += [f"  day {each.day} {each.seat}: {' / '.join(each.answers)}" for each in self.unsaid]
+        out += ["", f"lines not said, for a name nobody bears or an identifier: {len(self.unsaid)}"]
+        out += [
+            f"  day {each.day} {each.seat} ({each.cause}): {' / '.join(each.answers)}"
+            for each in self.unsaid
+        ]
         out += ["", f"remembered without its speaker: {len(self.unattributed)}"]
         out += [f"  {each.person}: {each.value} in «{each.line}»" for each in self.unattributed]
         open_ = [each for each in self.promises if not each.kept]
@@ -248,10 +253,11 @@ def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord])
             Unsaid(
                 day=day_number(record.input.situation.at),
                 seat=record.seat,
+                cause=cause,
                 answers=tuple(each.text or "" for each in record.record.attempts),
             )
             for record in decisions
-            if record.record.cause == "unknown_name"
+            if (cause := record.record.cause) in UNSAID
         ),
         unattributed=unattributed(ordered, decisions, tuple(world.people.values())),
         promises=promises(ordered, lines, world),

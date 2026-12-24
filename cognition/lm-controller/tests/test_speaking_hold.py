@@ -40,7 +40,7 @@ from scripted_seat import (
 from support import completion, run
 from test_lockstep_seat import hello, serve
 
-from mineworld_cognition.backend.model import Completion, CompletionRequest
+from mineworld_cognition.backend.model import Completion, CompletionRequest, ModelBackend
 from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
 from mineworld_cognition.config import CognitionConfig
 from mineworld_cognition.controller.assignment import LmSeat
@@ -199,7 +199,7 @@ def _ended(event: str, at: int) -> dict[str, Any]:
 
 
 def _runner(
-    tmp_path: Path, server: ScriptedServer, backend: _Answers, clock: FakeClock
+    tmp_path: Path, server: ScriptedServer, backend: ModelBackend, clock: FakeClock
 ) -> SeatRunner:
     config = CognitionConfig.model_validate(
         {

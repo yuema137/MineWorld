@@ -5,8 +5,9 @@ submit through `deps.submit`, every sleep through `deps.sleep`, and jitter is se
 never submits an unvalidated proposal (`ARC-72`). It ends in exactly one terminal outcome:
 
     acted        a request was submitted and accepted
-    chose        the proposal was "nothing" (valid), or its words named nobody again and are not said (cause
-                 `unknown_name`, `pr-spoken-claims.md` §3.1): nobody speaks or acts for the person instead
+    chose        the proposal was "nothing" (valid), or its words were refused for a name or an identifier and are not
+                 said (cause `unknown_name` or `leak`, `pr-spoken-claims.md` §3.1): nobody speaks or acts for the
+                 person instead, however the consult then ended (`_unsaid`)
     fell_back    a layer ran out, a failure was not retryable, the cap or the deadline was hit (cause given)
     budget       the gateway refused the call (not retried, not counted by the breaker)
     disconnected the seat ended or was lost mid-consult (not counted by the breaker)
@@ -104,7 +105,10 @@ Cause = Literal[
     "stale-streak",
     "stale-hold",
     "unknown_name",
+    "leak",
 ]
+UNSAID: tuple[Literal["unknown_name", "leak"], ...] = ("unknown_name", "leak")
+"""The refusals of the words themselves: after one of them the fallback is not asked for the decision."""
 
 
 @dataclass(frozen=True)
@@ -195,6 +199,9 @@ class ConsultRecord(CognitionModel):
     attempts: tuple[AttemptRecord, ...]
     proposal: Proposal | None
     request: ActionRequest | None
+    stopped_by: Cause | None = Field(default=None, exclude_if=lambda value: value is None)
+    """With words that are not said (`UNSAID`): what ended the consult after they were refused, when that was not the
+    refusal itself. The breaker counts it as it would without them."""
 
 
 def _jitter(seat: EntityKey, trigger: Trigger, layer: Layer) -> random.Random:
@@ -221,6 +228,26 @@ def _end(
 
 
 async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
+    return _unsaid(await _decide(input, deps))
+
+
+def _unsaid(record: ConsultRecord) -> ConsultRecord:
+    """The one rule for refused words (`pr-spoken-claims.md` §3.1): once a decision's words were refused for a name or
+    an identifier, an end that would ask the fallback is `chose` instead, with the last such refusal as its cause."""
+    refused = [
+        cause
+        for attempt in record.attempts
+        for cause in UNSAID
+        if attempt.failure is not None and attempt.failure.reason == cause
+    ]
+    if not refused or record.outcome not in ("fell_back", "budget"):
+        return record
+    return record.model_copy(
+        update={"outcome": "chose", "cause": refused[-1], "stopped_by": record.cause}
+    )
+
+
+async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
     limits = deps.limits
     jitter = {layer: _jitter(input.seat, input.trigger, layer) for layer in LAYERS}
     counts: dict[Layer, int] = {"transport": 0, "content": 0, "semantic": 0}
@@ -282,7 +309,7 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
         return None
 
     async def reask_once(failure: FailureRecord, note: Reask) -> bool:
-        """B2 §4: whether a fill's attribution failure, or a line that names nobody, is re-asked. Once per consult, and
+        """B2 §4: whether a fill's attribution failure, or a line with a word nobody may say, is re-asked. Once per consult, and
         only when no content re-ask was made before it, the content layer allows one, the call cap and the deadline
         leave room, and the ledger would admit the call (`ConsultDeps.affordable`). Otherwise the caller ends the
         consult without a call."""
@@ -373,9 +400,9 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             note = Reask(
                 kind="reask", previous=text, reason=proposal.reason, detail=proposal.detail
             )
-            if proposal.reason == "unknown_name":
+            if proposal.reason in UNSAID:
                 if not await reask_once(failure, note):
-                    return _end("chose", "unknown_name", attempts)
+                    return _end("chose", proposal.reason, attempts)
                 last_reask_spent = True
                 feedback = (*feedback, note)
                 continue
@@ -486,6 +513,8 @@ def stale_streak_record(stale: ConsultRecord) -> ConsultRecord:
 
 def breaker_outcome(record: ConsultRecord) -> BreakerOutcome | None:
     """What the breaker counts from a consult (§5.6): `None` for the outcomes the model is not at fault for."""
+    if record.stopped_by is not None:
+        return None if record.stopped_by in ("budget", "frame") else "failure"
     if record.outcome in ("acted", "chose"):
         return "success"
     if record.outcome in ("budget", "disconnected", "dropped", "stale"):

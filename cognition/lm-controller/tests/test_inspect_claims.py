@@ -369,7 +369,9 @@ def test_a_line_that_was_not_said_and_the_citation_outcomes_are_counted() -> Non
     facts = [*WORLD, _line(20, CAROL, BOB, "Hello.")]
     unsaid = _decision(None, words="Ask Marco.", unsaid=True)
     report = claims(facts, [_decision(20, words="Hello.", outcome="fact_not_said"), unsaid])
-    assert [(each.seat, each.answers) for each in report.unsaid] == [("carol", ("Ask Marco.",))]
+    assert [(x.seat, x.cause, x.answers) for x in report.unsaid] == [
+        ("carol", "unknown_name", ("Ask Marco.",))
+    ]
     assert report.days[0].quoted == {"fact_not_said": 1}
 
 

@@ -151,6 +151,7 @@ class Counters(CognitionModel):
     """Lines not consulted past the conversation's consult budget (`consult_minutes`, D-CC-10)."""
     dropped: int = Field(ge=0, default=0)
     unsaid_names: int = Field(ge=0, default=0)
+    unsaid_identifiers: int = Field(ge=0, default=0)
     """Lines not said because they named nobody, twice (`pr-spoken-claims.md` §3.1). Not in `chose_nothing`."""
     held_replies: int = Field(ge=0, default=0)
     """Lines spoken to the seat whose reply waited for the line in flight to end (CC-d §4.4): a decided line held
@@ -279,17 +280,19 @@ def counters_from(records: Iterable[DecisionRecord]) -> Counters:
             counts["acted"] += 1
         if result.cause == "unknown_name":
             counts["unsaid_names"] += 1
+        elif result.cause == "leak":
+            counts["unsaid_identifiers"] += 1
         elif result.outcome == "chose":
             counts["chose_nothing"] += 1
         if result.outcome == "dropped":
             counts["dropped"] += 1
         if result.outcome in ("fell_back", "budget", "disconnected"):
             counts["fallbacks"] += 1
-        if result.outcome == "budget":
+        if "budget" in (result.outcome, result.stopped_by):
             counts["budget_refusals"] += 1
-        if result.cause == "frame":
+        if "frame" in (result.cause, result.stopped_by):
             counts["frame_refusals"] += 1
-        if result.cause == "deadline":
+        if "deadline" in (result.cause, result.stopped_by):
             counts["timeouts"] += 1
         for layer, field in (
             ("transport", "retries_transport"),
