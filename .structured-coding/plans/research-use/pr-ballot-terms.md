@@ -1,6 +1,7 @@
 # PR design: a ballot says in plain words what the rule would do (BT)
 
-**Lifecycle:** `DESIGN FROZEN (operator, 2026-12-24)`, with the number of employees shown. Nothing is implemented yet.
+**Lifecycle:** `DESIGN FROZEN (operator, 2026-12-24)`, with the number of employees shown. **BT-a is implemented (§9); BT-b is not
+started.**
 **Requested by:** the operator, 2026-12-24, ruling on the cheaper rival named in `shared-knowledge.md` §2.4 (#883): a ballot
 should say in plain words what the rule would do, as a small design of its own.
 **Audit base:** `origin/main @ 9111f067d`, and FR-1 (#861, open) at `704c1f346`, cited as `[FR-1]`. FR-1 must be merged first.
@@ -302,3 +303,28 @@ puts the shared clause into the notice and corrects all three errors of §2:
 - a missed shift is named, **for every employer**. So the notice changes also where there is no manager.
 
 The date at which this must land is in §7.
+
+## 9. Execution record: BT-a (2026-12-24)
+
+| Commit of §7 | Implementation | Validation | Logic review |
+| --- | --- | --- | --- |
+| 1 shared clause and core | [x] | [x] with the whole PR, not on its own head: it does not land alone | [x] |
+| 2 staff notice corrected | [x] | [x] as above; recorded texts and fingerprint | [x] |
+| 3 trait, switch, record | [x] | [x] | [x] |
+| 4 reader and gates | [x] | [x] | [x] |
+
+**Details the design did not state.** The trait carries the answering pack's id, as the catalog's key. A manager's own hidden
+change, a host without a catalog and two employers at one workplace are the clarifications of 2026-12-24 in §§3.4 and 3.5.
+
+**Saves.** A Market Town with `governance` and `employment` was saved by a binary without BT-a while a ballot was open. BT-a's
+binary resumed it to day 4. All 14,821 facts, the journal and the snapshots equal the other binary's own uninterrupted run, and
+`replay` verifies the save. The manifests differ only in the random instance number. An old save keeps the notices already posted.
+
+**Decisions.** `rule` and `motivated` people live the same two days with the switch on and off; only `governance-configured`
+differs (`tools/cli/tests/governance_vote.rs`). `drive` was not on main. Whichever of its PR and this one lands second checks the
+same for it.
+
+**Mutants.** 25 planted one at a time, each restored: 25 caught. In the first round one that grouped everybody at a workplace
+survived, because no test had colleagues on different terms;
+`colleagues_on_different_terms_are_different_groups` was added and catches it. Three rows of §6 have their test but no planted
+mutant: effects stored at opening, the grace taken off a missed shift in the rule itself, and a Controller that reads `effects`.
