@@ -448,6 +448,14 @@ class ControllerConfig(ConfigModel):
             " again. An answer with words, an act and several citations needs more than the default: 512 is enough."
         ),
     )
+    notice_received: bool = Field(
+        default=False,
+        description=(
+            "Whether getting an item asks the model to think (the `received` trigger, `ARC-402`): once for each gain in"
+            " what the seat holds, however it came, and on waking for what came while asleep. `false`, the default, tells"
+            " nothing; the prompt says what the seat holds either way."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -589,6 +597,9 @@ class ControllerOverrides(ConfigModel):
     )
     answer_tokens: Annotated[int, Field(ge=128, le=2048)] | None = Field(
         default=None, description="Overrides `[controller]` answer_tokens for this seat."
+    )
+    notice_received: bool | None = Field(
+        default=None, description="Overrides `[controller]` notice_received for this seat."
     )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."
