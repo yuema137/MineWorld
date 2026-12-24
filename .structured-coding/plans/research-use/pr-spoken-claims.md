@@ -1,19 +1,23 @@
 # PR SC: what a person says is recorded, not refused, when nothing supports it
 
-## DRAFT (r2, 2026-12-23), not frozen
+## DESIGN FROZEN (operator, 2026-12-24)
 
-**Status:** draft; its questions are answered (§1), and the red team checks this revision. It replaces a frozen rule: checks C1 to C4, the
+**Whose answers:** Q-SC-1, Q-SC-2 and Q-SC-6 are the operator's rulings of 2026-12-23. The other answers of §1 are the coordinator's, who also relayed the freeze after the red team's review.
+Two consequences are reported to the operator, not asked as questions: internal identifiers follow the same rule as invented names (§3.1), and how the dialogue gate's rubric is read (Q-SC-5).
+**Frozen:** the rule of §3, what is measured in §4, the scope (§10) and the acceptance (§11). Progress, evidence and bounded corrections stay writable.
+**What it replaces:** this design replaces a frozen rule: checks C1 to C4, the
 content re-ask and the digit safety rule of [`pr-dialogue-b2-fact-recalls.md`](../mvp0/pr-dialogue-b2-fact-recalls.md)
 (B2) §§3 to 5, for acts that deliver words.
 **Direction ruled (operator, 2026-12-23, relayed by the coordinator):** other wordings of the same fact are allowed; a
 person may say something wrong or misremembered, as real people do, and it is recorded for research instead of refused;
 names of people and places and internal identifiers stay strictly checked.
+**What the frozen text changes from r2.1** (red team, 2026-12-24): one sentence for both refusals of §3.1; the fallback is not asked however the decision then ends.
 **What r2 changes** (red team, 2026-12-23): claims about things the world settles are compared with the world's facts (§4.3); descent is read from the
 world's `spoke` facts (§4.2); an invented name said twice leaves the line unsaid, with no fallback (§3.1); #884 and #891 are taken in
 (§§3.4, 3.6); counts stand beside percentages (§6); `refuse` is deleted here, with no paid comparison (§8).
 **Audit base:** `origin/main @ 0a9be25e6`, which holds #884 (acts that say nothing) and the frozen design of #891
 ([`pr-da-words-and-act.md`](pr-da-words-and-act.md)). **Order:** this change comes before DA-1. **Owner:** `cognition/lm-controller` (`controller/validate.py`,
-`controller/consult.py`). **Decision record:** the next free `ARC` number when implementation starts.
+`controller/consult.py`). **Decision record:** `ARC-404`, written with the implementation.
 **Related:** #881 (acts that say nothing, merged as #884); [`audit-emergence.md`](audit-emergence.md) L-17, L-22 and
 Q-EM-12; [`memory-architecture.md`](memory-architecture.md) §5 and MA-4.
 **Binding:** `ENGINEERING_RULES.md` §23; `ENGINEERING_STANDARDS.md`; the documentation law.
@@ -85,18 +89,23 @@ and she speaks of the shop. §4 says how these are measured. The replay cannot s
 | --- | --- | --- |
 | An answer that cannot be used: not JSON, wrong shape, `malformed_recall`, words too long, empty words | Interface: there is nothing to submit | As today |
 | Someone or something not offered: an unknown addressee, offer or place in `to`, `offer`, `place` | Interface: the world could not carry it out | As today |
-| **An internal identifier in the words**: a citation token, a prompt delimiter, an action type id that contains a hyphen (`walk-to`), a place tag path (`cafe/public`) | Nobody in the world could say it. An identifier the prompt itself shows as wording (`lateness-fines` on a ballot) is allowed | As today's `leak`: re-ask once, then the fallback |
+| **An internal identifier in the words**: a citation token, a prompt delimiter, an action type id that contains a hyphen (`walk-to`), a place tag path (`cafe/public`) | Nobody in the world could say it. An identifier the prompt itself shows as wording (`lateness-fines` on a ballot) is allowed | Reason `leak`: re-ask once, naming the identifier. **Again: the line is not said** (below) |
 | **An invented name** of a person or place (§3.2) | Ruled strict. A name nobody bears spreads and cannot be corrected by meeting its bearer | New reason `unknown_name`: re-ask once, naming the word. **Named again: the line is not said** (below) |
 
-**A line that is not said (Q-SC-2).** The person decided; only the line is missing.
+**A line that is not said (Q-SC-2).** The person decided; only the line is missing. One rule for both refusals:
 
-- In today's single answer the act and its words are one request (a reply, a gift with a word), so neither is sent. The consult ends `chose` with cause `unknown_name`:
-  no handback, no fallback, the breaker counts a success, and the record holds the answer. The report counts it per person and world day.
+> **Once a decision's words are refused for a name or an identifier, the fallback is not asked for that decision, however it then ends.**
+
+- In today's single answer the act and its words are one request (a reply, a gift with a word), so neither is sent. When the words are refused again, whichever name or identifier it is, the consult ends `chose`
+  with cause `unknown_name` or `leak`: no handback, no fallback, and the record holds the answers. The report counts these per person and world day, by cause, so a fault in the prompt stays visible.
+- The same ending when no re-ask can be sent (no call, money or time left, or this decision's one content re-ask already spent), and when the re-ask is sent but fails for a cause of its own: no answer, no time,
+  an unusable answer, a refused act. The log records that cause as well.
+- **The breaker** counts what the calls did: words refused is a success of the call, a call that failed counts as a failure as it does today.
 - The person learns nothing false: the line is in no memory and no log of the world, and their next decision comes as usual.
-- "Again" means a second answer whose words fail for the same reason, whichever name it is. If no re-ask can be sent (no call, money or time
-  left, or this decision's one content re-ask already spent), the line is not said either and the consult ends the same way. If it is sent and fails for a cause of its own (no answer, bad JSON, a lost connection), the consult ends as today for that cause.
+- An answer refused for another reason (first row) ends as today, unless words were refused for a name or an identifier before it in the same decision.
 - The name in the second answer may be a correct one the check does not know. So each hit is listed with its line, for a reader to judge.
-  **The check's only hits in 12 253 lines were two false alarms** ("the Lark Cafe"), which §3.2's wording accepts. If it finds no real invented name in the
+  **The check's only hits in 12 253 lines were two false alarms** ("the Lark Cafe"), which §3.2's wording accepts. As built, it has no hit in 14 398 recorded first answers, each read against the prompt really
+  sent; so only planted tests show that it finds an invented name. If it finds no real invented name in the
   first long run, its removal is proposed.
 
 Everything else is said as written. C1 to C4 and the digit safety rule no longer refuse an act with words. They still run, and their
@@ -156,7 +165,7 @@ The rule belongs to the **words half** only; citations never judged the act half
 
 | In #891 | Becomes |
 | --- | --- |
-| The outcome table (§3) | One more row: words ended by the name check, and no act accepted (`nothing`, refused, or failed) → **`chose`**, cause `unknown_name`, no handback. With an accepted act it stays `acted` |
+| The outcome table (§3) | One more row: words refused for a name or an identifier, and no act accepted (`nothing`, refused, or failed) → **`chose`**, cause `unknown_name` or `leak`, no handback. With an accepted act it stays `acted` |
 | T-4: words that fail their citations twice, with a purchase | The cause of the refusal becomes an invented name twice. What it proves stays: the bread is bought, the words are not said, no fallback |
 | T-13: "asked again for their citations" | Asked again for an invented name |
 
@@ -333,13 +342,13 @@ the same and holds more thinking, which is a change in behaviour, not only in pr
 1. **Unit:** for each row of §3.1, a refused and an accepted case; paraphrase, "before noon" for 12:00, a wrong code, and a misremembered price are said and recorded; sentence
    start, "Lark Cafe" and a locale without a rule behave as §3.2 says.
 2. **Consult:** a line with a failing citation costs one call and is said; an invented name is re-asked once, and named again the line is not said, the outcome is `chose`, and the
-   fallback is not asked; the same when no call, money or time is left for the re-ask; an answer cut inside `recalls` acts; one cut earlier is `truncated`.
+   fallback is not asked; the same for an identifier, when no call, money or time is left for the re-ask, and **when the re-ask is sent and times out** (the breaker then counts a failure); an answer cut inside `recalls` acts; one cut earlier is `truncated`.
 3. **Nothing left of `refuse`:** no key, no branch, no re-ask for words; a log written before is still read. Replaying one shows where its outcome would differ now, as it should.
 4. **Listener:** §5's test, over a restart.
 5. **Tool:** planted positives and negatives per kind and status; the recorded sessions reproduce §4.3's and §6's numbers. **"The shop opens at seven" is listed as `differs` although
    the speaker's prompt holds "07:00"**; a price first said by a player without a log is traced to that player through two listeners; a true price after a happening's end, a ballot's closing time and a
    question are not listed.
-6. **Mutants, each caught:** any of the four checks still refusing; the name check off; a partly known name refused; a twice invented name handed to the fallback; a cut `why` refusing the answer; `differs` dropped when the value is `shown`; the descent stopping at the last speaker; a cut answer used without complete words; the tool taking `own` for `told`; a listener's line without its speaker.
+6. **Mutants, each caught:** any of the four checks still refusing; the name check off; a partly known name refused; a twice invented name or identifier handed to the fallback; a re-ask that times out handed to the fallback; that time-out not counted by the breaker; a cut `why` refusing the answer; `differs` dropped when the value is `shown`; the descent stopping at the last speaker; a cut answer used without complete words; the tool taking `own` for `told`; a listener's line without its speaker.
 7. **Real run:** a scripted-model world where one person tells a false price and another repeats it: create, run, stop, resume, and read the tool's trace.
 
 ## 12. Commits (planned)
