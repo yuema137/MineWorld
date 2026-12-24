@@ -296,6 +296,68 @@ mod tests {
         );
     }
 
+    /// At one workplace, people are one group only where both clauses are the same: Carol and Dave are; Erin's fine is
+    /// larger if it passes; Frank already pays one now.
+    #[test]
+    fn colleagues_on_different_terms_are_different_groups() {
+        use mineworld_contracts::PersonId;
+
+        let fine = |per_late_minute| EmploymentParameters {
+            deduction_enabled: per_late_minute > 0,
+            per_late_minute,
+            cap_per_shift: 300,
+            ..Default::default()
+        };
+        let bound = |person, now, then| Bound {
+            person: PersonId::new(EntityId::from_raw(person), EntityType::Person)
+                .expect("a person"),
+            employer: OrganizationId::new(EntityId::from_raw(1), EntityType::Organization)
+                .expect("an organization"),
+            workplace: PlaceId::new(EntityId::from_raw(2), EntityType::Place).expect("a place"),
+            manages: false,
+            manager_decides: false,
+            without: fine(now),
+            with: fine(then),
+        };
+        let staff = [
+            bound(3, 0, 5),
+            bound(4, 0, 5),
+            bound(5, 0, 9),
+            bound(6, 2, 5),
+        ];
+        let told = described(&staff, Change::Enact);
+        let read: Vec<(&str, Option<&WordingRef>)> = told
+            .lines
+            .iter()
+            .map(|line| (line.text(), line.refs().first()))
+            .collect();
+        let money = |value| WordingRef::Amount {
+            value,
+            unit: "money".to_owned(),
+        };
+        let costs = "a shift started late or missed costs {0} for each started minute, at most {1} a shift.";
+        let (two, one) = (
+            format!("If it passes, for 2 employees at {{2}}: {costs}"),
+            format!("If it passes, for 1 employee at {{2}}: {costs}"),
+        );
+        let already = format!("Now, for the same employee: {costs}");
+        assert_eq!(
+            read,
+            [
+                (two.as_str(), Some(&money(5))),
+                (
+                    "Now, for the same 2 employees: lateness costs no money.",
+                    None
+                ),
+                (one.as_str(), Some(&money(9))),
+                ("Now, for the same employee: lateness costs no money.", None),
+                (one.as_str(), Some(&money(5))),
+                (already.as_str(), Some(&money(2))),
+            ]
+        );
+        assert!(told.complete);
+    }
+
     /// A line that cannot be built is not silently missing.
     #[test]
     fn a_missing_line_is_not_complete() {
