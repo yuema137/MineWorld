@@ -348,6 +348,7 @@ def told(
             *possible,
             *_needs(situation),
             *situation.governance,
+            *situation.invited,
             "Offers:",
             offers,
             "",

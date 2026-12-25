@@ -141,6 +141,9 @@ msgstr "People you know"
 msgid "panel.invitations"
 msgstr "Invitations"
 
+msgid "panel.sent-invitations"
+msgstr "Your invitations"
+
 msgid "panel.agenda"
 msgstr "Your day"
 
@@ -161,6 +164,12 @@ msgstr "{speaker}: {utterance}"
 
 msgid "ui.row.invitation"
 msgstr "{inviter} invites you: {kind}"
+
+msgid "ui.row.invitation-sent"
+msgstr "You invited {invitee}: {kind} (until {until})"
+
+msgid "ui.row.invitation-declined"
+msgstr "{invitee} declined: {kind}"
 
 msgid "ui.row.agenda"
 msgstr "{label} at {place}, {from}–{until}"

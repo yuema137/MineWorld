@@ -53,3 +53,13 @@ facts      walk-started 1171
 activity   days 1-3  alba move 125 talk 131  bruno move 131 talk 137  celia move 140 talk 147  dario move 128 talk 155  elin move 109 talk 143  finn move 118 talk 133  greta move 105 talk 132  hugo move 115 talk 96  ines move 103 talk 126  nils move 97 talk 118
 faults     0
 history    10187 facts, fingerprint 9020d6be9cc6f5ee (FNV-1a 64, for reading; not evidence)
+occasions  alba: rule lattice every 900 s: lattice 288 told 149 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  bruno: rule lattice every 900 s: lattice 288 told 155 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  celia: rule lattice every 900 s: lattice 288 told 164 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  dario: rule lattice every 900 s: lattice 288 told 162 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  elin: rule lattice every 900 s: lattice 288 told 151 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  finn: rule lattice every 900 s: lattice 288 told 148 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  greta: rule lattice every 900 s: lattice 288 told 154 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  hugo: rule lattice every 900 s: lattice 288 told 113 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  ines: rule lattice every 900 s: lattice 288 told 147 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  nils: rule lattice every 900 s: lattice 288 told 148 changed 0 first 0 act-due 0 deferred 0 refused 0

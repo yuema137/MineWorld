@@ -1,0 +1,3 @@
+# One sleeps at a place tagged as somebody's residence, until 07:00.
+parameters:
+  - { shortest_minutes: 15, longest_minutes: 840, morning_minute: 420 }

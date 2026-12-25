@@ -59,6 +59,7 @@ ASLEEP_COMPONENT = "asleep"
 EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
 BALLOTS_COMPONENT = "ballots"
+SENT_INVITATIONS_COMPONENT = "sent-invitations"
 SLEEP = ActionTypeId("sleep")
 TALK = ActionTypeId("talk")
 END_CONVERSATION = ActionTypeId("end-conversation")
@@ -186,6 +187,9 @@ class Situation(CognitionModel):
     governance: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The provisions and my open ballots, as `governance` discloses them to me (ARC-380), one line each;
     empty, and left out of the log, in a world without governance."""
+    invited: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The invitations I made that still stand, as group-activity discloses them to me (operator,
+    2026-12-22), one line each; empty, and left out of the log, when none does."""
     speaking: tuple[SpeakingNow, ...] = Field(default=(), exclude_if=lambda value: not value)
     """Who is still speaking, me included, as conversation discloses it (`speaking`, CC-d §4.2): the floor is
     theirs until their line ends. Empty, and left out of the log, when nobody is."""
@@ -303,6 +307,7 @@ class Situation(CognitionModel):
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
             governance=_governance(ballots, names),
+            invited=_invited(observation, labels, names),
             speaking=speaking,
             talk_after=talk_after,
             home=home,
@@ -417,6 +422,30 @@ def _governance(ballots: list[dict[str, Any]], names: NameBook) -> tuple[str, ..
         lines.extend(
             worded.read(Wording.model_validate(effect), names).text
             for effect in ballot.get("effects", ())
+        )
+    return tuple(lines)
+
+
+def _invited(
+    observation: Observation, labels: dict[EntityId, str], names: NameBook
+) -> tuple[str, ...]:
+    """One line per invitation I made that still stands: to whom, to do what, and whether they declined. The
+    pack discloses none that lapsed or was accepted; nothing is judged here."""
+    record = component(observation, SENT_INVITATIONS_COMPONENT)
+    entries = record.get("sent") if isinstance(record, dict) else None
+    lines: list[str] = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        to, kind = entry.get("to"), entry.get("kind")
+        entity, until = to.get("entity") if isinstance(to, dict) else to, whole(entry.get("until"))
+        if not isinstance(entity, str) or not isinstance(kind, str) or until is None:
+            continue
+        label = labels.get(EntityId(entity)) or names.person(EntityId(entity))
+        lines.append(
+            f"I invited {label} ({kind}): they declined"
+            if entry.get("declined") is True
+            else f"I invited {label} ({kind}): no answer yet, open until {clock(until)}"
         )
     return tuple(lines)
 
@@ -749,9 +778,11 @@ def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, 
 def learn_from(observation: Observation, names: NameBook) -> None:
     """Teaches every disclosed display name first (R-P6-2), in observation order; then the name over each
     doorway of the observer's place (`door-names`, ARC-363); then labels each place that has no name yet by
-    its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's `to_tags`. A name always
-    wins over a tag label, and a tag label never replaces a name. The default name is taught, never a form
-    in another language: a seat has no language setting yet (pr-pdn OQ-3).
+    its disclosed tags (D-P6-43): a perceived place's own tags, each doorway's `to_tags`, and the tags of each
+    place I can walk to (`ways`, `ARC-281`: a person knows what kind of places their town has). A name always
+    wins over a tag label, and a tag label never replaces a name. What each kind of thing in the place's catalogue
+    is called is taught too, so a purchase remembered elsewhere still says what was bought. The default name is
+    taught, never a form in another language: a seat has no language setting yet (pr-pdn OQ-3).
 
     A host calls it before it absorbs facts perceived with the observation: a remembered line is stored as text, so a
     fact absorbed first would keep `somewhere` and `an amount` for ever (FR-1 B5)."""
@@ -766,6 +797,8 @@ def learn_from(observation: Observation, names: NameBook) -> None:
         names.learn(door.to, door.name)
     for unit, symbol, scale in _units(observation):
         names.learn_unit(unit, symbol, scale)
+    for kind, name in item_names(observation).items():
+        names.learn_kind(kind, name)
     for entity in observation.entities:
         if entity.entity_type == PLACE:
             _learn_tags(names, entity.id, entity.tags)
@@ -773,6 +806,8 @@ def learn_from(observation: Observation, names: NameBook) -> None:
             if record.component_type == PASSAGES_COMPONENT:
                 for place, tags in _doorway_tags(record.payload):
                     _learn_tags(names, place, tags)
+    for way in ways.of(observation):
+        _learn_tags(names, way.place, way.tags)
 
 
 def _units(observation: Observation) -> list[tuple[str, str, int]]:

@@ -60,7 +60,7 @@ use crate::host::{
     Binding, Command, HostConfig, HostError, Hosted, HostedWorld, SeatRoster, Seated, Submitted,
     SubscriptionId, SubscriptionIdSource,
 };
-use crate::hosted::HostedAnswer;
+use crate::hosted::{HostedAnswer, NextChange};
 use crate::perception::{
     EventPerception, PerceivedHistory, Perception, PerceptionContext, RefusedRequest,
 };
@@ -75,6 +75,8 @@ use world::{ActionIds, Failure, HostClock, TickStart, TickTimes};
 pub(crate) struct WorldRuntime {
     world: Hosted,
     perception: Box<dyn Perception>,
+    /// The packs' host-only scheduling channel, when the composition root supplies one (`ARC-398`).
+    changes: Option<NextChange>,
     /// Who learns of each recorded fact (`ARC-43`), asked at record time.
     audience: Box<dyn EventPerception>,
     /// Where a `perceived` backfill is read, off this thread; `None` keeps no history.
@@ -173,6 +175,7 @@ impl WorldRuntime {
         let mut runtime = Self {
             world: hosted.world,
             perception: hosted.perception,
+            changes: hosted.changes,
             audience: hosted.events,
             history: hosted.history,
             head,
@@ -535,6 +538,20 @@ impl WorldRuntime {
             // Counted and reported, or the world stopped; nobody is waiting for an answer.
             let _ = self.refusal(failure);
         }
+        self.refresh_changes();
+    }
+
+    /// Asks the scheduling channel again for the hosted seats whose last answer may no longer stand.
+    fn refresh_changes(&mut self) {
+        let Some(changes) = &self.changes else {
+            return;
+        };
+        let world = self.world.world();
+        let now = world.now();
+        self.table.refresh(now, |seat| {
+            let person = world.read().resolve_key(seat).ok()?;
+            changes(world, person, now)
+        });
     }
 
     /// Consults every in-server controller due by `now`, in instant order then seat order, each at
@@ -543,7 +560,11 @@ impl WorldRuntime {
     /// consult is read again after each one, so a reply consult a fact asked for during this tick
     /// (`HostedController::heard`, `ARC-392`) runs at its own instant, in time order with the rest.
     fn consult(&mut self, now: WorldTime) {
-        while let Some((due, seat)) = self.table.first_due(now) {
+        loop {
+            self.refresh_changes();
+            let Some((due, seat)) = self.table.first_due(now) else {
+                return;
+            };
             if self.stopped.is_some() {
                 return;
             }

@@ -319,13 +319,20 @@ fn ac_ga_4_and_5_a_restart_mid_vote_replays_byte_for_byte() {
     resumes_and_replays(&Arm::new("resume-no", 0, 0), "no-all", 1, "failed");
 }
 
-/// PR BT-a (`ARC-412`): `rule` and `motivated` seats live the same days whether or not their ballots say what the rule
-/// would do. Every fact is the same but the configuration that holds the switch.
+/// PR BT-a (`ARC-412`): `rule`, `motivated` and `drive` seats live the same days whether or not their ballots say what
+/// the rule would do. Every fact is the same but the configuration that holds the switch.
 #[test]
 fn showing_what_a_ballot_would_change_moves_no_decision() {
     let shown = GOVERNANCE.replace("    quorum", "    show_effects: true\n    quorum");
     let lived = |governance: &str, name: &str| -> Vec<(u64, String, Value, Option<u64>)> {
         let arm = Arm::governed_by(name, governance, MIXED_BASE, MIXED_PER_LATENESS, &[]);
+        let list = decisions(MIXED_BASE, MIXED_PER_LATENESS, &[]).replace(
+            "\ndefault: rule\n",
+            "\n  drive:\n    parameters: {}\ndefault: rule\n",
+        );
+        let list = list + "  - { seat: erin, model: drive }\n  - { seat: felix, model: drive }\n";
+        assert!(list.contains("  drive:\n"), "{list}");
+        std::fs::write(&arm.list, list).expect("writable");
         let save = fresh(&format!("gov-{name}"));
         arm.run(7, 2, &save);
         facts(&save)
