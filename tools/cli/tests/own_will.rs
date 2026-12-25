@@ -26,7 +26,7 @@ use headless::{Tables, fresh, mineworld, stderr, stdout};
 use mineworld_contracts::{Causation, EntityKey, WorldTime};
 use mineworld_persistence::{Durability, Manifest, PersistenceBackend, SqliteBackend};
 use mineworld_worldpack::WorldPack;
-use serde_json::{Value, json};
+use serde_json::Value;
 use support::{Client, SaveDir, Server};
 
 const ROOM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/ballot-room");
@@ -219,7 +219,7 @@ async fn served(decisions: &str, leaving: Option<&str>) -> BTreeSet<&'static str
     if let Some(seat) = leaving {
         let mut player = Client::connect(server.address).await;
         player.join(seat).await;
-        player.send(json!({ "t": "leave" })).await;
+        player.leave().await;
         let at = server.status().await["at"].as_i64().expect("the clock");
         assert!(at < 8 * 3_600, "the player left before the ballot: {at}");
     }
