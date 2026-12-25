@@ -348,6 +348,8 @@ fn a_repeal_says_the_fine_stands_now() {
              most $3.00 a shift.",
         ]
     );
+    let shown = ballots(&town, "alice").expect("an open ballot");
+    assert_eq!(shown[0]["change"], "repeal");
 }
 
 /// Different terms at two workplaces: two groups, each with its own count and amount, the larger first.
