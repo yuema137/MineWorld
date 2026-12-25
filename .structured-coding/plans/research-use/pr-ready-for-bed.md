@@ -153,45 +153,46 @@ pub fn past_ready(felt: &Felt, linear_level: i64) -> i64
 ## 5. What it gives
 
 **Measured with a prototype.** `main` at `0130d6da2` with D1 to D3 put in by hand (`prototype.patch`, as it was after the repair below, not meant to be
-merged; it has no new setting, no line at start, and leaves `sleep_until: rested` as it is). Market Town with `three-process` and collapse at 9.5, 14 days, seeds 1, 2 and 3, no
-language model, 2026-12-24. Three of the four rows ran from one program; `motivated` changed ran from a second build, after the repair. Market Town has no night
+merged; it has no new setting, no line at start, and leaves `sleep_until: rested` as it is). Market Town with `three-process` and collapse at 9.5, 14 days, seeds 1 to 6, no
+language model, 2026-12-24. All rows ran from one program, with the change switched on or off. Market Town has no night
 shift, so in this copy Grace works 22:00 to 06:00. Otto is not counted: no controller drives him, so he collapses every second night with or without this change.
 
 **What is found and what is set.** The runs find *when* people go to bed, and that they do so from the first evening. *How long* they sleep is our setting and
-no result: `motivated` sleeps the 480 minutes of its setting (312 of 396 finished sleeps, the others are shorter), and `rule` until its own time to get up (06:00 and up to
+no result: `motivated` sleeps the 480 minutes of its setting (624 of 792 finished sleeps, the others are shorter), and `rule` until its own time to get up (06:00 and up to
 three hours of its own, from ATUS, older than this design) or its alarm. What speaks for the length is the arithmetic below: with #937 the body alone gives about
 7.7 hours, without a number of ours.
 
 | Goes to bed | One in ten before | Middle | Nine in ten before |
 | --- | --- | --- | --- |
-| `rule` today | 22:30 | 23:15 | 04:45; 359 finished sleeps in 420 nights, 154 of them under five hours |
+| `rule` today | 22:30 | 23:15 | 04:30; 702 finished sleeps in 840 nights, 292 of them under five hours |
 | `rule` changed | 22:45 | 23:15 | 23:30 |
-| `motivated` today | 21:15 | 22:00 | 00:00; 222 finished sleeps in 420 nights |
+| `motivated` today | 21:15 | 22:00 | 00:00; 437 finished sleeps in 840 nights |
 | `motivated` changed | 22:45 | 23:00 | 23:15 |
 
-| The ten residents with a controller and no night work, three seeds each | Slept in the first night | Middle hours on day 1, 2, 3, 7, 14 | Hours a day: least, average, most | Asleep at 03:00, of 1,000 | At 14:00 |
+| The ten residents with a controller and no night work, six seeds each | Slept in the first night | Middle hours on day 1, 2, 3, 7, 14 | Hours a day: least, average, most | Asleep at 03:00, of 1,000 | At 14:00 |
 | --- | --- | --- | --- | --- | --- |
-| `rule` today | 0 | 0.0, 7.8, 3.2, 3.5, 7.2 | 4.5, 4.9, 5.2 | 635 | 0 |
-| `rule` changed | 30 | 7.5, 8.2, 8.2, 8.2, 8.4 | 6.6, 8.1, 9.1 | 1,000 | 0 |
-| `motivated` today | 0 | 0.0, 7.8, 0.0, 0.0, 9.0 | 3.9, 4.3, 4.5 | 574 | 0 |
-| `motivated` changed | 30 | 7.7, 8.2, 8.0, 8.0, 8.0 | 6.5, 7.8, 8.0 | 1,000 | 0 |
+| `rule` today | 0 of 60 | 0.0, 8.0, 3.0, 3.3, 7.5 | 4.5, 4.9, 5.2 | 639 | 0 |
+| `rule` changed | 60 of 60 | 7.5, 8.2, 8.2, 8.2, 8.4 | 6.6, 8.1, 9.3 | 1,000 | 0 |
+| `motivated` today | 0 of 60 | 0.0, 7.7, 0.0, 0.0, 9.0 | 3.7, 4.3, 4.5 | 560 | 0 |
+| `motivated` changed | 60 of 60 | 7.7, 8.2, 8.0, 8.0, 8.0 | 6.5, 7.8, 8.0 | 1,000 | 0 |
 
-Nobody of them begins a sleep between 08:00 and 20:00, and nobody collapses. The one with the least is Alice, whose work begins at 05:30.
+With the change nobody of them begins a sleep between 08:00 and 20:00, and nobody collapses. The one with the least is Alice, whose work begins at 05:30.
 
-| The night worker, three seeds | In bed | Hours a day | Collapses in 14 days |
+| The night worker, six seeds | In bed | Hours a day | Collapses in 14 days |
 | --- | --- | --- | --- |
 | `rule` today | collapses at about 02:40, every second night, at work | 4.2 to 4.3 | 7 |
-| `rule` changed | between 06:30 and 07:45, for eight hours | 7.4 | 0 |
+| `rule` changed | between 06:30 and 07:45, for eight hours | 7.4 to 7.5 | 0 |
 | `motivated` today | as `rule` today | 4.3 | 7 |
 | `motivated` changed | at 06:15, for eight hours | 7.5 | 0 |
 
-*Beside ATUS "Sleeping"* (Table A-3, 2025), the share asleep in each hour of the day is off by 94 of 1,000 on average for `rule` (150 today) and by 97 for
-`motivated` (173 today). The table's own sum is 8.8 hours a day; ours on days 2 to 14 are 8.0 and 7.8. The share is too high at 02:00 (1,000 against 944) and too low at 22:00 (69 and 63 against 471) and at 09:00 (0 against 136): everybody has the same body, so
+*Beside ATUS "Sleeping"* (Table A-3, 2025), the share asleep in each hour of the day is off by 90 of 1,000 on average for `rule` (151 today) and by 97 for
+`motivated` (174 today). The table's own sum is 8.8 hours a day; ours on days 2 to 14 are 8.1 and 7.8. The share is too high at 02:00 (1,000 against 944) and too low at 22:00 (69 and 61 against 471) and at 09:00 (0 against 136): everybody has the same body, so
 almost everybody goes to bed within an hour. This repairs that people do not sleep; it does not give a town the spread of real bedtimes.
 
 *A first prototype showed a fault of this design,* now repaired in D3: `motivated` weighed sleep by today's gradual curve, went to bed at about 20:45, slept 8.5 hours a
-day on average, and in the three runs 39 sleeps began between 05:00 and 20:00, most of them eight hours long after a full night. The repair was tested on the same seeds that
-showed the fault. **Seeds 4, 5 and 6: not run yet.**
+day on average, and in its three runs 39 sleeps began between 05:00 and 20:00, most of them eight hours long after a full night. That was on seeds 1 to 3.
+The repaired version was then run on seeds 4 to 6 too, which it had not seen, and gives the same: 30 of 30 in the first night, the middle one to bed at 23:15 and 23:00,
+8.1 and 7.8 hours.
 
 `count.py` counts and `count.txt` is its output; the saves are not in the repository.
 
@@ -301,5 +302,5 @@ If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 | Item | Implementation | Validation | Logic review |
 | --- | --- | --- | --- |
 | Cause (§2) | N/A: text | [x] 12 runs of 14 days, 2026-12-24: PASS, 0 of 33 against 33 of 33 (§2) | [x] red team, 2026-12-24: the cause holds |
-| Prototype of D1 to D3 (§5) | N/A: throwaway, kept as `prototype.patch` | [x] 12 runs of 14 days and three again after the repair, 2026-12-24: PASS for the marks of AC-RB-2 and AC-RB-3 on seeds 1 to 3; the night worker as AC-RB-5 asks. Seeds 4 to 6 and the other criteria: NOT RUN | [x] red team, 2026-12-24: PASS with changes of the text, made here |
+| Prototype of D1 to D3 (§5) | N/A: throwaway, kept as `prototype.patch` | [x] 24 runs of 14 days, seeds 1 to 6, 2026-12-24: PASS for the marks of AC-RB-2 and AC-RB-3; the night worker as AC-RB-5 asks. The other criteria: NOT RUN | [x] red team, 2026-12-24: PASS with changes of the text, made here |
 | C1 to C3 | [ ] | [ ] | [ ] |

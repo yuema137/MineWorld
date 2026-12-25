@@ -1,29 +1,41 @@
-The ten residents with a controller and no night work, seeds 1 2 3
-  rule      today  : 30 people; slept in the first night 0; middle hours on day 1 2 3 7 14: 0.0 7.8 3.2 3.5 7.2; hours a day 4.5 least, 4.9 average, 5.2 most; begun 08-20 h 0; collapses 0
-                    lies down: one in ten before 22:30, middle 23:15, nine in ten before 04:45; finished sleeps 359: 6 of 480 minutes, 154 under 5 h, 101 from 5 to 8 h, 98 longer
-  rule      changed: 30 people; slept in the first night 30; middle hours on day 1 2 3 7 14: 7.5 8.2 8.2 8.2 8.4; hours a day 6.6 least, 8.1 average, 9.1 most; begun 08-20 h 0; collapses 0
-                    lies down: one in ten before 22:45, middle 23:15, nine in ten before 23:30; finished sleeps 407: 5 of 480 minutes, 6 under 5 h, 164 from 5 to 8 h, 232 longer
-  motivated today  : 30 people; slept in the first night 0; middle hours on day 1 2 3 7 14: 0.0 7.8 0.0 0.0 9.0; hours a day 3.9 least, 4.3 average, 4.5 most; begun 08-20 h 0; collapses 0
-                    lies down: one in ten before 21:15, middle 22:00, nine in ten before 00:00; finished sleeps 222: 6 of 480 minutes, 21 under 5 h, 27 from 5 to 8 h, 168 longer
-  motivated changed: 30 people; slept in the first night 30; middle hours on day 1 2 3 7 14: 7.7 8.2 8.0 8.0 8.0; hours a day 6.5 least, 7.8 average, 8.0 most; begun 08-20 h 0; collapses 0
-                    lies down: one in ten before 22:45, middle 23:00, nine in ten before 23:15; finished sleeps 396: 312 of 480 minutes, 0 under 5 h, 84 from 5 to 8 h, 0 longer
+The ten residents with a controller and no night work, seeds 1 2 3 4 5 6
+  rule      today  : 60 people; slept in the first night 0; middle hours on day 1 2 3 7 14: 0.0 8.0 3.0 3.3 7.5; hours a day 4.5 least, 4.9 average, 5.2 most; begun 08-20 h 0; collapses 0
+                    lies down: one in ten before 22:30, middle 23:15, nine in ten before 04:30; finished sleeps 702: 13 of 480 minutes, 292 under 5 h, 204 from 5 to 8 h, 193 longer
+  rule      changed: 60 people; slept in the first night 60; middle hours on day 1 2 3 7 14: 7.5 8.2 8.2 8.2 8.4; hours a day 6.6 least, 8.1 average, 9.3 most; begun 08-20 h 0; collapses 0
+                    lies down: one in ten before 22:45, middle 23:15, nine in ten before 23:30; finished sleeps 817: 8 of 480 minutes, 16 under 5 h, 328 from 5 to 8 h, 465 longer
+  motivated today  : 60 people; slept in the first night 0; middle hours on day 1 2 3 7 14: 0.0 7.7 0.0 0.0 9.0; hours a day 3.7 least, 4.3 average, 4.5 most; begun 08-20 h 1; collapses 0
+                    lies down: one in ten before 21:15, middle 22:00, nine in ten before 00:00; finished sleeps 437: 16 of 480 minutes, 34 under 5 h, 59 from 5 to 8 h, 328 longer
+  motivated changed: 60 people; slept in the first night 60; middle hours on day 1 2 3 7 14: 7.7 8.2 8.0 8.0 8.0; hours a day 6.5 least, 7.8 average, 8.0 most; begun 08-20 h 0; collapses 0
+                    lies down: one in ten before 22:45, middle 23:00, nine in ten before 23:15; finished sleeps 792: 624 of 480 minutes, 0 under 5 h, 168 from 5 to 8 h, 0 longer
 The night worker
   rule      today   seed 1:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
   rule      today   seed 2:  4.2 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 10:30, day 10 01:40 to 09:15; collapses 7
   rule      today   seed 3:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
+  rule      today   seed 4:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
+  rule      today   seed 5:  4.3 h a day; first five sleeps day 2 02:34 to 10:45, day 4 01:50 to 11:38, day 6 02:34 to 12:02, day 8 02:40 to 12:06, day 10 02:43 to 12:09; collapses 7
+  rule      today   seed 6:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
   rule      changed seed 1:  7.4 h a day; first five sleeps day 1 06:45 to 14:45, day 3 07:30 to 15:30, day 3 06:30 to 14:30, day 4 06:30 to 14:30, day 6 07:30 to 15:30; collapses 0
   rule      changed seed 2:  7.4 h a day; first five sleeps day 1 06:30 to 14:30, day 3 07:30 to 15:30, day 3 06:30 to 14:30, day 4 06:30 to 14:30, day 6 07:30 to 15:30; collapses 0
   rule      changed seed 3:  7.4 h a day; first five sleeps day 1 06:30 to 14:30, day 3 07:30 to 15:30, day 3 06:30 to 14:30, day 4 06:30 to 14:30, day 6 07:30 to 15:30; collapses 0
+  rule      changed seed 4:  7.4 h a day; first five sleeps day 1 06:30 to 14:30, day 3 07:30 to 15:30, day 3 06:30 to 14:30, day 4 06:30 to 14:30, day 6 07:15 to 15:15; collapses 0
+  rule      changed seed 5:  7.5 h a day; first five sleeps day 1 06:30 to 14:30, day 3 07:30 to 15:30, day 4 07:45 to 15:45, day 4 06:45 to 14:45, day 6 07:30 to 15:30; collapses 0
+  rule      changed seed 6:  7.4 h a day; first five sleeps day 1 06:45 to 14:45, day 3 07:30 to 15:30, day 3 06:30 to 14:30, day 4 06:30 to 14:30, day 6 07:30 to 15:30; collapses 0
   motivated today   seed 1:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
   motivated today   seed 2:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
   motivated today   seed 3:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
+  motivated today   seed 4:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
+  motivated today   seed 5:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
+  motivated today   seed 6:  4.3 h a day; first five sleeps day 2 02:34 to 12:02, day 4 02:40 to 12:06, day 6 02:43 to 12:09, day 8 02:43 to 12:08, day 10 02:43 to 12:08; collapses 7
   motivated changed seed 1:  7.5 h a day; first five sleeps day 1 06:15 to 14:15, day 2 06:15 to 14:15, day 3 06:15 to 14:15, day 4 06:15 to 14:15, day 5 06:15 to 14:15; collapses 0
   motivated changed seed 2:  7.5 h a day; first five sleeps day 1 06:15 to 14:15, day 2 06:15 to 14:15, day 3 06:15 to 14:15, day 4 06:15 to 14:15, day 5 06:15 to 14:15; collapses 0
   motivated changed seed 3:  7.5 h a day; first five sleeps day 1 06:15 to 14:15, day 2 06:15 to 14:15, day 3 06:15 to 14:15, day 4 06:15 to 14:15, day 5 06:15 to 14:15; collapses 0
+  motivated changed seed 4:  7.5 h a day; first five sleeps day 1 06:15 to 14:15, day 2 06:15 to 14:15, day 3 06:15 to 14:15, day 4 06:15 to 14:15, day 5 06:15 to 14:15; collapses 0
+  motivated changed seed 5:  7.5 h a day; first five sleeps day 1 06:15 to 14:15, day 2 06:15 to 14:15, day 3 06:15 to 14:15, day 4 06:15 to 14:15, day 5 06:15 to 14:15; collapses 0
+  motivated changed seed 6:  7.5 h a day; first five sleeps day 1 06:15 to 14:15, day 2 06:15 to 14:15, day 3 06:15 to 14:15, day 4 06:15 to 14:15, day 5 06:15 to 14:15; collapses 0
 Asleep, of 1,000, by hour from 00, days 2 to 14; ATUS is Table A-3, 2025
                        0    1    2    3    4    5    6    7    8    9   10   11   12   13   14   15   16   17   18   19   20   21   22   23
   ATUS               868  924  944  949  914  843  659  425  250  136   72   46   35   40   48   45   44   34   29   35   76  211  471  728   hours a day 8.8
-  rule      today    560  587  609  635  660  652  625  339   52    0    0    0    0    0    0    0    0    0    0    0    0    0   62  427   mean distance 150, hours a day 5.2
-  rule      changed  998 1000 1000 1000 1000  900  833  533   91    0    0    0    0    0    0    0    0    0    0    0    0    0   69  620   mean distance 94, hours a day 8.0
-  motivated today    526  553  564  574  576  484  459   33    0    0    0    0    0    0    0    0    0    0    0    0    1   74  341  482   mean distance 173, hours a day 4.7
-  motivated changed 1000 1000 1000 1000 1000  900  875  301    0    0    0    0    0    0    0    0    0    0    0    0    0    0   63  696   mean distance 97, hours a day 7.8
+  rule      today    563  587  610  639  666  644  596  318   75    0    0    0    0    0    0    0    0    0    0    0    0    0   64  430   mean distance 151, hours a day 5.2
+  rule      changed  998 1000 1000 1000 1000  900  816  518  143    0    0    0    0    0    0    0    0    0    0    0    0    0   69  616   mean distance 90, hours a day 8.1
+  motivated today    528  547  554  560  566  484  462   33    1    1    0    0    0    0    0    0    0    0    0    0    3   76  353  482   mean distance 174, hours a day 4.7
+  motivated changed 1000 1000 1000 1000 1000  900  875  309    0    0    0    0    0    0    0    0    0    0    0    0    0    0   61  690   mean distance 97, hours a day 7.8
