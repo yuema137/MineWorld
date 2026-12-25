@@ -189,8 +189,9 @@ What no longer fits:
   `pre-g20b-governed` are written again by a build of the commits just before A2 and G20-B.
 - [ ] **ENGINEERING_RULES §23.** Nobody is told in words that output changed. `items-produced` reaches only the holder,
   an organization, and the staff notice (`src/terms.rs`) compares only the terms of lateness. A Person reads that the
-  provision is in force, by its title, and can notice emptier shelves. Whether a sentence is needed is a decision
-  outside this frozen scope.
+  provision is in force, by its title, and can notice emptier shelves. Decided 2026-12-24: the staff
+  notice will say what the rule is, never what to do, in a small PR of its own after BT-a. This PR stays a draft
+  until that sentence exists, so that no run uses a silent rule.
 - [ ] **PR BT-a** (`ARC-412`, in work) names every parameter in one place, so this one must be placed there when
   both are on main; until a clause words it, it belongs under what the ballot does not describe.
 
