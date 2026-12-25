@@ -144,7 +144,11 @@ class Told(Telling[ToldState]):
         kinds = item_names(observation)
         lines: list[str] = []
         for news in waiting:
-            when = f"Day {day_number(news.at)} {clock(news.at)}: " if news.late else ""
+            when = (
+                f"Day {day_number(news.at)} {clock(news.at)}: "
+                if news.late or news.stand_in
+                else ""
+            )
             lines.append(when + one_line(worded.read(news.wording, names, kinds).text))
         told = "\n".join(lines)
         joins = all(news.stand_in or (news.unanswered and state.joins) for news in waiting)

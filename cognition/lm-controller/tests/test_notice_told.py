@@ -242,7 +242,25 @@ def test_what_my_stand_in_does_raises_no_thought(tmp_path: Path) -> None:
     assert told == [BALLOT]
     steps.append(_look(150, _opened(4, 150)))
     told = _lockstep(tmp_path / "b", *steps, model=_Garbled(), max_calls=1)
-    assert told == [BALLOT, f"{NOTICE}\n{BALLOT}"]
+    assert told == [BALLOT, f"Day 1 00:01: {NOTICE}\n{BALLOT}"]
+
+
+def test_each_failure_in_a_row_covers_what_the_stand_in_did_then(tmp_path: Path) -> None:
+    steps = [
+        _look(30),
+        _look(60, _opened(2, 60)),
+        _look(90, _posted(3, 60, request="9")),
+        _look(120, _opened(4, 120)),
+        _look(150, _posted(5, 120, request="10")),
+        _look(180),
+    ]
+    told = _lockstep(tmp_path, *steps, model=_Garbled(), max_calls=1)
+    assert told == [BALLOT, f"Day 1 00:01: {NOTICE}\n{BALLOT}"]
+
+
+def test_a_fact_of_the_failed_second_that_nobody_asked_for_raises_a_thought(tmp_path: Path) -> None:
+    steps = [_look(30), _look(60, _opened(2, 60)), _look(90, _posted(3, 60)), _look(120)]
+    assert _lockstep(tmp_path, *steps, model=_Garbled(), max_calls=1) == [BALLOT, NOTICE]
 
 
 def test_what_no_model_heard_joins_the_next_thought_with_its_time(tmp_path: Path) -> None:

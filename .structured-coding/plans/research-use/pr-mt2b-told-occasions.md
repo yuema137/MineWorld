@@ -79,7 +79,8 @@ A fact I perceive is told to me when all of these hold:
 **What my stand-in did for me** when no model answered counts as mine: it may join a thought and never raises one. Else a
 model that fails would be asked again for each act of its stand-in, and fail again. A lockstep seat recognises it by its
 instant: the stand-in acts at the very instant of the failed thought. Another person's request at that same instant is
-taken for it too; its fact then joins the next thought instead of raising one. A hosted seat never gets such a fact with a
+taken for it too; its fact then joins the next thought instead of raising one. Such a fact can wait until the next
+waking, so its time always stands in front. A hosted seat never gets such a fact with a
 wording.
 
 **A new wording must not decide by itself who thinks.** `ARC-396` calls a wording presentation. A test compares the
@@ -126,7 +127,7 @@ consult that something else raised, and facts still waiting. Absent when there i
 | a resumed run tells the same and keeps the same state as an unbroken one; a hosted seat keeps what it heard | state is not saved |
 | setting off: nothing told, no key in the state or the log | a changed default |
 
-23 planted faults, one for each condition and each saved state: all caught (`test_notice_told.py`).
+26 planted faults, one for each condition and each saved state: all caught (`test_notice_told.py`).
 
 Free run: Market Town with the ballot, scripted model, off and on, same seeds. Report thoughts per kind and what else changed.
 Where the `notices` pack is on, also report how many thoughts raised by a notice end in a notice: a second loop is possible
