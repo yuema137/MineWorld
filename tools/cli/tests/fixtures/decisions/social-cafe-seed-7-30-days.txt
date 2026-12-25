@@ -79,3 +79,14 @@ facts      walk-started 13642
 activity   days 1-30  alice move 1179 talk 1153  bob move 1456 talk 1198  carol move 1287 talk 1327  dev move 1211 talk 1179  erin move 1305 talk 1341  felix move 1174 talk 1215  grace move 1143 talk 1398  hana move 1223 talk 1078  ivan move 1229 talk 1188  visitor move 1165 talk 1316  wanderer move 1270 talk 926
 faults     0
 history    138074 facts, fingerprint 5ea7f6e17e623200 (FNV-1a 64, for reading; not evidence)
+occasions  alice: rule lattice every 900 s: lattice 2880 told 1212 changed 0 first 0 act-due 0 deferred 0 refused 2
+occasions  bob: rule lattice every 900 s: lattice 2880 told 1336 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  carol: rule lattice every 900 s: lattice 2880 told 1403 changed 0 first 0 act-due 0 deferred 0 refused 2
+occasions  dev: rule lattice every 900 s: lattice 2880 told 1274 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  erin: rule lattice every 900 s: lattice 2880 told 1459 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  felix: rule lattice every 900 s: lattice 2880 told 1372 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  grace: rule lattice every 900 s: lattice 2880 told 1609 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  hana: rule lattice every 900 s: lattice 2880 told 1183 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  ivan: rule lattice every 900 s: lattice 2880 told 1390 changed 0 first 0 act-due 0 deferred 0 refused 7
+occasions  visitor: rule lattice every 900 s: lattice 2880 told 1500 changed 0 first 0 act-due 0 deferred 0 refused 3
+occasions  wanderer: rule lattice every 900 s: lattice 2880 told 1017 changed 0 first 0 act-due 0 deferred 0 refused 3

@@ -9,7 +9,7 @@ use mineworld_contracts::{
     Observation, PerceivedEntity, PersonId, PlaceId, ProcessId, Provenance, Rejection, SimDuration,
     SpatialRequirement, SystemId, Visibility, WorldTime,
 };
-use mineworld_decision::{Configured, reply_instant};
+use mineworld_decision::{Configured, occasion_instant};
 use mineworld_group_activity::{
     AcceptInvitation, ActivityKind, DeclineInvitation, Invitation, Invitations, Invite, Invited,
     JoinGroupActivity, LeaveGroupActivity, Participation, accept_requirement, decline_requirement,
@@ -539,9 +539,9 @@ fn an_invitation_is_answered_one_second_after_it_by_the_person_invited() {
     );
     let rule = Configured::<Rule>::default();
     assert_eq!(
-        reply_instant(&rule, id(ME), &fact),
+        occasion_instant(&rule, id(ME), &fact),
         Some(WorldTime::from_seconds(NOW + 1))
     );
-    assert_eq!(reply_instant(&rule, id(BOB), &fact), None, "the inviter");
-    assert_eq!(reply_instant(&rule, id(SUE), &fact), None, "a bystander");
+    assert_eq!(occasion_instant(&rule, id(BOB), &fact), None, "the inviter");
+    assert_eq!(occasion_instant(&rule, id(SUE), &fact), None, "a bystander");
 }

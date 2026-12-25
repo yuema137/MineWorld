@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use mineworld_contracts::{
     EntityId, EntityType, LifecycleState, LocalPosition, Location, Millimetres, PersonId, PlaceId,
-    Rejection, RejectionCode,
+    Rejection, RejectionCode, Tag,
 };
 use mineworld_kernel::WorldRead;
 use mineworld_presence::Presence;
@@ -101,7 +101,7 @@ pub(crate) fn places_to(world: &WorldRead<'_>, from: PlaceId, to: PlaceId) -> Op
 /// the sum of straight segments — from `here` to the first doorway, doorway to doorway through each
 /// place between, 0 in the destination (a walk to a place ends on entering it). A segment with an
 /// unmodelled end counts 0, so the length is a lower bound. Ascending by (doors, place), at most
-/// [`DISCLOSED_WAYS`]; `here`'s own place is not listed.
+/// [`DISCLOSED_WAYS`]; `here`'s own place is not listed. Each carries its place's tags ([`tags_of`]).
 pub(crate) fn ways_from(world: &WorldRead<'_>, here: &Location) -> Vec<Way> {
     // The queue holds each place reached with its way so far and where its doorway in stands (the
     // next segment's start).
@@ -130,13 +130,26 @@ pub(crate) fn ways_from(world: &WorldRead<'_>, here: &Location) -> Vec<Way> {
                 place: next,
                 doors,
                 length: Millimetres::new(i32::try_from(length).unwrap_or(i32::MAX)),
+                tags: Vec::new(),
             });
             queue.push_back((next, doors, length, passage.there()));
         }
     }
     ways.sort_by_key(|way| (way.doors, way.place));
     ways.truncate(DISCLOSED_WAYS);
+    for way in &mut ways {
+        way.tags = tags_of(world, way.place);
+    }
     ways
+}
+
+/// What kind of place `place` is: its tags as they stand now, in order. All that a doorway or a way tells
+/// about where it leads (`ARC-82`, `ARC-281`).
+pub(crate) fn tags_of(world: &WorldRead<'_>, place: PlaceId) -> Vec<Tag> {
+    world
+        .entity(place.entity_id())
+        .map(|place| place.tags().iter().cloned().collect())
+        .unwrap_or_default()
 }
 
 /// Where the current leg ends, as the world stands: the doorway into the next place, or the

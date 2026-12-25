@@ -52,6 +52,25 @@ impl MarketCopy {
         })
     }
 
+    /// Market Town as authored, whose people also tire of being alone and of company: `motivation` appended to its
+    /// `systems`, as the `drive` model needs. Its hours are the authored ones.
+    pub fn with_motivation(name: &str) -> Self {
+        let scratch = mineworld_test_support::scratch!(empty name);
+        let root = scratch.path().join("market-town");
+        copy_tree(Path::new(MARKET_TOWN), &root);
+        let world = root.join("world.yaml");
+        let text = std::fs::read_to_string(&world).expect("readable");
+        let last = "\n  - home\n";
+        assert_eq!(text.matches(last).count(), 1, "`home` is the last system");
+        let text = text.replace(last, "\n  - home\n  - motivation\n");
+        std::fs::write(&world, text).expect("writable");
+        let path = root.to_str().expect("a printable path").to_owned();
+        Self {
+            _scratch: scratch,
+            path,
+        }
+    }
+
     /// The copy, its directory named `market-town` (a pack's id is its directory name): each
     /// organization's `hours:` line replaced by `line(stem)`, or dropped when that is `None`.
     fn edited(name: &str, line: impl Fn(&str) -> Option<String>) -> Self {

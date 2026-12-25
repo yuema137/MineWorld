@@ -10,7 +10,7 @@ use mineworld_contracts::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::model::{Configured, Consult, DecisionModel, SeatModel, Seed};
+use crate::model::{Configured, Consult, DecisionModel, Lattice, Occasions, SeatModel, Seed};
 use crate::own_will::LeavesOwnWill;
 use crate::rate::PerHour;
 
@@ -38,6 +38,14 @@ impl DecisionModel for Eager {
 
     fn addressed(&self, (): &(), _: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
         Some(fact.at())
+    }
+
+    fn occasions(&self, (): &()) -> Occasions {
+        Occasions::Perceived
+    }
+
+    fn lattice(&self, (): &()) -> Lattice {
+        Lattice::Off
     }
 }
 
@@ -107,7 +115,7 @@ impl Event for Said {
 
 /// When a host consults the seat, and how long its period may be, are read from these: they must not move.
 #[test]
-fn the_id_the_busiest_draw_and_the_reply_instants_are_the_models_own() {
+fn the_id_the_busiest_draw_the_reply_instants_and_the_occasions_are_the_models_own() {
     let fact = EventEnvelope::new(
         EventId::from_raw(9),
         WorldTime::from_seconds(120),
@@ -119,6 +127,8 @@ fn the_id_the_busiest_draw_and_the_reply_instants_are_the_models_own() {
     let model = left_alone();
     assert_eq!(model.id().as_str(), "eager");
     assert_eq!(model.busiest_draw(), BUSIEST);
+    assert_eq!(model.occasions(), Occasions::Perceived);
+    assert_eq!(model.lattice(), Lattice::Off);
     assert_eq!(
         model.addressed(EntityId::from_raw(1), &fact),
         Some(WorldTime::from_seconds(120))

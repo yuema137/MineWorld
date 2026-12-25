@@ -1,0 +1,4 @@
+# The energy is Market Town's sandwich (worlds/market-town/items/sandwich.yaml cites its source).
+tags: [food, lunch]
+item: { category: food, name: Sandwich }
+needs: { nourishment: { energy_kcal: 520, serving: { label: "1 grilled-cheese sandwich", quantity: { unit: g, amount: 143 } } } }

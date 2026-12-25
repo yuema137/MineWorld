@@ -93,6 +93,26 @@ impl fmt::Display for ModelId {
     }
 }
 
+/// What a host consults a seat on, between its lattice consults (`ARC-398`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Occasions {
+    /// A fact that addresses the seat's Person ([`DecisionModel::addressed`]): the reply consults of
+    /// `ARC-392`.
+    Addressed,
+    /// Every fact the seat's Person perceives, and every instant at which something they own, perceive or
+    /// are offered changes with time alone (the host-only channel, `mineworld_presence::OccasionProvider`).
+    Perceived,
+}
+
+/// Whether a host also consults a seat on its fixed rhythm, the lattice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lattice {
+    /// Every pace, besides its occasions.
+    On,
+    /// On its occasions alone.
+    Off,
+}
+
 /// An in-process decision model: what a seat attempts, as a pure function of what it is given.
 ///
 /// `&self`, no interior mutability (each model crate's `clippy.toml`), no clock, and no randomness but
@@ -123,7 +143,7 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     /// Whether `fact` addresses `observer`, this seat's Person, as a stimulus its reactive rungs answer (a
     /// line said to them, an invitation to them), and if so the instant the stimulus is complete: a line's
     /// end (`spoke.until`, CC-d `ARC-393`), or the fact's own instant for one that takes no time. A host then
-    /// gives the seat a reply consult ([`reply_instant`]). The model's to say, so no host or server learns
+    /// gives the seat a reply consult ([`occasion_instant`]). The model's to say, so no host or server learns
     /// conversation vocabulary (`ARC-392`). A pure function of the fact, so a resumed host recomputes it from
     /// the log.
     fn addressed(
@@ -132,6 +152,18 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
         observer: EntityId,
         fact: &EventEnvelope,
     ) -> Option<WorldTime>;
+
+    /// What this model is consulted on. [`Occasions::Addressed`] unless the model says otherwise.
+    fn occasions(&self, _parameters: &Self::Parameters) -> Occasions {
+        Occasions::Addressed
+    }
+
+    /// Whether this model needs the lattice. [`Lattice::On`] unless the model says otherwise: a model whose
+    /// initiative is a rate must be asked often enough to exercise it. Only a model consulted on
+    /// [`Occasions::Perceived`] may turn it off.
+    fn lattice(&self, _parameters: &Self::Parameters) -> Lattice {
+        Lattice::On
+    }
 }
 
 /// The object-safe form a host holds per seat: a model with its decoded parameters.
@@ -147,6 +179,12 @@ pub trait SeatModel: Send + Sync {
 
     /// [`DecisionModel::addressed`] with this seat's parameters.
     fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime>;
+
+    /// [`DecisionModel::occasions`] with this seat's parameters.
+    fn occasions(&self) -> Occasions;
+
+    /// [`DecisionModel::lattice`] with this seat's parameters.
+    fn lattice(&self) -> Lattice;
 }
 
 /// `SeatModel` stays object-safe: a host holds `Arc<dyn SeatModel>`, and this line stops compiling first.
@@ -203,39 +241,56 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
     fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
         self.model.addressed(&self.parameters, observer, fact)
     }
+
+    fn occasions(&self) -> Occasions {
+        self.model.occasions(&self.parameters)
+    }
+
+    fn lattice(&self) -> Lattice {
+        self.model.lattice(&self.parameters)
+    }
 }
 
 /// The first instant a stimulus begun at `begun` and complete at `complete` can be answered: `max(begun + 1,
 /// complete)`. A line cannot be answered while it is being said, because its speaker holds the floor (CC-d,
 /// `ARC-393`), and nothing is answered at its own instant (`ARC-392`, Q-RP-6).
 ///
-/// One rule for the host, which consults the seat then ([`reply_instant`]), and for a model, which finds the lines
+/// One rule for the host, which consults the seat then ([`occasion_instant`]), and for a model, which finds the lines
 /// that became answerable since its last consult by it. Were the model to go by a line's beginning instead, a consult
 /// that came while the line was being said would use the line up, and it would never be answered (issue #873).
 pub fn answerable_from(begun: WorldTime, complete: WorldTime) -> WorldTime {
     WorldTime::from_seconds(begun.seconds().saturating_add(1)).max(complete)
 }
 
-/// The instant a host consults a seat whose Person `fact` addresses ([`SeatModel::addressed`]): when the
-/// stimulus is complete — a line's end, `until` (CC-d, `ARC-393`) — and never sooner than one world second
-/// after the fact (`ARC-392`, Q-RP-6): `max(h + 1, until)`. `None`: the fact calls for no reply consult.
+/// The instant a host consults a seat because of `fact`, or `None` when the fact calls for no consult. The one
+/// place it is decided, for `run` and the server alike; the time scale never enters.
 ///
-/// The one place a reply consult's instant is decided, for `run` and the server alike. The time scale never
-/// enters: `until` is the world's.
-pub fn reply_instant(
+/// ```text
+/// Addressed   a fact that addresses the seat's Person ([`SeatModel::addressed`]): when the stimulus is
+///             complete — a line's end, `until` (CC-d, `ARC-393`) — and never sooner than one world second
+///             after the fact (`ARC-392`, Q-RP-6): `max(h + 1, until)`
+/// Perceived   any fact handed to it, which the host has judged perceived (`admits`): `h + 1` (`ARC-398`).
+///             A line is perceived as it starts; its end is an instant of the host-only channel
+/// ```
+pub fn occasion_instant(
     model: &dyn SeatModel,
     observer: EntityId,
     fact: &EventEnvelope,
 ) -> Option<WorldTime> {
-    let complete = model.addressed(observer, fact)?;
-    Some(answerable_from(fact.at(), complete))
+    match model.occasions() {
+        Occasions::Perceived => Some(answerable_from(fact.at(), fact.at())),
+        Occasions::Addressed => {
+            let complete = model.addressed(observer, fact)?;
+            Some(answerable_from(fact.at(), complete))
+        }
+    }
 }
 
-/// How long before a resumed host's first instant a fact may have been recorded and still owe a reply consult
-/// at or after that instant: the longest gap [`reply_instant`] puts between a fact and its consult — one world
+/// How long before a resumed host's first instant a fact may have been recorded and still owe a consult
+/// at or after that instant: the longest gap [`occasion_instant`] puts between a fact and its consult — one world
 /// second (`ARC-392`), or the longest line the world allows, `longest_line` (the conversation pack's
 /// `max_line_duration`, CC-d `ARC-393`), whichever is longer. The one place a resume's look-back is decided; a
 /// host passes the world's own maximum, never a constant.
-pub fn reply_lookback(longest_line: SimDuration) -> SimDuration {
+pub fn occasion_lookback(longest_line: SimDuration) -> SimDuration {
     SimDuration::from_seconds(longest_line.seconds().max(1))
 }

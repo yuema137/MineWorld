@@ -123,21 +123,35 @@ pub fn sleep(
             found.tiredness_curve.at(i32::from(tiredness))
         }
         TirednessModel::ThreeProcess => {
-            if needs.mode() == Mode::Asleep {
-                return None;
-            }
-            let grid = grid_floor(now, found.sleep_grid_seconds);
-            let instant = if grid < needs.tiredness().at() {
-                needs.tiredness().at()
-            } else {
-                grid
-            };
-            let since = awake_since(read, person, needs)?;
-            let raw = needs.raw_kss_tenths(instant, &body, since)?;
-            found.sleep_curve.at(i32::from(disclosed_kss(raw)))
+            let kss = grid_kss(read, person, now, found.sleep_grid_seconds)?;
+            found.sleep_curve.at(i32::from(kss))
         }
     };
     Some(urge(UrgeId::Sleep, intensity, &found.sleep_thresholds))
+}
+
+/// The disclosed KSS tenths the three-process sleep urge reads at `now`: needs' own value at the grid
+/// instant `⌊now / g⌋ · g`, or at needs' last fold if later. `None` asleep or without needs.
+pub fn grid_kss(
+    read: &WorldRead<'_>,
+    person: EntityId,
+    now: WorldTime,
+    grid_seconds: u16,
+) -> Option<u16> {
+    let needs = read.component::<Needs>(person)?;
+    if needs.mode() == Mode::Asleep {
+        return None;
+    }
+    let body = needs_parameters(read, person);
+    let grid = grid_floor(now, grid_seconds);
+    let instant = if grid < needs.tiredness().at() {
+        needs.tiredness().at()
+    } else {
+        grid
+    };
+    let since = awake_since(read, person, needs)?;
+    let raw = needs.raw_kss_tenths(instant, &body, since)?;
+    Some(disclosed_kss(raw))
 }
 
 /// Every urge the world's catalog lists for `person` at `now`, in the record's order.

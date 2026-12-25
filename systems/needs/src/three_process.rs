@@ -473,6 +473,31 @@ pub fn overcome_kss_tenths(model: &ThreeProcess, moment: &Moment) -> i32 {
     kss_of(model, homeostatic_and_circadian_micro(model, moment))
 }
 
+/// An upper bound on how fast the felt KSS of an awake person can change, in tenths per hour.
+///
+/// `|slope|` times the sum of each term's steepest rate: S falls toward the low asymptote at most
+/// `d·(ha − la)` per hour; the 24-hour component turns at most `Ca·2π/24`, the 12-hour one `Ua·2π/12`;
+/// inertia wears off at most `Wd·|Wc|`. The tables are interpolated linearly, so no chord is steeper than
+/// the curve; the bound is then doubled and given two tenths for integer rounding. A host's scan of this
+/// non-monotone value may skip ahead by it (`ARC-398`); it is a bound, never a value anyone perceives.
+pub fn kss_tenths_per_hour_bound(model: &ThreeProcess) -> i64 {
+    // 2π, rounded up: 6.284.
+    const TWO_PI_MILLI: i128 = 6_284;
+    let span = model.span_milli();
+    let homeostatic = i128::from(model.wake_decay_micro_per_hour) * span / 1_000 + 1;
+    let circadian = i128::from(model.circadian_amplitude_milli) * TWO_PI_MILLI / 24 + 1;
+    let ultradian = i128::from(model.ultradian_amplitude_milli) * TWO_PI_MILLI / 12 + 1;
+    let inertia = i128::from(model.inertia_decay_micro_per_hour)
+        * i128::from(model.inertia_milli.unsigned_abs())
+        / 1_000
+        + 1;
+    // Units per hour, in millionths; KSS tenths = |slope| (milli) × rate (micro) ÷ 10⁸, rounded up.
+    let rate_micro = homeostatic + circadian + ultradian + inertia;
+    let slope = i128::from(model.kss_slope_milli.unsigned_abs());
+    let tenths = (slope * rate_micro + 99_999_999) / 100_000_000;
+    i64::try_from(tenths * 2 + 2).unwrap_or(i64::MAX)
+}
+
 /// The disclosed value: the standard scale, 1.0 … 9.0, in tenths.
 pub fn disclosed_kss(raw: i32) -> u16 {
     u16::try_from(raw.clamp(10, 90)).expect("10 … 90")

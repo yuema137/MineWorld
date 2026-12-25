@@ -67,6 +67,16 @@ func learn(observation: MineWorldObservation) -> void:
 		if not tags.has(neighbour) or tags[neighbour] != p["to_tags"]:
 			tags[neighbour] = p["to_tags"]
 			changed = true
+	# A person also knows what kind of place each place they can walk to is (`ways`, ARC-281).
+	var ways: Variant = observation.component_value(observation.observer(), "ways")
+	for way in ways if typeof(ways) == TYPE_ARRAY else []:
+		var far := PackedStringArray()
+		for tag in way.get("tags", []):
+			far.append(String(tag))
+		var to := String(way.get("place", {}).get("entity", ""))
+		if to != "" and not far.is_empty() and tags.get(to) != far:
+			tags[to] = far
+			changed = true
 	changed = _place_origins(place) or changed
 	changed = _learn_shape(place, observation.component_value(place, "place-shape")) or changed
 	if changed:

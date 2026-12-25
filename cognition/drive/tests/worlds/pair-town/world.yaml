@@ -1,0 +1,64 @@
+# Pair Town — a test-only World Pack (`pr-mt2-drive-occasions.md` §2.2): not a reference world.
+#
+# Three people, every one of them a `drive` seat: Ivy (reserved, `traits-mbti.ei` −0.8) and Ed (outgoing, +0.8),
+# each at home at 07:00, and Bo (in between) in the park. One café, open 07:00–20:00, sells the only food. Every
+# need `drive` compares is in the world: food (`needs`, food-energy), sleep (three-process) and company
+# (`motivation`, bound to `traits-mbti`). Nothing in any crate names this world; the tests of `cognition/drive` and
+# `tools/cli/tests/drive_cadence.rs` read it by path. Run it with `--packs entities`.
+
+world:
+  id: pair-town
+  name: Pair Town
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+requires:
+  traits-mbti: "^1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  - conversation
+  - group-activity
+  - naming
+  - attributes
+  - item
+  - inventory
+  - economy
+  - consumption
+  - home
+  - sleep
+  - needs
+  - motivation
+
+configure:
+  - economy
+  - needs
+  - sleep
+  - motivation
+
+organizations:
+  - cafe-company
+
+places:
+  - cafe
+  - park
+  - home-ivy
+  - home-ed
+  - home-bo
+
+items:
+  - sandwich
+
+population: [ivy, ed, bo]
+
+seats: [ivy, ed, bo]
+
+decisions: decisions.yaml
+
+begins: "07:00"
