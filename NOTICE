@@ -1,7 +1,7 @@
 MineWorld
 Copyright (c) 2026 Yue Ma
 
-The source code in this repository is licensed under the MIT License (see LICENSE),
+The source code in this repository is licensed under the MITNC-1.0 License (see LICENSE),
 with one exception: the Blender scripts in clients/3d-spike/tools/blender/ use
 Blender's GPL-licensed Python API and are licensed GPL-2.0-or-later (see that
 directory's LICENSE and README). The assets those scripts produce are not covered
@@ -13,7 +13,7 @@ Sans/SubsetOTF/SC/NotoSansSC-Regular.otf at commit 165c01b46ea533872e002e0785ff1
 SHA-256 faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9) is
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name "Source",
 and is licensed under the SIL Open Font License 1.1 (see OFL.txt in the same folder).
-MineWorld's MIT licence does not cover it. It is bundled, unmodified, as the clients'
+MineWorld's MITNC-1.0 licence does not cover it. It is bundled, unmodified, as the clients'
 CJK fallback font and is never distributed on its own (docs/DECISIONS.md, DEP-8's font
 exception, and DEP-36).
 
@@ -24,7 +24,7 @@ of the CMU Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu; takes 
 and 13_03). The data used in this project was obtained from mocap.cs.cmu.edu. The
 database was created with funding from NSF EIA-0196217. The data keeps CMU's terms: it
 may be used in research and in commercial products, but may not be resold directly,
-even in converted form. MineWorld's MIT licence does not cover it. Sources, checksums,
+even in converted form. MineWorld's MITNC-1.0 licence does not cover it. Sources, checksums,
 terms and the changes MineWorld made are in
 clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt (docs/DECISIONS.md, DEP-8 and
 DEP-166).
