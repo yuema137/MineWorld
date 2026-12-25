@@ -96,6 +96,29 @@ pub fn select<'a>(
     weighted(&doors, door_key % door_total).map(|entry| &entry.choice)
 }
 
+/// The choice under the initiative gate (`ARC-392`; `pr-research-parity.md` §5.3 as implemented, D-b-12, D-b-12-1):
+/// open, every choice is scored and selected as before the gate existed, staying included; closed, the person
+/// stays.
+///
+/// The gate opens with `p = min(1, λ·Δt)`, `λ` one per 900 s ([`crate::settings::INITIATIVE`]). So at the 900 s pace
+/// it is always open and every consult decides exactly as before, and at a shorter gap a person reconsiders their day
+/// at the same rate per world hour: every scored choice, the routine ones too (eating, buying, the agenda, a commute,
+/// sleep). The routine choices are behind the rate because they are not condition-class here: a scored choice that
+/// competes with staying is a chance per consult, so offering it at every consult bought 26 % more food at 60 s than
+/// at 900 s (red team D-b-12-1, measured in `evidence/research-parity/invariance-*.txt`). The reactive and hard rungs
+/// before the gate (an invitation, a reply, asleep, a seller's price) run at every consult.
+pub fn gated(
+    scored: &[Scored],
+    initiative: bool,
+    top_band: u32,
+    draw: &Draw,
+    door_key: u64,
+) -> Option<Choice> {
+    initiative
+        .then(|| select(scored, top_band, draw, door_key).cloned())
+        .flatten()
+}
+
 /// The entry at `point` in the cumulative score of `entries`, where `point` is below their total.
 fn weighted<'a>(entries: &[&'a Scored], point: u64) -> Option<&'a Scored> {
     let mut accumulated = 0_u64;

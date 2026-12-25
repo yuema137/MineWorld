@@ -13,21 +13,60 @@
 //! here, so they read one list the same way.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use mineworld_contracts::{EntityKey, EntityType};
+use mineworld_contracts::{ActionTypeId, EntityKey, EntityType};
 use mineworld_decision::{
-    ClassRef, DecisionList, Origin, ResolvedDecisions, Roster, SeatEntry, SeatOverride,
+    ClassRef, DecisionList, LeavesOwnWill, Origin, ResolvedDecisions, Roster, ScheduledActJson,
+    SeatEntry, SeatModel, SeatOverride,
 };
 use mineworld_installed_models::Model;
+use mineworld_kernel::World;
 use mineworld_worldpack::{ClassName, Classed, PackRoots, WorldPack};
 
 use crate::described;
 
 /// What `run`'s header and the server's `town:` statement say about an external model's seat.
-pub const RUN_HOSTS_NONE: &str = "run hosts no out-of-process model";
+pub const RUN_HOSTS_NONE: &str =
+    "run hosts no out-of-process model; its fallback leaves own-will acts alone";
+
+/// What `mineworld decisions` says about an external model's seat: `run` runs the fallback unless `--cognition`
+/// hosts the model in lockstep (`ARC-383`, which reverses QS24-12 under that flag only).
+pub const LISTED_EXTERNAL: &str =
+    "run hosts no out-of-process model unless run --cognition hosts it in lockstep";
 
 /// What the server says about an external model's seat: it runs the fallback until the model joins.
 pub const SERVER_FALLBACK: &str = "in-server until the model's process takes the seat over";
+
+/// The acts `world`'s Systems declare as the person's own will (`ARC-407`).
+pub fn own_will(world: &World) -> Vec<ActionTypeId> {
+    world.systems().own_will().cloned().collect()
+}
+
+/// `model` when it decides in a person's place: it leaves the acts `own_will` alone.
+pub fn in_their_place(model: &Arc<dyn SeatModel>, own_will: &[ActionTypeId]) -> Arc<dyn SeatModel> {
+    Arc::new(LeavesOwnWill::new(
+        Arc::clone(model),
+        own_will.iter().cloned(),
+    ))
+}
+
+/// Each seat's in-process model in roster order, `None` where a chain ends at `none`: a seat assigned an external
+/// model runs its fallback in that person's place.
+pub fn seat_models(resolved: &ResolvedDecisions, world: &World) -> Vec<Option<Arc<dyn SeatModel>>> {
+    let own_will = own_will(world);
+    resolved
+        .seats()
+        .iter()
+        .map(|seat| {
+            let model = seat.drives.as_ref()?.model();
+            Some(match seat.assigned {
+                Some(_) => in_their_place(model, &own_will),
+                None => Arc::clone(model),
+            })
+        })
+        .collect()
+}
 
 /// The operator's decision-list flags.
 #[derive(Debug, Clone, Default)]
@@ -162,7 +201,7 @@ pub fn decisions(request: &DecisionsRequest<'_>) -> Result<(), String> {
     for seat in &document.seats {
         let model = match (&seat.model.id, seat.model.chain.is_empty()) {
             (Some(id), true) => id.clone(),
-            (_, false) => format!("{} ({RUN_HOSTS_NONE})", seat.model.chain.join(" → ")),
+            (_, false) => format!("{} ({LISTED_EXTERNAL})", seat.model.chain.join(" → ")),
             (None, true) => "idle".to_owned(),
         };
         let memory = seat.memory.as_ref().map_or_else(
@@ -179,6 +218,32 @@ pub fn decisions(request: &DecisionsRequest<'_>) -> Result<(), String> {
             },
         );
         println!("  {:<10} {model}; {memory}", seat.seat);
+        for act in &seat.scheduled {
+            println!("{}", scheduled_line(act, pack.begins().seconds()));
+        }
     }
     Ok(())
+}
+
+/// One scheduled act as `mineworld decisions` prints it: its instant as `day D HH:MM`, so an author can
+/// check it against the pack's `begins:`, and a warning — never an error — when it lies before the world
+/// begins, where no consult will ever reach it (`pr-scheduled-acts.md` §4.1).
+fn scheduled_line(act: &ScheduledActJson, begins: i64) -> String {
+    let what = act
+        .fields
+        .get("topic")
+        .and_then(serde_json::Value::as_str)
+        .map_or_else(
+            || act.act.clone(),
+            |topic| format!("{} on {topic}", act.act),
+        );
+    let warning = if act.instant < begins {
+        " (before the world begins)"
+    } else {
+        ""
+    };
+    format!(
+        "             scheduled day {} {} +{} min: {what} ({}:{}:{}){warning}",
+        act.day, act.at, act.window_minutes, act.source.file, act.source.line, act.source.column
+    )
 }

@@ -1,0 +1,28 @@
+sandwich sold per run: base 36, arm 36 (seeds 30)
+buyer	Δsandwich	CI95	Δall items	CI95
+visitor	0	[0, 0]	0	[0, 0]
+grace	0	[0, 0]	0	[0, 0]
+wanderer	0	[0, 0]	0	[0, 0]
+felix	0	[0, 0]	0	[0, 0]
+ivan	0	[0, 0]	0	[0, 0]
+bob	0	[0, 0]	0	[0, 0]
+hana	0	[0, 0]	0	[0, 0]
+alice	0	[0, 0]	0	[0, 0]
+carol	0	[0, 0]	0	[0, 0]
+dev	0	[0, 0]	0	[0, 0]
+erin	0	[0, 0]	0	[0, 0]
+
+sandwich sold per run: base 36, arm 36 (seeds 30)
+buyer	Δsandwich	CI95	Δall items	CI95
+ivan	0	[0, 0]	0	[0, 0]
+grace	0	[0, 0]	0	[0, 0]
+alice	0	[0, 0]	0	[0, 0]
+hana	0	[0, 0]	0	[0, 0]
+wanderer	0	[0, 0]	0	[0, 0]
+bob	0	[0, 0]	0	[0, 0]
+carol	0	[0, 0]	0	[0, 0]
+visitor	0	[0, 0]	0	[0, 0]
+felix	0	[0, 0]	0	[0, 0]
+erin	0	[0, 0]	0	[0, 0]
+dev	0	[0, 0]	0	[0, 0]
+

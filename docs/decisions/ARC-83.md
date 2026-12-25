@@ -220,3 +220,168 @@ with `ci_parity.py baseline`.
     - dropping the gate from `verify_tag` fails the tag case;
     - dropping `--suite weekly` fails the report-job case;
     - reading weekly verdicts under the nightly prefix fails two weekly-report cases.
+
+## ARC-83 note: a skipped red night says so, and the nightly watches the weekly (2026-12-06)
+
+**Date** 2026-12-06 · **Status** accepted. Coordinator ruling of 2026-12-06, after the audit behind #720 · **Design** `scripts/ci_nightly.py` (`report`, `check_weekly`, `weekly_overdue`)
+
+**What the audit found.**
+
+- The scheduled nights of 11-24 to 11-27 and 12-03 to 12-05 were skipped because main had not moved. Each followed a red real night (11-23, 12-02).
+- They concluded `success` and posted nothing to #298 ("Nightly CI is red on main"). #697 already makes such a night inherit red.
+- `weekly.yml`'s cron (`41 3 * * 0`) did not start a run on its first Sunday, 2026-12-06. The workflow was active and on main.
+- The nightly's own cron (`17 10 * * *`) started anywhere from 08:01 to 23:25Z over two weeks, and dropped 12-01 entirely. GitHub does not guarantee schedules.
+
+**The rules now.**
+
+- **A skipped night that inherits red** comments on the open nightly issue, or opens it: "Nightly skipped, last real night red", with the gate's reason. A skipped night that inherits green touches no issue; the green real night already closed it.
+- **Every `nightly`-labelled report checks the weekly.** It is overdue when no scheduled or dispatched weekly run on main has completed within 8 days (`WEEKLY_STALE_DAYS`). Pushes to a scratch branch, cancelled runs and runs in progress do not count.
+  - An overdue weekly opens or comments on the weekly's own issue ("Weekly memory scale is red on main"), saying it is overdue and how to dispatch it.
+  - **Cadence:** it comments once per fact, not once a night. Each comment carries a marker holding the last completed run's id, or `none`. A night whose last comment on the issue already carries that marker says nothing. A new weekly run, or a different reason, is said once.
+- **The night's verdict is recorded apart from reporting (#721 review R1).** The `report` job runs two steps, both `if: always()`:
+  1. **"Verdict of the night"** (`ci_nightly.py night-verdict`) computes the verdict before anything is reported. It writes the summary and `reports/night-verdict.json`, and exits 1 iff the night is not green.
+  2. **"Report the night"** (`ci_nightly.py report`) reads that file and writes the issues. It exits 1 only when reporting failed, which it prints.
+  - **What a skipped night inherits.** The gate reads the verdict step's conclusion on the commit's real night (`with_night_verdicts`, `recorded_verdict`): `success` is green, `failure` is red, and anything else is **inconclusive**. Anything else covers no such step, skipped, cancelled, and runs from before this note.
+  - It never reads the run's conclusion. A green night with a failed report stays green for the skipped nights after it, and a red one stays red.
+  - **An inconclusive skipped night** exits 1, says "last real night inconclusive" on #298, and is never green.
+- **Order and failures (#721 review S1).** The night's own issue (#298) is written first. The weekly check runs after it, so it can never keep a red night off #298.
+  - Either failure is printed and makes the `report` job red, never a silent success: a `gh` failure posting or closing #298, or a failure of the weekly check (its read or its issue).
+  - When posting to #298 fails, the weekly check still runs.
+- **Permissions are unchanged.** `report` already had `issues: write`.
+- **Who reads it.** The coordinator reads #298 at the start of every session and after each nightly, and reports the nightly's verdict each morning they are active. There is no mention line.
+
+**What this cannot see.** A nightly that GitHub never starts cannot report itself. The next run that does start reports what it inherits. A dropped weekly is caught by the 8-day rule.
+
+**Tests.** `ci_nightly.py --self-test` covers:
+
+- a skipped red night commenting on #298 first and then checking the weekly, red;
+- a skipped green night touching no issue but still checking, green;
+- a scratch night not checking;
+- a failing weekly check leaving the #298 comment written and the report step red, on a red night and on a green one, with the verdict step unchanged;
+- a failure to post to, or to close, #298 making the report step red, the weekly still checked;
+- a green night whose run failed inherited green, and a red one inherited red;
+- a run with no recorded verdict, a verdict step skipped or cancelled, and a run from before the step all inconclusive;
+- another job's step of that name not counting;
+- an inconclusive skipped night exiting 1 and posting;
+- the report step with no verdict file posting the night as red;
+- the workflow's verdict step named as the gate reads it, before the report step;
+- the overdue marker staying the same from night to night for the same last run, and the dedupe reading the issue's last comment (or its body);
+- seven `weekly_overdue` cases.
+
+Mutations caught (18). The R1 ones:
+
+- the run's conclusion inherited again;
+- no recorded verdict read as green;
+- the report step read as the verdict;
+- a skipped step read as green;
+- an inconclusive skipped night exiting green;
+- a reporting failure changing the verdict file;
+- the report step not posting a skipped red night.
+
+The earlier ones:
+
+- a red skipped night posting nothing;
+- a green one posting;
+- a push or a cancelled run counting as a weekly;
+- never overdue;
+- the check never run;
+- the weekly check run first and unguarded;
+- a weekly failure swallowed;
+- a #298 failure swallowed;
+- an overdue key changing nightly;
+- the dedupe reading the first comment.
+
+## ARC-83 note: stability-windows split; client_far_field gets nightly jobs of its own on Linux and Windows (2026-12-07, #746)
+
+**Date** 2026-12-07 · **Status** accepted. Coordinator ruling of 2026-12-06 on #746 · **Design** `.github/workflows/nightly.yml`, `scripts/ci_layer.py` (`stability-replay`, `stability-slow`, `farfield-3d`), `scripts/ci_godot.py` (`OWN_JOB_SYSTEMS`)
+
+Nightly 47687140210 (4246a6df) cancelled three jobs at their timeouts. The stage durations come from their logs.
+
+**stability-windows (90 min).**
+
+- Tonight on Windows: build 10.8 min, restarts 0.9, replay with CA-13 39.5, then `pytest cognition/lm-controller -m slow` cancelled after 38 min.
+- The slow cases take 24.3 min on Linux and 30.8 on macOS.
+- **Now:** Windows runs the two halves as separate jobs.
+  - `stability-windows` runs layer `stability-replay`: build, restarts, replay; about 52 min.
+  - `stability-windows-slow` runs layer `stability-slow`: the slow cases, which need no binary; about 45 min expected.
+  - Both keep a 90 min cap. Linux and macOS keep the whole `stability` layer, now built from the same two lists.
+
+**clients-windows (100 min) and clients-linux-2 (75 min).**
+
+- Both were cancelled inside `client_far_field`, after 70 and 48 min of that target. The cause is its other tests, not the two sector checks, which were already dedicated.
+- Since #657 those tests finish instead of hanging; they take 67 to 100 min in the per-PR `farfield` job.
+- **Now:** the nightly clients jobs on Linux and Windows leave the target out, sharded or not, as an impact run does (`OWN_JOB_SYSTEMS`).
+  - **Linux:** a new `farfield-linux` job runs it with layer `farfield`, 150 min, as ci.yml does per pull request.
+  - **Windows:** `farfield-windows` runs the whole target (layer `farfield-3d`), now 150 min.
+  - **macOS:** keeps the target in clients-mac (69 min in all that night), with its two sector checks skipped by name as before.
+- **Coverage.** The by-name coverage check is unchanged: the two sector checks stay skipped by name and dedicated on Windows.
+
+**Tests.** `ci_godot.py --self-test` covers:
+
+- the target left out on Linux and Windows, unsharded and sharded;
+- the Linux shards still holding every other target exactly once;
+- macOS keeping every target;
+- each leaving OS having a nightly job of its own.
+
+`ci_nightly.py --self-test` covers the report needing exactly `JOBS`, which now includes `farfield-linux` and `stability-windows-slow`.
+
+**Measured on #763's head** (dispatch 47929666347, groups stability and clients, 2026-12-07; review R1). Job times, start to end:
+
+| Job | Time | Cap before | Cap now |
+| --- | --- | --- | --- |
+| stability-windows (`stability-replay`) | 41.1 min, success | 90 | 90 |
+| stability-windows-slow (`stability-slow`) | 39.8 min, success | 90 | 55 |
+| farfield-linux (`farfield`) | 68.5 min, success | 150 | 150 (67 to 100 min per pull request) |
+| farfield-windows (`farfield-3d`) | 121.7 min (target 6708 s), one test red | 150 | 160 |
+| stability-linux / stability-mac | 51.0 / 64.8 min, success | | |
+| clients-linux / clients-linux-2 / clients-windows / clients-mac | 48.5 / 31.2 / 63.9 / 79.0 min | | |
+
+- Every job finished inside its cap. The reds were tests, not timeouts:
+  - **farfield-windows:** `the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world` (client_far_field.rs:578) failed. Before this change no Windows job ran it: clients-windows was cancelled inside the target, and farfield-windows ran only the sector checks. So this red is newly visible, not new. It needs an owner before the first nightly after merge.
+  - **clients-linux and clients-mac:** the plain Lakeside `--sit-points` probe failed with 2 SEAT CHECKS FAILED. #765's seat shards (run 47927895223, `--slice-seat-clips=groups`, on main plus #765) passed Lakeside at 60 and at 240.
+  - **clients-mac** also failed `ci_godot.py tests`.
+  - **speech-linux** failed `speech_both_ways` (#748).
+- `test_the_far_field_jobs_run_client_far_field` (test_ci_execution.py) checks that each far-field job's layer runs `--test client_far_field --ignored`, and that Windows runs the whole target (review R2).
+
+## ARC-83 note: a test killed at its limit is INCONCLUSIVE, by name (2026-12-08, #777)
+
+**Date** 2026-12-08 · **Status** accepted. Coordinator ruling of 2026-12-08 on #777 (option 3) · **Design** `scripts/ci_layer.py` (`inconclusive_in`, `inconclusive at:`), `scripts/ci_nightly.py` (`judge_job`), `tools/cli/tests/client_far_field.rs`
+
+farfield-windows killed `the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world` at its 60 min `SLICE_LIMIT` on WARP, and the night read that as a FAIL. Nothing was compared; Linux runs the comparison.
+
+- **The test.** A run killed at its limit now panics with `INCONCLUSIVE: the shots did not finish in <limit>; reached: <stages>`.
+  - The stages are the scene becoming visible, the far-field warm-up and each shot, each with the second it arrived (`godot_timed`, `stages`).
+  - The sibling checks already began their limit messages with `INCONCLUSIVE:`.
+- **The layer.** A `cargo test` command counts as inconclusive only when its output shows all of:
+  - at least one panic;
+  - every panic message beginning `INCONCLUSIVE:`;
+  - libtest's `test result: FAILED. … M failed` counts equal to the number of panics.
+  - Such a command is recorded `inconclusive at: <command> (exit N): <test>: <first message line>` instead of `failed at:`.
+  - Any other failure in that command keeps `failed at:`. The layer and the job still fail, so no per-PR gate reads it as green.
+- **The night.** `judge_job` reads `inconclusive at:` as INCONCLUSIVE, with that line as the detail, so #298's table names the test and how far it got.
+  - Beside a real failure, the job is FAIL and carries both lines.
+  - It is never PASS.
+- **Tests.**
+  - `test_ci_execution.py`: libtest's own lines as farfield-windows printed them (job 147014777372); `stream()` keeping them; `run()` recording either line.
+  - `ci_nightly.py --self-test`: three judge cases.
+  - Five mutants, all caught.
+
+## ARC-83 note: memory-scale-12 gets 240 minutes on Windows and 180 on Linux (2026-12-08)
+
+**Date** 2026-12-08 · **Status** accepted. Coordinator rulings of 2026-12-08 · **Design** `.github/workflows/nightly.yml` (`memory-scale-12-windows`, `memory-scale-12-linux`)
+
+The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-11-30, and Linux is close to it. Job times, start to end:
+
+| Night | Run | Windows | Linux | macOS |
+| --- | --- | --- | --- | --- |
+| 12-02 | 46837570854 | 98.7 min (about 89 of them the test), failure | 63.0, failure | 87.7, failure |
+| 12-06 | 47687140210 | 108.3, failure | 63.7, failure | 64.3, failure |
+| 12-07 (dispatch) | 47927508779 | cancelled at 120: an uncached 11.3 min build, then the test still running after 107 min | 61.8 | 71.9 |
+| 12-07 | 47948251700 | 93.2 | 102.7 | 65.2 |
+| 12-08 | 48170943626 | 72.5 | 100.7 | 75.3 |
+
+- **Windows now has 240** (about 2.2x the slowest finished night). A cancelled night proves nothing about the gate; a longer cap costs only when the job actually runs long.
+- On 12-02 and 12-06 every OS's job ended in failure (12-06: the S-7 steady state, #736). A failing gate may stop before its end, so those times are lower bounds; the later rows succeeded.
+- **Linux now has 180.** It took 102.7 min on 12-07 (47948251700) and 100.7 on 12-08 (48170943626), only a 1.17x margin under 120. 180 is about 1.75x the slowest.
+- **The Linux jump is open as #779.** From about 63 min to about 101 min between 7d9236e6 and c6324fcd. The higher cap must not hide a regression, and #779 holds the cause until it is found.
+- **macOS keeps 120.** Its worst was 87.7 min on 12-02 (46837570854), about 1.37x margin.

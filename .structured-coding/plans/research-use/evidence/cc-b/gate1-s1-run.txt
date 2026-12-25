@@ -1,0 +1,97 @@
+[mineworld] run Market Town (mt-jobs-resp): seats alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer; seed 201; to day 1; pace 900s; created /Users/yuema137/mineworld-worktrees/_evidence/cc-b/gate1/s1/save/world.sqlite; decisions fc43583468107436 (11 rule); alice: lm (lockstep cognition); bob: lm (lockstep cognition); carol: lm (lockstep cognition); erin: lm (lockstep cognition); felix: lm (lockstep cognition); ivan: lm (lockstep cognition)
+day 1  revision 1887  facts 2503
+lockstep   17280 steps, 637 submits, 2 handbacks (this invocation)
+consults   1233
+requests   accept-invitation accepted 2
+requests   buy accepted 12
+requests   decline-invitation accepted 2
+requests   drink accepted 4
+requests   eat accepted 22
+requests   end-conversation accepted 4
+requests   give accepted 11
+requests   invite accepted 8
+requests   join-group-activity accepted 1
+requests   leave-group-activity accepted 2
+requests   shove accepted 7
+requests   sit accepted 12
+requests   sleep accepted 5
+requests   talk accepted 175
+requests   vote accepted 3
+requests   walk-step accepted 1258
+requests   walk-to accepted 131
+requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 1
+facts      agenda-changed 51
+facts      alarm-set 5
+facts      appeared 12
+facts      arrived 1309
+facts      ballot-closed 1
+facts      ballot-opened 1
+facts      became-acquainted 36
+facts      body-formed 4
+facts      calendar-configured 1
+facts      conversation-ended 80
+facts      conversation-interactions-configured 1
+facts      conversation-started 80
+facts      currency-declared 1
+facts      day-began 2
+facts      daylight-changed 6
+facts      economy-configured 1
+facts      employment-interactions-configured 1
+facts      fell-asleep 5
+facts      funded 15
+facts      gave-way 24
+facts      governance-configured 1
+facts      group-activity-ended 2
+facts      group-activity-started 2
+facts      happenings-configured 1
+facts      hired 6
+facts      invitation-accepted 2
+facts      invitation-declined 2
+facts      invited 8
+facts      item-kind-declared 20
+facts      items-consumed 18
+facts      items-produced 4
+facts      items-transferred 23
+facts      joined-group-activity 1
+facts      left-group-activity 2
+facts      listed 11
+facts      meal-ended 25
+facts      money-transferred 15
+facts      named 12
+facts      needs-assigned 12
+facts      needs-interactions-configured 1
+facts      nourishment-assigned 10
+facts      object-placed 4
+facts      passage-opened 8
+facts      person-entered-place 67
+facts      person-shoved 7
+facts      persona-authored 9
+facts      place-named 9
+facts      place-shaped 9
+facts      place-sit-points 3
+facts      portion-used 8
+facts      provision-applied 1
+facts      provision-enacted 1
+facts      routine-assigned 12
+facts      sat-down 12
+facts      shift-ended 3
+facts      shift-started 6
+facts      shop-opened 3
+facts      sleep-interactions-configured 1
+facts      sold 12
+facts      spoke 179
+facts      stocked 39
+facts      stood-up 12
+facts      stopped-short 8
+facts      voted 3
+facts      wage-due 3
+facts      walk-ended 131
+facts      walk-started 131
+facts      weather-changed 2
+facts      weather-configured 1
+facts      weather-day 2
+facts      woke 3
+activity   days 1-1  alice move 0 talk 17  bob move 115 talk 19  carol move 33 talk 18  dev move 76 talk 21  erin move 28 talk 6  felix move 0 talk 14  grace move 139 talk 30  hana move 168 talk 11  ivan move 327 talk 23  visitor move 179 talk 5  wanderer move 193 talk 11
+faults     0
+history    2503 facts, fingerprint eeacf30824e9ded0 (FNV-1a 64, for reading; not evidence)
+wall       349.3 s

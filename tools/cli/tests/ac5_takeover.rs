@@ -243,7 +243,7 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         .await;
     let mut caused: BTreeSet<u64> = BTreeSet::new();
     let (_, events) = player
-        .submit_accepted(talk(alice, bob, "morning, Bob"))
+        .talk_accepted(talk(alice, bob, "morning, Bob"), bob)
         .await;
     caused.extend(events.iter().map(|event| event.raw()));
 
@@ -251,7 +251,7 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
     let mut bobs = Client::connect(server.address).await;
     bobs.join("bob").await;
     let (_, events) = bobs
-        .submit_accepted(talk(bob, alice, "morning, Alice"))
+        .talk_accepted(talk(bob, alice, "morning, Alice"), alice)
         .await;
     caused.extend(events.iter().map(|event| event.raw()));
 
@@ -280,23 +280,28 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         "payload": { "action_type": buy.action_type().as_str(), "payload": buy.payload() },
         "actor_location": null,
     });
-    let (_, events) = player.submit_accepted(request).await;
+    let (bought, events) = player.submit_accepted(request).await;
     caused.extend(events.iter().map(|event| event.raw()));
     // Three wall seconds: three consults of a reactive controller that would have answered Bob.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    // The observation that has seen all three requests: frames queued before the purchase was journaled
-    // carry an earlier revision, and comparing one of those reported the purchase as having changed nothing
-    // (a CI race seen on #656's run, never locally). Bounded by a deadline, named if it passes.
+    // The observation that has seen the purchase, her newest request: frames queued before it was dispatched
+    // report it as having changed nothing (a CI race seen on #656's run). The frame says so itself
+    // (`acted_through`, `PROTOCOL.md` §5.2). Counting three revisions past the head does not: since CC-d a
+    // line's end is a revision of its own, so the third may come before the purchase (run 51272752675).
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     let last = loop {
-        let (revision, seen) = player.perceived().await;
-        if revision.is_some_and(|revision| revision.raw() >= head + 3) {
-            break seen;
+        if let ServerFrame::Observation {
+            acted_through: Some(through),
+            observation,
+            ..
+        } = player.frame().await
+            && through == bought
+        {
+            break observation;
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "no observation reached revision {} (the three requests) within 30 s: last {revision:?}",
-            head + 3
+            "no observation computed after the purchase ({bought:?}) arrived within 30 s"
         );
     };
     leave(&mut player).await;
@@ -315,12 +320,47 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         status["at"].as_i64().is_some_and(|at| at < quiet_until),
         "the test ran past its quiet window ({quiet_until} s): {status}"
     );
-    assert_eq!(
-        status["revision"],
-        json!(head + 3),
-        "only the players' three requests were journaled: {status}"
-    );
     server.kill();
+    // Only the players' requests were journaled past the head: three accepted, and any line a player said
+    // again after the world answered `Busy` (CC-d: a line takes speaking time, and the client says it again
+    // when talk is offered again). The world's own wakes — a line's floor clearing at its end, the
+    // conversation's end — are `Advance` entries, which no controller makes. Her controller answering Bob
+    // would be a request by Alice that her player did not send.
+    let requests: Vec<(mineworld_contracts::EntityId, bool)> =
+        headless::Tables::read(Path::new(save.path()))
+            .journal
+            .iter()
+            .filter(|(revision, _)| *revision > head)
+            .filter_map(|(_, bytes)| {
+                let entry: mineworld_persistence::JournalEntry =
+                    mineworld_persistence::format::decode(bytes, "journal entry")
+                        .expect("an entry");
+                match (entry.input, entry.outcome) {
+                    (mineworld_persistence::WorldInput::Dispatch { intent, .. }, outcome) => {
+                        Some((
+                            intent.actor(),
+                            matches!(
+                                outcome,
+                                mineworld_persistence::Outcome::Dispatched(
+                                    mineworld_contracts::ActionResult::Accepted { .. }
+                                )
+                            ),
+                        ))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+    assert_eq!(
+        requests.iter().filter(|(_, accepted)| *accepted).count(),
+        3,
+        "only the players' three requests were accepted: {requests:?} ({status})"
+    );
+    assert!(
+        requests.iter().all(|(actor, accepted)| *accepted
+            || requests.iter().any(|(other, ok)| other == actor && *ok)),
+        "a refused request is only a player's line said again: {requests:?}"
+    );
 
     // ── After: the same life, longer by what the players did and nothing else. ──────────────
     let after = biography(save.path());
@@ -389,4 +429,87 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         carried(&from) + 1,
         "and carries one more thing"
     );
+}
+
+/// #754, end to end: a seat given back with `Client::leave` is free for the very next join, every time, with a long
+/// `--hold` and the world streaming frames. This does not reproduce the race on its own (a no-wait leave passed it
+/// 3 times of 3 on macOS, where a send to a just-closed peer still succeeds); the deterministic pin is
+/// `the_harness_leave_keeps_the_socket_open_until_the_server_says_closing`. It stays as the realistic check, and
+/// may catch the race on Windows, where #754 was seen.
+#[tokio::test]
+async fn a_seat_left_is_free_for_the_next_join_at_once() {
+    let save = SaveDir::new("ac5-leave-then-join");
+    let mut server = Server::start(&[
+        "server",
+        support::PACK,
+        "--hold",
+        "600",
+        "--save",
+        save.path(),
+    ])
+    .await;
+    for round in 0..LEAVE_ROUNDS {
+        let mut player = Client::connect(server.address).await;
+        let answer = player.join_as(join_frame("visitor")).await;
+        assert!(
+            matches!(answer, ServerFrame::Welcome { .. }),
+            "round {round}: the seat left in the round before is free, not held: {answer:?}"
+        );
+        // Let the world stream to this connection, so the server has frames to send when the leave arrives.
+        let _ = player.frame().await;
+        player.leave().await;
+    }
+    server.kill();
+}
+
+/// Rounds of join, leave, join again in `a_seat_left_is_free_for_the_next_join_at_once`.
+const LEAVE_ROUNDS: usize = 10;
+
+/// #754, deterministic: the harness's `Client::leave` keeps its socket open until the server's `closing(left)`
+/// arrives, then closes. A scripted server reads the `leave`, holds its `closing` back for a while and checks the
+/// client is still connected; a leave that closes at once (the defect: the server can then read the connection as
+/// dropped and hold the seat) is seen closing during that wait.
+#[tokio::test]
+async fn the_harness_leave_keeps_the_socket_open_until_the_server_says_closing() {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("a port");
+    let address = listener.local_addr().expect("its address");
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.expect("the client connects");
+        let mut socket = tokio_tungstenite::accept_async(stream)
+            .await
+            .expect("the upgrade");
+        match socket.next().await {
+            Some(Ok(Message::Text(text))) if text.contains(r#""leave""#) => {}
+            other => panic!("the client's first frame is its leave: {other:?}"),
+        }
+        let early = tokio::time::timeout(Duration::from_millis(300), socket.next()).await;
+        assert!(
+            early.is_err(),
+            "the client closed before the server said closing: {early:?}"
+        );
+        let closing = ServerFrame::Closing {
+            reason: ClosingReason::Left,
+            detail: None,
+        };
+        socket
+            .send(Message::Text(
+                serde_json::to_string(&closing).expect("JSON").into(),
+            ))
+            .await
+            .expect("closing is sent");
+        let after = tokio::time::timeout(Duration::from_secs(5), socket.next())
+            .await
+            .expect("the client closes once it has its closing");
+        assert!(
+            matches!(after, None | Some(Ok(Message::Close(_)) | Err(_))),
+            "the client's last word is its close: {after:?}"
+        );
+    });
+    Client::connect(address).await.leave().await;
+    server.await.expect("the scripted server's checks hold");
 }

@@ -80,6 +80,9 @@ pub mod protocol;
 mod runtime;
 pub mod seats;
 mod session;
+#[cfg(feature = "test-hooks")]
+#[doc(hidden)]
+pub mod test_hooks;
 
 pub use admission::{
     AdminToken, Admission, AdmissionError, Credential, CredentialKind, GrantToken, InviteToken,
@@ -92,16 +95,17 @@ pub use host::{
     RequestBudget, SeatRoster, Seated, Streamed, Streams, Submitted, SubscriptionId,
     TimeScaleChoice, WireFact, WorldHost,
 };
-pub use hosted::{HostedAnswer, HostedController, HostedFactory};
+pub use hosted::{HostedAnswer, HostedController, HostedFactory, NEVER, NextChange};
 pub use mineworld_persistence::WorldRevision;
 pub use parity::{RequestField, SemanticCore, differing_fields, semantic_core};
 pub use perception::{
     EventPerception, HistoryUnavailable, PerceivedHistory, PerceivesNoEvents, PerceivesNothing,
-    Perception, PerceptionContext,
+    Perception, PerceptionContext, ReadEnd, RefusedRequest,
 };
 pub use protocol::{
-    ClientFrame, ClockState, ClosingReason, CorrelationToken, PROTOCOL_VERSION, PayloadForm,
-    PerceivedJoin, ProtocolError, Refusal, RefusalCode, ServerFrame, SessionId, SystemSummary,
-    TookOver, WireObservation, WirePayload, WorldInstanceId, WorldSummary, wire_fact,
+    ClientFrame, ClockState, ClosingReason, CorrelationToken, FactReader, PROTOCOL_VERSION,
+    PayloadForm, PerceivedJoin, ProtocolError, Refusal, RefusalCode, ServerFrame, SessionId,
+    SystemSummary, TookOver, WireObservation, WirePayload, WorldInstanceId, WorldSummary,
+    wire_fact,
 };
 pub use seats::{Departure, JoinRequest, SeatReport, SeatState};

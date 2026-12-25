@@ -1,0 +1,61 @@
+## D-1, D-2: daylife.py over the LM person-days
+label	scope	person_days	abnormal	abnormal_share	verdict	mean_sleep_h	mean_meal_h	mean_work_h	mean_travel_h	mean_talk_h	mean_idle_h	mean_talk_union_h	flag_counts
+LDL	lm	22	17	0.77	INVALID	2.55	0.36	1.72	0.19	0.09	19.10	0.14	no_meal:10,sleep_low:15,still:6,work_low:2
+label	person	day	sleep_h	meal_h	work_h	travel_h	talk_h	idle_h	talk_union_h	meals	flags
+LDL	10	0	6.67	0.68	1.33	0.18	0.00	15.13	0.00	3	-
+LDL	10	1	0.00	0.00	7.00	0.00	0.00	17.00	0.03	0	sleep_low,no_meal,still
+LDL	11	0	0.00	0.35	0.00	0.40	0.05	23.20	0.13	1	sleep_low,work_low
+LDL	11	1	0.00	0.00	5.00	0.42	0.03	18.55	0.17	0	sleep_low,no_meal
+LDL	12	0	8.67	0.00	0.00	0.00	0.07	15.27	0.07	0	no_meal,still
+LDL	12	1	8.03	0.35	4.82	0.30	0.02	10.48	0.13	1	-
+LDL	13	0	8.02	0.00	0.00	0.23	0.25	15.50	0.30	0	no_meal
+LDL	13	1	8.02	0.35	0.00	0.30	0.02	15.32	0.03	1	-
+LDL	14	0	8.02	0.35	5.00	0.17	0.10	10.37	0.22	1	-
+LDL	14	1	0.00	0.00	5.00	0.73	0.08	18.18	0.20	0	sleep_low,no_meal
+LDL	15	0	0.00	0.35	4.65	0.08	0.02	18.90	0.03	1	sleep_low
+LDL	15	1	0.00	0.88	4.92	0.08	0.03	18.08	0.32	3	sleep_low
+LDL	16	0	0.00	0.00	0.00	0.00	0.07	23.93	0.07	0	sleep_low,no_meal,still
+LDL	16	1	0.00	0.00	0.00	0.10	0.03	23.87	0.03	0	sleep_low,no_meal
+LDL	17	0	0.00	1.05	0.00	0.00	0.03	22.92	0.07	3	sleep_low,still
+LDL	17	1	0.00	0.00	0.00	0.08	0.00	23.92	0.00	0	sleep_low,no_meal
+LDL	18	0	8.78	0.88	0.00	0.23	0.22	13.88	0.30	3	-
+LDL	18	1	0.00	0.00	0.02	0.52	0.48	22.98	0.53	0	sleep_low,no_meal,work_low
+LDL	20	0	0.00	0.70	0.00	0.00	0.15	23.15	0.22	2	sleep_low,still
+LDL	20	1	0.00	0.00	0.00	0.00	0.10	23.90	0.10	0	sleep_low,no_meal,still
+LDL	21	0	0.00	0.53	0.00	0.15	0.08	23.23	0.10	2	sleep_low
+LDL	21	1	0.00	1.40	0.00	0.13	0.07	22.40	0.13	4	sleep_low
+
+## D-3: LM sleeps and fallbacks
+LM fell-asleep facts: 9; begun by an LM-choice sleep: 9; not: []
+consult outcomes: {'chose': 185, 'acted': 326, 'fell_back': 9, 'dropped': 1}
+handbacks: {"alice": 0, "bob": 0, "carol": 0, "dev": 4, "erin": 0, "felix": 0, "grace": 0, "hana": 0, "ivan": 2, "visitor": 1, "wanderer": 2}
+budget_refusals: {"alice": 0, "bob": 0, "carol": 0, "dev": 0, "erin": 0, "felix": 0, "grace": 0, "hana": 0, "ivan": 0, "visitor": 0, "wanderer": 0}
+asleep_dropped: {"alice": 0, "bob": 0, "carol": 12, "dev": 8, "erin": 8, "felix": 0, "grace": 0, "hana": 0, "ivan": 8, "visitor": 0, "wanderer": 0}
+
+## D-4: cost
+calls 711, input 1418884, output 64846, US$0.3616; 22 LM seat-days; US$0.0164 and 32.3 calls per LM seat-day (bound US$0.015)
+
+## D-5: consults per LM person per world day, by trigger kind
+alice	day 0	total 19	{"agenda": 3, "arrived": 2, "feeling": 8, "reached": 4, "upcoming": 2}
+alice	day 1	total 13	{"agenda": 3, "arrived": 5, "feeling": 3, "spoken_to": 2}
+bob	day 0	total 31	{"agenda": 3, "arrived": 6, "feeling": 8, "reached": 1, "spoken_to": 12, "upcoming": 1}
+bob	day 1	total 27	{"agenda": 4, "arrived": 6, "reached": 1, "spoken_to": 14, "upcoming": 2}
+carol	day 0	total 13	{"agenda": 2, "arrived": 2, "feeling": 5, "upcoming": 4}
+carol	day 1	total 23	{"agenda": 2, "arrived": 5, "feeling": 5, "reached": 1, "spoken_to": 10}
+dev	day 0	total 34	{"agenda": 2, "arrived": 3, "feeling": 6, "reached": 2, "spoken_to": 21}
+dev	day 1	total 15	{"agenda": 3, "arrived": 3, "feeling": 4, "reached": 3, "spoken_to": 2}
+erin	day 0	total 36	{"agenda": 3, "arrived": 2, "feeling": 8, "reached": 1, "spoken_to": 21, "upcoming": 1}
+erin	day 1	total 27	{"agenda": 3, "arrived": 2, "feeling": 3, "reached": 2, "spoken_to": 15, "upcoming": 2}
+felix	day 0	total 15	{"agenda": 2, "arrived": 2, "feeling": 8, "spoken_to": 3}
+felix	day 1	total 30	{"agenda": 3, "arrived": 7, "reached": 1, "spoken_to": 18, "upcoming": 1}
+grace	day 0	total 13	{"agenda": 2, "arrived": 1, "feeling": 6, "spoken_to": 4}
+grace	day 1	total 13	{"agenda": 3, "arrived": 5, "reached": 2, "spoken_to": 3}
+hana	day 0	total 16	{"agenda": 3, "feeling": 7, "spoken_to": 6}
+hana	day 1	total 6	{"agenda": 3, "feeling": 2, "reached": 1}
+ivan	day 0	total 42	{"agenda": 3, "arrived": 5, "feeling": 10, "reached": 3, "spoken_to": 20, "upcoming": 1}
+ivan	day 1	total 45	{"agenda": 4, "arrived": 7, "feeling": 3, "reached": 3, "spoken_to": 27, "upcoming": 1}
+visitor	day 0	total 36	{"agenda": 4, "arrived": 9, "feeling": 10, "spoken_to": 13}
+visitor	day 1	total 13	{"agenda": 4, "arrived": 5, "spoken_to": 4}
+wanderer	day 0	total 28	{"agenda": 3, "arrived": 6, "feeling": 10, "reached": 2, "spoken_to": 7}
+wanderer	day 1	total 26	{"agenda": 4, "arrived": 7, "feeling": 4, "reached": 2, "spoken_to": 9}
+consults while asleep, by kind: {'upcoming': 5}

@@ -1,0 +1,26 @@
+[package]
+name = "mineworld-scheduled"
+description = "Scheduled acts in decision lists: the act adapters (publish-notice), and the band a host runs before a seat's decision model, which fires each act once at the first consult in its window where the world offers it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+# The observation the band reads and the request an act makes.
+mineworld-contracts = { workspace = true }
+# The act-adapter traits this crate implements, the resolved schedule, and the seat model the band runs
+# before (pr-scheduled-acts.md §4.3b).
+mineworld-decision = { workspace = true }
+# `publish-notice`, its body and the disclosed `notice-board`, built and read with the owner's own types
+# (ARC-115), as price-reporter builds them.
+mineworld-notices = { path = "../../systems/notices" }
+mineworld-packages = { workspace = true }
+# An act's fields' JSON Schema, for the generated reference (ARC-90).
+schemars = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The shared vectors' expected requests are compared as decoded payloads.
+serde = { workspace = true }

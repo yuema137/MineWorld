@@ -50,6 +50,7 @@ pub mod furnishing;
 mod genesis;
 mod launch;
 mod objects;
+mod occupancy;
 mod offer;
 mod push;
 mod rapier;
@@ -78,8 +79,8 @@ pub use component::{
 };
 pub use doorway::{GIVE_WAY_MAX, THRESHOLD_CLEAR};
 pub use event::{
-    BodyFormed, GaveWay, How, ObjectMoved, ObjectPlaced, PersonShoved, PlaceShaped, body_formed,
-    place_shaped,
+    BodyFormed, GaveWay, How, ObjectMoved, ObjectPlaced, OccupancyChecked, PersonShoved,
+    PlaceShaped, body_formed, place_shaped,
 };
 pub use furnishing::{
     FURNISHING_SLUG_MAX, FURNISHINGS_MAX, Furnishing, FurnishingKey, FurnishingKind,
@@ -91,6 +92,7 @@ pub use geometry::{
     REST_STEPS, SHOVE_DISTANCE, SHOVE_REACH, SNAP, THROW_DEFAULT, THROW_FLIGHT, THROW_RANGE_MAX,
     THROW_REACH, THROW_STEPS, TOLERANCE,
 };
+pub use occupancy::{AuthoredOccupancy, Basis, OCCUPANCY_MAX, Occupancy, Use};
 pub use resolve::{Degraded, Objects, Outcome, Route, explain};
 pub use route::{PLAN_MARGIN, WAYPOINTS_MAX, route_in};
 pub use section::{Body, Lies};

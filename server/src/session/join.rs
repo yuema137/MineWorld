@@ -1,23 +1,23 @@
 //! One `join`: `PROTOCOL.md` §4.1's checks, in its order, and the backfill a seated join is owed.
 //!
-//! Nothing here touches the socket; the handshake in `session.rs` sends what this decides.
+//! Nothing here touches the socket; the handshake in `session.rs` sends what this decides. Before the
+//! welcome, a join owed a backfill only opens its history (or probes where a read failed) — work that
+//! does not grow with the history; the backfill itself is read after the welcome (pr-ca13 §3.1).
 
 use tokio::time::Instant;
 
 use super::Connection;
+use super::backfill::Streaming;
 use crate::admission::{Credential, Nickname, OfferedInvite, OfferedResume, UNAUTHORIZED_DELAY};
 use crate::host::Seated;
-use crate::protocol::{
-    ClosingReason, PROTOCOL_VERSION, PerceivedJoin, Refusal, RefusalCode, ServerFrame,
-    read_backfill,
-};
+use crate::protocol::{ClosingReason, PROTOCOL_VERSION, PerceivedJoin, Refusal, RefusalCode};
 use crate::seats::{Departure, JoinRequest};
 
 /// What one `join` came to.
 pub(super) enum Joining {
     /// The connection has its seat, the credential that admitted it, and the `perceived` backfill it
-    /// is owed.
-    Seated(Box<Seated>, Nickname, Credential, Vec<ServerFrame>),
+    /// is owed, already being read.
+    Seated(Box<Seated>, Nickname, Credential, Option<Streaming>),
     /// Refused; the connection stays in the handshake and may join again.
     Refused(Refusal),
     /// Refused, and the connection ends: a mismatched protocol, or a wrong invite.
@@ -82,10 +82,18 @@ pub(super) async fn join(
         Ok(seated) => seated,
         Err(refusal) => return Joining::Refused(refusal),
     };
-    // The backfill is read before the welcome, off the world's thread: a history that cannot be read
-    // now is answered `cursor_unavailable` with nothing granted, and the connection may join again.
-    match read_backfill(seated.perceived(), seated.observer()).await {
-        Ok(frames) => Joining::Seated(Box::new(seated), nickname, credential, frames),
+    // A history that cannot be opened now — or that failed for an earlier connection and still fails
+    // where it did — is answered `cursor_unavailable` with nothing granted, and the connection may
+    // join again. The read itself starts now and is sent after the welcome.
+    let Some(backfill) = seated.perceived().and_then(|start| start.backfill.clone()) else {
+        return Joining::Seated(Box::new(seated), nickname, credential, None);
+    };
+    let backfills = connection.host.backfills();
+    match backfills.open(&backfill.history).await {
+        Ok(()) => {
+            let streaming = backfills.start(&backfill, seated.observer());
+            Joining::Seated(Box::new(seated), nickname, credential, Some(streaming))
+        }
         Err(refusal) => {
             connection.host.leave(seated, Departure::Left);
             Joining::Refused(refusal)

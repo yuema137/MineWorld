@@ -290,6 +290,7 @@ fn being_addressed_still_comes_before_the_agenda() {
     let line = Heard::new(
         PersonId::new(id(BOB), EntityType::Person).expect("a person"),
         WorldTime::from_seconds(NOW - 10),
+        WorldTime::from_seconds(NOW - 10 + 1),
         Utterance::new("off to the park?").expect("an utterance"),
     );
     let addressed = |agenda| Day {

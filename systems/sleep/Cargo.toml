@@ -19,6 +19,9 @@ mineworld-sdk = { workspace = true }
 # Types only: conversation's `spoke`, heard with no system dependency (ARC-28). Being spoken to wakes
 # a sleeper; speaking wakes the speaker.
 mineworld-conversation = { workspace = true }
+# Types only: needs' `overcome-by-sleep`, which puts a person to sleep where they are (PS-1 D-PS1-5).
+# Never `mineworld-needs` itself, which depends on this crate (I-PS1-4).
+mineworld-needs-facts = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

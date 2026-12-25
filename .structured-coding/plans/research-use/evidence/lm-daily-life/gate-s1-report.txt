@@ -1,0 +1,41 @@
+## D-1, D-2: daylife.py over the LM person-days
+label	scope	person_days	abnormal	abnormal_share	verdict	mean_sleep_h	mean_meal_h	mean_work_h	mean_travel_h	mean_talk_h	mean_idle_h	mean_talk_union_h	flag_counts
+LDL	lm	12	9	0.75	INVALID	4.19	0.47	2.38	4.49	0.67	11.79	0.96	no_meal:3,sleep_low:4,work_low:4
+label	person	day	sleep_h	meal_h	work_h	travel_h	talk_h	idle_h	talk_union_h	meals	flags
+LDL	10	0	1.88	1.37	0.80	11.38	0.77	7.80	0.98	4	sleep_low
+LDL	10	1	0.00	0.37	7.00	0.28	0.42	15.93	1.23	2	sleep_low
+LDL	11	0	6.90	0.70	0.27	12.73	0.53	2.87	0.62	2	work_low
+LDL	11	1	6.52	0.00	0.78	0.57	0.40	15.73	0.48	0	no_meal,work_low
+LDL	12	0	1.53	0.43	0.00	0.25	1.35	20.43	1.35	3	sleep_low
+LDL	12	1	0.27	0.00	5.00	0.23	0.68	17.82	0.95	0	sleep_low,no_meal
+LDL	14	0	5.38	0.35	0.00	13.15	0.67	4.45	1.20	1	work_low
+LDL	14	1	5.77	0.00	5.00	0.55	0.10	12.58	0.53	0	no_meal
+LDL	15	0	5.35	0.35	5.00	8.65	0.25	4.40	0.68	1	-
+LDL	15	1	6.68	1.05	4.30	0.22	0.87	10.88	1.12	3	-
+LDL	18	0	5.63	0.70	0.00	5.07	1.42	11.18	1.57	2	-
+LDL	18	1	4.42	0.35	0.42	0.80	0.65	17.37	0.78	1	work_low
+
+## D-3: LM sleeps and fallbacks
+LM fell-asleep facts: 12; begun by an LM-choice sleep: 12; not: []
+consult outcomes: {'chose': 111, 'acted': 406, 'fell_back': 16, 'budget': 378}
+handbacks: {"alice": 93, "bob": 42, "carol": 64, "erin": 47, "felix": 45, "ivan": 103}
+budget_refusals: {"alice": 91, "bob": 40, "carol": 62, "erin": 46, "felix": 44, "ivan": 95}
+asleep_dropped: {"alice": 0, "bob": 298, "carol": 12, "erin": 343, "felix": 179, "ivan": 33}
+
+## D-4: cost
+calls 823, input 1755501, output 97763, US$0.4684; 12 LM seat-days; US$0.0390 and 68.6 calls per LM seat-day (bound US$0.015)
+
+## D-5: consults per LM person per world day, by trigger kind
+alice	day 0	total 98	{"arrived": 30, "feeling": 14, "reached": 2, "rhythm": 10, "spoken_to": 41, "upcoming": 1}
+alice	day 1	total 82	{"arrived": 21, "feeling": 4, "reached": 3, "rhythm": 10, "spoken_to": 43, "upcoming": 1}
+bob	day 0	total 65	{"arrived": 12, "feeling": 9, "reached": 1, "rhythm": 9, "spoken_to": 32, "upcoming": 2}
+bob	day 1	total 63	{"arrived": 22, "feeling": 4, "reached": 3, "rhythm": 8, "spoken_to": 25, "upcoming": 1}
+carol	day 0	total 96	{"arrived": 11, "feeling": 12, "reached": 4, "rhythm": 11, "spoken_to": 56, "upcoming": 2}
+carol	day 1	total 69	{"arrived": 11, "feeling": 6, "reached": 2, "rhythm": 10, "spoken_to": 38, "upcoming": 2}
+erin	day 0	total 77	{"arrived": 15, "complaint": 1, "feeling": 8, "reached": 1, "rhythm": 6, "spoken_to": 46}
+erin	day 1	total 57	{"arrived": 18, "feeling": 4, "reached": 2, "rhythm": 8, "spoken_to": 24, "upcoming": 1}
+felix	day 0	total 62	{"arrived": 11, "feeling": 7, "reached": 1, "rhythm": 8, "spoken_to": 35}
+felix	day 1	total 62	{"arrived": 5, "feeling": 4, "reached": 1, "rhythm": 11, "spoken_to": 40, "upcoming": 1}
+ivan	day 0	total 107	{"arrived": 14, "feeling": 10, "reached": 4, "rhythm": 9, "spoken_to": 68, "upcoming": 2}
+ivan	day 1	total 73	{"arrived": 24, "feeling": 6, "reached": 5, "rhythm": 6, "spoken_to": 31, "upcoming": 1}
+consults while asleep, by kind: {'upcoming': 8}

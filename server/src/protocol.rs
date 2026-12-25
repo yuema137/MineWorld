@@ -60,7 +60,7 @@ use std::time::Duration;
 
 use mineworld_contracts::{
     ActionId, ActionRequest, ActionResult, ContractError, EntityId, EntityKey, EventId,
-    Observation, PerceivedEvent, WorldTime,
+    Observation, PerceivedEvent, Wording, WorldTime,
 };
 use mineworld_persistence::WorldRevision;
 use serde::{Deserialize, Serialize};
@@ -69,8 +69,10 @@ use serde_json::Value;
 use crate::admission::{Nickname, OfferedInvite, OfferedResume, ResumeSecret};
 
 pub use connection::{ClosingReason, SessionId, TookOver};
-pub use fact::{PayloadForm, wire_fact};
-pub(crate) use fact::{read_backfill, report_not_json};
+#[cfg(test)]
+pub(crate) use fact::BACKFILL_FRAME;
+pub(crate) use fact::{BackfillFrames, report_not_json};
+pub use fact::{FactReader, PayloadForm, wire_fact};
 pub use request::{CorrelationToken, MAX_TOKEN_LENGTH, WirePayload, into_kernel_request};
 pub use summary::{ClockState, SystemSummary, WorldInstanceId, WorldSummary};
 
@@ -268,6 +270,9 @@ pub enum ServerFrame {
         action_id: ActionId,
         /// What the world answered.
         result: ActionResult,
+        /// The resolving pack's wording of a refusal, for the actor (`ARC-396`); absent otherwise.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wording: Option<Wording>,
     },
     /// The frame was not something this protocol accepts, and nothing happened.
     Refused {

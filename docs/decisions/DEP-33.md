@@ -33,3 +33,12 @@ backend, and local validation (P6) still enforces every removed bound. `anthropi
 **Revisit** if Anthropic's API needs a feature the plain Messages request cannot express (tool use,
 batches, streaming), if the OpenAI-compatibility layer gains `response_format`, or if the SDK stops
 reading the environment implicitly and retrying by default.
+
+**Dated note, 2026-12-12 (`pr-haiku-backend.md`, operator ruling Q1 = A).** Claude Haiku 5.5 was verified
+through this adapter, unchanged, with structured output (design smoke check, calls 3–14), and the decision stands.
+The `anthropic` SDK 1.17.0 was re-read: an explicit `api_key` and `base_url` now suppress those environment reads,
+but `ANTHROPIC_CUSTOM_HEADERS` is still read and merged into the default headers on every construction, so the
+revisit condition above still does not hold. The SDK stays in tooling and probes only, with `max_retries=0`. HB-a
+added, inside this adapter: `reasoning` and `effort` mapping (`thinking: {"type": "disabled"}`,
+`output_config.effort`), system-prefix caching (`prompt_cache = "system"`, one `cache_control` block), the cache
+token counts in the provider-neutral `Usage`, and `requests_sent`.

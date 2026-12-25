@@ -151,6 +151,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-171](ARC-171.md) | No prop moves unless the world moves it |
 | [ARC-172](ARC-172.md) | Lakeside's sit points are fixed in S33-f and written into world data by S34-c |
 | [ARC-173](ARC-173.md) | A client draws an activity only when the world discloses it; an undisclosed Process is not drawn |
+| [ARC-174](ARC-174.md) | The two reference clients show the same places and doorways: the `SHOWN` parity test is their standing contract on every world both draw |
 | [ARC-175](ARC-175.md) | Every world that ships a 3D depiction ships one recorded MCP scenario with a 3D observer, run in CI |
 | [ARC-177](ARC-177.md) | A world's 3D look is a data file of its Presentation Pack, drawn by generic builders |
 | [ARC-178](ARC-178.md) | A deck on piles is depiction data: the `decks` section of format 1 |
@@ -204,6 +205,25 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-377](ARC-377.md) | Removability runs in six shards per target; the required `removability` gate keeps its name |
 | [ARC-378](ARC-378.md) | One shared skeleton, two product stacks: game → skeleton ← simulation |
 | [ARC-379](ARC-379.md) | Social concepts at specification level: actors, inner state, Relation dimensions, Commitments, Institutions, interaction shapes, update functions |
+| [ARC-380](ARC-380.md) | Provisions: a governance pack; conditional parameter entries answered by their owner |
+| [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
+| [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
+| [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
+| [ARC-387](ARC-387.md) | The macOS CI jobs may run on the operator's Mac, through a self-hosted runner that refuses fork code |
+| [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
+| [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
+| [ARC-390](ARC-390.md) | Conversations close by farewell, by an optional length backstop, or by silence, and a parted pair waits |
+| [ARC-391](ARC-391.md) | Walking speed is movement's world-time rule: a walk is a Process that strides once a world second |
+| [ARC-392](ARC-392.md) | Initiative is a world-time rate; an addressed seat is consulted one world second after the line |
+| [ARC-393](ARC-393.md) | A line takes speaking time, which belongs to conversation; its speaker holds the floor until it ends |
+| [ARC-394](ARC-394.md) | A place may refuse an entry: occupancy, `place-full` at the door, residents always admitted |
+| [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure |
+| [ARC-396](ARC-396.md) | The owning pack words its facts, offers and refusals for each observer; readers substitute references |
+| [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
+| [ARC-398](ARC-398.md) | A Person is consulted on E-4's three occasions; owners publish their next time-driven change on a host-only channel; `drive` decides from banded state with no clock |
+| [ARC-402](ARC-402.md) | One decision may hold words and an act; each half is judged, sent and settled alone |
+| [ARC-404](ARC-404.md) | What a person says is recorded, not refused, when nothing supports it |
+| [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -279,6 +299,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-77](DEP-77.md) | Lakeside's terrain: Godot's built-in `ArrayMesh` and `HeightMapShape3D`, not a terrain addon |
 | [DEP-78](DEP-78.md) | Lakeside's near water: the slice's own `water.gdshader`, extended |
 | [DEP-79](DEP-79.md) | Lakeside's woods: the spike's procedural card trees; at most four CC0 material sets |
+| [DEP-96](DEP-96.md) | Lakeside's 2D sprites are generated with OpenAI `gpt-image-2.5-flare` through the existing pipeline |
 | [DEP-140](DEP-140.md) | Needs and sleep: methods and data reused, no needs library adopted |
 | [DEP-141](DEP-141.md) | Git LFS stores the cast's generated characters; a checkout without LFS degrades to the town figure |
 | [DEP-142](DEP-142.md) | Mesh inside/outside and depth: libigl (MPL-2.0 core only), behind `mwcast/contact.py` |
@@ -292,3 +313,9 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-163](DEP-163.md) | cargo-nextest runs the `core` suite in CI |
 | [DEP-164](DEP-164.md) | The macOS bundle renders through Vulkan (MoltenVK), not Godot's Metal driver |
 | [DEP-165](DEP-165.md) | psutil for test-side process inspection |
+| [DEP-166](DEP-166.md) | Adopted: CMU motion capture takes for sitting down, sitting and getting up |
+| [DEP-167](DEP-167.md) | unicode-normalization for a letter's NFC body |
+| [DEP-168](DEP-168.md) | unicode-segmentation and unicode-script for a line's speaking time |
+| [DEP-169](DEP-169.md) | A small town generator of our own over cited federal tables; no city, name or synthetic-population tool |
+| [DEP-170](DEP-170.md) | FIPS as an offline oracle for the three-process tiredness model |
+| [DEP-171](DEP-171.md) | Motivation models adopted, runtimes not |

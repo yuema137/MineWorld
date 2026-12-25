@@ -20,6 +20,10 @@ routine:
   - { from: "16:00", place: store, label: shopping }
   - { from: "20:00", place: apartments, label: stay }
 
+# Home (the `home` System Pack's section, ARC-388): lodging at The Flats, where the routine's `stay` part
+# ends each day (operator ruling Q5, pr-home-pack.md §12).
+home: { place: apartments }
+
 tags:
   - visitor
 

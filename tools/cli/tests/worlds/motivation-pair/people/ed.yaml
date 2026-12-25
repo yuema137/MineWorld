@@ -1,0 +1,8 @@
+# A seat who spends the day in the café.
+routine:
+  - { from: "00:00", place: cafe, label: night }
+  - { from: "07:00", place: cafe, label: day }
+
+location:
+  place: cafe
+  position: { x: 1900, y: 2000 }

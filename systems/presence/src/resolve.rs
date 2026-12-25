@@ -76,6 +76,12 @@ impl Arriving {
     pub const fn to(&self) -> Location {
         self.to
     }
+
+    /// Whether this arrival enters a place: a first placement, or one from another place. Only such
+    /// an arrival is asked [`ArrivalResolver::admits`].
+    pub fn enters(&self) -> bool {
+        self.from.is_none_or(|from| from.place() != self.to.place())
+    }
 }
 
 /// What an arrival achieves: where the person ends, who else is moved, and what stopped them short.
@@ -161,6 +167,22 @@ pub trait ArrivalResolver: Send + Sync {
     /// What the arrival achieves, given what the resolvers asked before this one decided.
     fn resolve(&self, world: &WorldRead<'_>, arriving: &Arriving, so_far: Resolution)
     -> Resolution;
+
+    /// Whether this resolver's pack admits `arriving` into its place at all (`ARC-39` as amended by
+    /// `ARC-394`): the one power to refuse an arrival, asked only for an arrival that **enters** a
+    /// place — `from` is [`None`], or names another place — and never for a move within one.
+    ///
+    /// Default: admitted. Pure and inert where the pack's state is absent, as [`Self::resolve`] is. It
+    /// may read only its own pack's state and other packs' published read APIs; it writes nothing,
+    /// emits nothing and keeps nothing between calls. A refusal is the pack's own
+    /// [`Rejection::System`] with its own code, which presence passes through unchanged.
+    ///
+    /// # Errors
+    ///
+    /// The pack's own refusal of the entry.
+    fn admits(&self, _world: &WorldRead<'_>, _arriving: &Arriving) -> Result<(), Rejection> {
+        Ok(())
+    }
 }
 
 /// The build's resolvers, sorted by id: written once per process, by [`register_resolvers`].
@@ -260,18 +282,47 @@ pub(crate) struct Resolved {
     pub(crate) changed_by: Option<SystemId>,
 }
 
-/// Asks [`admit`], builds the [`Arriving`] from presence's own record, and folds the registered
+/// Whether `person` may arrive at `to` at all: presence's own [`admit`], then — for an arrival that
+/// enters a place — every registered resolver's [`ArrivalResolver::admits`], in ascending
+/// [`SystemId`]; the first refusal is the answer (`ARC-394`, amending `ARC-39`).
+///
+/// The one function both a deciding system's `validate` and every arrival build ask, so the two
+/// cannot disagree: [`arrivals`](crate::arrivals) and [`arrival`](crate::arrival) ask it first,
+/// against the same world. [`admit`] alone stays the reduction-time check, because asking a
+/// resolver again once the arrival is recorded would count the person against themself.
+///
+/// With no resolver registered, or none that overrides `admits`, this is exactly [`admit`].
+///
+/// # Errors
+///
+/// [`admit`]'s refusal; otherwise the first resolver's own refusal, unchanged.
+pub fn admission(world: &WorldRead<'_>, person: PersonId, to: Location) -> Result<(), Rejection> {
+    admitted(world, person, to).map(|_| ())
+}
+
+/// [`admission`], returning the [`Arriving`] it asked about, built from presence's own record.
+fn admitted(world: &WorldRead<'_>, person: PersonId, to: Location) -> Result<Arriving, Rejection> {
+    admit(world, person, to)?;
+    let from = world
+        .component::<Presence>(person.entity_id())
+        .map(Presence::location);
+    let arriving = Arriving::new(person, from, to);
+    if arriving.enters() {
+        for resolver in CATALOG.get().map_or(&[][..], Vec::as_slice) {
+            resolver.admits(world, &arriving)?;
+        }
+    }
+    Ok(arriving)
+}
+
+/// Asks [`admission`], builds the [`Arriving`] from presence's own record, and folds the registered
 /// resolvers over it in ascending id, checking the answer after each one (`ARC-39` items 2–3).
 pub(crate) fn resolve(
     world: &WorldRead<'_>,
     person: PersonId,
     to: Location,
 ) -> Result<Resolved, Rejection> {
-    admit(world, person, to)?;
-    let from = world
-        .component::<Presence>(person.entity_id())
-        .map(Presence::location);
-    let arriving = Arriving::new(person, from, to);
+    let arriving = admitted(world, person, to)?;
     let unchanged = Resolution::unchanged(&arriving);
     let mut resolution = unchanged.clone();
     let mut changed_by = None;

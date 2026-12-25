@@ -1,0 +1,5 @@
+14:22  up 11 days, 14:35, 5 users, load averages: 4.54 5.42 10.20
+14:22  up 11 days, 14:35, 5 users, load averages: 4.54 5.42 10.20
+14:22  up 11 days, 14:35, 5 users, load averages: 4.11 5.28 10.07
+14:23  up 11 days, 14:36, 5 users, load averages: 3.86 5.17 9.95
+14:23  up 11 days, 14:36, 5 users, load averages: 3.71 5.12 9.90

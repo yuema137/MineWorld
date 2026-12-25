@@ -1,0 +1,12 @@
+[package]
+name = "mineworld-needs-facts"
+description = "The one fact the `needs` System Pack states for another pack to react to: `overcome-by-sleep`, a person whose sleepiness reached the world's limit. A vocabulary crate of `needs`, so `sleep` decodes it without a Cargo cycle (pr-ps1-sleep-pressure.md I-PS1-4)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mineworld-contracts = { workspace = true }
+serde = { workspace = true }

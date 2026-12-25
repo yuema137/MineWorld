@@ -157,7 +157,7 @@ async fn there_is_only_one_alice() {
     assert!(may_talk_to(&in_reach, alice));
 
     let (first_action, facts_of_the_2d_talk) = two_d
-        .submit_accepted(talk(visitor, alice, FROM_THE_2D_WINDOW))
+        .talk_accepted(talk(visitor, alice, FROM_THE_2D_WINDOW), alice)
         .await;
     assert_eq!(
         facts_of_the_2d_talk.len(),
@@ -201,7 +201,7 @@ async fn there_is_only_one_alice() {
         })
         .await;
     let (second_action, facts_of_the_3d_talk) = three_d
-        .submit_accepted(talk(wanderer, alice, FROM_THE_3D_WINDOW))
+        .talk_accepted(talk(wanderer, alice, FROM_THE_3D_WINDOW), alice)
         .await;
 
     // ── THE CLAIM: she knows it happened. ────────────────────────────────────────────────────
@@ -397,7 +397,9 @@ async fn two_servers_are_two_worlds_and_the_evidence_can_tell() {
                 may_talk_to(observation, alice_here)
             })
             .await;
-        client.submit_accepted(talk(actor, alice_here, words)).await;
+        client
+            .talk_accepted(talk(actor, alice_here, words), alice_here)
+            .await;
     }
 
     let answered = three_d
@@ -452,7 +454,7 @@ async fn killing_one_window_leaves_the_world_and_the_other_window_running() {
         })
         .await;
     let (_, facts) = three_d
-        .submit_accepted(talk(wanderer, alice, "still here"))
+        .talk_accepted(talk(wanderer, alice, "still here"), alice)
         .await;
     assert!(!facts.is_empty());
 
@@ -497,7 +499,7 @@ async fn a_window_is_told_what_it_heard_and_never_what_somebody_else_heard() {
         })
         .await;
     window
-        .submit_accepted(talk(visitor, alice, "do you remember me"))
+        .talk_accepted(talk(visitor, alice, "do you remember me"), alice)
         .await;
 
     let answered = window
@@ -574,7 +576,9 @@ async fn what_a_window_reads_is_the_world_s_own_projection() {
         .await;
 
     for said in ["one", "two"] {
-        window.submit_accepted(talk(visitor, alice, said)).await;
+        window
+            .talk_accepted(talk(visitor, alice, said), alice)
+            .await;
         window
             .observation_where("a reply", |observation| {
                 own_history(observation).is_some_and(|history| {

@@ -1,27 +1,36 @@
-# `mineworld-worldpack`
+# worldpack
 
-Reads a **World Pack** — a directory of YAML describing a world's places, people, item kinds,
-organizations and capabilities — and loads the world it describes.
+**`mineworld-worldpack` turns a folder of world files into a running world.** A **World Pack** is a
+world's own content: its places, its people, its item kinds and organizations, and the list of System
+Packs it uses, all in YAML. This crate reads that folder, checks it, and builds the world it describes.
+
+## How it fits
+
+The [kernel](../kernel/README.md) knows nothing about any particular world, and a
+[System Pack](../systems/README.md) knows only its own rules. This crate puts them together for one
+world. It installs the packs the world names and turns each authored fact (where Alice starts, what
+the café sells) into an event that the owning pack records. The `mineworld` command
+([`tools/cli`](../tools/cli/README.md)) and the [server](../server/README.md) use it to open a world.
+
+Installing a new System Pack edits nothing here. The loader finds every pack through the build's
+installed set, [`systems/installed`](../systems/installed/).
+
+## One example
 
 ```rust
-let pack = WorldPack::read("worlds/social-cafe")?;   // validate, or say what is wrong and where
-let loaded = pack.load(WorldTime::EPOCH)?;           // install, create, resolve, state
+let pack = WorldPack::read("worlds/social-cafe")?;   // check it, or say what is wrong and where
+let loaded = pack.load(WorldTime::EPOCH)?;           // install its packs, create its people and places
 ```
 
-Three things are worth knowing before reading the code:
+From the command line the same check is:
 
-- **Authoring keys resolve to ids deterministically.** Places, then people, then item kinds, then
-  organizations, each in key order ([`ARC-36`](../docs/DECISIONS.md)). That order reaches the event
-  log, so it is a property of the pack and never of the run.
-- **Initial state is a recorded fact, not a write.** Each authored position becomes a genesis event
-  the owning system reduces, so *where did Alice's initial position come from* has an answer that
-  survives a replay.
+```sh
+mineworld validate worlds/social-cafe
+```
 
-- **It names no System Pack but two.** It reaches every pack through the build's installed set,
-  [`systems/installed`](../systems/installed/), so installing a pack edits nothing here. Only
-  `presence` and `movement` are named, because `location` and `passages` are their fields
-  ([`DECISIONS.md` `ARC-33`](../docs/DECISIONS.md)).
+## Read next
 
-What a pack may say is specified in [`docs/MODULE_SPEC.md`](../docs/MODULE_SPEC.md) §4 and §4.1.
-The reasoning behind the loading route is in
-[`.structured-coding/plans/mvp0/pr-05c-world-packs.md`](../.structured-coding/plans/mvp0/pr-05c-world-packs.md).
+- [`docs/MODULE_SPEC.md`](../docs/MODULE_SPEC.md) §4 and §4.1: what a World Pack may say, and how the
+  loader resolves it.
+- [`docs/reference/`](../docs/reference/README.md): every field of every file, generated from the code.
+- [The guide](../docs/guide/README.md): build a World Pack by hand, step by step.

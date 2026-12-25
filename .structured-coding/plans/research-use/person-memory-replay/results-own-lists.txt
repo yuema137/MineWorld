@@ -1,0 +1,6 @@
+Market Town, 5 sessions
+people with own acts 53; acts that fit a plain list 279 of 320 (87 %)
+people over 600 bytes: plain 16, one per subject 3
+Larkfield, 2 sessions
+people with own acts 46; acts that fit a plain list 246 of 340 (72 %)
+people over 600 bytes: plain 16, one per subject 5

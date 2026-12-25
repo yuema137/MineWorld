@@ -206,9 +206,9 @@ faults     0
 $ mineworld biography corner-shop --save saves/day-1 --person ana
 biography  ana "Ana Lee" (entity 3) in corner-shop: [..] entries from [..] facts; biographical: [..]
 ...
-[..]day 1    01:30:00  #[..]became-acquainted        at home       with ben "Ben Okafor"
+[..]day 1    00:45:00  #[..]became-acquainted        at home       with cai "Cai Wen"
 ...
-[..]day 1    02:00:00  #[..]became-acquainted        at home       with cai "Cai Wen"
+[..]day 1    06:00:01  #[..]became-acquainted        at home       with ben "Ben Okafor"
 ...
 [..]day 1    07:30:00  #[..]agenda-changed           at -          with -
 [..]day 1    18:30:00  #[..]agenda-changed           at -          with -
@@ -216,7 +216,7 @@ biography  ana "Ana Lee" (entity 3) in corner-shop: [..] entries from [..] facts
 
 **你应该看到**一列时间和事件。每一行是 Ana 身上发生的一件事：
 
-- 01:30 她在家里认识了 Ben，02:00 认识了 Cai。每次认识都有两行：一行是 Ana 认识了对方，
+- 00:45 她在家里认识了 Cai，06:00 认识了 Ben。每次认识都有两行：一行是 Ana 认识了对方，
   另一行是对方认识了 Ana。
 - 07:30 和 18:30 的 `agenda-changed`：她 routine 里新的一段开始了。
 

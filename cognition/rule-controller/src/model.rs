@@ -3,16 +3,17 @@
 //!
 //! Zero-sized. Each consult builds `PacedRuleController::new(seed, pace)` from the host's [`Consult`],
 //! with this seat's commute policy and the host's stride cadence, and asks it — the controller is
-//! a few words and one short tag list (the needs policy's `shop_tags`), so building it costs little. Its parameters are three blocks, `commute`
-//! (`ARC-282`, `pr-le-leave-early.md` §0.4), `boss` (`ARC-287`) and `needs` (`ARC-286`), every field
+//! a few words and one short tag list (the needs policy's `shop_tags`), so building it costs little. Its parameters are five blocks, `commute`
+//! (`ARC-282`, `pr-le-leave-early.md` §0.4), `boss` (`ARC-287`), `needs` (`ARC-286`), `pricing` (`ARC-117`)
+//! and `governance` (`ARC-380`), every field
 //! defaulted: with no decision list every seat is this model with the default policies, and in a world
 //! with no punctual part, no manager and no `needs`/`sleep` they are inert, so every byte of such a
 //! world is what it was before.
 
 use core::fmt;
 
-use mineworld_contracts::ActionRequest;
-use mineworld_decision::{Consult, DecisionModel, ModelParameters};
+use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope};
+use mineworld_decision::{Consult, DecisionModel, ModelParameters, PerHour};
 use schemars::JsonSchema;
 use serde::de::{Error as DeError, MapAccess, Visitor};
 use serde::{Deserializer, Serialize};
@@ -20,6 +21,7 @@ use serde::{Deserializer, Serialize};
 use crate::PacedRuleController;
 use crate::boss::Boss;
 use crate::commute::Commute;
+use crate::governance::GovernancePolicy;
 use crate::needs::NeedsPolicy;
 use crate::price::Pricing;
 
@@ -39,10 +41,15 @@ pub struct RuleParameters {
     pub needs: NeedsPolicy,
     /// How a seat prices what it sells and chooses what it buys; default `hold` / `any` (`ARC-117`).
     pub pricing: Pricing,
+    /// How the seat votes, a stance per provision; with none it never votes (`ARC-380`).
+    // Left out of the canonical encoding when it has no stance, so a decision list that names no
+    // governance digests (`run`'s header) and prints as before.
+    #[serde(skip_serializing_if = "GovernancePolicy::is_empty")]
+    pub governance: GovernancePolicy,
 }
 
 /// The keys of the block.
-const KEYS: &[&str] = &["commute", "boss", "needs", "pricing"];
+const KEYS: &[&str] = &["commute", "boss", "needs", "pricing", "governance"];
 
 impl ModelParameters for RuleParameters {
     fn decode<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -75,6 +82,7 @@ impl<'de> Visitor<'de> for Fields {
                 "boss" => parameters.boss = map.next_value()?,
                 "needs" => parameters.needs = map.next_value()?,
                 "pricing" => parameters.pricing = map.next_value()?,
+                "governance" => parameters.governance = map.next_value()?,
                 _ => return Err(A::Error::unknown_field(&key, KEYS)),
             }
             seen.push(key);
@@ -85,11 +93,13 @@ impl<'de> Visitor<'de> for Fields {
 
 impl Rule {
     fn controller(parameters: &RuleParameters, consult: &Consult<'_>) -> PacedRuleController {
-        PacedRuleController::new(consult.seed.raw(), consult.pace)
-            .commuting(parameters.commute, consult.stride)
+        PacedRuleController::new(consult.seed.raw(), consult.period)
+            .since(consult.elapsed)
+            .commuting(parameters.commute)
             .bossing(parameters.boss)
             .needing(parameters.needs.clone())
             .pricing(parameters.pricing.clone())
+            .voting(parameters.governance.clone())
     }
 }
 
@@ -102,7 +112,16 @@ impl DecisionModel for Rule {
         Self::controller(parameters, consult).decide(consult.observation)
     }
 
-    fn step(&self, parameters: &RuleParameters, consult: &Consult<'_>) -> Option<ActionRequest> {
-        Self::controller(parameters, consult).step(consult.observation)
+    fn busiest_draw(&self, _parameters: &RuleParameters) -> PerHour {
+        crate::paced::BUSIEST_DRAW
+    }
+
+    fn addressed(
+        &self,
+        _parameters: &RuleParameters,
+        observer: EntityId,
+        fact: &EventEnvelope,
+    ) -> Option<mineworld_contracts::WorldTime> {
+        crate::read::addresses(observer, fact)
     }
 }

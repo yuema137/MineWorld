@@ -52,7 +52,7 @@ impl System for NamingSystem {
             .owning::<DisplayName>()
             .owning::<DoorNames>()
             .emitting::<Named>()
-            .emitting::<PlaceNamed>()
+            .emitting_internal::<PlaceNamed>()
             .subscribing_to::<Named>()
             .subscribing_to::<PlaceNamed>()
     }

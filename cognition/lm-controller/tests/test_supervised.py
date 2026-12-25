@@ -148,7 +148,7 @@ def test_a_supervised_run_writes_only_status_lines_on_stdout_and_names_its_reaso
         {"status": 1, "state": "degraded", "seat": None, "reason": "assignment_invalid"},
     ]
 
-    two = json.loads((FIXTURES / "decisions_format3.json").read_text(encoding="utf-8"))
+    two = json.loads((FIXTURES / "decisions_format4.json").read_text(encoding="utf-8"))
     two["seats"][1]["model"] = {"id": "rule", "assigned": "lm", "chain": ["lm", "rule"]}
     (tmp_path / "two.json").write_text(json.dumps(two), encoding="utf-8")
     many = subprocess.run(
@@ -163,7 +163,7 @@ def test_a_supervised_run_writes_only_status_lines_on_stdout_and_names_its_reaso
     assert _lines(many.stdout)[-1]["reason"] == "assignment_invalid", "exactly one lm seat"
 
     uninvited = subprocess.run(
-        _command(*common, "--assignment", FIXTURES / "decisions_format3.json"),
+        _command(*common, "--assignment", FIXTURES / "decisions_format4.json"),
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,

@@ -5,6 +5,7 @@
 //! the compiled default and reads nothing else, which is what keeps an unconfigured world
 //! byte-identical (IL-I1).
 
+use std::collections::BTreeSet;
 use std::marker::PhantomData;
 
 use mineworld_authoring::EntityClasses;
@@ -18,6 +19,7 @@ use mineworld_kernel::{
 use serde::{Deserialize, Serialize};
 
 use super::InteractionSection;
+use super::condition::Condition;
 use super::decl::{Audience, Effect, Role};
 use super::resolve::Resolution;
 use super::selector::{RoleSubjects, Roles};
@@ -68,7 +70,9 @@ impl<S: InteractionSection> Interactions<S> {
 pub fn declare<S: InteractionSection>(declaration: SystemDeclaration) -> SystemDeclaration {
     declaration
         .owning::<Interactions<S>>()
-        .emitting::<SectionConfigured<S>>()
+        // Stated once at genesis, SystemInternal: nobody perceives a world's configuration (`ARC-61` item 8,
+        // `ARC-396`).
+        .emitting_internal::<SectionConfigured<S>>()
         .subscribing_to::<SectionConfigured<S>>()
 }
 
@@ -168,13 +172,31 @@ pub fn permits<S: InteractionSection>(
     action: &ActionTypeId,
     roles: &Roles,
 ) -> Result<(), Rejection> {
+    permits_while::<S>(read, at, action, roles, &BTreeSet::new())
+}
+
+/// [`permits`] while the conditions `held` hold (`ARC-384`): a region's conditional rule decides only when
+/// its condition is held. With nothing held, exactly [`permits`].
+///
+/// # Errors
+///
+/// [`Rejection::PermissionDenied`] when forbidden.
+pub fn permits_while<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    at: PlaceId,
+    action: &ActionTypeId,
+    roles: &Roles,
+    held: &BTreeSet<Condition>,
+) -> Result<(), Rejection> {
     let Some((found, _)) = configured::<S>(read, Some(at)) else {
         return Ok(());
     };
-    if found
-        .here()
-        .permits(&found.classes, action, &subjects(read, roles, Some(at)))
-    {
+    if found.here().permits_while(
+        &found.classes,
+        action,
+        &subjects(read, roles, Some(at)),
+        held,
+    ) {
         Ok(())
     } else {
         Err(Rejection::PermissionDenied)
@@ -205,28 +227,80 @@ pub fn ruling<S: InteractionSection>(
     action: &ActionTypeId,
     roles: &Roles,
 ) -> Ruling {
+    ruling_while::<S>(read, at, action, roles, &BTreeSet::new())
+}
+
+/// [`ruling`] while the conditions `held` hold (`ARC-384`). With nothing held, exactly [`ruling`].
+pub fn ruling_while<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    at: PlaceId,
+    action: &ActionTypeId,
+    roles: &Roles,
+    held: &BTreeSet<Condition>,
+) -> Ruling {
     let Some((found, _)) = configured::<S>(read, Some(at)) else {
         return Ruling::Unconfigured;
     };
     let here = found.here();
-    match here.rule_effect(&found.classes, action, &subjects(read, roles, Some(at))) {
+    match here.rule_effect_while(
+        &found.classes,
+        action,
+        &subjects(read, roles, Some(at)),
+        held,
+    ) {
         Some(effect) => Ruling::Rule(effect == Effect::Permit),
         None => Ruling::Default(here.default == Effect::Permit),
     }
 }
 
 /// The pack's parameters for these roles at `at`. With nothing configured, the compiled defaults.
+/// Conditional entries are ignored: [`parameters_while`] with no condition holding.
 pub fn parameters<S: InteractionSection>(
     read: &WorldRead<'_>,
     at: PlaceId,
     roles: &Roles,
 ) -> S::Parameters {
+    parameters_while::<S>(read, at, roles, &BTreeSet::new())
+}
+
+/// The pack's parameters for these roles at `at` while the conditions `held` hold (`ARC-380`): a
+/// conditional entry applies only when its condition is in `held`, after the unconditional entries of
+/// its specificity. With nothing configured, the compiled defaults; with nothing held, exactly
+/// [`parameters`].
+pub fn parameters_while<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    at: PlaceId,
+    roles: &Roles,
+    held: &BTreeSet<Condition>,
+) -> S::Parameters {
     match configured::<S>(read, Some(at)) {
         None => S::Parameters::default(),
-        Some((found, _)) => found
-            .here()
-            .parameters(&found.classes, &subjects(read, roles, Some(at))),
+        Some((found, _)) => {
+            found
+                .here()
+                .parameters_while(&found.classes, &subjects(read, roles, Some(at)), held)
+        }
     }
+}
+
+/// Every condition the world's configured section of `S` names (`ARC-380`, `ARC-384`), read from every
+/// Place's component: the base, and each place's region, since a region's rules carry conditions of their own
+/// and only that place's component holds them. None when nothing is configured or the world has no place.
+pub fn conditions<S: InteractionSection>(read: &WorldRead<'_>) -> BTreeSet<Condition> {
+    read.components::<Interactions<S>>()
+        .flat_map(|(_, found)| core::iter::once(&found.base).chain(found.region.as_ref()))
+        .flat_map(|resolution| {
+            let parameters = resolution
+                .conditional
+                .iter()
+                .filter_map(|entry| entry.condition.clone());
+            let rules = resolution
+                .rules
+                .iter()
+                .filter_map(|rule| rule.condition.clone());
+            parameters.chain(rules).collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 /// The pack's parameters for these roles with no place: the base resolution, the place role unfilled
@@ -239,11 +313,23 @@ pub fn parameters_unplaced<S: InteractionSection>(
     read: &WorldRead<'_>,
     roles: &Roles,
 ) -> S::Parameters {
+    parameters_unplaced_while::<S>(read, roles, &BTreeSet::new())
+}
+
+/// [`parameters_unplaced`] while the conditions `held` hold, as [`parameters_while`] reads them
+/// (`ARC-380`). With nothing held, exactly [`parameters_unplaced`].
+pub fn parameters_unplaced_while<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    roles: &Roles,
+    held: &BTreeSet<Condition>,
+) -> S::Parameters {
     match configured::<S>(read, None) {
         None => S::Parameters::default(),
-        Some((found, _)) => found
-            .base
-            .parameters(&found.classes, &subjects(read, roles, None)),
+        Some((found, _)) => {
+            found
+                .base
+                .parameters_while(&found.classes, &subjects(read, roles, None), held)
+        }
     }
 }
 

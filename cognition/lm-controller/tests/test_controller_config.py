@@ -177,6 +177,33 @@ def test_a_seat_override_changes_only_its_own_bounds() -> None:
     assert controller_for(config, "alice").max_calls == 5
 
 
+def test_the_social_backend_sets_the_reply_deadline_between_the_seat_and_the_controller() -> None:
+    """B2 (operator ruling 2026-12-07): a reply deadline per backend, a local model 40 s, a hosted one 20 s."""
+    local = {"base_url": "http://127.0.0.1:11434/v1", "model": "m", "consult_deadline_s": 40}
+    config = _config(
+        {
+            "tiers": {"social": "local"},
+            "backends": {"local": local, "hosted": {"preset": "openai", "model": "m"}},
+            "controller": {"consult_deadline_s": 20},
+            "seat_overrides": {"bob": {"controller": {"consult_deadline_s": 30}}},
+        }
+    )
+    assert controller_for(config, "alice").consult_deadline_s == 40, (
+        "the backend beats [controller]"
+    )
+    assert controller_for(config, "bob").consult_deadline_s == 30, "the seat beats the backend"
+    hosted = _config(
+        {
+            "tiers": {"social": "hosted"},
+            "backends": {"local": local, "hosted": {"preset": "openai", "model": "m"}},
+            "controller": {"consult_deadline_s": 20},
+        }
+    )
+    assert controller_for(hosted, "alice").consult_deadline_s == 20, (
+        "only the social backend's counts"
+    )
+
+
 def test_a_seat_reads_attributes_in_its_own_locale_typed_either_way() -> None:
     # M-k-7: the seat override's locale wins for that seat only; `zh-Hans` is normalised (S30-k §5.9).
     config = _config(

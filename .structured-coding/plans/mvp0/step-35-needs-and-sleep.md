@@ -79,6 +79,10 @@ and the paragraph after item 5 (see the notes there); §9's thresholds and §5.5
 - **F-Ng-4:** a solid repeatedly stops walkers at street (7074, 1214) on a leg the planner calls passable.
   Proposed for PR **N-g** (R3).
 
+*Ledger, 2026-12-06 — PR N-j (`pr-s35-nj-chained-give-way.md`, F-Ni-4 from N-i):* R2 makes room for an idle person
+hemmed in by idle people (`ARC-330` note F-Ni-4, bodies v12); the resting-placement rule is recorded as an open
+operator question.
+
 *Ledger, 2026-10-20 — PR N-h design (`pr-s35-nh-hands-and-errands.md`, DRAFT), from N-g's trace (#382):*
 - **F-Ng-2:** a full person (six items) is offered every `buy` refused `cannot-carry`; the fetch band ignores the
   reason and goods have no way out but `give`. Proposed: put-down / pick-up (a Place holds items), a free-hand

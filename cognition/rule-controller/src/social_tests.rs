@@ -4,19 +4,21 @@
 //! does what it must not.
 
 use mineworld_contracts::{
-    Action, ActionRequest, ActionTypeId, Affordance, ComponentRecord, EntityId, EntityType,
-    LocalPosition, Location, Millimetres, Observation, PerceivedEntity, PersonId, PlaceId,
-    ProcessId, Rejection, SimDuration, SpatialRequirement, WorldTime,
+    Action, ActionRequest, ActionTypeId, Affordance, Causation, ComponentRecord, EntityId,
+    EntityType, EventEnvelope, EventId, EventRecord, LocalPosition, Location, Millimetres,
+    Observation, PerceivedEntity, PersonId, PlaceId, ProcessId, Provenance, Rejection, SimDuration,
+    SpatialRequirement, SystemId, Visibility, WorldTime,
 };
+use mineworld_decision::{Configured, occasion_instant};
 use mineworld_group_activity::{
-    AcceptInvitation, ActivityKind, DeclineInvitation, Invitation, Invitations, Invite,
+    AcceptInvitation, ActivityKind, DeclineInvitation, Invitation, Invitations, Invite, Invited,
     JoinGroupActivity, LeaveGroupActivity, Participation, accept_requirement, decline_requirement,
     invite_requirement, join_requirement, leave_requirement,
 };
 use mineworld_movement::{Destination, Move, Passage, Passages, WalkTo, move_offer_requirement};
 use serde_json::{Value, json};
 
-use crate::PacedRuleController;
+use crate::{PacedRuleController, Rule};
 
 const CAFE: u64 = 1;
 const STREET: u64 = 2;
@@ -66,6 +68,8 @@ struct Toward {
 struct View {
     at: i64,
     invited_by: Vec<(u64, i64)>,
+    /// The seconds each invitation stays open, as the world's group-activity section states it.
+    lifetime: i64,
     member_of: Option<u64>,
     leave_offered: bool,
     people: Vec<(u64, Toward)>,
@@ -82,6 +86,7 @@ impl View {
         Self {
             at: NOW,
             invited_by: Vec::new(),
+            lifetime: 1_800,
             member_of: None,
             leave_offered: false,
             people: vec![(BOB, Toward::default()), (SUE, Toward::default())],
@@ -97,12 +102,12 @@ impl View {
             let mut held = Invitations::default();
             for (from, at) in &self.invited_by {
                 held.receive(
-                    // Open for the compiled 1 800 s, as an unconfigured world states it.
+                    // Open for the world's lifetime: the compiled 1 800 s unless a test configures another.
                     Invitation::new(
                         person(*from),
                         coffee(),
                         WorldTime::from_seconds(*at),
-                        WorldTime::from_seconds(*at + 1_800),
+                        WorldTime::from_seconds(*at + self.lifetime),
                     ),
                     WorldTime::from_seconds(*at),
                 );
@@ -314,6 +319,37 @@ fn an_invitation_is_not_answered_when_the_server_says_no_or_when_it_has_expired(
     );
 }
 
+/// M-IB3 at the controller (IB-3 b): the invitation's own `until`, a world's 60 s lifetime here, decides
+/// whether it is still open, never the compiled 1 800 s. The binary run no longer shows it: replies come one second
+/// after the invitation (ARC-392), so no invitation lapses before its answer.
+#[test]
+fn a_configured_lifetime_closes_an_invitation_at_its_own_until() {
+    let mut view = View::new();
+    view.lifetime = 60;
+    view.people[0].1.accept = Some(true);
+    view.people[0].1.decline = Some(true);
+    let answered = |view: &View| {
+        let built = view.build();
+        (0..SEEDS)
+            .filter(|seed| {
+                controller(*seed).decide(&built).is_some_and(|request| {
+                    let kind = request.payload().action_type();
+                    *kind == AcceptInvitation::ACTION_TYPE
+                        || *kind == DeclineInvitation::ACTION_TYPE
+                })
+            })
+            .count()
+    };
+    view.invited_by = vec![(BOB, NOW - 61)];
+    assert_eq!(answered(&view), 0, "61 s old under a 60 s lifetime: lapsed");
+    view.invited_by = vec![(BOB, NOW - 60)];
+    assert_eq!(
+        answered(&view),
+        usize::try_from(SEEDS).expect("small"),
+        "60 s old: still open"
+    );
+}
+
 #[test]
 fn it_invites_only_whom_the_server_says_it_may_and_joins_only_through_an_offer() {
     let mut view = View::new();
@@ -485,4 +521,27 @@ fn an_action_decided_by_name_is_not_drawn_again_by_the_offered_band() {
         rung > 0,
         "the offered band still attempts what it does not know"
     );
+}
+
+/// An invitation takes no time to make, so it is answered one world second after it (`ARC-392`), by the person
+/// invited and nobody else.
+#[test]
+fn an_invitation_is_answered_one_second_after_it_by_the_person_invited() {
+    let payload = serde_json::to_vec(&Invited::new(person(BOB), person(ME), coffee()))
+        .expect("an invitation encodes");
+    let fact = EventEnvelope::new(
+        EventId::from_raw(1),
+        WorldTime::from_seconds(NOW),
+        EventRecord::new::<Invited>(payload),
+        Causation::WorldGenesis,
+        Visibility::Public,
+        Provenance::new(SystemId::from_static("group-activity")),
+    );
+    let rule = Configured::<Rule>::default();
+    assert_eq!(
+        occasion_instant(&rule, id(ME), &fact),
+        Some(WorldTime::from_seconds(NOW + 1))
+    );
+    assert_eq!(occasion_instant(&rule, id(BOB), &fact), None, "the inviter");
+    assert_eq!(occasion_instant(&rule, id(SUE), &fact), None, "a bystander");
 }

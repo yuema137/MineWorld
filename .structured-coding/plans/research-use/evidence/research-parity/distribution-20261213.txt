@@ -1,0 +1,12 @@
+became-acquainted        base     96.2  A    104.4  diff    +8.2  3SE   12.4  PASS
+conversation-started     base    243.0  A    242.2  diff    -0.8  3SE   25.1  PASS
+invited                  base     85.0  A     77.8  diff    -7.2  3SE   14.5  PASS
+items-consumed           base     27.0  A     29.6  diff    +2.6  3SE    5.9  PASS
+joined-group-activity    base      9.4  A     14.4  diff    +5.0  3SE    7.3  PASS
+person-entered-place     base    310.4  A    311.4  diff    +1.0  3SE   13.7  PASS
+relationship-changed     base     14.4  A     14.6  diff    +0.2  3SE    8.8  PASS
+sat-down                 base     58.2  A     60.2  diff    +2.0  3SE    8.2  PASS
+sold                     base     45.6  A     46.8  diff    +1.2  3SE    4.7  PASS
+spoke                    base    373.0  A    372.8  diff    -0.2  3SE   47.1  PASS
+walk-started             base    785.0  A    797.0  diff   +12.0  3SE   50.4  PASS
+failed: 0

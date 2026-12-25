@@ -62,7 +62,7 @@
     "source_file": "meshy_d.glb",
     "source_sha256": "4bc1280fd5134d15c849c216175e2fc0f56f935894dc8d4f8345460829178d95",
     "source_bin_sha256": null,
-    "pose_sha256": "49603ad5e43acb4bd2163e0675a7d281d81d4b43d5bbc50229fb6e554f169c7d",
+    "pose_sha256": "2d9c02ec2196d7bcee8b50c194d24c0f3737671183e4b3b92128d8f28c644775",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "829ca24acad419a7e3b765a2f4a0e0d618ad803e60e433de54b3df3a10791330"
   },
   "license": {
     "redistribution_allowed": true,

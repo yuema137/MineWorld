@@ -10,7 +10,7 @@ read from the code under test.
 | File | What it is | sha256 |
 | --- | --- | --- |
 | `market-town-night.json` | Market Town with the packs (`tools/cli/tests/fixtures/needs.rs` copy), `--town`, at 02:32 on day 1; seat 8 is asleep since 02:25 with its alarm at 09:11, hungry at `peckish` and tired (`tired`), and its agenda's next part is coffee at 07:00 | `739439a10bda84b1d4cf8dfb63445fae7707316ca7784adade0b3b19aad60075` |
-| `commute-late.json` | commute-town with the packs; seat 8 (Ben) is held by the recorder from genesis and never moved; at 12:00 on day 1 his shift at the bakery, which began at 07:30, is over and he never came: one `late-for-shift` with `absent: true`, `late_by: 16200`, `count: 1`, `level: notice`, told to him by employer 12; he is `famished` and `exhausted`; his agenda's next part is work at the bakery at 07:30 on day 2, punctual | `7422037a8d16c4a7df9c255a595c2b36dfbae79c8cdc1d1355a7a8f555107b9b` |
+| `commute-late.json` | commute-town with the packs; seat 8 (Ben) is held by the recorder from genesis and never moved; at 12:00 on day 1 his shift at the bakery, which began at 07:30, is over and he never came: one `late-for-shift` with `absent: true`, `late_by: 16200`, `count: 1`, `level: notice`, told to him by employer 12; he is `famished` and `exhausted`; his agenda's next part is work at the bakery at 07:30 on day 2, punctual | `b08de02b101112846d665e4ca2ad9b0b0a7492b4e042d8c6c73642ad63c64127` |
 | `commute-sleeper.json` | commute-town with the packs and sleep permitted at the class `bakery-floor` (the bakery's tag `bakery`), written into the recorder's copy; Ana (seat 7) walked home to the bakery and slept there from 00:05 on day 1 for 60 minutes; Ben (seat 8) walked in and his first observation with Ana in the room shows her asleep since 315 s with no alarm (the alarm is only the sleeper's), and his own needs `ok` and `tired` | `42ac37c034f1b43ce467af47c940d5f9a19deff40b98449e6e813fc9482510e3` |
 
 **Recorder.** `tools/cli/tests/needs_fixtures.rs`, three `#[ignore]` tests, run by hand, once:
@@ -53,3 +53,17 @@ MINEWORLD_WRITE_FIXTURES=1 cargo test -p mineworld-cli --test needs_fixtures -- 
 
 The earlier three recordings are schema 1 and are kept byte-identical. The rows for this file in `rows.*.txt` and
 `rows3d.*.txt` were written by hand from the recording. **Hand edits: none.**
+
+**Re-recording of 2026-12-13 (PS-1, #848 red team C2 / F-PS1-14).** The recorder was run again on the PS-1 branch
+(merged with `origin/main` of that day) so the files carry `needs`' `felt` list with the server's words:
+
+- `commute-late.json`: re-recorded; the same must-contain items (Ben at 12:00 on day 1, `famished` and
+  `exhausted`, the absent `late-for-shift`, the punctual next part), now with `felt`; new hash above.
+- `market-town-food-energy.json`: the recorder reached a different state (another seat, other levels), so the file
+  was **not** replaced: kept as recorded before PS-1 (no `felt`).
+- `market-town-night.json`, `commute-sleeper.json`: their recorders fail on the current worlds for reasons
+  unrelated to PS-1 ("no seat was asleep at 02:30 with its needs, sleep and agenda in view"; "the manifest names
+  classes"), so they stay as recorded before PS-1. Repairing those recorders is a named follow-up.
+
+Readers show the server's words for `felt` and the slugs for a record without it, so the hand-written row oracles
+show the natural words for `commute-late` and the slugs for the three older recordings.

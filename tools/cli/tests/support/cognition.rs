@@ -178,6 +178,38 @@ pub async fn seat_taken(store: &Path, seat: &str, cognition: &mut Cognition) {
     }
 }
 
+/// `seat_taken` for a process started on a store whose resume file a previous process left (a restart): waits until
+/// the file is written again after `started`, so the seat was taken by this process (each welcome rewrites it).
+pub async fn seat_retaken(
+    store: &Path,
+    seat: &str,
+    cognition: &mut Cognition,
+    started: std::time::SystemTime,
+) {
+    let resume = store.join(format!("{seat}.resume"));
+    let deadline = Instant::now() + SEAT_PATIENCE;
+    loop {
+        let fresh = std::fs::metadata(&resume)
+            .and_then(|meta| meta.modified())
+            .is_ok_and(|modified| modified >= started);
+        if fresh {
+            return;
+        }
+        if let Some(status) = cognition.ended() {
+            panic!(
+                "the cognition process ended ({status}): {:?}",
+                cognition.output()
+            );
+        }
+        assert!(
+            Instant::now() < deadline,
+            "seat {seat} was not taken again within {SEAT_PATIENCE:?}: {:?}",
+            cognition.output()
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
 /// The decision lines of a seat's log (`controller/log.py`); none while the log does not exist.
 pub fn decisions(store: &Path, seat: &str) -> Vec<Value> {
     let text =

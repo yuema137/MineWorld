@@ -1,0 +1,10 @@
+[current 0] REFUSED unsupported_fact
+[current 1] REFUSED unsupported_fact
+[current 2] REFUSED unsupported_fact
+[current 3] REFUSED unsupported_fact
+[current] input 8592 output 569 cost $0.00240
+[split 0] PASS ('[#339]', '[#274]')
+[split 1] PASS ('[#339]', '[#274]')
+[split 2] PASS ('[#339]', '[#274]')
+[split 3] PASS ('[#339]', '[#274]')
+[split] input 8692 output 633 cost $0.00250

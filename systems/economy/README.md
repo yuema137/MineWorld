@@ -28,6 +28,8 @@ provides    buy { item, price }  one complete affordance per ask: in a shop, or 
             propose-price, accept-proposal, decline-proposal, withdraw-proposal
                                  incomplete: a buyer offers a price, the seller (or a keeper in the
                                  shop) accepts or declines, the buyer may withdraw (ARC-118)
+hears       postage-requested    messages' — settled in the same dispatch: money-transferred
+                                 (payer and payee only) and postage-paid, or postage-refused (ARC-389)
 hears       wage-due,            employment's — no system dependency on employment
             wage-deduction-due   (moves the amount from the employee to the employer)
 discloses   Wallet, wealth       to its holder only

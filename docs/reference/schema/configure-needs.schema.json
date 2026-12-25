@@ -7,7 +7,7 @@
     {
       "parameters": [
         {
-          "energy_kcal_per_day": 2000
+          "circadian_peak_minute": 1008
         }
       ]
     }
@@ -87,6 +87,14 @@
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
             "type": "string"
           },
+          "circadian_peak_minute": {
+            "default": 1008,
+            "description": "The hour of a person's circadian peak `p`, in minutes after midnight: 1 008 (16:48) by default (Åkerstedt, Folkard & Portin 2004). May be scoped by actor (chronotype); only in `three-process`.",
+            "format": "uint16",
+            "maximum": 1439,
+            "minimum": 0,
+            "type": "integer"
+          },
           "energy_kcal_per_day": {
             "default": 2000,
             "description": "Food energy used per world day (86 400 world seconds), kcal, and the reserve's capacity: 2 000 by default, the FDA Daily Value reference intake on US Nutrition Facts labels (21 CFR 101.9(c)(9)). Only in `food-energy`, where a base entry must set it.",
@@ -124,6 +132,27 @@
             "minimum": 1,
             "type": "integer"
           },
+          "overcome_from_kss_tenths": {
+            "$ref": "#/$defs/OvercomeLimit",
+            "default": null,
+            "description": "The raw KSS, in tenths, at which a person falls asleep where they are, or none: 95 is the extended KSS's level 10, \"cannot keep awake\", under the same .5 rounding (D-PS1-4). None by default. Base only; requires `three-process`."
+          },
+          "overcome_refractory_minutes": {
+            "default": 15,
+            "description": "Minutes after an overcome sleep ended early before the person can be overcome again: 15. Base only.",
+            "format": "uint16",
+            "maximum": 1440,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "overcome_wake_tiredness": {
+            "default": 150,
+            "description": "The tiredness an overcome sleep recovers to, which sets its alarm: 150. Base only.",
+            "format": "uint16",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "rest_per_hour": {
             "default": 125,
             "description": "How much tiredness falls per hour asleep at level 300: the fall is in proportion to the level (the two-process model's recovery, Q-Nc3-5; `mineworld_sleep::recovery`), so an 8-hour night from 1 000 ends near 35, about 121 per hour on average.",
@@ -144,6 +173,35 @@
             },
             "description": "What restores each need: hunger from [eating], tiredness from [sleeping]."
           },
+          "sleepiness_thresholds": {
+            "$ref": "#/$defs/SleepinessThresholds",
+            "default": [
+              55,
+              65,
+              75,
+              85
+            ],
+            "description": "The KSS tenths between the sleepiness words `alert`, `drowsy`, `sleepy`, `struggling-to-stay-awake` and `fighting-sleep`: the scale's own .5 rounding, [55, 65, 75, 85]. Base only; only in `three-process`."
+          },
+          "three_process": {
+            "$ref": "#/$defs/ThreeProcess",
+            "default": {
+              "break_level_milli": 12200,
+              "circadian_amplitude_milli": 2500,
+              "circadian_mesor_milli": 0,
+              "high_asymptote_milli": 14300,
+              "inertia_decay_micro_per_hour": 1510000,
+              "inertia_milli": -5720,
+              "kss_intercept_milli": 10600,
+              "kss_slope_milli": -600,
+              "low_asymptote_milli": 2400,
+              "sleep_recovery_micro_per_hour": 381356,
+              "ultradian_amplitude_milli": 500,
+              "ultradian_mesor_milli": -500,
+              "wake_decay_micro_per_hour": 35300
+            },
+            "description": "The three-process model's constants, in integers: defaults from Åkerstedt, Folkard & Portin (2004). Base only; only in `three-process`."
+          },
           "thresholds": {
             "$ref": "#/$defs/Thresholds",
             "default": [
@@ -152,6 +210,11 @@
               900
             ],
             "description": "The thresholds between a need's words: three integers in 1 … 1 000, strictly increasing."
+          },
+          "tiredness_model": {
+            "$ref": "#/$defs/TirednessModel",
+            "default": "linear",
+            "description": "How tiredness moves: `linear` (the rates above, today's behaviour) or `three-process` (the Three-Process Model of Alertness, Åkerstedt & Folkard 1995/1997, with felt sleepiness on the Karolinska Sleepiness Scale). Base only."
           },
           "tiredness_per_hour": {
             "default": 60,
@@ -229,6 +292,14 @@
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
                 },
+                "circadian_peak_minute": {
+                  "default": 1008,
+                  "description": "The hour of a person's circadian peak `p`, in minutes after midnight: 1 008 (16:48) by default (Åkerstedt, Folkard & Portin 2004). May be scoped by actor (chronotype); only in `three-process`.",
+                  "format": "uint16",
+                  "maximum": 1439,
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "energy_kcal_per_day": {
                   "default": 2000,
                   "description": "Food energy used per world day (86 400 world seconds), kcal, and the reserve's capacity: 2 000 by default, the FDA Daily Value reference intake on US Nutrition Facts labels (21 CFR 101.9(c)(9)). Only in `food-energy`, where a base entry must set it.",
@@ -266,6 +337,27 @@
                   "minimum": 1,
                   "type": "integer"
                 },
+                "overcome_from_kss_tenths": {
+                  "$ref": "#/$defs/OvercomeLimit",
+                  "default": null,
+                  "description": "The raw KSS, in tenths, at which a person falls asleep where they are, or none: 95 is the extended KSS's level 10, \"cannot keep awake\", under the same .5 rounding (D-PS1-4). None by default. Base only; requires `three-process`."
+                },
+                "overcome_refractory_minutes": {
+                  "default": 15,
+                  "description": "Minutes after an overcome sleep ended early before the person can be overcome again: 15. Base only.",
+                  "format": "uint16",
+                  "maximum": 1440,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "overcome_wake_tiredness": {
+                  "default": 150,
+                  "description": "The tiredness an overcome sleep recovers to, which sets its alarm: 150. Base only.",
+                  "format": "uint16",
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "rest_per_hour": {
                   "default": 125,
                   "description": "How much tiredness falls per hour asleep at level 300: the fall is in proportion to the level (the two-process model's recovery, Q-Nc3-5; `mineworld_sleep::recovery`), so an 8-hour night from 1 000 ends near 35, about 121 per hour on average.",
@@ -286,6 +378,35 @@
                   },
                   "description": "What restores each need: hunger from [eating], tiredness from [sleeping]."
                 },
+                "sleepiness_thresholds": {
+                  "$ref": "#/$defs/SleepinessThresholds",
+                  "default": [
+                    55,
+                    65,
+                    75,
+                    85
+                  ],
+                  "description": "The KSS tenths between the sleepiness words `alert`, `drowsy`, `sleepy`, `struggling-to-stay-awake` and `fighting-sleep`: the scale's own .5 rounding, [55, 65, 75, 85]. Base only; only in `three-process`."
+                },
+                "three_process": {
+                  "$ref": "#/$defs/ThreeProcess",
+                  "default": {
+                    "break_level_milli": 12200,
+                    "circadian_amplitude_milli": 2500,
+                    "circadian_mesor_milli": 0,
+                    "high_asymptote_milli": 14300,
+                    "inertia_decay_micro_per_hour": 1510000,
+                    "inertia_milli": -5720,
+                    "kss_intercept_milli": 10600,
+                    "kss_slope_milli": -600,
+                    "low_asymptote_milli": 2400,
+                    "sleep_recovery_micro_per_hour": 381356,
+                    "ultradian_amplitude_milli": 500,
+                    "ultradian_mesor_milli": -500,
+                    "wake_decay_micro_per_hour": 35300
+                  },
+                  "description": "The three-process model's constants, in integers: defaults from Åkerstedt, Folkard & Portin (2004). Base only; only in `three-process`."
+                },
                 "thresholds": {
                   "$ref": "#/$defs/Thresholds",
                   "default": [
@@ -294,6 +415,11 @@
                     900
                   ],
                   "description": "The thresholds between a need's words: three integers in 1 … 1 000, strictly increasing."
+                },
+                "tiredness_model": {
+                  "$ref": "#/$defs/TirednessModel",
+                  "default": "linear",
+                  "description": "How tiredness moves: `linear` (the rates above, today's behaviour) or `three-process` (the Three-Process Model of Alertness, Åkerstedt & Folkard 1995/1997, with felt sleepiness on the Karolinska Sleepiness Scale). Base only."
                 },
                 "tiredness_per_hour": {
                   "default": 60,

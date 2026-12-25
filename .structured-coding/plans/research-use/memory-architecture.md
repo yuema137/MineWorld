@@ -85,7 +85,7 @@ They have **no memory home**. `rule` keeps one fact: which utterance it answered
 to its holder (`systems/conversation`, `remembered` 32 lines, `forget_after_days`). `relationships` owns
 familiarity, regard, exchanges and activities per counterpart, with `DecayCurve`s and a 150-acquaintance cap: a
 reduced, replay-exact memory (CORE_CONCEPTS §5.3 "System-owned person state"). `motivated` reads these through
-considerations (`Liking`, `Regard`, `Lonely`) and is stateless between consults. Rule relays nest quotes so content
+considerations (`Familiarity` — named `Liking` before 2026-12-06 —, `Regard`, `Lonely`) and is stateless between consults. Rule relays nest quotes so content
 dies in about two hops (`social-framework.md` G-SF-2).
 
 ### 1.4 Gates and figures

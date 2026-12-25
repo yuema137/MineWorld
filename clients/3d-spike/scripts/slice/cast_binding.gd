@@ -139,8 +139,17 @@ func body_for(character: String) -> Dictionary:
 			spec = {"kind": "cast", "manifest": m}
 		else:
 			push_warning("cast: character '%s' drawn as the town figure: %s" % [character, why])
+			_why_not[character] = why
 	_resolved[character] = spec
 	return spec
+
+
+## Why `character` has no buildable body ([method body_for] returned {}); "" when it has one or was not asked.
+var _why_not: Dictionary = {}
+
+
+func why_no_body(character: String) -> String:
+	return String(_why_not.get(character, ""))
 
 
 ## The key the player's slot compares to know whether its body must change: the character for a cast

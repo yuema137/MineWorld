@@ -38,6 +38,8 @@ var intents: Node
 var walker: Node
 var readers
 var talk_line: MineWorldLineInput
+## Where a typed line is sent from (`held_talk.gd`): composed now, or held while the world says `busy`.
+var lines: Node
 
 ## The subject's id ("" when closed) and whether it is the observer itself.
 var subject := ""
@@ -187,8 +189,9 @@ func choose(index: int) -> void:
 				for key in keys:
 					for s in Words.text(key).split(","):
 						suggestions.append(s.strip_edges())
+			# The typed line goes through `held_talk.gd`, which holds a line the world offers `busy` (CC-d).
 			talk_line.ask(Words.text(input["prompt"], {"target": readers.person(target)}), suggestions,
-				func(said: String) -> void: intents.compose(affordance, said))
+				func(said: String) -> void: lines.say(affordance, said))
 
 
 ## Entries for the offers, in their order, after "walk to" when it applies. Asks `intents` what it can

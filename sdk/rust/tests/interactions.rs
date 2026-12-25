@@ -161,6 +161,7 @@ fn entry(draw: &mut SplitMix64) -> Drawn {
         0 => Drawn::Rule(RuleEntry {
             action: ACT,
             selectors,
+            condition: None,
             effect: if draw.below(2) == 0 {
                 Effect::Permit
             } else {
@@ -169,6 +170,7 @@ fn entry(draw: &mut SplitMix64) -> Drawn {
         }),
         1 => Drawn::Param(ParamEntry {
             selectors,
+            condition: None,
             fields: SyntheticPartial {
                 first: value(draw),
                 second: value(draw),

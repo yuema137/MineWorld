@@ -12,6 +12,7 @@ contract enforces on decode are enforced here too: an affordance's `available` a
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -210,6 +211,96 @@ class Relation(WireModel):
     to: EntityIdField
 
 
+MAX_WORDING_BYTES = 280
+"""`mineworld_contracts::MAX_WORDING_BYTES`: the longest a wording's text may be, in UTF-8 bytes."""
+
+_PLACEHOLDER = re.compile(r"\{(\d+)\}")
+
+EntityRole = Literal["person", "place", "organization", "item"]
+"""`EntityRole`: how a reader speaks of an entity it knows no name for."""
+
+
+class EntityRefBody(WireModel):
+    """The fields of `WordingRef::Entity`."""
+
+    id: EntityIdField
+    as_: EntityRole = Field(alias="as")
+
+
+class EntityRef(WireModel):
+    """`WordingRef::Entity`: an entity the reader names from what its observer perceived."""
+
+    entity: EntityRefBody
+
+
+class KindRef(WireModel):
+    """`WordingRef::Kind`: an item kind, named from the observation's item catalogue."""
+
+    kind: Annotated[str, Field(min_length=1)]
+
+
+class AmountBody(WireModel):
+    """The fields of `WordingRef::Amount`."""
+
+    value: I64
+    unit: Annotated[str, Field(min_length=1)]
+
+
+class AmountRef(WireModel):
+    """`WordingRef::Amount`: a quantity in minor units of a disclosed unit."""
+
+    amount: AmountBody
+
+
+class InstantRef(WireModel):
+    """`WordingRef::Instant`: a world instant, in seconds."""
+
+    instant: I64
+
+
+class DurationRef(WireModel):
+    """`WordingRef::Duration`: a length of world time, in seconds."""
+
+    duration: U64
+
+
+WordingRef = EntityRef | KindRef | AmountRef | InstantRef | DurationRef
+"""`WordingRef`, externally tagged, snake_case: one value a wording's `{n}` refers to."""
+
+
+class WordingRule(WireModel):
+    """`WordingRule`: the rule that produced a fact or a refusal."""
+
+    provision: Annotated[str, Field(min_length=1)]
+    title: Annotated[str, Field(min_length=1)]
+
+
+class Wording(WireModel):
+    """`Wording` (`ARC-396`): the owning pack's sentence about one fact, offer or refusal for this observer.
+
+    Presentation only. `text` holds `{n}` where `refs[n]` goes; the reader substitutes names it knows. The
+    contract's decode checks are repeated: one non-empty line within `MAX_WORDING_BYTES`, every brace part of a
+    `{n}` whose `n` has a reference.
+    """
+
+    text: str
+    refs: list[WordingRef]
+    rule: WordingRule | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def _text_agrees(self) -> Self:
+        if len(self.text.encode()) > MAX_WORDING_BYTES:
+            raise ValueError(f"a wording must be at most {MAX_WORDING_BYTES} bytes long")
+        if not self.text.strip() or "\n" in self.text or "\r" in self.text:
+            raise ValueError("a wording's text must be one non-empty line")
+        if "{" in _PLACEHOLDER.sub("", self.text) or "}" in _PLACEHOLDER.sub("", self.text):
+            raise ValueError("a wording's braces must each be part of a placeholder {n}")
+        for index in _PLACEHOLDER.findall(self.text):
+            if int(index) >= len(self.refs):
+                raise ValueError(f"placeholder {{{index}}} has no reference")
+        return self
+
+
 class Affordance(WireModel):
     """`Affordance`: an action the observer may attempt, and the server's verdict on it now.
 
@@ -223,6 +314,7 @@ class Affordance(WireModel):
     unavailable_reason: Rejection | None
     requirement: SpatialRequirement
     payload: JsonValue = Field(default=None, exclude_if=lambda value: value is None)
+    wording: Wording | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def _availability_agrees(self) -> Self:
@@ -317,6 +409,7 @@ class PerceivedEvent(WireModel):
     payload: EventRecord
     visibility: Visibility
     provenance: Provenance
+    wording: Wording | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def _types_agree(self) -> Self:

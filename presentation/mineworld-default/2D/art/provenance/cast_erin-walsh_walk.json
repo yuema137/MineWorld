@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.3147,
     "cell": [
-      69,
+      71,
       112
     ],
     "anchor": [
@@ -60,9 +60,9 @@
     "hold_slide_mm": 109.6,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "erin-walsh.gltf",
-    "source_sha256": "e4041d7d9d15c20f282f54730994db1dd70fb0a653d065d41a3a2e9656e2e64d",
-    "source_bin_sha256": "a4c2600033d45570e8303e33324f7651d58cac96a2bf42237a9924e45b17d0c8",
-    "pose_sha256": "42be632069e77598b340786648e535390110325ce6268a3c80a5ea55aa5cb94f",
+    "source_sha256": "c1df9a2f1eacbdf317f8660492515f828a9f998937dba581564871abac463235",
+    "source_bin_sha256": "8766820563f8f97401326be288b0f5ad78100037d734c2a60944e7b9f3f121e4",
+    "pose_sha256": "faa2ed77d8ba23e6289094bc20cb4aee57679e4486ab4fe1b5ddb78222c3bf55",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "2845b3743112f551028a22e86af3a715ec6f14098ef73d241c88a673ec03275f"
   },
   "license": {
     "redistribution_allowed": true,

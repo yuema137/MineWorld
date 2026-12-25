@@ -4,8 +4,11 @@
 # opening onto the lane is on its south edge. Millimetres from the opening's frame: x east, y north
 # (docs/CORE_CONCEPTS.md §6.1).
 
-# What people call it (`naming`, `ARC-363`).
-name: Well Square
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Well Square
+  forms:
+    zh_Hans: 水井广场
 
 tags:
   - square

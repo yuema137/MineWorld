@@ -36,7 +36,7 @@ const PATH_KEYFRAME := 0.1
 ## The fallback ease: distance / OBJECT_SPEED, between the walker's glide for one report and 0.8 s
 ## (the 3D client's numbers).
 const OBJECT_SPEED := 4.0
-const EASE_SHORTEST := Walker.REPORT_M / Walker.WALK_SPEED
+const EASE_SHORTEST := Walker.REPORT_M / Walker.DEFAULT_SPEED
 const EASE_LONGEST := 0.8
 ## The outline square an unreadable shape is drawn as, in metres.
 const UNKNOWN_SIDE_M := 0.2

@@ -43,7 +43,7 @@ fn validate_reports_the_world_the_pack_describes_and_succeeds() {
     for expected in [
         "Social Café",
         "presence, movement, conversation, group-activity, relationships, naming, schedule, bodies, \
-         persona, appearance, calendar, posture\n",
+         persona, appearance, calendar, posture, home\n",
         "alice",
         "visitor",
         "wanderer",

@@ -1,0 +1,21 @@
+det-mt-base 1 7 worlds/market-town
+det-mt-cafe-talkban 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+det-mt-shift-late 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+det-mt-motivated 1 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+det-sc-motivated 1 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+det-lk-rule 1 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+det-pop-mt-nb-x4 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4 --stride 100
+det-mt-base 2 7 worlds/market-town
+det-mt-cafe-talkban 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+det-mt-shift-late 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+det-mt-motivated 2 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+det-sc-motivated 2 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+det-lk-rule 2 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+det-pop-mt-nb-x4 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4 --stride 100
+det-mt-base 3 7 worlds/market-town
+det-mt-cafe-talkban 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+det-mt-shift-late 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+det-mt-motivated 3 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+det-sc-motivated 3 7 worlds/social-cafe --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+det-lk-rule 3 7 worlds/lakeside --packs entities --packs presentation/mineworld-default
+det-pop-mt-nb-x4 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4 --stride 100

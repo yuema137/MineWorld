@@ -144,6 +144,7 @@ impl Client {
                 token: echoed,
                 action_id,
                 result: ActionResult::Accepted { events },
+                ..
             } => {
                 assert_eq!(
                     echoed.as_str(),

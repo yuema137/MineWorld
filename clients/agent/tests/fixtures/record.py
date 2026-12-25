@@ -117,8 +117,8 @@ async def genesis(url: str) -> None:
     write("market-town-start.json", seen.frame.observation)
     street = first_exit(seen.frame.observation)
     await accepted(visitor, seen, "walk-to", {"to": {"place": {"place": street}}})
+    # The world walks it (`ARC-391`): the observation a stride later, its own `walking` disclosed.
     seen = await asyncio.wait_for(visitor.changed(seen), 30)
-    await accepted(visitor, seen, "walk-step", {})
     seen = await asyncio.wait_for(visitor.changed(seen), 30)
     write("market-town-walking.json", seen.frame.observation)
     await visitor.leave()

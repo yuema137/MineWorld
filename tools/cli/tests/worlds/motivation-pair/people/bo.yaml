@@ -1,0 +1,4 @@
+# No seat: Bo stands in the park all day, alone.
+location:
+  place: park
+  position: { x: 3000, y: 3000 }

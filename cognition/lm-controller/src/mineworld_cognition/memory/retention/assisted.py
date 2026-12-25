@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Annotated, ClassVar, Literal, Protocol
 
-from mineworld_sdk.wire.ids import EntityKey
+from mineworld_sdk.wire.ids import EntityKey, WorldInstanceId
 from pydantic import Field
 
 from mineworld_cognition.backend.canonical import CassetteKey
@@ -79,13 +79,27 @@ class SummaryGateway:
     """The host's bounded view of one seat's gateway for one pass. Constructed by the host only.
 
     Each request is checked before `ModelGateway.complete`: its purpose, its size, then the allowance.
-    A request that passes all three is one call of the allowance, whatever P5 answers."""
+    A request that passes all three is one call of the allowance, whatever P5 answers.
 
-    def __init__(self, gateway: ModelGateway, seat: EntityKey, calls_left: int) -> None:
+    `world_at` and `world_instance` are the pass's world instant (`RetentionBudget.now`, fixed by the triggering
+    fact) and the home's world: every call is made for them, so the pass's calls count toward the seat's
+    world-day ceilings beside its consults (MA-3a, Q-MA3a-3)."""
+
+    def __init__(
+        self,
+        gateway: ModelGateway,
+        seat: EntityKey,
+        calls_left: int,
+        *,
+        world_at: int | None = None,
+        world_instance: WorldInstanceId | None = None,
+    ) -> None:
         self._gateway = gateway
         self._seat = seat
         self._calls_left = calls_left
         self._calls_made = 0
+        self._world_at = world_at
+        self._world_instance = world_instance
 
     @property
     def calls_made(self) -> int:
@@ -100,7 +114,9 @@ class SummaryGateway:
         if self._calls_made >= self._calls_left:
             return Exhausted(calls=self._calls_made)
         self._calls_made += 1
-        outcome: GateOutcome = await self._gateway.complete(self._seat, request)
+        outcome: GateOutcome = await self._gateway.complete(
+            self._seat, request, world_at=self._world_at, world_instance=self._world_instance
+        )
         return outcome
 
 

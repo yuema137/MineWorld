@@ -21,7 +21,7 @@ use mineworld_persistence::{
     Durability, Manifest, PersistError, PersistenceBackend, SqliteBackend, format,
 };
 use mineworld_presence::audience::perceived_by;
-use mineworld_server::{PayloadForm, wire_fact};
+use mineworld_server::{FactReader, PayloadForm, wire_fact};
 use mineworld_worldpack::WorldPack;
 
 use crate::history::with_saved_facts;
@@ -100,7 +100,9 @@ fn print(
     for fact in facts {
         let fact = &fact;
         if json {
-            let (event, form) = wire_fact(fact).map_err(|error| {
+            // Read back from a save, with no world as it was at the fact: unworded, as the server's backfill
+            // is (`ARC-396`; the PR design's §15 D-1).
+            let (event, form) = wire_fact(fact, FactReader::History).map_err(|error| {
                 format!(
                     "[mineworld] fact {} cannot be written: {error}",
                     fact.id().raw()
@@ -137,7 +139,7 @@ fn print(
 }
 
 /// Checks the save is one this code reads, of `pack`. The backend is dropped before this returns.
-fn check_save(save: &Path, pack: &str) -> Result<(), String> {
+pub(crate) fn check_save(save: &Path, pack: &str) -> Result<(), String> {
     if !SqliteBackend::exists(save) {
         return Err(format!(
             "[mineworld] {} holds no save (no {})",

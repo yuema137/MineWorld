@@ -89,8 +89,10 @@ class Server:
 
     def __init__(self, ctx: Context, save: Path, *flags: str) -> None:
         self.invite = secrets.token_hex(16)
+        self._admin = secrets.token_hex(16)
         environment = dict(ctx.env)
         environment["MINEWORLD_INVITE"] = self.invite
+        environment["MINEWORLD_ADMIN_TOKEN"] = self._admin
         command = [
             str(ctx.binary),
             "server",
@@ -163,6 +165,20 @@ class Server:
             return -1
         value = audit.fields(body).get("revision")
         return int(value) if isinstance(value, int) else -1
+
+    def rescale(self, scale: int) -> None:
+        """Sets the world's pace (`POST /admin/clock`; above 24 the server must be `--solo`). A live rescale, not
+        `--time-scale`: a world whose models allow only a shorter consult period would refuse to start at it."""
+        request = urllib.request.Request(
+            f"{self.http}/admin/clock",
+            data=json.dumps({"time_scale": scale}).encode(),
+            headers={
+                "Authorization": f"Bearer {self._admin}",
+                "Content-Type": "application/json",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=10):
+            pass
 
     def run_for(self, seconds: float) -> None:
         """Lets the world live for `seconds`, and at least until its revision has moved."""

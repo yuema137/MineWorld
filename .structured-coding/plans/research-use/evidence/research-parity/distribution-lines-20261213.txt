@@ -1,0 +1,10 @@
+base 900 1 conversation-started=243 spoke=365 walk-started=800 invited=82 joined-group-activity=6 relationship-changed=10 became-acquainted=95 sat-down=58 sold=43 items-consumed=23 person-entered-place=313
+base 900 2 conversation-started=247 spoke=380 walk-started=777 invited=86 joined-group-activity=9 relationship-changed=15 became-acquainted=100 sat-down=60 sold=46 items-consumed=27 person-entered-place=309
+base 900 3 conversation-started=240 spoke=375 walk-started=783 invited=77 joined-group-activity=7 relationship-changed=13 became-acquainted=83 sat-down=65 sold=47 items-consumed=29 person-entered-place=309
+base 900 4 conversation-started=225 spoke=340 walk-started=780 invited=98 joined-group-activity=16 relationship-changed=14 became-acquainted=105 sat-down=53 sold=43 items-consumed=25 person-entered-place=305
+base 900 5 conversation-started=260 spoke=405 walk-started=785 invited=82 joined-group-activity=9 relationship-changed=20 became-acquainted=98 sat-down=55 sold=49 items-consumed=31 person-entered-place=316
+a 900 1 conversation-started=235 spoke=354 walk-started=826 invited=84 joined-group-activity=16 relationship-changed=10 became-acquainted=99 sat-down=60 sold=46 items-consumed=27 person-entered-place=313
+a 900 2 conversation-started=249 spoke=383 walk-started=834 invited=78 joined-group-activity=16 relationship-changed=18 became-acquainted=110 sat-down=58 sold=46 items-consumed=30 person-entered-place=325
+a 900 3 conversation-started=235 spoke=365 walk-started=799 invited=70 joined-group-activity=11 relationship-changed=14 became-acquainted=102 sat-down=63 sold=51 items-consumed=33 person-entered-place=309
+a 900 4 conversation-started=263 spoke=413 walk-started=743 invited=86 joined-group-activity=19 relationship-changed=22 became-acquainted=106 sat-down=55 sold=46 items-consumed=32 person-entered-place=311
+a 900 5 conversation-started=229 spoke=349 walk-started=783 invited=71 joined-group-activity=10 relationship-changed=9 became-acquainted=105 sat-down=65 sold=45 items-consumed=26 person-entered-place=299

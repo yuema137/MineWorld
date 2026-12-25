@@ -19,9 +19,10 @@
   "ground": { "root_margin_m": 5.0, "land_margin_m": 60.0 },
   "events": {
     "bubble_seconds": 6.0,
+    "bubble_min_seconds": 2.5,
     "notice_seconds": 5.0,
     "types": {
-      "spoke": { "show": "bubble", "text": "utterance", "who": "speaker" },
+      "spoke": { "show": "bubble", "text": "utterance", "who": "speaker", "until": "until" },
       "group-activity-started": { "show": "notice" },
       "group-activity-ended": { "show": "notice" },
       "joined-group-activity": { "show": "notice" },
@@ -59,6 +60,9 @@
     "states": { "kiosk": "kiosk" }
   },
   "outdoor": {
+    "square": { "width_m": 12.0, "depth_m": 12.0, "door_from_left_m": 6.0, "dressing": [
+      { "role": "prop:lime-tree", "along_m": -6.0, "in_m": 8.6 }
+    ] },
     "park": { "width_m": 20.0, "depth_m": 15.0, "door_from_left_m": 19.0, "dressing": [
       { "role": "prop:tree_a", "along_m": -4.0, "in_m": 4.0 },
       { "role": "prop:tree_c", "along_m": 3.0, "in_m": 6.5 },

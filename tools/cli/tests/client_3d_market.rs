@@ -291,9 +291,9 @@ fn transcript(lines: &[String]) -> Vec<(Value, ActionRequest<WirePayload>)> {
 }
 
 /// The requests that walk: the 3D client walks with `move` (its own embodied stride), the 2D client asks
-/// movement's `walk-to` and then its `walk-step`s (the server plans the route). The two clients walk to Bob
-/// differently by design; P-1 compares what they do once there.
-const WALKING: [&str; 3] = ["move", "walk-to", "walk-step"];
+/// movement's `walk-to`, which the world then walks (the server plans the route; `ARC-391`). The two clients
+/// walk to Bob differently by design; P-1 compares what they do once there.
+const WALKING: [&str; 2] = ["move", "walk-to"];
 
 /// The requests of a run that are not walking, by the server's own reading.
 fn interactions(lines: &[String]) -> Vec<(Value, ActionRequest<WirePayload>)> {
@@ -875,7 +875,17 @@ async fn the_3d_market_asks_what_the_2d_market_asks() {
         "P-1: the same answers and the same facts, request by request"
     );
 
-    // P-2: the same menus, field for field, apart from 2D's walk entry and both clients' move.
+    // P-2: the same menus, field for field, apart from 2D's walk entry and both clients' move. A system
+    // refusal's `detail` is the server's prose and may name the instant it was offered at (`sleep-until`:
+    // "… after now (25202) …"); the two runs reach a step at different world seconds, so the refusal is
+    // compared by its code.
+    let reason = |reason: &Value| -> Value {
+        let mut reason = reason.clone();
+        if let Some(system) = reason.get_mut("system").and_then(Value::as_object_mut) {
+            system.remove("detail");
+        }
+        reason
+    };
     let core = |menu: &Value| -> Vec<Value> {
         menu["entries"]
             .as_array()
@@ -889,7 +899,7 @@ async fn the_3d_market_asks_what_the_2d_market_asks() {
                     e["about"],
                     e["complete"],
                     e["available"],
-                    e["reason"]
+                    reason(&e["reason"])
                 ])
             })
             .collect()

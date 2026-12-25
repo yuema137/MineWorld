@@ -278,3 +278,45 @@ def test_a_malformed_opened_record_adds_nothing_and_changes_no_count(opened: Any
     plain, _ = rendered_of(needs_raw("market-town-night"))
     rendered, _ = rendered_of(_with_opened(opened))
     assert rendered.me.holdings == plain.me.holdings
+
+
+def test_felt_lists_of_every_own_record_are_passed_on_and_others_are_not() -> None:
+    """PS-1 D-PS1-3 (T-10, M-13): every `felt` entry of my own records, any pack's, in record order, with the
+    server's words per locale; a `felt` list in somebody else's record is not mine."""
+    value = needs_raw("commute-late")
+    me = value["observer"]
+    felt_entry = {
+        "state": "stress",
+        "word": "tense",
+        "band": 1,
+        "bands": 3,
+        "texts": {
+            "en": {"state": "stress", "word": "tense"},
+            "zh_Hans": {"state": "压力", "word": "紧张"},
+        },
+    }
+    own = entity(value, me)["components"]
+    own.append(
+        {
+            "component_type": "affect",
+            "entity": me,
+            "payload": {"felt": [felt_entry]},
+            "schema_version": 1,
+        }
+    )
+    other = next(e for e in value["entities"] if e["id"] != me)
+    other["components"].append(
+        {
+            "component_type": "affect",
+            "entity": other["id"],
+            "payload": {"felt": [dict(felt_entry, word="calm")]},
+            "schema_version": 1,
+        }
+    )
+    rendered, _ = rendered_of(value)
+    assert rendered.me.needs is not None
+    felt = [
+        (line.state, line.word, line.texts["zh_Hans"].word.text) for line in rendered.me.needs.felt
+    ]
+    assert ("stress", "tense", "紧张") in felt
+    assert all(word != "calm" for _, word, _ in felt)

@@ -227,7 +227,7 @@ func _route_geometry(link: SliceLink, route: Array, visit: Callable) -> void:
 
 func _seated(link: SliceLink) -> bool:
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	if not link.client.is_seated():

@@ -1,0 +1,35 @@
+# Population profile — US adults, MBTI preference axes, T–F pooled over sex (pr-mt1-traits-social.md D-MT1-2, N3):
+# for a world that does not sample `core.natal-sex`. Identical to us-adults-mbti except T–F, whose pooled F share
+# is 59.8 %. See us-adults-mbti.yaml for the method and the `verify` status.
+format: 1
+profile: us-adults-mbti-pooled
+version: 1
+covers: adults
+
+sources:
+  mbti-manual-1998:
+    cite: "Myers, McCaulley, Quenk & Hammer 1998, MBTI Manual, 3rd ed., CPP; US national representative sample (1996), the type-distribution table"
+    status: verify
+
+distributions:
+  traits-mbti.ei:
+    normal: { mean: -0.007, p5: -0.665, p95: 0.651 }
+    clip_sd: 3
+    source: mbti-manual-1998
+    verify: "share E 49.3 %, Manual table and page to pin"
+  traits-mbti.sn:
+    normal: { mean: -0.249, p5: -0.907, p95: 0.409 }
+    clip_sd: 3
+    source: mbti-manual-1998
+    verify: "share N 26.7 %, Manual table and page to pin"
+  # F 59.8 % pooled
+  traits-mbti.tf:
+    normal: { mean: 0.099, p5: -0.559, p95: 0.757 }
+    clip_sd: 3
+    source: mbti-manual-1998
+    verify: "pooled share F 59.8 %, Manual table and page to pin"
+  traits-mbti.jp:
+    normal: { mean: -0.041, p5: -0.699, p95: 0.617 }
+    clip_sd: 3
+    source: mbti-manual-1998
+    verify: "share P 45.9 %, Manual table and page to pin"

@@ -1,0 +1,890 @@
+arm	commit	world	world_hash	args	decisions	seed	days	facts	fingerprint	faults	wall_s	status
+det-lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	1	7	22349	77c7bb13b5cbcbf2	0	1.8	0
+det-lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	2	7	22344	9f5ffd4daf20e289	0	1.7	0
+det-lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	3	7	22734	a3ce58fba3c2e92c	0	1.8	0
+det-mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	1	7	24826	aa53793331d69358	0	4.4	0
+det-mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	2	7	25226	1ce3556c6926d86b	0	4.8	0
+det-mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	3	7	24630	5ca5a747471c50aa	0	7.2	0
+det-mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	1	7	24990	f779b403efc3b52b	0	4.4	0
+det-mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	2	7	25201	9036a9b5fed88624	0	4.9	0
+det-mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	3	7	24272	89e2a55dce743f2d	0	7.1	0
+det-mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	1	7	18729	ce63bc3ac3ef2102	0	3.6	0
+det-mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	2	7	19373	5bfcebe336cbee54	0	6.5	0
+det-mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	3	7	19190	97d8ac0e58b6025a	0	3.7	0
+det-mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	1	7	25566	c236eff15ec8d035	0	4.5	0
+det-mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	2	7	25652	37498ade69616496	0	5.6	0
+det-mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	3	7	25353	42813a37112517fe	0	5.6	0
+det-pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	1	7	71821	6735019fee9db51a	0	18.6	0
+det-pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	2	7	71916	10c0823a29945d52	0	25.2	0
+det-pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	3	7	72037	e0d25d1a517e1f4e	0	15.9	0
+det-sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	1	7	34382	793a64033e373ded	0	4.4	0
+det-sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	2	7	34288	c5369377d6e4f0e9	0	6.1	0
+det-sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	3	7	34756	1afa41a1226269ae	0	4.8	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	1	30	105952	d8ac69db706784f4	0	25.7	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	10	30	106561	39d268ac9ec711b6	0	26.3	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	2	30	107531	410d4af47d675e98	0	28.3	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	3	30	106133	c890d45bb13a5e83	0	30.0	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	4	30	106234	07a1a36b136bc58a	0	26.7	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	5	30	107356	c65c9ae7f443bb71	0	24.8	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	6	30	107162	7371290c8c59c2b0	0	26.4	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	7	30	106703	1d87681dc308bc3d	0	24.7	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	8	30	107324	5b159e54e25e675f	0	24.1	0
+dur-half	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-halflife30	a15f9ccc95f201e6		a2a0e779a366a6e1	9	30	106031	b222b7ae3dc5f445	0	24.9	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	1	3	10836	88fb1effd276ad58	0	2.8	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	1	30	105917	2579817c66bb2a19	0	25.2	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	1	300	1062545	8b28ee43c33947cf	0	241.3	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	10	3	10689	f6a5a28b45346d4c	0	2.2	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	10	30	106532	8534e2f8cab3453b	0	26.2	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	11	3	11060	d37df7f0fc3303d2	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	12	3	11055	8ea31da11dd30eb7	0	2.3	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	13	3	11079	e0598ed667332320	0	2.4	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	14	3	10865	3ca13175da5e253b	0	2.4	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	15	3	10876	453ed6d03d131de1	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	16	3	10873	eba10f95e44befe4	0	2.2	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	17	3	10986	31c9a2ee1083ad38	0	2.8	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	18	3	10559	256e3e9aae928778	0	2.8	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	19	3	11062	11f8f88e4b0d71ae	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	2	3	11095	7baa897570a20bec	0	2.9	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	2	30	107525	5bb3088f24b64295	0	28.2	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	2	300	1070925	9e9fdd4c266d879d	0	240.4	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	20	3	10786	95ef1b4c96acdeda	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	21	3	10895	b4f613b5aadac9f1	0	2.3	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	22	3	11213	ee947dc73f01c176	0	2.5	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	23	3	11170	3b31f6aa68c11238	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	24	3	10979	81a66e771b05e101	0	1.9	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	25	3	11027	f1a010cb61d85e2a	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	26	3	11173	0b3bda7800539782	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	27	3	10798	de7394273a68ed4a	0	2.6	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	28	3	11013	7f5b8042bae37b21	0	2.5	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	29	3	11147	7077461d07d64381	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	3	3	10997	8af3f8765786a596	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	3	30	106087	b581d4ac2bbedebf	0	29.2	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	3	300	1054949	519594055e603842	0	242.9	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	30	3	10443	d153651e53246183	0	1.9	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	4	3	10713	0e8af395c28d18c1	0	2.0	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	4	30	106208	a5623e15dcc6d705	0	26.6	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	4	300	1058152	f4f8099163127cc5	0	242.9	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	5	3	11347	1988b39a8a8d6076	0	3.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	5	30	107367	91da57a25740b5c5	0	25.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	5	300	1061993	2d79e3866426970d	0	274.3	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	6	3	10976	b47f2bfbc56e176f	0	2.9	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	6	30	107148	a07b24d1cc86ccb1	0	26.7	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	7	3	11021	dc42eacd3eda8a87	0	2.5	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	7	30	106688	b0c82d301e805b4d	0	24.3	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	8	3	11215	74945d6bb9bfe30f	0	2.6	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	8	30	107329	5218b78a9674553e	0	24.2	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	9	3	10388	7710fa77e3b38698	0	2.1	0
+dur-mt	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	9	30	106004	72673f0de739fea4	0	23.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	1	7	18635	f1411bc1421d879c	0	1.9	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	10	7	18636	c556c293c34d6a93	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	11	7	18756	a4544832d9330ee1	0	1.7	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	12	7	18457	41b25bf38459cac5	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	13	7	18685	24211fae3e2111f2	0	1.9	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	14	7	18788	e494f91fe6834d8d	0	1.7	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	15	7	18945	504ae8fe9a553adf	0	2.5	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	16	7	18686	27fbe2a8a9e364d4	0	1.7	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	17	7	18746	f6eceeae4678cac3	0	1.7	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	18	7	19056	6dc4816ea1482c65	0	2.0	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	19	7	18451	1b1fa1185bb5b0ac	0	1.5	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	2	7	19113	5dfb01e813e45250	0	2.6	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	20	7	18741	09a8ccb3506125ad	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	21	7	18525	ff9359bf090c2549	0	2.1	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	22	7	18553	0a4584fe7275b317	0	1.9	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	23	7	18352	d027ee63b097f535	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	24	7	18910	a8b85835338260d9	0	1.5	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	25	7	18620	7c09d2c89024b577	0	1.7	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	26	7	18788	4aa9a39d866f67c3	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	27	7	18877	7ff0e329150cf060	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	28	7	18939	fbbf8ee5698a0e41	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	29	7	18773	fce5dc881c19682e	0	1.7	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	3	7	18763	d669a72b7c670d84	0	2.4	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	30	7	19010	95062f3889df1b1e	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	4	7	18807	bc1d3c2c081c04d3	0	1.9	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	5	7	18616	9f6ce541cec67fd0	0	1.8	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	6	7	18443	c6a7d402b204d014	0	1.6	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	7	7	18680	c36187edd374b6e8	0	1.9	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	8	7	18868	557847bb1a36ea40	0	1.9	0
+lk-half	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --seat-model alba=motivated --seat-model celia=motivated --seat-model elin=motivated --seat-model greta=motivated --seat-model ines=motivated	41ad28804ee6c3de	9	7	18918	633a37ab9de1849c	0	1.7	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	1	7	15454	c3af5cf91645ac5e	0	1.7	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	10	7	15748	1d6ba8eac3aa2fbe	0	1.3	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	11	7	15370	31b101c6da47e953	0	1.3	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	12	7	15611	bc3f0b9d83b7fa0e	0	1.6	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	13	7	15265	417c8bf0e50a1c09	0	1.4	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	14	7	15679	51da8a8258933dfa	0	1.5	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	15	7	15515	11e96e1ea57c7693	0	1.8	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	16	7	15504	cebb1812353546df	0	1.5	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	17	7	15612	59afa3b820d47d18	0	1.6	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	18	7	15396	7e9cadda96c32e8b	0	1.4	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	19	7	15308	08c4832a939c7f58	0	1.2	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	2	7	15613	e6412ef76e91af36	0	3.0	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	20	7	15648	68eec58054553208	0	1.2	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	21	7	15650	dcb5eb6b922844bb	0	1.5	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	22	7	15567	f823d1cf18a301a7	0	1.5	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	23	7	15514	3afa2185aef98fc7	0	1.4	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	24	7	15670	7894a8c4455b2c4e	0	1.3	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	25	7	15455	983e8b077a68a9bf	0	1.4	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	26	7	15411	e1c11ad755cb85c2	0	1.7	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	27	7	15751	36a9cc806c607d42	0	1.4	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	28	7	15250	e6f560b6015ff9c2	0	1.3	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	29	7	15475	0f6d151daf9ed001	0	1.3	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	3	7	15567	f4a97eadd08f34a5	0	1.6	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	30	7	15550	d1d3ebdb8d0a9d4a	0	1.8	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	4	7	15404	72fc4d4944e78b4e	0	1.4	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	5	7	15430	7bf5d82bfee2ba75	0	1.6	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	6	7	15508	fa58ed69ae7fda56	0	1.9	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	7	7	15503	d9f8512c6c516947	0	1.7	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	8	7	15467	ac9232f675352bd2	0	1.6	0
+lk-motivated	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	9	7	15597	205182724f530074	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	1	7	12158	182913724ede69c5	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	10	7	12386	414309913abcde16	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	11	7	12675	248c192524ffc826	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	12	7	12405	f163c0260c3f79d9	0	1.4	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	13	7	12701	22d20022a2a44ac7	0	1.6	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	14	7	12408	a778d85dc76a8a3f	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	15	7	12412	5ea93955fddd0003	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	16	7	12868	315422d5ead13e96	0	1.2	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	17	7	12683	cb8c2c99914d6400	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	18	7	12410	3fb05195263e63e4	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	19	7	12411	c7d65e8521fbcba2	0	1.2	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	2	7	12505	873acbd670cf3ad4	0	2.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	20	7	12308	6892913292988764	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	21	7	12485	34672b3f64024e66	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	22	7	12629	a4159150b2ca5623	0	1.4	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	23	7	12578	77ea4fa72b4dbdda	0	1.6	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	24	7	12445	0925fe108f875923	0	1.2	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	25	7	12571	96074fc3131e11aa	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	26	7	12827	7a9d532bbaa24419	0	1.4	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	27	7	12940	e615d6686e6798ef	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	28	7	12365	bab390b5a1f9120e	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	29	7	12531	573439081913a1ce	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	3	7	12783	06c562b47918312f	0	2.0	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	30	7	12790	d9e65dc560a4919f	0	1.4	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	4	7	12161	873b1391421df424	0	1.7	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	5	7	12351	f8f94513db2d51aa	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	6	7	12169	055d87d70c021ae8	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	7	7	12353	da8a1f34b321e314	0	1.5	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	8	7	12227	9f756f048c0029f8	0	1.3	0
+lk-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/lk-norel/lakeside	de98975ff132e0db	--packs entities --packs presentation/mineworld-default --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	0fac667ce4f28ee0	9	7	12560	e6e266635458a023	0	1.4	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	1	7	22349	77c7bb13b5cbcbf2	0	2.0	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	10	7	22348	d7f070d17106902c	0	1.7	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	11	7	22332	c3c74a12b5343996	0	1.8	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	12	7	22330	98a3abe7a755d8cc	0	2.1	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	13	7	22347	c3aad5d21fa09da6	0	1.9	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	14	7	22389	9c90619f2ef0959b	0	2.1	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	15	7	22475	da706f46a3f6deed	0	2.2	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	16	7	22194	8b0e1f78b3f5442f	0	2.0	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	17	7	22162	44ac508ca858ba85	0	2.1	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	18	7	22766	b2ef3935f9c5f668	0	2.0	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	19	7	22290	fd59e9fb6ad119ca	0	1.7	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	2	7	22344	9f5ffd4daf20e289	0	3.8	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	20	7	22493	3dd3d6e2e5b6a2e3	0	1.9	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	21	7	22358	88b00ce63c9fef32	0	2.1	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	22	7	22235	ebf5195cc9a37221	0	2.2	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	23	7	22092	3adbd4da40cb0d58	0	1.7	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	24	7	22605	1e7e3eaf2e0585ce	0	1.7	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	25	7	22435	abfa9119be8d3814	0	2.0	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	26	7	22672	b816a63d92201091	0	2.0	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	27	7	22357	4f3c3d76e2b97ec9	0	1.7	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	28	7	22535	f804b8f3bc8d7cd0	0	1.8	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	29	7	22418	6203e83e65df0851	0	1.7	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	3	7	22734	a3ce58fba3c2e92c	0	2.1	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	30	7	22519	1f4783745be539ae	0	2.0	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	4	7	22406	1adbeecfaf1ab407	0	2.1	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	5	7	22172	0b0e0fc103d68b71	0	2.2	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	6	7	22389	489a95d78682e4c7	0	2.0	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	7	7	22614	1aa0f9b2e0e1078c	0	2.1	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	8	7	22256	683feaee9b751824	0	2.3	0
+lk-rule	a7559b9d715f	worlds/lakeside	d2d42c3db7ebc980	--packs entities --packs presentation/mineworld-default	world-default	9	7	22679	153b110289780d09	0	1.7	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	1	7	24826	aa53793331d69358	0	6.9	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	10	7	24662	8918bc0dbca6be45	0	9.4	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	11	7	24799	e0349fd2c23b2c1b	0	4.6	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	12	7	25361	8b0f8fc509299d00	0	6.8	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	13	7	25149	031cde403b2d8405	0	4.7	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	14	7	24922	2764904bc80bcd6b	0	10.5	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	15	7	25114	ff9b8473aa89c6e0	0	5.3	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	16	7	24423	5c3fd5bdbd21a16c	0	5.0	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	17	7	25086	dd1d17bec29e06c0	0	5.4	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	18	7	24087	d63fc74c1ed79fe3	0	4.7	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	19	7	25253	d96128c0cc0cbb14	0	5.5	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	2	7	25226	1ce3556c6926d86b	0	5.5	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	20	7	24762	db508b6af298c4e0	0	5.0	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	21	7	25319	531ac2f5f5416a66	0	8.4	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	22	7	25587	75004f3335817170	0	18.6	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	23	7	25346	a14d1c6646799c86	0	13.3	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	24	7	25094	8bae1b5809953241	0	7.7	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	25	7	25071	f7c84ab784f533f6	0	6.2	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	26	7	25269	56f8c0636c85aa2a	0	6.5	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	27	7	24733	b5a900f244215f51	0	4.2	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	28	7	25318	ff410fb490516e6f	0	5.8	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	29	7	25046	8bbb903fc1987b37	0	5.6	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	3	7	24630	5ca5a747471c50aa	0	4.4	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	30	7	24174	c9ca69e9bce11c92	0	5.5	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	4	7	24769	130688ecefc91d4c	0	5.6	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	5	7	25404	555c1997130b42a1	0	5.0	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	6	7	25034	4bf8847b438a64ab	0	6.2	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	7	7	24971	fe15864446e21ef4	0	6.1	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	8	7	24873	295a0779cf02a756	0	6.0	0
+mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	9	7	24207	5698792a8b0968c7	0	5.6	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	1	7	25679	97fee10c675243c6	0	6.0	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	10	7	24801	122a92376dcf08e5	0	5.2	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	11	7	25090	37c6887546d44380	0	5.0	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	12	7	25681	4e16d3fdb9b9d5b5	0	7.8	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	13	7	25262	8f5c8d00dc3c00c7	0	4.7	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	14	7	25087	08daff3a8d9aa09c	0	9.1	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	15	7	25118	021b6ed9e96fa9c8	0	5.4	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	16	7	25519	be571ac3c4f7d27a	0	5.9	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	17	7	25210	eca11c3ff615bbdc	0	5.2	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	18	7	24968	565498381421dc9a	0	5.0	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	19	7	25228	81168fa4af744c11	0	5.5	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	2	7	25577	2eee4cc4836cdc5c	0	4.6	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	20	7	24741	03508d0474586452	0	6.0	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	21	7	25363	b716660590d4958a	0	6.3	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	22	7	24987	99c577429e900952	0	15.6	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	23	7	25970	1927486cbc88be67	0	8.4	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	24	7	25151	8b5a797bf63a7ef2	0	12.8	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	25	7	25507	e1ff7b2c332ed9c6	0	7.2	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	26	7	25592	eba7587441c2a172	0	5.5	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	27	7	25027	66e5ff3913a0a35d	0	5.4	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	28	7	25426	74da8d962a873bff	0	4.7	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	29	7	25273	616ece01e656e07b	0	5.2	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	3	7	24659	f5577d85addab939	0	4.6	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	30	7	24523	edfd392e8bf32692	0	6.7	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	4	7	25040	841b4a65add55f13	0	5.7	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	5	7	25265	6114cd1defbb6d5d	0	5.1	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	6	7	25109	b1e6e7bc4cdb6f80	0	5.2	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	7	7	25527	5c29c33365bfd65e	0	6.9	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	8	7	25375	7363de4a8931cd6e	0	6.2	0
+mt-cafe-inviteban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban	4c3d18836406b119		a2a0e779a366a6e1	9	7	25013	bb8dbe193710478e	0	4.8	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	1	7	24990	f779b403efc3b52b	0	5.8	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	10	7	24681	7413048893284712	0	5.0	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	11	7	24446	c0ac5fe77381c3ab	0	6.0	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	12	7	25116	e65746c2ecd4a983	0	8.1	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	13	7	25441	d80210f85aefa326	0	4.7	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	14	7	24662	75f4f1748cf0f8d5	0	10.7	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	15	7	24908	abe23b2f8eea3025	0	5.4	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	16	7	24696	e5bfc7aa41e6ac71	0	5.9	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	17	7	25292	886ff6b113aaedc0	0	5.4	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	18	7	24715	5242a9e232761d45	0	4.8	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	19	7	25612	acb31695c28ed908	0	5.1	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	2	7	25201	9036a9b5fed88624	0	4.6	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	20	7	24679	8aee477618f5d32b	0	4.4	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	21	7	26163	3e764615c2a9f48d	0	5.6	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	22	7	24708	da7704241c6d82ab	0	16.1	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	23	7	25246	4c432d91205238bc	0	8.5	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	24	7	24996	b06b08b11bf57ca7	0	14.2	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	25	7	25297	151b1b0617207e34	0	8.9	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	26	7	25456	55117ed6475d1d65	0	5.2	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	27	7	24900	1838e77e959d4da9	0	4.6	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	28	7	25178	a807c94d8c7ee722	0	4.8	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	29	7	25137	aab808e1e88638a3	0	5.5	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	3	7	24272	89e2a55dce743f2d	0	4.5	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	30	7	24036	f07597efd001620d	0	4.9	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	4	7	24710	0e882a1d6725f99a	0	5.8	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	5	7	25074	ee9529c04aa66510	0	5.3	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	6	7	25220	cddb0dd2b7386bb0	0	5.9	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	7	7	24758	a655fba7acc714c6	0	6.3	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	8	7	24699	7864ccec23a874b1	0	5.8	0
+mt-cafe-talkban	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban	bb5c47d0aadc451b		a2a0e779a366a6e1	9	7	24916	e4c9aa4bccf61cb0	0	5.4	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	1	7	18729	ce63bc3ac3ef2102	0	4.5	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	10	7	19011	de57d303fd845cd0	0	4.2	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	11	7	19063	14766f38902062a0	0	5.5	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	12	7	19039	68f552b4f5bc90e7	0	3.7	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	13	7	19274	fad444b509aa252d	0	9.3	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	14	7	19166	efdfbb3ab79f6bdd	0	4.7	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	15	7	18800	af7ca9dd2d9a22b4	0	4.2	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	16	7	19012	5beabb078ae3a8e7	0	3.8	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	17	7	19032	5bf432f109f3d04d	0	4.0	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	18	7	18954	95bb222bbb43e621	0	4.8	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	19	7	19248	fbd23930ca4816d6	0	4.1	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	2	7	19373	5bfcebe336cbee54	0	5.0	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	20	7	18852	597bd45f4e80ceae	0	4.5	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	21	7	18798	acffd9ed58ef018c	0	12.1	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	22	7	18919	fb28df2c9b5741b0	0	21.2	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	23	7	19270	3f92dc7466b0713b	0	6.5	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	24	7	18895	a7779e33ad96e09e	0	7.0	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	25	7	18842	fff890a8895a45f6	0	5.7	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	26	7	18898	26cd19815fa25032	0	4.2	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	27	7	18724	734b88e08f9c3204	0	4.7	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	28	7	19182	1fb546c4442e7229	0	4.9	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	29	7	19147	c290b7793f6213fd	0	4.5	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	3	7	19190	97d8ac0e58b6025a	0	4.5	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	30	7	18648	3553449c63f0eda1	0	7.8	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	4	7	18919	e247d2dc8bd4b876	0	3.9	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	5	7	19129	7572767b7046b38b	0	4.8	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	6	7	19145	9c9efa6ac1109607	0	4.6	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	7	7	19176	91e6596324510c8b	0	5.0	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	8	7	19173	8a093b3e527934a2	0	4.1	0
+mt-motivated	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	9	7	19063	87e3cd46591c2f27	0	8.1	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	1	7	24657	063bc20f602b8aa3	0	5.0	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	10	7	24492	4cc6782da02bff26	0	4.4	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	11	7	24610	bd73dd1a51ecc0ea	0	4.4	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	12	7	25198	72a1facf41d74ecc	0	5.1	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	13	7	24967	bd488f6a2c087405	0	5.5	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	14	7	24730	5fbf1fad7fe3be8d	0	5.5	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	15	7	24939	2c44d2ab45795c89	0	5.5	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	16	7	24239	4c7a69e6fd8b00e1	0	4.4	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	17	7	24901	4e45ea99cd66eb5d	0	4.7	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	18	7	23916	c901d1dce64afaaf	0	5.2	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	19	7	25083	63be4b76696ddd69	0	5.0	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	2	7	25058	d21a8ffeb9c6a112	0	5.7	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	20	7	24585	38a6820731073049	0	5.8	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	21	7	25151	658a7a8b1781c58c	0	4.3	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	22	7	25401	7cfd5961812bf181	0	6.8	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	23	7	25168	77a97c4453b4b4d5	0	6.6	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	24	7	24919	c777638af4803dd1	0	7.4	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	25	7	24891	c24dd7dd6fc0b66a	0	5.5	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	26	7	25089	d1b126a6b28bef88	0	4.0	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	27	7	24561	d07b0098442778de	0	7.0	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	28	7	25141	780cacd4eb92a2a4	0	4.7	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	29	7	24879	26b86c56d0fe25c8	0	4.9	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	3	7	24449	a23d74bb98091f1b	0	4.3	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	30	7	24004	8ac952c02bad59c9	0	5.8	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	4	7	24593	96289c653977d306	0	8.6	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	5	7	25234	6c85fc2f72b63983	0	5.3	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	6	7	24865	ca83f48a8d51e165	0	5.5	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	7	7	24796	1e9eebf223f431e4	0	5.6	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	8	7	24684	a5aa7d49968b811e	0	6.2	0
+mt-norel	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel	aabcf4455b24cf3f		a2a0e779a366a6e1	9	7	24028	9b449358eb960aa6	0	5.4	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	1	7	25810	7b564b525e21f26d	0	6.3	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	10	7	26159	d475f46b8b0f643f	0	5.8	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	11	7	25783	1c1628ccb10ea806	0	7.1	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	12	7	26646	46249c1f79cc1ca9	0	5.0	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	13	7	25877	fcfb282d1634420e	0	13.1	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	14	7	25669	b671aba29a217569	0	5.9	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	15	7	25926	a4489d971036cdc2	0	5.6	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	16	7	26399	725540fbf28fb669	0	5.0	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	17	7	26116	6f886d0198dd3e5a	0	5.2	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	18	7	25151	8c43fc7935d0c6ef	0	6.2	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	19	7	25707	5e329a6241b16921	0	5.0	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	2	7	26054	fdf4657cb577b487	0	6.2	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	20	7	26374	a5e10d9fdc38e5fc	0	10.3	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	21	7	26335	8a67bed977eb1513	0	16.3	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	22	7	25961	275887e9eaee6693	0	23.5	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	23	7	26594	fe0e3d503bba2cd2	0	12.1	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	24	7	26444	377e769de96fc979	0	8.8	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	25	7	26059	c2e6f9e08335032b	0	8.4	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	26	7	26130	1391f31cc7722e65	0	5.1	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	27	7	26155	38a7d50bcf652087	0	7.4	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	28	7	26061	f4d5f6ec31e06864	0	6.8	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	29	7	26020	d7e299880d914492	0	5.6	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	3	7	25927	50d0d542abb514eb	0	7.1	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	30	7	25378	7d3b0f7f67a364b8	0	11.9	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	4	7	26250	c19cf578771db7c4	0	5.5	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	5	7	26123	bd638af589369aba	0	5.5	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	6	7	26271	cfaaca07b2960de7	0	6.1	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	7	7	25963	fe22dc6d06412342	0	6.1	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	8	7	25756	9406c1a17a6e7363	0	5.6	0
+mt-nowake	a7559b9d715f	worlds/market-town	f4c52aee22171658	--decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml	3c1981e97904a7ce	9	7	25135	c9893d2fd764dbfa	0	6.8	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	1	7	24826	63cdf579f7ee3fec	0	6.9	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	10	7	24662	c23894cc9d965ec9	0	4.8	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	11	7	24799	e0ee0bdc8075797f	0	6.0	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	12	7	25361	e6aee19bdb9ef934	0	5.7	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	13	7	25149	84c3eeb3ad2dc0b9	0	4.9	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	14	7	24922	d20e9c84dff0f977	0	7.5	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	15	7	25114	745afdd6731fe974	0	5.6	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	16	7	24423	8ae51a3d29744c58	0	4.5	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	17	7	25086	3bb2215fbffbd6cc	0	4.8	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	18	7	24087	9e82bf5a42266d07	0	5.5	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	19	7	25253	cd105b964b020ce8	0	5.5	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	2	7	25226	c90d0eea4b5d745f	0	5.0	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	20	7	24762	186d4a38b0b8dc8c	0	7.6	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	21	7	25319	656d1067df16b47a	0	7.2	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	22	7	25587	e6ad0dc44d8e862c	0	7.8	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	23	7	25346	f0d974de7d7e60d2	0	11.3	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	24	7	25094	70512c8b9454211d	0	7.1	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	25	7	25071	60c38017ee03f75a	0	8.1	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	26	7	25269	b04ac869d259241e	0	4.9	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	27	7	24733	0a4f3d97c0dc8d55	0	4.4	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	28	7	25318	6e91a8008541d58b	0	4.7	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	29	7	25046	d8a8b093caac8383	0	4.9	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	3	7	24630	bb3e38fc8ed1ef3e	0	5.3	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	30	7	24174	95b99e9f2bb5c1be	0	6.8	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	4	7	24769	01064d2c215b5578	0	5.0	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	5	7	25404	1970d016b82725d5	0	5.0	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	6	7	25034	67d66a5aafc42117	0	5.3	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	7	7	24971	2e51770f700f2698	0	6.1	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	8	7	24873	817e70b8766d4d5a	0	6.1	0
+mt-placebo-currency	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency	6f750b7b0877742f		a2a0e779a366a6e1	9	7	24207	813dbb2483680443	0	5.7	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	1	7	24449	432a3325f1ef3239	0	6.9	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	10	7	24802	f81999495df3815a	0	5.9	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	11	7	24770	5257e25aeee1a272	0	4.5	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	12	7	25073	32c2f39b68b4004e	0	7.3	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	13	7	25056	ae9788bceaf42b35	0	4.6	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	14	7	24391	a1be70a334fabc41	0	9.7	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	15	7	25235	41536c81e1762dde	0	5.3	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	16	7	24728	0bfc7ecae5a4c0a7	0	5.1	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	17	7	24894	aafa40161eb4bee1	0	5.6	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	18	7	25226	ac59dcfc0463d61c	0	4.9	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	19	7	25259	683cd1a479e668fb	0	5.3	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	2	7	24921	b31c1751c221531f	0	5.1	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	20	7	24497	5176f8d11096f14e	0	4.9	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	21	7	25036	71fdcc0d43251a87	0	7.9	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	22	7	25658	b5cf40538ba1537b	0	17.9	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	23	7	25114	7414f7930bb907b8	0	9.8	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	24	7	24586	c6bdd244080a8055	0	7.8	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	25	7	25411	a0e28ea0ff33d555	0	6.5	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	26	7	25122	c256469c0169e59c	0	6.0	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	27	7	24626	7a032ff7407378e2	0	4.1	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	28	7	25811	ab1f1373454fb909	0	4.9	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	29	7	25086	1dd66d4a681124bb	0	5.6	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	3	7	24210	38450881c0b6c512	0	4.4	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	30	7	23948	948e37b2717f7bf3	0	4.8	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	4	7	24758	fe2e6c4034c48a7d	0	5.4	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	5	7	25085	d1c005db3a8d0954	0	5.0	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	6	7	24791	ab6d127f991d90e0	0	6.3	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	7	7	24756	447195e1aeb3e225	0	6.0	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	8	7	25070	934bcbe5653415c9	0	5.8	0
+mt-range1500	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500	1c44d1ae7ede88e2		a2a0e779a366a6e1	9	7	24761	d07271b87d8731f7	0	5.7	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	1	7	24328	79da2d0226ab356e	0	5.7	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	10	7	24913	05816e914f799453	0	5.2	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	11	7	24539	28dcf7d60d4db73b	0	7.0	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	12	7	25636	e142659cec278654	0	8.1	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	13	7	25091	74e1bcaba746c954	0	4.5	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	14	7	24911	4ae7fff4b49cc458	0	9.8	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	15	7	24684	205c0b09958b6a34	0	5.3	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	16	7	24515	d73e1d920ac2700f	0	4.6	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	17	7	24989	9640114110f7a388	0	5.4	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	18	7	24225	17744749ec3d3a17	0	4.7	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	19	7	25381	fb37ce9530d29ea9	0	5.3	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	2	7	25303	577bcbdbc6a1d21b	0	5.0	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	20	7	25077	b065b58cd4c55764	0	4.6	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	21	7	25264	c96dfb188a7d904f	0	5.4	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	22	7	25148	10b42db10174af5b	0	18.3	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	23	7	24976	f70838c363b9cc82	0	7.5	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	24	7	24456	84c85539b766d7b5	0	7.7	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	25	7	25740	4303ac52f8b9e764	0	9.1	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	26	7	24905	9499e2d0a2f789f5	0	5.4	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	27	7	24242	a2d8270d1247fd4d	0	4.5	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	28	7	25217	639975eacf2d5b6c	0	4.6	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	29	7	25319	9aa761bed3c623e1	0	5.6	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	3	7	24817	8ab4afd5440f5919	0	4.6	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	30	7	23851	a7005cba2878ee09	0	4.8	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	4	7	24602	b7687661de51a752	0	5.8	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	5	7	25212	db3c26072b44bb06	0	5.3	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	6	7	25168	856ee16f6668f83c	0	6.3	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	7	7	25066	3c46f3189b5028f1	0	6.6	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	8	7	24847	3bf7720facfc1231	0	5.6	0
+mt-range6000	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000	f27f143e6176329a		a2a0e779a366a6e1	9	7	24757	f20f777ad7767514	0	5.3	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	1	7	24821	b26e1414f7235b74	0	6.1	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	10	7	24650	fadcc0956c16c99d	0	5.0	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	11	7	24798	4177519094208043	0	6.8	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	12	7	25355	d1d7dcfb387e3189	0	4.8	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	13	7	25153	9890d8bb74ad7ddb	0	12.5	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	14	7	24930	878a9505700e184d	0	8.2	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	15	7	25115	b97692525ddb4877	0	5.4	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	16	7	24417	3e04f18d262b599b	0	4.6	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	17	7	25082	4acfcf37a8cbb864	0	5.0	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	18	7	24079	b72cd9b3462994d9	0	5.7	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	19	7	25260	20a6a8acbed4d488	0	5.3	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	2	7	25225	77fdf32a4702f1b0	0	4.7	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	20	7	24757	97727b3581ad3069	0	10.9	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	21	7	25332	729700fd2f73beec	0	15.6	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	22	7	25572	be4fc975766a7486	0	14.7	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	23	7	25358	b9cb36b9698db398	0	11.1	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	24	7	25094	a965c13707057466	0	6.3	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	25	7	25076	1fa25c586e36b552	0	7.7	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	26	7	25271	531e5f9535c2f31e	0	4.2	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	27	7	24741	605988152cc7b5cd	0	7.2	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	28	7	25317	4370da8f192d6d86	0	5.2	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	29	7	25056	9ea774e42c046124	0	5.5	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	3	7	24636	cd10a6da43b634bd	0	6.8	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	30	7	24176	406f2cd826787034	0	5.3	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	4	7	24777	876cbaab16e44f7c	0	5.7	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	5	7	25411	df202bffc3854a62	0	5.5	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	6	7	25045	5048fd3ed71be80e	0	6.4	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	7	7	24977	3adea639bdc483b3	0	5.8	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	8	7	24876	ae540ce484dbee52	0	6.0	0
+mt-rel-decl100	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100	346f07dc8c966b80		a2a0e779a366a6e1	9	7	24216	271b40d1446cffb9	0	7.1	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	1	7	24841	034ac6fff2754f6e	0	7.5	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	10	7	24677	704ff4dcc903420b	0	4.8	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	11	7	24813	e2d3797e9745849b	0	6.0	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	12	7	25374	4a434e9fdba2fdc9	0	4.9	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	13	7	25161	256a0915d823a5a9	0	10.8	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	14	7	24934	212a009bff3b2df3	0	6.7	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	15	7	25135	c142cde8f4af9cf4	0	5.4	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	16	7	24430	88d98d2e12140cd6	0	4.6	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	17	7	25101	07f68ee472c54245	0	6.0	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	18	7	24105	366e57f73f04e5a5	0	5.8	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	19	7	25264	008f56ed0f0f07b0	0	5.2	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	2	7	25233	c7b7f012808e6712	0	4.8	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	20	7	24785	cfffb867526510f8	0	5.3	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	21	7	25333	b9949f1dd9a18a95	0	12.3	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	22	7	25598	9bcf3ecf5976fa0a	0	10.7	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	23	7	25355	e6d595e165523a67	0	11.3	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	24	7	25111	c797a328a58deb5c	0	8.4	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	25	7	25083	61f94538f9dd87f0	0	6.7	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	26	7	25282	2c0c5b80fdd56698	0	4.7	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	27	7	24740	ea662f8b634d64ae	0	5.2	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	28	7	25326	e5e0e805caf689e8	0	5.3	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	29	7	25059	ec8a44e1e01787f9	0	5.3	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	3	7	24640	cf87706b82e1811b	0	5.0	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	30	7	24188	746ed1e14d833edd	0	4.8	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	4	7	24781	6c4b48e85db016d5	0	6.6	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	5	7	25421	9ba765f0bbb538f2	0	5.5	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	6	7	25045	9ad8d2fe08241428	0	6.6	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	7	7	24985	8684936281756419	0	6.0	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	8	7	24893	a1eb988605e63c58	0	6.3	0
+mt-rel-f20	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20	93e479c61d2a9ab9		a2a0e779a366a6e1	9	7	24221	f7a5d86d3e6e1d9f	0	7.1	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	1	7	24808	217833cfcf90f622	0	7.7	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	10	7	24641	a177ab085b902e83	0	4.7	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	11	7	24785	cc489a3f069597bd	0	5.7	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	12	7	25349	a9070b7352cc55e7	0	4.7	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	13	7	25138	c1283bf268e5f3c3	0	9.7	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	14	7	24905	bc076848077df6fc	0	5.8	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	15	7	25099	32a6cb3808bde0f9	0	5.5	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	16	7	24401	5b53b0a00edf1bb7	0	4.5	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	17	7	25076	1ec755614d37650d	0	7.3	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	18	7	24075	d00f4fcde4e09767	0	5.7	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	19	7	25242	f2a8a4b879beb085	0	5.2	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	2	7	25209	03a07917369af19e	0	5.2	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	20	7	24750	74ec282eaba03885	0	5.9	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	21	7	25311	e6218f1dd42ac268	0	12.1	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	22	7	25562	5827c3bf6d688f42	0	10.9	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	23	7	25337	dd872db53a6ece9a	0	11.0	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	24	7	25087	f8fc87f8df30b00b	0	9.0	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	25	7	25062	ea4becf462d25863	0	6.5	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	26	7	25254	0cd1384dd0b01593	0	4.4	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	27	7	24721	10cf33776d88a07b	0	5.8	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	28	7	25293	391ea785961f43d1	0	5.6	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	29	7	25038	b21ea4113ae3a5c1	0	5.4	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	3	7	24611	60c74e195b2921be	0	4.9	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	30	7	24158	dcfdc7e70a65b8e4	0	4.9	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	4	7	24756	0d1b03264c0ff024	0	13.0	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	5	7	25390	fc4e0b62d31ef03f	0	5.5	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	6	7	25018	fe049c991be0284b	0	5.9	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	7	7	24958	75cc2079e4b19259	0	6.0	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	8	7	24854	5cd138a21bf9f80f	0	6.5	0
+mt-rel-f5	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5	e75e36067572500c		a2a0e779a366a6e1	9	7	24196	849f2f538ffd3c64	0	6.3	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	1	7	25623	225c51beae4cf120	0	6.7	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	10	7	25231	a136d0dca5bc238c	0	4.6	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	11	7	24788	1370a34b7aa7a429	0	5.5	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	12	7	25335	29b936e12e5b8b7c	0	6.4	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	13	7	25896	19b07a7becb1bdeb	0	4.7	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	14	7	25346	862500a45ac4cc9e	0	5.3	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	15	7	25697	5fef85d489ff3707	0	5.2	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	16	7	26012	c607dda777afbcaf	0	4.4	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	17	7	25643	42813c667ccbd873	0	4.7	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	18	7	25787	209a124208846c7a	0	6.6	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	19	7	25286	9f70167f97c14dea	0	5.1	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	2	7	25512	1eb31b32c8157b1d	0	5.3	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	20	7	25580	8fd2f7ca2a549773	0	12.6	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	21	7	25730	fcba5dc13bc57443	0	7.6	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	22	7	25921	6a63bfd10474c37e	0	13.0	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	23	7	25774	3a7c87dca708b0fc	0	10.9	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	24	7	26150	b9da670d1f0c18a7	0	7.6	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	25	7	25957	f2f4216e9fca1d12	0	7.8	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	26	7	25759	f1ef78dde83c56e0	0	4.5	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	27	7	25431	228ef5a4708a1220	0	5.0	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	28	7	25901	42e3310d310f7679	0	4.6	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	29	7	25618	bf32ba62470f33ba	0	4.7	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	3	7	25277	e8e252d489510fb3	0	5.1	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	30	7	24569	874222770dbe1ff0	0	10.5	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	4	7	25550	b343713022661601	0	5.0	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	5	7	25413	1056325ee2c87a80	0	4.9	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	6	7	25544	9914e828269e2665	0	6.2	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	7	7	25432	af42c59e39af3f82	0	6.0	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	8	7	25441	2b320bf5dc9b789b	0	6.5	0
+mt-remember-off	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off	3ed84feb3809cf4c		a2a0e779a366a6e1	9	7	25435	177bdb8239dac2e8	0	5.9	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	1	7	24826	82a5b9ec2ec4c878	0	5.6	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	10	7	24662	17e2a4645d7d912d	0	4.7	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	11	7	24799	519ed191dd7ad26b	0	4.8	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	12	7	25361	c9655c4333249f88	0	5.9	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	13	7	25149	d3dd981ba10d59d5	0	5.0	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	14	7	24922	35911df9d2fe655b	0	5.6	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	15	7	25114	84e1c61eef707fc8	0	5.7	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	16	7	24423	c0721f28a1288fd4	0	4.5	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	17	7	25086	ecb55f870a862bd8	0	4.8	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	18	7	24087	dc4236683d1d0883	0	5.7	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	19	7	25253	695365e17f16d0ac	0	5.3	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	2	7	25226	3dbba4e8ad91874b	0	5.0	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	20	7	24762	20d948ace5038d60	0	11.0	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	21	7	25319	00bd6f98be033a06	0	5.5	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	22	7	25587	f7a1062e76bc4850	0	7.4	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	23	7	25346	57c5487a1a1e4ce6	0	9.4	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	24	7	25094	4b1f4b02729af9e9	0	6.6	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	25	7	25071	cd4ee9946370f58e	0	8.3	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	26	7	25269	c64bb13e565efa62	0	4.8	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	27	7	24733	0ec01ae8a5310801	0	5.3	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	28	7	25318	1d6ba0619b3f1197	0	4.7	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	29	7	25046	c80395536f887e1f	0	5.0	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	3	7	24630	29773749044ad36a	0	7.0	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	30	7	24174	ea25ad971ff00492	0	9.5	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	4	7	24769	3417a4bdb855e66c	0	5.7	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	5	7	25404	0e7e729aed29c6f1	0	5.3	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	6	7	25034	58fd7630abe8aa63	0	6.1	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	7	7	24971	daec37cc2d579d1c	0	7.7	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	8	7	24873	84da3f9e2867f8de	0	5.9	0
+mt-scarce	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce	f0279086871d8787		a2a0e779a366a6e1	9	7	24207	0108c412627a41af	0	5.3	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	1	7	24826	32586ace4bc12207	0	5.3	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	10	7	24662	9eeebe0e7d5ec336	0	4.7	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	11	7	24799	2c91563b87db3d48	0	4.5	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	12	7	25361	94b0d6d4c71a0211	0	6.2	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	13	7	25149	3b315bee0d178650	0	5.7	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	14	7	24922	48c6b46c1aca7e3e	0	5.6	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	15	7	25114	8527eaf4fc8f600f	0	5.6	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	16	7	24423	d535555da0a7f501	0	4.6	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	17	7	25086	4b5e9d1305a1c569	0	5.0	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	18	7	24087	f13050c553276b2e	0	5.2	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	19	7	25253	879c2bf04c66621d	0	5.2	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	2	7	25226	f3b6ea704149698e	0	5.1	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	20	7	24762	8bbf2b49f37f79e3	0	10.0	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	21	7	25319	8169fb0b02bc7a75	0	4.5	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	22	7	25587	377ee559a3c754e1	0	7.5	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	23	7	25346	2a465c81f7b8ccf9	0	6.7	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	24	7	25094	0db203d3b968a9b6	0	6.9	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	25	7	25071	03ca984b635fdc71	0	6.2	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	26	7	25269	9266d0b1da240385	0	4.4	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	27	7	24733	c903741417fb4974	0	7.6	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	28	7	25318	1b32475b49190c6e	0	4.8	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	29	7	25046	8646dfb2d41b10a4	0	5.4	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	3	7	24630	ddfad31125802617	0	4.7	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	30	7	24174	259168f65028a699	0	10.7	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	4	7	24769	b966b32a077baf81	0	5.4	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	5	7	25404	93a2b1d4508638fa	0	5.5	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	6	7	25034	52c200d0b26de7e2	0	7.6	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	7	7	24971	b16baf93002f163f	0	5.7	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	8	7	24873	8139509bcd23c5bb	0	6.0	0
+mt-scarce6	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6	2351a7eef37d3773		a2a0e779a366a6e1	9	7	24207	025c1671908b4f3a	0	5.3	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	1	7	25566	c236eff15ec8d035	0	5.8	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	10	7	25360	64c1b483ee4f28ae	0	5.0	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	11	7	25185	b5dca58856e70ac4	0	5.0	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	12	7	26391	ece601bb8e286f09	0	6.0	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	13	7	25919	c995310556a02479	0	5.4	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	14	7	25288	cef73f6a827e9863	0	7.3	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	15	7	25227	61de5e749df9bff3	0	5.8	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	16	7	25074	f49d79284183347d	0	5.0	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	17	7	25801	2c8fa906ef40af27	0	4.9	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	18	7	25134	95f27b19db989ce7	0	5.3	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	19	7	25823	2ca347f9673996b3	0	5.5	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	2	7	25652	37498ade69616496	0	5.1	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	20	7	25375	b9be5e8cc9970318	0	8.1	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	21	7	25418	8e372e3fa33fb48d	0	5.4	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	22	7	26282	d306a36f38ceaed2	0	7.0	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	23	7	26101	9f87fe0387f0a853	0	9.3	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	24	7	25722	d37b03273aac2523	0	6.9	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	25	7	25672	5c521ad45ec4843d	0	9.5	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	26	7	25501	d51dfb7be6b632d5	0	5.0	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	27	7	25914	065198d73bf0f631	0	5.1	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	28	7	25284	3c1f8ad771542adc	0	4.7	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	29	7	25142	e3c9f0354d592dc4	0	5.0	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	3	7	25353	42813a37112517fe	0	7.2	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	30	7	25002	f122b6e9981b2047	0	8.1	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	4	7	25012	0e62c4eb200cddfb	0	5.3	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	5	7	25603	814c3740b616ef99	0	5.4	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	6	7	25329	d4d964bbea2ccece	0	5.4	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	7	7	25676	24f3d1eef3101430	0	8.4	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	8	7	25134	59171ef53f281f30	0	5.9	0
+mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	9	7	26086	7b2ac1d1a3939b87	0	5.6	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	1	7	24827	bca313f180b45abf	0	5.8	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	10	7	24663	97b1df228608a41e	0	4.8	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	11	7	24800	8eb8329ab06d9382	0	4.8	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	12	7	25362	aae8d3ce10775d5b	0	7.2	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	13	7	25150	46e7c9005604734a	0	4.7	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	14	7	24923	13bcd9cb0bf37c77	0	6.5	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	15	7	25115	0a1e6a1121b1041c	0	5.5	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	16	7	24424	30e383bb411a7008	0	4.6	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	17	7	25087	dbfd7ae665dbf954	0	5.2	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	18	7	24088	83bde0458bfbde1e	0	6.1	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	19	7	25254	541cdeb09b841ce4	0	5.5	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	2	7	25227	f30d4f2d2f74b2f7	0	5.7	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	20	7	24763	a4224f0c85ada705	0	12.5	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	21	7	25320	f98ccaa47a9f46cf	0	6.4	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	22	7	25588	cf85c68ac249a99e	0	14.8	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	23	7	25347	5e25372b0d935239	0	8.0	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	24	7	25095	12bab7f4c40a7ae0	0	7.9	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	25	7	25072	4c8af72e4d7d356e	0	7.0	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	26	7	25270	50c69e2d7d5079a3	0	4.9	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	27	7	24734	917a1206bdf73a59	0	5.4	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	28	7	25319	e8d1c6011d61b9a2	0	4.6	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	29	7	25047	071a277f6249707e	0	5.1	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	3	7	24631	6bb1f5ff6bb09b1f	0	4.7	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	30	7	24175	a770e0218044547c	0	11.3	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	4	7	24770	a7dc4a1cde8c7fcf	0	6.2	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	5	7	25405	ff1496f795c2be5b	0	5.0	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	6	7	25035	5d53c6d8cda97796	0	6.8	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	7	7	24972	bcf4844f4d79f6c1	0	6.7	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	8	7	24874	fb7cd04a7d9adcd3	0	6.3	0
+mt-spoke-private	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private	bb31dead1215f8fc		a2a0e779a366a6e1	9	7	24208	b8f345b1f6f7098a	0	4.6	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	1	7	71821	6735019fee9db51a	0	21.4	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	10	7	71991	7c44f003cd64d0e4	0	20.6	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	2	7	71916	10c0823a29945d52	0	18.6	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	3	7	72037	e0d25d1a517e1f4e	0	18.8	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	4	7	71737	7888eb5079d1a306	0	18.5	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	5	7	72582	c4498a8a840cdfd4	0	18.0	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	6	7	71973	a085847306f8b158	0	17.7	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	7	7	71784	852ca2686f5dee87	0	19.1	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	8	7	71779	ef802d5aabfb9235	0	19.3	0
+pop-mt-nb-x4	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x4	d3a5d64ed4b978d0	--stride 100	04874dbb46e704b8	9	7	72291	c9402c69a6c7cf57	0	20.3	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	1	7	146825	0251db3dbbf22399	0	58.5	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	10	7	145604	b5df3382753a21ff	0	61.3	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	2	7	146931	400e6e49c38598f2	0	55.9	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	3	7	146809	9475a9db93af666c	0	55.0	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	4	7	146566	e00ee7b7896c6946	0	56.8	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	5	7	146558	34e73bd4dd043adb	0	52.3	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	6	7	146076	cd4e39a900d7f647	0	55.5	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	7	7	147725	8c3a4bb7310e7bc4	0	60.7	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	8	7	147298	62fd85c34b996c84	0	58.2	0
+pop-mt-nb-x8	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb-x8	b4a009eb02bdef0c	--stride 100	57842fe1e970a5c0	9	7	146440	60751c07e4dc69a5	0	64.9	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	1	7	17827	f96acf49783f26e0	0	3.6	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	10	7	17763	92eadcc30ec5fca8	0	3.2	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	2	7	17704	57639a9bf6d06582	0	3.0	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	3	7	17657	60d522377d6d8124	0	3.1	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	4	7	18057	5d29b2ae58d3ec22	0	3.1	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	5	7	17777	4c9a5163a7eb7553	0	3.0	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	6	7	17778	1dd3345e469d493c	0	2.8	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	7	7	18080	d3c310d19631007d	0	3.2	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	8	7	17893	c53ee680532255f4	0	3.4	0
+pop-mt-nb	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-nb	d94d30adea71d996	--stride 100	a2a0e779a366a6e1	9	7	17756	0612aea5ee49352f	0	3.4	0
+replay-mt-base	a7559b9d715f	worlds/market-town	f4c52aee22171658		a2a0e779a366a6e1	2	7	25226	1ce3556c6926d86b	0	6.6	0
+replay-mt-shift-late	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late	0e0ba67811aaf8f0		a2a0e779a366a6e1	2	7	25652	37498ade69616496	0	4.5	0
+replay-sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	2	7	34288	c5369377d6e4f0e9	0	6.8	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	1	7	27971	880309599adbafec	0	5.4	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	10	7	27363	5006b16de6b4642b	0	3.5	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	11	7	27756	e65d5fdf0c30f1b2	0	3.4	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	12	7	27856	9c77c538fe77922a	0	3.7	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	13	7	28033	4d4f79cb644969b1	0	4.0	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	14	7	27717	233f3cbe60444f41	0	3.8	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	15	7	28275	d9fd9dc42c6bfa15	0	3.8	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	16	7	27890	0db8b1273dfe30b8	0	3.5	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	17	7	27587	ef527ce7f5c33aa8	0	3.4	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	18	7	27946	b7990ea91aae0d80	0	3.5	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	19	7	27814	e0221baad0b2cfca	0	3.3	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	2	7	28278	e6cba224d5889938	0	4.7	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	20	7	28711	7e28de7ee58d06b7	0	3.3	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	21	7	28228	8f5666d4c1d5053d	0	3.6	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	22	7	28243	17d9d2cbc887266d	0	4.2	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	23	7	28267	ba7568c6dc8d4ad4	0	3.7	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	24	7	28196	2318d5121b9e6298	0	3.2	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	25	7	28023	4ee95352362eaf3d	0	3.2	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	26	7	27737	ef9979c276b07a60	0	3.4	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	27	7	28743	e82708de8d576eab	0	3.6	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	28	7	28619	ed3d7780d3439d85	0	3.6	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	29	7	27614	431c0bd6ae160b59	0	3.4	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	3	7	28007	0a8910545233b696	0	4.9	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	30	7	27817	7936fc3db3f195db	0	3.6	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	4	7	28075	69ce6aa4eaa95e46	0	6.5	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	5	7	28066	70d65f95736859f1	0	4.4	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	6	7	28157	045966ca7fc0c002	0	4.2	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	7	7	28110	cfa5f1d7d5fa46b4	0	4.2	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	8	7	28469	5c4c93b3ef47eab8	0	3.8	0
+sc-half	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--seat-model alice=motivated --seat-model carol=motivated --seat-model erin=motivated --seat-model grace=motivated --seat-model ivan=motivated	14598c72f6469471	9	7	27865	5cc367530f3fecba	0	4.1	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	1	7	34382	793a64033e373ded	0	4.8	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	10	7	34548	7f2b37c49f01cdb3	0	5.5	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	11	7	34084	c30d9bc1191cf32a	0	5.4	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	12	7	34922	ac8e3fa2842c4241	0	4.9	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	13	7	35174	043ba41167c70f83	0	5.0	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	14	7	34892	bcd47f2378d7d6b1	0	4.8	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	15	7	34656	64ab05a1d4ebe3ef	0	5.5	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	16	7	34693	f331e27cfd115ed2	0	5.1	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	17	7	34703	3111782ca3dabee1	0	4.8	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	18	7	34582	aec0aee5bd1c9674	0	5.0	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	19	7	34283	35b60201e0877167	0	4.5	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	2	7	34288	c5369377d6e4f0e9	0	6.9	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	20	7	34809	8eed97d1952bf5b2	0	4.7	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	21	7	34713	b5a3490c5596df6c	0	5.2	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	22	7	35727	0c46bd2284a677d2	0	6.6	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	23	7	35383	29f95dbd3c5a6a8e	0	5.8	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	24	7	34722	6fe837b1cf38e40a	0	4.5	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	25	7	35234	f26e0a72c64e00ad	0	4.6	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	26	7	35166	408c162c34a4298b	0	5.1	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	27	7	35076	05743075e056cd0c	0	4.9	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	28	7	34759	adb23c67ee4afbb9	0	4.8	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	29	7	34747	ac40b70547eec030	0	4.7	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	3	7	34756	1afa41a1226269ae	0	13.0	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	30	7	34847	e2228a0d352de5f6	0	4.8	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	4	7	34359	736153a5cafab2c7	0	9.8	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	5	7	34317	8b9dea0631db0b50	0	5.6	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	6	7	35183	a12a6bc7786f6916	0	5.4	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	7	7	35032	1fdf1d5970163e15	0	4.9	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	8	7	34931	27f5ebcb6c9b05ee	0	5.5	0
+sc-motivated	a7559b9d715f	worlds/social-cafe	ec5314c79245680f	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	9	7	35634	78bbbee3285dab7d	0	5.9	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	1	7	31204	93f035018f2e01b5	0	6.8	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	10	7	32100	55138f9636cad17a	0	5.1	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	11	7	31450	a411f0d2ea9ec2a2	0	4.3	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	12	7	31840	cabd90d87085497c	0	4.8	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	13	7	33267	9a9ac0f8409b913f	0	5.3	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	14	7	32461	45c89b4f91d91e31	0	4.8	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	15	7	32319	34972f1d442896d6	0	5.4	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	16	7	31180	135dc9a8090ca17e	0	4.4	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	17	7	32723	28c536a528c91cdb	0	4.4	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	18	7	32480	ad3b97afde114d70	0	4.3	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	19	7	32017	220d575aa9be5b7e	0	4.4	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	2	7	31501	30c398f0b47c061f	0	5.2	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	20	7	31495	354dcbc7250076c0	0	4.3	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	21	7	31068	fe92f230877bd529	0	5.4	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	22	7	31819	b5e9d02a5f98c998	0	5.3	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	23	7	32544	8b08f938841708f9	0	5.0	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	24	7	31673	36c1cad9da308a82	0	4.1	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	25	7	32495	d068773a7fa1825f	0	4.5	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	26	7	32279	95e7d4d59dffba64	0	4.6	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	27	7	32453	c111a0a7e5b1a673	0	4.4	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	28	7	31398	de4174fddfbb3f4a	0	4.4	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	29	7	32438	3556820507e49971	0	4.4	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	3	7	33122	25cb31ad9013188f	0	6.1	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	30	7	32728	cb9be739ce0a6d64	0	4.7	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	4	7	31658	b33f1b7338fdd577	0	7.6	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	5	7	31606	a8e17aa37a698b24	0	5.7	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	6	7	33254	28dc880290fb4969	0	5.7	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	7	7	32780	0c4b849d23846e9b	0	6.6	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	8	7	31537	02b7a117d722bf6d	0	4.6	0
+sc-norel-motivated	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2	--decisions cognition/motivated/examples/social-cafe-all-motivated.yaml	bb32b13cc342dc27	9	7	32534	ba4ec69af16179b1	0	5.7	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	1	7	27652	b5b145266aa262c5	0	4.7	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	10	7	27650	a1132f791874d938	0	3.3	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	11	7	28404	1617d7d485d6aad7	0	3.0	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	12	7	28061	52252bcb11c5ea6c	0	3.3	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	13	7	27321	dbd57e95611420bd	0	3.1	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	14	7	27035	d76fd33a1d5ae183	0	3.2	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	15	7	28270	248f0001eac533f0	0	3.7	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	16	7	27704	35752d170c15be28	0	3.2	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	17	7	27791	a59874d76430f5cc	0	2.9	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	18	7	27847	536dae2ef0b377eb	0	2.9	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	19	7	27573	e90769bbb66d27e2	0	2.8	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	2	7	28189	2be77f68849d2334	0	3.9	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	20	7	27704	2cf6e89b355bc2a2	0	3.2	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	21	7	27932	153d8d022a01e111	0	3.5	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	22	7	28012	72e8db6cd0baae15	0	3.6	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	23	7	27456	9a656de813654d16	0	3.0	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	24	7	28111	0b611bc62db1ce76	0	2.8	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	25	7	27346	7f98b3af258fc8ba	0	2.8	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	26	7	28001	6b11e501172c5c16	0	2.9	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	27	7	27815	046be6a8dba933a3	0	2.9	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	28	7	28266	e1e19f349d444d60	0	2.9	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	29	7	27575	31489746d7d9f934	0	2.9	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	3	7	27637	86df5152e9e03dda	0	3.3	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	30	7	27563	08d3ced66607eec4	0	3.1	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	4	7	27480	687a1d2f623ec4cc	0	3.5	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	5	7	28158	f051971271c173aa	0	3.5	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	6	7	27828	14e1860c002588eb	0	3.5	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	7	7	28058	2a07a8e962b80368	0	3.2	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	8	7	27787	1055e7a6c9bf3be8	0	3.0	0
+sc-norel-rule	a7559b9d715f	/Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/sc-norel	e5cf7223d2bec0a2		world-default	9	7	27771	f2f811de525675db	0	3.3	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	1	7	27975	fec8cce1b3252fef	0	3.3	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	10	7	27957	803ae072ee51879a	0	3.4	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	11	7	28707	4afb6da2c702d71f	0	4.0	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	12	7	28362	67352799c15f4fb0	0	3.3	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	13	7	27630	e9a2d36e54fc17ee	0	3.4	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	14	7	27346	85c79f22e8667352	0	3.2	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	15	7	28585	810a955e5235786f	0	3.7	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	16	7	27998	49c89b7c74427a26	0	3.5	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	17	7	28093	46ca17544f230609	0	3.0	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	18	7	28160	36d0ac0748dee123	0	3.5	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	19	7	27885	967e77010c07c9f9	0	3.0	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	2	7	28508	462241c7eab41a59	0	3.8	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	20	7	28008	5c3cef42d0bdafbe	0	3.0	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	21	7	28227	1ba5851607573a32	0	3.7	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	22	7	28324	5b2104228e6b645c	0	4.0	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	23	7	27765	c8a4b155eec2743e	0	3.8	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	24	7	28412	cf4131091638d4dc	0	3.0	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	25	7	27671	92cc5fa96349fb7f	0	2.9	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	26	7	28322	cae07d607af376ae	0	3.6	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	27	7	28123	f4c10ad5db2fb19e	0	3.3	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	28	7	28592	a0cb27b4dc46ebd0	0	3.3	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	29	7	27885	a7211e29e39a8fb9	0	3.1	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	3	7	27955	d6d5919cbd1ac8a4	0	9.2	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	30	7	27870	169f3c95cf124662	0	3.2	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	4	7	27791	62183f0374f245dd	0	6.8	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	5	7	28470	ca893fa411cb7fce	0	3.7	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	6	7	28134	190c5b0ba027a5a2	0	3.3	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	7	7	28363	b47f7ecedaf7798e	0	3.2	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	8	7	28099	c9a376f0255b2f7e	0	3.9	0
+sc-rule	a7559b9d715f	worlds/social-cafe	ec5314c79245680f		world-default	9	7	28089	a5d99328dd296f2d	0	3.5	0

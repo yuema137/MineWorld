@@ -2,7 +2,7 @@
 
 A handle owns one `ResumingSeat` and, for that seat only, its references, its lexicon (currency and item
 names, `lexicon.py`), its last eight rendered views,
-its inbox, its walk pacer and its submit lock (one request in flight, step-27 §6.5). Three background tasks
+its inbox and its submit lock (one request in flight, step-27 §6.5). Three background tasks
 serve it and nothing else:
 
 - **the drain** reads the reliable `perceived` stream into the inbox and commits each batch's `through`
@@ -26,7 +26,6 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from mineworld_sdk.errors import SessionClosed
-from mineworld_sdk.pacer import Pacer
 from mineworld_sdk.perceived import CursorCell, PerceivedBatch
 from mineworld_sdk.reconnect import SeatLost as SdkSeatLost
 from mineworld_sdk.resuming import LeaveOutcome, ResumingSeat, Seen
@@ -68,7 +67,6 @@ class Handle:
     sleep: Sleep
     idle_release_s: int
     states: StateDir | None
-    pacer: Pacer | None = None
     on_inbox: Callable[[], None] | None = None
     """Called, synchronously, after this handle's inbox gained at least one fact (S27-d's inbox hook). The
     `Player` binds it to the handle string; it must not raise."""
@@ -90,6 +88,8 @@ class Handle:
     _rendered_seen: Seen | None = None
     _next_view: int = 1
     _observed: asyncio.Event = field(default_factory=asyncio.Event)
+    _progress: asyncio.Event = field(default_factory=asyncio.Event)
+    """Set, and replaced, whenever a `perceived` batch arrives (`_progressed`)."""
     _tasks: list[asyncio.Task[None]] = field(default_factory=list[asyncio.Task[None]])
     streamed: bool = True
     """Whether the seat has the reliable `perceived` stream. A world without a save serves none from the
@@ -122,13 +122,27 @@ class Handle:
 
     async def first_observation(self, patience: float) -> None:
         """Waits for the seat's first observation (the stream's first frame, `PROTOCOL.md` §5), or for
-        the seat to end (`lost`)."""
-        async with asyncio.timeout(patience):
-            while True:
-                signal = self.signal()
-                if self.newest is not None or self.lost is not None:
-                    return
-                await signal.wait()
+        the seat to end (`lost`).
+
+        Gives up (`TimeoutError`) only after `patience` seconds in which nothing arrived: every `perceived`
+        batch of the backfill, which comes before the first observation (§5.8), is progress and restarts
+        the wait — so a long history is waited for while it streams, however long it is
+        (pr-ca13-streamed-backfill §7)."""
+        while True:
+            signal, progress = self.signal(), self._progress
+            if self.newest is not None or self.lost is not None:
+                return
+            observed = asyncio.ensure_future(signal.wait())
+            progressed = asyncio.ensure_future(progress.wait())
+            try:
+                done, _ = await asyncio.wait(
+                    (observed, progressed), timeout=patience, return_when=asyncio.FIRST_COMPLETED
+                )
+            finally:
+                observed.cancel()
+                progressed.cancel()
+            if not done:
+                raise TimeoutError
 
     def signal(self) -> asyncio.Event:
         """Set when a newer observation arrives or the seat ends. Take it *before* looking at `newest`,
@@ -136,12 +150,10 @@ class Handle:
         return self._observed
 
     async def stop(self, *, give_back: bool) -> LeaveOutcome | None:
-        """Ends the handle: stops the pacer and the tasks; with `give_back`, sends `leave` and returns whether the
+        """Ends the handle: stops the tasks; with `give_back`, sends `leave` and returns whether the
         server confirmed it. A confirmed (or already ended) seat's state file is deleted; an unconfirmed one keeps
         it — the seat may still be held for it, and its `resume` re-takes it at the next `join` (#709). Without
         `give_back`, `None`."""
-        if self.pacer is not None:
-            await self.pacer.stop()
         current = asyncio.current_task()
         for task in self._tasks:
             if task is not current and not task.done():
@@ -184,14 +196,11 @@ class Handle:
             return held
         number = self._next_view
         self._next_view += 1
-        clock = self.seat.clock
-        scale = clock.time_scale if clock is not None else self.seat.welcome.world.time_scale
         made = render(
             seen.frame.observation,
             self.refs,
             number,
             self._acted_through(seen),
-            max(1, scale),
             lexicon=self.lexicon,
             locale=self.locale,
         )
@@ -273,6 +282,7 @@ class Handle:
     async def _drain(self) -> None:
         try:
             async for batch in self.seat.perceived():
+                self._progressed()
                 if self.fresh and not self._head_known:
                     self._held.append(batch)
                 else:
@@ -349,13 +359,15 @@ class Handle:
         if self.lost is None:
             self.lost = reason
         self._bump()
-        if self.pacer is not None:
-            # The pacer's next step meets the same loss and stops; nothing more is sent.
-            self._tasks.append(asyncio.create_task(self.pacer.stop()))
 
     def _bump(self) -> None:
         observed, self._observed = self._observed, asyncio.Event()
         observed.set()
+
+    def _progressed(self) -> None:
+        """A `perceived` batch arrived: what `first_observation` counts as progress."""
+        progress, self._progress = self._progress, asyncio.Event()
+        progress.set()
 
     # ── The state file ────────────────────────────────────────────────────────────────────────────
 

@@ -17,7 +17,7 @@ use mineworld_test_support::Scratch;
 
 use mineworld_contracts::{
     ActionId, Causation, EntityId, EntityType, EventEnvelope, EventId, LocalPosition, PlaceId,
-    WorldTime,
+    ProcessId, WorldTime,
 };
 use mineworld_conversation::Spoke;
 use mineworld_persistence::format;
@@ -297,9 +297,18 @@ pub fn without_bodies(directory: Scratch) -> Scratch {
 
 /// Which request a fact belongs to: the action that caused it, or the action behind the fact that
 /// caused it; [`None`] for genesis.
-fn request_of(fact: &EventEnvelope, requests: &BTreeMap<EventId, ActionId>) -> Option<ActionId> {
+/// One step of the world the scan checks after: a request, or one wake of a Process — since `ARC-391` a walk's
+/// stride is movement's stride clock's, one walker per wake (`pr-research-parity.md` D-a-1), not a request's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    Request(ActionId),
+    Wake(ProcessId, WorldTime),
+}
+
+fn request_of(fact: &EventEnvelope, requests: &BTreeMap<EventId, Cause>) -> Option<Cause> {
     match fact.caused_by() {
-        Causation::Action(id) => Some(*id),
+        Causation::Action(id) => Some(Cause::Request(*id)),
+        Causation::Process(id) => Some(Cause::Wake(*id, fact.at())),
         Causation::Event(cause) => requests.get(cause).copied(),
         _ => None,
     }
@@ -420,9 +429,9 @@ pub struct Bucket {
 pub struct Report {
     /// The closest pair in one place after any request: distance², the two keys, the place, the
     /// request and its instant.
-    pub closest: Option<(i64, String, String, String, Option<ActionId>, WorldTime)>,
+    pub closest: Option<(i64, String, String, String, Option<Cause>, WorldTime)>,
     /// The closest person to an object's footprint after any request, in the same form.
-    pub closest_object: Option<(i64, String, String, String, Option<ActionId>, WorldTime)>,
+    pub closest_object: Option<(i64, String, String, String, Option<Cause>, WorldTime)>,
     /// Every broken rule, located.
     pub violations: Vec<String>,
     pub buckets: Vec<Bucket>,
@@ -451,7 +460,7 @@ impl Report {
     }
 }
 
-type Closest = (i64, String, String, String, Option<ActionId>, WorldTime);
+type Closest = (i64, String, String, String, Option<Cause>, WorldTime);
 
 fn locate(closest: Option<&Closest>, relation: &str) -> String {
     match closest {
@@ -469,7 +478,7 @@ fn locate(closest: Option<&Closest>, relation: &str) -> String {
 struct Replay {
     at: Standing,
     objects: BTreeMap<EntityId, Object>,
-    requests: BTreeMap<EventId, ActionId>,
+    requests: BTreeMap<EventId, Cause>,
     /// The `arrived` facts of the current request.
     arrivals: BTreeSet<EventId>,
     /// The people displaced in the current request whom no `gave-way` has stated yet.
@@ -477,7 +486,8 @@ struct Replay {
     shoving: bool,
 }
 
-/// Replays `tables`' facts in `EventId` order and checks, after each request's facts:
+/// Replays `tables`' facts in `EventId` order and checks, after each request's facts — or each stride's, a wake of
+/// movement's stride clock ([`Cause`]; a "request" below is either):
 ///
 /// ```text
 /// people   no pair in one place closer than CLEARANCE; no centre outside the floor shrunk by KEEP or
@@ -504,7 +514,7 @@ pub fn scan_in(tables: &Tables, keys: &BTreeMap<EntityId, String>, rooms: Rooms)
     let place_of = |entity: EntityId| keys.get(&entity).cloned().unwrap_or_default();
     let mut report = Report::default();
     let mut replay = Replay::default();
-    let mut current: Option<Option<ActionId>> = None;
+    let mut current: Option<Option<Cause>> = None;
     let (mut arrivals_in_request, mut last_instant) = (0_u32, WorldTime::EPOCH);
     let facts: Vec<EventEnvelope> = tables
         .facts
@@ -543,11 +553,14 @@ pub fn scan_in(tables: &Tables, keys: &BTreeMap<EntityId, String>, rooms: Rooms)
         let record = fact.payload();
         let stated = |what: &str, report: &mut Report| {
             let by = fact.provenance().emitted_by().as_str();
-            if !matches!(fact.caused_by(), Causation::Action(_))
-                || (by != "movement" && by != "bodies")
+            // A request's, or the stride clock's (a walk's stride, `ARC-391`).
+            if !matches!(
+                fact.caused_by(),
+                Causation::Action(_) | Causation::Process(_)
+            ) || (by != "movement" && by != "bodies")
             {
                 report.violations.push(format!(
-                    "{what} {:?} is not caused by a request and stated by movement or bodies",
+                    "{what} {:?} is not caused by a request or a stride and stated by movement or bodies",
                     fact.id()
                 ));
             }
@@ -816,7 +829,7 @@ fn check(
     replay: &Replay,
     rooms: &Rooms,
     place_of: &dyn Fn(EntityId) -> String,
-    request: Option<ActionId>,
+    request: Option<Cause>,
     instant: WorldTime,
     report: &mut Report,
 ) {
@@ -878,7 +891,7 @@ fn check_objects(
     rooms: &Rooms,
     by_place: &ByPlace,
     place_of: &dyn Fn(EntityId) -> String,
-    request: Option<ActionId>,
+    request: Option<Cause>,
     instant: WorldTime,
     report: &mut Report,
 ) {

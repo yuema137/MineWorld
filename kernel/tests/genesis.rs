@@ -151,8 +151,9 @@ impl System for Almanac {
     const VERSION: SystemVersion = SystemVersion::new(1);
 
     fn declaration(&self) -> SystemDeclaration {
+        // Every `noted` is SystemInternal, so the kind is declared internal (`ARC-396`).
         SystemDeclaration::of::<Self>()
-            .emitting::<Noted>()
+            .emitting_internal::<Noted>()
             .subscribing_to::<SeasonTurned>()
     }
 
@@ -407,6 +408,42 @@ fn a_genesis_fact_its_owner_does_not_declare_is_refused_by_name() {
         ),
         "the same refusal dispatch gives, for the same reason: {refusal}",
     );
+}
+
+/// A kind declared internal reaches nobody: an emission of it with any other audience is refused, at genesis as
+/// in dispatch (both record through one path), naming the system and the kind (`ARC-396`).
+#[test]
+fn an_internal_kind_stated_to_somebody_is_refused_by_name() {
+    let mut world = World::new();
+    world.install(Weather).expect("weather installs");
+    world.install(Almanac).expect("almanac installs");
+    let valley = world
+        .create_entity(
+            EntityKey::new("valley").expect("a legal key"),
+            EntityType::Place,
+        )
+        .expect("the place is created");
+    let internal = || Emission::new::<Noted>(encode(&Noted), Visibility::SystemInternal);
+    let public = Emission::new::<Noted>(encode(&Noted), Visibility::Public).about(vec![valley]);
+
+    let refusal = world
+        .genesis(WorldTime::EPOCH, vec![internal(), public])
+        .expect_err("an internal kind may not be stated publicly");
+    assert!(
+        matches!(
+            refusal,
+            KernelError::InternalEventEmittedVisibly { ref system, ref event_type }
+                if *system == Almanac::ID && *event_type == Noted::EVENT_TYPE
+        ),
+        "the refusal names the system and the kind of fact: {refusal}",
+    );
+
+    let mut world = World::new();
+    world.install(Weather).expect("weather installs");
+    world.install(Almanac).expect("almanac installs");
+    world
+        .genesis(WorldTime::EPOCH, vec![internal()])
+        .expect("the same kind, stated internally, is recorded");
 }
 
 #[test]

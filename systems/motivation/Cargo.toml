@@ -1,0 +1,41 @@
+[package]
+name = "mineworld-motivation"
+description = "MineWorld's motivation System Pack: a Person's social balance (company and solitude), relaxing in closed form toward wanting company while alone and toward having had enough while in contact, at half-lives a declared trait binding modulates; urges for company, solitude, food and sleep on one 0 … 1 000 scale, felt by the holder alone; the first band change published as a pure function for hosts, never disclosed."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mineworld-authoring = { workspace = true }
+mineworld-contracts = { workspace = true }
+mineworld-kernel = { workspace = true }
+# Types and the published reader only (ARC-124): attributes' `Traits` and `trait-changed`, read by the
+# qualified id a world's binding names; never the attributes System Pack.
+mineworld-attributes-model = { workspace = true }
+# Types only (ARC-28): the contact facts' published types. Used for one thing, the field names of each
+# fact a world's `contact_from` may name, read from the owners' own serde declarations at load
+# (pr-mt1-traits-social.md F-MT1-1: no owner publishes a generated fact schema yet). Facts are reduced
+# generically by the declared paths, never through these types.
+mineworld-conversation = { workspace = true }
+mineworld-group-activity = { workspace = true }
+# Types only (ARC-384's pattern): governance-configured, provision-enacted and -repealed, for `while:`
+# entries; a section naming `while:` requires governance.
+mineworld-governance = { path = "../governance" }
+# needs' component and published pure functions: hunger and KSS have one author (D-MT1-6, M-C).
+mineworld-needs = { path = "../needs" }
+# The disclosure seam (PerceptionProvider) and the `arrived` fact a Person's balance starts at.
+mineworld-presence = { workspace = true }
+mineworld-sdk = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde-saphyr = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+mineworld-attributes = { workspace = true }
+mineworld-movement = { workspace = true }
+mineworld-persistence = { workspace = true }
+mineworld-sleep = { path = "../sleep" }
+mineworld-test-support = { workspace = true }

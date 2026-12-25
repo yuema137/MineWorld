@@ -12,6 +12,7 @@ lossless WebP (`cwebp -lossless`): the same pixels as the PNG Blender writes, ab
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -27,6 +28,7 @@ BINDINGS = PACK_2D / "assets/asset_bindings.yaml"
 CAST_ART = PACK_2D / "art/cast"
 PROVENANCE = PACK_2D / "art/provenance"
 CHARACTERS = Path("clients/3d-spike/assets/characters")
+ARM_TABLES = CHARACTERS / "arm_clearance"
 RENDERER = Path("tools/character_pipeline/blender/render_sprites.py")
 # the draw scale of every cast sprite: pixel height = stature × 64, drawn at 32 px/m (PRESENTATION.md §3)
 DRAW_SCALE = 0.5
@@ -94,6 +96,16 @@ def render(
     png, webp = out / f"{key}_walk.png", out / f"{key}_walk.webp"
     subprocess.run([cwebp, "-quiet", "-lossless", "-z", "9", str(png), "-o", str(webp)], check=True)
     return cast(dict[str, object], json.loads((out / f"{key}_walk.json").read_text()))
+
+
+def arm_table_sha256(repo_root: Path, key: str) -> str:
+    """The content SHA-256 of the arm table the body's poses were drawn with (the committed one: `cast.py
+    ground` draws every body with it). Recorded in the sidecar, so CC-15 fails a re-bake whose sheets were not
+    re-rendered (PR S26-ad red-team N1)."""
+    path = repo_root / ARM_TABLES / f"{key}.json"
+    if not path.is_file():
+        raise WalkSheetError(f"{key}: no arm table {path.relative_to(repo_root)} (cast.py arm-bake --write)")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def binding(key: str, side: Mapping[str, object]) -> dict[str, object]:
@@ -166,6 +178,7 @@ def run(
     for key in keys:
         source, stature = body_source(repo_root, sprites, key)
         sides[key] = render(repo_root, key, source, stature, poses / f"{key}.json", out, frames, environ)
+        sides[key]["arm_table_sha256"] = arm_table_sha256(repo_root, key)
         print(f"walk-sheets: {key} cell {sides[key]['cell']} drift {sides[key]['foot_drift_mm']}")
     if do_write:
         write(repo_root, out, sides)

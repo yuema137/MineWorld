@@ -88,8 +88,13 @@ runs:
           echo "$project: imported in $((SECONDS - began)) s"
         done
 
+    # One writer per key (#698): only a run outside a pull request saves (the nightly's clients job on main), so
+    # every pull request restores main's entry through the prefix and none races another to reserve the key
+    # ("Unable to reserve cache", #668's farfield) or fills the 10 GB budget with entries only it can read.
     - name: Save the client projects' import cache
-      if: steps.import-cache.outputs.cache-hit != 'true' && steps.import.outcome == 'success'
+      if: >-
+        github.event_name != 'pull_request' &&
+        steps.import-cache.outputs.cache-hit != 'true' && steps.import.outcome == 'success'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |

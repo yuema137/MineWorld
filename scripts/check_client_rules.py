@@ -11,6 +11,8 @@ Three checks, each reporting by file and line and exiting non-zero on any findin
                                                          well formed, every file they name exists,
                                                          and its i18n/*.po wording parses
                                                          (clients/2d/PRESENTATION.md §7)
+  python3 scripts/check_client_rules.py --check-packs    --check-pack over every tracked pack with a
+                                                         */2D/renderer/godot.yaml
 
 The rules, on code with comments removed:
 
@@ -35,7 +37,16 @@ The rules, on code with comments removed:
   R8  (PR 13e, ARC-343) no .gd under clients/2d/scripts/ holds a string literal equal to an event
       type, or a payload field, that the default pack's renderer/godot.yaml `events.types` names,
       except a (file, literal) pair R8_ADMITTED names with its reason; an admission that admits
-      nothing fails. Which facts are shown, and how, is the pack's.
+      nothing fails. Which facts are shown, and how, is the pack's. (A bubble's `until` field, PR
+      CC-d, is not scanned: the payload field shares its spelling with the table key and with other
+      components' fields the panels read; `--check-pack` checks that it names a field.)
+
+  R9  (PR CC-d, Q-CCd-6 (A), ARC-393) a typed line waits on the server's verdict, never on a clock:
+      (a) clients/shared/hud/held_line.gd, the one file that decides whether a typed line is held,
+      compares nothing (no <, >, <=, >=; the `->` of a return type is not one) and reads no clock
+      (`Time.`, `get_ticks`, `estimate(`, `display_seconds(`, `time_scale`, `.at()`); (b) no .gd
+      under clients/2d/**, clients/3d-spike/scripts/** or clients/shared/hud/** but held_line.gd
+      holds the literal "speaking": the disclosed `speaking { until }` is read only there, for wording.
 
 Symlinked directories are not walked (clients/2d/mineworld is the shared module), so the verdict does
 not depend on the Python version's rglob. Standard library only. Fail-closed: a missing directory, git
@@ -257,6 +268,7 @@ def check_rules() -> list[str]:
                             "remove the admission")
     findings.extend(check_r7())
     findings.extend(check_r8())
+    findings.extend(check_r9())
     return findings
 
 
@@ -374,6 +386,40 @@ def check_r7() -> list[str]:
     return findings
 
 
+# R9 (PR CC-d): the held line decides on the offer alone (ARC-393, Q-CCd-6 (A)).
+HELD_LINE = ROOT / "clients" / "shared" / "hud" / "held_line.gd"
+SHARED_HUD = ROOT / "clients" / "shared" / "hud"
+CLOCK_READ = re.compile(r"\bTime\.|get_ticks|\bestimate\s*\(|\bdisplay_seconds\s*\(|\btime_scale\b|\.at\s*\(\s*\)")
+SPEAKING_LITERAL = "speaking"
+
+
+def r9(name: str, lines: list[tuple[int, str]], decides: bool) -> list[str]:
+    """R9 on one file's code lines (comments removed). `decides`: the held line's own file, (a)."""
+    found: list[str] = []
+    for n, code in lines:
+        if decides:
+            bare = STRING_LITERAL.sub('""', code).replace("->", "")
+            if COMPARISON.search(bare):
+                found.append(f"{name}:{n}: R9 compares in the file that decides whether a line is held — "
+                             "it reads the offer's verdict and nothing else (ARC-393)")
+            if CLOCK_READ.search(bare):
+                found.append(f"{name}:{n}: R9 reads a clock where a held line is decided (ARC-393)")
+        elif SPEAKING_LITERAL in literals(code):
+            found.append(f"{name}:{n}: R9 names \"{SPEAKING_LITERAL}\" — the disclosure is read only by "
+                         "clients/shared/hud/held_line.gd, for wording (ARC-393)")
+    return found
+
+
+def check_r9() -> list[str]:
+    if not HELD_LINE.is_file():
+        return [f"{rel(HELD_LINE)}: missing — the shared held line R9 covers must exist"]
+    findings = r9(rel(HELD_LINE), code_lines(HELD_LINE), decides=True)
+    for path in scripts_of_client() + gd_files(THREE_D_SCRIPTS) + gd_files(SHARED_HUD):
+        if path != HELD_LINE:
+            findings.extend(r9(rel(path), code_lines(path), decides=False))
+    return findings
+
+
 def self_test() -> list[str]:
     """R7's own cases (the planted violations it must find, and the clean code it must pass)."""
     cases = [
@@ -401,6 +447,22 @@ def self_test() -> list[str]:
         ("an event type in a comment is not", "var n := 1  # spoke", {}, False),
         ("a key built from data is not", 'var key := "ui.event." + type', {}, False),
     ]
+    r9_cases = [
+        ("a time comparison planted in the held line is found (until against a clock)",
+         "if obs.at() >= until:", True, True),
+        ("a clock read planted in the held line is found", "var now := Time.get_ticks_msec()", True, True),
+        ("an equality on the verdict is not", 'return offer.get("unavailable_reason") == BUSY', True, False),
+        ("a return type is not", "func holds(observation, target: String) -> bool:", True, False),
+        ("the speaking literal planted in a client script is found",
+         'var c = obs.component(id, "speaking")', False, True),
+        ("the speaking literal in a comment is not", "var n := 1  # speaking", False, False),
+    ]
+    for claim, text, decides, expect in r9_cases:
+        found = r9("self-test", [(1, strip_comment(text))], decides)
+        if bool(found) != expect:
+            failures.append(f"R9 self-test FAIL: {claim}: {found}")
+        else:
+            print(f"R9 self-test PASS: {claim}")
     for claim, text, admitted, expect in r8_cases:
         found = r8("self-test", [(1, strip_comment(text))], vocabulary, admitted)
         if bool(found) != expect:
@@ -411,7 +473,30 @@ def self_test() -> list[str]:
         ("a bubble without its text field is found", {"spoke": {"show": "bubble"}}, True),
         ("an unknown way to show is found", {"spoke": {"show": "shout"}}, True),
         ("a well-formed table passes", {"spoke": {"show": "bubble", "text": "utterance"}}, False),
+        ("a bubble naming its until field passes (CC-d)",
+         {"spoke": {"show": "bubble", "text": "utterance", "until": "until"}}, False),
+        ("an until that names no field is found (CC-d)",
+         {"spoke": {"show": "bubble", "text": "utterance", "until": 5}}, True),
     ]
+    role_cases = [
+        ("a dressing role with no binding is found (M1, S33-h)",
+         {"outdoor": {"square": {"dressing": [{"role": "prop:lime-treex"}]}}}, True),
+        ("a hyphenated dressing role that is bound passes",
+         {"outdoor": {"square": {"dressing": [{"role": "prop:lime-tree"}]}}}, False),
+        ("an unbound prop literal outside a role key is found", {"paper": "texture:papyrus"}, True),
+        ("a renderer without roles passes", {"events": {}}, False),
+    ]
+    role_cases += [
+        ("an unbound hyphenated name in a plain list is found", {"random": {"roles": ["prop:lime-treex"]}}, True),
+        ("a bound hyphenated name in a plain list passes", {"random": {"roles": ["prop:lime-tree"]}}, False),
+    ]
+    for claim, renderer, expect in role_cases:
+        found = unbound_roles(renderer, {"prop:lime-tree": "tree_lime", "texture:paper": "paper"})
+        if bool(found) != expect:
+            failures.append(f"roles self-test FAIL: {claim}: {found}")
+        else:
+            print(f"roles self-test PASS: {claim}")
+    failures.extend(self_test_pack_wiring())
     for claim, types, expect in pack_cases:
         found = check_events({"events": {"bubble_seconds": 6, "notice_seconds": 5, "types": types}})
         if bool(found) != expect:
@@ -442,6 +527,92 @@ def check_scope(base: str) -> list[str]:
         if path in SCOPE_FILES or path.startswith(SCOPE_PREFIXES):
             continue
         findings.append(f"{path}: outside the 2D client's allowed paths (I-4)")
+    return findings
+
+
+# A role the renderer file names (`"role": ...` in a dressing, fitting or prop list, or a `prop:`/`texture:`
+# name written as a plain string anywhere else, such as the `random.roles` list) must be bound by the pack's
+# default set. Only the default set is held to this: the client draws the renderer file's roles from it, and
+# the sets that are not default (`full`, `people`, `procedural`) bind people or fall back to procedural drawing
+# by design. A renderer role without a binding is a missing reference, like a sprite whose file is missing:
+# the drawing it asks for silently vanishes. That is not the deliberate fallback of AC-h-5 (S33-h): a place
+# whose `facade:<tag>` has no binding draws `facade:unknown`.
+# Not covered here, by design, because the client builds them from world data or code rather than this
+# file: `facade:<tag>` (a place's tags), `furnishing.<kind>` (a world furnishing's kind), `person:`/`look:`
+# roles (a person's appearance), stateful roles (`<role>_open`/`_shut`, `<role>_front` directions) and any
+# role hard-coded in a client script.
+ROLE_LITERAL = re.compile(r'^(?:prop|texture):[a-z0-9_-]+$')
+
+
+def renderer_roles(node, where: str = "") -> list[tuple[str, str]]:
+    """Every role the renderer file names, with where: `role` values, and role-shaped string literals."""
+    found: list[tuple[str, str]] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = f"{where}.{key}" if where else str(key)
+            if key == "role" and isinstance(value, str):
+                found.append((value, here))
+            else:
+                found.extend(renderer_roles(value, here))
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            found.extend(renderer_roles(value, f"{where}[{index}]"))
+    elif isinstance(node, str) and ROLE_LITERAL.match(node):
+        found.append((node, where))
+    return found
+
+
+def unbound_roles(renderer: dict, default: dict) -> list[str]:
+    findings = []
+    for role, where in renderer_roles(renderer):
+        if role not in default:
+            findings.append(f"renderer/godot.yaml {where} names {role}, which the default set does not bind: "
+                            "a missing reference (the drawing would vanish), not AC-h-5's facade:unknown fallback")
+    return findings
+
+
+def self_test_pack_wiring() -> list[str]:
+    """check_pack itself, on a tiny planted pack: a bound renderer role passes, an unbound one is found."""
+    import tempfile
+    failures: list[str] = []
+    for claim, role, expect in [
+        ("check_pack finds an unbound dressing role in a planted pack", "prop:lime-treex", True),
+        ("check_pack passes the same pack with the role bound", "prop:lime-tree", False),
+    ]:
+        with tempfile.TemporaryDirectory() as scratch:
+            pack = Path(scratch)
+            (pack / "assets").mkdir()
+            (pack / "renderer").mkdir()
+            (pack / "art").mkdir()
+            (pack / "art" / "lime.png").write_bytes(b"png")
+            (pack / "assets" / "asset_bindings.yaml").write_text(json.dumps({
+                "default_set": "town", "sprites": {"tree_lime": {"file": "art/lime.png"}},
+                "sets": {"town": {"roles": {"prop:lime-tree": "tree_lime"}}}}), encoding="utf-8")
+            (pack / "renderer" / "godot.yaml").write_text(json.dumps({
+                "outdoor": {"square": {"dressing": [{"role": role}]}}}), encoding="utf-8")
+            found = check_pack(str(pack))
+        if bool(found) != expect or (expect and not any(role in f for f in found)):
+            failures.append(f"pack self-test FAIL: {claim}: {found}")
+        else:
+            print(f"pack self-test PASS: {claim}")
+    return failures
+
+
+def pack_dirs() -> list[str]:
+    """Every tracked Presentation Pack with a 2D renderer file (`*/2D/renderer/godot.yaml`)."""
+    listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", "*/2D/renderer/godot.yaml"],
+                            capture_output=True, check=True).stdout.decode("utf-8")
+    return sorted(str(Path(path).parent.parent) for path in listed.split("\0") if path)
+
+
+def check_all_packs() -> list[str]:
+    dirs = pack_dirs()
+    if not dirs:
+        return ["no tracked */2D/renderer/godot.yaml: the pack scan found nothing to check"]
+    findings = []
+    for directory in dirs:
+        print(f"check_client_rules pack: {directory}")
+        findings.extend(f"{directory}: {finding}" for finding in check_pack(directory))
     return findings
 
 
@@ -492,11 +663,8 @@ def check_pack(directory: str) -> list[str]:
         for role, target in roles.items():
             if not directional(target):
                 findings.append(f"asset_bindings.yaml: set {set_name}: {role} -> {target} is no sprite")
-    asked = set(re.findall(r'"((?:prop|texture):[a-z_]+)"', json.dumps(renderer)))
     default = resolved.get(bindings.get("default_set"), {})
-    for role in sorted(asked):
-        if role not in default:
-            findings.append(f"renderer/godot.yaml names {role}, which the default set does not bind")
+    findings.extend(unbound_roles(renderer, default))
     for key in ("shader",):
         for effect in renderer.get("effects", {}).values():
             if key in effect and not (pack / effect[key]).is_file():
@@ -521,14 +689,15 @@ def check_pack(directory: str) -> list[str]:
 
 def check_events(renderer: dict) -> list[str]:
     """PR 13e's `events` table (PRESENTATION.md §4.1): optional; when present, positive durations and
-    each type shown as `bubble` (naming its `text` field) or `notice`."""
+    each type shown as `bubble` (naming its `text` field, and optionally its `until` field, PR CC-d) or
+    `notice`."""
     events = renderer.get("events")
     if events is None:
         return []
     if not isinstance(events, dict) or not isinstance(events.get("types", {}), dict):
         return ["renderer/godot.yaml: events must be an object whose types is an object"]
     findings = []
-    for key in ("bubble_seconds", "notice_seconds"):
+    for key in ("bubble_seconds", "bubble_min_seconds", "notice_seconds"):
         value = events.get(key, 1)
         if not isinstance(value, (int, float)) or value <= 0:
             findings.append(f"renderer/godot.yaml: events.{key} must be a positive number")
@@ -540,6 +709,9 @@ def check_events(renderer: dict) -> list[str]:
             findings.append(f"renderer/godot.yaml: events.types.{event_type}: a bubble names its text field")
         elif "who" in how and not (isinstance(how["who"], str) and how["who"]):
             findings.append(f"renderer/godot.yaml: events.types.{event_type}: who names a payload field")
+        elif "until" in how and not (show == "bubble" and isinstance(how["until"], str) and how["until"]):
+            # PR CC-d: a bubble's `until` names the payload field holding the instant its line ends.
+            findings.append(f"renderer/godot.yaml: events.types.{event_type}: until names a bubble's payload field")
     return findings
 
 
@@ -641,6 +813,8 @@ def main(argv: list[str]) -> int:
         findings, what = self_test(), "self-test"
     elif len(argv) >= 2 and argv[0] == "--scope":
         findings, what = check_scope(argv[1]), "scope"
+    elif argv == ["--check-packs"]:
+        findings, what = check_all_packs(), "packs"
     elif len(argv) >= 2 and argv[0] == "--check-pack":
         findings, what = check_pack(argv[1]), "pack"
     elif not argv:

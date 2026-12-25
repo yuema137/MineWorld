@@ -35,6 +35,21 @@ impl SystemIdentity for InventorySystem {
 impl SystemPack for InventorySystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::owns_section!();
+
+    /// A thing that passed from one holder to another, worded for each observer (`ARC-396`, `src/wording.rs`). What was
+    /// made, used up or opened is still FR-2's.
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer, world)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 /// A fact another system stated, which holdings may not take. Not a [`Rejection`] result: every

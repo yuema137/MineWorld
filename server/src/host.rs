@@ -51,20 +51,21 @@ mod handles;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use mineworld_contracts::{ActionRequest, EntityId, EntityKey, EventEnvelope};
+use mineworld_contracts::{ActionRequest, EntityId, EntityKey, EventEnvelope, WorldTime};
 use mineworld_kernel::{KernelError, World};
 use mineworld_persistence::PersistentWorld;
 use tokio::sync::{mpsc, oneshot, watch};
 
 pub use config::{HostConfig, RequestBudget, TimeScaleChoice};
 
-use crate::hosted::{HostedBinding, HostedController, HostedFactory};
+use crate::hosted::{HostedBinding, HostedController, HostedFactory, NextChange};
 use crate::perception::{
     EventPerception, PerceivedHistory, PerceivesNoEvents, PerceivesNothing, Perception,
 };
 use crate::protocol::{PerceivedJoin, Refusal, RefusalCode, SessionId, WorldSummary};
 use crate::runtime::{ControlAnswer, ControlCommand, DAY_LENGTH_SCALE, WorldRuntime};
 use crate::seats::{Departure, JoinRequest};
+use crate::session::Backfills;
 
 pub use handles::{
     Backfill, Observations, Perceived, PerceivedStart, Seated, Streamed, Streams, Submitted,
@@ -103,6 +104,8 @@ pub struct HostedWorld {
     pub(crate) recent: Vec<EventEnvelope>,
     /// The in-server controller each hosted seat returns to (`PROTOCOL.md` §4.2).
     pub(crate) hosted: BTreeMap<EntityKey, HostedFactory>,
+    /// The packs' host-only scheduling channel, for the controllers that notice changes (`ARC-398`).
+    pub(crate) changes: Option<NextChange>,
 }
 
 /// The world a host holds: one that lives only as long as its process, or one with a save.
@@ -125,6 +128,7 @@ impl HostedWorld {
             first_action: FIRST_ACTION_ID,
             recent: Vec::new(),
             hosted: BTreeMap::new(),
+            changes: None,
         }
     }
 
@@ -149,6 +153,7 @@ impl HostedWorld {
             first_action,
             recent,
             hosted: BTreeMap::new(),
+            changes: None,
         })
     }
 
@@ -163,6 +168,17 @@ impl HostedWorld {
         factory: impl Fn(HostedBinding) -> Box<dyn HostedController> + 'static,
     ) -> Self {
         self.hosted.insert(seat, Box::new(factory));
+        self
+    }
+
+    /// Supplies the packs' host-only scheduling channel (`ARC-398`), asked for the Persons of the hosted
+    /// controllers that notice changes ([`HostedController::notices_changes`]) and for nobody else.
+    #[must_use]
+    pub fn changing(
+        mut self,
+        next: impl Fn(&World, EntityId, WorldTime) -> Option<WorldTime> + 'static,
+    ) -> Self {
+        self.changes = Some(Box::new(next));
         self
     }
 
@@ -228,6 +244,9 @@ pub(crate) enum Command {
     /// only once the world has recorded the departure, so a sweep in between finds the observation
     /// channel open and cannot take a connection that left for one that dropped (pr-s27c D-c-24).
     Leave(Box<Seated>, Departure),
+    /// Release a connection `lagged`, its seat held as for a dropped socket: its backfill stalled or
+    /// could not be read to the end (pr-ca13 §4, §5 (a)). The streams travel with it, as for `Leave`.
+    Lag(Box<Seated>),
     /// Dispatch one request as one observer, for the connection named (its `acted_through`).
     Submit {
         subscription: Option<SubscriptionId>,
@@ -258,6 +277,8 @@ pub struct WorldHost {
     stop: Arc<watch::Sender<bool>>,
     /// [`HostConfig::solo`], as the world was started: fixed for the world's life.
     solo: bool,
+    /// The `perceived` backfills being read, and the history's failed-read latch (pr-ca13 §3.5, §4).
+    backfills: Arc<Backfills>,
 }
 
 impl WorldHost {
@@ -332,6 +353,7 @@ impl WorldHost {
             commands,
             stop: Arc::new(watch::Sender::new(false)),
             solo,
+            backfills: Arc::new(Backfills::new()),
         })
     }
 
@@ -449,6 +471,19 @@ impl WorldHost {
             .try_send(Command::Leave(Box::new(seated), departure));
     }
 
+    /// Releases a connection `lagged` whose backfill stalled or failed, as the world releases one whose
+    /// live stream overflowed: its seat is held. Fire and forget, like [`WorldHost::leave`]; if the
+    /// command cannot be queued, the closed channel is reaped by the next sweep as a drop, which holds
+    /// the seat too.
+    pub(crate) fn lagged(&self, seated: Seated) {
+        let _ = self.commands.try_send(Command::Lag(Box::new(seated)));
+    }
+
+    /// The backfills this host's connections are reading.
+    pub(crate) fn backfills(&self) -> &Arc<Backfills> {
+        &self.backfills
+    }
+
     /// Asks the world thread one admin command and waits for its answer. Called only by the admin
     /// surface, after its permission check (`PROTOCOL.md` §11).
     pub(crate) async fn control(
@@ -467,7 +502,11 @@ impl WorldHost {
     /// a persisted one is checkpointed first, when its clock still stands at its last revision, and
     /// is otherwise already whole on disk — every revision was committed before it was told to
     /// anybody. The world thread prints its tick statistics as it stops (`ARC-42`).
+    ///
+    /// Every backfill reader is stopped first, and waited for, before the world is (pr-ca13 §4): the
+    /// reverse order could leave a reader waiting on a full channel, and on Windows a handle on the save.
     pub async fn shutdown(&self) {
+        self.backfills.stop().await;
         let (reply, done) = oneshot::channel();
         if self.commands.send(Command::Shutdown(reply)).await.is_ok() {
             let _ = done.await;

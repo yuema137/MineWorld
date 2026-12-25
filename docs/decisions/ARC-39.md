@@ -362,3 +362,10 @@ edges. Nothing in `bodies` knows water: a floor's edge is a wall, so a stride in
 deck stops short with `by: None`. Free-standing pieces are furnishings with solids (`ARC-307`), the
 bakery's five table chairs included. Every doorway point moved from 200 mm to 400 mm inside its edge
 (12d SD-D3). No System, constant or contract changed.
+
+## ARC-39 note — a resolver may refuse an entry (2026-12-13, research-use LT-a)
+
+Amended by `ARC-394`: `ArrivalResolver::admits` (default admitted) is the one power to refuse, asked only for an
+arrival that enters a place, through `presence::admission`, which `move`'s `validate` and every arrival build share.
+Rule (a) of `bodies/src/entry.rs` — "a resolver can neither refuse an arrival nor end it elsewhere" — still holds of
+`resolve`: an admitted arrival always ends in its place. Everything else in this record is unchanged.

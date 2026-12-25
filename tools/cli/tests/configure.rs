@@ -123,9 +123,9 @@ fn validate_refuses_each_configuration_mistake_by_name() {
         ),
         (
             "cli-configure-not-configurable",
-            "configure:\n  - movement\n",
+            "configure:\n  - presence\n",
             None,
-            "'movement', which takes no configuration",
+            "'presence', which takes no configuration",
         ),
         (
             "cli-configure-twice",

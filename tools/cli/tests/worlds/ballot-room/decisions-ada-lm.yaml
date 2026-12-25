@@ -1,0 +1,9 @@
+# Ada on `lm`, whose fallback `rule` is in favour; Bo on `rule`, in favour too.
+models:
+  lm: { fallback: rule }
+  rule:
+    parameters:
+      governance: { stances: [ { provision: quiet-hours, base: 1000 } ] }
+default: rule
+assign:
+  - { seat: ada, model: lm }

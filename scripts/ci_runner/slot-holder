@@ -1,0 +1,20 @@
+#!/bin/sh
+# The CI job's machine slot, held by a host process tied to the job (LR1 §3, R4).
+# Usage: slot-holder <Runner.Worker PID> <status file>
+#
+# Started detached by the job-started hook. It takes slot-1 or slot-2 in the shared slot directory
+# through the same with-slot.sh the operator's lanes use (so a lane sees it as an ordinary live holder),
+# writes the slot's path to the status file once it holds it, and polls the Worker every MWCI_POLL
+# seconds (10). When the Worker is gone (the job ended, or it was killed) the slot is freed. A killed
+# holder leaves a slot whose pid is dead, which any lane reclaims through `ps -p`.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
+set -u
+. "${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}/lib.sh"
+worker="$1"
+status="$2"
+CAST_PRIORITY=0 MINEWORLD_SLOTS="$MINEWORLD_SLOTS" exec "$MWCI_LIBEXEC/with-slot.sh" sh -c '
+  printf "%s\n" "$MINEWORLD_SLOT" >"$1"
+  while ps -p "$2" >/dev/null 2>&1; do sleep "$3"; done
+' slot-holder "$status" "$worker" "$MWCI_POLL"

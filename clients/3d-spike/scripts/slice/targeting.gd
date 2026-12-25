@@ -21,14 +21,15 @@ extends RefCounted
 const RAY_LENGTH := 30.0
 ## What the ray can meet: the scene's geometry, which hides, people and loose
 ## objects -- never the invisible disclosed geometry.
-const RAY_MASK := Build.LAYER_WORLD | Build.LAYER_ART | Build.LAYER_BODIES | Build.LAYER_OBJECTS
+const RAY_MASK := Build.LAYER_WORLD | Build.LAYER_ART | Build.LAYER_BODIES | Build.LAYER_OBJECTS \
+	| Build.LAYER_TARGET
 
 
 ## What the active camera of `viewport` is aimed at.
 ## `{ "entity": <EntityId string, or "">, "point": Vector3 or null,
 ##    "collider": <the path of the node met first, or ""> }`
 static func aim(viewport: Viewport) -> Dictionary:
-	var none := { "entity": "", "point": null, "collider": "" }
+	var none := { "entity": "", "point": null, "collider": "", "sit_point": "" }
 	var cam := viewport.get_camera_3d() if viewport != null else null
 	if cam == null or cam.get_world_3d() == null:
 		return none
@@ -45,6 +46,8 @@ static func aim(viewport: Viewport) -> Dictionary:
 		"entity": _entity_of(collider),
 		"point": hit["position"],
 		"collider": String(collider.get_path()) if collider != null else "",
+		# a depicted sit point's pick volume names its point (`SlicePlayerSeat`, PR S34-f C5); "" otherwise
+		"sit_point": String(collider.get_meta("sit_point", "")) if collider != null else "",
 	}
 
 

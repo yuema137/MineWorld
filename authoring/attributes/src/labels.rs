@@ -11,13 +11,14 @@
 //! ```
 //!
 //! Every file of one composition is merged per field in collection order: the world's files win over
-//! every pack's; two packs giving one field is `DuplicateLabel`. The merged [`Labels`] are presentation
+//! every pack's; two packs giving one field is `DuplicateLabel`, except that two packs giving the same
+//! joining word agree (the words are the locale's, not one pack's). The merged [`Labels`] are presentation
 //! data: they are never stated as a fact, so no label file moves a digest (I-k-1).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use mineworld_authoring::{DataOrigin, DataSource, Locale};
+use mineworld_authoring::{DataOrigin, LabelField, LabelMerge, Locale, label_locale};
 use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize};
 use serde_saphyr::Spanned;
@@ -213,20 +214,11 @@ pub struct Labels {
     locales: BTreeMap<Locale, LocaleLabels>,
 }
 
-/// A refusal of a label file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LabelRefusal {
-    /// The file.
-    pub file: PathBuf,
-    /// The refusal, named.
-    pub reason: String,
-}
+/// A refusal of a label file: the generic one every owner's label packs use (`ARC-129` as amended).
+pub use mineworld_authoring::LabelRefusal;
 
 fn refusal(file: &Path, reason: String) -> LabelRefusal {
-    LabelRefusal {
-        file: file.to_path_buf(),
-        reason,
-    }
+    LabelRefusal::new(file, reason)
 }
 
 /// One mergeable field.
@@ -240,7 +232,7 @@ enum Field {
     Bands(String),
 }
 
-impl Field {
+impl LabelField for Field {
     fn describe(&self) -> String {
         match self {
             Self::Joining(word) => format!("words.{word}"),
@@ -254,7 +246,7 @@ impl Field {
 }
 
 /// A raw merged value, with where it came from.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Raw {
     Text(String),
     Bands(Vec<String>),
@@ -420,48 +412,30 @@ impl FieldCheck<'_> {
 
 /// One locale's merge in progress: each field with its value and origin, and each id with the place
 /// it was first written, for a refusal.
+/// The fields themselves merge by the generic rule (`mineworld_authoring::LabelMerge`: the world wins,
+/// two packs collide).
 #[derive(Default)]
 struct Merging {
-    fields: BTreeMap<Field, (Raw, DataOrigin)>,
+    fields: LabelMerge<Field, Raw>,
     written_at: BTreeMap<String, At>,
 }
 
 impl Merging {
     fn put(&mut self, field: Field, raw: Raw, origin: &DataOrigin) -> Result<(), LabelRefusal> {
-        match self.fields.get(&field) {
-            Some((_, first))
-                if first.source == DataSource::World && origin.source != DataSource::World =>
-            {
-                Ok(())
-            }
-            Some((_, first))
-                if origin.source == DataSource::World && first.source != DataSource::World =>
-            {
-                self.fields.insert(field, (raw, origin.clone()));
-                Ok(())
-            }
-            Some((_, first)) => Err(refusal(
-                &origin.path,
-                format!(
-                    "DuplicateLabel: {} is given in {} and again in {}",
-                    field.describe(),
-                    first.path.display().to_string().replace('\\', "/"),
-                    origin.path.display().to_string().replace('\\', "/")
-                ),
-            )),
-            None => {
-                self.fields.insert(field, (raw, origin.clone()));
-                Ok(())
-            }
-        }
+        self.fields.put(field, raw, origin)
     }
-}
 
-/// The stem of `path`.
-fn stem(path: &Path) -> String {
-    path.file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default()
+    /// A joining word: the locale's, not one pack's, so two packs giving the same word agree and only
+    /// different words collide (`ARC-129` note 2026-12-22).
+    fn put_joining(
+        &mut self,
+        name: &'static str,
+        word: &Word,
+        origin: &DataOrigin,
+    ) -> Result<(), LabelRefusal> {
+        self.fields
+            .put_agreeing(Field::Joining(name), Raw::Text(word.0.clone()), origin)
+    }
 }
 
 impl Labels {
@@ -481,7 +455,7 @@ impl Labels {
             let merge = merging.entry(locale).or_default();
             if let Some(words) = &file.words {
                 for (name, word) in words.fields() {
-                    merge.put(Field::Joining(name), Raw::Text(word.0.clone()), &origin)?;
+                    merge.put_joining(name, word, &origin)?;
                 }
             }
             for (id, entry) in &file.labels {
@@ -525,28 +499,13 @@ impl Labels {
     /// The file's locale: canonical, its file name's stem, not English.
     fn locale_of(path: &Path, file: &LabelFile) -> Result<Locale, LabelRefusal> {
         let at = At::spanned(path, &file.locale);
-        let written = &file.locale.value;
-        if stem(path) == "en" || written == "en" {
-            return Err(refusal(
-                path,
-                format!(
-                    "{at}: EnglishIsTheDeclaration: English is the attributes' own declaration; \
-                     change English words with an attributes/overrides.yaml, not a label file"
-                ),
-            ));
-        }
-        let locale = Locale::canonical(written)
-            .map_err(|error| refusal(path, format!("{at}: BadLabelFile: {error}")))?;
-        if stem(path) != locale.as_str() {
-            return Err(refusal(
-                path,
-                format!(
-                    "{at}: BadLabelFile: the locale '{locale}' is not the file name's stem '{}'",
-                    stem(path)
-                ),
-            ));
-        }
-        Ok(locale)
+        label_locale(
+            path,
+            &file.locale.value,
+            &at,
+            "English is the attributes' own declaration; change English words with an \
+             attributes/overrides.yaml, not a label file",
+        )
     }
 
     /// One locale's merge, checked against the catalogue: each field by [`FieldCheck`], then the
@@ -559,7 +518,7 @@ impl Labels {
         let mut joining: BTreeMap<&'static str, Word> = BTreeMap::new();
         let mut attributes: BTreeMap<QualifiedId, AttributeLabels> = BTreeMap::new();
         let mut first_file: Option<PathBuf> = None;
-        for (field, (raw, origin)) in merge.fields {
+        for (field, raw, origin) in merge.fields.into_fields() {
             first_file.get_or_insert_with(|| origin.path.clone());
             let check = FieldCheck {
                 catalogue,

@@ -6,7 +6,9 @@
 
 use std::sync::Arc;
 
-use mineworld_contracts::{ActionId, ActionResult, EntityId, EntityKey, EventId, PerceivedEvent};
+use mineworld_contracts::{
+    ActionId, ActionResult, EntityId, EntityKey, EventId, PerceivedEvent, Wording,
+};
 use mineworld_persistence::WorldRevision;
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot, watch};
@@ -272,11 +274,28 @@ impl Seated {
 pub struct Submitted {
     action_id: ActionId,
     result: ActionResult,
+    wording: Option<Wording>,
 }
 
 impl Submitted {
     pub(crate) const fn new(action_id: ActionId, result: ActionResult) -> Self {
-        Self { action_id, result }
+        Self {
+            action_id,
+            result,
+            wording: None,
+        }
+    }
+
+    /// Attaches the resolving pack's wording of a refusal (`ARC-396`).
+    pub(crate) fn worded(mut self, wording: Option<Wording>) -> Self {
+        self.wording = wording;
+        self
+    }
+
+    /// The resolving pack's wording of the refusal, for the actor, when the result is a rejection the
+    /// pack words.
+    pub const fn wording(&self) -> Option<&Wording> {
+        self.wording.as_ref()
     }
 
     /// The identity the **server** allocated for the request (`INV-6`).

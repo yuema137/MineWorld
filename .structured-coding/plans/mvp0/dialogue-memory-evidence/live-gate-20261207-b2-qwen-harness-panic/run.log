@@ -1,0 +1,62 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.30s
+     Running tests/correction_memory.rs (/Users/yuema137/mineworld-worktrees/_targets/b2-impl/debug/deps/correction_memory-a133b921dc90db32)
+
+running 1 test
+[correction] positioned: {"alice_at":[6000,8000],"alice_place":2,"alice_took_over":"Hosted","holdings":{"capacity":6,"held":[]},"meals":["drink","drink","eat"],"needs":{"asleep":false,"food_energy":{"available_kcal":1749,"bar":{"maximum":1000,"value":874},"capacity_kcal":2000,"replaces_need":"hunger","unit":"kcal","use_kcal_per_world_day":2000},"hunger":125,"hunger_model":"food-energy","kinds":[{"energy_kcal":77,"hunger":39,"item":{"entity":"22","entity_type":"item"},"serving":{"label":"1 small Gala apple","quantity":{"amount":149,"unit":"g"}}},{"energy_kcal":1508,"hunger":754,"item":{"entity":"24","entity_type":"item"},"portions":3,"serving":{"label":"1 white sliced loaf (20 oz)","quantity":{"amount":567,"unit":"g"}}},{"energy_kcal":410,"hunger":205,"item":{"entity":"27","entity_type":"item"},"serving":{"label":"1 slice iced lemon loaf","quantity":{"amount":115,"unit":"g"}}},{"energy_kcal":0,"hunger":0,"item":{"entity":"29","entity_type":"item"},"serving":{"label":"1 Tall black brewed coffee","quantity":{"amount":355,"unit":"ml"}}},{"energy_kcal":250,"hunger":125,"item":{"entity":"30","entity_type":"item"},"serving":{"label":"1 butter croissant","quantity":{"amount":62,"unit":"g"}}},{"energy_kcal":120,"hunger":60,"item":{"entity":"32","entity_type":"item"},"serving":{"label":"1 apple-juice bottle (8 fl oz)","quantity":{"amount":240,"unit":"ml"}}},{"energy_kcal":150,"hunger":75,"item":{"entity":"33","entity_type":"item"},"serving":{"label":"1 whole-milk carton (8 fl oz)","quantity":{"amount":236,"unit":"ml"}}},{"energy_kcal":520,"hunger":260,"item":{"entity":"38","entity_type":"item"},"serving":{"label":"1 grilled-cheese sandwich","quantity":{"amount":143,"unit":"g"}}},{"energy_kcal":260,"hunger":130,"item":{"entity":"41","entity_type":"item"},"serving":{"label":"1 can chunky chicken-noodle soup (18.6 oz)","quantity":{"amount":527,"unit":"g"}}},{"energy_kcal":0,"hunger":0,"item":{"entity":"44","entity_type":"item"},"serving":{"label":"1 Tall hot brewed tea","quantity":{"amount":355,"unit":"ml"}}}],"nourishment":[],"rates":{"rest_per_hour":125,"tiredness_per_hour":60},"restore":{"hunger":["eating"],"tiredness":["sleeping"]},"tiredness":0,"words":{"hunger":"ok","tiredness":"ok"}},"save_bytes":1182256,"store_bytes":0,"wallet":{"balance":1000000},"world_at":25214}
+[correction] warm-up (13.43403s): [warm-up] answered in 13.1 s (520 input + 27 output tokens): '{"act": "nothing", "to": null, "words": "", "offer": null, "recalls": []}'
+[correction] turn 1 (protocol-client, 25481 s): "Please remember this: my locker code is JKE-1409 and my bag is at the museum." -> Some("You said your locker code is JKE-1409 and your bag is at the museum.") in 22.163175083s
+[correction] mcp agent joined: {"barista":"E3","took_over":"hosted"}
+test the_bounded_live_gate has been running for over 60 seconds
+[correction] turn 2 (mcp-agent, 25766 s): "Do you remember what I told you about my bag and my locker?" -> Some("Yes. You said your locker code is JKE-1409 and my bag is at the museum.") in 19.14579575s
+[correction] turn 3 (mcp-agent, 25996 s): "Correction: my bag is now at the theatre, not the museum. Same locker code." -> Some("Got it. Bag at the theatre, code JKE-1409.") in 16.82833s
+[correction] turn 4 (mcp-agent, 26199 s): "By the way, the weather is lovely this morning." -> Some("Lovely day for it.") in 11.293172125s
+[cognition] [cognition] SIGINT: stopping
+[cognition] [cognition] alice: consults 4, acted 4, chose_nothing 0, invalid_answers 4, retries_transport 0, retries_content 0, retries_semantic 0, fallbacks 0, budget_refusals 0, breaker_trips 0, timeouts 0, server_refusals 0, frame_refusals 0, stale_triggers 0, superseded_triggers 1, preempted_consults 1, dropped 0, handbacks 0, unconfirmed_leaves 0, model_calls 8, scope_defects 0
+[correction] consults before the restart: ["#\"402\" \"spoken_to\":\"20\":\"Please remember this: my locker code is JKE-1409 and my bag is at the museum.\" @25505","#\"561\" \"spoken_to\":\"20\":\"Do you remember what I told you about my bag and my locker?\" @25765","#\"625\" \"spoken_to\":\"20\":\"Correction: my bag is now at the theatre, not the museum. Same locker code.\" @25996","#\"670\" \"spoken_to\":\"20\":\"By the way, the weather is lovely this morning.\" @26199"]
+[correction] BUDGET: turn 5 not said: call 11 would pass the cap of 10
+[cognition] Traceback (most recent call last):
+[cognition]   File "<frozen runpy>", line 203, in _run_module_as_main
+[cognition]   File "<frozen runpy>", line 88, in _run_code
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/cognition/lm-controller/src/mineworld_cognition/__main__.py", line 25, in <module>
+[cognition]     from mineworld_sdk.session import open_socket
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/sdk/python/src/mineworld_sdk/__init__.py", line 9, in <module>
+[cognition]     from mineworld_sdk import attributes, offers
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/sdk/python/src/mineworld_sdk/attributes.py", line 32, in <module>
+[cognition]     from pydantic import AfterValidator, BeforeValidator, Field, ValidationError
+[cognition]   File "<frozen importlib._bootstrap>", line 1431, in _handle_fromlist
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/__init__.py", line 451, in __getattr__
+[cognition]     module = import_module(module_name, package=package)
+[cognition]   File "/Users/yuema137/.local/share/uv/python/cpython-3.14.5-macos-aarch64-none/lib/python3.14/importlib/__init__.py", line 88, in import_module
+[cognition]     return _bootstrap._gcd_import(name[level:], package, level)
+[cognition]            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/fields.py", line 24, in <module>
+[cognition]     from . import types
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/types.py", line 45, in <module>
+[cognition]     from .json_schema import JsonSchemaValue
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/json_schema.py", line 223, in <module>
+[cognition]     class GenerateJsonSchema:
+[cognition]     ...<2491 lines>...
+[cognition]             self.definitions = {k: v for k, v in self.definitions.items() if k in visited_defs_refs}
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/json_schema.py", line 2579, in GenerateJsonSchema
+[cognition]     class ValidationsMapping:
+[cognition]     ...<29 lines>...
+[cognition]         }
+[cognition]   File "/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/json_schema.py", line 2579, in ValidationsMapping
+[cognition]     class ValidationsMapping:
+[cognition]     
+[cognition] KeyboardInterrupt
+
+thread 'the_bounded_live_gate' (101805865) panicked at tools/cli/tests/support/cognition.rs:119:9:
+the cognition process stopped by its graceful path (signal: 2 (SIGINT)): ["Traceback (most recent call last):", "  File \"<frozen runpy>\", line 203, in _run_module_as_main", "  File \"<frozen runpy>\", line 88, in _run_code", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/cognition/lm-controller/src/mineworld_cognition/__main__.py\", line 25, in <module>", "    from mineworld_sdk.session import open_socket", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/sdk/python/src/mineworld_sdk/__init__.py\", line 9, in <module>", "    from mineworld_sdk import attributes, offers", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/sdk/python/src/mineworld_sdk/attributes.py\", line 32, in <module>", "    from pydantic import AfterValidator, BeforeValidator, Field, ValidationError", "  File \"<frozen importlib._bootstrap>\", line 1431, in _handle_fromlist", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/__init__.py\", line 451, in __getattr__", "    module = import_module(module_name, package=package)", "  File \"/Users/yuema137/.local/share/uv/python/cpython-3.14.5-macos-aarch64-none/lib/python3.14/importlib/__init__.py\", line 88, in import_module", "    return _bootstrap._gcd_import(name[level:], package, level)", "           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/fields.py\", line 24, in <module>", "    from . import types", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/types.py\", line 45, in <module>", "    from .json_schema import JsonSchemaValue", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/json_schema.py\", line 223, in <module>", "    class GenerateJsonSchema:", "    ...<2491 lines>...", "            self.definitions = {k: v for k, v in self.definitions.items() if k in visited_defs_refs}", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/json_schema.py\", line 2579, in GenerateJsonSchema", "    class ValidationsMapping:", "    ...<29 lines>...", "        }", "  File \"/Users/yuema137/mineworld-worktrees/impl-b2/.venv/lib/python3.14/site-packages/pydantic/json_schema.py\", line 2579, in ValidationsMapping", "    class ValidationsMapping:", "    ", "KeyboardInterrupt"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test the_bounded_live_gate ... FAILED
+
+failures:
+
+failures:
+    the_bounded_live_gate
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 95.02s
+
+error: test failed, to rerun pass `-p mineworld-cli --test correction_memory`
+exit 101

@@ -113,6 +113,9 @@ pub struct Plan {
     /// Items that are declared kinds (the `item` pack is then installed, before bodies): each one of
     /// `objects`' keys, or a plain kind of its own, created after the objects.
     pub kinds: Vec<&'static str>,
+    /// Homes (`ARC-394`): (person, place). When any, the `home` pack is installed and each is stated
+    /// `housed` after every place's `place-shaped`, as the loader seeds people's sections after places'.
+    pub homes: Vec<(&'static str, &'static str)>,
 }
 
 /// A loose object in a plan: its key, its shape, the place's key and the floor point it lies on.
@@ -172,6 +175,11 @@ impl Yard {
         }
         if plan.with_bypass {
             world.install(Bypass).expect("the bypassing pack installs");
+        }
+        if !plan.homes.is_empty() {
+            world
+                .install(mineworld_home::HomeSystem)
+                .expect("home installs");
         }
 
         let mut places = BTreeMap::new();
@@ -237,6 +245,10 @@ impl Yard {
                     facts.push(place_shaped(places[key], shape.clone()));
                 }
             }
+        }
+        for (person, place) in &plan.homes {
+            let person = PersonId::new(people[person], EntityType::Person).expect("a person");
+            facts.push(mineworld_home::Housed::new(person, places[place]).emission());
         }
         let genesis = world.genesis(NOW, facts)?;
         Ok(Self {
@@ -320,10 +332,10 @@ impl Yard {
     /// Submits a request built elsewhere — from a complete affordance (`ARC-34`).
     pub fn submit_request(&mut self, request: ActionRequest<Vec<u8>>) -> Moved {
         let id = self.next_id();
-        let intent = ActionIntent::allocate(request, id, NOW);
+        let intent = ActionIntent::allocate(request, id, self.world.now());
         let dispatched = self
             .world
-            .dispatch(&intent, NOW)
+            .dispatch(&intent, self.world.now())
             .expect("dispatch answers rather than failing");
         Moved {
             id,
@@ -336,10 +348,10 @@ impl Yard {
     pub fn submit_at(&mut self, person: &str, record: ActionRecord, target: EntityId) -> Moved {
         let id = self.next_id();
         let actor = self.people[person];
-        let intent = ActionIntent::new(id, actor, record, NOW).with_target(target);
+        let intent = ActionIntent::new(id, actor, record, self.world.now()).with_target(target);
         let dispatched = self
             .world
-            .dispatch(&intent, NOW)
+            .dispatch(&intent, self.world.now())
             .expect("dispatch answers rather than failing");
         Moved {
             id,
@@ -348,14 +360,40 @@ impl Yard {
         }
     }
 
+    /// One world second: the stride clock strides every walker once, in `ARC-333` rank order
+    /// (`ARC-391`). Its facts, as a [`Moved`] whose `id` is no request's.
+    pub fn tick(&mut self) -> Moved {
+        let next = WorldTime::from_seconds(self.world.now().seconds() + 1);
+        let events = self
+            .world
+            .advance_to(next)
+            .expect("the clock advances")
+            .into_events();
+        Moved {
+            id: ActionId::from_raw(u64::MAX),
+            result: ActionResult::Accepted {
+                events: events.iter().map(EventEnvelope::id).collect(),
+            },
+            events,
+        }
+    }
+
+    /// Whether `person` is on a walk.
+    pub fn walking(&self, person: &str) -> bool {
+        self.world
+            .components()
+            .get::<mineworld_movement::Walking>(self.people[person])
+            .is_some()
+    }
+
     /// Submits `record` as `person`'s request.
     pub fn submit(&mut self, person: &str, record: ActionRecord) -> Moved {
         let id = self.next_id();
         let actor = self.people[person];
-        let intent = ActionIntent::new(id, actor, record, NOW);
+        let intent = ActionIntent::new(id, actor, record, self.world.now());
         let dispatched = self
             .world
-            .dispatch(&intent, NOW)
+            .dispatch(&intent, self.world.now())
             .expect("dispatch answers rather than failing");
         Moved {
             id,
@@ -424,7 +462,12 @@ impl Yard {
     pub fn observation(&self, observer: &str) -> Observation<serde_json::Value> {
         let providers: Vec<&dyn PerceptionProvider> =
             self.providers.iter().map(AsRef::as_ref).collect();
-        mineworld_presence::observe(&self.world, self.people[observer], NOW, &providers)
+        mineworld_presence::observe(
+            &self.world,
+            self.people[observer],
+            self.world.now(),
+            &providers,
+        )
     }
 }
 

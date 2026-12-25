@@ -20,6 +20,10 @@ const KICK := "kick"
 const THROW := "throw"
 const SHOVE := "shove"
 const WALK_TO := "walk-to"
+## The posture pack's two actions, the action types S34-e's shared chain is given (`MineWorldSitChain.new`), as
+## the 2D client gives its own (`clients/2d/scripts/intents.gd`). The chain sends their offers as offered.
+const SIT := "sit"
+const STAND := "stand"
 
 ## How each request reads in a sentence ("can't talk to Alice Moreau"): the
 ## catalog key of its verb (S20; wording is the client's, `ADOPTION.md` §4). An

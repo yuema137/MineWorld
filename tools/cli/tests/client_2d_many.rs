@@ -547,7 +547,7 @@ fn label_in(lines: &[String], person: &str) -> String {
         .unwrap_or_else(|| panic!("{person} was never shown"))
 }
 
-/// AC-13e-8 — a living town: hosted with `--town` at the world's own time scale, at least one person
+/// AC-13e-8 — a living town: hosted with `--town` at 12 times real time, at least one person
 /// this player does not drive is drawn at least 1 m from where it was first drawn within 120 s, and
 /// at the end every person is drawn where the server says (AC-W2, the drive's own check).
 #[tokio::test]
@@ -555,7 +555,10 @@ fn label_in(lines: &[String], person: &str) -> String {
 async fn the_town_lives_without_us() {
     for world in [MARKET_TOWN, SOCIAL_CAFE] {
         let save = SaveDir::new("2d-many-town");
-        let mut server = World::start(&args(&hosted(world, &save, &["--town"])), None).await;
+        // Pinned: 120 wall seconds are 24 world minutes at 12x, and only two at the packs' real time
+        // (`ARC-391`), in which nobody may set out.
+        let town = hosted(world, &save, &["--town", "--time-scale", "12"]);
+        let mut server = World::start(&args(&town), None).await;
         let key = world_key(world);
         let (status, lines) = Drive::start(
             server.address,
@@ -600,8 +603,8 @@ async fn the_town_lives_without_us() {
 
 /// AC-PDN-5 (`pr-pdn-place-display-names.md`, `ARC-363`): the I panel and the door labels show the names
 /// the world's author gave, in the selected language when the author wrote a form for it. Market Town
-/// writes zh_Hans forms, so in zh_Hans the forms show; Lakeside writes none, so its default names show in
-/// both languages. Expected names are read from the worlds' place files, never from the client.
+/// and Lakeside (S33-h C2′) write zh_Hans forms, so in zh_Hans the forms show and in en the default
+/// names. Expected names are read from the worlds' place files, never from the client.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_many -- --ignored"]
 async fn places_are_shown_by_the_authors_names_in_the_selected_language() {

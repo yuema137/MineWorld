@@ -1,0 +1,20 @@
+# needs' felt words in Simplified Chinese (PS-1 D-PS1-3; ARC-129 as amended, the label-pack rules of
+# mineworld-authoring). English is the pack's own declaration (systems/needs/src/felt.rs). MineWorld's own
+# short words; the sleepiness words follow the KSS anchors' meaning without quoting the instrument.
+format: 1
+locale: zh_Hans
+states:
+  hunger:
+    label: 饥饿
+    words: { ok: 还好, peckish: 有点饿, hungry: 饿了, famished: 饿极了 }
+  tiredness:
+    label: 疲倦
+    words: { ok: 还好, sleepy: 困了, tired: 累了, exhausted: 筋疲力尽 }
+  sleepiness:
+    label: 困意
+    words:
+      alert: 清醒
+      drowsy: 有点困
+      sleepy: 困了
+      struggling-to-stay-awake: 快撑不住了
+      fighting-sleep: 强撑着不睡

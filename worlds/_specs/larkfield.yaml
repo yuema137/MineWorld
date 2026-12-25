@@ -1,0 +1,215 @@
+# Larkfield: the town spec the generator `tools/worldgen/town.py` turns into `worlds/larkfield-<residents>`
+# (pr-large-towns.md §5, D-LT-1 … D-LT-6). Not a World Pack: it has no world.yaml, and nothing loads it but the
+# generator.
+#
+# A fictional small town in San Diego County, a placeholder name (Q-LT-1). Its people come from the population
+# profile `san-diego-county` (entities/populations-us), its homes, households and jobs from the cited tables in
+# tools/worldgen/data/, and every system, item, price, wage floor and configuration from Market Town, the
+# 12-person reference it is compared with (I-LT-2). The numbers below that no table supplies are geometry and
+# town-planning choices. Each names its source: a cell of a cited document, or the Market Town file it is taken
+# from, or `authored` with the reason, so a reviewer can tell data from design.
+#
+#   uv run --locked python tools/worldgen/town.py --spec worlds/_specs/larkfield.yaml --residents 30 \
+#       --out worlds/larkfield-30
+format: 1
+name: Larkfield
+id: larkfield
+seed: 1
+
+# The pack every system, item, configuration and template place is taken from (D-LT-1: "The system list is
+# exactly Market Town's").
+base: worlds/market-town
+
+sources:
+  sdmc-131-04d:
+    cite: "San Diego Municipal Code, Chapter 13, Article 1, Division 4, Table 131-04D, Development Regulations for RS Zones, column RS-1-7 (9-2026 edition)"
+    url: https://docs.sandiego.gov/municode/MuniCodeChapter13/Ch13Art01Division04.pdf
+    read: '2026-12-13'
+    status: read
+  sd-minimum-wage-2026:
+    cite: "City of San Diego, hourly minimum wage USD 17.75 from 1 January 2026 (as cited in worlds/market-town/people/alice.yaml)"
+    url: https://www.sandiego.gov/sites/default/files/2025-12/2025-12-31-city-of-san-diego-hourly-minimum-wage-will-increase-to-17.75-effective-jan-1-2026.pdf
+    read: '2026-11-28'
+    status: read
+  market-town:
+    cite: "MineWorld, worlds/market-town: the 12-person reference town's places, organizations and sizing (pr-fe-b-market-town-food-content.md §4, §5)"
+    url: worlds/market-town
+    read: '2026-12-13'
+    status: read
+  authored:
+    cite: "A design choice of pr-large-towns.md, stated with its reason where it is used; not data"
+    url: .structured-coding/plans/research-use/pr-large-towns.md
+    read: '2026-12-13'
+    status: authored
+
+geometry:
+  lot:
+    # RS-1-7: minimum lot width 50 ft, minimum side setback 4 ft (Table 131-04D).
+    width_mm: { value: 15240, source: sdmc-131-04d }
+    side_setback_mm: { value: 1219, source: sdmc-131-04d }
+  street:
+    # Façade to façade, as Market Town's High Street: north façades at y 3 200, south at -13 000
+    # (worlds/market-town/places/street.yaml).
+    width_mm: { value: 16200, source: market-town }
+    # A doorway point stands 0.4 m in front of its façade (every Market Town place file).
+    door_inset_mm: { value: 400, source: market-town }
+    # bodies' COORDINATE_BOUND is ±100 m, so a street place is at most 200 m long; 190 m and 56 solids leave
+    # room for the forecourt and a few more solids (design §4.3, F-LT-7).
+    segment_max_mm: { value: 190000, source: authored }
+    solids_max: { value: 56, source: authored }
+    # Room left past the last lot at each end of a segment, for the doorway that joins it to the next.
+    end_mm: { value: 3000, source: authored }
+    # Market Town's lamp posts: a 300 mm square, 2.4 m high (street.yaml), one per lot boundary on each side,
+    # 2.5 m in from the façade, as its posts stand 16-17 m apart (street.yaml x -27 600, -11 600, 5 400).
+    lamp_mm: { value: 300, source: market-town }
+    lamp_height_mm: { value: 2400, source: market-town }
+    lamp_inset_mm: { value: 2500, source: authored }
+  flats:
+    # A walk-up block: a landing per floor (Market Town's Flats hall: 8 m by 6 m, the stairs in its north-west
+    # corner, places/apartments.yaml), three flats off each landing, at most three floors (design §4.3).
+    landing_template: apartments
+    per_floor: { value: 3, source: authored }
+    floors_max: { value: 3, source: authored }
+    # Vertical travel: the stair doorway to the next floor stands 2 strides of 1.34 m from the one from the floor
+    # below (design §4.3: 2 strides per floor, after Fruin 1971's ≈ 17 risers per 3 m storey at ≈ 0.5 s each;
+    # the design's figure, not re-read here).
+    stair_mm: { value: 2680, source: authored }
+
+# What the streets are called: the main street, then each residential street in turn (authored: a fictional
+# town's names; any will do, as Larkfield's own does, Q-LT-1).
+streets:
+  main: Main Street
+  residential: [Elm Street, Juniper Street, Sycamore Street, Laurel Street]
+
+# One kind per home Place; its floor area is floor-areas.yaml's (D-LT-3). Furnishings are Market Town's café
+# table and chairs (worlds/market-town/places/cafe.yaml `table.east`), so both clients can draw them.
+home_furnishings: { template: cafe, group: seating.east }
+
+wages:
+  minimum_cents: { value: 1775, source: sd-minimum-wage-2026 }
+
+# The shops' food: production per full shift is Market Town's (people/alice.yaml, felix.yaml, ivan.yaml), scaled
+# by residents ÷ Market Town's 11 rule seats and shared among the shops that sell the kind (FE-b §5.3: each shift
+# makes what every seat could buy in a day).
+food:
+  reference_seats: { value: 11, source: market-town }
+  production:
+    cafe-company: { produces: { coffee: 12, tea: 6, croissant: 6, cake: 6, sandwich: 66, soup: 6 }, source: market-town }
+    corner-store: { produces: { apple: 12, bread: 33, milk: 6, juice: 6 }, source: market-town }
+    station-news: { produces: { newspaper: 8 }, source: market-town }
+
+# Market Town's configuration, copied, its place keys renamed to Larkfield's.
+configure:
+  copy: [calendar, weather, happenings, economy, sleep, needs]
+  data: [data/weather]
+  places: { street: main-street, park: park, store: store }
+
+# Every Place a resident may work or spend time in, on the main street, in this order from the station. `from`
+# is the Market Town place whose floor, solids, furnishings and sit points it reuses (`ARC-307`), so no new
+# geometry is invented for a room the reference town already has. `min_residents`: the smallest town that has
+# it (design §4.3's table). `shop`: the Market Town organization whose prices and hours it sells by, for each
+# kind. Positions: a SOC occupation (wages.yaml), a relative headcount, and its shifts; `remote: true` marks
+# occupations whose work the ATUS work-at-home share may place at home (D-LT-5).
+places:
+  - key: cafe
+    name: The Lark Café
+    from: cafe
+    tags: [cafe, public]
+    shop: { cafe-company: [coffee, tea, croissant, cake, sandwich, soup] }
+    positions:
+      - { soc: "353023", title: barista, weight: 3, shifts: [["05:30", "14:00"], ["10:00", "18:30"]] }
+  - key: store
+    name: Larkfield Market
+    from: store
+    tags: [store, shop, public]
+    shop: { corner-store: [apple, bread, milk, juice] }
+    positions:
+      - { soc: "412011", title: cashier, weight: 3, shifts: [["08:00", "16:30"], ["12:00", "20:00"]] }
+  - key: bakery
+    name: Main Street Bakery
+    from: store
+    tags: [bakery, shop, public]
+    shop: { corner-store: [bread], cafe-company: [croissant, cake] }
+    positions:
+      - { soc: "513011", title: baker, weight: 2, shifts: [["05:00", "13:30"]] }
+  - key: office
+    name: Larkfield Business Center
+    from: workplace
+    tags: [workplace, office]
+    positions:
+      - { soc: "436014", title: administrative assistant, weight: 1, shifts: [["09:00", "17:30"]], remote: true }
+      - { soc: "132011", title: accountant, weight: 1, shifts: [["09:00", "17:30"]], remote: true }
+      - { soc: "151252", title: software developer, weight: 1, shifts: [["09:00", "17:30"]], remote: true }
+      - { soc: "439061", title: office clerk, weight: 1, shifts: [["09:00", "17:30"]] }
+  - key: civic-hall
+    name: Larkfield Civic Hall
+    from: workplace
+    tags: [civic, office, public]
+    positions:
+      - { soc: "434031", title: municipal clerk, weight: 2, shifts: [["08:00", "16:30"]] }
+  - key: park
+    name: Larkfield Green
+    from: park
+    tags: [park, public, outdoor]
+  - key: diner
+    name: Corner Diner
+    from: cafe
+    tags: [diner, public]
+    min_residents: 60
+    shop: { cafe-company: [coffee, tea, sandwich, soup] }
+    positions:
+      - { soc: "352014", title: cook, weight: 2, shifts: [["06:00", "14:30"], ["11:00", "19:30"]] }
+      - { soc: "353031", title: server, weight: 2, shifts: [["06:00", "14:30"], ["11:00", "19:30"]] }
+  - key: pharmacy
+    name: Larkfield Pharmacy
+    from: store
+    tags: [pharmacy, public]
+    min_residents: 60
+    positions:
+      - { soc: "291051", title: pharmacist, weight: 1, shifts: [["09:00", "17:30"]] }
+      - { soc: "292052", title: pharmacy technician, weight: 1, shifts: [["09:00", "17:30"]] }
+  - key: hardware
+    name: Larkfield Hardware
+    from: store
+    tags: [hardware, public]
+    min_residents: 60
+    positions:
+      - { soc: "412031", title: sales associate, weight: 2, shifts: [["08:00", "16:30"]] }
+  - key: clinic
+    name: Larkfield Clinic
+    from: workplace
+    tags: [clinic, office, public]
+    min_residents: 60
+    positions:
+      - { soc: "291141", title: registered nurse, weight: 2, shifts: [["08:00", "16:30"]] }
+      - { soc: "319092", title: medical assistant, weight: 2, shifts: [["08:00", "16:30"]] }
+      - { soc: "434171", title: receptionist, weight: 1, shifts: [["08:00", "16:30"]] }
+  - key: library
+    name: Larkfield Library
+    from: workplace
+    tags: [library, public]
+    min_residents: 60
+    positions:
+      - { soc: "254022", title: librarian, weight: 1, shifts: [["09:00", "17:30"]] }
+      - { soc: "254031", title: library technician, weight: 1, shifts: [["10:00", "18:30"]] }
+  - key: garage
+    name: Larkfield Garage
+    from: workplace
+    tags: [garage, workplace]
+    min_residents: 60
+    positions:
+      - { soc: "493023", title: mechanic, weight: 2, shifts: [["08:00", "16:30"]] }
+  - key: plaza
+    name: Station Plaza
+    from: park
+    tags: [plaza, public, outdoor]
+    min_residents: 60
+
+# The town rule (docs/MODULE_SPEC.md §4.3, ARC-105): Market Town's station hall, ticket office and platform,
+# whole, the hall's front door onto the main street's west end. The newsstand in the hall is staffed.
+station:
+  hall: station
+  places: [station, station-tickets, station-platform]
+  shop: { station-news: [newspaper] }
+  positions:
+    - { soc: "412011", title: cashier, weight: 1, shifts: [["06:00", "14:30"]] }

@@ -11,11 +11,11 @@ use mineworld_contracts::{
     Action, ActionRecord, ActionRequest, EntityId, Location, Observation, PlaceId,
 };
 use mineworld_conversation::{Heard, UTTERANCE_MAX_BYTES, Utterance};
-use mineworld_movement::{Destination, WalkStep, WalkTo};
+use mineworld_movement::{Destination, WalkTo};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::read::{disclosed_name, heading, walks};
+use crate::read::{disclosed_name, heading};
 
 /// How much of somebody's words this controller quotes back.
 ///
@@ -84,23 +84,6 @@ pub fn walk_to(observation: &Observation<Value>, to: Destination) -> Option<Walk
 pub fn head_for(observation: &Observation<Value>, place: PlaceId) -> Option<Walked> {
     observation.self_location()?;
     walk_to(observation, Destination::Place(Location::in_place(place)))
-}
-
-/// The next stride of the observer's own walk: a `walk-step` when their walk is disclosed and the
-/// world offers `walk-step`, otherwise nothing. A sleeper takes no stride: a walk begun before bed waits
-/// for the sleeper to wake (`ARC-286`; a stride would wake them as acting).
-pub fn step(observation: &Observation<Value>) -> Option<ActionRequest> {
-    let offered = observation.affordances().iter().any(|affordance| {
-        *affordance.action_type() == WalkStep::ACTION_TYPE && affordance.is_available()
-    });
-    (offered && walks(observation) && !crate::needs::i_sleep(observation)).then(|| {
-        let payload = serde_json::to_vec(&WalkStep::default())
-            .expect("an empty payload is JSON-representable");
-        ActionRequest::new(
-            observation.observer(),
-            ActionRecord::new::<WalkStep>(payload),
-        )
-    })
 }
 
 /// What to say back: what you just said, and evidence that I remember somebody else saying

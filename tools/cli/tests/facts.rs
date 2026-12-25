@@ -75,7 +75,7 @@ async fn a_line_reaches_who_was_there_and_nobody_else() {
 
     // A line to Alice: a Place(café) fact naming the visitor and Alice, not the wanderer.
     let (_, events) = a
-        .submit_accepted(talk(visitor, alice, "good morning"))
+        .talk_accepted(talk(visitor, alice, "good morning"), alice)
         .await;
     let by_a = learned(&mut a, Duration::from_millis(600)).await;
     let by_b = learned(&mut b, Duration::from_millis(600)).await;
@@ -130,7 +130,9 @@ async fn a_line_reaches_who_was_there_and_nobody_else() {
     })
     .await;
 
-    let (_, later) = a.submit_accepted(talk(visitor, alice, "and goodbye")).await;
+    let (_, later) = a
+        .talk_accepted(talk(visitor, alice, "and goodbye"), alice)
+        .await;
     let by_a = learned(&mut a, Duration::from_millis(600)).await;
     let by_b = learned(&mut b, Duration::from_millis(600)).await;
     let second = line(&later, &by_a);
@@ -192,7 +194,20 @@ async fn frames_for(client: &mut Client, window: Duration, into: &mut Vec<Server
 /// in two observations.
 #[tokio::test]
 async fn observation_events_are_exact_or_accounted_on_a_hosted_town() {
-    let server = Server::start(&["server", MARKET_PACK, "--town"]).await;
+    // The town lives at its own rate per world hour at every cadence (ARC-392): at the pack's real time the test's
+    // 13 wall seconds are 13 world seconds, in which the wanderer may perceive nothing. 900x with `--cadence 1`
+    // (a 900 s consult period, `run`'s pace, the longest the rule model allows) gives it three world hours.
+    let server = Server::start(&[
+        "server",
+        MARKET_PACK,
+        "--town",
+        "--solo",
+        "--time-scale",
+        "900",
+        "--cadence",
+        "1",
+    ])
+    .await;
     let mut client = Client::connect(server.address).await;
     join_live(&mut client, "wanderer").await;
     let before = server.status().await["events_dropped"]

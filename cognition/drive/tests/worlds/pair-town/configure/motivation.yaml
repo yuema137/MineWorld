@@ -1,0 +1,6 @@
+# The pack's defaults, with sociability bound to `traits-mbti.ei`: an outgoing person tires of being alone sooner
+# and of company later.
+parameters:
+  - traits:
+      - { parameter: alone_half_life, attribute: traits-mbti.ei, quantity: { exponent_per_unit: -1000 } }
+      - { parameter: contact_half_life, attribute: traits-mbti.ei, quantity: { exponent_per_unit: 1000 } }

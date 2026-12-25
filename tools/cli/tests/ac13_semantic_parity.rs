@@ -32,7 +32,7 @@ mod support;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use mineworld_contracts::{ActionRequest, ActionResult, EntityId, Rejection};
+use mineworld_contracts::{ActionRequest, ActionResult, EntityId};
 use mineworld_server::{
     RequestField, WireObservation, WirePayload, differing_fields, semantic_core,
 };
@@ -205,6 +205,43 @@ fn a_click_and_a_walk_up_submit_the_same_semantic_core() {
     );
 }
 
+/// `AC-S34-8` (step 34; S34-e AC-e-4, S34-f §5.8): **a click on a seat and an E on it ask for the same `sit`.**
+///
+/// The frames are the real clients' (`request-2d-sit.json`: the 2D client clicked `window-stools.1`;
+/// `request-3d-sit.json`: the 3D client walked up to it, looked at it and pressed E), each run as seat `visitor` on a
+/// fresh Social Café, recorded by `client_3d_sit_player.rs`'s `both_clients_ask_for_the_same_seat`. Each run sent
+/// exactly one `sit`, naming that point; their semantic cores are equal, and nothing but the reported position may
+/// differ.
+#[test]
+fn a_click_and_an_e_on_a_seat_submit_the_same_sit() {
+    let sit_from = |flavour: &str| -> ActionRequest<WirePayload> {
+        let sits: Vec<_> = submitted_by(flavour)
+            .into_iter()
+            .filter(|submitted| submitted.action_type == "sit")
+            .collect();
+        assert_eq!(sits.len(), 1, "the {flavour} run sent one sit");
+        assert_eq!(
+            sits[0].frame["payload"]["payload"]["point"], "window-stools.1",
+            "the {flavour} run asked for the seat it was pointed at"
+        );
+        sits.into_iter().next().expect("one sit").request
+    };
+    let clicked = sit_from("2d-sit");
+    let pressed = sit_from("3d-sit");
+    assert_eq!(
+        semantic_core(&clicked),
+        semantic_core(&pressed),
+        "actor, action type, target and payload — the same seat asked for"
+    );
+    let differing = differing_fields(&clicked, &pressed);
+    assert!(
+        differing
+            .iter()
+            .all(|field| *field == RequestField::ActorLocation),
+        "only the reported position may differ: {differing:?}"
+    );
+}
+
 /// `AC-13`'s second half: **resolved by the same system to the same result.**
 ///
 /// Both frames are replayed against a server of their own — the real binary, the real pack — so that
@@ -212,11 +249,10 @@ fn a_click_and_a_walk_up_submit_the_same_semantic_core() {
 /// `talk` is the client's own, replayed as it was sent — its entity ids translated by role into the
 /// replay's world ([`translation`]), so a pack that gains a place does not stale the evidence: one
 /// `walk-to` naming the point beside Alice,
-/// then the `walk-step`s the client paced (`ADOPTION.md` §4.2, `ARC-75`). Without it the server
-/// refuses for distance, which is the server deciding and not this test. The server plans the route
-/// round the café's furniture; each request the client sent must be one it accepts, except that the
-/// walk's last `walk-step` may be answered `precondition_failed` — the walk being over — and nothing
-/// of the walk may follow that.
+/// which the world then walks itself, a stride a world second (`ADOPTION.md` §4.2, `ARC-75`,
+/// `ARC-391`); the replay waits for that walk to end, as the client did. Without it the server refuses
+/// for distance, which is the server deciding and not this test. The server plans the route round the
+/// café's furniture; the walk the client asked for must be one it accepts.
 #[tokio::test]
 async fn both_are_resolved_by_the_same_system_to_the_same_result() {
     let mut answers = Vec::new();
@@ -230,14 +266,10 @@ async fn both_are_resolved_by_the_same_system_to_the_same_result() {
 
         let mut talk = None;
         let mut walks = 0;
-        let mut steps = 0;
-        let mut walk_over = false;
+        let before = seen.self_location().and_then(|at| at.local());
+        let mut walked_to = None;
         for submitted in recorded {
             let kind = submitted.action_type.as_str();
-            if kind == "walk-step" {
-                // Paced as the client paced it, inside the host's request budget (`ARC-97`).
-                tokio::time::sleep(support::STEP_PACE).await;
-            }
             let (_, result) = client
                 .submit(translated(submitted.frame, &into_this_world))
                 .await;
@@ -248,32 +280,32 @@ async fn both_are_resolved_by_the_same_system_to_the_same_result() {
                         matches!(result, ActionResult::Accepted { .. }),
                         "{flavour}: the walk the client asked for is one the server plans: {result:?}"
                     );
-                }
-                "walk-step" => {
-                    assert!(!walk_over, "{flavour}: no step follows the walk's end");
-                    match result {
-                        ActionResult::Accepted { .. } => steps += 1,
-                        ActionResult::Rejected(Rejection::PreconditionFailed) => walk_over = true,
-                        other => panic!(
-                            "{flavour}: every step the client sent is one the server accepts, or \
-                             the walk is over: {other:?}"
-                        ),
-                    }
+                    // The world walks it (`ARC-391`); the client spoke once it was over.
+                    client.walk_ended(observer).await;
+                    walked_to = client
+                        .observation()
+                        .await
+                        .self_location()
+                        .and_then(|at| at.local());
                 }
                 "talk" => talk = Some(result),
                 other => panic!("{flavour}: the client walked and spoke, and sent no {other}"),
             }
         }
-        println!(
-            "{flavour}: the client walked in {steps} step(s) of {walks} walk(s) before it spoke"
-        );
         assert_eq!(
             walks, 1,
             "{flavour}: one walk-to, to the point beside Alice"
         );
+        let (from, to) = (
+            before.expect("seated somewhere"),
+            walked_to.expect("somewhere after the walk"),
+        );
+        let moved = f64::from(to.x().value() - from.x().value())
+            .hypot(f64::from(to.y().value() - from.y().value()));
+        println!("{flavour}: the world walked the visitor {moved:.0} mm before it spoke");
         assert!(
-            steps >= 2,
-            "{flavour}: the walk to Alice is more than one step"
+            moved > 2_000.0,
+            "{flavour}: the walk to Alice is more than one stride: {moved:.0} mm"
         );
         answers.push((flavour, talk.expect("the run submitted a talk")));
     }

@@ -19,9 +19,9 @@ folder. You never change the System Pack itself.
 ```console
 $ mineworld run corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 324
+requests   talk accepted 360
 ...
-activity   days 1-3  ana move 150 talk 99  ben move 156 talk 116  cai move 152 talk 109
+activity   days 1-3  ana move 155 talk 99  ben move 165 talk 129  cai move 143 talk 132
 ...
 ```
 
@@ -170,8 +170,13 @@ section  conversation:
     "parameters": {
       "forget_after_days": 0,
       "gap": 600,
+      "han_per_minute": 228,
+      "longest_minutes": 0,
+      "morae_per_minute": 345,
+      "part_after_length": false,
       "range": 3000,
-      "remembered": 32
+      "remembered": 32,
+      "words_per_minute": 193
     },
     "rules": [
       {
@@ -211,9 +216,9 @@ anyone. At the end, each entity's class: Ana is a `shopkeeper`, Ben and Cai are 
 ```console
 $ mineworld run corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 280
+requests   talk accepted 322
 ...
-activity   days 1-3  ana move 161 talk 72  ben move 165 talk 106  cai move 170 talk 102
+activity   days 1-3  ana move 151 talk 78  ben move 165 talk 119  cai move 146 talk 125
 ...
 ```
 
@@ -221,8 +226,8 @@ activity   days 1-3  ana move 161 talk 72  ben move 165 talk 106  cai move 170 t
 
 | | Step 7.1 | Step 7.6 |
 | --- | --- | --- |
-| `talk accepted`, everyone | 324 | 280 |
-| Ana's `talk` | 99 | 72 |
+| `talk accepted`, everyone | 360 | 322 |
+| Ana's `talk` | 99 | 78 |
 
 Ana talks less: in the shop she no longer talks at all, only at home. Ben and Cai may still talk to her
 there. The others' numbers move a little too, because everyone's day now runs a little differently.

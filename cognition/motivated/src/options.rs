@@ -10,7 +10,7 @@ use mineworld_contracts::{
     Action, ActionRequest, EntityId, LocalPosition, Location, Observation, PerceivedEntity,
     PersonId, PlaceId, Rejection, SimDuration, Tag,
 };
-use mineworld_conversation::{Talk, Utterance};
+use mineworld_conversation::{EndConversation, Talk, Utterance};
 use mineworld_group_activity::{
     ActivityKind, Invite, JoinGroupActivity, LeaveGroupActivity, Participation,
 };
@@ -20,7 +20,7 @@ use mineworld_rule_controller::commute::{self, Commute, Mode};
 use mineworld_rule_controller::fetch;
 use mineworld_rule_controller::needs::{self, Felt};
 use mineworld_rule_controller::rest::{self, Rest, Seat};
-use mineworld_rule_controller::{act, boss, read};
+use mineworld_rule_controller::{act, boss, governance, read};
 use mineworld_schedule::Agenda;
 use mineworld_sleep::{Sleep, SleepUntil};
 use mineworld_weather::{component::WeatherNow, day::Condition};
@@ -90,6 +90,9 @@ pub enum Choice {
     SeekSeat(Seat),
     /// Seated where my day keeps me: stay seated; submits nothing (Q-S34d1-2, ruled 2026-11-27).
     StaySeated,
+    /// Vote: attempt the complete `vote` at this index of the observation's affordances, the one my stance
+    /// picks (`ARC-380`; `rule`'s `governance::chosen`).
+    Vote(usize),
 }
 
 /// A punctual next part of my day I am not at yet, and how urgent setting out for it is (§0.4).
@@ -103,14 +106,13 @@ pub struct Pending {
 }
 
 impl Pending {
-    /// The pending commute of `observation` by `commute`, at a host consulting every `pace` and striding
-    /// every `stride`; nothing with no punctual next part ahead of me. In `at-boundary` mode the urgency
+    /// The pending commute of `observation` by `commute`, at a host consulting every `pace`; nothing with
+    /// no punctual next part ahead of me. In `at-boundary` mode the urgency
     /// stays 0: the person sets out when the part begins, by the agenda.
     pub fn of(
         observation: &Observation<Value>,
         commute: &Commute,
         pace: SimDuration,
-        stride: SimDuration,
     ) -> Option<Self> {
         let next = commute::pending(observation)?;
         if commute.mode == Mode::AtBoundary {
@@ -119,7 +121,7 @@ impl Pending {
                 urgency: 0,
             });
         }
-        let leave_by = commute.leave_by(observation, &next, stride);
+        let leave_by = commute.leave_by(observation, &next);
         let now = observation.at().seconds();
         let window = 2 * pace.seconds().max(1);
         let urgency = if now + window <= leave_by {
@@ -198,8 +200,11 @@ pub struct Context<'a> {
     /// Hungry past my fetch line with no food held, food reachable, and no obligation in force: the agenda
     /// does not call me away (S35 N-i §2.1 rule 2).
     pub needs_first: bool,
-    /// The host's pace and stride, once [`Self::hosted`]; never defaulted.
-    pub host: Option<(SimDuration, SimDuration)>,
+    /// The host's pace, once [`Self::hosted`]; never defaulted.
+    pub host: Option<SimDuration>,
+    /// The `vote` my stance casts at this consult, by affordance index, set by the consult with its seed
+    /// (`ARC-380`); [`None`] with no open ballot to vote on.
+    pub vote: Option<usize>,
 }
 
 impl<'a> Context<'a> {
@@ -261,25 +266,26 @@ impl<'a> Context<'a> {
             errand,
             needs_first,
             host: None,
+            vote: None,
         })
     }
 
     /// The host's commute context: the pending commute, and the sleep length bounded by its leave-by
-    /// instant (SD-Nc-4), for a host consulting every `pace` and striding every `stride`.
-    pub fn hosted(&mut self, commute: &Commute, pace: SimDuration, stride: SimDuration) {
-        self.commute = Pending::of(self.observation, commute, pace, stride);
+    /// instant (SD-Nc-4), for a host consulting every `pace`.
+    pub fn hosted(&mut self, commute: &Commute, pace: SimDuration) {
+        self.commute = Pending::of(self.observation, commute, pace);
         self.sleep_for = sleep_for(
             self.observation,
             self.settings,
             self.felt.as_ref(),
-            Some((*commute, stride)),
+            Some(*commute),
         );
         // An errand is walked only while it still lets me set out in time (`commute::errand_fits`, F-Nh-7).
         let observation = self.observation;
         self.errand = self
             .errand
-            .filter(|place| commute::errand_fits(observation, commute, pace, stride, *place));
-        self.host = Some((pace, stride));
+            .filter(|place| commute::errand_fits(observation, commute, pace, *place));
+        self.host = Some(pace);
         // §2.1 rule 4: with the errand gone (it no longer fits) and no food here, the agenda is back.
         if self.errand.is_none()
             && !held_by_food(observation, self.felt.as_ref(), self.settings.fetch_from)
@@ -302,7 +308,7 @@ fn sleep_for(
     observation: &Observation<Value>,
     settings: &Settings,
     felt: Option<&Felt>,
-    commute: Option<(Commute, SimDuration)>,
+    commute: Option<Commute>,
 ) -> Option<u16> {
     let felt = felt?;
     if !read::available::<Sleep>(observation, None) {
@@ -481,8 +487,13 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
             // Offered complete with the next morning (pr-nightlife N2-I1b, F1): this model sleeps by
             // `Choice::Sleep`, never until 07:00 by chance.
             && *affordance.action_type() != SleepUntil::ACTION_TYPE
+            // conversation's farewell, offered complete in every running conversation: this model has
+            // no farewell policy, so nobody takes leave by chance (`pr-conversation-closings.md` D-CC-7).
+            && *affordance.action_type() != EndConversation::ACTION_TYPE
             // Sitting is its own two options below, and nobody stands by chance (S34-d1 SD-d-4, F-d-7).
             && ![rest::SIT, rest::STAND].contains(&affordance.action_type().as_str())
+            // A vote is the stance's, a proposal nobody's here (`ARC-380`).
+            && !governance::is_governance(affordance)
         {
             if is_food(affordance, context.felt.as_ref()) {
                 choices.push(Choice::Eat(index));
@@ -506,6 +517,9 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
     }
     for (index, _) in &context.penalties {
         choices.push(Choice::Penalize(*index));
+    }
+    if let Some(index) = context.vote {
+        choices.push(Choice::Vote(index));
     }
     if walk && context.here.and_then(|here| here.local()).is_some() {
         choices.push(Choice::Wander);
@@ -552,14 +566,8 @@ pub fn request(
             let agenda = context.agenda.as_ref()?;
             // S35 N-i §2.1 rule 1: an unreached obligation in force, or a punctual part the walk would make me
             // late for, comes first — only where `needs` is disclosed (`commute::agenda_walk`).
-            let to = context.host.map_or(agenda.place(), |(pace, stride)| {
-                commute::agenda_walk(
-                    observation,
-                    &context.settings.commute,
-                    pace,
-                    stride,
-                    agenda.place(),
-                )
+            let to = context.host.map_or(agenda.place(), |pace| {
+                commute::agenda_walk(observation, &context.settings.commute, pace, agenda.place())
             });
             act::head_for(observation, to)?.request()
         }
@@ -595,7 +603,7 @@ pub fn request(
                 affordance,
             )
         }
-        Choice::Penalize(index) => {
+        Choice::Penalize(index) | Choice::Vote(index) => {
             let affordance = observation.affordances().get(*index)?;
             affordance.request(me, encoded)
         }
@@ -653,6 +661,7 @@ pub const fn option_name(choice: &Choice) -> &'static str {
         Choice::Sit(_) => "sit",
         Choice::SeekSeat(_) => "seek-seat",
         Choice::StaySeated => "stay-seated",
+        Choice::Vote(_) => "vote",
     }
 }
 
@@ -677,5 +686,6 @@ pub fn base(choice: &Choice, settings: &Settings) -> u32 {
         Choice::SeekSeat(_) => weights.seek_seat,
         // Its own weight, by default `sit`'s (Q-S34d1-2 ruling): staying on a seat is the choice of taking one.
         Choice::StaySeated => weights.stay_seated,
+        Choice::Vote(_) => weights.vote,
     }
 }

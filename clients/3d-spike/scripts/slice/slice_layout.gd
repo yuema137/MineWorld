@@ -24,9 +24,13 @@
 ##                whose out-point lies within DOOR_MATCH of the doorway's scene
 ##                point. An enterable door binds its room's volume to that place
 ##                (the florist becomes the world's store, SC-3); a closed door
-##                binds the place as a door, with nothing drawn behind it. When
+##                binds the place as a shell behind it (next rule). When
 ##                the place's tags are known, a door an entry claims binds only a
 ##                place that entry is a candidate for.
+##   a closed     a closed door has nothing drawn behind it, so the place behind it
+##   door         binds as a SHELL with its doorway on the door's in-point, exactly
+##                as an enterable door's room: origin = in_point(door) - there
+##                (3D-UP R-1). `SliceShellDoors` makes that door passable.
 ##
 ## A doorway that lands on no drawn door binds its place as a SHELL (16f-b,
 ## `ARC-52`): glued at the passage by translation only (`ARC-45` point 1), its
@@ -109,7 +113,7 @@ func learn(obs: MineWorldObservation) -> void:
 	tags[place] = (t as Array).duplicate() if typeof(t) == TYPE_ARRAY else []
 	passages[place] = _passages_of(obs, place)
 	if anchor == "":
-		_bind_anchor(place)
+		_bind_anchor(place, typeof(obs.component_value(place, "place-shape")) == TYPE_DICTIONARY)
 	if anchor != "" and origins.has(place):
 		_bind_doorways(place)
 
@@ -282,8 +286,9 @@ func _candidate(place_tags: Array, why: Array = []) -> int:
 ## The first place with a candidate that can anchor binds the scene (rule 2), and
 ## the place its door opens onto is the street (rule 3). A depiction with no
 ## entries (a world drawn plainly from disclosure) anchors the first place at the
-## scene's origin, drawn as a SHELL.
-func _bind_anchor(place: String) -> void:
+## scene's origin, drawn as a SHELL. A first place no entry is a candidate for binds by
+## R-2 (`_bind_unanchored`) when it disclosed its shape (`shaped`).
+func _bind_anchor(place: String, shaped := false) -> void:
 	if depiction != null and _entries().is_empty():
 		anchor = place
 		_bind(place, SHELL, "", -1, Vector3.ZERO)
@@ -293,6 +298,8 @@ func _bind_anchor(place: String) -> void:
 	if c < 0:
 		if not why.is_empty():
 			misses[place] = {"at": Vector3.ZERO, "nearest": "", "distance": INF, "why": why[0]}
+		elif shaped:
+			_bind_unanchored(place)
 		return
 	var e: Dictionary = _entries()[c]
 	if e["origin"] != null:
@@ -307,9 +314,15 @@ func _bind_anchor(place: String) -> void:
 	if e["door"] < 0:
 		return
 	var ps: Array = passages[place]
+	if ps.size() > 1:
+		# 3D-UP T-4: a room with several doorways (a station's hall) anchors through the one whose door sign
+		# (`to_tags`, `ARC-82`) names the street, the side its drawn door opens onto; none or several is a miss
+		ps = ps.filter(func(q: Dictionary) -> bool:
+			var s := _candidate(q["to_tags"])
+			return s >= 0 and _entries()[s]["drawn_as"] == STREET)
 	if ps.size() != 1:
 		misses[place] = {"at": Vector3.ZERO, "nearest": "", "distance": INF,
-			"why": "the anchor discloses %d passages; its drawn room has one door" % ps.size()}
+			"why": "the anchor discloses %d passages to a street; its drawn room has one door" % ps.size()}
 		return
 	var d: Array = _doors()[e["door"]]
 	var p: Dictionary = ps[0]
@@ -387,13 +400,9 @@ func _bind_doorways(from: String) -> void:
 		if drawn_as.has(to):
 			continue
 		var at := to_scene(from, p["here"])
-		var best := -1
-		var best_d := INF
-		for i in all_doors.size():
-			var dd := _horizontal(at, out_point(all_doors[i]))
-			if dd < best_d:
-				best_d = dd
-				best = i
+		var nearest := _nearest_door(at)
+		var best: int = nearest[0]
+		var best_d: float = nearest[1]
 		var label: String = all_doors[best][2] if best >= 0 else ""
 		if best < 0 or best_d > DOOR_MATCH:
 			# no drawn door here: the place is glued at its passage and drawn as a shell
@@ -407,13 +416,69 @@ func _bind_doorways(from: String) -> void:
 			misses[to] = {"at": at, "nearest": label, "distance": best_d,
 				"why": "that door depicts a place tagged %s" % ",".join(entries[claimed[best]]["tags"])}
 			continue
-		var d: Array = all_doors[best]
-		var volume: String = d[3] if d.size() > 3 else ""
 		used[best] = to
-		if volume != "":
-			_bind(to, ROOM, volume, best, in_point(d) - _flat(p["there"]))
+		_bind_behind_door(to, best, p["there"])
+
+
+## [the index of the drawn door whose out-point lies nearest scene point `at`, horizontally, or -1; that
+## distance].
+func _nearest_door(at: Vector3) -> Array:
+	var all_doors := _doors()
+	var best := -1
+	var best_d := INF
+	for i in all_doors.size():
+		var dd := _horizontal(at, out_point(all_doors[i]))
+		if dd < best_d:
+			best_d = dd
+			best = i
+	return [best, best_d]
+
+
+## R-2 (3D-UP): the first place the observer stands in is one no entry is a candidate for, and it disclosed
+## its shape. The depiction's one STREET entry with a declared frame (`PRESENTATION.md` §7 "Frame and
+## units") binds the street at that frame, through the first passage whose door sign (`to_tags`, `ARC-82`)
+## makes that entry the candidate. The place is then bound from the street side exactly as rule 4 binds it
+## walking in: behind the drawn door its doorway lands on (R-1), or, with no drawn door there, glued at
+## origin(street) + there - here as a SHELL. A doorway on a door another entry claims is a miss, and nothing
+## is bound. With no framed street, or no passage to it (N2), the place anchors at the scene's origin as a
+## SHELL, as in a plain depiction. Nothing is guessed (I-3).
+func _bind_unanchored(place: String) -> void:
+	var s := _street_entry("")
+	var e: Dictionary = _entries()[s] if s >= 0 else {"origin": null}
+	var ways: Array = passages[place] if e["origin"] != null else []
+	for p in ways:
+		if _candidate(p["to_tags"]) != s:
+			continue
+		var origin: Vector3 = e["origin"]
+		var at := origin + _flat(p["there"])
+		var nearest := _nearest_door(at)
+		var best: int = nearest[0]
+		var by_door := best >= 0 and float(nearest[1]) <= DOOR_MATCH
+		for other in _entries() if by_door else []:
+			if other["door"] == best and other["drawn_as"] != STREET:
+				misses[place] = {"at": at, "nearest": _doors()[best][2], "distance": nearest[1],
+					"why": "that door depicts a place tagged %s" % ",".join(other["tags"])}
+				return
+		street = p["to"]
+		_bind(street, STREET, e["volume"], -1, origin)
+		anchor = place
+		if by_door:
+			_bind_behind_door(place, best, p["here"])
 		else:
-			_bind(to, DOOR, "", best, Vector3.INF)
+			_bind(place, SHELL, "", -1, origin + _flat(p["there"]) - _flat(p["here"]))
+		return
+	anchor = place
+	_bind(place, SHELL, "", -1, Vector3.ZERO)
+
+
+## Bind `place` behind drawn door `at`, its doorway `there` (in its own frame) on the door's in-point: an
+## enterable door binds its room's volume (ROOM); a closed door, with nothing drawn behind it, binds the
+## place as a SHELL glued there (3D-UP R-1, `ARC-52`), drawn from its disclosure once it is stood in, and
+## the door is made passable for it (`SliceShellDoors`).
+func _bind_behind_door(place: String, at: int, there: Variant) -> void:
+	var d: Array = _doors()[at]
+	var volume: String = d[3] if d.size() > 3 else ""
+	_bind(place, ROOM if volume != "" else SHELL, volume, at, in_point(d) - _flat(there))
 
 
 ## The scene volume that depicts `place` from now on (a shell's floor or threshold, `SliceShells`).

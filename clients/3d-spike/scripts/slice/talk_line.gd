@@ -7,6 +7,12 @@
 ## re-evaluated when it is sent — whether they are near enough, and whether the words are acceptable,
 ## is the server's answer (`too_far_away`, a refused utterance), shown like every other answer.
 ##
+## A line takes speaking time (PR CC-d §4.4, Q-CCd-6 (A)): while the newest observation offers talking to
+## that person unavailable `busy` — they or the player are still saying a line — the typed line is held by the
+## shared `MineWorldHeldLine` and shown as waiting, then sent exactly as typed at the first observation whose
+## offer no longer says `busy`. Nothing here compares a time; a `busy` the server still answers is shown as
+## every refusal is. A dropped connection forgets a held line and says so.
+##
 ## Opening and closing are signalled so `SliceMain` holds gameplay through its one input gate while the
 ## player types (D-3DS-5).
 class_name SliceTalkLine
@@ -21,6 +27,8 @@ var line: MineWorldLineInput
 var target := ""
 ## The token of the last line sent, for the probes ("" when nothing was sent yet).
 var last_token := ""
+## Lines typed while the world says the floor is held (PR CC-d).
+var held := MineWorldHeldLine.new(SliceIntents.TALK)
 
 
 func _init(a_link: SliceLink, theme: Theme) -> void:
@@ -36,6 +44,9 @@ func _ready() -> void:
 		target = ""
 		closed.emit())
 	link.wants_words.connect(open_for)
+	link.observed.connect(_release)
+	if link.client != null:
+		link.client.reconnecting.connect(func(_attempt: int) -> void: _forget())
 
 
 ## Opens the line for `who`, pinned.
@@ -54,4 +65,20 @@ func cancel() -> void:
 
 
 func _send(said: String, who: String) -> void:
+	var latest: MineWorldObservation = link.client.latest if link.client != null else null
+	if held.holds(latest, who):
+		held.hold(who, said)
+		link.say_held(who, MineWorldHeldLine.waiting_words(latest, who))
+		return
 	last_token = link.talk_to(who, said)
+
+
+## A newer observation: each held line it lets go is sent, exactly as typed.
+func _release(obs: MineWorldObservation) -> void:
+	for due: Dictionary in held.due(obs):
+		last_token = link.talk_to(due["target"], due["line"])
+
+
+func _forget() -> void:
+	for gone: Dictionary in held.clear():
+		link.say_held(gone["target"], {"key": "ui.talk.not-sent", "args": {"target": gone["target"]}})

@@ -33,13 +33,13 @@ Copy-Item -Recurse "$HOME\MineWorld\docs\guide\examples\corner-shop" compare-rul
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 324
+requests   talk accepted 360
 ...
-activity   days 1-3  ana move 150 talk 99  ben move 156 talk 116  cai move 152 talk 109
+activity   days 1-3  ana move 155 talk 99  ben move 165 talk 129  cai move 143 talk 132
 ...
 ```
 
-**你应该看到**这几个数字：每个人都说了话，加起来 324 次。
+**你应该看到**这几个数字：每个人都说了话，加起来 360 次。
 
 ### Step 1.2 — 告诉世界它有配置文件
 
@@ -132,8 +132,13 @@ section  conversation:
     "parameters": {
       "forget_after_days": 0,
       "gap": 300,
+      "han_per_minute": 228,
+      "longest_minutes": 0,
+      "morae_per_minute": 345,
+      "part_after_length": false,
       "range": 3000,
-      "remembered": 32
+      "remembered": 32,
+      "words_per_minute": 193
     },
     "rules": [
       {
@@ -162,9 +167,9 @@ section  conversation:
 ```console
 $ mineworld run compare-rules/corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 273
+requests   talk accepted 313
 ...
-activity   days 1-3  ana move 161 talk 72  ben move 165 talk 104  cai move 170 talk 97
+activity   days 1-3  ana move 151 talk 76  ben move 162 talk 119  cai move 146 talk 118
 ...
 ```
 
@@ -174,12 +179,12 @@ activity   days 1-3  ana move 161 talk 72  ben move 165 talk 104  cai move 170 t
 
 | | Step 1.1 | Step 1.4 |
 | --- | --- | --- |
-| 所有人的 `talk accepted` | 324 | 273 |
-| Ana 的 `talk` | 99 | 72 |
-| Ben 的 `talk` | 116 | 104 |
-| Cai 的 `talk` | 109 | 97 |
+| 所有人的 `talk accepted` | 360 | 313 |
+| Ana 的 `talk` | 99 | 76 |
+| Ben 的 `talk` | 129 | 119 |
+| Cai 的 `talk` | 132 | 118 |
 
-Ana 一整天都在小店里干活，所以她少说的话最多。Ben 和 Cai 只是去店里逛逛，所以只少了一点。
+Ana 一整天都在小店里干活，所以她少说的话最多。Ben 和 Cai 只是去店里逛逛，所以他们的数字降得少一些。
 没有谁在店里想说话然后被拒绝：世界根本不会把不许做的动作摆出来，人也就不会去挑它。
 大家这一天过得和以前有点不一样，所以走路的数字也跟着变了。
 

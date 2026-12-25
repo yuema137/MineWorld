@@ -57,9 +57,16 @@ class IngestReport:
 
 
 def digest(fact: PerceivedEvent) -> str:
-    """sha256 of the fact's canonical JSON: what a re-delivery must match."""
+    """sha256 of the fact's canonical JSON: what a re-delivery must match.
+
+    The owner's wording is left out (`ARC-396`, I-FR-2): it is each observer's presentation of the fact, not the
+    fact, so seats of one home that perceived one fact in different words hold one fact (FR-1 Gate discovery D-12),
+    and an unworded fact digests exactly as before."""
     canonical = json.dumps(
-        fact.model_dump(mode="json"), sort_keys=True, ensure_ascii=False, separators=(",", ":")
+        fact.model_dump(mode="json", exclude={"wording"}),
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 

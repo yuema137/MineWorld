@@ -33,6 +33,14 @@ pub trait AuthoredContent: core::fmt::Debug + Send + Sync {
         Vec::new()
     }
 
+    /// What an author should be told about it on a file with these tags (see
+    /// [`AuthoredSection::notes`]). Provided, answering nothing, so an implementation outside this
+    /// crate keeps compiling.
+    fn notes(&self, tags: &mineworld_contracts::Tags) -> Vec<String> {
+        let _ = tags;
+        Vec::new()
+    }
+
     /// The genesis facts it becomes (see [`AuthoredSection::seed`]).
     ///
     /// # Errors
@@ -78,6 +86,10 @@ impl<S: AuthoredSection + 'static> AuthoredContent for Held<S> {
 
     fn requires(&self) -> Vec<SystemId> {
         S::requires(&self.0)
+    }
+
+    fn notes(&self, tags: &mineworld_contracts::Tags) -> Vec<String> {
+        S::notes(&self.0, tags)
     }
 
     fn seed(

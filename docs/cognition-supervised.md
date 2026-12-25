@@ -23,7 +23,7 @@ launcher reads. The status line's `reason` is a closed set with no endpoint, mod
 | `--supervised` | — | the launcher's child: §§2, 4 apply; the end of standard input stops the process as a first SIGINT does (`shutdown.Stopper.stop`); a stop requested before serving begins is honoured when it does |
 | `--server-url URL` | `ws://127.0.0.1:<port>/ws` or `ws://[::1]:<port>/ws` | supervised only; replaces `server`; any other scheme, host, path or a missing port is `config_invalid` |
 | `--store-dir DIR` | absolute | supervised only; the world's store (§4); replaces `store` |
-| `--assignment FILE` | absolute | supervised only; `mineworld decisions <world> --json` (format 3); replaces `decisions_json` |
+| `--assignment FILE` | absolute | supervised only; `mineworld decisions <world> --json` (format 4); replaces `decisions_json` |
 | `--preflight MANIFEST` | absolute | checks §3, prints one status line, exits |
 | `--write-runtime-manifest PATH` | absolute | writes §3's manifest of the running interpreter, exits |
 

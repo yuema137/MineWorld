@@ -1,5 +1,5 @@
 {
-  "format": 3,
+  "format": 4,
   "world": "social-cafe",
   "digest": "<digest>",
   "seats": [
@@ -21,7 +21,8 @@
           "line": 11,
           "column": 7
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "bob",
@@ -39,7 +40,8 @@
           "line": 8,
           "column": 12
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "carol",
@@ -59,7 +61,8 @@
           "line": 10,
           "column": 7
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "dev",
@@ -79,7 +82,8 @@
           "line": 10,
           "column": 7
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "erin",
@@ -99,7 +103,8 @@
           "line": 10,
           "column": 7
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "felix",
@@ -117,7 +122,8 @@
           "line": 8,
           "column": 12
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "grace",
@@ -135,7 +141,8 @@
           "line": 8,
           "column": 12
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "hana",
@@ -153,7 +160,8 @@
           "line": 8,
           "column": 12
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "ivan",
@@ -171,7 +179,8 @@
           "line": 8,
           "column": 12
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "visitor",
@@ -189,7 +198,8 @@
           "line": 8,
           "column": 12
         }
-      }
+      },
+      "scheduled": []
     },
     {
       "seat": "wanderer",
@@ -207,7 +217,8 @@
           "line": 8,
           "column": 12
         }
-      }
+      },
+      "scheduled": []
     }
   ]
 }

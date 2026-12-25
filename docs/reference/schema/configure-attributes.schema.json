@@ -25,6 +25,22 @@
         "later"
       ],
       "type": "object"
+    },
+    "ProfileChoice": {
+      "anyOf": [
+        {
+          "description": "One profile.",
+          "type": "string"
+        },
+        {
+          "description": "Profiles in order, each covering attributes no other covers.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ],
+      "description": "`profile:` — one profile id, or a list of ids whose profiles cover disjoint attributes. A `given:` may name an attribute of an earlier listed profile; one id keeps its meaning and bytes."
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -84,12 +100,15 @@
       "description": "People who arrive later (`ARC-128`). Absent: no runtime sampling, and every byte as before."
     },
     "profile": {
-      "default": null,
-      "description": "The population profile people are sampled from, by its `profile:` id among the world's and its required packs' `populations/` files. Absent: no sampling.",
-      "type": [
-        "string",
-        "null"
-      ]
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProfileChoice"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The population profile people are sampled from, by its `profile:` id among the world's and its required packs' `populations/` files, or a list of them covering disjoint attributes, sampled together with the one seed (`pr-mt1-traits-social.md` D-MT1-2). Absent: no sampling."
     },
     "salt": {
       "default": 0,

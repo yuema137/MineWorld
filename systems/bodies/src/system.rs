@@ -19,8 +19,8 @@ use crate::action::{Kick, Shove, Throw};
 use crate::codec;
 use crate::component::{BodyShape, LooseObjects, PlaceShape};
 use crate::event::{
-    BodyFormed, GaveWay, How, Movement, ObjectMoved, ObjectPlaced, PersonShoved, PlaceShaped,
-    gave_way, object_moved,
+    BodyFormed, GaveWay, How, Movement, ObjectMoved, ObjectPlaced, OccupancyChecked, PersonShoved,
+    PlaceShaped, gave_way, object_moved, occupancy_checked,
 };
 use crate::geometry::Point;
 use crate::push::Lay;
@@ -77,10 +77,15 @@ impl System for BodiesSystem {
     /// (`ARC-330`'s 2026-11-29 note), which changes results, so a version-9 save is refused too. Version
     /// 11: a person moved by somebody else lands only where the wayfinder can plan a route back to where
     /// they stood (`ARC-330`'s F-Ni-3 note), which changes results, so a version-10 save is refused too.
-    /// A Rapier upgrade also
+    /// Version 12: a person in the way with nowhere to step may take a point up to two idle neighbours
+    /// step aside from (`ARC-330`'s F-Ni-4 note), which changes results, so a version-11 save is
+    /// refused too. Version 13: a place may carry an occupancy limit, an entry into one that holds it is
+    /// refused `place-full` (a resident always admitted home), and its capacity holds `min(reach, limit +
+    /// residents)` (`ARC-394`), which changes vocabulary and results, so a version-12 save is refused
+    /// too. A Rapier upgrade also
     /// changes results, so it bumps this version with it (`DEP-13`; `tests/rapier_pin.rs` holds the
     /// two together).
-    const VERSION: SystemVersion = SystemVersion::new(11);
+    const VERSION: SystemVersion = SystemVersion::new(13);
 
     /// Depends on presence (where people are, and the seam this pack resolves through); owns the
     /// shapes of places and objects and where the objects lie; provides `kick`, `throw` and `shove`;
@@ -109,6 +114,8 @@ impl System for BodiesSystem {
             .subscribing_to::<ObjectPlaced>()
             .subscribing_to::<ObjectMoved>()
             .subscribing_to::<Arrived>()
+            .emitting_internal::<OccupancyChecked>()
+            .subscribing_to::<OccupancyChecked>()
     }
 
     /// Refuses to join a world whose host never registered this pack's resolver — before anything
@@ -129,6 +136,10 @@ impl System for BodiesSystem {
     /// body-formed    → BodyShape        a living Item with no shape yet; states object-placed
     /// object-placed  → LooseObjects     SD-O5's checks, in order
     /// object-moved   → LooseObjects     the object lies at `from`; `to` keeps SD-O2's invariant
+    /// place-shaped of a place with an occupancy limit also states occupancy-checked (ARC-394)
+    /// occupancy-checked (gen 2)         the place's floor holds min(reach, limit + residents) and no more
+    ///                                   non-residents were authored into it than its limit, every home
+    ///                                   now known; nothing is written
     /// arrived        (presence's)       → object-moved { pushed } for every object the person's
     ///                                   disc now overlaps (SD-O8); nothing is written
     /// ```
@@ -153,6 +164,9 @@ impl System for BodiesSystem {
                 })
                 .map_err(|reason| refused(PlaceShaped::EVENT_TYPE, reason))?;
             world.insert(shaped.place().entity_id(), shaped.shape().clone())?;
+            if shaped.shape().occupancy().is_some() {
+                return Ok(vec![occupancy_checked(shaped.place())]);
+            }
         } else if *kind == BodyFormed::EVENT_TYPE {
             let formed: BodyFormed = codec::event_payload(event.payload())?;
             let placed = genesis::formed(&world.read(), &formed)
@@ -169,6 +183,10 @@ impl System for BodiesSystem {
             let row = objects::moved(&world.read(), &moved)
                 .map_err(|reason| refused(ObjectMoved::EVENT_TYPE, reason))?;
             world.insert(moved.place().entity_id(), row)?;
+        } else if *kind == OccupancyChecked::EVENT_TYPE {
+            let checked: OccupancyChecked = codec::event_payload(event.payload())?;
+            genesis::settled(&world.read(), checked.place())
+                .map_err(|reason| refused(OccupancyChecked::EVENT_TYPE, reason))?;
         } else if *kind == Arrived::EVENT_TYPE {
             let arrived: Arrived = codec::event_payload(event.payload())?;
             let read = world.read();

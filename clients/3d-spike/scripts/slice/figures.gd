@@ -2,10 +2,12 @@
 ## (step-15 §4.6, §8.6, D-16c-8).
 ##
 ## Each observation gives a person's position; a figure no longer jumps there.
-## It walks toward the newest observed position at the speed the person was
-## observed to move (capped at the player's jog, `Player.JOG_SPEED`, never
-## faster), with the gait the player's own body uses (`NPC.step`), facing its
-## motion, and turns to the observed facing when it arrives. A figure first
+## It walks toward the newest observed position at the speed the world walks
+## them — their disclosed `walking.speed_mm_s` × the time scale (`ARC-391`), the
+## honest picture of a fast-forwarded world — else at the speed they were
+## observed to move (capped at the player's jog, `Player.JOG_SPEED`), with the
+## gait the player's own body uses (`NPC.step`, its cycle at the drawn speed),
+## facing its motion, and turns to the observed facing when it arrives. A figure first
 ## seen, or more than PLACE_GAP behind its observed position (a crossing into
 ## view, a long correction), is PLACED there instead. A person who leaves view
 ## walks the last metres into the bound door nearest where they were last seen,
@@ -41,6 +43,8 @@ const STEP_GAP_LONGEST := 1.0
 const ON_GOAL := 0.01
 
 var world_root: Node3D
+## World seconds in a wall second (`SliceLink`): a figure's legs show a time-lapse walk by it, never a jog.
+var time_scale := 1
 var layout: SliceLayout
 ## The pack's cast binding: which body draws a person, from the look the world
 ## disclosed (ARC-92). Null draws every person as a town figure.
@@ -59,35 +63,102 @@ var leaves: Array = []
 var _goal := {}
 ## id -> { node, to, door, speed } -- a person out of view, walking into a door
 var _going := {}
-## id -> { at, yaw, height } -- a person drawn seated (`SliceSeating`): held on the seat, not walked
+## id -> { at (the pelvis point), yaw, height, point (the sit point's `at`), depth, state } -- a person drawn
+## seated (`SliceSeating`): held on the seat, not walked. `state`: "approach" (walking to the point, then turning to
+## the seat's facing), "seated", or "rising" (getting up; walking resumes when the clip ends).
 var _seated := {}
+## The ids that came into view in the latest observation: a person first seen seated was seated before we looked,
+## and is drawn seated at once (SD-34f-4).
+var _fresh := {}
 
 
-## Draw `id` seated: the pelvis over `at` (the floor under it), facing `yaw`, the body's own seat on a
-## surface `height` above the floor (`Human.sit_on`). Placed, not walked: the seat is where the shared
-## sit decision put them, and the person stands within NEAR of it.
-func seat(id: String, at: Vector3, yaw: float, height: float) -> void:
+## Draw `id` seated (S34-f SD-34f-4): the pelvis over `at` (the floor under it), facing `yaw`, the body's own seat
+## on a surface `height` above the floor. A person already in view walks to the sit point `point`, turns to the
+## seat's facing and plays the recorded sitting-down clip from the point onto the seat (`Human.sit_on`, the clip's
+## own path scaled to `depth`). Placed at once instead: a person first seen seated, a seat without a point, and a
+## seat the recorded slide cannot carry the body onto (`depth` <= 0, `SliceSeating.slide_of`: the pelvis not behind
+## its point, where the slide would pass through a chair's back, or off the point's facing line; `cut`, Q-S34f-1, D-s6-2).
+func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.INF, depth := 0.0) -> void:
 	var n: NPC = nodes.get(id)
 	if n == null:
 		return
 	var was: Variant = _seated.get(id)
-	if was != null and (was["at"] as Vector3).is_equal_approx(at) and is_equal_approx(was["height"], height):
+	if was != null and was["state"] != "rising" and (was["at"] as Vector3).is_equal_approx(at) \
+			and is_equal_approx(was["height"], height):
 		return
-	_seated[id] = {"at": at, "yaw": yaw, "height": height}
-	n.global_position = at
-	n.rotation.y = yaw
-	if n.body != null:
-		n.body.sit_on(height)
+	# `cut` for this body: the played clips would bend its hip past the cited range, or its legs do not reach the floor
+	# from the set the seat takes (`Human.seat_cut`; PR S34-f §5.4, D-s4-1, decision 2 of 2026-12-01)
+	var cut := n.body != null and n.body.seat_cut(height)
+	var animate := not _fresh.has(id) and point != Vector3.INF and depth > 0.0 and n.body != null and not cut
+	_seated[id] = {"at": at, "yaw": yaw, "height": height, "point": point, "depth": depth,
+		"state": "approach" if animate else "seated", "cut": cut or (depth <= 0.0 and point != Vector3.INF)}
+	# one connection per body: a bound callable is not the plain one `is_connected` would compare
+	if n.body != null and not n.body.has_meta("figures_settled"):
+		n.body.set_meta("figures_settled", true)
+		n.body.seat_settled.connect(_on_settled.bind(id))
+	if not animate:
+		if cut and n.body.seat_unreached(height):
+			print("[figures] CUT %s: seated at once (on a %.3f m seat the legs do not reach the floor from its set)" % [id, height])
+		elif cut:
+			print("[figures] CUT %s: seated at once (on a %.3f m seat the clips bend the hip to %.1f deg)"
+				% [id, height, n.body.seat_flexion(height)])
+		elif depth <= 0.0 and point != Vector3.INF:
+			print("[figures] CUT %s: seated at once (the recorded slide cannot carry the body from the point onto the seat)" % id)
+		n.global_position = at
+		n.rotation.y = yaw
+		if n.body != null:
+			n.body.sit_on(height)
 
 
-## Stand `id` again if it was drawn seated.
+## Stand `id` again if it was drawn seated: the recorded getting-up clip, out to the sit point, then walking
+## resumes; at once when it was seated at once or never reached the seat.
 func unseat(id: String) -> void:
 	if not _seated.has(id):
 		return
-	_seated.erase(id)
+	var s: Dictionary = _seated[id]
 	var n: NPC = nodes.get(id)
+	if s["state"] == "rising":
+		return
+	if s["state"] == "seated" and n != null and n.body != null and float(s["depth"]) > 0.0 \
+			and n.body.is_sitting() and not _fresh.has(id) and not s.get("cut", false):
+		s["state"] = "rising"
+		print("[figures] STAND_UP %s" % id)
+		n.body.stand(true, float(s["depth"]))
+		return
+	_seated.erase(id)
 	if n != null and n.body != null:
 		n.body.stand()
+
+
+## A sitting-down or getting-up clip ended: after getting up, the node moves to where the body stands, and walking
+## resumes from there.
+func _on_settled(phase: String, offset: Vector3, id: String) -> void:
+	var n: NPC = nodes.get(id)
+	# a person that stood up on its way out (`_leave` while rising) is walking to its door: it stands where the clip
+	# ended, as one still in view does (red team R1, PR S34-f §15 session 14)
+	if n == null and _going.has(id):
+		n = _going[id]["node"]
+	if phase == "up":
+		if n != null:
+			n.global_position += offset
+		_seated.erase(id)
+		print("[figures] STOOD %s" % id)
+	elif phase == "down":
+		print("[figures] SAT %s" % id)
+
+
+## One frame of a person walking to their sit point and turning to the seat; then sitting down.
+func _approach(id: String, n: NPC, s: Dictionary, delta: float) -> void:
+	if not _walk(n, s["point"], maxf(float(_goal[id]["speed"]) if _goal.has(id) else 0.0, Player.WALK_SPEED),
+			delta, s["yaw"]):
+		return
+	if absf(angle_difference(n.rotation.y, float(s["yaw"]))) > deg_to_rad(5.0):
+		return
+	s["state"] = "seated"
+	n.global_position = s["at"]
+	n.rotation.y = s["yaw"]
+	print("[figures] SIT_DOWN %s" % id)
+	n.body.sit_on(float(s["height"]), true, float(s["depth"]))
 
 
 ## One observation of the observer's place. `seen`: id -> { at: scene point,
@@ -96,6 +167,7 @@ func unseat(id: String) -> void:
 func observe(seen: Dictionary) -> Dictionary:
 	var now := Time.get_ticks_msec() / 1000.0
 	var arrived := []
+	_fresh.clear()
 	for id in seen:
 		var s: Dictionary = seen[id]
 		var at: Vector3 = s["at"]
@@ -105,15 +177,18 @@ func observe(seen: Dictionary) -> Dictionary:
 			nodes[id] = n
 			n.global_position = at
 			n.rotation.y = s["yaw"]
+			_premeasure(id, String(n.get_meta("character", "")), at)
 			_goal[id] = {"at": at, "yaw": s["yaw"], "speed": 0.0, "changed": now}
 			placements.append({"id": id, "gap": 0.0, "first": true, "at": at})
 			arrived.append(id)
+			_fresh[id] = true
 			continue
 		var label := n.get_node_or_null("Label") as Label3D
 		if label != null:
 			label.text = s["label"]
 		var gap := _flat(at - n.global_position).length()
-		if gap > PLACE_GAP:
+		var drawn := float(s.get("drawn_speed", 0.0))
+		if gap > maxf(PLACE_GAP, drawn * CATCH_UP) and not _seated.has(id):
 			n.global_position = at
 			placements.append({"id": id, "gap": gap, "first": false, "at": at})
 		var g: Dictionary = _goal[id]
@@ -121,9 +196,14 @@ func observe(seen: Dictionary) -> Dictionary:
 		var speed: float = g["speed"]
 		var changed: float = g["changed"]
 		if moved > 0.0005:
-			speed = minf(moved / clampf(now - changed, STEP_GAP_SHORTEST, STEP_GAP_LONGEST), Player.JOG_SPEED)
+			# The stride that ends a walk arrives with the `walking` record already gone: it is drawn at the
+			# walk's speed, not at an observed one capped at a jog (`ARC-391`).
+			if not (drawn <= 0.0 and g.get("on_walk", false)):
+				speed = minf(moved / clampf(now - changed, STEP_GAP_SHORTEST, STEP_GAP_LONGEST), Player.JOG_SPEED)
 			changed = now
-		_goal[id] = {"at": at, "yaw": s["yaw"], "speed": speed, "changed": changed}
+		if drawn > 0.0:
+			speed = drawn
+		_goal[id] = {"at": at, "yaw": s["yaw"], "speed": speed, "changed": changed, "on_walk": drawn > 0.0}
 	var left := []
 	for id in nodes.keys():
 		if not seen.has(id):
@@ -154,12 +234,18 @@ func _process(delta: float) -> void:
 		return
 	for id in nodes:
 		if _seated.has(id):
+			if _seated[id]["state"] == "approach":
+				_approach(id, nodes[id], _seated[id], delta)
 			continue
 		var g: Dictionary = _goal[id]
 		_walk(nodes[id], g["at"], g["speed"], delta, g["yaw"])
 	for id in _going.keys():
 		var w: Dictionary = _going[id]
 		var n: NPC = w["node"]
+		# standing up first: a person leaving while its getting-up clip plays walks only once it has stood (SD-34f-4,
+		# "standing up, then walking"; red team R1, PR S34-f §15 session 14)
+		if n.body != null and n.body.is_sitting():
+			continue
 		if _walk(n, w["to"], w["speed"], delta, null):
 			leaves.append({"id": id, "at": n.global_position, "door": w["door"], "walked": true})
 			n.queue_free()
@@ -182,12 +268,12 @@ func _walk(n: NPC, to: Vector3, speed: float, delta: float, rest_yaw: Variant) -
 			n.rotation.y = lerp_angle(n.rotation.y, float(rest_yaw), minf(1.0, delta * 8.0))
 		n.step(delta, 0.0)
 		return true
-	var v := minf(Player.JOG_SPEED, maxf(speed, dist / CATCH_UP))
+	var v := minf(maxf(Player.JOG_SPEED, speed), maxf(speed, dist / CATCH_UP))
 	var m := minf(v * delta, dist)
 	var p := n.global_position + d / dist * m
 	n.global_position = Vector3(p.x, to.y, p.z)
 	n.rotation.y = atan2(d.x, d.z)
-	n.step(delta, m / delta)
+	n.step(delta, m / delta, float(maxi(1, time_scale)))
 	return m >= dist
 
 
@@ -247,6 +333,35 @@ func _build(id: String, s: Dictionary) -> NPC:
 	MineWorldText.mark_world_text(label)
 	n.add_child(label)
 	return n
+
+
+## The seat heights this world depicts (metres, distinct), set by the link from the depiction file
+## (`SliceSeating.heights`): every body is measured for them before it first sits.
+var seat_heights: Array = []
+
+
+## When a look is first drawn, a hidden copy of the same body (`NPC.make_body` with the same arguments) measures it on
+## every depicted seat height (`Human.premeasure`), then is freed: the shown body of that look, and every later one,
+## sits without hiding to measure (S34-f C4; §15, the hidden-body finding). The copy stands where the figure does, but
+## measures on its own level floor plane, as the seat gate does (`FootGrounding.reference_floor`; §15 session 8: the
+## kerb under it once made a look `cut`); it has no collider and is never shown.
+func _premeasure(id: String, character: String, at: Vector3) -> void:
+	var n: NPC = nodes.get(id)
+	if seat_heights.is_empty() or n == null or n.body == null or n.body.seats_measured(seat_heights):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var copy := NPC.make_body(rng, NPC.Pose.STAND, 1.72, cast.body_for(character) if cast != null else {})
+	copy.name = "Measure_" + id
+	copy.visible = false
+	world_root.add_child(copy)
+	copy.global_position = at
+	if copy.body == null:
+		copy.queue_free()
+		return
+	await copy.body.premeasure(seat_heights)
+	if is_instance_valid(copy):
+		copy.queue_free()
 
 
 ## OVERHEAD TEXT (names, the Zz). Godot's own screen-space label, not a world-sized sign: a world-

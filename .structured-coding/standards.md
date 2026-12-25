@@ -139,7 +139,11 @@ matching layer in `ci_layer.py`.
       "Simulation extensions are engine-neutral and sandboxed; only renderer extensions may use engine-specific code",
       "An asset's semantic bindings say where an interaction is rendered, never whether it is permitted",
       "A bundled asset is free to redistribute, not merely free to use, and its exact licence is recorded in the pack's LICENSES directory",
-      "No Mixamo character or animation file is ever committed"
+      "No Mixamo character or animation file is ever committed",
+      "No behavioural patch (ENGINEERING_RULES.md §23): no Controller, prompt, harness or System decides for a Person when to think what; no clock trigger for a behaviour, no special-purpose trigger, no suppression or rewriting of a Person's decision, no instructing prompt line, no fixed rate or clock time that states how often or when a behaviour happens, and no read of world truth the Person could not perceive; behaviour follows from explicit world rules and perceived information, and an LM seat is consulted on one uniform world-time rhythm plus perceived change",
+      "Every effect of a mechanism on a Person reaches that Person as plain perceivable feedback through an in-world channel, and every world rule is declared by its owning pack with parameters, defaults and their sources",
+      "Every mechanism is classed as world rule, perceivable information, behavioural patch or cost control, and each motivation or institution mechanism lives in an installable pack or Controller policy data with declared, tunable, removable parameters, never as a constant in Controller code",
+      "A cognition cost ceiling is experiment configuration, never a World Pack rule; its triggers are recorded per seat and world day and every run report states how often each ceiling triggered"
     ]
   },
   "checks": {

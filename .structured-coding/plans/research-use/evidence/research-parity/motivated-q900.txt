@@ -1,0 +1,17 @@
+# q900, measured 2026-12-13 on impl/rp-b1-cadence @ b4fb3c920 (motivated unchanged from main ce6b9dec0), dev build,
+# Market Town, every seat motivated, pace 900, 30 days. Total: 36441 of 84710 = 0.43018; lambda_init = 1.721/h.
+seed 1: 7158 of 16753 consults reaching the choice chose something other than staying
+seed 2: 7393 of 17027 consults reaching the choice chose something other than staying
+seed 3: 7440 of 17266 consults reaching the choice chose something other than staying
+seed 4: 7162 of 16787 consults reaching the choice chose something other than staying
+seed 5: 7288 of 16877 consults reaching the choice chose something other than staying
+# Instrumentation (temporary, never committed): in cognition/motivated/src/model.rs `decide`, just before
+# `score::select`, when RP_Q900 is set, `eprintln!("RPQ {}", u8::from(!stayed))` where `stayed` is the select
+# result being None, Stay or StaySeated. motivated-q900.sh builds that tree and counts the lines.
+#
+# Disposition (D-b-12, pr-research-parity.md §14.2): this q900 is recorded, not used. §5.3's literal gate (open:
+# the discretionary choices with Stay removed, λ = q900/900 s) failed three existing motivated tests that pin
+# behaviour at 900 s (#600 hungry at lunch buys; fed at dinner does not; #677 nobody buys a candle by chance),
+# because an open gate made a low-scoring discretionary option certain. The gate as implemented offers every
+# choice when open and only the routine ones and staying when closed, with λ = 1 per 900 s, so at 900 s it is
+# always open and motivated decides exactly as before.

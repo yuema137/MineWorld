@@ -309,6 +309,15 @@ def test_a_failing_cli_is_classified_from_stderr_and_carries_none_of_it(tmp_path
     assert "logged" not in repr(answer)
 
 
+def _assert_the_job_was_used() -> None:
+    """On Windows, no job step was refused in this process, so the tree was killed by its Job Object and not by the
+    `taskkill` fallback (#712 review nit 1): a refused job would otherwise pass AB-5 on an idle runner."""
+    if sys.platform == "win32":
+        from mineworld_cognition.backend import winjob
+
+        assert winjob.fallbacks() == 0, "a job step was refused: the tree was killed by taskkill"
+
+
 def test_the_timeout_kills_the_whole_tree(tmp_path: Path) -> None:
     # AB-5: through the gateway, whose timeout cancels the call.
     record = tmp_path / "record.jsonl"
@@ -332,6 +341,7 @@ def test_the_timeout_kills_the_whole_tree(tmp_path: Path) -> None:
     while time.monotonic() < deadline and any(_alive(p) for p in processes.values()):
         time.sleep(0.05)
     assert [name for name, p in processes.items() if _alive(p)] == []
+    _assert_the_job_was_used()
 
 
 def test_the_bridges_own_bound_also_kills_the_tree(tmp_path: Path) -> None:
@@ -403,3 +413,78 @@ def test_nothing_in_the_package_touches_a_cli_credential(tmp_path: Path) -> None
         "backend/presets/codex.py:1: auth.json",
         "backend/presets/codex.py:1: .codex",
     ]
+
+
+async def _spawn_contained(record: Path) -> tuple[asyncio.subprocess.Process, Any]:
+    """`fake_cli.py --mode spawn-first` started as the bridge starts a CLI (`spawn_flags`: suspended on Windows) and
+    contained as the bridge contains it (`job_for`: assigned, then resumed)."""
+    from mineworld_cognition.backend.cli_bridge import job_for, spawn_flags
+
+    creationflags, new_session = spawn_flags()
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        str(FAKE_CLI),
+        "--record",
+        str(record),
+        "--mode",
+        "spawn-first",
+        creationflags=creationflags,
+        start_new_session=new_session,
+    )
+    job = job_for(process)
+    assert job is not None, "Windows refused the job: the tree would be killed by taskkill"
+    return process, job
+
+
+def _announced(record: Path) -> list[int]:
+    path = Path(f"{record}.grandchild")
+    return [int(line) for line in path.read_text(encoding="utf-8").split()] if path.exists() else []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Job Object is Windows' tree (R-B5)")
+def test_on_windows_a_grandchild_started_at_once_is_in_the_job(tmp_path: Path) -> None:
+    # R-B5 / #712 R2: the child starts suspended and is resumed only once it is in its job, so even a grandchild it
+    # starts as its very first act is a member, and one `TerminateJobObject` ends both, with no `taskkill`.
+    from mineworld_cognition.backend.cli_bridge import kill_tree
+
+    record = tmp_path / "record.jsonl"
+
+    async def scenario() -> tuple[float, int, list[int]]:
+        process, job = await _spawn_contained(record)
+        deadline = time.monotonic() + 10
+        while not _announced(record) and time.monotonic() < deadline:
+            await asyncio.sleep(0.02)
+        grandchildren = _announced(record)
+        started = time.monotonic()
+        await kill_tree(process, job)
+        return time.monotonic() - started, process.pid, grandchildren
+
+    took, pid, grandchildren = run_loop(scenario())
+    assert grandchildren, "the child started no grandchild"
+    assert took < 1, f"one TerminateJobObject and a reap took {took:.3f} s"
+    processes = [_process(pid), *(_process(g) for g in grandchildren)]
+    deadline = time.monotonic() + 1
+    while time.monotonic() < deadline and any(_alive(p) for p in processes):
+        time.sleep(0.05)
+    assert not any(_alive(p) for p in processes), (pid, grandchildren)
+    _assert_the_job_was_used()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Job Object is Windows' tree (R-B5)")
+def test_on_windows_a_kill_at_once_leaves_no_grandchild_behind(tmp_path: Path) -> None:
+    # #712 R2: killed right after it is resumed, without waiting for anything to announce itself; whatever the
+    # child managed to start was in its job, so no grandchild outlives the call.
+    from mineworld_cognition.backend.cli_bridge import kill_tree
+
+    record = tmp_path / "record.jsonl"
+
+    async def scenario() -> int:
+        process, job = await _spawn_contained(record)
+        await kill_tree(process, job)
+        return process.pid
+
+    pid = run_loop(scenario())
+    time.sleep(3)  # anything that escaped would have announced itself by now
+    survivors = [g for g in _announced(record) if _alive(_process(g))]
+    assert not _alive(_process(pid)) and survivors == [], (pid, survivors)
+    _assert_the_job_was_used()

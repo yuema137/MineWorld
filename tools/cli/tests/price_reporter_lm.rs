@@ -3,9 +3,9 @@
 //!
 //! ```text
 //! arm D   mineworld run <W6> --headless --seed 7 --days 2 --save D --decisions <clerk on price-reporter>
-//! arm L   mineworld server <W6> --save L --solo --time-scale 1440 --town --decisions <clerk on lm, fallback
-//!         price-reporter>; tests/price_reporter_cognition.py holds the clerk's seat (the shipped controller,
-//!         a scripted model); a protocol client on the visitor's seat buys bread three times beside the clerk;
+//! arm L   mineworld server <W6> --save L --solo --town --decisions <clerk on lm, fallback price-reporter>,
+//!         rescaled to 1440 once it runs; tests/price_reporter_cognition.py holds the clerk's seat (the shipped
+//!         controller, a scripted model); a protocol client on the visitor's seat buys bread three times beside the clerk;
 //!         the clerk's first LM notice is waited for (≤ 150 s wall), then both processes are killed
 //! ```
 //!
@@ -50,12 +50,18 @@ use price_world::{
     world,
 };
 use serde_json::{Value, json};
-use support::{Client, INVITE, SaveDir, Server, run_command};
+use support::{Client, INVITE, SaveDir, Server, admin, run_command};
 
 /// How long the clerk's first LM notice may take, in wall seconds (AC-d-11).
 const PATIENCE: Duration = Duration::from_secs(150);
-/// A world day per wall minute (`--solo` only, `tools/cli/src/main.rs`).
-const TIME_SCALE: &str = "1440";
+/// The scale the town starts at. Thirty wall seconds of it are the 900 world seconds a seat's model allows between
+/// consults (ARC-392, INV-RP-6); the server refuses to start slower than that.
+const STARTS_AT: &str = "30";
+/// A world day per wall minute (`--solo` only, `tools/cli/src/main.rs`), set once the town runs: a live rescale is
+/// not refused.
+const TIME_SCALE: u32 = 1440;
+/// The admin surface's token, for the clock only.
+const ADMIN_TOKEN: &str = "price-reporter-admin-3c90";
 /// The hosted seats' consult cadence: slow enough that the clerk's fallback is not consulted before the
 /// cognition process holds the seat.
 const CADENCE: &str = "30";
@@ -305,23 +311,36 @@ async fn same_kind_of_notice(clerk: Clerk) {
     sink.set_nonblocking(true).expect("non-blocking");
     let sink_port = sink.local_addr().expect("bound").port();
     let save_l = root.join("L");
-    let mut server = Server::start(&[
-        "server",
-        &pack,
-        "--save",
-        save_l.to_str().expect("UTF-8"),
-        "--solo",
-        "--time-scale",
-        TIME_SCALE,
-        "--cadence",
-        CADENCE,
-        // `--decisions` chooses how in-server seats decide, so the server refuses it without `--town`
-        // (QDLa-1, `check_decision_flags`); arm D's `run` drives every seat the same way.
-        "--town",
-        "--decisions",
-        lm.to_str().expect("UTF-8"),
-    ])
+    let (mut server, _printed) = Server::start_with_env(
+        &[
+            "server",
+            &pack,
+            "--save",
+            save_l.to_str().expect("UTF-8"),
+            "--solo",
+            "--time-scale",
+            STARTS_AT,
+            "--cadence",
+            CADENCE,
+            // `--decisions` chooses how in-server seats decide, so the server refuses it without `--town`
+            // (QDLa-1, `check_decision_flags`); arm D's `run` drives every seat the same way.
+            "--town",
+            "--decisions",
+            lm.to_str().expect("UTF-8"),
+        ],
+        &[("MINEWORLD_ADMIN_TOKEN", ADMIN_TOKEN)],
+    )
     .await;
+    let faster = json!({ "time_scale": TIME_SCALE }).to_string();
+    let answer = admin(
+        server.address,
+        "POST",
+        "/admin/clock",
+        Some(ADMIN_TOKEN),
+        &faster,
+    )
+    .await;
+    assert_eq!(answer.status, 200, "{:?}", answer.body);
     let mut cognition = Cognition::start(&root, &server, clerk, sink_port);
     let resume = root.join("store").join(format!("{}.resume", clerk.key));
     let deadline = Instant::now() + PATIENCE;

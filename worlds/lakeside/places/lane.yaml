@@ -5,8 +5,11 @@
 # north side, the shore and the pier onto its south side, the halt onto its east end. Every other place
 # states its doorway onto the lane, so the lane states none itself.
 
-# What people call it (`naming`, `ARC-363`).
-name: Lake Lane
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Lake Lane
+  forms:
+    zh_Hans: 湖滨小巷
 
 tags:
   - street

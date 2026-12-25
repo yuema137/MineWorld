@@ -104,6 +104,26 @@ func observe(obs: MineWorldObservation, layout: SliceLayout, world_root: Node3D)
 	return changed
 
 
+## The scene box a drawn shell's room stands in: its floor rectangle, from the floor up to the disclosed
+## colliders' wall height (`SliceClientBodies.WALL_TALL`); an empty box when `place` is not drawn yet.
+func interior(place: String) -> AABB:
+	if not _built.has(place):
+		return AABB()
+	var floor_d: Dictionary = (_built[place][0] as Dictionary).get("floor", {})
+	var origin: Vector3 = _built[place][1]
+	var a := _at(origin, _m(floor_d.get("min", {})))
+	var b := _at(origin, _m(floor_d.get("max", {})))
+	var box := AABB(a, Vector3.ZERO).expand(b)
+	return box.expand(box.position + Vector3(0.0, SliceClientBodies.WALL_TALL, 0.0))
+
+
+## The floor material of a place with `tags`, by its style (`style_for`); the plain grey when its style
+## draws no floor.
+func floor_material(tags: Array) -> Material:
+	var style := style_for(tags)
+	return _material("floor", style["floor"] if style["floor"] != null else {})
+
+
 ## Whether a scene volume is one of these shells' (a floor or a threshold).
 static func is_shell(volume: String) -> bool:
 	return volume.begins_with(VOLUME_PREFIX)

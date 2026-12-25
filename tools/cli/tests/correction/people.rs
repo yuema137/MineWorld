@@ -36,9 +36,40 @@ pub async fn hold(server: &Server, seat: &str) -> Held {
     }
 }
 
-pub async fn leave(mut held: Held) {
-    held.client.send(json!({ "t": "leave" })).await;
-    held.client.disconnect().await;
+/// `hold`, waiting while a seat a process just left is still held for it (`--hold`): a seat handed back mid-run
+/// (B2 §5: an invalid act falls back and the seat is handed back) is free again within `HOLD` seconds.
+pub async fn hold_when_free(server: &Server, seat: &str, within: std::time::Duration) -> Held {
+    let deadline = std::time::Instant::now() + within;
+    loop {
+        let mut client = Client::connect(server.address).await;
+        match client.join_as(join_frame(seat)).await {
+            ServerFrame::Welcome {
+                observer,
+                took_over,
+                ..
+            } => {
+                return Held {
+                    client,
+                    id: observer,
+                    took_over,
+                };
+            }
+            ServerFrame::Refused {
+                code: mineworld_server::RefusalCode::SeatOccupied,
+                ..
+            } if std::time::Instant::now() < deadline => {
+                client.disconnect().await;
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+            other => panic!("{seat} is welcomed: {other:?}"),
+        }
+    }
+}
+
+/// Gives the seat back and waits for the server's `closing(left)` (`Client::leave`), so the next join of the
+/// same seat never meets a hold left by a leave the server read as a drop (#754).
+pub async fn leave(held: Held) {
+    held.client.leave().await;
 }
 
 /// Where a held person stands: their place and their position, from their own observation.
@@ -82,10 +113,17 @@ impl Player {
                     .await;
                 tokio::time::sleep(SETTLE).await;
                 let request = talk(held.id, alice, words);
-                held.client.submit_accepted(request).await;
+                held.client.talk_accepted(request, alice).await;
             }
             Self::Agent(agent) => {
-                let said = agent.ask(&json!({ "say": words }));
+                // `still_speaking` asks for the line again once the speaker has finished (CC-d §4.4): the agent does
+                // what a window's client does while the world answers `Busy`.
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+                let mut said = agent.ask(&json!({ "say": words }));
+                while said["said"] == "still_speaking" && std::time::Instant::now() < deadline {
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    said = agent.ask(&json!({ "say": words }));
+                }
                 assert_eq!(said["said"], "accepted", "the agent's line is accepted");
             }
         }

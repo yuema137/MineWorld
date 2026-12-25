@@ -56,6 +56,18 @@ from the code before that change, and records the commit here.
   merged code's) on scratch CI run 39186636448, ubuntu-24.04, CPython 3.12. sha256:
   `ebc96872efa01da81c560233117e5ab6eebf4d96fe4f3fcc49db74b489443a27`. Seven `fgc` points' `sections` moved;
   `ingest`, `absorb` (plain `consolidate`), the samples and `cafe12_schema3` did not.
+- **FR-1 N2: the memory line budget 160 → 320 bytes (`pr-fr-worded-facts.md` §15.11; red-team N2 of
+  `_reviews/861-20261214.md`; the coordinator's ruling of 2026-12-22), 2026-12-22.** An owner's wording may be 280
+  bytes, and at 160 the memory section cut every longer remembered line — FR-1's staff notice lost its cap. The
+  ruling keeps the wordings as gated and removes only the truncation, which changes what memory renders: a
+  deliberate design change. The schema-3 code this oracle first came from no longer exists, so, as for QS28e-5's
+  `s28b_parity.json` re-capture, the arms were computed by this change's own code (branch
+  `impl/fr1-worded-facts`, `retrieve.LINE_BYTES = 320`), by a scratch writer that loads this file, replaces
+  `ingest`, `absorb`, `fgc` and `samples` with `capture_golden_renders.compute()` and keeps `seed`, `days`,
+  `people` and `cafe12_schema3`; macOS, CPython 3.14 through `uv`. sha256:
+  `567c9780031fec56c3fb5ac59dd2d7131d13b25f86b24d44f0294a4930955279`. Only the 227 `sections` digests and the
+  three samples' texts moved (longer lines are no longer cut); every point, `through`, trigger, pass and forced
+  removal is unchanged.
 
 # Parity evidence of PR S28-b: where `s28b_parity.json` comes from
 

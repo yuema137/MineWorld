@@ -1,0 +1,13 @@
+# Carol is no seat either. Her routine has her at home from 22:00 and leaving it at 06:00, so at genesis
+# (07:00) she woke at 06:00, not at genesis (`systems/needs/src/waking.rs`, the ruling on PS-1 F-PS1-4).
+routine:
+  - { from: "06:00", place: park, label: out }
+  - { from: "22:00", place: home, label: home }
+
+home: { place: home }
+
+location:
+  place: park
+  position: { x: 5000, y: 3000 }
+
+needs: { tiredness: 40 }

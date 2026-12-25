@@ -22,6 +22,9 @@ mineworld-inventory = { path = "../inventory" }
 # wage-due's published type only (ARC-28): economy hears it and is not a dependent of employment's
 # system — a world without employment installs economy and sells.
 mineworld-employment = { path = "../employment" }
+# postage-requested's published type only (ARC-28; pr-messages-pack.md r6, S2(a)): economy settles a
+# letter's postage and is not a dependent of messages' system — a world without messages never asks.
+mineworld-messages-postage = { workspace = true }
 # happening-began and happening-ended's published types only, for configured price modifiers
 # (ARC-28, ARC-88): economy hears them and is not a dependent of happenings' system — a world without
 # happenings installs economy and sells, and a world whose economy names a happening requires it.

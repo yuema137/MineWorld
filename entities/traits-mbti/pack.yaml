@@ -1,0 +1,13 @@
+# The package identity of traits-mbti, an Entity Pack of four continuous MBTI preference axes and a cited US
+# adult population profile (pr-mt1-traits-social.md D-MT1-1, D-MT1-2; docs/MODULE_SPEC.md §4.1). Its namespace
+# is `traits-mbti`: `ei`, `sn`, `tf`, `jp`, each a score from −1.000 to +1.000 (+ = E, N, F, P). A world uses it by
+# requiring it and, to sample, naming `us-adults-mbti` (or `us-adults-mbti-pooled` when the world does not
+# sample `core.natal-sex`) in configure/attributes.yaml, alone or listed after another profile. It is a data pack.
+# MBTI and Myers-Briggs are trademarks of The Myers-Briggs Company; see NOTICE.
+id: traits-mbti
+type: entity-pack
+version: 1.0.0
+mineworld: "^0.1"
+license: CC0-1.0
+authors: [Yue Ma]
+repository: https://github.com/yuema137/MineWorld

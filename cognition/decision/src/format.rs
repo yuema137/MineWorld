@@ -214,7 +214,7 @@ impl<'de> Visitor<'de> for ObjectVisitor {
 /// to the JSON the cognition process receives, so it is refused rather than dropped. serde-saphyr hands
 /// a node's tag to a newtype named `__yaml_tagged` as a second sequence element (its `Tagged` wrapper's
 /// protocol); any other decoder calls `visit_newtype_struct`, and there is no tag.
-struct Untagged;
+pub(crate) struct Untagged;
 
 /// The newtype name serde-saphyr reports a node's tag through.
 const TAGGED: &str = "__yaml_tagged";

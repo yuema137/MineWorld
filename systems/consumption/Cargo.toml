@@ -40,5 +40,7 @@ mineworld-rule-controller = { workspace = true }
 # consumption would be a crate cycle. They also sleep with sleep and restart a saved world with
 # persistence.
 mineworld-sleep = { path = "../sleep" }
+# needs' overcome-by-sleep, decoded by the overcome tests (PS-1).
+mineworld-needs-facts = { workspace = true }
 mineworld-persistence = { workspace = true }
 mineworld-test-support = { workspace = true }

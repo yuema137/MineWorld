@@ -171,6 +171,8 @@ func set_aiming(on: bool) -> void:
 ## line stays up beside the reply that answers it). A toast's
 ## 1.6 s is for "Third person"; a sentence needs longer, and a reply must not
 ## wipe the line it answers.
+## A line that carries its world span (PR CC-d: a heard line's `until`) is held for
+## the `seconds` given instead (`SliceCaptionTime`), the world's speaking time.
 const CAPTION_LINES := 3
 const CAPTION_BASE := 2.5
 const CAPTION_CPS := 14.0
@@ -181,7 +183,7 @@ var _caption: Label = null
 var _captions: Array = []          ## [text, seconds left]
 
 
-func caption(text: String) -> void:
+func caption(text: String, seconds: float = -1.0) -> void:
 	if _caption == null:
 		_caption = Label.new()
 		# Lines of conversation: who said what, as the world states it — world content.
@@ -202,7 +204,7 @@ func caption(text: String) -> void:
 		bg.set_corner_radius_all(6)
 		_caption.add_theme_stylebox_override("normal", bg)
 		add_child(_caption)
-	_captions.append([text, clampf(CAPTION_BASE + text.length() / CAPTION_CPS,
+	_captions.append([text, seconds if seconds >= 0.0 else clampf(CAPTION_BASE + text.length() / CAPTION_CPS,
 		CAPTION_MIN, CAPTION_MAX)])
 	while _captions.size() > CAPTION_LINES:
 		_captions.pop_front()

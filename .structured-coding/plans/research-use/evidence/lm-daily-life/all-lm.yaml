@@ -1,0 +1,11 @@
+# LDL isolation session (operator ruling 2026-12-13, "照建议：先合并，再分离重跑"): Gate 1's world, seed and days, with
+# every seat on luna, so no rule neighbour speaks. The rule fallback keeps gate-s1's parameters (t3-resp-on-lm6.yaml);
+# it decides only at a handback.
+models:
+  rule:
+    parameters:
+      commute: { mode: at-boundary }
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180 }
+      governance: { stances: [ { provision: lateness-fines, base: 2000, per_own_lateness: 0 } ] }
+  lm: { fallback: rule }
+default: lm

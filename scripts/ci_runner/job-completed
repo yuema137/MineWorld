@@ -1,0 +1,70 @@
+#!/bin/sh
+# ACTIONS_RUNNER_HOOK_JOB_COMPLETED of the MineWorld macOS runner (LR1 §§2-3; docs/decisions/ARC-387.md).
+#
+# Installed root-owned (755) beside job-started; runs as `mwci` after the job's last step. In order:
+#   1. Free the job's machine slot: stop its slot holder and remove the slot while it is still the holder's.
+#   2. Kill every `mwci` process not descended from the runner daemon (a job's rogue listener, a stray
+#      build server, the slot holder and caffeinate, which were detached from the job). A-LR-2(b).
+#   3. Empty the work tree except the checkouts' target/, the downloaded actions included.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
+set -u
+HERE="${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}"
+. "$HERE/lib.sh"
+KILL="${MWCI_KILL:-kill}"
+# The process table as "user pid ppid" lines (MWCI_PS_TABLE, a file, in the self-test).
+ps_table() {
+  if [ -n "${MWCI_PS_TABLE:-}" ]; then cat "$MWCI_PS_TABLE"; else ps -A -o user=,pid=,ppid=; fi
+}
+
+# 1. The slot.
+worker="$(worker_pid)" || worker=""
+if [ -n "$worker" ] && [ -s "$MWCI_RUNNER_DIR/_diag/mineworld-slot.$worker" ]; then
+  status="$MWCI_RUNNER_DIR/_diag/mineworld-slot.$worker"
+  slot="$(cat "$status")"
+  holder="$(cat "$slot/pid" 2>/dev/null)"
+  if [ -n "$holder" ]; then
+    # The holder's own child (the Worker poll) goes with it; KILL, so no deferred trap runs later.
+    for child in $(ps_table | awk -v p="$holder" '$3 == p { print $2 }'); do "$KILL" -KILL "$child" 2>/dev/null; done
+    "$KILL" -KILL "$holder" 2>/dev/null
+    if [ "$(cat "$slot/pid" 2>/dev/null)" = "$holder" ]; then rm -rf "$slot"; fi
+  fi
+  rm -f "$status"
+  say "freed $slot"
+fi
+
+# 2. Strays. The daemon's root is this hook's topmost ancestor below launchd (PID 1). Only as mwci itself:
+# run by anyone else, this would be the wrong user's processes.
+if [ "$(id -un)" = "$MWCI_USER" ]; then
+  root="${MWCI_DAEMON_ROOT:-$$}"
+  while [ -z "${MWCI_DAEMON_ROOT:-}" ]; do
+    parent="$(ps -o ppid= -p "$root" 2>/dev/null | tr -d ' ')"
+    { [ -z "$parent" ] || [ "$parent" -le 1 ]; } && break
+    root="$parent"
+  done
+  ps_table | awk -v u="$MWCI_USER" -v root="$root" '
+    { user[$2] = $1; parent[$2] = $3; pids[NR] = $2 }
+    END {
+      keep[root] = 1
+      changed = 1
+      while (changed) {
+        changed = 0
+        for (i in pids) { p = pids[i]; if (!(p in keep) && (parent[p] in keep)) { keep[p] = 1; changed = 1 } }
+      }
+      for (i in pids) { p = pids[i]; if (user[p] == u && !(p in keep)) print p }
+    }' >"$MWCI_RUNNER_DIR/_diag/mineworld-strays.$$"
+  if [ -s "$MWCI_RUNNER_DIR/_diag/mineworld-strays.$$" ]; then
+    while read -r stray; do
+      say "killing $MWCI_USER process $stray, not descended from the runner daemon: $(ps -o command= -p "$stray" 2>/dev/null)"
+      "$KILL" -TERM "$stray" 2>/dev/null
+    done <"$MWCI_RUNNER_DIR/_diag/mineworld-strays.$$"
+    sleep 2
+    while read -r stray; do "$KILL" -KILL "$stray" 2>/dev/null; done <"$MWCI_RUNNER_DIR/_diag/mineworld-strays.$$"
+  fi
+  rm -f "$MWCI_RUNNER_DIR/_diag/mineworld-strays.$$"
+fi
+
+# 3. The work tree.
+clean_work all
+exit 0

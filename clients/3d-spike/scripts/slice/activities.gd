@@ -11,8 +11,19 @@
 class_name SliceActivities
 extends RefCounted
 
-## The clips a figure plays without any disclosure naming an activity (`Human._build_tree`).
-const UNCONDITIONED := ["Stand", "Walk", "Jog_Fwd", "Sit"]
+## The locomotion clips a figure plays without any disclosure naming an activity (`Human._build_tree`).
+const LOCOMOTION := ["Stand", "Walk", "Jog_Fwd"]
+
+
+## The clips a figure plays without any disclosure naming an activity: locomotion, and the recorded sitting clips
+## of every seat set (`<set>_SitDown`, `<set>_SitIdle`, `<set>_StandUp`; PR S34-f replaced the one `Sit` clip with
+## them), a posture drawn only where the world seats a person. Read from `Human`, so a set added there is covered.
+static func unconditioned() -> PackedStringArray:
+	var out := PackedStringArray(LOCOMOTION)
+	for kind: String in Human.SIT_SETS:
+		for clip: String in Human.SIT_CLIPS:
+			out.append("%s_%s" % [kind, clip])
+	return out
 
 
 ## The clips `n`'s body can play that are activities (none may be, until a disclosure names one).
@@ -20,9 +31,10 @@ static func undisclosed(n: NPC) -> PackedStringArray:
 	var out := PackedStringArray()
 	if n == null or n.body == null:
 		return out
+	var allowed := unconditioned()
 	for tree in n.body.find_children("*", "AnimationTree", true, false):
 		for clip in clips((tree as AnimationTree).tree_root):
-			if not clip in UNCONDITIONED and not clip in out:
+			if not clip in allowed and not clip in out:
 				out.append(clip)
 	return out
 

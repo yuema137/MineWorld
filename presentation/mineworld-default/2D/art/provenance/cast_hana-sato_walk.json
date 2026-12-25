@@ -37,7 +37,7 @@
     "frames_per_cycle": 12,
     "cycle_m": 1.424,
     "cell": [
-      77,
+      78,
       121
     ],
     "anchor": [
@@ -60,9 +60,9 @@
     "hold_slide_mm": 118.7,
     "source": "the 3D client's own Stand and Walk poses of this export, dumped by cast.py ground --dump-pose",
     "source_file": "hana-sato.gltf",
-    "source_sha256": "0afde7515eb247e83501081b908bcc3c7f617a2a5ec143095bfb7f60f9358250",
-    "source_bin_sha256": "a3ad70dea33aad5d3138b1ed61d5afd1b1abdc02bd227cd0ad5c31024f4559b7",
-    "pose_sha256": "25e42f9c6e7996e076a4eb332cc1572fb4fc12b8e1c30ff2653b2741b18aa696",
+    "source_sha256": "973d731a63bec86337eef7c8ee5c225468776ce005f9d8769b67bc3e4a9bdc26",
+    "source_bin_sha256": "99c0fdd54e087277e9828eb4ebbef26999da7c689392532faf982b41d6c27e9b",
+    "pose_sha256": "7d1dc2c762bbbcbe4fb55909ecf4d4776d86ae486755522a8631f0a548dad4a2",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -74,7 +74,8 @@
       "downsample": "premultiplied box",
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
-    }
+    },
+    "arm_table_sha256": "d230e0df511cc11b10f13705cc58dc8d490efa08355afa86f9c5d8425c551a65"
   },
   "license": {
     "redistribution_allowed": true,

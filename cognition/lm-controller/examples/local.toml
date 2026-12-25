@@ -13,7 +13,7 @@ server         = "ws://127.0.0.1:7878/ws"
 invite_env     = "MINEWORLD_INVITE"      # the NAME of the variable holding the server's invite
 nickname       = "cognition"
 store          = "cognition-state"        # relative to this file; never inside a world directory
-decisions_json = "seats.json"             # mineworld decisions … --json (format 3)
+decisions_json = "seats.json"             # mineworld decisions … --json (format 4)
 # seats        = ["alice"]                # optional subset of the lm seats in decisions_json
 
 [recording]

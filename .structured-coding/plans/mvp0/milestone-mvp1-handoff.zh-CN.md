@@ -46,17 +46,20 @@ cargo build -p mineworld-cli
 
    ```sh
    git fetch origin
-   python3 scripts/trial_bundle.py --root ../_trial --smoke
+   gh workflow run release.yml --ref main -f draft=false      # D-7：试运行，不发布任何东西
+   python3 scripts/trial_bundle.py --root ../_trial --from-run <run id> --smoke
    ```
 
-   机器上有别的大任务时，用共享的重任务槽。2026-11-28 在这台机器上，构建加 smoke 用了 1283 秒（21 分钟），
+   这样每个平台各得到一个试玩文件夹（`macos-universal`、`linux-x86_64`、`linux-arm64`、`windows-x86_64`），每个都带一个
+   方便带到那台机器上的 zip（[试玩检查清单](mvp-trial-checklist.zh-CN.md) 第 0 节）。只在本机做 macOS 试玩包用
+   `python3 scripts/trial_bundle.py --root ../_trial --smoke`。机器上有别的大任务时，用共享的重任务槽。2026-11-28 在这台机器上，构建加 smoke 用了 1283 秒（21 分钟），
    试玩包 775 个文件，未压缩 541 MB。
 2. 开始玩之前，在试玩包的源代码版本（`manifest.json` 的 `source_sha`）上跑一遍 MVP-0A 的清单（§1.1）。这就是 B-0。
-3. 打开 `_trial/<日期>-<sha前8位>/START-HERE.txt`。里面有 2D、3D、2D + 3D 各一行启动命令。三种模式都玩
+3. 打开 `_trial/<日期>-<sha前8位>/<平台>/START-HERE.txt`。里面有 2D、3D、2D + 3D 各一行启动命令。三种模式都玩
    Market Town，共用一个试玩存档 `trial-data/`，和你平时的存档分开。
 4. 照 [试玩检查清单](mvp-trial-checklist.zh-CN.md) 一项项试。一共 14 项，每项写着它在等什么；还没合并的项记成“没试”。
 
-试玩包里的 3D 也打开 Market Town，这是试玩特意设的（`runtime/launch.toml`）。正式版的 3D 默认还是 Social Café，
+试玩包里的 3D 也打开 Market Town，这是试玩特意设的（用户设置 `trial-data/cognition/profile.toml`，游戏本身没改）。正式版的 3D 默认还是 Social Café，
 要等 Q-LS7 检查通过（第 4 节 D-8）。这次试玩里 3D 的启动时间只是第一次观察，不算那个检查。
 
 ## 2. 和 11-23 试玩相比，新增了什么
@@ -126,7 +129,7 @@ CC-13a 方案 2，2026-12-05 决定，已在 #666 的 `3a94c0db` 实现）。其
 | --- | --- | --- | --- | --- | --- |
 | D-3 | 两者之后 | **错开出门时间（SD）。** 用种子把出门时间错开。设计已冻结（2026-11-28），MVP 之后实现。 | 试用之后排期；现在排期。 | **试用之后排期。** 试用能看出大家一起出门是不是显眼；起床错开（#656）已经把早上错开了。 | #584；`mvp1/pr-sd-staggered-departures.md` |
 | D-6 | MVP-0B | **走路被挡住的后续。** #576 让 `stopped-short` 减少了约 9%（种子 7：68,259 → 62,221），冻结的目标是减少 8,759。剩下的大多是行人碰行人、行人碰站着不动的人，包括门口排队。 | 开始做行人规则的设计（让路、靠右、门口排队；`pr-s35-ng-walkers.md`，优先复用 Recast/Detour 人群规则）；MVP 先接受剩下的停顿。 | **MVP 先接受。试玩以后开始行人规则的设计**，参考试玩第 3 项看到的情况。 | #576；`pr-s35-ng-walkers.md` |
-| D-7 | MVP-0B | **Linux 和 Windows 试玩包（B-5）。** 用 CI 发布流程的试运行（dispatch dry run）来做：它会构建并检查每个平台的包，不发布任何东西，但要用 CI 时间，需要你批准。 | 在里程碑版本上批准一次试运行；只做 macOS 试玩。 | **在 MVP-0B 里程碑版本上批准一次试运行。** 项目支持三个平台；试运行是现成的路径（#498、#529），不对外发布。 | #498, #529；`step-23-release.md` |
+| D-7 | MVP-0B | **Linux 和 Windows 试玩包（B-5）。** 用 CI 发布流程的试运行（dispatch dry run）来做：它会构建并检查每个平台的包，不发布任何东西，但要用 CI 时间，需要你批准。 | 在里程碑版本上批准一次试运行；只做 macOS 试玩。 | **在 MVP-0B 里程碑版本上批准一次试运行。** 项目支持三个平台；试运行是现成的路径（#498、#529），不对外发布。 | #498, #529；`step-23-release.md`。**2026-12-13 已按建议裁定**：两次试运行（一次在 main 上给 PR TB，一次在里程碑版本上；`pr-mvp0b-trial-bundle.md` Q-TB-1）。 |
 | D-8 | MVP-0B | **3D Market Town 的 Q-LS7 检查。** 3D 和 2D + 3D 要等冻结的测量通过才改用 Market Town：和 Social Café 交替各跑三次取中位数，≤ 1.25 倍且 ≤ 240 秒；市场检查通过；远景截图由你判断。 | 在里程碑时跑这个检查；3D 继续用 Social Café。 | **在 MVP-0B 里程碑时跑**（你已定“3D 实跑放到里程碑”）。远景截图放到进度页。2026-11-28 试玩包里测到的 15.1 秒（缓存已热、窗口被挡住）不算这个测量。 | `pr-launcher-solo.md` Q-LS7 |
 
 ## 5. 2026-11-27 以来合并的 PR

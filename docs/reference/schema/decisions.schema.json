@@ -14,6 +14,7 @@
           "enum": [
             "rule",
             "motivated",
+            "drive",
             "price-reporter",
             "lm"
           ],
@@ -54,6 +55,30 @@
         "attribute",
         "option",
         "by"
+      ],
+      "type": "object"
+    },
+    "AttributeTerm": {
+      "description": "One attribute term: per mille per rank of a level attribute I am disclosed.",
+      "properties": {
+        "id": {
+          "description": "A qualified attribute id, `<namespace>.<slug>`, of a `level` attribute.",
+          "type": "string"
+        },
+        "per_level": {
+          "description": "Per mille added at each rank of the level, lowest first; 1 … 16 values, each −1 000 … 1 000. A rank past the list adds nothing.",
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "per_level"
       ],
       "type": "object"
     },
@@ -172,6 +197,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "vote": {
+          "description": "Vote on an open ballot by my stance, in a world with `governance` (`ARC-380`): the yes or no is the stance's; this weight makes a seat vote promptly.",
+          "format": "uint32",
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer"
+        },
         "wander": {
           "description": "Wander to a point nearby.",
           "format": "uint32",
@@ -235,6 +267,54 @@
         }
       ]
     },
+    "Cadence": {
+      "description": "When a host asks `drive`.",
+      "properties": {
+        "lattice": {
+          "description": "`on`: also on the host's fixed rhythm. `off`: only when something it perceives changes.",
+          "enum": [
+            "on",
+            "off"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "Choice": {
+      "description": "How `drive` chooses.",
+      "properties": {
+        "act_from": {
+          "$ref": "#/$defs/PerMotive",
+          "description": "The band, counted from 0, from which each motive is acted on."
+        },
+        "keep_margin_bands": {
+          "description": "How many bands stronger another motive must be to interrupt what the person is doing, 0 … 3.",
+          "format": "uint8",
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "precedence": {
+          "description": "Which motive comes first when two are in the same band: every motive once.",
+          "items": {
+            "$ref": "#/$defs/Motive"
+          },
+          "type": "array"
+        },
+        "serves": {
+          "$ref": "#/$defs/PerMotive2",
+          "description": "What serves each motive, in the order tried."
+        },
+        "unwanted_invitations": {
+          "$ref": "#/$defs/Unwanted",
+          "description": "What becomes of an invitation the person holds and is not going to take."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "Commute": {
       "description": "A commute policy: how early a person sets out for a punctual part of the day (§0.4). Every field may be omitted and keeps its default; the defaults were fixed before any run (`ARC-23`).",
       "properties": {
@@ -295,6 +375,21 @@
           "type": "string"
         }
       ]
+    },
+    "GovernancePolicy": {
+      "description": "The `governance` block: a stance per provision this seat votes on. With none, it never votes.",
+      "properties": {
+        "stances": {
+          "description": "At most 16 stances, provisions distinct.",
+          "items": {
+            "$ref": "#/$defs/Stance"
+          },
+          "maxItems": 16,
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
     },
     "ListRule": {
       "description": "Which held kinds a seller lists at their reference value.",
@@ -456,6 +551,31 @@
         }
       ]
     },
+    "Motive": {
+      "description": "One motive.",
+      "oneOf": [
+        {
+          "const": "company",
+          "description": "Wanting company.",
+          "type": "string"
+        },
+        {
+          "const": "solitude",
+          "description": "Wanting to be alone.",
+          "type": "string"
+        },
+        {
+          "const": "food",
+          "description": "Wanting food.",
+          "type": "string"
+        },
+        {
+          "const": "sleep",
+          "description": "Wanting sleep.",
+          "type": "string"
+        }
+      ]
+    },
     "NeedsPolicy": {
       "description": "`rule`'s needs policy (SD-Nc-1, amended by Q-S35-OP1). Every field may be omitted and keeps its default; the defaults are step-35 §6.2's as amended on 2026-10-19 (`ARC-286`, amendment).",
       "properties": {
@@ -568,6 +688,26 @@
       "required": [],
       "type": "object"
     },
+    "Open": {
+      "description": "`shop`'s one value.",
+      "oneOf": [
+        {
+          "const": "open",
+          "description": "Open now.",
+          "type": "string"
+        }
+      ]
+    },
+    "Own": {
+      "description": "`home`'s one value.",
+      "oneOf": [
+        {
+          "const": "own",
+          "description": "My own home.",
+          "type": "string"
+        }
+      ]
+    },
     "PenalizeFrom": {
       "description": "The least serious lateness a boss penalizes.",
       "oneOf": [
@@ -592,6 +732,410 @@
           "type": "string"
         }
       ]
+    },
+    "PerMotive": {
+      "description": "One value for each motive.",
+      "properties": {
+        "company": {
+          "description": "`company`'s.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "food": {
+          "description": "`food`'s.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sleep": {
+          "description": "`sleep`'s.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "solitude": {
+          "description": "`solitude`'s.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "company",
+        "solitude",
+        "food",
+        "sleep"
+      ],
+      "type": "object"
+    },
+    "PerMotive2": {
+      "description": "One value for each motive.",
+      "properties": {
+        "company": {
+          "description": "`company`'s.",
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accept-invitation",
+                  "decline-invitation",
+                  "join-group-activity",
+                  "leave-group-activity",
+                  "end-conversation",
+                  "eat",
+                  "drink",
+                  "sleep-until",
+                  "approach"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "buy": {
+                    "description": "Buy a kind sold here that nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "invite": {
+                    "description": "Ask somebody here to do something with me.",
+                    "properties": {
+                      "kind": {
+                        "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "walk-to": {
+                    "additionalProperties": false,
+                    "description": "`walk-to`'s filters. A place matches when every one that is written holds.",
+                    "properties": {
+                      "home": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/Own"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "`own`: my own home, as `home` tells me."
+                      },
+                      "shop": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/Open"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "`open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop."
+                      },
+                      "stay": {
+                        "description": "`true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.",
+                        "type": "boolean"
+                      },
+                      "tags": {
+                        "description": "The place has one of these tags.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+          },
+          "type": "array"
+        },
+        "food": {
+          "description": "`food`'s.",
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accept-invitation",
+                  "decline-invitation",
+                  "join-group-activity",
+                  "leave-group-activity",
+                  "end-conversation",
+                  "eat",
+                  "drink",
+                  "sleep-until",
+                  "approach"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "buy": {
+                    "description": "Buy a kind sold here that nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "invite": {
+                    "description": "Ask somebody here to do something with me.",
+                    "properties": {
+                      "kind": {
+                        "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "walk-to": {
+                    "additionalProperties": false,
+                    "description": "`walk-to`'s filters. A place matches when every one that is written holds.",
+                    "properties": {
+                      "home": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/Own"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "`own`: my own home, as `home` tells me."
+                      },
+                      "shop": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/Open"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "`open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop."
+                      },
+                      "stay": {
+                        "description": "`true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.",
+                        "type": "boolean"
+                      },
+                      "tags": {
+                        "description": "The place has one of these tags.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+          },
+          "type": "array"
+        },
+        "sleep": {
+          "description": "`sleep`'s.",
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accept-invitation",
+                  "decline-invitation",
+                  "join-group-activity",
+                  "leave-group-activity",
+                  "end-conversation",
+                  "eat",
+                  "drink",
+                  "sleep-until",
+                  "approach"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "buy": {
+                    "description": "Buy a kind sold here that nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "invite": {
+                    "description": "Ask somebody here to do something with me.",
+                    "properties": {
+                      "kind": {
+                        "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "walk-to": {
+                    "additionalProperties": false,
+                    "description": "`walk-to`'s filters. A place matches when every one that is written holds.",
+                    "properties": {
+                      "home": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/Own"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "`own`: my own home, as `home` tells me."
+                      },
+                      "shop": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/Open"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "`open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop."
+                      },
+                      "stay": {
+                        "description": "`true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.",
+                        "type": "boolean"
+                      },
+                      "tags": {
+                        "description": "The place has one of these tags.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+          },
+          "type": "array"
+        },
+        "solitude": {
+          "description": "`solitude`'s.",
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accept-invitation",
+                  "decline-invitation",
+                  "join-group-activity",
+                  "leave-group-activity",
+                  "end-conversation",
+                  "eat",
+                  "drink",
+                  "sleep-until",
+                  "approach"
+                ],
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "buy": {
+                    "description": "Buy a kind sold here that nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "invite": {
+                    "description": "Ask somebody here to do something with me.",
+                    "properties": {
+                      "kind": {
+                        "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "walk-to": {
+                    "additionalProperties": false,
+                    "description": "`walk-to`'s filters. A place matches when every one that is written holds.",
+                    "properties": {
+                      "home": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/Own"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "`own`: my own home, as `home` tells me."
+                      },
+                      "shop": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/Open"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "`open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop."
+                      },
+                      "stay": {
+                        "description": "`true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it.",
+                        "type": "boolean"
+                      },
+                      "tags": {
+                        "description": "The place has one of these tags.",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            ],
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "company",
+        "solitude",
+        "food",
+        "sleep"
+      ],
+      "type": "object"
     },
     "Precedence": {
       "description": "Where a due departure stands among a model's hard rungs.",
@@ -668,6 +1212,80 @@
         }
       },
       "required": [],
+      "type": "object"
+    },
+    "ScheduledSeat": {
+      "additionalProperties": false,
+      "description": "One seat's scheduled acts.",
+      "properties": {
+        "acts": {
+          "description": "The acts, each fired at most once: at the first consult at or after its instant at which the world offers it, inside its window; skipped when the window ends unfired. No two acts at one instant.",
+          "items": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "A scheduled publish-notice.",
+                "properties": {
+                  "act": {
+                    "const": "publish-notice",
+                    "description": "The act, named by the action type it requests."
+                  },
+                  "at": {
+                    "description": "The time of day, HH:MM, 00:00 … 23:59.",
+                    "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                    "type": "string"
+                  },
+                  "day": {
+                    "description": "The absolute world day: world seconds // 86 400. A pack's begins: gives the first day of its runs; mineworld decisions prints each act's instant.",
+                    "maximum": 4294967295,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "text": {
+                    "description": "The notice's one line: 1 … 280 UTF-8 bytes, no control character.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "topic": {
+                    "description": "The topic it is posted on, as configure/notices.yaml declares it. Whether the topic is declared, and whether the seat may publish it, the world judges when the act fires.",
+                    "type": "string"
+                  },
+                  "valid_for_minutes": {
+                    "description": "How long the notice is valid, in minutes; the topic's own bounds are the world's check. window_minutes must be less.",
+                    "maximum": 43200,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "window_minutes": {
+                    "default": 60,
+                    "description": "How long after its instant the act may still fire, in minutes: at a consult t with P ≤ t ≤ P + 60·window_minutes. Fixed, whatever the pace.",
+                    "maximum": 1440,
+                    "minimum": 15,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "day",
+                  "at",
+                  "act",
+                  "topic",
+                  "text",
+                  "valid_for_minutes"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "seat": {
+          "description": "A person of the world listed under seats: in world.yaml.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seat"
+      ],
       "type": "object"
     },
     "Sell": {
@@ -777,11 +1395,61 @@
         }
       ]
     },
+    "Stance": {
+      "description": "One stance: how likely this seat favours one provision.",
+      "properties": {
+        "attribute": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttributeTerm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An adjustment by one of my own disclosed level attributes."
+        },
+        "base": {
+          "description": "Per mille, −1 000 … 2 000: the chance of favouring it before any adjustment.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "per_own_lateness": {
+          "description": "Per mille per lateness in my own disclosed `employment.late`, −1 000 … 1 000; 0 when unsaid.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "provision": {
+          "description": "The provision's id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provision",
+        "base"
+      ],
+      "type": "object"
+    },
     "TopicId": {
       "description": "A topic's name: dotted lowercase segments, such as `prices.ingredients` or `news.daily`.",
       "maxLength": 64,
       "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
       "type": "string"
+    },
+    "Unwanted": {
+      "description": "What a person does about an invitation they are not going to take: they do not want company now, or they do and something more pressing has them.",
+      "oneOf": [
+        {
+          "const": "decline",
+          "description": "They say no, once nothing else is to be done.",
+          "type": "string"
+        },
+        {
+          "const": "ignore",
+          "description": "They leave it unanswered until it lapses.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -829,6 +1497,7 @@
       "enum": [
         "rule",
         "motivated",
+        "drive",
         "price-reporter",
         "lm"
       ],
@@ -842,6 +1511,28 @@
       "additionalProperties": false,
       "description": "The models this file configures, each once, by id: an in-process model's parameters, an out-of-process model's fallback. A model used but not listed runs with its defaults.",
       "properties": {
+        "drive": {
+          "additionalProperties": false,
+          "description": "The drive model, which the host runs in process.",
+          "properties": {
+            "parameters": {
+              "description": "The drive model's parameters; a key it does not take, or a value outside its bound, is refused. An empty mapping when it takes none.",
+              "properties": {
+                "choice": {
+                  "$ref": "#/$defs/Choice",
+                  "description": "How it chooses."
+                },
+                "consult": {
+                  "$ref": "#/$defs/Cadence",
+                  "description": "When a host asks it."
+                }
+              },
+              "required": [],
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
         "lm": {
           "additionalProperties": false,
           "description": "The lm model, which runs out of process; it must name a fallback.",
@@ -851,6 +1542,7 @@
               "enum": [
                 "rule",
                 "motivated",
+                "drive",
                 "price-reporter",
                 "lm",
                 "none"
@@ -922,6 +1614,10 @@
                     "atus-a3-2025"
                   ],
                   "type": "string"
+                },
+                "governance": {
+                  "$ref": "#/$defs/GovernancePolicy",
+                  "description": "How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`)."
                 },
                 "homeward": {
                   "description": "The tiredness a door home adds before it reads `pressure`, 0 … 600 (`pr-s35-nc3` SD-Nc3-2).",
@@ -1062,6 +1758,10 @@
                   "$ref": "#/$defs/Commute",
                   "description": "When to set out for a punctual part of the day."
                 },
+                "governance": {
+                  "$ref": "#/$defs/GovernancePolicy",
+                  "description": "How the seat votes, a stance per provision; with none it never votes (`ARC-380`)."
+                },
                 "needs": {
                   "$ref": "#/$defs/NeedsPolicy",
                   "description": "When to eat, go to bed and wake for work, in a world with `needs` and `sleep` (`ARC-286`)."
@@ -1079,6 +1779,13 @@
         }
       },
       "type": "object"
+    },
+    "scheduled": {
+      "description": "Acts a seat performs at set world instants, through the world's own offers and judgement, before whatever model decides the rest of its day. One entry per seat.",
+      "items": {
+        "$ref": "#/$defs/ScheduledSeat"
+      },
+      "type": "array"
     }
   },
   "title": "DecisionList",

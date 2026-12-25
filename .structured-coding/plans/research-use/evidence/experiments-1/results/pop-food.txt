@@ -1,0 +1,51 @@
+== pop-mt-nb: 10 seeds, 11 buyers
+  bread	11.8 per day
+  sandwich	4.3 per day
+  alice	sandwich share 0.46	items per person-day 1.86
+  bob	sandwich share 0.20	items per person-day 1.49
+  carol	sandwich share 0.23	items per person-day 1.51
+  dev	sandwich share 0.00	items per person-day 1.27
+  erin	sandwich share 0.33	items per person-day 1.57
+  felix	sandwich share 0.25	items per person-day 1.46
+  grace	sandwich share 0.32	items per person-day 1.54
+  hana	sandwich share 0.31	items per person-day 1.51
+  ivan	sandwich share 0.08	items per person-day 0.99
+  visitor	sandwich share 0.25	items per person-day 1.54
+  wanderer	sandwich share 0.15	items per person-day 1.39
+== pop-mt-nb-x4: 10 seeds, 44 buyers
+  bread	40.9 per day
+  sandwich	22.7 per day
+  apple	14.8 per day
+  milk	7.4 per day
+  juice	7.4 per day
+  alice	sandwich share 0.60	items per person-day 2.19
+  bob	sandwich share 0.27	items per person-day 1.90
+  carol	sandwich share 0.28	items per person-day 2.31
+  dev	sandwich share 0.00	items per person-day 2.03
+  erin	sandwich share 0.24	items per person-day 2.46
+  felix	sandwich share 0.21	items per person-day 2.22
+  grace	sandwich share 0.30	items per person-day 1.97
+  hana	sandwich share 0.15	items per person-day 2.44
+  ivan	sandwich share 0.14	items per person-day 2.08
+  visitor	sandwich share 0.36	items per person-day 1.73
+  wanderer	sandwich share 0.17	items per person-day 1.97
+== pop-mt-nb-x8: 10 seeds, 88 buyers
+  sandwich	72.4 per day
+  bread	37.9 per day
+  apple	13.7 per day
+  juice	6.8 per day
+  milk	6.8 per day
+  croissant	6.4 per day
+  soup	6.4 per day
+  cake	6.4 per day
+  alice	sandwich share 0.40	items per person-day 2.14
+  bob	sandwich share 0.56	items per person-day 1.02
+  carol	sandwich share 0.36	items per person-day 1.78
+  dev	sandwich share 0.00	items per person-day 1.06
+  erin	sandwich share 0.72	items per person-day 2.36
+  felix	sandwich share 0.14	items per person-day 1.47
+  grace	sandwich share 0.40	items per person-day 1.39
+  hana	sandwich share 0.39	items per person-day 2.65
+  ivan	sandwich share 0.68	items per person-day 2.27
+  visitor	sandwich share 0.41	items per person-day 1.40
+  wanderer	sandwich share 0.69	items per person-day 2.08

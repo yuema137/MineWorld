@@ -43,6 +43,17 @@ impl Draw {
         mix(self.mixed, n) % bound
     }
 
+    /// The `n`th draw in `0..1 000 000`, for a chance in parts per million ([`crate::chance_ppm`]).
+    ///
+    /// Percent-major: `below(100, n) · 10 000`, plus four more decimal digits of the same mix. So
+    /// `ppm(n) < p · 10 000` exactly when `below(100, n) < p`, and a band whose chance is a whole percent
+    /// decides draw for draw as the percent draw did: the 900 s fixed point of `ARC-392`. Uniform over
+    /// `0..1 000 000` up to the mixer's modulo bias, as `below` is.
+    pub fn ppm(&self, n: u64) -> u64 {
+        let mixed = mix(self.mixed, n);
+        (mixed % 100) * 10_000 + (mixed / 100) % 10_000
+    }
+
     /// The `n`th draw, in `-reach..=reach`. `reach` must not be negative.
     pub fn offset(&self, reach: i64, n: u64) -> i64 {
         let span = reach.cast_unsigned() * 2 + 1;

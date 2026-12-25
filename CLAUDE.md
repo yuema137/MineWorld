@@ -1,7 +1,18 @@
-# CLAUDE.md — MineWorld operating instructions
+# CLAUDE.md: working on MineWorld with a coding agent
 
-This file is binding for every coding agent and every session in this repository. It is a
-specification, not an introduction. Read it fully before the first edit of a session.
+This is the onboarding guide for coding agents, and for the people who direct them. It explains what
+MineWorld is, where things live, how to build and check a change, and the rules a change is reviewed
+against. It applies to every agent, whatever its provider; [`AGENTS.md`](AGENTS.md) points here.
+
+**What do you want to do?**
+
+| Task | Start here |
+| --- | --- |
+| Build a world from a description, without changing the framework | [`docs/onboarding/ONBOARDING.md`](docs/onboarding/ONBOARDING.md) |
+| Learn world-building step by step | [`docs/guide/`](docs/guide/README.md) |
+| Play in a world as an agent | [`clients/agent`](clients/agent/README.md) |
+| Run simulations without graphics | [`docs/HEADLESS_INSTALL.md`](docs/HEADLESS_INSTALL.md) |
+| Write a new pack, or fix or extend the framework | read on |
 
 ---
 
@@ -21,17 +32,40 @@ Presentation observes reality.
 MineWorld is infrastructure, not a game and not a demo to fork. The extension model is
 `install modules → compose world → configure → run`, never `fork source → edit game code`.
 
-A world with every language model removed must remain a valid MineWorld world. If MineWorld
-stops being meaningful once the models are unplugged, it has degenerated into an AI-NPC demo
-and the architecture has failed.
+A world with every language model removed must remain a valid MineWorld world.
 
-Frozen top-level acceptance criterion for the whole project:
+The top-level acceptance criterion for the whole project:
 
 > **The framework must demonstrate that materially different games can be constructed by
 > composing the same core entities with different independently installable interaction
 > systems, without modifying the kernel.**
 
-Authoritative specifications, in reading order:
+**One action, end to end.** A client or a controller submits an `ActionIntent`. The System that owns that
+area of the rules accepts or refuses it. An accepted action is recorded as an `Event`, the owner's state
+follows from that event, and everybody who can perceive it receives an `Observation`. A refused action
+changes nothing and returns its reason. A 2D player, a 3D player, a rule, a language model and an outside
+agent all take this same path.
+
+### Where things live
+
+| Path | What it is |
+| --- | --- |
+| `contracts/`, `kernel/` | the typed contracts, and the small engine: identity, time, space, events, scheduling, permissions |
+| `systems/` | System Packs, one per area of life: `conversation`, `economy`, `sleep`, … ([overview](systems/README.md)) |
+| `entities/`, `worlds/`, `presentation/` | content: Entity Packs, World Packs, Presentation Packs |
+| `cognition/` | controllers: rule-based, motivated, and language-model (Python) |
+| `server/`, `persistence/`, `packages/`, `worldpack/`, `authoring/` | hosting, saves, pack resolution, world loading, authored data |
+| `sdk/rust`, `sdk/python` | what pack authors and client programs build on |
+| `clients/2d`, `clients/3d-spike`, `clients/agent` | the 2D and 3D reference clients (Godot) and the agent player (Python, MCP) |
+| `tools/cli`, `tools/launch` | the `mineworld` command and the game launchers |
+| `tests/`, `scripts/` | acceptance tests and test support; the check and CI entry points |
+| `docs/`, `docs/decisions/` | specifications, and one record per architectural or dependency decision |
+| `.structured-coding/plans/` | design documents of past and current work: history and evidence, not required reading |
+
+Audit the tree before you describe it: this table names the main folders, not every one.
+
+### Specifications, in reading order
+
 [`docs/VISION.md`](docs/VISION.md) ·
 [`docs/CORE_CONCEPTS.md`](docs/CORE_CONCEPTS.md) ·
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ·
@@ -47,79 +81,51 @@ Authoritative specifications, in reading order:
 [`docs/VISUAL_FIDELITY.md`](docs/VISUAL_FIDELITY.md) ·
 [`docs/DECISIONS.md`](docs/DECISIONS.md) (records: [`docs/decisions/`](docs/decisions/INDEX.md)).
 
-**Before modifying production code**, read [`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md)
-along with `VISION`, `ARCHITECTURE`, `ENGINEERING_STANDARDS`, and the contracts of the module you
-are touching. Those rules are mandatory unless an approved design document explicitly overrides
-them.
+**Before modifying production code**, read `CORE_CONCEPTS`, `ENGINEERING_RULES`,
+`ENGINEERING_STANDARDS`, and the README and contracts of the module you are touching. Read the others
+when your change reaches their subject.
 
-## 1.1 The worlds are meant to be played
+## 1.1 The worlds are meant to be played, and to be studied
 
-MineWorld builds **playable walking / exploration / travel-oriented worlds**. The player stands
-inside the world:
+The player stands inside the world:
 
 ```text
 enter world → move through space → explore → enter places → encounter people
 → interact → participate in activities → travel elsewhere → keep living there
 ```
 
-The playable reference experience must not be reduced to only one of these:
+Two reference clients are first-class and permanent: 2D for fast architectural validation, 3D for the
+embodied experience. The playable experience must not be reduced to a dashboard, a chatbot framework or a
+benchmark.
 
-```text
-a social-science simulator      an agent benchmark
-an NPC chatbot framework        a backend world-state database
-a dashboard for watching agents move
-```
-
-Agent simulation exists to make the world alive. It is not the product by itself.
-
-Two reference clients are first-class and permanent — 2D for fast architectural validation, 3D
-for the embodied experience the project exists to enable. Neither is a placeholder for the other
-([`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md) §§2–3, §10;
-[`docs/MVP.md`](docs/MVP.md) §7).
-
-**Operator clarification, 2026-11-23:** game play and headless agent/social simulation
-are both supported uses of the same framework. The list above prohibits replacing
-the required playable delivery with an observer-only demonstration; it does not
-prohibit simulation or research applications. A world must run without either
-renderer or any LLM. Human, rule, LLM and other decision controllers remain
-replaceable independently of Person identity and world history. Simulation rules,
-authority, persistence and observations are shared across headless, 2D and 3D
-entry points. A research-only application need not attach a renderer; the framework
-must retain both playable reference clients. Do not fork game and research rules
-or put domain behavior into clients to satisfy one use. See `docs/VISION.md` §1.2.
-
-Current repository state: the contracts and kernel crates exist and are green
-(`mineworld-contracts`, `mineworld-kernel`). Audit the tree before describing it; do not invent
-structure, and do not assume this sentence is current either.
+Headless agent and social simulation is an equal use of the same framework
+([`docs/VISION.md`](docs/VISION.md) §1.2). A world must run without either renderer and without any
+language model. Human, rule, language-model and other controllers are replaceable without changing a
+Person's identity or a world's history. Rules, authority, persistence and observations are shared by
+headless, 2D and 3D entry points: do not fork game and research rules, and do not put domain behaviour
+into a client.
 
 ---
 
 ## 2. Documentation law
 
-Documentation is not an afterthought in this project. It is the reviewable artifact that
-makes the architecture auditable, and it is written *before* the code it governs.
+Documentation is the reviewable artifact that makes the architecture auditable, and it is written
+*before* the code it governs.
 
-### 2.1 Documentation audiences (operator ruling 2026-11-22)
+### 2.1 Documentation audiences
 
 The basename match for `README.md` is **case-insensitive**, at every depth.
 
 | File | Audience | Requirement |
 | --- | --- | --- |
-| Any case-insensitive `README.md` basename | Humans | Concise, clear orientation: purpose, mental model, one obvious starting path, links to detail. Minimize reading burden. |
-| Every other Markdown file | Coding agents | Complete, detailed, precise, unambiguous specifications and operational instructions. Preserve required contracts, reasoning, evidence and constraints; do not shorten by omitting requirements. |
-
-This ruling supersedes QS25-1's separate human-tutorial exception for `docs/guide/`.
-Existing guide execution contracts and required examples remain binding; changing their
-presentation must not discard executable steps or validation obligations. English remains
-authoritative and Chinese mirrors remain mirrors.
+| Any `README.md` | Humans | Concise, clear orientation: purpose, mental model, one obvious starting path, links to detail. |
+| Every other Markdown file | Coding agents | Complete, precise, unambiguous specifications and instructions. Do not shorten by omitting requirements. |
 
 Rules that follow from that split:
 
-1. A case-insensitive `README.md` never becomes the authority for a design. If a reader must know a rule to
-   implement correctly, the rule lives in a specification document, and the README links to
-   it.
-2. A specification document never sacrifices completeness for brevity. Do not trim, do not
-   summarize away detail, do not replace a stated rule with a gesture at it.
+1. A `README.md` never becomes the authority for a design. If a reader must know a rule to implement
+   correctly, the rule lives in a specification document, and the README links to it.
+2. A specification document never sacrifices completeness for brevity.
 3. Terminology is fixed across all documents. `Entity`, `Person`, `Place`, `Item`,
    `Organization`, `Relation`, `Process`, `ActionIntent`, `Event`, `System`, `Controller`,
    `World`, `Component`, `Observation`, `World Pack`, `System Pack`, `Entity Pack`,
@@ -132,9 +138,8 @@ Rules that follow from that split:
    code is wrong or the specification is stale, record the decision, and fix one of them.
    Never leave the contradiction unrecorded.
 5. English is the authoritative language for all documentation and specifications. Chinese
-   discussion in conversation is expected and fine; a Chinese file is only ever a mirror of
-   an English original, named `*.zh-CN.md`, and a mirror may never introduce, relax, or
-   amend a requirement.
+5. English is the authoritative language for documentation and specifications. A Chinese file is only ever a
+   mirror of an English original, named `*.zh-CN.md`, and may never introduce, relax, or amend a requirement.
 
 ### 2.2 Design before implementation
 
@@ -148,197 +153,83 @@ design. "It is in the commit message" and "it is in the conversation" do not sat
 
 ---
 
-## 3. Development process: Structured Coding
+## 3. How a change moves
 
-All substantial development in this repository runs through the Structured Coding workflow,
-installed as a project skill at
-[`.claude/skills/structured-coding/`](.claude/skills/structured-coding/) (upstream:
-<https://github.com/yuema137/structured-coding>, installed version in
-`.claude/skills/structured-coding/VERSION`).
+### 3.1 Phases
 
-Invoke the `structured-coding` skill and follow it. `SKILL.md` routes the required reading
-for the active phase; read what the phase row lists, not a summary of it.
+- **A small fix** (a typo, a clear bug, a missing test): open a pull request directly.
+- **Anything substantial** (a new pack, a contract, several commits): agree on the design first. Open an
+  issue or a draft pull request that holds the design document (§2.2), and wait for a maintainer to approve
+  it before implementing.
 
-### 3.1 Phases and human checkpoints
+An approved design freezes scope, invariants and acceptance criteria. Inside that contract, implement,
+validate and iterate freely. If you find that a frozen invariant, a public contract, an ownership boundary or
+a material dependency has to change, stop, and bring the evidence and the smallest revision back to the
+design discussion.
 
-```text
-overall planning  →  step planning  →  PR design  →  DESIGN FROZEN
-                                                        │
-                                                        ▼
-                                             fresh execution session
-                                                        │
-                                      implement · validate · review · commit
-                                                        │
-                                                        ▼
-                                          READY FOR OPERATOR REVIEW
-                                                        │
-                                                        ▼
-                                          operator authorizes merge
-                                                        │
-                                                        ▼
-                                     update PR → step → overall documents
-```
+An agent does not approve its own design and does not merge. Both are decisions of a maintainer.
 
-Human decisions stay at exactly four points: requirements, design freeze, material
-deviation, and merge review. Everything inside an approved contract is autonomous:
-investigate, implement, validate, review, commit, iterate, without asking for permission
-already granted.
+This repository ships the [`structured-coding`](.claude/skills/structured-coding/SKILL.md) skill, which the
+maintainers use to plan and execute substantial work. You may use it. What a pull request needs is the design
+document and the evidence, not a particular tool.
 
-Specifically:
+### 3.2 Where designs and decisions live
 
-- A planning request does not authorize implementation. Loading the skill does not authorize
-  a merge.
-- Implementation requires a user-approved `DESIGN FROZEN` header and a filled execution
-  contract. Never manufacture that approval, and never mark a design frozen because drafting
-  finished.
-- Each new PR starts in a fresh implementation session. A resumed session after compaction is
-  the *same* PR: recover repository truth, re-read the PR design in full, then continue.
-- **One working tree per branch, held by one session.** Two agents writing to one checkout
-  overwrite each other's uncommitted work with no conflict and no warning — git protects the
-  history, not the tree. A resumed agent returns to the directory it remembers, so a replacement
-  started on the same branch must take its own worktree. Before editing, confirm no other session
-  holds the one you are in; if one does, stop and say so rather than working around it.
-- Frozen means scope, invariants, and acceptance are frozen. Progress, evidence, audit
-  findings, and bounded corrections stay writable and must be kept current.
-- A bounded discovery is resolved autonomously and recorded. A change to a frozen invariant,
-  a public contract, an ownership boundary, a material dependency, or scope stops the
-  dependent action and goes back to the operator with evidence and the smallest reviewable
-  revision.
-- Every planned commit tracks implementation, deterministic validation, and LLM logic review
-  as separate checkable items with evidence. One never completes another. `[x]` requires the
-  work and the evidence; a genuinely inapplicable item is `N/A` with the audited reason.
-- A test not run is not a pass. Classify results as `PASS`, `FAIL`, or `INCONCLUSIVE` from
-  actual evidence, never from an exit code alone.
+- Design documents: `.structured-coding/plans/<effort>/`. They are tracked in Git, so that a decision can be
+  reviewed later by somebody who has only the repository.
+- Architectural (`ARC-*`) and dependency (`DEP-*`) decisions: one file each in
+  [`docs/decisions/`](docs/decisions/INDEX.md). Read [`docs/DECISIONS.md`](docs/DECISIONS.md) before adding one.
+- Older plans record how the project got here. When a plan and a specification in `docs/` disagree, the
+  specification binds, and the disagreement is a defect to report (§2.1 rule 4).
 
-### 3.2 Where planning documents live — and they are tracked
+### 3.3 Build and check
 
-```text
-.structured-coding/plans/<effort>/overall.md
-.structured-coding/plans/<effort>/step-NN-<name>.md
-.structured-coding/plans/<effort>/pr-NNx-<name>.md
-.structured-coding/plans/<effort>/pr-NNx-contract.md
-.structured-coding/plans/<effort>/handoff.md
-```
-
-**Deliberate deviation from the skill's default:** the skill keeps planning documents out of
-version control. MineWorld tracks `.structured-coding/plans/` in Git, because every design
-and plan in this project must be reviewable later by someone who only has the repository.
-`.gitignore` therefore excludes only `.structured-coding/standards.local.md` and session
-state.
-
-One location is the authority. Do not create competing tracking documents beside the PR
-ledger; the contract may be a section of the PR design or a linked file, and the handoff is a
-continuation aid, never a second design authority.
-
-### 3.3 Project standards plugged into the skill
-
-The machine-readable half of MineWorld's engineering policy is declared in
-[`.structured-coding/standards.md`](.structured-coding/standards.md), which the skill reads
-as the project's standards contract:
-
-- `review.trigger` is `commit`: the review conventions are brought to attention at every
-  semantic commit, not only at PR readiness.
-- `review.conventions` carries the architectural and testing rules a reviewer or an LLM can
-  judge on a diff.
-- `checks.tools` declares `cargo fmt`, `cargo check`, `cargo clippy -D warnings`, and
-  `cargo test` at repository scope, with `ruff` and `pyright` declared and disabled until the
-  first Python module exists under `cognition/`.
-
-That file is tracked in Git, which is what makes it the project's standard.
-`.structured-coding/standards.local.md` is personal, untracked, and may only add or tighten.
-
-The standards helper **reports; it never blocks**. Nothing in it prevents a commit or a
-merge, and a clean report is not proof that a check ran — read the outcomes. Enforcement that
-must actually block is CI's job (see [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md)
-§§15–16). Tools that execute project code need one deliberate approval:
+You need [Rust](https://rustup.rs) (the pinned toolchain installs itself) and, for the Python packages,
+[uv](https://docs.astral.sh/uv/). The game clients also need Godot 4.7 and Git LFS; see the
+[README](README.md#2-walk-around-in-it-needs-godot-and-git-lfs).
 
 ```sh
-python3 .claude/skills/structured-coding/scripts/standards.py inspect --project .
-python3 .claude/skills/structured-coding/scripts/standards.py approve --project .
-python3 .claude/skills/structured-coding/scripts/standards.py run     --project . --base main
+# see it run: three days of a town, with no graphics, network or language model
+cargo run -p mineworld-cli -- run worlds/market-town --headless --seed 7 --days 3 --save ../market-town-run
+
+# while you work: only what you touch
+cargo test -p mineworld-weather
+cargo clippy -p mineworld-weather --all-targets -- -D warnings
+cargo fmt --all --check
+
+# Python packages
+uv sync --locked
+uv run --locked ruff check sdk/python cognition/lm-controller clients/agent
+uv run --locked pyright
+cargo build -p mineworld-cli                 # some Python tests drive the real binary
+uv run --locked pytest sdk/python            # one package per command
+
+# what CI runs, by layer
+uv run python scripts/ci_layer.py --list fast  # print a layer's commands
+uv run python scripts/ci_layer.py docs         # documentation-only changes
 ```
 
-**Agent permissions: `.claude/settings.json` is repository policy;
-`.claude/settings.local.json` is one developer's grant for their own machine.** A permission in
-the tracked file is inherited silently by every contributor and every agent that clones, so it is
-a decision the project makes, not a convenience one session needs. Personal authorization —
-anything granted to keep a local workflow autonomous — belongs in the untracked local file, which
-`.gitignore` covers so the protection travels with the repository rather than depending on a
-developer's global ignore. Never commit a personal grant, and never widen the shared file to
-unblock yourself: an agent asking for a permission is exactly the case where the answer is the
-operator's. Narrow, read-only, universally useful commands may be added to the shared file
-deliberately; a broad wildcard may not.
+- Start with the smallest check that covers the change, then widen it to the packages that depend on it. The
+  full workspace suite is long; CI selects the tests a pull request can reach.
+- macOS, Linux and Windows are all supported. Do not assume a path separator, a shell or a case-sensitive
+  file system.
+- Report a result as `PASS`, `FAIL` or `INCONCLUSIVE`, from what actually ran. A test that did not run is
+  not a pass.
+- No test may need a live language model or network access. Use deterministic controllers or recorded
+  answers.
+- Never commit credentials, local paths or personal settings. Personal agent settings belong in untracked
+  files such as `.claude/settings.local.json` and `CLAUDE.local.md`.
 
-No host hooks are registered. Do not register or enable the `continuity`, `checkpoints`, or
-`standards` presets on your own initiative; if the operator enables one, read its interface
-document and bind the session explicitly. Without hooks these obligations remain procedural,
-and missing hooks never block authorized work. Report actual enforcement status accurately.
+### 3.4 Review
 
-### 3.4 Standing coordination and review rules (operator, 2026-11-22)
+A pull request says what changed and why, links its design if it has one, lists the exact checks that ran and
+their results, and names what was not tested. Keep one concern per pull request; they are squash-merged.
 
-These are durable project instructions for subsequent sessions. They supersede older session
-notes that remove independent review or require waiting for automatic GitHub CI before review.
-They do not waive frozen scope, spending authority, or required repository merge protections.
-
-- The primary agent coordinates delivery, integration, shared planning documents, operator
-  decisions and progress reporting. Delegate each execution lane to an owning subagent; keep
-  an independent red-team lead to review plans and completed work and discuss findings with
-  the primary. Reserve capacity for review instead of filling every slot with implementers.
-- Optimize reviewed, delivered capability, not agent count or PR volume. Maintain a ready queue
-  ordered by dependencies. Each dispatch identifies the base revision, one PR/worktree owner,
-  affected paths, contract, acceptance evidence, and resource/spending limits.
-- Parallelize independent ready work within machine and reviewer capacity. Bound work in
-  progress. Do not duplicate a worker on a blocked task; resolve its dependency or assign a
-  different ready task. Preserve unfinished work before transferring ownership.
-- Operator configuration ruling, 2026-11-27 (supersedes the 2026-11-23 GPT-6.1 Sol
-  ruling): the primary coordinator is Claude Code, and delegated agents are **Claude
-  subagents, preferring Claude Opus 5.5** ("我们继续用 Claude 子 agent 优先用opus 5.5").
-  A lighter model is acceptable only for small, fully specified mechanical tasks.
-  The capacity is ten concurrent subagents, excluding the primary; this is a
-  capacity ceiling, not a requirement to manufacture ten tasks or run ten heavy
-  builds. Preserve the shared heavy-job limits and isolated checkout ownership.
-  Worktrees and durable artifacts live under `/Users/yuema137/mineworld-worktrees/`,
-  never `/tmp`, which the operating system clears on reboot.
-- Validate locally first with the smallest sufficient checks for the change. Follow existing
-  shared heavy-job limits. Review ready work promptly once dependencies are satisfied; do
-  not wait for GitHub automatic CI to begin review or let ready PRs and issues accumulate.
-  Record local and remote results separately. A required remote check is not a local pass.
-- Operator CI ruling, 2026-11-27 ("ci不要总是跑全套，每次跑相关的，只有到大里程碑才走全套ci +
-  实际真实体验测试"; D-E4-2 "CI 按推荐"): each pull request runs `fast` plus the tests its change
-  can reach (impact selection, `scripts/ci_impact.py`, ARC-154 note); a change whose reach cannot
-  be decided runs the full suite. The full matrix plus a real hands-on play test runs only at major
-  milestones (the `milestone` label or dispatch) and nightly. Never label a component PR
-  `milestone`; a PR that changes CI itself gets one full run on its final head.
-- Operator merge and publication grants, 2026-11-27: delegated agents may push their own feature
-  branches and open PRs (never force-push, never push `main`). The primary merges a PR when CI is
-  green on the exact head with its relevant tests, the red-team review passed, the primary's own
-  review passed with a planted mutation caught, and no frozen scope, spending or release action is
-  involved; each such merge is logged for the operator's milestone review.
-- Every ready-PR review explicitly evaluates technical debt, module boundaries, readability,
-  robustness, extensibility, oversized functions/files, deep inheritance and excessive coupling.
-  Existing size thresholds in §4 remain review triggers, not permission to split code into
-  meaningless fragments. Record material findings and their disposition in the PR evidence.
-  Robustness means explicit errors, boundaries, invariants and restart behavior; extension
-  belongs in owning modules and contracts, not speculative abstractions. Distinguish existing
-  debt from newly introduced debt; do not conceal growth in giant modules. An issue that
-  undermines the approved contract is fixed or escalated before completion. Material new
-  maintainability debt is corrected before the PR is declared ready, or brought to the
-  operator as an explicit, evidenced contract deviation.
-- Report progress and surface concrete operator decisions; visual decisions include evidence
-  on the HTML progress page. Keep page state, milestones and active lanes consistent.
-
-The following references informed these adaptations; repository rules and operator rulings
-remain authoritative: [Cursor, Scaling long-running autonomous coding](https://cursor.com/blog/scaling-agents),
-[Anthropic, Building a C compiler](https://www.anthropic.com/research/building-c-compiler),
-and [Google, Speed of code reviews](https://google.github.io/eng-practices/review/reviewer/speed.html).
-
-### 3.5 Scope of the workflow
-
-The full workflow is for substantial work: a change spanning several commits, PRs, or
-sessions. Do not impose overall/step/PR documents on a typo fix, a one-line correction, or a
-question. The documentation law in §2 still applies to those.
-
----
+Reviewers look at correctness first, then at ownership and module boundaries, readability, robustness
+(explicit errors, invariants, restart behaviour), coupling and size. For a behaviour change, show that its
+test fails without the change: a test that cannot fail proves nothing. Fix or name new maintainability debt;
+do not hide it. [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md) §32 lists the review
+questions.
 
 ## 4. Engineering standards are binding
 
@@ -346,7 +237,7 @@ question. The documentation law in §2 still applies to those.
 engineering policy for all production code, plugins, infrastructure, tests, and AI-assisted
 development. Read it before implementing. It is not advisory.
 
-The non-negotiable subset, restated here so no session can claim not to have seen it — the
+The non-negotiable subset, restated here because every change is reviewed against it; the
 document itself governs in every case:
 
 1. **Single ownership.** Every mutable piece of authoritative state has exactly one owning
@@ -432,48 +323,32 @@ number — the goal is conceptual locality.
 Stop and raise an architecture review when the symptoms in §30 of the standards appear
 repeatedly. They are architectural evidence, not style complaints.
 
----
-
-## 5. Implementation sequence
-
-Commit order for the initial build-out. Each entry is at least one PR under §3.
-
-```text
-1  Vision + architecture + MVP specifications        (done)
-2  Entity / Component contracts
-3  ActionIntent / Event contracts
-4  System interface
-5  World clock + scheduler
-6  Persistence
-7  First trivial system
-8  Headless demo
-```
-
-**No language model is required before commit 8, and none should be attached earlier.** An
-LM attached early produces the illusion of progress — a charming NPC line — while the
-infrastructure that the project actually exists to build is still missing.
-
-Language choice follows §3 of the engineering standards: Rust by default for kernel,
-systems, persistence, networking, and server; Python for cognition and LM integration;
-engine-native code only inside presentation adapters; TypeScript only for web clients and
-admin tooling.
+**Behaviour emerges; it is not patched in** ([`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md) §23).
+When people in a world behave oddly, do not add a reminder, a special case or a target rate. Fix what they
+can perceive, what they need, or the rules of the world, and make every effect visible to the person it
+touches.
 
 ---
 
-## 6. Session start checklist
+## 5. Languages, and where language models belong
 
-1. Read this file.
-2. Invoke the `structured-coding` skill and identify the active phase from the request,
-   `.structured-coding/plans/`, and repository state.
-3. Inspect branch, HEAD, status, and recent history before concluding anything about
-   progress.
-4. Read the specifications that bind the work at hand — at minimum
-   [`docs/CORE_CONCEPTS.md`](docs/CORE_CONCEPTS.md),
-   [`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md) and
-   [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md) before touching kernel or
-   system code.
-5. Audit real source before specifying file-level or function-level work. Never invent
-   structure.
+Rust by default for the kernel, systems, persistence, networking and server; Python for cognition,
+language-model integration and client programs; engine-native code only inside presentation adapters;
+TypeScript only for web clients and admin tooling
+([`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md) §3).
 
-Commits are semantic and scoped. Do not commit or push unless the active contract authorizes
-it; never merge without explicit operator authorization.
+A language model is one optional controller among several. Build and prove a capability with deterministic
+controllers first: a model attached early gives the illusion of progress while the infrastructure is still
+missing.
+
+---
+
+## 6. Before your first edit
+
+1. Read this file, then the documents §1 asks for.
+2. Check the branch, its status and recent history, and look for an open issue or pull request on the same
+   subject.
+3. Find the module that owns the behaviour, and read its README, its contracts and its tests.
+4. Decide whether the change needs a design first (§3.1).
+5. Read the real source before proposing changes to a file or function. Never invent structure.
+6. Make the smallest change that solves the problem, with a test that fails without it.

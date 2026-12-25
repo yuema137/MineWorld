@@ -26,3 +26,8 @@ pub(crate) fn event_payload<E: Event + DeserializeOwned>(
         actual: record.event_type().clone(),
     })
 }
+
+/// Reads this pack's own state for a process back (the overcome watch's).
+pub(crate) fn state<T: DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    serde_json::from_slice(bytes).ok()
+}

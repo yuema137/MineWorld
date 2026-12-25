@@ -11,7 +11,7 @@ use mineworld_movement::{Passage, Passages, WalkTo, Ways, move_offer_requirement
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
 
-use crate::commute::{Commute, errand_fits, estimate, next_part, pending, way_to};
+use crate::commute::{Commute, errand_fits, estimate, next_part, pending, speed, way_to};
 use crate::fetch::{FreeHand, nearest_food};
 use crate::needs::NeedsPolicy;
 
@@ -494,7 +494,6 @@ fn a_disclosed_shift_is_an_appointment_beside_the_punctual_flag() {
     let due = Commute::default().due(
         &unflagged,
         mineworld_contracts::SimDuration::from_seconds(900),
-        mineworld_contracts::SimDuration::from_seconds(30),
     );
     assert_eq!(due, Some(place(STORE)), "within the cap of 07:00, due");
     // No routine part there: the shift itself, at its next start.
@@ -533,13 +532,10 @@ fn a_disclosed_shift_is_an_appointment_beside_the_punctual_flag() {
 #[test]
 fn an_errand_fits_only_while_the_commute_stays_ahead_of_it() {
     let seven = 86_400 + 7 * 3_600;
-    let (pace, stride) = (
-        SimDuration::from_seconds(900),
-        SimDuration::from_seconds(30),
-    );
+    let pace = SimDuration::from_seconds(900);
     let fits = |at: i64, job: Option<(u64, &str)>| {
         let observation = day(at, Some((STORE, seven, false)), job);
-        errand_fits(&observation, &Commute::default(), pace, stride, place(CAFE))
+        errand_fits(&observation, &Commute::default(), pace, place(CAFE))
     };
     // There and back (2 × travel, the cap with no way) + the buying and departing consults (2 × pace)
     // + the commute from here (the cap): the conservative to→here→next bound (S35 N-i §2.1 rule 1).
@@ -737,15 +733,12 @@ fn without_ways_or_shop_stock_the_band_decides_as_before() {
 #[test]
 fn late_and_hungry_a_rule_seat_walks_to_no_shop_but_still_buys_here() {
     let policy = NeedsPolicy::default();
-    let (pace, stride) = (
-        SimDuration::from_seconds(900),
-        SimDuration::from_seconds(30),
-    );
+    let pace = SimDuration::from_seconds(900);
     let decide = |scene: &Scene| {
         let observation = scene.build();
         policy
             .fetch_within(&observation, false, |to| {
-                errand_fits(&observation, &Commute::default(), pace, stride, to)
+                errand_fits(&observation, &Commute::default(), pace, to)
             })
             .flatten()
     };
@@ -774,10 +767,7 @@ fn late_and_hungry_a_rule_seat_walks_to_no_shop_but_still_buys_here() {
 /// its estimate, one margin (the commute's lead from here), and the two consults.
 #[test]
 fn the_errand_fit_counts_the_round_trip_once_and_the_commute_lead() {
-    let (pace, stride) = (
-        SimDuration::from_seconds(900),
-        SimDuration::from_seconds(30),
-    );
+    let pace = SimDuration::from_seconds(900);
     let commute = Commute::default();
     let shift = MORNING + 3_600;
     let base = Scene {
@@ -786,16 +776,17 @@ fn the_errand_fit_counts_the_round_trip_once_and_the_commute_lead() {
         ..far_shops()
     };
     let observation = base.build();
-    let travel = estimate(&way_to(&observation, place(DELI)).expect("a way"), stride);
-    let lead = commute.lead(way_to(&observation, place(STORE)).as_ref(), stride);
-    assert!(lead > estimate(&way_to(&observation, place(STORE)).expect("a way"), stride));
+    let speed = speed(&observation);
+    let travel = estimate(&way_to(&observation, place(DELI)).expect("a way"), speed);
+    let lead = commute.lead(way_to(&observation, place(STORE)).as_ref(), speed);
+    assert!(lead > estimate(&way_to(&observation, place(STORE)).expect("a way"), speed));
     let edge = shift - 2 * 900 - 2 * travel - lead;
     let fits = |now: i64| {
         let scene = Scene {
             now,
             ..base.clone()
         };
-        errand_fits(&scene.build(), &commute, pace, stride, place(DELI))
+        errand_fits(&scene.build(), &commute, pace, place(DELI))
     };
     assert!(fits(edge), "at the edge the errand fits");
     assert!(!fits(edge + 1), "a second later it would make me late");
@@ -807,10 +798,7 @@ fn the_errand_fit_counts_the_round_trip_once_and_the_commute_lead() {
 #[test]
 fn a_night_shift_across_midnight_is_in_force_and_its_start_is_fitted() {
     let policy = NeedsPolicy::default();
-    let (pace, stride) = (
-        SimDuration::from_seconds(900),
-        SimDuration::from_seconds(30),
-    );
+    let pace = SimDuration::from_seconds(900);
     let at = |now: i64| {
         let scene = Scene {
             job: Some((STORE, "22:00", "06:00")),
@@ -820,7 +808,7 @@ fn a_night_shift_across_midnight_is_in_force_and_its_start_is_fitted() {
         let observation = scene.build();
         policy
             .fetch_within(&observation, false, |to| {
-                errand_fits(&observation, &Commute::default(), pace, stride, to)
+                errand_fits(&observation, &Commute::default(), pace, to)
             })
             .flatten()
     };

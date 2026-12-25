@@ -13,11 +13,14 @@ from pathlib import Path
 
 import pytest
 from binary import REPOSITORY
-from scale_harness import Homes, ScaleSpec, check, run_scale, tiled_world, write_timings
+from scale_checks import check, write_timings
+from scale_harness import Homes, ScaleSpec, run_scale, tiled_world
 
 pytestmark = [pytest.mark.scale, pytest.mark.real_binary]
 
 DAYS = 300
+PLATEAU_DAY = 100
+"""AS28-12' (b): private bytes at day 100 against day 300 (step-28 section 15.1.3)."""
 HOMES: dict[str, Homes] = {"linux": "one", "darwin": "per-block", "win32": "per-block"}
 """QS28g-2: one 100-seat home on Linux (the step's one-file-for-many-seats question); one home per block in
 parallel workers on macOS and Windows. Every seat's memory is the same either way (I-S28-2)."""
@@ -43,6 +46,8 @@ def test_twelve_people_for_three_hundred_days(tmp_path: Path) -> None:
         workers=1,
         sample=10,
         continuity=True,
+        steady=True,
+        plateau_day=PLATEAU_DAY,
     )
     run = run_scale(spec, tmp_path)
     write_timings(run, "memory-scale")

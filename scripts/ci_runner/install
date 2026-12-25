@@ -1,0 +1,372 @@
+#!/bin/sh
+# The one root step of LR1: install the MineWorld macOS CI runner on this Mac
+# (.structured-coding/plans/ci-local-runner/pr-lr1-self-hosted-runner.md; docs/decisions/ARC-387.md).
+#
+#   sudo scripts/ci_runner/install            install, register and start the runner (idempotent)
+#   sudo scripts/ci_runner/install --remove   stop and unregister the runner, delete mwci (LR1 §8 step 4)
+#
+# The operator runs this, from a checkout of the merged main, with `sudo`. No agent runs it.
+#
+# What runs as root (B2 on #806): only this script, the kit files it copies, and the system's own tools
+# (dscl, chmod, install, tar, shasum, codesign, plutil, launchctl). Root executes nothing it downloaded and
+# nothing the operator's account or an agent can write. Everything else runs unprivileged:
+#   - every download runs as the operator (gh, and curl for rustup-init); root copies each file into a
+#     root-owned directory and checks it against the SHA-256 pinned in scripts/ci_runner/pins before use;
+#   - rustup-init, the Rust toolchain download and `uv python install` run as mwci, into a toolchain
+#     directory that is mwci's only while it is built and root's afterwards;
+#   - cargo-nextest and uv are the upstream release binaries, checksum-pinned; nothing is compiled;
+#   - config.sh runs as mwci, and the registration token reaches it on stdin as ACTIONS_RUNNER_INPUT_TOKEN,
+#     never in an argv or on disk.
+# It refuses, before changing anything, unless:
+#   - it runs as root through sudo from the operator's account, on Apple silicon macOS;
+#   - the operator's gh is logged in;
+#   - the fork-PR approval policy reads back `all_external_contributors` (I-LR-2).
+# It never sets the repository variable CI_RUNNER: merging and installing route no job here. The slot
+# cut-over (scripts/ci_runner/slot-cutover) is a separate operator step, run afterwards as the operator;
+# until it runs, /Users/Shared/mineworld-slots holds a PAUSE, so a CI job here would wait.
+set -eu
+# A known PATH (gh and git-lfs are Homebrew's), and root's own HOME for the root steps: sudo may keep the
+# operator's HOME, and an installer run as root must never write into it. Operator steps use `sudo -H`.
+PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+HOME=/var/root
+export PATH HOME
+
+REPO=yuema137/MineWorld
+RUNNER_NAME=mw-mac-1
+LABELS=self-hosted,mineworld,macOS
+CI_USER=mwci
+SLOT_GROUP=mwslots
+CI_HOME=/Users/$CI_USER
+RUNNER_ROOT=$CI_HOME/ci-runner
+RUNNER_DIR=$RUNNER_ROOT/mac
+TOOLCHAINS=$CI_HOME/.toolchains
+LIBEXEC=/usr/local/libexec/mineworld-ci
+SLOTS=/Users/Shared/mineworld-slots
+DAEMON=/Library/LaunchDaemons/com.mineworld.ci-runner.plist
+KIT="$(cd "$(dirname "$0")" && pwd)"
+CHECKOUT="$(cd "$KIT/../.." && pwd)"
+STAGE=$RUNNER_ROOT/dist
+LOG=/Library/Logs/mineworld-ci-runner.log
+# The jobs' PATH holds no directory mwci can write (B1 on #806): CARGO_HOME's bin is on it nowhere.
+JOB_PATH="$TOOLCHAINS/bin:$TOOLCHAINS/cargo/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+. "$KIT/pins"
+
+step() { printf '\n== %s\n' "$*"; }
+die() {
+  echo "install: refused: $*" >&2
+  exit 1
+}
+. "$KIT/install-lib.sh" # quiesce, owned_by_only: the mwci-to-root hand-overs
+as_op() { sudo -u "$OP" -H "$@"; }
+as_ci() { (cd / && sudo -u "$CI_USER" -H "$@"); }
+# config.sh as mwci, the token on stdin and in its environment only (N2 on #806). The runner reads an
+# argument it is not given from ACTIONS_RUNNER_INPUT_<NAME>.
+config_as_ci() {
+  token="$1"
+  shift
+  printf '%s' "$token" | (cd "$RUNNER_DIR" && sudo -u "$CI_USER" -H /bin/sh -c \
+    'ACTIONS_RUNNER_INPUT_TOKEN="$(cat)"; export ACTIONS_RUNNER_INPUT_TOKEN; exec ./config.sh "$@"' config "$@")
+}
+# fetched <file in the operator's download directory> <pinned SHA-256>: copy it root-owned into $STAGE and
+# verify it there, so what is checked is what is used.
+fetched() {
+  install -o root -g wheel -m 644 "$dist/$1" "$STAGE/$1"
+  got="$(shasum -a 256 "$STAGE/$1" | cut -d' ' -f1)"
+  [ "$got" = "$2" ] || die "SHA-256 of $1 is $got, the pin says $2"
+}
+
+# --- 0. Preconditions: nothing changes before these pass. -------------------------------------------
+[ "$(id -u)" = 0 ] || die "run it with sudo"
+OP="${SUDO_USER:-}"
+{ [ -n "$OP" ] && [ "$OP" != root ]; } || die "run it with sudo from the operator's own account (SUDO_USER is '${OP}')"
+OP_HOME="$(dscl . -read "/Users/$OP" NFSHomeDirectory | awk '{ print $2 }')"
+[ "$(uname -s)/$(uname -m)" = Darwin/arm64 ] || die "this kit is for Apple silicon macOS"
+[ -f "$CHECKOUT/rust-toolchain.toml" ] && [ -f "$KIT/job-started" ] || die "run it from a MineWorld checkout"
+as_op gh auth status >/dev/null 2>&1 || die "the operator's gh is not logged in (gh auth login)"
+
+if [ "${1:-}" = --remove ]; then
+  step "Removing the runner (LR1 §8 step 4)"
+  launchctl bootout system "$DAEMON" 2>/dev/null || true
+  rm -f "$DAEMON"
+  if [ -x "$RUNNER_DIR/config.sh" ]; then
+    token="$(as_op gh api -X POST "repos/$REPO/actions/runners/remove-token" --jq .token)"
+    chown "$CI_USER" "$RUNNER_DIR" "$RUNNER_DIR/.runner" 2>/dev/null || true
+    config_as_ci "$token" remove || echo "config.sh remove failed; remove $RUNNER_NAME in the repository's settings"
+    unset token
+  fi
+  launchctl bootout "gui/$(id -u "$OP")" "$OP_HOME/Library/LaunchAgents/com.mineworld.ci-health.plist" 2>/dev/null || true
+  rm -f "$OP_HOME/Library/LaunchAgents/com.mineworld.ci-health.plist"
+  pkill -u "$CI_USER" 2>/dev/null || true
+  dscl . -delete "/Users/$CI_USER" 2>/dev/null || true
+  dscl . -delete "/Groups/$CI_USER" 2>/dev/null || true
+  rm -rf "$CI_HOME" "$LIBEXEC"
+  rm -f "$LOG"
+  echo "Removed: the daemon, the runner's registration, the health check, $CI_USER and its group, $CI_HOME,"
+  echo "$LIBEXEC and the daemon's log $LOG. $SLOTS and the group $SLOT_GROUP stay: the operator's lanes use them."
+  echo "The health check's own log, $OP_HOME/Library/Logs/mineworld-ci-health.log, is the operator's and stays."
+  exit 0
+fi
+
+step "I-LR-2: the fork-PR approval policy must be all_external_contributors"
+policy="$(as_op gh api "repos/$REPO/actions/permissions/fork-pr-contributor-approval" --jq .approval_policy)" ||
+  die "cannot read the approval policy"
+[ "$policy" = all_external_contributors ] || die "the approval policy is '$policy'; set it to all_external_contributors first"
+echo "approval policy: $policy"
+
+# --- 1. The user mwci, with its own primary group (I-LR-3). ---------------------------------------
+free_id() {
+  id=450
+  while dscl . -list /Users UniqueID | awk '{ print $2 }' | grep -qx "$id" ||
+    dscl . -list /Groups PrimaryGroupID | awk '{ print $2 }' | grep -qx "$id"; do
+    id=$((id + 1))
+  done
+  [ "$id" -lt 500 ] || die "no free hidden id in 450-499"
+  echo "$id"
+}
+step "User $CI_USER and its primary group $CI_USER (not staff)"
+if ! dscl . -read "/Groups/$CI_USER" >/dev/null 2>&1; then
+  gid="$(free_id)"
+  dscl . -create "/Groups/$CI_USER"
+  dscl . -create "/Groups/$CI_USER" PrimaryGroupID "$gid"
+  dscl . -create "/Groups/$CI_USER" RealName "MineWorld CI"
+  dscl . -create "/Groups/$CI_USER" GeneratedUID "$(uuidgen)"
+fi
+gid="$(dscl . -read "/Groups/$CI_USER" PrimaryGroupID | awk '{ print $2 }')"
+if ! dscl . -read "/Users/$CI_USER" >/dev/null 2>&1; then
+  uid="$(free_id)"
+  dscl . -create "/Users/$CI_USER"
+  dscl . -create "/Users/$CI_USER" UniqueID "$uid"
+  dscl . -create "/Users/$CI_USER" PrimaryGroupID "$gid"
+  dscl . -create "/Users/$CI_USER" UserShell /usr/bin/false
+  dscl . -create "/Users/$CI_USER" NFSHomeDirectory "$CI_HOME"
+  dscl . -create "/Users/$CI_USER" RealName "MineWorld CI runner"
+  dscl . -create "/Users/$CI_USER" IsHidden 1
+  dscl . -create "/Users/$CI_USER" Password '*'
+  # An explicit UUID, so the ACL entries and dsmemberutil resolve the user, not a synthesized one (N1).
+  dscl . -create "/Users/$CI_USER" GeneratedUID "$(uuidgen)"
+fi
+[ "$(dscl . -read "/Users/$CI_USER" PrimaryGroupID | awk '{ print $2 }')" = "$gid" ] || die "$CI_USER's primary group is not $CI_USER"
+dsmemberutil checkmembership -U "$CI_USER" -G staff | grep -q "not a member" || die "$CI_USER is a member of staff"
+mkdir -p "$CI_HOME"
+chown "$CI_USER:$CI_USER" "$CI_HOME"
+chmod 700 "$CI_HOME"
+echo "$CI_USER: uid $(id -u "$CI_USER"), primary group $CI_USER ($gid), not in staff, home $CI_HOME (700)"
+ls -ld "$OP_HOME"
+
+# --- 2. The shared slot directory (§3, R3-1, C2). ---------------------------------------------
+step "Group $SLOT_GROUP ($OP, $CI_USER) and $SLOTS"
+if ! dscl . -read "/Groups/$SLOT_GROUP" >/dev/null 2>&1; then
+  sgid="$(free_id)"
+  dscl . -create "/Groups/$SLOT_GROUP"
+  dscl . -create "/Groups/$SLOT_GROUP" PrimaryGroupID "$sgid"
+  dscl . -create "/Groups/$SLOT_GROUP" RealName "MineWorld machine slots"
+  dscl . -create "/Groups/$SLOT_GROUP" GeneratedUID "$(uuidgen)"
+fi
+for member in "$OP" "$CI_USER"; do
+  dsmemberutil checkmembership -U "$member" -G "$SLOT_GROUP" | grep -q "is a member" ||
+    dseditgroup -o edit -a "$member" -t user "$SLOT_GROUP"
+done
+mkdir -p "$SLOTS"
+chown "root:$SLOT_GROUP" "$SLOTS"
+chmod 0770 "$SLOTS"
+chmod -N "$SLOTS"
+# Named entries for each user as well as the group: a lane started before $OP joined the group lacks it
+# in its credential, and the named entry covers it (C2). `search` lets a process enter the directory.
+RIGHTS=list,search,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,file_inherit,directory_inherit
+chmod +a "user:$OP allow $RIGHTS" "$SLOTS"
+chmod +a "user:$CI_USER allow $RIGHTS" "$SLOTS"
+chmod +a "group:$SLOT_GROUP allow $RIGHTS" "$SLOTS"
+if [ ! -e "$OP_HOME/mineworld-worktrees/cast-slots/MOVED" ]; then
+  # Until the operator's slot cut-over, the lanes count slots in the old directory, not here: CI jobs wait.
+  as_op touch "$SLOTS/PAUSE"
+fi
+ls -led "$SLOTS"
+for member in "$OP" "$CI_USER"; do
+  printf '%s: ' "$member"
+  dsmemberutil checkmembership -U "$member" -G "$SLOT_GROUP"
+done
+# The ACL must name both users by name, not by an unresolved UUID.
+for member in "$OP" "$CI_USER"; do
+  ls -led "$SLOTS" | grep -q "user:$member allow" || die "the ACL on $SLOTS does not resolve user:$member"
+done
+
+# --- 3. The kit, root-owned (I-LR-1). ---------------------------------------------------------
+step "The runner kit in $LIBEXEC (root, 755)"
+mkdir -p "$LIBEXEC"
+chown root:wheel "$LIBEXEC"
+chmod 755 "$LIBEXEC"
+for f in lib.sh event-gate job-started job-completed slot-holder with-slot.sh preflight start-runner health-check; do
+  install -o root -g wheel -m 755 "$KIT/$f" "$LIBEXEC/$f"
+done
+codesign --verify -R='anchor apple' /usr/bin/jq || die "/usr/bin/jq is not Apple's (the hook parses events with it)"
+channel="$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$CHECKOUT/rust-toolchain.toml")"
+nextest="$(sed -n 's/.*tool: cargo-nextest@\([0-9.]*\).*/\1/p' "$CHECKOUT/.github/actions/native/action.yml")"
+uv_pin="$(sed -n 's/^ *version: "\([0-9.]*\)"$/\1/p' "$CHECKOUT/.github/actions/python-native/action.yml" | head -n 1)"
+[ -n "$channel" ] && [ -n "$nextest" ] || die "cannot read the toolchain channel or the nextest pin"
+[ "$nextest" = "$NEXTEST_VERSION" ] || die "scripts/ci_runner/pins has nextest $NEXTEST_VERSION, the workflow $nextest"
+[ "$uv_pin" = "$UV_VERSION" ] || die "scripts/ci_runner/pins has uv $UV_VERSION, the workflow ${uv_pin:-none}"
+echo "$channel" >"$LIBEXEC/toolchain-channel"
+echo "$nextest" >"$LIBEXEC/nextest-version"
+chown root:wheel "$LIBEXEC"/*
+chmod 644 "$LIBEXEC/toolchain-channel" "$LIBEXEC/nextest-version"
+
+# --- 4. Toolchains, root-owned and read-only to mwci (§2). -----------------------------------------
+step "Toolchains in $TOOLCHAINS: Rust $channel (rustfmt, clippy), cargo-nextest $nextest, uv, Python 3.12"
+# No mwci process may run while the toolchain directory is mwci's: the daemon confirmed gone, every mwci
+# process ended (install-lib.sh quiesce, C1 of the #806 review). Before that, mwci must have no crontab and no
+# LaunchAgent, which could start a process during the build (no_persistence).
+no_persistence "$CI_USER" "$CI_HOME"
+quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
+mkdir -p "$STAGE"
+chown root:wheel "$RUNNER_ROOT" "$STAGE"
+chmod 755 "$RUNNER_ROOT" "$STAGE"
+dist="$OP_HOME/mineworld-worktrees/_ci-runner-dist"
+as_op mkdir -p "$dist"
+# Downloads, as the operator; each verified root-owned in $STAGE against scripts/ci_runner/pins.
+as_op /usr/bin/curl --proto '=https' --tlsv1.2 -fsSL -o "$dist/rustup-init" \
+  "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/aarch64-apple-darwin/rustup-init"
+as_op gh release download "$UV_VERSION" -R astral-sh/uv --pattern uv-aarch64-apple-darwin.tar.gz --dir "$dist" --clobber
+as_op gh release download "cargo-nextest-$NEXTEST_VERSION" -R nextest-rs/nextest \
+  --pattern "cargo-nextest-$NEXTEST_VERSION-universal-apple-darwin.tar.gz" --dir "$dist" --clobber
+fetched rustup-init "$RUSTUP_INIT_SHA256"
+fetched uv-aarch64-apple-darwin.tar.gz "$UV_SHA256"
+fetched "cargo-nextest-$NEXTEST_VERSION-universal-apple-darwin.tar.gz" "$NEXTEST_SHA256"
+chmod 755 "$STAGE/rustup-init"
+rm -rf "$STAGE/uv" "$STAGE/nextest"
+mkdir -p "$STAGE/uv" "$STAGE/nextest"
+tar --no-same-owner --no-same-permissions -xzf "$STAGE/uv-aarch64-apple-darwin.tar.gz" -C "$STAGE/uv"
+tar --no-same-owner --no-same-permissions -xzf "$STAGE/cargo-nextest-$NEXTEST_VERSION-universal-apple-darwin.tar.gz" \
+  -C "$STAGE/nextest"
+uv_bin="$STAGE/uv/uv-aarch64-apple-darwin/uv"
+[ -f "$uv_bin" ] && [ -f "$STAGE/nextest/cargo-nextest" ] || die "unexpected layout of the uv or nextest archive"
+chown -R root:wheel "$STAGE"
+chmod -R go-w,u-s,g-s "$STAGE"
+
+# Build unprivileged: the directory is mwci's while rustup and uv write it, and root's afterwards.
+mkdir -p "$TOOLCHAINS/bin"
+chown -R "$CI_USER:$CI_USER" "$TOOLCHAINS"
+build_env="RUSTUP_HOME=$TOOLCHAINS/rustup CARGO_HOME=$TOOLCHAINS/cargo"
+if [ ! -x "$TOOLCHAINS/cargo/bin/rustup" ]; then
+  as_ci env $build_env "$STAGE/rustup-init" -y --no-modify-path --default-toolchain none --profile minimal
+fi
+as_ci env $build_env "$TOOLCHAINS/cargo/bin/rustup" toolchain install "$channel" --profile minimal -c rustfmt -c clippy
+as_ci env UV_PYTHON_INSTALL_DIR="$TOOLCHAINS/python" UV_PYTHON_BIN_DIR="$TOOLCHAINS/bin" \
+  UV_CACHE_DIR="$TOOLCHAINS/uv-cache" "$uv_bin" python install 3.12
+# The hand-over (C1): the build commands have exited, so any mwci process still alive is foreign; strict_handback
+# then discards the toolchains and dies. Then root's, and verified root's alone with no set-id bit.
+strict_handback "$CI_USER" com.mineworld.ci-runner "$DAEMON" "$TOOLCHAINS"
+rm -rf "$TOOLCHAINS/uv-cache"
+chown -R root:wheel "$TOOLCHAINS"
+chmod -R go-w,u-s,g-s "$TOOLCHAINS"
+chmod 755 "$TOOLCHAINS"
+owned_by_only root "$TOOLCHAINS"
+# Root only copies the verified release binaries in, after the directory is root's again.
+install -o root -g wheel -m 755 "$uv_bin" "$TOOLCHAINS/bin/uv"
+install -o root -g wheel -m 755 "$STAGE/nextest/cargo-nextest" "$TOOLCHAINS/bin/cargo-nextest"
+
+# --- 5. The runner: download as the operator, verify and unpack as root (§6 steps 1-2). -----------------
+step "The runner release: download, verify SHA-256, unpack into $RUNNER_DIR"
+tag="$(as_op gh release view -R actions/runner --json tagName --jq .tagName)"
+version="${tag#v}"
+tarball="actions-runner-osx-arm64-$version.tar.gz"
+want="$(as_op gh release view -R actions/runner --json body --jq .body |
+  sed -n 's/.*BEGIN SHA osx-arm64 -->\([0-9a-f]\{64\}\)<!-- END SHA osx-arm64.*/\1/p' | head -n 1)"
+[ -n "$want" ] || die "no osx-arm64 SHA-256 in the release body of $tag"
+dist="$OP_HOME/mineworld-worktrees/_ci-runner-dist"
+as_op mkdir -p "$dist"
+as_op gh release download "$tag" -R actions/runner --pattern "$tarball" --dir "$dist" --clobber
+mkdir -p "$RUNNER_ROOT/dist"
+chown root:wheel "$RUNNER_ROOT" "$RUNNER_ROOT/dist"
+chmod 755 "$RUNNER_ROOT" "$RUNNER_ROOT/dist"
+install -o root -g wheel -m 644 "$dist/$tarball" "$RUNNER_ROOT/dist/$tarball"
+got="$(shasum -a 256 "$RUNNER_ROOT/dist/$tarball" | cut -d' ' -f1)"
+[ "$got" = "$want" ] || die "SHA-256 of $tarball is $got, the release says $want"
+echo "$version" >"$LIBEXEC/runner-version"
+chmod 644 "$LIBEXEC/runner-version"
+if [ ! -f "$RUNNER_DIR/.runner" ]; then
+  rm -rf "$RUNNER_DIR"
+  mkdir -p "$RUNNER_DIR"
+  tar --no-same-owner --no-same-permissions -xzf "$RUNNER_ROOT/dist/$tarball" -C "$RUNNER_DIR"
+fi
+
+# --- 6. Register as mwci; then lock the directory down (§2, R3-2). ----------------------------------
+step "Register $RUNNER_NAME ($LABELS, --disableupdate) and lock the runner directory"
+registered_now=0
+if [ ! -f "$RUNNER_DIR/.runner" ]; then
+  registered_now=1
+  no_persistence "$CI_USER" "$CI_HOME"
+  quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
+  chown -R "$CI_USER:$CI_USER" "$RUNNER_DIR"
+  token="$(as_op gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .token)"
+  # The token lives in this shell's variable, a pipe and config.sh's environment; never in an argv or on disk.
+  config_as_ci "$token" --unattended --url "https://github.com/$REPO" \
+    --name "$RUNNER_NAME" --labels "$LABELS" --work _work --replace --disableupdate
+  unset token
+fi
+# The hand-over (C1): no mwci process alive, the directory root's, verified root's alone apart from the
+# two leaves mwci keeps, and only then does root write into it (a planted .path or .env symlink is removed).
+# After a registration the directory was mwci's, so a surviving mwci process discards it (the registration then
+# stays on GitHub: remove mw-mac-1 in the repository's settings, or run --remove, and install again).
+if [ "$registered_now" = 1 ]; then
+  strict_handback "$CI_USER" com.mineworld.ci-runner "$DAEMON" "$RUNNER_DIR"
+else
+  quiesce "$CI_USER" com.mineworld.ci-runner "$DAEMON"
+fi
+chown -R root:wheel "$RUNNER_DIR"
+chmod -R go-w,u-s,g-s "$RUNNER_DIR"
+chmod 755 "$RUNNER_DIR"
+owned_by_only root "$RUNNER_DIR" "$RUNNER_DIR/_work" "$RUNNER_DIR/_diag"
+rm -f "$RUNNER_DIR/.path" "$RUNNER_DIR/.env"
+mkdir -p "$RUNNER_DIR/_work" "$RUNNER_DIR/_diag"
+printf '%s\n' "$JOB_PATH" >"$RUNNER_DIR/.path"
+printf 'LANG=en_US.UTF-8\nRUSTUP_HOME=%s\nCARGO_HOME=%s\nUV_PYTHON_INSTALL_DIR=%s\nUV_PYTHON_DOWNLOADS=never\n' \
+  "$TOOLCHAINS/rustup" "$CI_HOME/.cargo" "$TOOLCHAINS/python" >"$RUNNER_DIR/.env"
+chown root:wheel "$RUNNER_DIR/.path" "$RUNNER_DIR/.env"
+chmod 644 "$RUNNER_DIR/.runner" "$RUNNER_DIR/.path" "$RUNNER_DIR/.env"
+chown -R "$CI_USER:$CI_USER" "$RUNNER_DIR/_work" "$RUNNER_DIR/_diag"
+for f in .credentials .credentials_rsaparams; do
+  chown "$CI_USER:$CI_USER" "$RUNNER_DIR/$f"
+  chmod 600 "$RUNNER_DIR/$f"
+done
+as_ci mkdir -p "$CI_HOME/.cargo"
+
+# --- 7. The LaunchDaemon (§6 step 3). -------------------------------------------------------------
+step "LaunchDaemon $DAEMON"
+sed -e "s#@LIBEXEC@#$LIBEXEC#g" -e "s#@RUNNER_DIR@#$RUNNER_DIR#g" -e "s#@HOME@#$CI_HOME#g" \
+  -e "s#@TOOLCHAINS@#$TOOLCHAINS#g" -e "s#@PATH@#$JOB_PATH#g" "$KIT/templates/com.mineworld.ci-runner.plist" >"$DAEMON"
+chown root:wheel "$DAEMON"
+chmod 644 "$DAEMON"
+plutil -lint "$DAEMON"
+
+# --- 8. The operator's health check, the canary and the convenience link. ---------------------------
+step "Health check LaunchAgent (every 30 min, as $OP), canary, link"
+agent="$OP_HOME/Library/LaunchAgents/com.mineworld.ci-health.plist"
+as_op mkdir -p "$OP_HOME/Library/LaunchAgents"
+sed -e "s#@LIBEXEC@#$LIBEXEC#g" -e "s#@OPERATOR_HOME@#$OP_HOME#g" "$KIT/templates/com.mineworld.ci-health.plist" |
+  as_op tee "$agent" >/dev/null
+plutil -lint "$agent"
+as_op mkdir -p "$OP_HOME/.config/mineworld"
+[ -e "$OP_HOME/.config/mineworld/ci-canary" ] ||
+  as_op sh -c "umask 077; echo 'A-LR-2(c): a CI job must never read this' >'$OP_HOME/.config/mineworld/ci-canary'"
+[ -e "$OP_HOME/mineworld-worktrees/ci-runner" ] || as_op ln -s "$RUNNER_ROOT" "$OP_HOME/mineworld-worktrees/ci-runner"
+
+# --- 9. Preflight as mwci, then start. ----------------------------------------------------------
+step "Preflight as $CI_USER"
+if ! (cd / && as_ci env TMPDIR=/private/tmp RUSTUP_HOME="$TOOLCHAINS/rustup" CARGO_HOME="$CI_HOME/.cargo" \
+  UV_PYTHON_INSTALL_DIR="$TOOLCHAINS/python" UV_PYTHON_DOWNLOADS=never PATH="$JOB_PATH" "$LIBEXEC/preflight"); then
+  die "preflight failed (lines above); the daemon is installed but not loaded"
+fi
+launchctl bootout system "$DAEMON" 2>/dev/null || true
+launchctl bootstrap system "$DAEMON"
+launchctl bootout "gui/$(id -u "$OP")" "$agent" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u "$OP")" "$agent" || echo "health check not loaded: log in as $OP and run: launchctl bootstrap gui/\$(id -u) $agent"
+
+cat <<EOF
+
+Installed. The runner $RUNNER_NAME is starting; no job is routed to it while CI_RUNNER is unset or hosted.
+Next, in order (LR1 §3, §7, §9):
+  1. As $OP (no sudo): scripts/ci_runner/slot-cutover   (moves the lanes' slots to $SLOTS)
+  2. When the lanes are restarted: rm $SLOTS/PAUSE
+  3. The pilot: the coordinator sets CI_RUNNER=local after the operator confirms, for one impact and one full run.
+Logs: /Library/Logs/mineworld-ci-runner.log, $RUNNER_DIR/_diag (as root), $OP_HOME/Library/Logs/mineworld-ci-health.log
+EOF

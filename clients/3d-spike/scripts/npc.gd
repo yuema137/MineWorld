@@ -175,8 +175,9 @@ static func _settle(n: NPC, rng: RandomNumberGenerator, p_pose: Pose, seat_y: fl
 ## Drive a PUPPET body from a ground speed measured somewhere else. Unchanged
 ## contract from the mannequin version: the caller still owns the movement and
 ## this only decides what the legs do about it.
-func step(delta: float, speed_mps: float) -> void:
-	body.set_gait(speed_mps)
+## `time_scale`: the world seconds in a wall second, by which the legs tell a time-lapse walk from a jog.
+func step(_delta: float, speed_mps: float, time_scale := 1.0) -> void:
+	body.set_gait(speed_mps, time_scale)
 
 
 func _process(delta: float) -> void:
@@ -194,8 +195,20 @@ func _process(delta: float) -> void:
 		var facing := -seg.normalized() if back else seg.normalized()
 		rotation.y = atan2(facing.x, facing.z)
 		body.set_gait(speed)
-	elif pose == Pose.STAND or pose == Pose.LEAN:
+
+
+## The standing heading drift, once per physics tick (`Engine.physics_ticks_per_second`), not once per drawn frame: per
+## frame, it turned a person further the faster the client drew (PR S34-f §15 session 14, the frame-rate invariance
+## check). The step is unchanged, now per tick (the engine's default 60 a second; `project.godot` sets none): what a
+## 60 frames/s display drew before.
+func _physics_process(delta: float) -> void:
+	if pose == Pose.STAND or pose == Pose.LEAN:
 		_t += delta
+		# A person sitting, sitting down or getting up holds the seat's facing (PR S34-f §15 session 14): the drift
+		# below turned a seated body on its seat, by a share that grew with the frame rate (32 deg at 240 frames/s
+		# over a seat's measurement and clips), its shins into the bench's standards and front edge.
+		if body != null and body.is_sitting():
+			return
 		# The Idle clip carries the weight shift now, so all that is left here is
 		# a slow drift in heading -- people standing around do not hold a bearing.
 		rotation.y += sin(_t * 0.35) * 0.0006

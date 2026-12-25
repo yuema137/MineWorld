@@ -307,7 +307,8 @@ joining word).
 
 - The world's files win over every pack's. That is how a world fixes or changes a translation.
 - Two packs that are not the world giving the same field for the same locale are refused (`DuplicateLabel`, naming
-  both files). There is no silent "last pack wins".
+  both files). There is no silent "last pack wins". *Amended 2026-12-22 (`ARC-129` note): two packs giving the same
+  joining word with the same value agree; different joining words are still refused.*
 - Inside one pack, the same field twice is refused the same way.
 
 ### 5.3 `Labels` and the data context

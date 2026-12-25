@@ -25,7 +25,7 @@ from mineworld_sdk.session import Answered, JoinRefused, SeatSession, SessionClo
 from mineworld_sdk.wire import codec
 from mineworld_sdk.wire.contract import Accepted, Affordance, Observation
 from mineworld_sdk.wire.frames import Delta, Invite, ObservationFrame
-from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EntityKey, JsonValue
+from mineworld_sdk.wire.ids import ActionId, ActionTypeId, EntityId, EntityKey, JsonValue
 
 TALK = ActionTypeId("talk")
 MOVE = ActionTypeId("move")
@@ -69,6 +69,25 @@ async def until(
         return await asyncio.wait_for(watch(), within)
     except TimeoutError:
         pytest.fail(f"no observation with {what} arrived within {within:.0f} s")
+
+
+async def may_talk(
+    session: SeatSession, target: EntityId, after: ActionId | None = None
+) -> ObservationFrame:
+    """The first frame that offers `talk` to `target`: a line takes speaking time, and until it has ended the world
+    answers either of the two `busy` (ARC-393). `after` is this session's own last line: a frame computed before it was
+    dispatched still offers the next one."""
+    return await until(
+        session,
+        f"talk to {target} available",
+        lambda f: (
+            (after is None or f.acted_through == after)
+            and any(
+                a.action_type == TALK and a.target == target and a.available
+                for a in f.observation.affordances
+            )
+        ),
+    )
 
 
 def heard(observation: Observation, listener: EntityId) -> list[tuple[str, str]]:
@@ -152,8 +171,9 @@ async def answer_new_lines(alice: SeatSession, answered: int) -> int:
         lambda f: len(heard(f.observation, alice.observer)) > answered,
     )
     for speaker, said in heard(frame.observation, alice.observer)[answered:]:
+        offering = await may_talk(alice, EntityId(speaker))
         request = offers.request(
-            frame.observation,
+            offering.observation,
             TALK,
             target=EntityId(speaker),
             payload={"utterance": f"You said: {said}"},
@@ -204,22 +224,16 @@ def test_two_seats_hold_one_conversation_and_every_frame_round_trips(
         alice, alice_frames = await seated(server, "alice")
         async with visitor, alice:
             await walk_into_reach(visitor, alice)
-            await until(
-                visitor,
-                "talk to alice available",
-                lambda f: any(
-                    a.action_type == TALK and a.target == alice.observer and a.available
-                    for a in f.observation.affordances
-                ),
-            )
+            await may_talk(visitor, alice.observer)
             # S11-D: the server sent its clock right after welcome, and the world is running.
             for session in (visitor, alice):
                 assert session.clock is not None and not session.clock.paused, session.clock
             answered = 0
             for line in ("Good morning.", "Is the coffee fresh?"):
+                offering = await may_talk(visitor, alice.observer)
                 began = time.monotonic()
                 said = offers.request(
-                    (await visitor.changed()).observation,
+                    offering.observation,
                     TALK,
                     target=alice.observer,
                     payload={"utterance": line},
@@ -255,7 +269,7 @@ def test_two_seats_hold_one_conversation_and_every_frame_round_trips(
                 assert elapsed <= CONVERSATION_BOUND_S, f"one exchange took {elapsed:.1f} s"
 
             # AP-6, the world's half: the same request offers refuses is answered `unavailable`.
-            seen = (await visitor.changed()).observation
+            seen = (await may_talk(visitor, alice.observer)).observation
             sent = visitor.sent_frames
             with pytest.raises(offers.NotOffered):
                 offers.request(seen, SHOOT, target=alice.observer, payload={})

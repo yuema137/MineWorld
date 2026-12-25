@@ -20,7 +20,8 @@ use mineworld_contracts::{
     ActionIntent, EntityId, EntityType, OrganizationId, PersonId, Rejection, RejectionCode,
     Visibility, WorldTime,
 };
-use mineworld_kernel::{Emission, WorldRead};
+use mineworld_governance::ProvisionId;
+use mineworld_kernel::{Emission, KernelError, WorldRead};
 use mineworld_presence::Offer;
 
 use crate::action::{PENALIZE_REQUIREMENT, Penalize};
@@ -51,10 +52,10 @@ pub(crate) fn complaint(
     shift: WorldTime,
     late_by: u64,
     absent: bool,
-) -> Emission {
+) -> Result<Emission, KernelError> {
     let who = employee.entity_id();
     let job = employment.job();
-    let parameters = parameters(world, who, job);
+    let parameters = parameters(world, who, job)?;
     let window = parameters.window();
     let earlier = employment
         .late()
@@ -66,7 +67,7 @@ pub(crate) fn complaint(
     let audience: Vec<EntityId> = core::iter::once(who)
         .chain(manager.map(PersonId::entity_id))
         .collect();
-    Emission::new::<LateForShift>(
+    Ok(Emission::new::<LateForShift>(
         codec::encode(&LateForShift::new(
             employee,
             job.employer(),
@@ -80,7 +81,7 @@ pub(crate) fn complaint(
         Visibility::Entities(audience.iter().copied().collect()),
     )
     .about(vec![who])
-    .with_participants(audience)
+    .with_participants(audience))
 }
 
 /// What a `late-for-shift` leaves behind, read at its reduction: the lateness the manager may still
@@ -90,13 +91,13 @@ pub(crate) fn consequences(
     world: &WorldRead<'_>,
     late: &LateForShift,
     employment: &Employment,
-) -> (Option<OpenLateness>, Option<Emission>) {
+) -> Result<(Option<OpenLateness>, Option<Emission>), KernelError> {
     let who = late.employee().entity_id();
     let job = employment.job();
-    let parameters = parameters(world, who, job);
+    let parameters = parameters(world, who, job)?;
     let amount = parameters.deduction(late.late_by());
     if !parameters.deduction_enabled || amount == 0 || job.manages() {
-        return (None, None);
+        return Ok((None, None));
     }
     if late.manager().is_some() {
         let open = OpenLateness::new(
@@ -106,25 +107,67 @@ pub(crate) fn consequences(
             late.level(),
             amount,
         );
-        return (Some(open), None);
+        return Ok((Some(open), None));
     }
-    (
+    let rule = rule_for(world, who, job, late.late_by())?;
+    Ok((
         None,
-        Some(deduction(late.employee(), employment, amount, late.shift())),
-    )
+        Some(deduction(
+            late.employee(),
+            employment,
+            amount,
+            (late.shift(), late.late_by()),
+            rule,
+        )),
+    ))
 }
 
-/// `wage-deduction-due`, heard by the employee and the employer (economy answers it).
+/// The provision that makes `late_by` cost money for `employee`'s `job` now (principle 2, `ARC-396`): the first
+/// condition in force, in id order, without which the deduction would be off or different. `None` when the cost
+/// comes from the author's unconditional entries alone.
+///
+/// # Errors
+///
+/// The in-force set's, when its record cannot be read (`provisions::in_force`).
+pub(crate) fn rule_for(
+    world: &WorldRead<'_>,
+    employee: EntityId,
+    job: &crate::component::Job,
+    late_by: u64,
+) -> Result<Option<ProvisionId>, KernelError> {
+    let held = crate::provisions::in_force(world)?;
+    let costs = |held: &std::collections::BTreeSet<_>| {
+        let parameters = crate::interactions::parameters_held(world, employee, job, held);
+        parameters
+            .deduction_enabled
+            .then(|| parameters.deduction(late_by))
+    };
+    let now = costs(&held);
+    Ok(held
+        .iter()
+        .find(|condition| {
+            let mut without = held.clone();
+            without.remove(*condition);
+            costs(&without) != now
+        })
+        .and_then(|condition| ProvisionId::new(condition.as_str()).ok()))
+}
+
+/// `wage-deduction-due`, heard by the employee and the employer (economy answers it), naming the provision that
+/// made the lateness cost money, when one did.
 pub(crate) fn deduction(
     employee: PersonId,
     employment: &Employment,
     amount: u64,
-    shift: WorldTime,
+    lateness: (WorldTime, u64),
+    rule: Option<ProvisionId>,
 ) -> Emission {
     let employer = employment.job().employer();
     let who = employee.entity_id();
     Emission::new::<WageDeductionDue>(
-        codec::encode(&WageDeductionDue::new(employee, employer, amount, shift)),
+        codec::encode(&WageDeductionDue::new(
+            employee, employer, amount, lateness, rule,
+        )),
         Visibility::Participants,
     )
     .about(vec![who, employer.entity_id()])
@@ -147,7 +190,9 @@ pub(crate) fn late_staff(world: &WorldRead<'_>, manager: EntityId) -> Vec<LateSt
             *person != manager && employment.job().employer() == employer
         })
         .filter_map(|(person, employment)| {
-            let window = parameters(world, person, employment.job()).window();
+            // A perception cannot fail: an unreadable in-force set offers and tells nothing, and the
+            // penalty itself is refused at `admit`.
+            let window = parameters(world, person, employment.job()).ok()?.window();
             let open = employment.open_at(world.at(), window)?;
             let employee = PersonId::new(person, EntityType::Person).ok()?;
             Some(LateStaff::new(employee, open))
@@ -204,7 +249,9 @@ pub(crate) fn admit(
     if !manages || actor == employee {
         return Err(Rejection::PermissionDenied);
     }
-    let window = parameters(world, employee, theirs.job()).window();
+    let window = parameters(world, employee, theirs.job())
+        .map_err(|_| Rejection::PreconditionFailed)?
+        .window();
     let open = theirs
         .open_at(world.at(), window)
         .ok_or(Rejection::NoSupportedInteraction)?;

@@ -1,0 +1,510 @@
+mt-base 1 7 worlds/market-town
+mt-range1500 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 1 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 1 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 1 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 2 7 worlds/market-town
+mt-range1500 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 2 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 2 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 2 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 3 7 worlds/market-town
+mt-range1500 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 3 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 3 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 3 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 4 7 worlds/market-town
+mt-range1500 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 4 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 4 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 4 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 5 7 worlds/market-town
+mt-range1500 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 5 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 5 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 5 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 6 7 worlds/market-town
+mt-range1500 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 6 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 6 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 6 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 7 7 worlds/market-town
+mt-range1500 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 7 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 7 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 7 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 8 7 worlds/market-town
+mt-range1500 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 8 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 8 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 8 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 9 7 worlds/market-town
+mt-range1500 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 9 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 9 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 9 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 10 7 worlds/market-town
+mt-range1500 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 10 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 10 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 10 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 11 7 worlds/market-town
+mt-range1500 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 11 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 11 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 11 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 12 7 worlds/market-town
+mt-range1500 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 12 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 12 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 12 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 13 7 worlds/market-town
+mt-range1500 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 13 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 13 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 13 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 14 7 worlds/market-town
+mt-range1500 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 14 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 14 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 14 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 15 7 worlds/market-town
+mt-range1500 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 15 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 15 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 15 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 16 7 worlds/market-town
+mt-range1500 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 16 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 16 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 16 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 17 7 worlds/market-town
+mt-range1500 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 17 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 17 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 17 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 18 7 worlds/market-town
+mt-range1500 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 18 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 18 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 18 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 19 7 worlds/market-town
+mt-range1500 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 19 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 19 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 19 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 20 7 worlds/market-town
+mt-range1500 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 20 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 20 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 20 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 21 7 worlds/market-town
+mt-range1500 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 21 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 21 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 21 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 22 7 worlds/market-town
+mt-range1500 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 22 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 22 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 22 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 23 7 worlds/market-town
+mt-range1500 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 23 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 23 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 23 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 24 7 worlds/market-town
+mt-range1500 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 24 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 24 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 24 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 25 7 worlds/market-town
+mt-range1500 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 25 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 25 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 25 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 26 7 worlds/market-town
+mt-range1500 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 26 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 26 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 26 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 27 7 worlds/market-town
+mt-range1500 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 27 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 27 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 27 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 28 7 worlds/market-town
+mt-range1500 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 28 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 28 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 28 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 29 7 worlds/market-town
+mt-range1500 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 29 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 29 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 29 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml
+mt-base 30 7 worlds/market-town
+mt-range1500 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range1500
+mt-range6000 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-range6000
+mt-cafe-talkban 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-talkban
+mt-cafe-inviteban 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-cafe-inviteban
+mt-spoke-private 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-spoke-private
+mt-remember-off 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-remember-off
+mt-placebo-currency 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-placebo-currency
+mt-shift-late 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-shift-late
+mt-scarce 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce
+mt-scarce6 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-scarce6
+mt-norel 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-norel
+mt-rel-f5 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f5
+mt-rel-f20 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-f20
+mt-rel-decl100 30 7 /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/worlds/mt-rel-decl100
+mt-nowake 30 7 worlds/market-town --decisions /Users/yuema137/mineworld-worktrees/_evidence/exp-social-1/decisions/no-wake-spread.yaml
+mt-motivated 30 7 worlds/market-town --decisions cognition/motivated/examples/social-cafe-all-motivated.yaml

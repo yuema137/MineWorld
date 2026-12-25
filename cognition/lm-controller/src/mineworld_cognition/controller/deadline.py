@@ -41,7 +41,7 @@ class Expiry:
 
 
 NEVER = Expiry(math.inf)
-"""No deadline: the walk pacer's submits, which belong to no trigger."""
+"""No deadline: a submit that belongs to no trigger (a scheduled act's)."""
 
 
 @dataclass(frozen=True)

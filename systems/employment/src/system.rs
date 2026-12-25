@@ -8,8 +8,8 @@ use mineworld_contracts::{
 };
 use mineworld_inventory::{InventorySystem, ItemsProduced};
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
-    SystemIdentity, SystemVersion, WorldRead, WorldView,
+    Declarations, Emission, KernelError, OwnWillActs, Process, ProcessStart, System,
+    SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_presence::{Offer, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem};
 use mineworld_schedule::{DAY, TimeOfDay};
@@ -31,6 +31,8 @@ use crate::event::{Hired, LateForShift, ShiftEnded, ShiftStarted, WageDeductionD
 use crate::interactions::parameters;
 use crate::lateness;
 use crate::process::{ShiftProcess, ShiftState};
+use crate::provisions::{self, ProvisionApplied, ProvisionLifted};
+use mineworld_governance::{GovernanceConfigured, ProvisionEnacted, ProvisionRepealed};
 
 /// Which of this pack's facts belong in a person's biography (`ARC-29`): being hired — once per job, a
 /// life event — and being late for a shift, a few a month at most, which a person remembers
@@ -68,6 +70,41 @@ impl SystemPack for EmploymentSystem {
         Self {
             labels: Labels::from_contexts(contexts),
         }
+    }
+
+    /// Jobs, shifts, wages, lateness and deductions, worded for each observer (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer, world)
+    }
+
+    /// `penalize`: whom, for which shift.
+    fn word_offer(
+        &self,
+        offer: &mineworld_contracts::Affordance<Value>,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::offer(offer, observer, world)
+    }
+
+    /// A refused `penalize`, by why.
+    fn word_refusal(
+        &self,
+        rejection: &Rejection,
+        request: mineworld_sdk::wording::RefusedRequest<'_>,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::refusal(rejection, request, observer, world)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
     }
 }
 
@@ -136,8 +173,11 @@ fn refused(event_type: EventTypeId, reason: Rejection) -> KernelError {
 
 impl System for EmploymentSystem {
     /// 2 since PR LE-b (`ARC-287`): the Interaction List section, `late-for-shift`,
-    /// `wage-deduction-due`, `penalize`, and the lateness `Employment` keeps.
-    const VERSION: SystemVersion = SystemVersion::new(2);
+    /// `wage-deduction-due`, `penalize`, and the lateness `Employment` keeps. 3 since PR GOV-a
+    /// (`ARC-380`): `while:` entries, governance's facts heard, `provision-applied` and
+    /// `provision-lifted`, and the `employment-provisions` Process. 4 since PR FR-1 (`ARC-396`): `wage-deduction-due`
+    /// schema 2 (`rule`, `late_by`), internal provision facts, and the posted terms.
+    const VERSION: SystemVersion = SystemVersion::new(4);
 
     /// Depends on inventory, whose `items-produced` it states (`ARC-26`), and on presence, whose
     /// positions it reads and whose `person-entered-place` it hears. Provides `penalize`, a manager's
@@ -155,13 +195,27 @@ impl System for EmploymentSystem {
                 .emitting::<LateForShift>()
                 .emitting::<WageDeductionDue>()
                 .emitting::<ItemsProduced>()
+                .emitting_internal::<ProvisionApplied>()
+                .emitting_internal::<ProvisionLifted>()
+                .emitting_internal::<crate::NoticeRequested>()
+                .emitting_internal::<crate::NoticeWithdrawalRequested>()
                 .subscribing_to::<Hired>()
                 .subscribing_to::<ShiftStarted>()
                 .subscribing_to::<ShiftEnded>()
                 .subscribing_to::<LateForShift>()
                 .subscribing_to::<WageDeductionDue>()
-                .subscribing_to::<PersonEnteredPlace>(),
+                .subscribing_to::<PersonEnteredPlace>()
+                .subscribing_to::<GovernanceConfigured>()
+                .subscribing_to::<ProvisionEnacted>()
+                .subscribing_to::<ProvisionRepealed>()
+                .subscribing_to::<ProvisionApplied>()
+                .subscribing_to::<ProvisionLifted>(),
         )
+    }
+
+    /// A fine is the manager's own decision: nobody makes it in their name (`ARC-407`).
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none().with::<Penalize>()
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
@@ -191,11 +245,18 @@ impl System for EmploymentSystem {
         let read = world.read();
         let (employment, open) =
             lateness::admit(&read, intent.actor(), &penalize).map_err(deduction)?;
+        let rule = lateness::rule_for(
+            &read,
+            penalize.employee().entity_id(),
+            employment.job(),
+            open.late_by(),
+        )?;
         Ok(vec![lateness::deduction(
             penalize.employee(),
             &employment,
             penalize.amount(),
-            open.shift(),
+            (open.shift(), open.late_by()),
+            rule,
         )])
     }
 
@@ -205,13 +266,17 @@ impl System for EmploymentSystem {
     /// workplace opens a present span, leaving it closes one, and a first arrival past the grace states
     /// `late-for-shift`; `late-for-shift` → the lateness kept, and the deduction or the open lateness it
     /// leaves; `wage-deduction-due` → that lateness closed. These are the only writes of [`Employment`].
+    /// Governance's facts and this pack's answers to them are `src/provisions.rs`'s (`ARC-380`).
     fn react(
         &self,
         world: &mut WorldView<'_, Self>,
         event: &EventEnvelope,
     ) -> Result<Vec<Emission>, KernelError> {
-        if interactions::reduce(world, event)? {
-            return Ok(Vec::new());
+        let section = interactions::reduce(world, event)?;
+        // Provisions (`src/provisions.rs`, `ARC-380`): the section's `while:` ids checked once
+        // governance's are known, and governance's facts answered.
+        if let Some(answered) = provisions::react(world, event, section) {
+            return answered;
         }
         let kind = event.event_type();
         if *kind == Hired::EVENT_TYPE {
@@ -237,7 +302,7 @@ impl System for EmploymentSystem {
             let late: LateForShift = codec::event_payload(event.payload())?;
             let employee = late.employee().entity_id();
             if let Some(employment) = employment_of(&world.read(), employee) {
-                let (open, deduction) = lateness::consequences(&world.read(), &late, &employment);
+                let (open, deduction) = lateness::consequences(&world.read(), &late, &employment)?;
                 world.insert(employee, employment.with_lateness(late.shift(), open))?;
                 return Ok(deduction.into_iter().collect());
             }
@@ -294,7 +359,7 @@ impl System for EmploymentSystem {
                         job.shift_start(now),
                         job.shift_seconds(),
                         true,
-                    ));
+                    )?);
                 }
                 world.reschedule_process::<ShiftProcess>(
                     process.id(),
@@ -362,7 +427,8 @@ fn entered_place(
     let next = if entered.place() == workplace {
         let first = shift.present_since().is_none() && shift.worked_until(at) == 0;
         let start = job.shift_start(at);
-        let due = start.seconds() + i64::try_from(parameters(&read, who, job).grace()).unwrap_or(0);
+        let due =
+            start.seconds() + i64::try_from(parameters(&read, who, job)?.grace()).unwrap_or(0);
         if first && at.seconds() > due {
             let late_by = u64::try_from(at.seconds() - due).unwrap_or(0);
             facts.push(lateness::complaint(
@@ -372,7 +438,7 @@ fn entered_place(
                 start,
                 late_by,
                 false,
-            ));
+            )?);
         }
         shift.arrived(at)
     } else if entered.from() == workplace {

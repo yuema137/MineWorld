@@ -22,10 +22,22 @@
 //! ```
 //!
 //! With nothing configured every default holds: complaints, and no money moves.
+//!
+//! **Provisions** (`ARC-380`). A parameter entry may say `while: <provision>`: it applies only while that
+//! provision of `configure/governance.yaml` is in force, as this pack answers it (`src/provisions.rs`):
+//!
+//! ```yaml
+//! parameters:
+//!   - { deduction_enabled: false }
+//!   - { while: lateness-fines, deduction_enabled: true, per_late_minute: 5, cap_per_shift: 300 }
+//! ```
+//!
+//! A section naming any `while:` requires `governance`; an id governance does not declare is refused at
+//! genesis. The parameters in force at the instant of `late-for-shift` decide what that lateness costs.
 
-use mineworld_contracts::{ComponentTypeId, EntityId, EventTypeId, PlaceId};
-use mineworld_kernel::WorldRead;
-use mineworld_sdk::interactions::{self, InteractionSection, Resolved, Role, Roles};
+use mineworld_contracts::{ComponentTypeId, EntityId, EventTypeId, PlaceId, SystemId};
+use mineworld_kernel::{SystemIdentity, WorldRead};
+use mineworld_sdk::interactions::{self, InteractionSection, Resolved, Role, Roles, Section};
 
 use crate::component::{Job, Level};
 use crate::system::EmploymentSystem;
@@ -47,6 +59,86 @@ mineworld_sdk::parameters! {
         per_late_minute: u64 = 10, 0 ..= 10_000;
         /// The most minor units deducted for one shift.
         cap_per_shift: u64 = 600, 0 ..= 1_000_000;
+        /// The notices topic an employer posts the terms of a provision on, when the provision changes its
+        /// staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule
+        /// through its consequence. Requires `notices`.
+        announce_topic: AnnounceTopic = AnnounceTopic::OFF, AnyTopic;
+    }
+}
+
+/// A notices topic id as `announce_topic` names it; empty for none. Its form (dot-separated segments of `a-z`,
+/// `0-9` and `-`, at most 64 bytes, as notices writes topic ids) is checked here, its existence by `notices` when
+/// the first notice is requested.
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[serde(transparent)]
+pub struct AnnounceTopic(String);
+
+impl AnnounceTopic {
+    /// No topic: terms are not posted.
+    pub const OFF: Self = Self(String::new());
+
+    /// The topic, when one is named.
+    pub fn topic(&self) -> Option<&str> {
+        (!self.0.is_empty()).then_some(self.0.as_str())
+    }
+}
+
+/// A notices topic id's form.
+fn topic_form(text: &str) -> bool {
+    let segment = |segment: &str| {
+        !segment.is_empty()
+            && segment
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    };
+    text.len() <= 64 && text.split('.').all(segment)
+}
+
+impl core::fmt::Display for AnnounceTopic {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for AnnounceTopic {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        if text.is_empty() {
+            return Ok(Self::OFF);
+        }
+        if !topic_form(&text) {
+            return Err(serde::de::Error::custom(format!(
+                "'{text}' is not a topic id: dot-separated a-z, 0-9 and -, at most 64 bytes"
+            )));
+        }
+        Ok(Self(text))
+    }
+}
+
+impl schemars::JsonSchema for AnnounceTopic {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        std::borrow::Cow::Borrowed("AnnounceTopic")
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "string",
+            "description": "A notices topic id, such as staff.rules, or empty for none.",
+        })
+    }
+}
+
+/// Any topic of a valid form: whether the world declares it is notices' to answer.
+#[derive(Debug, Clone, Copy)]
+pub struct AnyTopic;
+
+impl mineworld_sdk::interactions::ParameterBound<AnnounceTopic> for AnyTopic {
+    fn admits(&self, _: &AnnounceTopic) -> bool {
+        true
+    }
+
+    fn describe(&self) -> String {
+        "a notices topic id, or empty".to_owned()
     }
 }
 
@@ -93,6 +185,32 @@ impl InteractionSection for EmploymentSystem {
     const CONFIGURED: EventTypeId = EventTypeId::from_static("employment-interactions-configured");
     const COMPONENT: ComponentTypeId = ComponentTypeId::from_static("employment-interactions");
     const PARAMETER_ROLES: &'static [Role] = ROLES;
+    const CONDITIONS: bool = true;
+
+    /// `governance`, when an entry names a provision with `while:`: removing governance and leaving the
+    /// entries behind is refused by name, never silently inert (`ARC-380`).
+    fn requires(section: &Section<Self>) -> Vec<SystemId> {
+        let conditional = section
+            .entries
+            .parameters
+            .iter()
+            .any(|entry| entry.condition.is_some());
+        let announcing = section.entries.parameters.iter().any(|entry| {
+            entry
+                .fields
+                .announce_topic
+                .as_ref()
+                .is_some_and(|topic| topic.topic().is_some())
+        });
+        let mut required = Vec::new();
+        if conditional {
+            required.push(mineworld_governance::GovernanceSystem::ID);
+        }
+        if announcing {
+            required.push(SystemId::from_static("notices"));
+        }
+        required
+    }
 
     fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
         serde_json::to_vec(resolved).expect("a resolved section encodes")
@@ -103,17 +221,34 @@ impl InteractionSection for EmploymentSystem {
     }
 }
 
-/// The parameters in force for `employee`'s `job`, at its workplace.
+/// The parameters in force for `employee`'s `job`, at its workplace, at the read's instant: a
+/// `while:` entry applies while its provision is in force (`src/provisions.rs`, `ARC-380`).
+///
+/// # Errors
+///
+/// The in-force set's, when its record cannot be read (`provisions::in_force`).
 pub(crate) fn parameters(
     world: &WorldRead<'_>,
     employee: EntityId,
     job: &Job,
+) -> Result<EmploymentParameters, mineworld_kernel::KernelError> {
+    let held = crate::provisions::in_force(world)?;
+    Ok(parameters_held(world, employee, job, &held))
+}
+
+/// The parameters for `employee`'s `job` at its workplace while exactly the conditions `held` hold: what
+/// [`parameters`] reads with the in-force set, and what a terms notice and a deduction's rule compare against.
+pub(crate) fn parameters_held(
+    world: &WorldRead<'_>,
+    employee: EntityId,
+    job: &Job,
+    held: &std::collections::BTreeSet<interactions::Condition>,
 ) -> EmploymentParameters {
     let roles = Roles::new()
         .with(Role::Actor, employee)
         .with(Role::Target, job.employer().entity_id());
     let place: PlaceId = job.workplace();
-    interactions::parameters::<EmploymentSystem>(world, place, &roles)
+    interactions::parameters_while::<EmploymentSystem>(world, place, &roles, held)
 }
 
 #[cfg(test)]

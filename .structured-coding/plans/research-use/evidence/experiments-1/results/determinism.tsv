@@ -1,0 +1,22 @@
+arm	seed	original fingerprint	rerun fingerprint	same
+lk-rule	s1-d7	77c7bb13b5cbcbf2	77c7bb13b5cbcbf2	yes
+lk-rule	s2-d7	9f5ffd4daf20e289	9f5ffd4daf20e289	yes
+lk-rule	s3-d7	a3ce58fba3c2e92c	a3ce58fba3c2e92c	yes
+mt-base	s1-d7	aa53793331d69358	aa53793331d69358	yes
+mt-base	s2-d7	1ce3556c6926d86b	1ce3556c6926d86b	yes
+mt-base	s3-d7	5ca5a747471c50aa	5ca5a747471c50aa	yes
+mt-cafe-talkban	s1-d7	f779b403efc3b52b	f779b403efc3b52b	yes
+mt-cafe-talkban	s2-d7	9036a9b5fed88624	9036a9b5fed88624	yes
+mt-cafe-talkban	s3-d7	89e2a55dce743f2d	89e2a55dce743f2d	yes
+mt-motivated	s1-d7	ce63bc3ac3ef2102	ce63bc3ac3ef2102	yes
+mt-motivated	s2-d7	5bfcebe336cbee54	5bfcebe336cbee54	yes
+mt-motivated	s3-d7	97d8ac0e58b6025a	97d8ac0e58b6025a	yes
+mt-shift-late	s1-d7	c236eff15ec8d035	c236eff15ec8d035	yes
+mt-shift-late	s2-d7	37498ade69616496	37498ade69616496	yes
+mt-shift-late	s3-d7	42813a37112517fe	42813a37112517fe	yes
+pop-mt-nb-x4	s1-d7	6735019fee9db51a	6735019fee9db51a	yes
+pop-mt-nb-x4	s2-d7	10c0823a29945d52	10c0823a29945d52	yes
+pop-mt-nb-x4	s3-d7	e0d25d1a517e1f4e	e0d25d1a517e1f4e	yes
+sc-motivated	s1-d7	793a64033e373ded	793a64033e373ded	yes
+sc-motivated	s2-d7	c5369377d6e4f0e9	c5369377d6e4f0e9	yes
+sc-motivated	s3-d7	1afa41a1226269ae	1afa41a1226269ae	yes

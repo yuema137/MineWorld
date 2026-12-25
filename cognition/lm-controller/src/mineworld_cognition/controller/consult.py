@@ -5,14 +5,29 @@ submit through `deps.submit`, every sleep through `deps.sleep`, and jitter is se
 never submits an unvalidated proposal (`ARC-72`). It ends in exactly one terminal outcome:
 
     acted        a request was submitted and accepted
-    chose        the proposal was "nothing" (valid)
+    chose        the proposal was "nothing" (valid), or its words were refused for a name or an identifier and are not
+                 said (cause `unknown_name` or `leak`, `pr-spoken-claims.md` §3.1): nobody speaks or acts for the
+                 person instead, however the consult then ended (`_unsaid`)
     fell_back    a layer ran out, a failure was not retryable, the cap or the deadline was hit (cause given)
     budget       the gateway refused the call (not retried, not counted by the breaker)
     disconnected the seat ended or was lost mid-consult (not counted by the breaker)
-    dropped      a newer line arrived before the submit, so the proposal is not sent (not counted)
+    dropped      a newer line arrived before the submit, or a held line went stale (cause `stale-hold`), so the
+                 proposal is not sent (not counted)
+    stale        the deadline passed before any request reached the model: nothing was asked (not counted, no handback)
 
 The deadline is the trigger's absolute `Expiry` (`deadline.py`): no model call and no submit begins at or after it, and
-an answer that arrives at or after it is not acted on; each ends `fell_back` with cause `deadline`.
+an answer that arrives at or after it is not acted on. A consult whose deadline passes before any request reached the
+model ends `stale` (cause `deadline`): the trigger aged out and nothing failed, so the runner counts it among its stale
+triggers, logs no decision and keeps the seat (operator, 2026-12-12, #821). "Reached" is decided by the attempts, not
+by the call count: an attempt that ended in the slot queue (`queue_timeout`) or was refused by the budget sent nothing,
+so a stall between the deadline check and the send is still `stale` (#822 review R1). Once a request was sent, the
+deadline ends the consult `fell_back` with cause `deadline`. The runner hands a seat back after `STALE_STREAK`
+consecutive `stale` consults (`stale_streak_record`, cause `stale-streak`; operator, 2026-12-12).
+
+A decided line to someone who holds the floor is held first (`ConsultDeps.hold`, CC-d §4.4): the seat waits for an
+observation at or after the line in flight's end, never for wall time, and the request is then built against the
+newest observation. The wall seconds spent holding do not spend the deadline: they are added to what remains of it.
+A held line the stale-trigger rule (#821) finds stale is `dropped` with cause `stale-hold`.
 
 A frame refusal (`paused`) is `fell_back` with cause `frame`, which the breaker does not count. A `rate_limited`
 refusal is the one exception: the same request is sent again after the transport layer's wait (D-P6b-35).
@@ -24,12 +39,21 @@ import hashlib
 import random
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Literal
 
 from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.session import Answered, RefusedRequest
-from mineworld_sdk.wire.contract import Accepted, ActionRequest, Observation
-from mineworld_sdk.wire.ids import EntityKey
+from mineworld_sdk.wire.contract import (
+    Accepted,
+    ActionRequest,
+    Observation,
+    Rejected,
+    SystemRejection,
+    Wording,
+)
+from mineworld_sdk.wire.ids import EntityKey, EventIdField
+from pydantic import Field
 
 from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
@@ -48,19 +72,44 @@ from mineworld_cognition.controller.failures import (
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.intent import SemanticFailure, build
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Feedback, Reask, Replan, Trigger, build_request
+from mineworld_cognition.controller.prompt import (
+    MAX_OUTPUT_TOKENS,
+    Feedback,
+    Reask,
+    Replan,
+    Trigger,
+    build_request,
+    shown_situation,
+)
 from mineworld_cognition.controller.retry import BoundRetry
+from mineworld_cognition.controller.said import checks_names
 from mineworld_cognition.controller.situation import Situation
-from mineworld_cognition.controller.validate import Proposal, validate
+from mineworld_cognition.controller.validate import Proposal, Unattributed, validate
 from mineworld_cognition.gateway import Completed, Failed, GateOutcome, Refused
+from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retrieve import MemorySection
 
 LAYERS = ("transport", "content", "semantic")
 Layer = Literal["transport", "content", "semantic"]
-ConsultOutcome = Literal["acted", "chose", "fell_back", "budget", "disconnected", "dropped"]
-Cause = Literal[
-    "transport", "content", "semantic", "deadline", "cap", "budget", "disconnected", "frame"
+ConsultOutcome = Literal[
+    "acted", "chose", "fell_back", "budget", "disconnected", "dropped", "stale"
 ]
+Cause = Literal[
+    "transport",
+    "content",
+    "semantic",
+    "deadline",
+    "cap",
+    "budget",
+    "disconnected",
+    "frame",
+    "stale-streak",
+    "stale-hold",
+    "unknown_name",
+    "leak",
+]
+UNSAID: tuple[Literal["unknown_name", "leak"], ...] = ("unknown_name", "leak")
+"""The refusals of the words themselves: after one of them the fallback is not asked for the decision."""
 
 
 @dataclass(frozen=True)
@@ -99,6 +148,31 @@ class ConsultDeps:
     sleep: Callable[[float], Awaitable[None]]
     policies: LayerPolicies
     limits: ConsultLimits
+    refusal: Callable[[Answered], str] = lambda answer: refusal_note(answer, None)
+    """What the re-ask says a refused answer was refused with (`refusal_note`): a host passes the seat's reader of
+    a refusal wording; a log replay passes the note it logged."""
+    affordable: Callable[[CompletionRequest], bool] = lambda _request: True
+    """The gateway's ledger precheck for one more call, made without calling (B2 §4): asked before a re-ask that the
+    consult can end without (`reask_once`). Always true without a ledger."""
+    hold: Callable[[Proposal], Awaitable[float | None]] = lambda _proposal: _unheld()
+    """Waits, before the request is built, until a decided line may be said (CC-d §4.4): the wall seconds it held,
+    which the deadline does not count, or `None` when the held line went stale (#821). Holds nothing by default."""
+    must_wait: Callable[[Proposal], bool] = lambda _proposal: False
+    """Two halves (`parts`): whether `hold` would wait for these words, so that an act beside them goes first."""
+    settle: Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]] = lambda _request: (
+        _unsettled()
+    )
+    """Two halves: sends an act that waited for the words, whatever the deadline says."""
+    begun: Callable[[], None] = lambda: None
+    """Two halves: an act was decided, so the consult is no longer abandoned for newer words; only its words are."""
+
+
+async def _unheld() -> float | None:
+    return 0.0
+
+
+async def _unsettled() -> Answered | RefusedRequest:
+    raise NotImplementedError("a host of a two-part seat says how a waiting act is sent (`settle`)")
 
 
 @dataclass(frozen=True)
@@ -111,6 +185,22 @@ class ConsultInput:
     attributes: SelfAttributes = NO_ATTRIBUTES
     fillables: tuple[Fillable, ...] = ()
     """The fillers listed for this consult's observation (S31-d §5.8); none, and the consult is as before."""
+    locale: str = DEFAULT_LOCALE
+    """The seat's locale: it selects the attribution checks' stop list (B2 §2, Q4)."""
+    shuffle_people: bool = False
+    """Show the people lists in a seeded per-consult order (`[controller] shuffle_people`, G-13); off by default."""
+    name_check: bool = True
+    """Refuse words that name nobody the person was shown (`[controller] name_check`), where the locale has a rule."""
+    words_with_act: bool = False
+    """An answer may hold words and an act (`[controller] words_with_act`): the seat consults through `parts`."""
+    answer_tokens: int = MAX_OUTPUT_TOKENS
+    """The most tokens of one answer (`[controller] answer_tokens`)."""
+    unmet: tuple[str, ...] = ()
+    """What of the last decision did not happen, and why (`parts.unmet_after`): said in this prompt, and in no other."""
+
+    @property
+    def checks_names(self) -> bool:
+        return self.name_check and checks_names(self.locale)
 
 
 class AttemptRecord(CognitionModel):
@@ -118,6 +208,29 @@ class AttemptRecord(CognitionModel):
     key: str
     failure: FailureRecord | None
     text: str | None
+    recalls_cut: bool = Field(default=False, exclude_if=lambda value: not value)
+    """The output limit cut this answer inside its recalls, and it was used (`pr-spoken-claims.md` §3.4)."""
+
+
+PartName = Literal["words", "act"]
+PartEnd = Literal["accepted", "none", "refused", "failed", "dropped", "not-sent"]
+"""How one half of a two-part decision ended: the world accepted it; there was none (`talk: none`, `act: nothing`);
+the world refused it for the last time; no usable answer came; its words went stale; or it was never sent."""
+
+
+class PartRecord(CognitionModel):
+    part: PartName
+    request: ActionRequest | None
+    """The last request built for it, whether or not it was accepted."""
+    end: PartEnd
+    tries: int
+    """The answers that were read for it."""
+    events: tuple[EventIdField, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The facts its accepted request caused."""
+    cause: Cause | None = Field(default=None, exclude_if=lambda value: value is None)
+    """What ended it, when neither the world nor the person did."""
+    unmet: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For a half that was decided and did not come about: what the next prompt says of it."""
 
 
 class ConsultRecord(CognitionModel):
@@ -126,9 +239,18 @@ class ConsultRecord(CognitionModel):
     attempts: tuple[AttemptRecord, ...]
     proposal: Proposal | None
     request: ActionRequest | None
+    """The first accepted request."""
+    stopped_by: Cause | None = Field(default=None, exclude_if=lambda value: value is None)
+    """With words that are not said (`UNSAID`): what ended the consult after they were refused, when that was not the
+    refusal itself. The breaker counts it as it would without them."""
+    parts: tuple[PartRecord, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """How each half ended (`parts`), in the order they were first sent; empty for a seat without `words_with_act`."""
+    refusals: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What the world refused a two-part decision's requests with, in order: two halves of one answer can be refused, and
+    its attempt keeps one failure. For any other consult the attempts hold it (`FailureRecord.note`)."""
 
 
-def _jitter(seat: EntityKey, trigger: Trigger, layer: Layer) -> random.Random:
+def layer_jitter(seat: EntityKey, trigger: Trigger, layer: Layer) -> random.Random:
     """One stream per (seat, trigger, layer), reproducible and never global (§5.5.2)."""
     digest = hashlib.sha256(f"{seat}:{trigger.event}:{layer}".encode()).digest()
     return random.Random(int.from_bytes(digest[:8], "big"))
@@ -152,8 +274,46 @@ def _end(
 
 
 async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
+    return unsaid(await _decide(input, deps))
+
+
+def unsaid_for(record: ConsultRecord) -> Literal["unknown_name", "leak"] | None:
+    """Why a decision's words were never said, when that was a name or an identifier in them. Beside an act the world
+    accepted it is the last such refusal, whatever ended the words after it, as it is for a decision without one."""
+    if record.cause in UNSAID:
+        return record.cause
+    unsaid = any(
+        part.part == "words" and part.end in ("failed", "refused", "not-sent")
+        for part in record.parts
+    )
+    refused = _refused_words(record)
+    return refused[-1] if record.outcome == "acted" and unsaid and refused else None
+
+
+def _refused_words(record: ConsultRecord) -> list[Literal["unknown_name", "leak"]]:
+    """Each time a decision's words were refused for a name or an identifier, in order."""
+    return [
+        cause
+        for attempt in record.attempts
+        for cause in UNSAID
+        if attempt.failure is not None and attempt.failure.reason == cause
+    ]
+
+
+def unsaid(record: ConsultRecord) -> ConsultRecord:
+    """The one rule for refused words (`pr-spoken-claims.md` §3.1): once a decision's words were refused for a name or
+    an identifier, an end that would ask the fallback is `chose` instead, with the last such refusal as its cause."""
+    refused = _refused_words(record)
+    if not refused or record.outcome not in ("fell_back", "budget"):
+        return record
+    return record.model_copy(
+        update={"outcome": "chose", "cause": refused[-1], "stopped_by": record.cause}
+    )
+
+
+async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
     limits = deps.limits
-    jitter = {layer: _jitter(input.seat, input.trigger, layer) for layer in LAYERS}
+    jitter = {layer: layer_jitter(input.seat, input.trigger, layer) for layer in LAYERS}
     counts: dict[Layer, int] = {"transport": 0, "content": 0, "semantic": 0}
     attempts: list[AttemptRecord] = []
     calls = 0
@@ -165,38 +325,81 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
         "semantic": deps.policies.semantic,
     }
 
+    # Wall seconds a decided line was held (`ConsultDeps.hold`): added back to the deadline.
+    held_s = 0.0
+
     def remaining() -> float:
-        return limits.expiry.remaining(deps.clock())
+        return limits.expiry.remaining(deps.clock()) + held_s
+
+    def deadline_end() -> ConsultRecord:
+        """The deadline's terminal record: `stale` while no request has reached the model (#821, #822 R1), else
+        `fell_back`."""
+        sent = any(attempt.failure is None or not unsent(attempt.failure) for attempt in attempts)
+        return _end("fell_back" if sent else "stale", "deadline", attempts)
+
+    last_reask_spent = False
+
+    def shown_of(current: Situation) -> Situation:
+        """G-13: with the switch on, the people and person-targeted offers in a drawn order (seeded, so the same
+        situation is always shown the same way); the answer is validated against this same shown situation."""
+        return (
+            shown_situation(input.seat, input.trigger, current) if input.shuffle_people else current
+        )
+
+    def request_for(notes: Feedback) -> CompletionRequest:
+        return build_request(
+            input.seat,
+            input.persona,
+            shown_of(situation),
+            input.memory,
+            input.trigger,
+            notes,
+            attributes=input.attributes,
+            fillables=input.fillables,
+            answer_tokens=input.answer_tokens,
+        )
 
     async def retry_or_end(layer: Layer, failure: FailureRecord) -> ConsultRecord | None:
-        """The layer's decision for a failed attempt: `None` to go on, or the terminal record."""
+        """The layer's decision for a failed attempt: `None` to go on, or the terminal record. After `reask_once` no
+        other content re-ask follows: one content re-ask per consult is what B2 §4 allows it."""
         counts[layer] += 1
         decision = bound[layer].decide(counts[layer], failure, jitter[layer])
-        if not (failure.retryable and decision.retry):
+        if not (failure.retryable and decision.retry) or (layer == "content" and last_reask_spent):
             return _end("fell_back", layer, attempts)
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         if decision.delay_s >= remaining():
-            return _end("fell_back", "deadline", attempts)
+            return deadline_end()
         await deps.sleep(decision.delay_s)
         return None
 
+    async def reask_once(failure: FailureRecord, note: Reask) -> bool:
+        """B2 §4: whether a fill's attribution failure, or a line with a word nobody may say, is re-asked. Once per consult, and
+        only when no content re-ask was made before it, the content layer allows one, the call cap and the deadline
+        leave room, and the ledger would admit the call (`ConsultDeps.affordable`). Otherwise the caller ends the
+        consult without a call."""
+        if counts["content"] > 0 or calls >= limits.max_calls:
+            return False
+        decision = bound["content"].decide(counts["content"] + 1, failure, jitter["content"])
+        if not decision.retry or decision.delay_s >= remaining():
+            return False
+        if not deps.affordable(request_for((*feedback, note))):
+            return False
+        counts["content"] += 1
+        await deps.sleep(decision.delay_s)
+        return True
+
     while True:
         if remaining() <= 0:
-            return _end("fell_back", "deadline", attempts)
+            # Before the first call the trigger merely aged out (#821): `stale`, which hands nothing back.
+            return deadline_end()
         if calls >= limits.max_calls:
             return _end("fell_back", "cap", attempts)
         calls += 1
-        request = build_request(
-            input.seat,
-            input.persona,
-            situation,
-            input.memory,
-            input.trigger,
-            feedback,
-            attributes=input.attributes,
-            fillables=input.fillables,
-        )
+        # G-13: with the switch on, the people and person-targeted offers are shown in a drawn order, and the answer is
+        # validated against that same shown situation, so an offer number keeps meaning what was shown beside it.
+        shown = shown_of(situation)
+        request = request_for(feedback)
         key = str(cassette_key(request))
         gate = await deps.ask(request, remaining())
 
@@ -220,31 +423,79 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
             return _end("fell_back", "deadline", attempts)
         parsed = parse_choice(gate.completion, fillers=bool(input.fillables))
-        proposal: Proposal | ContentFailure
+        cut = gate.completion.finish == "length" and isinstance(parsed, SocialChoice)
+        attempt = partial(AttemptRecord, key=key, text=text, recalls_cut=cut)
+        proposal: Proposal | ContentFailure | Unattributed
         if isinstance(parsed, SocialChoice):
-            proposal = validate(parsed, situation, input.memory, input.fillables)
+            proposal = validate(
+                parsed,
+                shown,
+                input.memory,
+                input.fillables,
+                heard=input.trigger.words,
+                locale=input.locale,
+                # Without the re-asks that repeat a refused answer: they would make its name a known one. What the
+                # world refused with was shown to the person as anything else was.
+                names_in=shown_text(request_for(_world_said(feedback)))
+                if input.checks_names
+                else None,
+            )
         else:
             proposal = parsed
+        if isinstance(proposal, Unattributed):
+            failure = from_content(proposal.failure)
+            failed = attempt(layer="content", failure=failure)
+            note = Reask(
+                kind="reask",
+                previous=text,
+                reason=proposal.failure.reason,
+                detail=proposal.failure.detail,
+            )
+            if await reask_once(failure, note):
+                attempts.append(failed)
+                last_reask_spent = True
+                feedback = (*feedback, note)
+                continue
+            if proposal.kept is None:
+                # §5's safety rule: an unsupported or uncovered number is never spoken as remembered.
+                attempts.append(failed)
+                return _end("fell_back", "content", attempts)
+            # §5, descriptive facts only: the words stand; the failing recalls are in `quoted`, not in `recalls`.
+            proposal = proposal.kept
         if isinstance(proposal, ContentFailure):
             failure = from_content(proposal)
-            attempts.append(AttemptRecord(layer="content", key=key, failure=failure, text=text))
-            feedback = (
-                *feedback,
-                Reask(kind="reask", previous=text, reason=proposal.reason, detail=proposal.detail),
+            attempts.append(attempt(layer="content", failure=failure))
+            note = Reask(
+                kind="reask", previous=text, reason=proposal.reason, detail=proposal.detail
             )
+            if proposal.reason in UNSAID:
+                if not await reask_once(failure, note):
+                    return _end("chose", proposal.reason, attempts)
+                last_reask_spent = True
+                feedback = (*feedback, note)
+                continue
+            feedback = (*feedback, note)
             ended = await retry_or_end("content", failure)
             if ended is not None:
                 return ended
             continue
 
+        try:
+            held = await deps.hold(proposal)
+        except MineWorldError:
+            return _end("disconnected", "disconnected", attempts, proposal=proposal)
+        if held is None:
+            attempts.append(attempt(layer="none", failure=None))
+            return _end("dropped", "stale-hold", attempts, proposal=proposal)
+        held_s += held
         newest = deps.newest()
         built = build(proposal, newest.observation)
         if built is None:
-            attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
+            attempts.append(attempt(layer="none", failure=None))
             return _end("chose", None, attempts, proposal=proposal)
         if isinstance(built, SemanticFailure):
             failure = from_semantic(built)
-            attempts.append(AttemptRecord(layer="semantic", key=key, failure=failure, text=text))
+            attempts.append(attempt(layer="semantic", failure=failure))
             situation = deps.newest().situation
             feedback = (*feedback, Replan(kind="replan", rejection=built.reason))
             ended = await retry_or_end("semantic", failure)
@@ -254,14 +505,14 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
 
         while True:
             if not deps.current():
-                attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
+                attempts.append(attempt(layer="none", failure=None))
                 return _end("dropped", None, attempts, proposal=proposal)
             try:
                 answer = EXPIRED if remaining() <= 0 else await deps.submit(built)
             except MineWorldError:
                 return _end("disconnected", "disconnected", attempts, proposal=proposal)
             if isinstance(answer, Expired):
-                attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
+                attempts.append(attempt(layer="none", failure=None))
                 return _end("fell_back", "deadline", attempts, proposal=proposal)
             if not (isinstance(answer, RefusedRequest) and answer.code == RATE_LIMITED):
                 break
@@ -269,38 +520,78 @@ async def consult(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
             # `retry_after_ms`, and send the same request again. No model call, so the call cap does not
             # apply; running out ends like any frame refusal, which the breaker does not count (D-P6b-35).
             failure = from_refused(answer)
-            attempts.append(AttemptRecord(layer="transport", key=key, failure=failure, text=text))
+            attempts.append(attempt(layer="transport", failure=failure))
             counts["transport"] += 1
             decision = bound["transport"].decide(counts["transport"], failure, jitter["transport"])
             if not decision.retry or decision.delay_s >= remaining():
                 return _end("fell_back", "frame", attempts, proposal=proposal)
             await deps.sleep(decision.delay_s)
         if isinstance(answer, RefusedRequest):
-            attempts.append(
-                AttemptRecord(layer="none", key=key, failure=from_refused(answer), text=text)
-            )
+            attempts.append(attempt(layer="none", failure=from_refused(answer)))
             return _end("fell_back", "frame", attempts, proposal=proposal)
         if isinstance(answer.result, Accepted):
-            attempts.append(AttemptRecord(layer="none", key=key, failure=None, text=text))
+            attempts.append(attempt(layer="none", failure=None))
             return _end("acted", None, attempts, proposal=proposal, request=built)
         reason = "unavailable" if answer.result == "unavailable" else "rejected"
+        note = deps.refusal(answer)
         failure = from_semantic(
-            SemanticFailure(reason=reason, detail="the world refused the request")
+            SemanticFailure(reason=reason, detail="the world refused the request"), note
         )
-        attempts.append(AttemptRecord(layer="semantic", key=key, failure=failure, text=text))
+        attempts.append(attempt(layer="semantic", failure=failure))
         situation = deps.newest().situation
-        feedback = (*feedback, Replan(kind="replan", rejection=reason))
+        feedback = (*feedback, Replan(kind="replan", rejection=note))
         ended = await retry_or_end("semantic", failure)
         if ended is not None:
             return ended
 
 
+def refusal_note(answer: Answered, reader: Callable[[Wording], str] | None) -> str:
+    """What the re-ask note says the world refused with (§4.6 of the FR-1 design, N3): the resolving pack's wording
+    when it words the refusal, read with the seat's names; else the wire's own code — a pack's `code` for a system
+    rejection, the kernel kind's snake-case name otherwise; `unavailable` when no pack provides the act. Never the
+    developer `detail`. Interface: the same offers are listed again, and nothing is remembered."""
+    if answer.wording is not None and reader is not None:
+        return reader(answer.wording)
+    result = answer.result
+    if not isinstance(result, Rejected):
+        return "unavailable"
+    rejection = result.rejected
+    return rejection.system.code if isinstance(rejection, SystemRejection) else rejection
+
+
+def _world_said(notes: Feedback) -> Feedback:
+    return tuple(note for note in notes if note.kind == "replan")
+
+
+def shown_text(request: CompletionRequest) -> str:
+    """Everything a request shows the person: what the name check knows."""
+    return "\n".join(message.text for message in request.messages)
+
+
+STALE_STREAK = 3
+"""Consecutive `stale` consults after which the runner hands the seat back (operator, 2026-12-12): a runner too slow
+to reach the model in time must not leave its Person inert behind a held seat."""
+
+
+def unsent(failure: FailureRecord) -> bool:
+    """Whether a failed attempt sent nothing to the model: refused by the budget, or cut in the slot queue."""
+    return failure.cls == "budget" or failure.reason == "queue_timeout"
+
+
+def stale_streak_record(stale: ConsultRecord) -> ConsultRecord:
+    """The decision the runner logs when the `STALE_STREAK`-th consecutive consult is `stale`: a handback, cause
+    `stale-streak`, with that consult's attempts. The breaker does not count it (`breaker_outcome`)."""
+    return _end("fell_back", "stale-streak", list(stale.attempts))
+
+
 def breaker_outcome(record: ConsultRecord) -> BreakerOutcome | None:
     """What the breaker counts from a consult (§5.6): `None` for the outcomes the model is not at fault for."""
+    if record.stopped_by is not None:
+        return None if record.stopped_by in ("budget", "frame") else "failure"
     if record.outcome in ("acted", "chose"):
         return "success"
-    if record.outcome in ("budget", "disconnected", "dropped"):
+    if record.outcome in ("budget", "disconnected", "dropped", "stale"):
         return None
-    if record.cause == "frame":
+    if record.cause in ("frame", "stale-streak"):
         return None
     return "failure"

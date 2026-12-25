@@ -23,7 +23,6 @@ const ME: u64 = 2;
 const BOB: u64 = 4;
 const HOME: u64 = 20;
 const PACE: SimDuration = SimDuration::from_seconds(900);
-const STRIDE: SimDuration = SimDuration::from_seconds(30);
 const SEEDS: u64 = 64;
 /// 23:00 on the first day.
 const NIGHT: i64 = 23 * 3_600;
@@ -173,7 +172,7 @@ fn a_tired_person_at_night_scores_sleep_above_staying_and_mostly_sleeps() {
             .any(|entry| entry.choice == Choice::Sleep(495))
     );
     let slept = (0..SEEDS)
-        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, STRIDE, &tired))
+        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, PACE, &tired))
         .filter(|request| *request.action_type() == Sleep::ACTION_TYPE)
         .count();
     assert!(slept * 2 > SEEDS as usize, "{slept} of {SEEDS}");
@@ -200,7 +199,28 @@ fn hunger_raises_eating_and_tiredness_lowers_small_talk() {
     let greet = |entries: &[Scored]| score_of(entries, |choice| *choice == Choice::Greet(bob));
     let tired = scored(&view(12 * 3_600, Some((0, 900))).build());
     assert!(greet(&tired) < greet(&fed));
-    assert_eq!(greet(&tired), 0, "wakeful is 0 at 900");
+    // `wakeful` is the inverse of `pressure` (#686): 0 once tiredness reaches the two-process threshold.
+    let sleepy = scored(&view(NIGHT, Some((0, 1_000))).build());
+    assert_eq!(
+        greet(&sleepy),
+        0,
+        "wakeful is 0 at the threshold: {sleepy:?}"
+    );
+}
+
+/// The day's ordinary rise in tiredness does not silence the evening (#686, operator ruling 2026-12-06): at
+/// 18:00, with a day's tiredness well short of the sleep threshold, `wakeful` is near its top, where read as raw
+/// tiredness it was 240.
+#[test]
+fn an_ordinary_evening_leaves_a_person_wakeful() {
+    let evening = scored(&view(18 * 3_600, Some((0, 660))).build());
+    let wakeful = evening
+        .iter()
+        .flat_map(|entry| entry.considerations.iter())
+        .find(|(consideration, _)| *consideration == Consideration::Wakeful)
+        .map(|(_, value)| *value)
+        .expect("small talk carries wakeful with needs disclosed");
+    assert!(wakeful >= 900, "wakeful {wakeful} at 18:00, tiredness 660");
 }
 
 #[test]
@@ -211,7 +231,7 @@ fn a_sleeper_with_no_commute_due_scores_nothing_and_submits_nothing() {
     let observation = asleep.build();
     for seed in 0..SEEDS {
         assert_eq!(
-            decide(&Settings::defaults(), seed, PACE, STRIDE, &observation),
+            decide(&Settings::defaults(), seed, PACE, PACE, &observation),
             None,
             "seed {seed}"
         );
@@ -370,7 +390,7 @@ fn cafe(at: i64, hunger: u16) -> Observation<Value> {
 fn buys_of(at: i64, hunger: u16, item: u64) -> usize {
     let observation = cafe(at, hunger);
     (0..SEEDS)
-        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, STRIDE, &observation))
+        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, PACE, &observation))
         .filter(|request| request.action_type().as_str() == "buy")
         .filter(|request| {
             let payload: Value =
@@ -605,7 +625,7 @@ fn errands(observation: &Observation<Value>) -> usize {
     )))
     .expect("serializes");
     (0..SEEDS)
-        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, STRIDE, observation))
+        .filter_map(|seed| decide(&Settings::defaults(), seed, PACE, PACE, observation))
         .filter(|request| {
             let payload: Value =
                 serde_json::from_slice(request.payload().payload()).expect("a JSON payload");
@@ -681,7 +701,7 @@ fn near_a_punctual_shift_there_is_no_errand() {
         }
         .build();
         let mut context = crate::options::Context::new(&observation, &settings).expect("me");
-        context.hosted(&settings.commute, PACE, STRIDE);
+        context.hosted(&settings.commute, PACE);
         context.errand
     };
     assert_eq!(hosted("13:00"), None, "the shift at 13:00 is too near");
@@ -743,7 +763,7 @@ fn late_and_hungry_there_is_no_errand() {
         }
         .build();
         let mut context = crate::options::Context::new(&observation, &settings).expect("me");
-        context.hosted(&settings.commute, PACE, STRIDE);
+        context.hosted(&settings.commute, PACE);
         (context.errand, context.needs_first)
     };
     // The shift began at 11:00 and runs to 23:59; I am at home, not at work.
@@ -762,7 +782,7 @@ fn late_and_hungry_there_is_no_errand() {
     }
     .build();
     let mut context = crate::options::Context::new(&observation, &settings).expect("me");
-    context.hosted(&settings.commute, PACE, STRIDE);
+    context.hosted(&settings.commute, PACE);
     assert!(
         !context.needs_first,
         "late for a shift in force: the obligation comes first"
@@ -779,7 +799,7 @@ fn a_need_at_the_fetch_line_outranks_a_habit_while_food_is_reachable() {
     let choices = |scene: Errand| {
         let observation = scene.build();
         let mut context = crate::options::Context::new(&observation, &settings).expect("me");
-        context.hosted(&settings.commute, PACE, STRIDE);
+        context.hosted(&settings.commute, PACE);
         crate::options::choices(&context)
     };
     let at_park = |hunger: u16| Errand {
@@ -819,7 +839,7 @@ fn the_agenda_walk_yields_to_a_shift_it_would_make_late_only_where_needs_are_dis
         }
         .build();
         let mut context = crate::options::Context::new(&observation, &settings).expect("me");
-        context.hosted(&settings.commute, PACE, STRIDE);
+        context.hosted(&settings.commute, PACE);
         let request = crate::options::request(&Choice::Agenda, &context, "hi", "chat", (0, 0))
             .expect("a walk");
         let payload: Value =
@@ -856,7 +876,7 @@ fn an_errand_that_no_longer_fits_gives_the_agenda_back() {
         context.needs_first,
         "unhosted, the errand stands and the need comes first"
     );
-    context.hosted(&settings.commute, PACE, STRIDE);
+    context.hosted(&settings.commute, PACE);
     assert_eq!(context.errand, None, "the errand no longer fits");
     assert!(!context.needs_first, "rule 4: the agenda is back");
     let choices = crate::options::choices(&context);
@@ -885,7 +905,7 @@ fn an_unreached_obligation_in_force_outranks_a_later_part() {
     }
     .build();
     let mut context = crate::options::Context::new(&observation, &settings).expect("me");
-    context.hosted(&settings.commute, PACE, STRIDE);
+    context.hosted(&settings.commute, PACE);
     let request =
         crate::options::request(&Choice::Agenda, &context, "hi", "chat", (0, 0)).expect("a walk");
     let payload: Value =

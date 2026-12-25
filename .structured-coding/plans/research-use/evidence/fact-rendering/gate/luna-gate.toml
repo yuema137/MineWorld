@@ -1,0 +1,31 @@
+# FR-1 Gate 1: the baseline's luna.toml (x-t3-resp-on-s201) with a token cap for the US$0.90 hard stop (§9.3).
+# Relative paths resolve against this file's copy in the session folder.
+store          = "cognition-state"
+decisions_json = "seats.json"
+
+[recording]
+mode = "record"
+cassette = "calls.jsonl"
+
+[tiers]
+social    = "luna"
+summarize = "none"
+
+[controller]
+recall_episodes    = 8
+greet_cooldown_s   = 1800
+shuffle_people     = true
+
+[backends.luna]
+preset    = "openai"
+model     = "gpt-5.6-luna"
+reasoning = "off"
+
+[budgets]
+ledger              = "cognition-state/budget.sqlite"
+calls_per_wall_hour = 3000
+# 3.6M reserved tokens a wall day: at the baseline's mix (96 % input at US$0.20/M, 4 % output at US$1.20/M) at most
+# about US$0.86, and reservations count each call's whole output allowance, so the spend stays lower.
+tokens_per_wall_day = 3600000
+max_in_flight       = 4
+call_timeout_s      = 30

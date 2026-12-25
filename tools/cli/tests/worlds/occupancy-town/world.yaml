@@ -1,0 +1,50 @@
+# LT-a fixture (DECISIONS.md ARC-394; .structured-coding/plans/research-use/pr-lt-a-occupancy.md §6 C4;
+# tools/cli/tests/occupancy.rs). A street with three doors: a shop with a stated limit of 2, a home whose
+# limit is derived (`occupancy: ibc`, residential, 36 m²: load 1, so 1 + 2 residents = 3 besides them),
+# and a hall whose tags map to no IBC use (no limit; `mineworld validate` lists it). Everyone starts in
+# the street; ann and ben live in the home.
+world:
+  id: occupancy-town
+  name: Occupancy Town
+  version: 0.1.0
+  license: MIT
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - bodies
+  - home
+  - schedule
+
+places:
+  - street
+  - shop
+  - home
+  - hall
+
+population:
+  - ann
+  - ben
+  - gia
+  - gil
+  - gus
+  - gwen
+  - sam
+  - sid
+  - sue
+
+seats:
+  - ann
+  - ben
+  - gia
+  - gil
+  - gus
+  - gwen
+  - sam
+  - sid
+  - sue
+
+settlement:
+  kind: none

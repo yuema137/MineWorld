@@ -14,9 +14,13 @@ extends Node
 ## {"hold_into_solid": seconds}                hold the keys toward the nearest shell solid, then report
 ## {"self": true}                              report where I am drawn and observed
 ## {"walk_into": "<tag>"}                      walk into the place a doorway leads to with that tag
+## {"hold_into_doorway": {"tag": t, "seconds": s}} hold the keys toward the doorway of this place that
+##                                               leads to a place tagged t, sampling every frame
 ## ```
 ##
-## Output: `EVIDENCE {"wall": {solid, observed, drawn, body}}` after a hold; `EVIDENCE {"self": …}`.
+## Output: `EVIDENCE {"wall": {solid, observed, drawn, body}}` after a hold; `EVIDENCE {"self": …}`;
+## `EVIDENCE {"door_hold": {place, frames, frames_elsewhere, closest_other_m, toasts, observed_place}}`
+## after a doorway hold (ARC-394, LT-a §3.6: a key-walk at a full door holds at the door).
 
 ## How far short of an object a `walk_near` stops, in metres: clear of a body's 250 mm radius plus a
 ## ball's or a small box's half-width, within the pack's 800 mm reach.
@@ -41,7 +45,71 @@ func step(s: Dictionary) -> Variant:
 		return ""
 	if s.has("walk_into"):
 		return await _walk_into(String(s["walk_into"]))
+	if s.has("hold_into_doorway"):
+		var hold: Dictionary = s["hold_into_doorway"]
+		return await _hold_into_doorway(String(hold.get("tag", "")), float(hold.get("seconds", 3.0)))
 	return null
+
+
+## Holds the keys toward the doorway of the body's place that leads to a place tagged `tag`, for
+## `seconds`, and samples every frame: how many frames the walker held another place than the one it
+## started in (the place the body is drawn in), how many the drawn point lay inside the far place's drawn
+## footprint — and whether it already did before any key was pressed, which a shapeless hub street can make
+## true of every point near a door — and the closest the drawn body came to any other drawn person. The toasts shown meanwhile
+## are reported as said, so a test can find the server's reason worded from the shared catalog. Nothing
+## here decides anything: the keys are the player's, every answer is the server's (§3.6, N1).
+func _hold_into_doorway(tag: String, seconds: float) -> String:
+	var here: String = app.walker.body_place
+	var door: Dictionary = {}
+	for p in app.town.passages.get(here, []):
+		if tag in app.town.tags.get(p["to"], PackedStringArray()):
+			door = p
+	if door.is_empty():
+		return "%s discloses no doorway to a place tagged %s" % [here, tag]
+	var at: Vector2 = app.town.to_plan(here, {"x": door["here"].x, "y": door["here"].y})
+	var far: String = door["to"]
+	var far_box: Variant = app.town.footprints.get(far)
+	if far_box == null:
+		return "%s has no drawn footprint to hold outside of" % far
+	var said: Array = []
+	var listen := func(shown: Dictionary) -> void: said.append(String(shown.get("text", "")))
+	app.toasts.toasted.connect(listen)
+	var start_drawn: Variant = app.people.drawn_plan(app.people.observer)
+	var footprint_at_rest: bool = start_drawn != null and (far_box as Rect2).has_point(start_drawn)
+	var in_footprint := 0
+	var keys: Array = _keys_toward((at - app.walker.body_plan).normalized())
+	for action in keys:
+		Input.action_press(action)
+	var frames := 0
+	var elsewhere := 0
+	var closest_other := INF
+	var deadline: float = drive._now() + seconds
+	while drive._now() < deadline:
+		await drive.get_tree().process_frame
+		frames += 1
+		var drawn: Variant = app.people.drawn_plan(app.people.observer)
+		if drawn == null:
+			continue
+		if app.walker.body_place != here:
+			elsewhere += 1
+		if (far_box as Rect2).has_point(drawn):
+			in_footprint += 1
+		for id in app.people.drawn_ids():
+			if id == app.people.observer:
+				continue
+			var other: Variant = app.people.drawn_plan(id)
+			if other != null:
+				closest_other = minf(closest_other, (drawn as Vector2).distance_to(other))
+	for action in keys:
+		Input.action_release(action)
+	await drive._until(func() -> bool: return not app.walker.is_walking(), drive.TIMEOUT_S)
+	await drive._seconds(SETTLE_S)
+	app.toasts.toasted.disconnect(listen)
+	print("EVIDENCE ", JSON.stringify({"door_hold": {"place": here, "to": door["to"], "frames": frames,
+		"frames_elsewhere": elsewhere, "frames_in_far_footprint": in_footprint,
+		"in_far_footprint_at_rest": footprint_at_rest, "closest_other_m": -1.0 if closest_other == INF else closest_other,
+		"toasts": said, "observed_place": app.latest.place()}}))
+	return ""
 
 
 ## Walks into the place a doorway leads to whose tags hold `tag` (the test names the tag): directly when

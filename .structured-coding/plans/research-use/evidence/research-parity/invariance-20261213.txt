@@ -1,0 +1,24 @@
+model      kind                                 60            300            900  relation
+motivated  became-acquainted            41.7± 2.3     45.7± 0.9     47.7± 5.0  60:PASS 300:PASS
+motivated  conversation-started         33.7± 1.8     39.3± 1.5     31.7± 2.6  60:PASS 300:FAIL
+motivated  invited                      33.0± 2.3     28.3± 2.2     34.0± 2.6  60:PASS 300:PASS
+motivated  items-consumed              102.0± 4.5    105.0±11.1    112.0± 2.1  60:PASS 300:PASS
+motivated  joined-group-activity         0.0± 0.0      0.0± 0.0      0.0± 0.0  60:PASS 300:PASS
+motivated  meal-ended                  103.7± 3.2    106.3± 6.2    113.3± 3.5  60:PASS 300:PASS
+motivated  relationship-changed          0.7± 0.7      0.7± 0.7      0.7± 0.7  60:PASS 300:PASS
+motivated  sat-down                      6.3± 0.3      7.0± 0.6      6.7± 0.3  60:PASS 300:PASS
+motivated  sold                        112.0± 4.0    114.3± 7.2    122.0± 1.5  60:PASS 300:PASS
+motivated  spoke                        62.3± 4.3     79.0± 6.6     59.0± 4.2  60:PASS 300:FAIL
+motivated  walk-started                369.3± 5.5    396.7± 4.7    415.0±10.6  60:FAIL 300:PASS
+rule       became-acquainted           104.6± 2.4    103.6± 2.2    107.8± 2.3  60:PASS 300:PASS
+rule       conversation-started        173.6± 1.8    167.4± 2.3    156.0± 1.4  60:PASS 300:PASS
+rule       invited                      93.4± 3.0     98.6± 2.5     92.0± 3.8  60:PASS 300:PASS
+rule       items-consumed               29.8± 1.6     29.8± 1.2     29.4± 1.4  60:PASS 300:PASS
+rule       joined-group-activity        18.4± 1.1     14.8± 1.4     17.2± 2.3  60:PASS 300:PASS
+rule       meal-ended                  110.6± 1.5    110.2± 1.4    110.4± 0.5  60:PASS 300:PASS
+rule       relationship-changed         25.2± 2.7     27.2± 1.3     21.6± 2.8  60:PASS 300:PASS
+rule       sat-down                     68.2± 2.6     66.2± 3.1     65.2± 1.5  60:PASS 300:PASS
+rule       sold                         48.6± 1.6     49.0± 1.3     47.4± 0.9  60:PASS 300:PASS
+rule       spoke                       715.8±28.4    683.0±25.4    596.2± 3.0  60:PASS 300:PASS
+rule       walk-started                963.0± 6.7    928.8±19.7    864.4± 9.5  60:PASS 300:PASS
+failed relations: 3

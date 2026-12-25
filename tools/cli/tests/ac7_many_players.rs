@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::future::join_all;
 use market::{MARKET_TOWN, Town};
-use mineworld_contracts::{ActionResult, EntityId, Rejection};
+use mineworld_contracts::{ActionResult, EntityId};
 use mineworld_server::{RefusalCode, ServerFrame, TookOver, WireObservation};
 use serde_json::{Value, json};
 use support::{Client, SaveDir, Server, join_frame, may_talk_to, own_history, run_command, talk};
@@ -80,8 +80,8 @@ fn request(actor: EntityId, action: &str, payload: Value) -> Value {
     })
 }
 
-/// `walk-to` a place (entering it) or a person, then `walk-step` until the server says the walk is
-/// over. The server plans the route through the doorways; the client only asks (`ARC-75`).
+/// `walk-to` a place (entering it) or a person, then wait while the world walks it (`ARC-391`). The
+/// server plans the route through the doorways; the client only asks (`ARC-75`).
 async fn walk_to(client: &mut Client, destination: Value) {
     let me = client.observer.expect("seated");
     // `walk-to` has no "already there" refusal (movement's `walk::begin`): a refusal here is a
@@ -95,14 +95,7 @@ async fn walk_to(client: &mut Client, destination: Value) {
         matches!(asked, ActionResult::Accepted { .. }),
         "walk-to {destination} is accepted: {asked:?}"
     );
-    for _ in 0..80 {
-        match paced(client, request(me, "walk-step", json!({}))).await {
-            ActionResult::Accepted { .. } => {}
-            ActionResult::Rejected(Rejection::PreconditionFailed) => return,
-            other => panic!("a step is accepted, or refused once the walk is over: {other:?}"),
-        }
-    }
-    panic!("the walk did not end in 80 steps");
+    client.walk_ended(me).await;
 }
 
 /// Walks a player from wherever the town left them to within talking reach of Alice.
@@ -283,7 +276,7 @@ async fn four_players_in_one_world_meet_the_same_alice() {
         let me = client.observer.expect("seated");
         tokio::time::sleep(PACE).await;
         client
-            .submit_accepted(talk(me, alice, &line(nickname)))
+            .talk_accepted(talk(me, alice, &line(nickname)), alice)
             .await;
         let said = line(nickname);
         let answered = client

@@ -104,7 +104,7 @@ func _market() -> void:
 		print("market complete: FAIL")
 		return
 	var waited := 0.0
-	while waited < 20.0 and not link.has_first_view():
+	while waited < 20.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)

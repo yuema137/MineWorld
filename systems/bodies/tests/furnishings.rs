@@ -124,7 +124,7 @@ fn a_bad_kind_slug_is_refused() {
 /// which solids name it, inside `place-shape`.
 #[test]
 fn an_observer_is_told_the_furnishings_of_the_place_it_stands_in() {
-    let Body::Place(shape) = decode(&room(TABLE, "")).expect("the room loads") else {
+    let Body::Place(shape, _) = decode(&room(TABLE, "")).expect("the room loads") else {
         panic!("a place's body");
     };
     let named: Vec<_> = shape

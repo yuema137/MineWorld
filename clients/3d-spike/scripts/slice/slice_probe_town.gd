@@ -8,7 +8,10 @@
 ##   --slice-street   S-1 people walk; S-2 no jumps; S-3 into doors, not walls;
 ##                    S-4 nobody in a wall; S-5 SHOWN (§20.4), against a server
 ##                    hosting the town's paced controllers (`--town`).
-##                    `--watch=<s>` (default 60); `--frames` saves three frames
+##                    `--watch=<s>` (default 60). S-1 needs three people out: at the
+##                    packs' real time (`ARC-391`) watch longer, and do not speed the
+##                    world up, for S-2's bound is a jog's drawn speed at scale 1.
+##                    `--frames` saves three frames
 ##                    of people walking and one of a person going into a door
 ##
 ## A sibling of `slice_probe_world.gd`, as 16a split the connected modes off
@@ -67,7 +70,7 @@ func _layout_check() -> void:
 		return
 	link.client.observed.connect(_record_disclosure)
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)
@@ -421,7 +424,7 @@ func _street_check() -> void:
 			secs = float(a.substr(8))
 	var frames := "--frames" in OS.get_cmdline_user_args()
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)

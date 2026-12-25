@@ -40,7 +40,7 @@ seaside is a valid World Pack.
 $ mineworld run seaside --headless --seed 1 --days 1
 [mineworld] run seaside (seaside): seats first, second; seed 1; to day 1; pace 900s; in memory
 ...
-activity   days 1-1  first move 44 talk 51  second move 30 talk 58
+activity   days 1-1  first move 49 talk 97  second move 49 talk 91
 faults     0
 ...
 wall       [..] s

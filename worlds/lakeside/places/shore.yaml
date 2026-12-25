@@ -4,8 +4,11 @@
 # up to the lane is on its north edge. Millimetres from the path's frame: x east, y north
 # (docs/CORE_CONCEPTS.md §6.1).
 
-# What people call it (`naming`, `ARC-363`).
-name: Shingle Beach
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Shingle Beach
+  forms:
+    zh_Hans: 卵石湖岸
 
 tags:
   - shore

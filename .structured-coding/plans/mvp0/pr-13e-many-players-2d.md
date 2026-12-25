@@ -305,6 +305,10 @@ time on the CI runner, fixed now. A criterion that cannot be measured is `INCONC
 | **AC-13e-8** | A living town: hosted with `--town` and the world's `hosting: time_scale`, at least one person B did not drive is drawn at ≥ 1 m from where B first drew them within 120 s, and B's drawn position for them matches the server's within AC-W2's tolerance at the end. | `market-town`, `social-cafe` | the server's observation (SHOWN vs FRAME) | `client_2d_many.rs` `the_town_lives_without_us` |
 | **AC-13e-9** | The launcher's played mode on `worlds/lakeside` reaches the join screen (no `carol`, no `alice` assumed) and its server was started with `--town`; on `market-town` the same. | `lakeside`, `market-town` | the server's log line and process arguments | hand check §9, plus a launcher dry-run test if cheap (C4) |
 
+**Note on AC-13e-8, 2026-12-24 (RP-a, `ARC-391`).** The two worlds' `hosting: time_scale` is now 1, real time; it was 12 when this
+criterion was written. 120 wall seconds at real time are two world minutes, in which nobody may set out. So the test hosts both
+worlds at `--time-scale 12`, the scale it was written at. What it asserts is unchanged.
+
 **Adversarial criteria (each must bite).**
 
 | ID | Check | How it bites |

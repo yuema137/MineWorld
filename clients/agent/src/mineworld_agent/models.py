@@ -204,9 +204,12 @@ ListName = Literal[
     "offers",
     "acquaintances",
     "invitations",
+    "sent_invitations",
+    "places",
     "attributes",
     "asks",
     "notices",
+    "topics",
     "sit_points",
 ]
 """A paged list of a view."""
@@ -374,6 +377,28 @@ class NoticeLine(AgentModel):
     """A text notice's words, as its publisher wrote them; left out for a prices notice."""
 
 
+class TopicLine(AgentModel):
+    """One notice topic of this world (the notices pack's `topics`), with what I may do on it."""
+
+    topic: TopicName
+    """The topic's name."""
+    body: Literal["prices", "text"]
+    """What its notices carry."""
+    valid_min_s: int
+    """The shortest time a notice on it may stay current, in seconds."""
+    valid_max_s: int
+    """The longest."""
+    per_day: int
+    """The most notices one publisher may post on it in any 24 hours."""
+    may_publish: bool
+    """Whether I am one of its publishers."""
+    subscribed: bool
+    """Whether I subscribe to it now."""
+    issued: list[int] = Field(default_factory=list[int], exclude_if=lambda value: not value)
+    """My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest
+    first; left out when there are none."""
+
+
 class ProposalLine(AgentModel):
     """One live proposal to buy one unit at a price the buyer chose (economy's `proposals`, ARC-118)."""
 
@@ -464,9 +489,9 @@ class PlansLine(AgentModel):
     punctual: bool
     """Whether I mean to be there when it begins, rather than set out then."""
     walk_minutes: int | None
-    """About how many world minutes walking there takes at this session's time scale (one `walk-step` per
-    wall second, so one stride per `time_scale` world seconds; `mineworld_sdk.ways.estimate`). `None` when
-    movement discloses no way to it."""
+    """About how many world minutes walking there takes: a stride a world second at my walking speed
+    (`gait`, `ARC-391`; `mineworld_sdk.ways.estimate`), whatever the time scale. `None` when movement
+    discloses no way to it."""
 
 
 class AcquaintanceLine(AgentModel):
@@ -491,6 +516,21 @@ class InvitationLine(AgentModel):
     until: int
 
 
+class SentInvitationLine(AgentModel):
+    """An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted."""
+
+    to: Ref
+    """Whom I invited."""
+    kind: WorldText
+    """The activity, as I named it."""
+    at: int
+    """When I invited them, in world seconds."""
+    until: int
+    """The last instant they can answer, in world seconds."""
+    declined: bool
+    """Whether they said no. `false`: not answered yet."""
+
+
 class DoingLine(AgentModel):
     """What a person is doing: group-activity's `Participation`, disclosed for anyone perceived."""
 
@@ -509,11 +549,38 @@ class NeedLine(AgentModel):
     """The need's level, `0 … 1000`; the pack decides what a level means, not this adapter."""
 
 
+class FeltText(AgentModel):
+    """One `felt` entry in one locale, as the server rendered it (PS-1 D-PS1-3)."""
+
+    state: WorldText
+    """The state's name in that locale: the owning pack's label."""
+    word: WorldText
+    """The word in that locale: the owning pack's label."""
+
+
+class FeltLine(AgentModel):
+    """One state I feel, from any of my own records' `felt` lists (PS-1 D-PS1-3): the owner's slugs, the
+    band among the state's bands, and the owner's words per locale. Passed on; never translated here."""
+
+    state: Identifier
+    """The state's slug (`hunger`, `sleepiness`, …)."""
+    word: Identifier
+    """The word's slug (`peckish`, `drowsy`, …)."""
+    band: Annotated[int, Field(ge=0)]
+    """Its band, `0 … bands - 1`: severity without knowing the words."""
+    bands: Annotated[int, Field(ge=1)]
+    """How many bands the state has."""
+    texts: dict[str, FeltText]
+    """The owner's words per locale (`en` always)."""
+
+
 class NeedsLine(AgentModel):
     """needs' `Needs`, disclosed to me only: how I feel, in the pack's own words."""
 
     needs: list[NeedLine]
     """Each need of my `words` map, in the record's order."""
+    felt: list[FeltLine] = Field(default_factory=list[FeltLine], exclude_if=lambda value: not value)
+    """What I feel, from every `felt` list of my own records, in record order."""
     food_energy: FoodEnergyLine | None = Field(default=None, exclude_if=lambda value: value is None)
     """My food-energy reserve in kcal, only in a world whose hunger is a reserve (ARC-370)."""
 
@@ -631,6 +698,19 @@ class MeLine(AgentModel):
     invitations: list[InvitationLine] = Field(default_factory=list[InvitationLine])
     """Paged like the other lists (`PageRef(list="invitations")`). Always empty in a `ViewDelta`'s `me`:
     a change to it answers a whole view."""
+    sent_invitations: list[SentInvitationLine] = Field(
+        default_factory=list[SentInvitationLine], exclude_if=lambda value: not value
+    )
+    """The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the
+    other lists (`PageRef(list="sent_invitations")`). Always empty in a `ViewDelta`'s `me`: a change to it
+    answers a whole view."""
+    places: list[PlaceLine] = Field(
+        default_factory=list[PlaceLine], exclude_if=lambda value: not value
+    )
+    """The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways
+    first, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref`
+    to `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list="places")`). Always
+    empty in a `ViewDelta`'s `me`: a change to it answers a whole view."""
     attributes: list[AttributeLine] = Field(
         default_factory=list[AttributeLine], exclude_if=lambda value: not value
     )
@@ -772,6 +852,10 @@ class View(Timed):
     )
     """The current notices on the topics I subscribe to or publish, as the world lists them; paged
     (`PageRef(list="notices")`) and left out when none."""
+    topics: list[TopicLine] = Field(
+        default_factory=list[TopicLine], exclude_if=lambda value: not value
+    )
+    """Every notice topic of this world, by name; paged (`PageRef(list="topics")`) and left out when none."""
     calendar: CalendarLine | None = None
     weather: WeatherLine | None = None
     inbox: InboxCounts
@@ -803,6 +887,8 @@ class ViewDelta(Timed):
     """The currency when it changed; left out when unchanged."""
     notices: list[NoticeLine] | None = Field(default=None, exclude_if=lambda value: value is None)
     """The whole list of current notices when it changed; left out when unchanged."""
+    topics: list[TopicLine] | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The whole list of notice topics when it changed; left out when unchanged."""
     calendar: CalendarLine | None = None
     """`None` when unchanged."""
     weather: WeatherLine | None = None
@@ -1004,6 +1090,20 @@ class Refused(AgentModel):
     code: RefusalReason
 
 
+class StillSpeaking(AgentModel):
+    """`say` only: the line was not said, because `speaker` (the person spoken to, or I) is still speaking until
+    world second `until`. The world offers no `talk` by or to a person who is speaking, and refuses one `busy`
+    (conversation, `ARC-393`); `until` is what the world discloses about that person (its `speaking` record).
+    Nothing waits: say it again once a view offers talking to that person (`wait` for `offer_available`)."""
+
+    kind: Literal["still_speaking"] = "still_speaking"
+    """Always `still_speaking`."""
+    speaker: Ref
+    """Who is still speaking: the person spoken to, or my own person."""
+    until: int
+    """The world second the line in progress ends, as the world disclosed it."""
+
+
 class SeatLost(AgentModel):
     """The seat ended while the act was in flight; the handle is gone after this answer."""
 
@@ -1012,7 +1112,8 @@ class SeatLost(AgentModel):
 
 
 type Outcome = Annotated[
-    Accepted | Rejected | Unavailable | Refused | SeatLost, Field(discriminator="kind")
+    Accepted | Rejected | Unavailable | Refused | StillSpeaking | SeatLost,
+    Field(discriminator="kind"),
 ]
 """What one act came to (step-27 §5.1)."""
 

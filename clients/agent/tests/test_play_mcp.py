@@ -12,7 +12,6 @@ fails the test, it never skips."""
 from __future__ import annotations
 
 import asyncio
-import itertools
 import json
 import os
 import sys
@@ -219,8 +218,14 @@ async def _plain_says(server: Server, words: str) -> None:
     plain = await seated(server, "alice")
     try:
         async with asyncio.timeout(PATIENCE):
+            # Each turn waits for a newer observation than the last one read: `changed()` with no `since` answers the
+            # newest at once, and a line still being said (CC-d) keeps `talk` unavailable for some world seconds, so
+            # without `since` this loop would spin on one frame and never let the next arrive.
+            since = None
             while True:
-                seen = (await plain.changed()).observation
+                frame = await plain.changed(since)
+                since = frame.seq
+                seen = frame.observation
                 target = next(
                     (
                         entity.id
@@ -316,6 +321,15 @@ def _placed(view: dict[str, Any], ref: str) -> tuple[Any, Any]:
     return view["me"].get("position"), None if person is None else person.get("position")
 
 
+def _someone_may_have_moved(outcome: dict[str, Any]) -> bool:
+    """The two answers a listener walking off between the look and the line gives: the server's distance refusal
+    (`rejected { too_far_away }`), or the adapter's own check against its newest view, which no longer offers `talk`
+    to them (`refused { not_offered }`, removability lm 1/6, run 46521731476). Either re-picks only on movement."""
+    if outcome["kind"] == "rejected":
+        return outcome.get("reason") == "too_far_away"
+    return outcome["kind"] == "refused" and outcome.get("code") == "not_offered"
+
+
 async def say_in_reach(
     look: Look, say: Callable[[str], Awaitable[dict[str, Any]]], *, patience: float
 ) -> dict[str, Any]:
@@ -323,9 +337,15 @@ async def say_in_reach(
 
     Whom is read from the live state: residents come and go round the counter, and on Linux CI the one Alice's view
     offered had walked out of reach by the time she spoke (`rejected { too_far_away }`, run 46477653701). That
-    refusal alone re-picks, and only when a fresh view shows that someone moved: the person is no longer offered, or
+    refusal, or the adapter's `refused { not_offered }` for the same walk (`_someone_may_have_moved`), re-picks, and
+    only when a fresh view shows that someone moved: the person is no longer offered, or
     the person or the speaker stands elsewhere. A refusal while the same person is still offered from the same
-    places is an offer the dispatch disagrees with (ARC-34: offer = dispatch), and fails with both."""
+    places is an offer the dispatch disagrees with (ARC-34: offer = dispatch), and fails with both.
+
+    A line takes speaking time (CC-d, ARC-393): a resident, or Alice herself, may start a line between the look and
+    the say. The answer is then `still_speaking { speaker, until }`, and the line is tried again from a fresh view, as
+    a human would once talking is offered again; it is not an offer the dispatch disagrees with, because the floor
+    changed in between."""
     answered: list[dict[str, Any]] = []
 
     async def spoke() -> bool:
@@ -337,7 +357,9 @@ async def say_in_reach(
         said = await say(target)
         answered[:] = [said]
         outcome = said["outcome"]
-        if not (outcome["kind"] == "rejected" and outcome.get("reason") == "too_far_away"):
+        if outcome["kind"] == "still_speaking":
+            return False
+        if not _someone_may_have_moved(outcome):
             return True
         after, still = await look()
         offered = any(other["target"] == target for other in still)
@@ -513,6 +535,19 @@ async def play(town: Server, tmp_path: Path, launch: Launch) -> None:
             # (`refused { not_connected }`), and the seat resumes inside its hold on its own, with its resume secret
             # (the server's new welcome is the oracle: `took_over: "held"`). Every transport is aborted, no close
             # frame (R-d-7).
+            # A line takes speaking time (CC-d): wait until talk to Alice is offered, so the act cut below is a say
+            # the world would take, and what is tested is the cut, not the floor.
+            offered = await call(
+                session,
+                transcript,
+                "wait",
+                {
+                    "handle": handle,
+                    "until": {"kind": "offer_available", "action_type": "talk", "target": alice},
+                    "timeout_s": 25,
+                },
+            )
+            assert offered["woke"] == "offer_available", offered
             welcomes_before = len(relay.welcomes)
             relay.cut_on_next_submit(lasting_s=CUT_S)
 
@@ -739,16 +774,12 @@ def _check_secrets(transcript: Transcript, relay: Relay, town: Server, logs: Pat
 
 
 def _check_pacing(relay: Relay) -> None:
-    """AC-d-5: the walk's steps reached the server no faster than 1.2 a wall second."""
-    steps = sorted(
+    """AC-d-5 as `ARC-391` leaves it: the world walks a walk, so the agent sent no `walk-step` at all."""
+    steps = [
         when
         for when, frame in relay.timed_sent
         if frame.get("t") == "submit"
         and isinstance(frame.get("request"), dict)
         and cast(dict[str, Any], frame["request"]).get("action_type") == "walk-step"
-    )
-    assert len(steps) >= 2, (
-        f"the walks sent {len(steps)} walk steps; the pacing check needs several"
-    )
-    for earlier, later in itertools.pairwise(steps):
-        assert later - earlier >= 1 / 1.2 - 0.05, (earlier, later)
+    ]
+    assert steps == [], f"the walks sent {len(steps)} walk steps; the world walks a walk"

@@ -6,6 +6,38 @@ This reference describes the packs installed in this build of mineworld; a build
 
 Each section a System Pack of this build owns: the key it is written under in a content file, which files may carry it, and every field it may set.
 
+<a id="section-gait"></a>
+
+## `gait`
+
+Written under the key `gait` in `people/<key>.yaml`.
+Read by the `movement` system (package `mineworld-movement`), which a world enables in `systems:`. A file whose world does not enable it is refused.
+
+The `gait:` section of a person file: how fast this person walks.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `speed_mm_s` | [WalkingSpeed](#section-gait-walkingspeed) | yes | — | — | Millimetres per world second, 300 … 2000. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+gait:
+  speed_mm_s: 1100
+```
+
+### Types used above
+
+<a id="section-gait-walkingspeed"></a>
+
+#### `WalkingSpeed`
+
+Millimetres per world second.
+
+**Type:** whole number. **Bounds:** 300 to 2000.
+
 <a id="section-name"></a>
 
 ## `name`
@@ -376,6 +408,7 @@ A body: in a place file, the walkable floor and the solids standing on it (floor
 | `at` | [Lies](#section-body-lies) | no | — | — | Where an object lies: a place and a point on its floor. Required, with `shape`, in an item's body. |
 | `floor` | [Floor](#section-body-floor) | no | — | — | A place's walkable floor: an axis-aligned rectangle whose edge is the place's walls. Required in a place's body. |
 | `furnishings` | list of [Furnishing](#section-body-furnishing) | no | — | — | The named pieces standing on a place's floor that a body can meet — tables, chairs, shelf units: at most 64 (`ARC-307`). Each is named by at least one solid's `furnishing`; a Presentation Pack draws it by its `kind`. |
+| `occupancy` | [AuthoredOccupancy](#section-body-authoredoccupancy) | no | — | — | The most people a place admits besides its residents (`ARC-394`): `ibc`, to derive it from the floor and the place's role tag with the occupant-load factors of IBC 2021 Table 1004.5, or a whole number of people, 1 to 10000. Absent: no limit. A resident is always admitted to their own home, whatever the count. A place whose tags map to no IBC use gets no limit, and `mineworld validate` lists it. |
 | `shape` | [BodyShape](#section-body-bodyshape) | no | — | — | An object's shape. Required, with `at`, in an item's body. |
 | `solids` | list of [AuthoredSolid](#section-body-authoredsolid) | no | — | — | The solid boxes standing on a place's floor — counters, tables, pillars: at most 64. Nobody stands inside one or walks through it. Two whose footprints share any area must be parts of one thing: the same `group`, or the same `furnishing` (`ARC-332`). |
 
@@ -418,6 +451,14 @@ body:
 ```
 
 ### Types used above
+
+<a id="section-body-authoredoccupancy"></a>
+
+#### `AuthoredOccupancy`
+
+`body.occupancy` as authored: `ibc`, or a whole number of people in `1 ..= 10 000`.
+
+**Type:** whole number or [Ibc](#section-body-ibc).
 
 <a id="section-body-authoredsolid"></a>
 
@@ -514,6 +555,16 @@ A box's half-extents, in millimetres.
 | `x` | [Millimetres](#section-body-millimetres) | yes | — | — | Half the box's width (east–west), in millimetres: 50 to 400. |
 | `y` | [Millimetres](#section-body-millimetres) | yes | — | — | Half the box's depth (south–north), in millimetres: 50 to 400. |
 | `z` | [Millimetres](#section-body-millimetres) | yes | — | — | Half the box's height, in millimetres: 50 to 500. |
+
+<a id="section-body-ibc"></a>
+
+#### `Ibc`
+
+The literal `ibc`.
+
+**Type:** `ibc`.
+
+- `ibc`: Derive from IBC 2021 Table 1004.5.
 
 <a id="section-body-lies"></a>
 
@@ -916,3 +967,35 @@ Which kinds a surveyor tracks.
 The sort of thing an item kind is, such as drink, food or goods: 1 to 32 of a-z, 0-9 and -, not beginning or ending with -.
 
 **Type:** text. **Bounds:** matches `^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`.
+
+<a id="section-home"></a>
+
+## `home`
+
+Written under the key `home` in `people/<key>.yaml`.
+Read by the `home` system (package `mineworld-home`), which a world enables in `systems:`. A file whose world does not enable it is refused.
+
+This person's home.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `place` | [EntityKey](#section-home-entitykey) | yes | — | — | This person's home: a place key. Several people may name the same place; they are housemates. Leave the section out for someone with no home here. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+home:
+  place: apartments
+```
+
+### Types used above
+
+<a id="section-home-entitykey"></a>
+
+#### `EntityKey`
+
+An authoring key: the name of a file in people/, places/, items/ or organizations/ without .yaml. 1 to 64 lowercase letters, digits, - and _, not starting or ending with - or _.
+
+**Type:** text. **Bounds:** 1 to 64 characters; matches `^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$`.

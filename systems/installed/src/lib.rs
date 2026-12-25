@@ -39,6 +39,7 @@
 
 mineworld_sdk::installed! {
     perception: mineworld_presence::PerceptionProvider;
+    occasions: mineworld_presence::OccasionProvider => [mineworld_conversation::ConversationSystem, mineworld_motivation::MotivationSystem, mineworld_needs::NeedsSystem, mineworld_economy::EconomySystem, mineworld_group_activity::GroupActivitySystem, mineworld_schedule::ScheduleSystem, mineworld_sleep::SleepSystem,];
     extension mineworld_presence::ArrivalResolver => mineworld_presence::register_resolvers: [mineworld_bodies::BodiesSystem,];
     extension mineworld_movement::Wayfinder => mineworld_movement::register_wayfinders: [mineworld_bodies::BodiesSystem,];
     extension mineworld_bodies::Anchoring => mineworld_bodies::register_anchorings: [mineworld_posture::PostureSystem,];
@@ -63,6 +64,7 @@ mineworld_sdk::installed! {
     Calendar => mineworld_calendar::CalendarSystem,
     Weather => mineworld_weather::WeatherSystem,
     Happenings => mineworld_happenings::HappeningsSystem,
+    Governance => mineworld_governance::GovernanceSystem,
     Fishing => acme_fishing::FishingSystem,
     Appearance => mineworld_appearance::AppearanceSystem,
     Attributes => mineworld_attributes::AttributesSystem,
@@ -71,4 +73,7 @@ mineworld_sdk::installed! {
     Needs => mineworld_needs::NeedsSystem,
     Notices => mineworld_notices::NoticesSystem,
     PriceSurvey => mineworld_price_survey::PriceSurveySystem,
+    Home => mineworld_home::HomeSystem,
+    Messages => mineworld_messages::MessagesSystem,
+    Motivation => mineworld_motivation::MotivationSystem,
 }

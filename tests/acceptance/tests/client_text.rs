@@ -49,26 +49,12 @@ const KEY_FAMILIES: [&str; 21] = [
     "loading",
 ];
 
-/// Every word a System Pack discloses for a need or a lateness level (S35 N-e, F-Ne-2): each must have a
-/// `word.<w>` in both shared catalogs. Written here from the sources, which name them: HungerWord
-/// (`systems/needs/src/level.rs`: ok, peckish, hungry, famished), TirednessWord (the same file: ok, sleepy,
-/// tired, exhausted), Level (`systems/employment/src/component.rs`: notice, warning, final), and the two
-/// need names of `systems/needs/src/component.rs`' words map (hunger, tiredness). A follow-up may read
-/// them from the enums; until then a new word in a pack is added here by hand.
-const PACK_WORDS: [&str; 12] = [
-    "hunger",
-    "tiredness",
-    "ok",
-    "peckish",
-    "hungry",
-    "famished",
-    "sleepy",
-    "tired",
-    "exhausted",
-    "notice",
-    "warning",
-    "final",
-];
+/// Every word a System Pack discloses for a lateness level (S35 N-e, F-Ne-2): each must have a
+/// `word.<w>` in both shared catalogs. Written here from the source, which names them: Level
+/// (`systems/employment/src/component.rs`: notice, warning, final). A need's name and words are no longer
+/// client keys: `needs` renders them per locale in its `felt` list (PS-1 D-PS1-3, ARC-129 as amended), one
+/// localisation route, so the readers show the server's words and the catalogs hold none of them.
+const PACK_WORDS: [&str; 3] = ["notice", "warning", "final"];
 
 /// Where UI text is set: a literal argument of one of these is UI text.
 const SINKS: [&str; 11] = [

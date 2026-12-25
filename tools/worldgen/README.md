@@ -1,4 +1,23 @@
-# World tiler
+# World generators
+
+## Town generator
+
+`town.py` builds a connected town World Pack from a short spec and cited data tables: households from the Census,
+homes from ACS and RECS, jobs and wages from BLS, names from Census name lists, days from ATUS. Every system,
+item and configuration comes from the spec's `base` pack (Market Town for Larkfield).
+
+```sh
+uv run --locked python tools/worldgen/town.py --spec worlds/_specs/larkfield.yaml --residents 30 \
+    --out worlds/larkfield-30
+```
+
+It prints a report (allocation against each table, jobs per employer, the longest walk, every place's floor) and
+runs `mineworld validate` on what it wrote. 🚧 Until per-place occupancy (LT-a) merges, `bodies` refuses a connected
+town of more than about 13 people (`ARC-340`), so `--residents 30` and `100` stop at that check. The tables and their sources are in [`data/`](data/); `data/derive.py`
+re-derives the large ones from the raw files `data/sources.yaml` names. The design is
+[`pr-large-towns.md`](../../.structured-coding/plans/research-use/pr-large-towns.md) §5 (LT-c).
+
+## World tiler
 
 `tile.py` copies a World Pack several times to make a bigger one. Each copy is a separate "block" of the same
 town, and the blocks are not connected to each other. In block *b*, every place, person and item gets the key

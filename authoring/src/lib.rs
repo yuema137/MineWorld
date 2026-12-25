@@ -35,6 +35,7 @@ mod classes;
 mod configuration;
 mod content;
 mod data;
+mod labels;
 mod locale;
 mod provider;
 pub mod schema;
@@ -56,6 +57,7 @@ pub use data::{
     OwnsData, ResolveRefusal, ResolvedSeeds, ResolvesSubjects, SectionInContext, ShippedData,
     Subject, SubjectResolution, data_context, decode_data_file, resolve_erased,
 };
+pub use labels::{LabelField, LabelMerge, LabelPack, LabelRefusal, label_locale};
 pub use locale::{Locale, LocaleError};
 pub use provider::ProviderContexts;
 pub use section::{AuthoredSection, ContentKind, Reference, SectionName, Seeding};

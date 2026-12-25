@@ -1,0 +1,34 @@
+# FR-1 re-Gate after N2 (the memory line budget 160 → 320 bytes): luna-gate.toml with the token cap lowered for the
+# coordinator's US$0.75 hard stop (2026-12-22). Everything else is the Gate's.
+# Relative paths resolve against this file's copy in the session folder.
+store          = "cognition-state"
+decisions_json = "seats.json"
+
+[recording]
+mode = "record"
+cassette = "calls.jsonl"
+
+[tiers]
+social    = "luna"
+summarize = "none"
+
+[controller]
+recall_episodes    = 8
+greet_cooldown_s   = 1800
+shuffle_people     = true
+
+[backends.luna]
+preset    = "openai"
+model     = "gpt-5.6-luna"
+reasoning = "off"
+
+[budgets]
+ledger              = "cognition-state/budget.sqlite"
+calls_per_wall_hour = 3000
+# 2.0M reserved tokens a wall day. A call reserves its input estimate plus its whole output allowance (256 tokens,
+# controller/prompt.py MAX_OUTPUT_TOKENS); at Gate session 2's ~1 940 input tokens a call, even a call that spent its
+# whole allowance costs at most ~US$0.32 per million reserved tokens (~US$0.35 if the estimate undercounts input by
+# 20 %), so 2.0M stops the session by US$0.70. Session 2 reserved about 0.85M for the whole day.
+tokens_per_wall_day = 2000000
+max_in_flight       = 4
+call_timeout_s      = 30

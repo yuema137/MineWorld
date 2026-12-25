@@ -45,6 +45,7 @@
 
 mod codec;
 mod section;
+mod wording;
 
 pub mod action;
 pub mod board;
@@ -57,7 +58,7 @@ pub mod system;
 pub mod topic;
 
 pub use action::{PublishNotice, REQUIREMENT, Subscribe, Unsubscribe};
-pub use board::{BoardState, Notice, NoticeId, NoticesProcess, WINDOW_SECONDS, board};
+pub use board::{BoardState, Notice, NoticeId, NoticesProcess, Publisher, WINDOW_SECONDS, board};
 pub use body::{
     NOTICE_PRICE_MAX, NoticeBody, NoticeText, PRICE_LINES_MAX, PriceLine, TEXT_MAX_BYTES,
     judge_body,
@@ -67,8 +68,8 @@ pub use component::{
 };
 pub use configuration::{NoticesConfiguration, TOPICS_MAX};
 pub use event::{
-    ConfiguredTopic, NoticePublished, NoticesConfigured, Origin, Subscribed, SubscriptionsSeeded,
-    Unsubscribed,
+    ConfiguredTopic, NoticePublished, NoticeWithdrawn, NoticesConfigured, Origin, Subscribed,
+    SubscriptionsSeeded, Unsubscribed,
 };
 pub use judge::{Change, judge_publish, judge_subscription};
 pub use section::AuthoredNotices;

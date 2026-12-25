@@ -227,7 +227,9 @@ async fn say(client: &mut Client, visitor: EntityId, alice: EntityId, words: &st
     // the visitor's own by a frame or more, and her prompt is built from her newest view (P6 D-P6b-30):
     // spoken at once, the line can be decided on a view in which the visitor is still out of reach.
     lines_from(client, alice, SETTLE).await;
-    let (_, facts) = client.submit_accepted(talk(visitor, alice, words)).await;
+    let (_, facts) = client
+        .talk_accepted(talk(visitor, alice, words), alice)
+        .await;
     facts.iter().map(|id| id.raw()).collect()
 }
 

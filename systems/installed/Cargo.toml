@@ -30,6 +30,7 @@ mineworld-bodies = { path = "../bodies" }
 mineworld-calendar = { path = "../calendar" }
 mineworld-weather = { path = "../weather" }
 mineworld-happenings = { path = "../happenings" }
+mineworld-governance = { path = "../governance" }
 acme-fishing = { git = "https://github.com/yuema137/mineworld-pack-fishing", rev = "262213781d42357527f627106d6727240a99636c" }
 mineworld-appearance = { workspace = true }
 mineworld-attributes = { path = "../attributes" }
@@ -38,8 +39,13 @@ mineworld-sleep = { path = "../sleep" }
 mineworld-needs = { path = "../needs" }
 mineworld-notices = { path = "../notices" }
 mineworld-price-survey = { path = "../price-survey" }
+mineworld-home = { workspace = true }
+mineworld-messages = { path = "../messages" }
+mineworld-motivation = { path = "../motivation" }
 
 [dev-dependencies]
 # The consistency guard's negative control installs two stub packs, which are systems.
 mineworld-contracts = { workspace = true }
 mineworld-kernel = { workspace = true }
+# The channel lint's planted file is scratch removed when the test ends (DEP-29).
+mineworld-test-support = { workspace = true }

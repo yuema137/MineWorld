@@ -89,6 +89,20 @@ events and persistence, in addition to loading plugins. Emergent institutions,
 novel agent strategies and benchmark outcomes require empirical evidence; this
 positioning does not claim them delivered or authorize agents to edit the simulator.
 
+**Behaviour emerges; it is not patched in (operator ruling, 2026-12-13).** What a
+Person thinks and does must arise from explicit world rules and from what that
+Person perceives, never from mechanisms that decide for them when to think what:
+"我们不应该试图加入外在机制来打补丁，而应该让这些行为和思考都涌现出来" ("we should
+not add external mechanisms as patches; these behaviours and thoughts should
+emerge"). Every effect of a mechanism reaches the Person as perceivable plain
+feedback, every rule is explicit, and every mechanism is pluggable and tunable and
+belongs to one of two families of mechanism, a Person's own motivation and
+behaviour or objective social institutions, both acting on the world's physics
+and physiology. Cost ceilings on cognition are experiment controls,
+not world rules, and are reported whenever they act. The complete rules, their
+definitions and the review test are
+[`ENGINEERING_RULES.md`](ENGINEERING_RULES.md) §23.
+
 ---
 
 # 2. What MineWorld is

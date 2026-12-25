@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The MineWorld macOS runner's LaunchDaemon (LR1 §6 step 3). Installed by scripts/ci_runner/install
+     at /Library/LaunchDaemons/com.mineworld.ci-runner.plist, owned by root, mode 644. The two hook paths
+     live here, in a file mwci cannot write (I-LR-1). @NAME@ placeholders are filled by install. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.mineworld.ci-runner</string>
+  <key>UserName</key>
+  <string>mwci</string>
+  <key>GroupName</key>
+  <string>mwci</string>
+  <key>InitGroups</key>
+  <true/>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@LIBEXEC@/start-runner</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>@RUNNER_DIR@</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <key>ProcessType</key>
+  <string>Standard</string>
+  <!-- A root-owned log path: launchd opens it as root, so it must never lie in a directory mwci can
+       write (a planted symlink there would be followed). -->
+  <key>StandardOutPath</key>
+  <string>/Library/Logs/mineworld-ci-runner.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Library/Logs/mineworld-ci-runner.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>ACTIONS_RUNNER_HOOK_JOB_STARTED</key>
+    <string>@LIBEXEC@/job-started</string>
+    <key>ACTIONS_RUNNER_HOOK_JOB_COMPLETED</key>
+    <string>@LIBEXEC@/job-completed</string>
+    <key>HOME</key>
+    <string>@HOME@</string>
+    <key>PATH</key>
+    <string>@PATH@</string>
+    <key>RUSTUP_HOME</key>
+    <string>@TOOLCHAINS@/rustup</string>
+    <key>CARGO_HOME</key>
+    <string>@HOME@/.cargo</string>
+    <key>UV_PYTHON_INSTALL_DIR</key>
+    <string>@TOOLCHAINS@/python</string>
+    <key>UV_PYTHON_DOWNLOADS</key>
+    <string>never</string>
+    <key>LANG</key>
+    <string>en_US.UTF-8</string>
+  </dict>
+</dict>
+</plist>

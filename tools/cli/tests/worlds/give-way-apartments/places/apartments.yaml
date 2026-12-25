@@ -1,0 +1,16 @@
+
+note: Market Town's apartments (worlds/market-town/places/apartments.yaml), one doorway to the street.
+
+passages:
+  - to: street
+    here:
+      x: 2000
+      y: 400
+    there:
+      x: 0
+      y: 2800
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 8000, y: 6000 } }
+  solids:
+    - { min: { x: 0, y: 4200 }, max: { x: 2400, y: 6000 }, height: 3000 }

@@ -434,7 +434,7 @@ fn nearest_with(
         .iter()
         .filter(|shop| Some(shop.place) != here)
         .filter(|shop| shop.stocked.iter().any(|item| food.worth(*item, held)))
-        .filter_map(|shop| ways.iter().find(|way| way.place == shop.place).copied())
+        .filter_map(|shop| ways.iter().find(|way| way.place == shop.place).cloned())
         .min_by_key(|way| (way.doors, way.length, way.place))
 }
 

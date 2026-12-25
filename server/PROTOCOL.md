@@ -141,13 +141,15 @@ A `join` is answered by these checks, in this order. The first that fails decide
               credential       not_granted; nothing is granted, the connection stays, and may
               names            join again (with a seat the grant names)
 5  perceived  a cursor this    from S11-C, only when the join carries perceived (§5.8): refused
-              world can serve  cursor_unavailable; nothing is granted, the connection stays, and
-                               may join again. Before control, so that a refused cursor never
-                               displaces or resumes anybody
+              world can serve, cursor_unavailable; nothing is granted, the connection stays, and
+              from a history   may join again. Before control, so that a refused cursor never
+              that opens       displaces or resumes anybody. A history that opens but fails part-way
+                               is found only after the welcome (§5.8)
 6  control    §4.2's rules     refused invalid_resume / seat_occupied / not_granted; the
                                connection stays, and may join again
-   all pass                    welcome, then (§5.8) the perceived backfill, then the observation
-                               stream
+   all pass                    welcome, then (§5.8) the perceived backfill, sent as it is read, then the
+                               observation stream; a backfill that cannot be read to the end, or that the
+                               client stops reading, ends lagged (§5.5)
 ```
 
 The protocol is checked first, so a client of another revision is told that rather than that its
@@ -208,8 +210,8 @@ Every seat is in exactly one of four states, and the server is the only writer o
 free        nobody drives the Person; it stands
 hosted      an in-server controller drives it (mineworld server --agent SEAT, --town)
 connected   one connection drives it
-held        its connection dropped without `leave`; nobody drives it — not even its in-server
-            controller — until the hold ends or the connection's `resume` comes back
+held        its connection was welcomed and then dropped without `leave`; nobody drives it — not
+            even its in-server controller — until the hold ends or the connection's `resume` comes back
 ```
 
 A seat's **default** is `hosted` when the server runs an in-server controller for it, and `free`
@@ -245,10 +247,26 @@ amended by `ARC-97`). A seat is never driven by two controllers at once: the dis
 unbound before the new one is welcomed.
 
 **Leaving and dropping.** A connection that sends `leave` gives its seat back at once: the seat returns
-to its default. A connection whose socket ends without `leave` leaves its seat **held** for the
+to its default. A **welcomed** connection whose socket ends without `leave` leaves its seat **held** for the
 server's hold (`welcome.hold_seconds`, wall seconds; `mineworld server --hold`, default 30; `0` means no
 hold, and a dropped seat returns to its default at once). When the hold ends the seat returns to its
 default. During a hold the world goes on — every other Person acts — and the held Person stands.
+
+A connection granted a seat but **never welcomed** gives the seat back as `leave` does: it returns to its
+default at once, and nothing is held, because no `resume` reached anybody. Never welcomed means the server
+found the client gone before its `welcome` was written — its close, or the end of its socket, had already
+arrived — or the `welcome` could not be written. No `closing` is sent to it. The server cannot know whether a
+written `welcome` was read, so a client whose close crosses its `welcome` in flight is a dropped, welcomed
+connection, and its seat is held. (Amended 2026-12-07 by operator ruling on #760: §4.2 was frozen in S11-B;
+`.structured-coding/plans/mvp0/pr-760-prewelcome-release.md`.) The frozen text before the amendment, kept for
+the record:
+
+> held — its connection dropped without `leave`; nobody drives it — not even its in-server controller — until
+> the hold ends or the connection's `resume` comes back
+>
+> A connection whose socket ends without `leave` leaves its seat **held** for the server's hold
+> (`welcome.hold_seconds`, wall seconds; `mineworld server --hold`, default 30; `0` means no hold, and a dropped
+> seat returns to its default at once).
 
 **Resuming.** `welcome.resume` is a secret for this connection's binding. A client whose socket drops
 may join the same seat presenting it, within the hold, and is welcomed `took_over: "held"`, as the same
@@ -384,6 +402,28 @@ The example abbreviates; the exact form of every field, including how a `PlaceId
 are written, is the contract's, and `server/tests/frames/perceived.json` holds one as the Rust types
 write it.
 
+**A fact's, an offer's and a refusal's wording (FR-1, `docs/DECISIONS.md` `ARC-396`).** A `PerceivedEvent`, an
+entry of `observation.affordances` and a `result` (§5.4) may carry a `wording`: the owning pack's one-line
+sentence about that fact, offer or refusal **for this connection's observer**, with the entities and quantities it
+mentions as typed references:
+
+```json
+"wording": { "text": "{0} deducted {1} from my pay for being {2} late for my shift on {3}.",
+             "refs": [ { "entity": { "id": "48", "as": "organization" } },
+                       { "amount": { "value": 165, "unit": "money" } },
+                       { "duration": 1921 }, { "instant": 39600 } ],
+             "rule": { "provision": "lateness-fines", "title": "Fines for lateness" } }
+```
+
+`text` is at most 280 bytes, one line; each `{n}` is replaced by the reader with `refs[n]`: an `entity` by the name
+the observer has learned (or "someone", "somewhere", "an item" by `as`), a `kind` by the item catalogue's name, an
+`amount` by its unit's disclosed format, an `instant` as a world time, a `duration` as a length of time. `rule` is
+present when a rule produced the fact or refusal. The field is **absent**, not `null`, when the pack words nothing,
+so an unworded fact is byte-identical to one sent before the field existed. A wording is presentation, never a fact:
+it is computed when the fact is learned, for each observer separately, and a fact read back from history (the
+`perceived` backfill of §5.8 and `mineworld perceived`) carries none, because the world as it was at that fact is not
+at hand.
+
 Every pack in this repository encodes its payloads as JSON, but that is each pack's convention, not a
 contract (`DEP-5`). A payload whose bytes are not JSON is delivered with `payload.payload: null`, and the
 server says so once per event type on its own output. A client names an `event_type` from `/status`'s
@@ -460,6 +500,8 @@ applier against.
 `result` is the contract's `ActionResult`: `accepted` with the events the request caused,
 `rejected` with a `Rejection`, or `unavailable` when no enabled system provides the action type at
 all (`INV-10` — a different statement from a rejection, and a client should say so differently).
+A `rejected` result may carry a `wording` (§5.2): the resolving pack's sentence about the refusal, for the actor,
+naming the rule that caused it where one did; absent otherwise.
 
 The `ActionId` is here and not inside `ActionResult` deliberately: `contracts/src/action.rs` records
 that correlation belongs to the protocol frame, and that a client which needs to recognize *later*
@@ -497,8 +539,8 @@ the seat's budget will admit one request.
 | `invalid_nickname` | Empty after trimming, longer than 32 scalar values, or containing a control character. |
 | `seat_occupied` | Another connection holds the seat, or it is held for a dropped connection, and the `join` gave neither a valid `resume` nor `take_over: true` (§4.2). |
 | `invalid_resume` | A `resume` that matches neither the seat's hold nor its live connection (expired, superseded, or for another seat); the client may retry without it (§4.2). |
-| `cursor_unavailable` | From S11-C: a `join`'s `perceived.since` is a cursor this world cannot serve — older than what it can replay (a world with no save serves only from the join on), newer than the newest fact it has recorded, or one whose history could not be read just now (`detail` says which). Nothing is granted; the connection stays and may join again, for example with `since` set to `null` on a persisted world. |
-| `lagged` | From S11-C: this connection's `perceived` stream fell further behind than the server holds for it. Followed by `closing { reason: "lagged" }`; the client rejoins with its `resume` and its last `perceived` cursor, and loses nothing. |
+| `cursor_unavailable` | From S11-C: a `join`'s `perceived.since` is a cursor this world cannot serve — older than what it can replay (a world with no save serves only from the join on), newer than the newest fact it has recorded, or one whose history could not be opened just now, or failed to be read for an earlier connection and still fails at the same place (`detail` says which; a history that fails after the welcome is `lagged`). Nothing is granted; the connection stays and may join again, for example with `since` set to `null` on a persisted world. |
+| `lagged` | From S11-C: this connection's `perceived` stream fell further behind than the server holds for it — its live facts overflowed (§5.8 Flow), one frame of its backfill could not be sent within 10 seconds, or its backfill could not be read to the end (`detail` says which). Followed by `closing { reason: "lagged" }`; the client rejoins with its `resume` and its last `perceived` cursor, and loses nothing. A history that keeps failing is refused `cursor_unavailable` on that rejoin, before anything is granted. |
 | `paused` | The host has paused the world's clock (§5.9, §11.3): a `submit` is refused before the server allocates an `ActionId` for it, so nothing is half-done and nothing is journaled. The client may submit again after a `clock` frame says `paused: false`. From S11-D. |
 | `not_granted` | From S27-a: the `join` presented a seat grant (§4.1) that does not name this seat (check 4a), or asked `take_over: true` of a connected or held seat with a grant that does not carry take-over (§4.2 rule 4). Nothing is granted and nobody is displaced; the connection stays and may join again. Retrying the same join with the same grant gets the same answer. |
 | `advance_in_progress` | From N2 (`ARC-374`): the host is running a single-player advance (§11.4) for another seat. A `join` (any seat), and a `submit` from any connection but the sleeper's, is refused before anything is granted, allocated or dispatched. Not final: join or submit again once the advance has ended. On a world not started `--solo` it is never sent. |
@@ -530,7 +572,7 @@ arrives with them, which would lose this frame and the refusal before it.
 | `kicked` | the operator removed this connection, or released the seat it held (`POST /admin/sessions/{session}/kick`, `POST /admin/seats/{seat}/release`, §11). The seat returns to its default at once, with no hold, and this connection's `resume` is dead | S11-D — **landed** |
 | `superseded` | the seat was re-taken with this connection's `resume` by a newer connection | S11-B |
 | `taken_over` | another connection took the seat with `take_over: true` (§4.2) | S11-B |
-| `lagged` | the connection's `perceived` stream overflowed (§5.8); preceded by `refused { code: "lagged" }` | S11-C |
+| `lagged` | the connection's `perceived` stream overflowed, its backfill stalled, or its backfill could not be read to the end (§5.8); preceded by `refused { code: "lagged" }` | S11-C |
 | `server_stopping` | the server process is shutting down | the S11 pull request that wires shutdown into sessions |
 
 ### 5.7 `GET /status` and `welcome.world`: what the world is
@@ -600,7 +642,13 @@ same facts, judged by the same rule, as `observation.events` (§5.2), but none i
   the connection's head. Facts recorded after it reach the connection live. If `since` is `null` or
   older than the head, the server first sends the **backfill** — the facts in `(since, head]` this
   observer learned, in frames of at most 256 events, the last with `through` equal to the head — and only
-  then the live stream and the observation stream.
+  then the live stream and the observation stream. The backfill follows the `welcome` and the `clock` and
+  is sent as it is read: a client is welcomed without waiting for its history. Its first backfill frame
+  may still wait while the server reads up to its cursor — the history is judged from the world's first
+  fact, so a cursor near the head waits for nearly the whole read. A history that cannot be opened is
+  answered `cursor_unavailable` before anything is granted; one that fails part-way, or a backfill the
+  client stops reading, ends with `refused { code: "lagged" }` and `closing { reason: "lagged" }`, after
+  frames whose `through` is a valid cursor (§5.5).
 - **Where a backfill comes from.** A persisted world replays it from its save, judged by the same rule
   as the live stream; that is the function `mineworld perceived` runs, so a client's stream and the
   export of the same save agree fact for fact. A world with no save keeps no history beyond its
@@ -758,6 +806,24 @@ is drawn (a short glide, a snap) is the client's.
 Turning on the spot is a `move` to the same position with a new `facing`. A world that models no
 continuous position moves within a place and through passages with `local: null`.
 
+**Walking somewhere** (`DECISIONS.md` `ARC-75`, `ARC-391`). A client asks `walk-to { to }` once; the
+server plans the route and walks it as world time passes — one stride per world second at the walker's
+speed, 1 340 mm/s unless the world or the person says otherwise. There is no request for a stride
+(`walk-step` was removed by `ARC-391`; a client that sends it is answered `unavailable`). A walking
+person is disclosed to whoever perceives them as
+`walking { destination, next, speed_mm_s }`, and a person is told their own speed as
+`gait { speed_mm_s }`. A client draws a walk — anybody's, its own player's included — by interpolating
+the disclosed positions at `speed_mm_s × time_scale` millimetres per wall second (`time_scale` from the
+welcome and the `clock` frame, §5, `ARC-69`); at time scale 12 that is 16 m/s on screen, which is the
+honest picture of a fast-forwarded world. A `move` ends the walk (`walk-ended { stopped }`).
+
+**A player's keys** remain client physics reported by `move`. A client that moves its player at
+`own speed_mm_s × time_scale` (`pr-research-parity.md` Q-RP-2 A) reports a `move` every
+`max(500 mm, drawn speed ÷ 8 per second)`, never more than 1 900 mm ahead of the last accepted position,
+so that every request stays within `MAX_STRIDE` and below a budget of 10 requests per second. With
+`MAX_STRIDE` 2 m and that budget no budgeted client walks faster than 20 m/s of wall time: at 24× the
+keys are capped below everybody else's speed until a world-time speed bound on `move` exists.
+
 ## 7. Numbers, and the one rule a client with a single number type must follow
 
 **Identities are decimal strings.** `EntityId`, `EventId`, `ActionId`, `ProcessId` and `SessionId` are
@@ -854,6 +920,7 @@ server whose `PROTOCOL.md` lists it as landed.
 | `POST /admin/stop` (a graceful stop as a host command, §11.2) | TW-e (`pr-tw-e-set-c-world-clock-clients.md` §5.6; `ARC-268`) — **landed** | `404`, as any unknown path; the server stops only on Ctrl-C (and on Windows Ctrl-Break, console close, logoff, shutdown) |
 | seat grants (`mineworld server --grant`, presented in `join.invite`, §4.1); refusal `not_granted` (checks 4a and 6); `credential` in `GET /admin/sessions` (§11.2) | S27-a (`ARC-97`) — **landed** | no grant exists, so `not_granted` is never sent; no `credential` field |
 | the per-seat request budget (§8, `--request-budget`); refusal `rate_limited`; `refused.retry_after_ms`, on `rate_limited` only | S27-a (`ARC-97`) — **landed** | no budget: `rate_limited` is never sent and no `refused` frame carries `retry_after_ms` |
+| `wording` on a `PerceivedEvent`, an `Affordance` and a `result` (§§5.2, 5.4) | FR-1 (`pr-fr-worded-facts.md`, `ARC-396`) — **landed** | absent: no pack words anything |
 
 **Within revision 2, an additive refusal code reaches only a client that causes it.** S27-a's two codes
 are added to revision 2 rather than raising `protocol`, because neither can reach a client that keeps

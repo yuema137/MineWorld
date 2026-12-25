@@ -29,8 +29,8 @@ use super::WorldRuntime;
 use crate::host::{Backfill, Perceived, PerceivedStart, Streamed, SubscriptionId, WireFact};
 use crate::perception::PerceptionContext;
 use crate::protocol::{
-    ClosingReason, PayloadForm, PerceivedJoin, Refusal, RefusalCode, SessionId, report_not_json,
-    wire_fact,
+    ClosingReason, FactReader, PayloadForm, PerceivedJoin, Refusal, RefusalCode, SessionId,
+    report_not_json, wire_fact,
 };
 use crate::seats::Departure;
 
@@ -136,10 +136,22 @@ impl WorldRuntime {
         }
     }
 
+    /// Tells each hosted seat's controller of `fact` when its Person perceives it, judged right after it was
+    /// recorded, exactly as a subscriber's stream is judged (`ARC-392`: reply consults).
+    fn hear(&mut self, fact: &EventEnvelope) {
+        let world = self.world.world().read();
+        let audience = &self.audience;
+        self.table.hear(
+            fact,
+            |seat| world.resolve_key(seat).ok(),
+            |observer| audience.admits(fact, observer),
+        );
+    }
+
     fn learn_one(&mut self, fact: &EventEnvelope) {
         self.audience.record(fact);
+        self.hear(fact);
         self.head = Some(fact.id());
-        let mut rendered: Option<WireFact> = None;
         let mut lagged = Vec::new();
         let (event_backlog, perceived_backlog) =
             (self.config.event_backlog, self.config.perceived_backlog);
@@ -150,12 +162,20 @@ impl WorldRuntime {
             if !self.audience.admits(fact, subscriber.observer) {
                 continue;
             }
-            let wire = match &rendered {
-                Some(wire) => Arc::clone(wire),
-                None => match render(fact) {
-                    Some(wire) => Arc::clone(rendered.insert(wire)),
-                    None => continue,
-                },
+            // Rendered per observer: the owning pack words the fact for this observer, judged now, as it
+            // is recorded (`ARC-396`, I-FR-3).
+            let context = PerceptionContext::new(
+                self.world.world(),
+                subscriber.observer,
+                fact.at(),
+                &self.recent,
+            );
+            let reader = FactReader::Live {
+                context: &context,
+                perception: self.perception.as_ref(),
+            };
+            let Some(wire) = render(fact, reader) else {
+                continue;
             };
             subscriber.events.push_back(Arc::clone(&wire));
             if subscriber.events.len() > event_backlog {
@@ -164,6 +184,7 @@ impl WorldRuntime {
             }
             if let Some(perceiving) = &mut subscriber.perceiving {
                 perceiving.pending.push(wire);
+                self.perceived_peak = self.perceived_peak.max(perceiving.pending.len());
                 if perceiving.pending.len() > perceived_backlog {
                     lagged.push(subscriber.subscription);
                 }
@@ -210,9 +231,10 @@ impl WorldRuntime {
         }
     }
 
-    /// Releases a connection whose perceived stream overflowed: it is told `lagged`, and its seat is
-    /// held as for a dropped socket, so that it resumes with its `resume` and its cursor.
-    fn lag(&mut self, subscription: SubscriptionId) {
+    /// Releases a connection whose perceived stream overflowed — or whose backfill stalled or failed
+    /// (pr-ca13 §4) — : it is told `lagged`, and its seat is held as for a dropped socket, so that it
+    /// resumes with its `resume` and its cursor.
+    pub(super) fn lag(&mut self, subscription: SubscriptionId) {
         self.release(subscription, ClosingReason::Lagged);
         self.table.depart(
             subscription,
@@ -322,9 +344,9 @@ impl WorldRuntime {
     }
 }
 
-/// A fact in its wire form, rendered once however many connections learned of it.
-fn render(fact: &EventEnvelope) -> Option<WireFact> {
-    match wire_fact(fact) {
+/// A fact in its wire form, for one reader.
+fn render(fact: &EventEnvelope, reader: FactReader<'_>) -> Option<WireFact> {
+    match wire_fact(fact, reader) {
         Ok((event, form)) => {
             if form == PayloadForm::NotJson {
                 report_not_json(fact.event_type());

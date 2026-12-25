@@ -32,6 +32,9 @@ mineworld-sleep = { path = "../../systems/sleep" }
 # pack and depends on none, so ARC-35 check 2 holds; the market itself is read by slug (ARC-182).
 mineworld-notices = { path = "../../systems/notices" }
 mineworld-packages = { workspace = true }
+# The typed reader of a seat's own disclosed attributes, for a vote's stance term (ARC-380): the model
+# crate every consumer reads attributes through, never the `attributes` pack (as `motivated`).
+mineworld-attributes-model = { workspace = true }
 # The parameter block's JSON Schema, for the generated reference (ARC-90): the commute policy (ARC-282).
 schemars = { workspace = true }
 serde = { workspace = true }

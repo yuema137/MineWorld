@@ -1285,9 +1285,37 @@ Observation
     self_location     where the observer itself is
     entities          the entities exposed to it, each with only the
                       components this observer is entitled to
-    events            the Events this observer is entitled to have learned of
-    affordances       what this observer may attempt, and the world's answer
+    events            the Events this observer is entitled to have learned of,
+                      each optionally with its Wording
+    affordances       what this observer may attempt, and the world's answer,
+                      each optionally with its Wording
 ```
+
+**Wording** (`ARC-396`). A perceived Event, an Affordance and the refusal an outcome carries may each carry a
+**Wording**: the owning System Pack's plain, factual English sentence about that one fact, offer or refusal, *as this
+observer perceives it*, with the entities and quantities it mentions kept as typed references rather than spelled
+into the text:
+
+```text
+Wording
+    text      one line, at most 280 bytes; references written {0}, {1}, …
+    refs      in order, each one of:
+                entity   { id, as: person | place | organization | item }   named by the reader from what the
+                                                                             observer perceived, else
+                                                                             "someone" / "somewhere" / "an item"
+                kind     item kind id                                         named from the item catalogue
+                amount   { value, unit }                                      formatted by the unit's disclosed record
+                instant  world time                                           "Day n HH:MM"
+                duration seconds                                              "33 minutes"
+    rule      optional: the rule that produced the fact or refusal — { provision id, title }
+```
+
+The owner of the fact (the System whose vocabulary the event type is), the System that provides the offered
+action, or the System that resolved a refused action writes the sentence and its perspective; no Controller, client
+or kernel composes domain text (I-FR-1). A reader only substitutes the references, which needs no domain meaning.
+A Wording is presentation under `ARC-129`'s rules: it is never a fact, never part of a payload, a digest, a save or
+a resume comparison. It is still a language-model Controller's input, so changing one is a prompt change. A fact
+with no Wording is the same bytes as before the term existed.
 
 For example, a perceived Person's entry carries, among its components, the `traits` component filtered for
 this observer (§4.5): the holder's own observation lists every non-hidden attribute value, and another
@@ -1324,10 +1352,11 @@ contracts rather than conventions:
 1. **The reason is carried, not just the refusal.** A client told only *that* something is
    unavailable can grey it out; one told `TooFarAway` can say so, and a player who is told
    nothing learns nothing.
-2. **No display text.** The Affordance names the action type and the target; the client maps the
-   type to its own wording and reads the target's *name* from a component of that target in the
-   same Observation. A name is world data and must not be invented by a client, while wording and
-   language are presentation and must not be invented by the kernel.
+2. **No display text but the owner's Wording.** The Affordance names the action type and the target;
+   a client maps the type to its own wording, or shows the optional Wording the providing System
+   wrote (§15.1), and reads the target's *name* from a component of that target in the same
+   Observation. A name is world data and must not be invented by a client, while wording and
+   language are presentation and must not be invented by the kernel or by a client.
 3. **The requirement travels unevaluated.** A client can show what an action needs — a reach, a
    place — without checking it. Checking remains the server's, in one implementation shared by
    every client (§6.2).
@@ -1389,11 +1418,13 @@ nor of `Process` or `Event`.
 
 ```text
 calendar time   WorldTime. Every Event, every Process wake-up and every Observation is stamped in it;
-                dates, the sun, weather, routines, shifts and wages are functions of it. A System Pack
-                gives it a meaning (a calendar pack says which date an instant is); the kernel does not.
-embodied time   real (wall-clock) time as a body experiences it: how fast a player walks, how long a
-                line takes to type, how long an animation or a physics impulse plays. NOT a world
-                quantity: no Event, Component, Process or rule carries it. It exists only as the
+                dates, the sun, weather, routines, shifts and wages are functions of it, and so is
+                walking: a walk is movement's Process, one stride per world second at the walker's
+                speed (ARC-391). A System Pack gives it a meaning (a calendar pack says which date an
+                instant is); the kernel does not.
+embodied time   real (wall-clock) time as a body experiences it: how long a line takes to type, how
+                long an animation or a physics impulse plays, how fast a player's keys move them. NOT a
+                world quantity: no Event, Component, Process or rule carries it. It exists only as the
                 cadence at which embodied inputs reach the server.
 time scale      world seconds per wall second while a hosted world runs (an integer ≥ 1). Host pacing,
                 not world state.
@@ -1404,8 +1435,11 @@ Rules that follow:
 
 1. No System Pack, Controller decision or Event depends on the time scale or on paused. Only the host
    and the clients see them.
-2. A per-request rule — a stride, an impulse, a spoken line — is resolved at the instant its
+2. A per-request rule — a `move`, an impulse, a spoken line — is resolved at the instant its
    `ActionIntent` arrives, so the time scale cannot reach it.
+5. Walking is calendar time (`ARC-391`, reversing `ARC-67` item 2 for walking): the same world, seed and
+   requests give the same walk durations in every host. At time scale *s* a walk is therefore drawn *s*
+   times faster on screen; no rule reads *s* to correct it.
 3. Headless `run` has no time scale: it advances calendar time as fast as the machine allows.
 4. A calendar's local midnight is every multiple of 86 400 s from instant 0, the convention every
    calendar-driven pack shares.

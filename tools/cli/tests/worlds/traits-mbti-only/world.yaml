@@ -1,0 +1,34 @@
+# Traits MBTI Only — a test-only World Pack: not a reference world. Its one attribute pack is traits-mbti,
+# required from <repo>/entities with --packs, and its two people are sampled from us-adults-mbti-pooled alone.
+#
+# It exists because a world like it was refused twice on 2026-12-14: by the pack loader (a `tools/` directory
+# inside the pack) and by the labels check (the pack's zh_Hans file lacked the joining words, BadLabelFile).
+# Nothing in any crate names this world; `tools/cli/tests/traits_mbti_only.rs` reads it by path.
+
+world:
+  id: traits-mbti-only
+  name: Traits MBTI Only
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+requires:
+  traits-mbti: "^1"
+
+systems:
+  - presence
+  - naming
+  - attributes
+
+configure:
+  - attributes
+
+places:
+  - cafe
+
+population: [ivy, ed]
+
+seats: [ivy, ed]

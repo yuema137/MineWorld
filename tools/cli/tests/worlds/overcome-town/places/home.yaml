@@ -1,0 +1,7 @@
+tags: [residential]
+note: Bob's home, one doorway onto the park.
+
+passages:
+  - to: park
+    here: { x: 1000, y: 0 }
+    there: { x: 0, y: 1000 }

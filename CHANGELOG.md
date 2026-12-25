@@ -25,6 +25,11 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 - The rule controller's needs policy gains `wake_spread_minutes` (default 0): people wake across the morning
   instead of all at the night's end. Market Town sets 180 minutes, so its residents wake between 06:00 and
   09:00, as the American Time Use Survey shows people do.
+- Provisions: a `governance` pack lets a world declare rules its residents vote into force or out of it
+  (`configure/governance.yaml`), and a pack's Interaction List section may say what changes while one is in
+  force (`while: <provision>`); `employment` answers it, so a vote can turn lateness fines on. Rule and motivated
+  seats vote by a stance written as data (`ARC-380`). A save of a world that enables `employment` made by an
+  earlier build needs that build (employment's version is now 3).
 
 ### Changed
 
@@ -64,6 +69,9 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
   from which a walk leads back to where they stood, and an arrival is placed only at such a point (bodies v11; ARC-330
   note F-Ni-3). A world that places a person where no walk leads to any door of their place, or a door where no
   walk can start, is refused at load, `bodies-sealed-in`. Saves from before do not load.
+- A sleeper lying in the way out of a crowded room now steps aside even when the people asleep around them leave no
+  free spot: one or two of them shift over to make room (Market Town, F-Ni-4; bodies v12; ARC-330 note F-Ni-4). Saves
+  from before do not load.
 - `uv sync` in a fresh clone no longer picks Python 3.15, for which `python-fcl` ships no build: the Python
   packages now require Python 3.12 to 3.14. Guide chapter 01 now gives the install commands for
   Git LFS and Rust and names the C compiler a build needs; the server lines shown in chapters 06 and 14 match the

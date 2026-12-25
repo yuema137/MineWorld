@@ -145,7 +145,7 @@ mod tests {
     /// The section's defaults are fixed before any run (`ARC-23`, I-Na-8) and pinned to the version.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(SleepSystem::VERSION.get(), 2);
+        assert_eq!(SleepSystem::VERSION.get(), 3);
         assert_eq!(
             <SleepSystem as InteractionSection>::CONFIGURED_SCHEMA_VERSION,
             EventSchemaVersion::new(2)

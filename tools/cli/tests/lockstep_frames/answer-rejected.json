@@ -1,0 +1,3 @@
+{ "t": "answer", "seat": "alice",
+  "result": { "t": "result", "action_id": "43", "result": { "rejected": "too_far_away" } },
+  "perceived": [], "through": null }

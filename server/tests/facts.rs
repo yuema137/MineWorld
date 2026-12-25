@@ -20,6 +20,8 @@ mod support;
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
+use std::ops::ControlFlow;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -27,8 +29,8 @@ use futures_util::{SinkExt, StreamExt};
 use mineworld_contracts::{ActionId, EntityId, EventEnvelope, EventId, Visibility};
 use mineworld_server::{
     ClosingReason, EventPerception, HistoryUnavailable, HostConfig, HostError, HostedWorld,
-    JoinRequest, OfferedResume, PerceivedHistory, PerceivedJoin, PerceivesNothing, RefusalCode,
-    ServerFrame, SessionId, Streamed, WorldHost, app,
+    JoinRequest, OfferedResume, PerceivedHistory, PerceivedJoin, PerceivesNothing, ReadEnd,
+    RefusalCode, ServerFrame, SessionId, Streamed, WorldHost, app,
 };
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
@@ -70,8 +72,10 @@ impl PerceivedHistory for TableHistory {
         observer: EntityId,
         since: Option<EventId>,
         through: EventId,
-    ) -> Result<Vec<EventEnvelope>, HistoryUnavailable> {
-        Ok(self
+        stop: &AtomicBool,
+        each: &mut dyn FnMut(EventEnvelope) -> ControlFlow<()>,
+    ) -> Result<ReadEnd, HistoryUnavailable> {
+        let facts: Vec<EventEnvelope> = self
             .0
             .lock()
             .expect("sound")
@@ -79,8 +83,51 @@ impl PerceivedHistory for TableHistory {
             .filter(|fact| since.is_none_or(|since| fact.id() > since) && fact.id() <= through)
             .filter(|fact| admitted(fact, observer))
             .cloned()
-            .collect())
+            .collect();
+        Ok(offer(facts, stop, each))
     }
+
+    fn verify(&self, _at: Option<EventId>) -> Result<(), HistoryUnavailable> {
+        Ok(())
+    }
+}
+
+/// Offers `facts` to `each` in order, as a history does: stopped by a `Break` or by `stop`.
+fn offer(
+    facts: impl IntoIterator<Item = EventEnvelope>,
+    stop: &AtomicBool,
+    each: &mut dyn FnMut(EventEnvelope) -> ControlFlow<()>,
+) -> ReadEnd {
+    for fact in facts {
+        if stop.load(Ordering::Relaxed) || each(fact).is_break() {
+            return ReadEnd::Stopped;
+        }
+    }
+    ReadEnd::Completed
+}
+
+/// Everything `history` offers for one read, collected: what an in-process caller reads.
+fn read_all(
+    history: &dyn PerceivedHistory,
+    observer: EntityId,
+    since: Option<EventId>,
+    through: EventId,
+) -> Vec<EventEnvelope> {
+    let mut facts = Vec::new();
+    let end = history
+        .perceived(
+            observer,
+            since,
+            through,
+            &AtomicBool::new(false),
+            &mut |fact| {
+                facts.push(fact);
+                ControlFlow::Continue(())
+            },
+        )
+        .expect("readable");
+    assert_eq!(end, ReadEnd::Completed);
+    facts
 }
 
 /// `support`'s world, perceiving no observation of its own (so `events` holds only what the server
@@ -320,13 +367,15 @@ async fn an_overflowing_perceived_stream_is_released_lagged_and_resumes_without_
     let start = again.perceived().expect("a perceived start").clone();
     let backfill = start.backfill.expect("facts were missed");
     assert_eq!(backfill.since, Some(cursor));
-    let missed: Vec<u64> = backfill
-        .history
-        .perceived(again.observer(), backfill.since, backfill.through)
-        .expect("readable")
-        .iter()
-        .map(|fact| fact.id().raw())
-        .collect();
+    let missed: Vec<u64> = read_all(
+        &*backfill.history,
+        again.observer(),
+        backfill.since,
+        backfill.through,
+    )
+    .iter()
+    .map(|fact| fact.id().raw())
+    .collect();
 
     host.submit(
         alice.observer(),

@@ -43,6 +43,10 @@ const CAMERA_MASK := LAYER_WORLD | LAYER_ART | LAYER_OBJECTS | LAYER_CAMERA
 ## scene rays mask `LAYER_WORLD` (the camera also `LAYER_CAMERA`), so none of them ever stands on, stops at or aims
 ## at an aid.
 const LAYER_WALK_AID := 64
+## What only the targeting ray meets (`SliceTargeting.RAY_MASK`): a depicted sit point's pick volume (PR S34-f C5,
+## `SlicePlayerSeat`), so E acts on the seat the eye is on. Nothing collides with it, the camera boom passes it and the
+## feet's rays never stand on it.
+const LAYER_TARGET := 128
 ## The walk aid's slope: the street kerb's, inside the controller's 52-degree floor limit (`Player`).
 const WALK_AID_DEG := 21.0
 ## A walk aid's thickness under its sloped face (a size of a collider, not a rule).

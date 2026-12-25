@@ -1,0 +1,12 @@
+# motivation's felt words in Simplified Chinese (pr-mt1-traits-social.md D-MT1-5; ARC-129 as amended, the
+# label-pack rules of mineworld-authoring). English is the pack's own declaration
+# (systems/motivation/src/felt.rs). Only owned motives are felt; food and sleep are worded by needs.
+format: 1
+locale: zh_Hans
+states:
+  company:
+    label: 陪伴
+    words: { content: 满足, wanting-company: 想有人陪, lonely: 孤单 }
+  solitude:
+    label: 独处
+    words: { content: 满足, had-enough-company: 社交够了, craving-solitude: 渴望独处 }

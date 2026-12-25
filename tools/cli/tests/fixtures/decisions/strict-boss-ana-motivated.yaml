@@ -1,0 +1,16 @@
+# The bakery's manager on `motivated`, as strict as that model can be, and everybody else late on `rule`: she fines
+# (`ARC-407`; `tools/cli/tests/own_will.rs`).
+models:
+  rule:
+    parameters:
+      commute:
+        mode: at-boundary
+  motivated:
+    parameters:
+      base:
+        penalize: 1000
+      curve:
+        strictness: [[0, 1000], [20, 1000]]
+default: rule
+assign:
+  - { seat: ana, model: motivated }

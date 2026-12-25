@@ -62,12 +62,14 @@ class ProtocolViolation(MineWorldError):
 
 class SessionClosed(MineWorldError):
     """The session ended. `reason` is the server's `closing` reason, or `None` when the socket dropped
-    without one."""
+    without one. `socket`, when given, says how the socket closed (its close code and reason, #813); it is
+    for a reader of the message and changes nothing a caller branches on."""
 
-    def __init__(self, reason: ClosingReason | None) -> None:
-        super().__init__(
+    def __init__(self, reason: ClosingReason | None, socket: str | None = None) -> None:
+        message = (
             f"the session is closed: {reason}"
             if reason
             else "the connection dropped without closing"
         )
+        super().__init__(message if socket is None else f"{message} ({socket})")
         self.reason: ClosingReason | None = reason

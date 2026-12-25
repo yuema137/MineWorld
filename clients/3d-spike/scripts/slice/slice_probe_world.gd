@@ -149,7 +149,7 @@ func _target_check() -> void:
 		print("FAIL: no --server= given")
 		return
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)
@@ -290,7 +290,7 @@ func _link_check() -> void:
 		print("FAIL: no --server= given")
 		return
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	if not link.client.is_seated():
@@ -473,7 +473,7 @@ func _conversation_frames() -> void:
 		print("FAIL: no --server= given")
 		return
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)
@@ -778,7 +778,7 @@ func _settings_check() -> void:
 	link.client.submitted_request.connect(func(token: String, request: Dictionary) -> void:
 		print("REQUEST ", JSON.stringify({"token": token, "request": request})))
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	_set_check(link.client.is_seated(), "seated")
@@ -979,7 +979,7 @@ func _controls_check() -> void:
 	link.client.submitted_request.connect(func(token: String, request: Dictionary) -> void:
 		print("REQUEST ", JSON.stringify({"token": token, "request": request})))
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	_set_check(link.client.is_seated(), "seated")
@@ -1141,7 +1141,7 @@ func _cast_frames() -> void:
 		print("FAIL: no --server= given")
 		return
 	var waited := 0.0
-	while waited < 10.0 and not link.has_first_view():
+	while waited < 10.0 and not link.is_placed():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(1.5)
@@ -1397,6 +1397,7 @@ func _station_walk() -> void:
 ## controller, as a player would; prints `OBSERVE READY {"place": …}` and stands there, drawing whoever the
 ## world shows, until the file `--observe-until=<path>` exists or `--watch=<s>` (default 300) has passed;
 ## then `OBSERVE DONE`. What it drew is in `--observe-log=` (`SliceLink._log_drawn`). It names no place.
+## With `--observe-here` (PR S34-f C4) it stays in the seat's own place instead, standing where it was seated.
 func _observe_from_street() -> void:
 	print("== S33-i -- an observer on the street ==\n")
 	var link := slice.link
@@ -1408,7 +1409,7 @@ func _observe_from_street() -> void:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	await _hold(0.8)
-	var street := link.layout.street
+	var street := link.here if "--observe-here" in OS.get_cmdline_user_args() else link.layout.street
 	if street == "" or (link.here != street and not await _cross(link, street)):
 		_exit_code = 1
 		print("FAIL: could not step out onto the street (%s); in %s\n\nOBSERVE FAILED" % [street, link.here])

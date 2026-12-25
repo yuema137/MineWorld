@@ -52,7 +52,11 @@ from mineworld_cognition.memory.scopes.interface import RecallQuery as RecallQue
 from mineworld_cognition.memory.scopes.interface import SectionKey
 from mineworld_cognition.memory.scopes.interface import SectionLine as SectionLine
 
-LINE_BYTES = 160
+LINE_BYTES = 320
+"""One memory line, its citation token included. 160 until FR-1 (N2 of `_reviews/861-20261214.md`, the
+coordinator's ruling of 2026-12-22): an owner's wording may be 280 bytes (`MAX_WORDING_BYTES`,
+`contracts/src/wording.rs`), and its line adds the `Day n HH:MM: ` prefix, a rule title and the citation, so a
+160-byte cut ended a staff notice before its cap. Section budgets are unchanged."""
 SECTION_BYTES = 6000
 ELLIPSIS = "…"
 

@@ -41,9 +41,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::codec;
 use crate::event::NeedsAssigned;
-use crate::level::{MAX, Rates};
+use crate::level::{Curve, MAX, Rates};
 use crate::section::EATING;
 use crate::system::NeedsSystem;
+use crate::three_process::ThreeProcess;
 
 /// The system `sleeping` requires.
 pub const SLEEPING: SystemId = SystemId::from_static("sleep");
@@ -216,6 +217,117 @@ impl ParameterBound<HungerModel> for EitherModel {
     }
 }
 
+/// How tiredness moves (`pr-ps1-sleep-pressure.md` D-PS1-1; the `hunger_model` precedent, `ARC-370`).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum TirednessModel {
+    /// A linear rise awake and a proportional fall asleep (`ARC-284`, Q-Nc3-5): today's behaviour.
+    Linear,
+    /// The Three-Process Model of Alertness: S, C, U and W, with felt sleepiness on the KSS.
+    ThreeProcess,
+}
+
+impl core::fmt::Display for TirednessModel {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::Linear => "linear",
+            Self::ThreeProcess => "three-process",
+        })
+    }
+}
+
+/// The bound of [`TirednessModel`]: either.
+pub struct EitherTirednessModel;
+
+impl ParameterBound<TirednessModel> for EitherTirednessModel {
+    fn admits(&self, _: &TirednessModel) -> bool {
+        true
+    }
+
+    fn describe(&self) -> String {
+        "linear or three-process".to_owned()
+    }
+}
+
+/// The bound of [`ThreeProcess`]: a model whose asymptotes, break level and rates make sense.
+pub struct ValidModel;
+
+impl ParameterBound<ThreeProcess> for ValidModel {
+    fn admits(&self, value: &ThreeProcess) -> bool {
+        value.is_valid()
+    }
+
+    fn describe(&self) -> String {
+        "constants with 0 < la < bl < ha ≤ 100 000, positive rates and a negative KSS slope"
+            .to_owned()
+    }
+}
+
+/// The four KSS thresholds, in tenths, between the five sleepiness words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct SleepinessThresholds(pub [u16; 4]);
+
+impl core::fmt::Display for SleepinessThresholds {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let [a, b, c, d] = self.0;
+        write!(f, "[{a}, {b}, {c}, {d}]")
+    }
+}
+
+/// The bound of [`SleepinessThresholds`]: four tenths in 11 … 90, strictly increasing.
+pub struct AscendingKss;
+
+impl ParameterBound<SleepinessThresholds> for AscendingKss {
+    fn admits(&self, value: &SleepinessThresholds) -> bool {
+        let [a, b, c, d] = value.0;
+        a > 10 && a < b && b < c && c < d && d <= 90
+    }
+
+    fn describe(&self) -> String {
+        "four KSS tenths in 11 … 90, strictly increasing".to_owned()
+    }
+}
+
+/// The raw KSS, in tenths, at which a person falls asleep where they are; none by default.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(transparent)]
+pub struct OvercomeLimit(pub Option<u16>);
+
+impl core::fmt::Display for OvercomeLimit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self.0 {
+            Some(tenths) => write!(f, "{tenths}"),
+            None => f.write_str("none"),
+        }
+    }
+}
+
+/// The bound of [`OvercomeLimit`]: none, or 50 … 150 tenths.
+pub struct OvercomeBound;
+
+impl ParameterBound<OvercomeLimit> for OvercomeBound {
+    fn admits(&self, value: &OvercomeLimit) -> bool {
+        value.0.is_none_or(|tenths| (50..=150).contains(&tenths))
+    }
+
+    fn describe(&self) -> String {
+        "none, or KSS tenths in 50 … 150".to_owned()
+    }
+}
+
+/// A three-process parameter written in a `linear` world (D-PS1-1; `ARC-370`'s rule).
+pub const TIREDNESS_PARAMETER_CONFLICT: RejectionCode =
+    RejectionCode::from_static("needs-tiredness-parameter-conflict");
+
+/// `overcome_from_kss_tenths` set where tiredness is not `three-process` (Q-PS-9).
+pub const OVERCOME_NEEDS_THREE_PROCESS: RejectionCode =
+    RejectionCode::from_static("needs-overcome-needs-three-process");
+
 mineworld_sdk::parameters! {
     /// What a world may choose about hunger and tiredness.
     pub struct NeedsParameters, partial NeedsPartial {
@@ -249,6 +361,29 @@ mineworld_sdk::parameters! {
         thresholds: Thresholds = Thresholds([400, 600, 900]), StrictlyIncreasing;
         /// What restores each need: hunger from [eating], tiredness from [sleeping].
         restore: Restore = Restore::default(), ClosedRestorers;
+        /// How tiredness moves: `linear` (the rates above, today's behaviour) or `three-process` (the
+        /// Three-Process Model of Alertness, Åkerstedt & Folkard 1995/1997, with felt sleepiness on the
+        /// Karolinska Sleepiness Scale). Base only.
+        tiredness_model: TirednessModel = TirednessModel::Linear, EitherTirednessModel;
+        /// The three-process model's constants, in integers: defaults from Åkerstedt, Folkard & Portin
+        /// (2004). Base only; only in `three-process`.
+        three_process: ThreeProcess = ThreeProcess::DEFAULT, ValidModel;
+        /// The hour of a person's circadian peak `p`, in minutes after midnight: 1 008 (16:48) by default
+        /// (Åkerstedt, Folkard & Portin 2004). May be scoped by actor (chronotype); only in `three-process`.
+        circadian_peak_minute: u16 = 1_008, 0 ..= 1_439;
+        /// The KSS tenths between the sleepiness words `alert`, `drowsy`, `sleepy`,
+        /// `struggling-to-stay-awake` and `fighting-sleep`: the scale's own .5 rounding, [55, 65, 75, 85].
+        /// Base only; only in `three-process`.
+        sleepiness_thresholds: SleepinessThresholds = SleepinessThresholds([55, 65, 75, 85]), AscendingKss;
+        /// The raw KSS, in tenths, at which a person falls asleep where they are, or none: 95 is the
+        /// extended KSS's level 10, "cannot keep awake", under the same .5 rounding (D-PS1-4). None by
+        /// default. Base only; requires `three-process`.
+        overcome_from_kss_tenths: OvercomeLimit = OvercomeLimit(None), OvercomeBound;
+        /// The tiredness an overcome sleep recovers to, which sets its alarm: 150. Base only.
+        overcome_wake_tiredness: u16 = 150, 0 ..= 1_000;
+        /// Minutes after an overcome sleep ended early before the person can be overcome again: 15.
+        /// Base only.
+        overcome_refractory_minutes: u16 = 15, 1 ..= 1_440;
     }
 }
 
@@ -274,9 +409,9 @@ impl InteractionSection for NeedsSystem {
         biography_configurable: false,
     }];
     const PARAMETER_ROLES: &'static [Role] = PERSON;
-    /// 3 since `meal_kcal` (`ARC-375`).
-    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(3);
-    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(3);
+    /// 3 since `meal_kcal` (`ARC-375`); 4 since `tiredness_model` and its parameters (PS-1).
+    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(4);
+    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(4);
     const FIELD_ROLES: &'static [(&'static str, &'static [Role])] = &[
         ("hunger_model", BASE),
         ("energy_kcal_per_day", PERSON),
@@ -287,30 +422,119 @@ impl InteractionSection for NeedsSystem {
         ("rest_per_hour", PERSON),
         ("thresholds", BASE),
         ("restore", BASE),
+        ("tiredness_model", BASE),
+        ("three_process", BASE),
+        ("circadian_peak_minute", PERSON),
+        ("sleepiness_thresholds", BASE),
+        ("overcome_from_kss_tenths", BASE),
+        ("overcome_wake_tiredness", BASE),
+        ("overcome_refractory_minutes", BASE),
     ];
 
     /// `eating` in the base restore requires `consumption`; `sleeping`, `sleep`. With nothing written
-    /// this is the defaults' answer: both.
+    /// this is the defaults' answer: both. Being overcome by sleep needs `sleep` too, whatever restores.
     fn requires(section: &Section<Self>) -> Vec<SystemId> {
         let restore = base_restore(section);
+        let overcome = section.entries.parameters.iter().any(|entry| {
+            entry
+                .fields
+                .overcome_from_kss_tenths
+                .is_some_and(|limit| limit.0.is_some())
+        });
         let mut systems = Vec::new();
         if restore.eating() {
             systems.push(EATING);
         }
-        if restore.sleeping() {
+        if restore.sleeping() || overcome {
             systems.push(SLEEPING);
         }
         systems
     }
 
-    /// The two models' parameters are exclusive (`ARC-370`): in `unitless`, `energy_kcal_per_day` and
-    /// `meal_kcal` (`ARC-375`) are refused wherever written; in `food-energy`, `hunger_per_hour` and `hunger_asleep_per_hour` are,
-    /// even shadowed, and a base entry must set `energy_kcal_per_day`.
+    /// Each model's parameters are exclusive of the other's (`ARC-370`), for hunger and for tiredness
+    /// alike, wherever written, even shadowed; see [`hunger_fields`] and [`tiredness_fields`].
     fn validate_authored(
         section: &Section<Self>,
         resolved: &Resolved<Self>,
     ) -> Result<(), ConfigurationRefusal> {
-        let model = resolved.base.parameters.hunger_model;
+        hunger_fields(section, resolved.base.parameters.hunger_model)?;
+        tiredness_fields(section, resolved.base.parameters.tiredness_model)
+    }
+
+    fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
+        codec::encode(resolved)
+    }
+
+    fn decode(payload: &[u8]) -> Result<Resolved<Self>, String> {
+        serde_json::from_slice(payload).map_err(|error| error.to_string())
+    }
+}
+
+/// The first entry setting `field`, refused with `code` and `detail`.
+fn written(
+    section: &Section<NeedsSystem>,
+    field: &str,
+    code: RejectionCode,
+    detail: impl FnOnce() -> String,
+) -> Result<(), ConfigurationRefusal> {
+    match section.entries_setting(field).into_iter().next() {
+        Some(entry) => Err(ConfigurationRefusal::Owner {
+            entry: Some(entry),
+            code,
+            detail: detail(),
+        }),
+        None => Ok(()),
+    }
+}
+
+/// In `linear`, every three-process parameter is refused, `overcome_from_kss_tenths` with its own code
+/// (Q-PS-9); in `three-process`, `tiredness_per_hour` and `rest_per_hour` are.
+fn tiredness_fields(
+    section: &Section<NeedsSystem>,
+    model: TirednessModel,
+) -> Result<(), ConfigurationRefusal> {
+    let not_of =
+        |field: &str| format!("'{field}' is not a parameter of the {model} tiredness model");
+    match model {
+        TirednessModel::Linear => {
+            written(
+                section,
+                "overcome_from_kss_tenths",
+                OVERCOME_NEEDS_THREE_PROCESS,
+                || "'overcome_from_kss_tenths' needs 'tiredness_model: three-process'".to_owned(),
+            )?;
+            for field in [
+                "three_process",
+                "circadian_peak_minute",
+                "sleepiness_thresholds",
+                "overcome_wake_tiredness",
+                "overcome_refractory_minutes",
+            ] {
+                written(section, field, TIREDNESS_PARAMETER_CONFLICT, || {
+                    not_of(field)
+                })?;
+            }
+            Ok(())
+        }
+        TirednessModel::ThreeProcess => {
+            for field in ["tiredness_per_hour", "rest_per_hour"] {
+                written(section, field, TIREDNESS_PARAMETER_CONFLICT, || {
+                    not_of(field)
+                })?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// In `unitless`, `energy_kcal_per_day` and `meal_kcal` (`ARC-375`) are refused wherever written; in
+/// `food-energy`, `hunger_per_hour` and `hunger_asleep_per_hour` are, even shadowed, and a base entry must
+/// set `energy_kcal_per_day`.
+fn hunger_fields(
+    section: &Section<NeedsSystem>,
+    model: HungerModel,
+) -> Result<(), ConfigurationRefusal> {
+    {
         let conflict = |field: &str| {
             section
                 .entries_setting(field)
@@ -354,14 +578,6 @@ impl InteractionSection for NeedsSystem {
             }
         }
     }
-
-    fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
-        codec::encode(resolved)
-    }
-
-    fn decode(payload: &[u8]) -> Result<Resolved<Self>, String> {
-        serde_json::from_slice(payload).map_err(|error| error.to_string())
-    }
 }
 
 /// The restore the section's base says: the last base entry setting it, else the default.
@@ -395,6 +611,10 @@ pub fn rates(parameters: &NeedsParameters) -> Rates {
         tiredness_per_hour: parameters.tiredness_per_hour,
         rest_per_hour: parameters.rest_per_hour,
         sleep_rests: parameters.restore.sleeping(),
+        tiredness: match parameters.tiredness_model {
+            TirednessModel::Linear => Curve::Linear,
+            TirednessModel::ThreeProcess => Curve::ThreeProcess(parameters.three_process),
+        },
     }
 }
 
@@ -407,7 +627,7 @@ mod tests {
     /// The section's defaults are fixed before any run (`ARC-23`, I-Nb-8) and pinned to the version.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(NeedsSystem::VERSION.get(), 3);
+        assert_eq!(NeedsSystem::VERSION.get(), 4);
         let defaults = NeedsParameters::default();
         assert_eq!(
             (

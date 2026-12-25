@@ -29,6 +29,8 @@ func _init() -> void:
 	_recorded()
 	_food_energy()
 	_nothing_disclosed()
+	_felt()
+	_felt_any_pack()
 	print("[needs] %s — %d failure(s)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(0 if _failures == 0 else 1)
 
@@ -127,9 +129,12 @@ func _recorded() -> void:
 		{"label": "coffee", "place": "2", "from": 25200, "punctual": false})
 	_claim("market town at night: no lateness", Needs.lateness(night), [])
 	var late := _fixture(directory, "commute-late")
+	# Re-recorded with `felt` (PS-1, SOURCE.md): each row carries the server's words per locale.
 	_claim("commute late: my needs, famished and exhausted", Needs.own_needs(late), [
-		{"need": "hunger", "word": "famished", "level": 1000},
-		{"need": "tiredness", "word": "exhausted", "level": 1000}])
+		{"need": "hunger", "word": "famished", "level": 1000, "texts": {
+			"en": {"state": "Hunger", "word": "famished"}, "zh_Hans": {"state": "饥饿", "word": "饿极了"}}},
+		{"need": "tiredness", "word": "exhausted", "level": 1000, "texts": {
+			"en": {"state": "Tiredness", "word": "exhausted"}, "zh_Hans": {"state": "疲倦", "word": "筋疲力尽"}}}])
 	_claim("commute late: awake, no sleep", Needs.asleep_of(late, "8"), {})
 	_claim("commute late: my next part is punctual", Needs.next_part(late),
 		{"label": "work", "place": "1", "from": 113400, "punctual": true})
@@ -218,3 +223,59 @@ func _food_energy() -> void:
 			Needs.own_needs(_energy_frame(2, reserve)), tiredness_only)
 	_claim("a food-energy record with no reserve block: no reserve row",
 		Needs.own_needs(_energy_frame(2, null)), [])
+
+
+# PS-1 D-PS1-3 (T-10): a row carries the server's words per locale from the record's `felt` list, and a
+# reader takes the matching offered locale, else English, else the slugs; the client catalogs hold no
+# need words any more (one route). Under three-process the sleepiness row has no number (no bar).
+func _felt() -> void:
+	var felt := [
+		{"state": "hunger", "word": "peckish", "band": 1, "bands": 4, "texts": {
+			"en": {"state": "hunger", "word": "peckish"}, "zh_Hans": {"state": "饥饿", "word": "有点饿"}}},
+		{"state": "sleepiness", "word": "drowsy", "band": 1, "bands": 5, "texts": {
+			"en": {"state": "sleepiness", "word": "drowsy"}, "zh_Hans": {"state": "困意", "word": "有点困"}}}]
+	var ana := _observation([{"component_type": "needs", "schema_version": 3, "payload": {"hunger_model": "unitless",
+		"hunger": 450, "tiredness": 430, "words": {"hunger": "peckish", "sleepiness": "drowsy"},
+		"sleepiness": {"kss_tenths": 58, "word": "drowsy"}, "tiredness_model": "three-process", "felt": felt}}])
+	var rows := Needs.own_needs(ana)
+	_claim("felt rows: the words map's needs, the sleepiness row without a bar",
+		rows.map(func(r: Dictionary) -> Array: return [r["need"], r["word"], r["level"]]),
+		[["hunger", "peckish", 450], ["sleepiness", "drowsy", -1]])
+	_claim("felt rows in English", rows.map(func(r: Dictionary) -> Dictionary: return Needs.row_text(r, "en")),
+		[{"need": "hunger", "word": "peckish"}, {"need": "sleepiness", "word": "drowsy"}])
+	_claim("felt rows in zh-Hans, the server's words",
+		rows.map(func(r: Dictionary) -> Dictionary: return Needs.row_text(r, "zh-Hans")),
+		[{"need": "饥饿", "word": "有点饿"}, {"need": "困意", "word": "有点困"}])
+	_claim("felt rows in a locale not offered read English", Needs.row_text(rows[0], "fr"),
+		{"need": "hunger", "word": "peckish"})
+	var old := Needs.own_needs(_observation([{"component_type": "needs", "schema_version": 1, "payload": {
+		"hunger": 640, "tiredness": 120, "words": {"hunger": "hungry", "tiredness": "ok"}}}]))
+	_claim("a record without felt reads its slugs, never a catalog word", Needs.row_text(old[0], "zh_Hans"),
+		{"need": "hunger", "word": "hungry"})
+
+
+# Red-team C1 on #848 (T-10): the HUD's rows come from every own record's `felt` — a fake second pack
+# (`affect`) reaches them with no client edit; `needs` adds its level (a bar) to its own states; a `felt`
+# list in somebody else's record is not mine.
+func _felt_any_pack() -> void:
+	var hunger := {"state": "hunger", "word": "peckish", "band": 1, "bands": 4, "texts": {
+		"en": {"state": "Hunger", "word": "peckish"}}}
+	var tense := {"state": "stress", "word": "tense", "band": 1, "bands": 3, "texts": {
+		"en": {"state": "Stress", "word": "tense"}, "zh_Hans": {"state": "压力", "word": "紧张"}}}
+	var obs := Observation.new({"observer": ME, "at": 0, "entities": [
+		{"id": ME, "entity_type": "person", "components": [
+			{"component_type": "needs", "schema_version": 3, "payload": {"hunger_model": "unitless", "hunger": 450,
+				"tiredness": 300, "words": {"hunger": "peckish"}, "felt": [hunger]}},
+			{"component_type": "affect", "schema_version": 1, "payload": {"felt": [tense]}}]},
+		{"id": BOB, "entity_type": "person", "components": [
+			{"component_type": "affect", "schema_version": 1, "payload": {"felt": [
+				{"state": "stress", "word": "calm", "band": 0, "bands": 3, "texts": {}}]}}]},
+	], "events": []})
+	_claim("own felt: every own record's states, in record order",
+		Needs.own_felt(obs).map(func(r: Dictionary) -> Array: return [r["need"], r["word"]]),
+		[["hunger", "peckish"], ["stress", "tense"]])
+	_claim("feeling rows: needs adds its level; the other pack's state has no bar",
+		Needs.feeling_rows(obs).map(func(r: Dictionary) -> Array: return [r["need"], r["level"]]),
+		[["hunger", 450], ["stress", -1]])
+	_claim("the other pack's state in zh-Hans, the server's words",
+		Needs.row_text(Needs.feeling_rows(obs)[1], "zh-Hans"), {"need": "压力", "word": "紧张"})

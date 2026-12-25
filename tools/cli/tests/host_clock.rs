@@ -370,7 +370,7 @@ async fn the_checkpoint_pause_rescale_and_restart_hold_through_the_binary() {
     .await;
     assert_eq!(
         captured.line_starting("[world] time scale").await,
-        "[world] time scale 12 (from world.yaml)"
+        "[world] time scale 1 (from world.yaml)"
     );
     drop(world_default);
 }

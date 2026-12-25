@@ -16,6 +16,12 @@ from typing import Literal
 
 StructuredOutput = Literal["json_schema", "json_object", "none"]
 Reasoning = Literal["unset", "off", "low", "medium", "high"]
+Effort = Literal["unset", "low", "medium", "high"]
+"""How much effort a model spends, separately from whether it deliberates (`Reasoning`). Only the Anthropic kind
+maps it (pr-haiku-backend.md D-H-3); `xhigh` and `max` are not offered."""
+PromptCache = Literal["off", "system"]
+"""Which part of a request the server may cache: nothing, or the system prefix. Only the Anthropic kind maps it
+(pr-haiku-backend.md D-H-11); a cache changes the bill and latency, never an answer."""
 TemperatureMode = Literal["send", "omit"]
 OutputLimit = Literal["max_tokens", "max_completion_tokens"]
 

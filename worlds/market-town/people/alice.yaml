@@ -24,10 +24,9 @@ appearance: { look: alice-moreau }
 # into 07:00–07:30 breaks them loudly, not mysteriously.
 #
 # Every part of a day here lasts at least four hours, and five or more where the way there is long (the
-# park and the store from the apartments). A headless run consults each person every fifteen minutes
-# and a stride is at most two metres, so crossing town takes about two and a half hours, nearly four
-# for one journey in ten (step-09 §9 E-C8): a shorter part of the day would be over before anybody
-# arrived.
+# park and the store from the apartments). That length was set when a headless run strode a walk once a
+# consult and crossing town took hours (step-09 §9 E-C8, L-12). Walks now take world time at 1.34 m/s in
+# every host (`ARC-391`), so crossing town is minutes; the parts keep their lengths as the routine's own.
 #
 # Her work part is `punctual` (PR LE, ARC-280): she means to be at the café at 05:30, not to set out
 # then, so whoever drives her leaves early enough to arrive by it — each controller in its own way.
@@ -35,6 +34,9 @@ routine:
   - { from: "05:30", place: cafe, label: work, punctual: true }
   - { from: "14:00", place: park, label: walk }
   - { from: "18:00", place: apartments, label: home }
+
+# Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
+home: { place: apartments }
 
 tags:
   - barista

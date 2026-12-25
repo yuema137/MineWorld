@@ -52,20 +52,23 @@ waits for, and a check whose work has not merged is recorded `NOT RUN`.
 
    ```sh
    git fetch origin
-   python3 scripts/trial_bundle.py --root ../_trial --smoke
+   gh workflow run release.yml --ref main -f draft=false      # D-7: the dry run, publishes nothing
+   python3 scripts/trial_bundle.py --root ../_trial --from-run <run id> --smoke
    ```
 
-   Use the machine's shared heavy-job slot when other builds run. On this machine, the build and smoke took
+   This makes one trial folder per platform (`macos-universal`, `linux-x86_64`, `linux-arm64`, `windows-x86_64`),
+   each with a carry zip for its machine ([`mvp-trial-checklist.md`](mvp-trial-checklist.md) §0). A macOS-only
+   trial built here is `python3 scripts/trial_bundle.py --root ../_trial --smoke`. Use the machine's shared heavy-job slot when other builds run. On this machine, the build and smoke took
    1283 s (21 min) on 2026-11-28 (`_trial/20261128-f0c06ae3/manifest.json`). The bundle holds 775 files and is
    541 MB uncompressed.
 2. Before playing, run MVP-0A's checklist (§1.1) on the bundle's source commit (`manifest.json` `source_sha`). This is
    B-0.
-3. Open `_trial/<date>-<sha8>/START-HERE.txt`. It has one start line each for 2D, 3D and 2D + 3D. All three modes
+3. Open `_trial/<date>-<sha8>/<target>/START-HERE.txt`. It has one start line each for 2D, 3D and 2D + 3D. All three modes
    play Market Town on one trial save (`trial-data/`), kept apart from the operator's normal saves.
 4. Follow [`mvp-trial-checklist.md`](mvp-trial-checklist.md) (operator copy: its `.zh-CN.md` mirror). It has 14
    checks. Each one names what it waits for. A check whose work has not merged is recorded `NOT RUN`.
 
-3D Market Town in the bundle is the trial's choice (`runtime/launch.toml`). The released 3D default stays Social
+3D Market Town is the trial's choice, made by its per-user profile `trial-data/cognition/profile.toml`; the bundle itself is unchanged. The released 3D default stays Social
 Café until the Q-LS7 gate passes (§4, D-8). The trial's 3D start time is a first observation, not that gate.
 
 ## 2. What is new since the 2026-11-23 trial
@@ -137,7 +140,7 @@ neck gate: CC-13a option 2, ruled 2026-12-05, implemented in #666 at `3a94c0db`)
 | --- | --- | --- | --- | --- | --- |
 | D-3 | after both | **Staggered departures (SD).** Seeded staggered departures. The design is frozen (2026-11-28) for implementation after the MVP. | Schedule it after the trials; schedule it now. | **Schedule it after the trials.** The trials show whether synchronized departures are visible; the wake spread (#656) already staggers the morning. | #584; `mvp1/pr-sd-staggered-departures.md` |
 | D-6 | MVP-0B | **Walker stops follow-up.** #576 cut `stopped-short` by about 9 % (68,259 → 62,221 on seed 7) against a frozen fall of 8,759. Most remaining stops are walker-to-walker or walker-to-idle, including door queues. | Open the walker rule-set design (yield, keep right, queue at the door; `pr-s35-ng-walkers.md`, reuse-first: Recast/Detour crowd rules); accept the remaining stops for MVP. | **Accept for MVP. Open the walker rule-set design after the trial**, using the trial's observations of check 3. | #576; `pr-s35-ng-walkers.md` |
-| D-7 | MVP-0B | **Linux and Windows trial bundles (B-5).** Build them through the CI release workflow's dispatch dry run. It builds and probes each bundle and publishes nothing, but it spends CI minutes and needs operator authorization. | Authorize one dry-run dispatch on the milestone head; macOS-only trial. | **Authorize one dry run on the MVP-0B milestone head.** The project supports all three platforms. The dry run is the existing path (#498, #529), with no public write. | #498, #529; `step-23-release.md` |
+| D-7 | MVP-0B | **Linux and Windows trial bundles (B-5).** Build them through the CI release workflow's dispatch dry run. It builds and probes each bundle and publishes nothing, but it spends CI minutes and needs operator authorization. | Authorize one dry-run dispatch on the milestone head; macOS-only trial. | **Authorize one dry run on the MVP-0B milestone head.** The project supports all three platforms. The dry run is the existing path (#498, #529), with no public write. | #498, #529; `step-23-release.md`. **Ruled 2026-12-13: as recommended**, two dry runs (one on main for PR TB, one on the milestone head; `pr-mvp0b-trial-bundle.md` Q-TB-1). |
 | D-8 | MVP-0B | **3D Market Town Q-LS7 gate.** 3D and 2D + 3D move to Market Town only after the frozen measurement passes: median of three interleaved runs against Social Café, ≤ 1.25× and ≤ 240 s; the market probe; a far-field screenshot judged by the operator. | Run the gate at the milestone; keep Social Café for 3D. | **Run the gate at the MVP-0B milestone** (the operator ruled "3D 实跑放到里程碑"). Put its far-field screenshot on the progress page. The trial bundle's 15.1 s client-ready time (warm cache, covered window, 2026-11-28) is not that measurement. | `pr-launcher-solo.md` Q-LS7 |
 
 ## 5. Merged since 2026-11-27

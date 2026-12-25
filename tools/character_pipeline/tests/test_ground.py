@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 from conftest import REPO_ROOT
 
-from mwcast import ground
+from mwcast import arm_record, ground
+from mwcast.tolerances import Tolerances
 
 
 def _row(body: str, walk_min: float) -> dict[str, object]:
@@ -137,8 +138,32 @@ ERROR: Failed to load script "res://pose_sheet.gd" with error "Compilation faile
 CLEAN_LOG = "Godot Engine v4.7.2\nhuman.gd: MW_Meshy imported roughness 0.80\n"
 
 
-def _probe_row(body: str, rest: float, low: float, high: float) -> dict[str, object]:
-    return {"id": body, "rest_mm": rest, "stand": {"min_mm": low, "max_mm": high}}
+def _probe_row(
+    body: str,
+    rest: float,
+    low: float,
+    high: float,
+    change: float = 40.0,
+    advanced: float = 13.133,
+    stall: float = 0.0,
+    readable: bool = True,
+    arms: str = "applied",
+) -> dict[str, object]:
+    """A probe row; by default an animated body (its pose changing over the loop, the 13.166 s clip played
+    through without a stall)."""
+    return {
+        "id": body,
+        "rest_mm": rest,
+        "stand": {"min_mm": low, "max_mm": high},
+        "stand_clip": {"arm_clearance": arms},
+        "stand_motion": {
+            "position_readable": readable,
+            "loop_change_deg": change,
+            "clip_advanced_s": advanced,
+            "clip_length_s": 13.166,
+            "longest_stall_s": stall,
+        },
+    }
 
 
 def _fake_probe(
@@ -191,7 +216,7 @@ def test_a_probe_whose_scripts_did_not_build_is_refused_not_judged(
 ) -> None:
     _fake_probe(monkeypatch, probe_log=BROKEN_LOG)
 
-    with pytest.raises(ground.GroundError, match='scripts did not build.*SkinArrays" not declared'):
+    with pytest.raises(ground.GroundError, match='did not build.*SkinArrays" not declared'):
         _run(tmp_path, [])
     assert ground.broken_build(BROKEN_LOG) == [
         'SCRIPT ERROR: Parse Error: Identifier "SkinArrays" not declared in the current scope.',
@@ -209,16 +234,66 @@ def test_an_import_error_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 def test_a_body_the_probe_never_animated_is_refused_whatever_godot_printed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # #704's shape with a clean log: every reading at the exports' sole depth, the Stand loop still
-    rows = [_probe_row("vera-lindgren", -0.0, -0.3, -0.2), _probe_row("elin-berg", -17.7, -17.7, -17.7)]
-    _fake_probe(monkeypatch, rows=rows)
+    # #704's shape with a clean log: every reading at the exports' sole depth, the pose unchanged over the
+    # loop and the clip's playback never advancing
+    frozen = _probe_row("elin-berg", -17.7, -17.7, -17.7, change=0.0, advanced=0.0, stall=13.1)
+    _fake_probe(monkeypatch, rows=[_probe_row("vera-lindgren", -0.0, -0.3, -0.2), frozen])
 
     with pytest.raises(ground.GroundError) as refused:
         _run(tmp_path, [VERA, ELIN])
     message = str(refused.value)
-    assert "elin-berg: the Stand loop did not move" in message
-    assert "(rest -17.7 mm, stand lowest -17.7 mm, stand highest -17.7 mm)" in message
+    assert "elin-berg: the Stand loop did not play" in message
+    assert "changed at most 0.0° over the loop, the clip advanced 0.0 s of 13.166 s" in message
     assert "vera-lindgren" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("change", "advanced", "stall"),
+    [
+        (40.0, 0.0, 13.1),  # posed but not playing (a clip stuck on one frame)
+        (0.0, 13.133, 0.0),  # a clip that advances but whose tracks never reach the skeleton
+        (40.0, 6.6, 6.5),  # half the clip played, then stopped (the old 0.5 threshold accepted it)
+        (40.0, 12.0, 1.2),  # most of the clip, with a stall longer than 1 s
+        (40.0, 6.6, 0.0),  # played without a stall, but at half rate: half the clip in the loop
+    ],
+)
+def test_a_loop_that_did_not_play_through_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: float, advanced: float, stall: float
+) -> None:
+    row = _probe_row("elin-berg", -0.0, -0.4, -0.3, change=change, advanced=advanced, stall=stall)
+    _fake_probe(monkeypatch, rows=[row])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: the Stand loop did not play"):
+        _run(tmp_path, [ELIN])
+
+
+def test_a_body_whose_lowest_point_never_moves_is_accepted_when_its_loop_played(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # hugo-marchetti on main: 0.0 mm at rest, at the Stand loop's lowest and at its highest, yet animated
+    hugo = ground.Body("hugo-marchetti", Path("hugo-marchetti/character.yaml"))
+    _fake_probe(monkeypatch, rows=[_probe_row("hugo-marchetti", 0.0, 0.0, 0.0)])
+
+    assert [r["id"] for r in _run(tmp_path, [hugo])["bodies"]] == ["hugo-marchetti"]  # type: ignore[index]
+
+
+def test_a_stand_position_that_cannot_be_read_is_refused_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # PR #738 review R1: a client tree whose layout the accessor does not follow reads no position
+    _fake_probe(monkeypatch, rows=[_probe_row("elin-berg", -0.0, -0.4, -0.3, readable=False)])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: no Stand position"):
+        _run(tmp_path, [ELIN])
+
+
+def test_a_row_without_the_motion_reading_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    row = _probe_row("elin-berg", -0.0, -0.4, -0.3)
+    del row["stand_motion"]
+    _fake_probe(monkeypatch, rows=[row])
+
+    with pytest.raises(ground.GroundError, match="elin-berg: no Stand motion reading"):
+        _run(tmp_path, [ELIN])
 
 
 @pytest.mark.parametrize(
@@ -281,3 +356,105 @@ def test_an_interpreter_without_the_contact_libraries_is_refused_before_godot_ru
     with pytest.raises(ground.GroundError, match="lacks libigl.*uv run --locked python"):
         _run(tmp_path, [])
     assert calls == []
+
+
+def test_the_gate_refuses_a_body_drawn_without_its_arm_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # PR S26-ac §4.5: the judged run forces the arm clearance on; a body whose table was missing or refused as
+    # stale is not the pose the client draws
+    from mwcast.tolerances import Tolerances
+
+    rows = [
+        _probe_row("vera-lindgren", -0.0, -0.3, -0.2),
+        _probe_row("elin-berg", -0.0, -0.4, -0.3, arms="none"),
+    ]
+    _fake_probe(monkeypatch, rows=rows)
+
+    with pytest.raises(ground.GroundError, match="elin-berg: none"):
+        _run(tmp_path, [VERA, ELIN])
+    off = ground.run(
+        tmp_path, tmp_path / "off", [VERA, ELIN], {}, tolerances=Tolerances.load(), arm_clearance="off"
+    )
+    assert off["arm_clearance"] == "off"
+
+
+def _arms(blend: float, switch: float = 0.0, grip_blend: float = 0.0, key: str = "") -> dict[str, object]:
+    """An arms block with per-arm transition readings: the right arm's limb as given (its bound key `key`, or
+    none), the left (a strap grip) at `grip_blend` in the cross-fade."""
+
+    def clip(right: float, left: float = 0.0) -> dict[str, object]:
+        return {
+            "sides": {
+                "Left": {"limb_mm": left, "hand_mm": 0.0},
+                "Right": {"limb_mm": right, "hand_mm": 0.0, "limb_key": key},
+            }
+        }
+
+    return {"stand": clip(0.0), "walk": clip(0.0), "blend": clip(blend, grip_blend), "switch": clip(switch)}
+
+
+def _bound(key: str) -> float:
+    return Tolerances.load().bound(key)
+
+
+def test_a_transition_between_clear_ends_is_judged_at_the_g9w_bound() -> None:
+    # PR S26-ad §2.5 (R1): both ends baked, so every cross-fade and switch frame is held to its region key's
+    # 5 mm; a 40 mm fade between clear ends fails, though S26-ac's asset-only term (41.8 mm) would have passed
+    # it
+    assert arm_record.transition_failures(_arms(5.0), _bound) == []
+    found = arm_record.transition_failures(_arms(40.0), _bound)
+    assert found == [
+        "transition blend Right limb_mm: 40.0 mm inside the body (the self.limb_in_trunk bound of 5 mm)"
+    ]
+    # the bound is the reading's own region key
+    assert arm_record.transition_failures(_arms(5.1, key="self.arm_in_thigh"), _bound) == [
+        "transition blend Right limb_mm: 5.1 mm inside the body (the self.arm_in_thigh bound of 5 mm)"
+    ]
+    # a lagging switch frame fails too
+    assert arm_record.transition_failures(_arms(0.0, switch=6.0), _bound)
+    # the strap-grip arm is excluded on the cross-fade (its grip fades there), not on the switch
+    assert arm_record.transition_failures(_arms(0.0, grip_blend=41.9), _bound, ["Left"]) == []
+    assert arm_record.transition_failures(_arms(0.0, grip_blend=41.9), _bound)
+    # a block without the switch is not judged as passing
+    no_switch = {k: v for k, v in _arms(0.0).items() if k != "switch"}
+    assert arm_record.transition_failures(no_switch, _bound) == [
+        "arms.switch: no measurement (re-run cast.py ground)"
+    ]
+
+
+def test_a_transition_finding_excuses_only_its_value_and_goes_stale_once_clear() -> None:
+    # Grace's S26-ac finding (42.0 mm) once her fade reads 0.0 mm: stale; a finding excuses its value + 0.1 mm
+    # only
+    assert any(
+        "stale finding" in f
+        for f in arm_record.transition_failures(_arms(0.0), _bound, (), {"arms.blend.Right.limb_mm": 42.0})
+    )
+    finding = {"arms.blend.Right.limb_mm": 40.0}
+    assert arm_record.transition_failures(_arms(40.1), _bound, (), finding) == []
+    assert arm_record.transition_failures(_arms(40.2), _bound, (), finding)
+    # passing one recorded step under its finding is not stale (the rounding edge); two steps under is
+    edge = {"arms.blend.Right.limb_mm": 5.1}
+    assert arm_record.transition_failures(_arms(5.0), _bound, (), edge) == []
+    assert any("stale" in f for f in arm_record.transition_failures(_arms(4.9), _bound, (), edge))
+    # compared at the recorded 0.1 mm: 5.0 is the bound exactly
+    assert arm_record.transition_failures(_arms(5.0, key="self.hand_in_trunk"), _bound) == []
+
+
+def test_a_raw_reading_is_refused_by_the_transition_rule() -> None:
+    with pytest.raises(arm_record.PrecisionError, match="the reading"):
+        arm_record.transition_failures(_arms(4.95), _bound)
+    with pytest.raises(arm_record.PrecisionError, match="the finding"):
+        arm_record.transition_failures(_arms(40.0), _bound, (), {"arms.blend.Right.limb_mm": 40.04})
+
+
+def test_the_switch_dump_must_cover_the_rate_limiters_settle_time() -> None:
+    # the largest theta any clip asks for, 26 deg, at 720 deg/s: 2 frames of lag, so at least 3 frames per
+    # step
+    table = {"clips": {"Stand": {"arms": {"Right": {"theta_deg": [26.0, 25.0], "shift_m": [0.0, 0.0]}}}}}
+    assert arm_record.switch_window_failures({"window": 15}, table, 720.0) == []
+    assert arm_record.switch_window_failures({"window": 3}, table, 720.0) == []
+    # a dump cut at the switch frame leaves the lagging frames unjudged
+    found = arm_record.switch_window_failures({"window": 1}, table, 720.0)
+    assert len(found) == 1 and "under the 3 the rate limiter needs" in found[0]
+    assert arm_record.switch_window_failures(None, table, 720.0)

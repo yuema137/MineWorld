@@ -25,24 +25,6 @@
       "unavailable_reason": null
     },
     {
-      "action_type": "eat",
-      "available": true,
-      "payload": {
-        "item": {
-          "entity": "11",
-          "entity_type": "item"
-        }
-      },
-      "requirement": {
-        "place": "any",
-        "requires_line_of_access": false,
-        "requires_target_available": false,
-        "within_range": null
-      },
-      "target": null,
-      "unavailable_reason": null
-    },
-    {
       "action_type": "sleep",
       "available": true,
       "requirement": {
@@ -53,6 +35,23 @@
       },
       "target": null,
       "unavailable_reason": null
+    },
+    {
+      "action_type": "sleep-until",
+      "available": false,
+      "requirement": {
+        "place": "any",
+        "requires_line_of_access": false,
+        "requires_target_available": false,
+        "within_range": null
+      },
+      "target": null,
+      "unavailable_reason": {
+        "system": {
+          "code": "sleep-for-out-of-bound",
+          "detail": "at must be 15 … 840 minutes after now (43200), not 111600"
+        }
+      }
     }
   ],
   "at": 43200,
@@ -180,25 +179,9 @@
               "entity": "3",
               "entity_type": "place"
             },
-            "routine": "3",
+            "routine": "4",
             "since": 43200,
             "until": 113400
-          },
-          "schema_version": 1
-        },
-        {
-          "component_type": "holdings",
-          "entity": "8",
-          "payload": {
-            "held": [
-              {
-                "count": 6,
-                "item": {
-                  "entity": "11",
-                  "entity_type": "item"
-                }
-              }
-            ]
           },
           "schema_version": 1
         },
@@ -206,7 +189,49 @@
           "component_type": "wallet",
           "entity": "8",
           "payload": {
-            "balance": 1000
+            "balance": 200000
+          },
+          "schema_version": 1
+        },
+        {
+          "component_type": "currency",
+          "entity": "8",
+          "payload": {
+            "exponent": 2,
+            "name": "US dollar",
+            "references": [],
+            "symbol": "$",
+            "symbol_at": "before"
+          },
+          "schema_version": 1
+        },
+        {
+          "component_type": "wealth",
+          "entity": "8",
+          "payload": {
+            "amount": 200000,
+            "unvalued": 0
+          },
+          "schema_version": 1
+        },
+        {
+          "component_type": "shop-stock",
+          "entity": "8",
+          "payload": {
+            "shops": [
+              {
+                "place": {
+                  "entity": "1",
+                  "entity_type": "place"
+                },
+                "stocked": [
+                  {
+                    "entity": "11",
+                    "entity_type": "item"
+                  }
+                ]
+              }
+            ]
           },
           "schema_version": 1
         },
@@ -220,7 +245,15 @@
                 "entity_type": "organization"
               },
               "from": "07:30",
-              "produces": [],
+              "produces": [
+                {
+                  "item": {
+                    "entity": "11",
+                    "entity_type": "item"
+                  },
+                  "per_shift": 8
+                }
+              ],
               "until": "12:00",
               "wage": 100,
               "workplace": {
@@ -256,8 +289,43 @@
           "entity": "8",
           "payload": {
             "asleep": false,
+            "felt": [
+              {
+                "band": 3,
+                "bands": 4,
+                "state": "hunger",
+                "texts": {
+                  "en": {
+                    "state": "Hunger",
+                    "word": "famished"
+                  },
+                  "zh_Hans": {
+                    "state": "饥饿",
+                    "word": "饿极了"
+                  }
+                },
+                "word": "famished"
+              },
+              {
+                "band": 3,
+                "bands": 4,
+                "state": "tiredness",
+                "texts": {
+                  "en": {
+                    "state": "Tiredness",
+                    "word": "exhausted"
+                  },
+                  "zh_Hans": {
+                    "state": "疲倦",
+                    "word": "筋疲力尽"
+                  }
+                },
+                "word": "exhausted"
+              }
+            ],
             "hunger": 1000,
-            "nourishment": [
+            "hunger_model": "unitless",
+            "kinds": [
               {
                 "hunger": 500,
                 "item": {
@@ -266,6 +334,7 @@
                 }
               }
             ],
+            "nourishment": [],
             "rates": {
               "hunger_asleep_per_hour": 30,
               "hunger_per_hour": 120,
@@ -286,7 +355,7 @@
               "tiredness": "exhausted"
             }
           },
-          "schema_version": 1
+          "schema_version": 3
         }
       ],
       "entity_type": "person",
@@ -310,7 +379,7 @@
     {
       "at": 43200,
       "caused_by": {
-        "process": "3"
+        "process": "4"
       },
       "event_type": "agenda-changed",
       "id": "49",
@@ -329,7 +398,7 @@
             "entity": "3",
             "entity_type": "place"
           },
-          "routine": "3",
+          "routine": "4",
           "until": 113400
         },
         "schema_version": 1
@@ -347,7 +416,7 @@
     {
       "at": 43200,
       "caused_by": {
-        "process": "4"
+        "process": "5"
       },
       "event_type": "shift-ended",
       "id": "50",
@@ -382,7 +451,7 @@
     {
       "at": 43200,
       "caused_by": {
-        "process": "4"
+        "process": "5"
       },
       "event_type": "late-for-shift",
       "id": "51",

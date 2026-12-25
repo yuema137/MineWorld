@@ -1,0 +1,11 @@
+# The tools scripts/ci_runner/install downloads, each pinned by version and SHA-256 (B2 on #806). Sourced by
+# the install. Each SHA-256 is the upstream's own published checksum: the `.sha256` asset of the GitHub release
+# (uv, cargo-nextest), and static.rust-lang.org's `rustup-init.sha256` (rustup). The install refuses on any
+# mismatch, and refuses when a version here differs from the pin the workflow uses (the uv version in
+# .github/actions/python-native, the nextest version in .github/actions/native). Bump both together.
+RUSTUP_VERSION=1.29.0
+RUSTUP_INIT_SHA256=aeb4105778ca1bd3c6b0e75768f581c656633cd51368fa61289b6a71696ac7e1
+UV_VERSION=0.12.5
+UV_SHA256=5bb0e5fe008a773c3dbcb97ff79cd89e1241464fe9d2f986d52ad8f1b037bd62
+NEXTEST_VERSION=0.9.148
+NEXTEST_SHA256=6c23b7fb4ca82c571fc8dfedbab45bfa773d45918f933170c85d21cd7f4b852b

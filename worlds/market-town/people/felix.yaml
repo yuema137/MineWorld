@@ -14,6 +14,9 @@ routine:
   - { from: "13:00", place: cafe, label: coffee }
   - { from: "17:00", place: apartments, label: home }
 
+# Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
+home: { place: apartments }
+
 tags:
   - neighbour
 

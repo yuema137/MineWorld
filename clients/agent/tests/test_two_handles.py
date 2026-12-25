@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 from conftest import Start
 from mineworld_sdk.wire.frames import Invite
-from realserver import INVITE, Transcript, market_town
+from realserver import CALM, INVITE, Transcript, market_town
 from support import run
 
 from mineworld_agent import (
@@ -36,7 +36,7 @@ def names(view: View) -> set[str]:
 
 
 def test_the_two_seats_share_no_reference_name_or_event(mineworld: Start) -> None:
-    server = mineworld("market-town", *market_town("--cadence", "600"))
+    server = mineworld("market-town", *market_town(*CALM))
     transcript = Transcript()
 
     async def play() -> tuple[View, View, list[str], list[str]]:

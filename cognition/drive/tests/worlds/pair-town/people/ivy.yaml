@@ -1,0 +1,13 @@
+name: Ivy
+
+attributes: { traits-mbti.ei: -0.8 }
+
+home: { place: home-ivy }
+
+location:
+  place: home-ivy
+  position: { x: 3000, y: 3000 }
+
+economy: { wallet: 2500000 }
+
+needs: { food_energy: { initial_kcal: 1500 }, tiredness: 40 }

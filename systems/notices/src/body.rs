@@ -3,7 +3,9 @@
 //! `notices` does not know what a price means (step-31 §8.3). A price line is an item and an amount the
 //! publisher claims, with `basis` the publisher's own count of the observations behind it.
 
-use mineworld_contracts::{EntityId, EntityType, LifecycleState, Rejection, RejectionCode};
+use mineworld_contracts::{
+    EntityId, EntityType, LifecycleState, Rejection, RejectionCode, Wording, WordingRef,
+};
 use mineworld_kernel::WorldRead;
 use serde::{Deserialize, Serialize};
 
@@ -77,6 +79,60 @@ pub enum NoticeBody {
     Prices(Vec<PriceLine>),
     /// One line of text, 1 to 280 bytes, no control character.
     Text(NoticeText),
+    /// One line of text with typed references, written by the pack that requested the notice (FR-1, `ARC-396`):
+    /// `{"worded": {"text": "… {0} …", "refs": [ … ]}}`. The notice's content, a fact like any text body; its
+    /// references are named by each reader from what that reader has perceived.
+    Worded(WordedText),
+}
+
+/// A requested notice's text and the values its `{n}` refer to, checked as a [`Wording`]'s are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "WordedFields")]
+pub struct WordedText {
+    text: String,
+    refs: Vec<WordingRef>,
+}
+
+#[derive(Deserialize)]
+struct WordedFields {
+    text: String,
+    refs: Vec<WordingRef>,
+}
+
+impl TryFrom<WordedFields> for WordedText {
+    type Error = mineworld_contracts::ContractError;
+
+    fn try_from(value: WordedFields) -> Result<Self, Self::Error> {
+        Self::new(value.text, value.refs)
+    }
+}
+
+impl WordedText {
+    /// The text and its references.
+    ///
+    /// # Errors
+    ///
+    /// As [`Wording::new`]: a text over 280 bytes, or a brace that is not a placeholder with a reference.
+    pub fn new(
+        text: impl Into<String>,
+        refs: Vec<WordingRef>,
+    ) -> Result<Self, mineworld_contracts::ContractError> {
+        let checked = Wording::new(text, refs)?;
+        Ok(Self {
+            text: checked.text().to_owned(),
+            refs: checked.refs().to_vec(),
+        })
+    }
+
+    /// The text, with `{n}` where reference `n` goes.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The references.
+    pub fn refs(&self) -> &[WordingRef] {
+        &self.refs
+    }
 }
 
 impl NoticeBody {
@@ -84,7 +140,7 @@ impl NoticeBody {
     pub const fn kind(&self) -> BodyKind {
         match self {
             Self::Prices(_) => BodyKind::Prices,
-            Self::Text(_) => BodyKind::Text,
+            Self::Text(_) | Self::Worded(_) => BodyKind::Text,
         }
     }
 }
@@ -170,5 +226,7 @@ pub fn judge_body(
             }
             Ok(())
         }
+        // Checked on construction and decode (`WordedText::new`); only another pack writes one.
+        NoticeBody::Worded(_) => Ok(()),
     }
 }

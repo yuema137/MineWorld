@@ -44,6 +44,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
+
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionTypeId, Causation, Component, ComponentDeclaration,
     ComponentTypeId, EntityId, Event, EventEnvelope, EventId, EventRecord, EventTypeId, PlaceId,
@@ -54,6 +56,7 @@ use serde::{Deserialize, Serialize};
 use crate::access::{SystemIdentity, WriteToken};
 use crate::components::ComponentStore;
 use crate::error::KernelError;
+use crate::own_will::OwnWillActs;
 use crate::process::{InterruptRequest, Process};
 use crate::relations::RelationStore;
 use crate::view::{Declarations, WorldParts, WorldRead, WorldView};
@@ -111,6 +114,11 @@ pub struct SystemDeclaration {
     /// off [`Event::OWNER`] by [`emitting`](SystemDeclaration::emitting), never supplied. Installation
     /// requires every owner listed here to be a declared dependency (`ARC-26`).
     emits_owned_by_others: Vec<(EventTypeId, SystemId)>,
+    /// The emitted kinds of fact that reach no Person: every emission of one is `SystemInternal`, which
+    /// dispatch checks (`ARC-396`). Read by the installed set's wording gate: an internal kind needs no
+    /// wording.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    internal: Vec<EventTypeId>,
     subscribes: Vec<EventTypeId>,
 }
 
@@ -131,6 +139,7 @@ impl SystemDeclaration {
             provides: Vec::new(),
             emits: Vec::new(),
             emits_owned_by_others: Vec::new(),
+            internal: Vec::new(),
             subscribes: Vec::new(),
         }
     }
@@ -174,11 +183,44 @@ impl SystemDeclaration {
         self
     }
 
+    /// Declares a kind of fact this system emits that reaches no Person: as [`emitting`](Self::emitting), and
+    /// every emission of it must be `Visibility::SystemInternal`, which dispatch refuses otherwise (`ARC-396`).
+    /// A configuration fact, a bookkeeping fact, a request between systems that nobody perceives.
+    #[must_use]
+    pub fn emitting_internal<E: Event>(mut self) -> Self {
+        self.internal.push(E::EVENT_TYPE);
+        self.emitting::<E>()
+    }
+
     /// Declares a kind of fact this system reacts to, including its own — which is how a system
     /// reduces the facts it emitted into the state it owns.
     #[must_use]
     pub fn subscribing_to<E: Event>(mut self) -> Self {
         self.subscribes.push(E::EVENT_TYPE);
+        self
+    }
+
+    /// Declares kinds of fact this system reacts to by name, when only other packs know them: a
+    /// system that keeps an extension catalog (`docs/DECISIONS.md` `ARC-62`) hears the kinds its
+    /// implementers list, and cannot name their Rust types.
+    ///
+    /// Prefer [`subscribing_to`](SystemDeclaration::subscribing_to) wherever the type can be named:
+    /// this method cannot tell a misspelled kind from one that no system in this world states.
+    ///
+    /// The kinds are added in name order, each once, and a kind already declared is not repeated.
+    /// The order of the caller's list is therefore no part of the declaration, which a save compares
+    /// when it is resumed. The set of kinds is: with another kind listed, the system reduces other
+    /// facts, and a save taken before is refused by name.
+    ///
+    /// Everything else about a subscription is as in `subscribing_to`. It needs no dependency on the
+    /// kind's owner (`ARC-28`), and it grants nothing: the system still writes only what it owns.
+    #[must_use]
+    pub fn subscribing_to_kinds(mut self, kinds: impl IntoIterator<Item = EventTypeId>) -> Self {
+        for kind in kinds.into_iter().collect::<BTreeSet<_>>() {
+            if !self.subscribes_to(&kind) {
+                self.subscribes.push(kind);
+            }
+        }
         self
     }
 
@@ -225,6 +267,16 @@ impl SystemDeclaration {
     /// Whether this system provides that action.
     pub fn provides_action(&self, action_type: &ActionTypeId) -> bool {
         self.provides.iter().any(|provided| provided == action_type)
+    }
+
+    /// The kinds of fact this system emits that reach no Person ([`emitting_internal`](Self::emitting_internal)).
+    pub fn internal(&self) -> &[EventTypeId] {
+        &self.internal
+    }
+
+    /// Whether this system declared that kind of fact internal.
+    pub fn is_internal(&self, event_type: &EventTypeId) -> bool {
+        self.internal.iter().any(|internal| internal == event_type)
     }
 
     /// Whether this system declared that it emits that kind of fact.
@@ -501,6 +553,13 @@ pub trait System: SystemIdentity + Sized + 'static {
     /// Called once, at installation, and the value is kept: a world's composition must not be
     /// able to change under it while it runs.
     fn declaration(&self) -> SystemDeclaration;
+
+    /// The acts I provide that count only because they are the actor's own choice
+    /// (`ARC-407`): a host lets no fallback make them for a person. None by default. Installation
+    /// refuses an act this system does not provide. Kept beside the declaration, never in a save.
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none()
+    }
 
     /// Declares the tables this system owns, once, as it joins a world.
     ///

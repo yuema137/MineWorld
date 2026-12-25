@@ -1,0 +1,19 @@
+#!/bin/sh
+# The LaunchDaemon's program (com.mineworld.ci-runner, UserName mwci): preflight first, then the
+# listener (LR1 §6). A failed preflight never starts the listener; launchd retries after its
+# ThrottleInterval, and every attempt's lines are in the daemon's log.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+unset CDPATH ENV BASH_ENV
+set -u
+HERE="${MWCI_LIBEXEC:-/usr/local/libexec/mineworld-ci}"
+. "$HERE/lib.sh"
+# CARGO_HOME's bin is on no PATH, but nothing a job left there survives a restart (B1 on #806).
+rm -rf "$MWCI_HOME/.cargo/bin"
+if ! "$HERE/preflight"; then
+  say "preflight failed: the listener is not started"
+  sleep 60
+  exit 1
+fi
+cd "$MWCI_RUNNER_DIR" || exit 1
+exec ./run.sh

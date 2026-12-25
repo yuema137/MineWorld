@@ -1,0 +1,41 @@
+# Who works, how long, and where (pr-large-towns.md D-LT-5). Hand-read: every value is the source's own cell,
+# named beside it. The raw responses are kept with the derivation sources (sources.yaml's directory):
+# cps-epop-2024.json (SHA-256 0d3a8cf8b47e862c35abf65f85f12ecfd0ed47306102e4cec5eabd9d88358e87) and
+# atus_20250626.pdf (SHA-256 262ec77f716796503c8997acf6fc8b0d8428b22963d684c36124802a0b25162d).
+format: 1
+table: labour
+sources:
+  bls-cps-epop-2024:
+    cite: "U.S. Bureau of Labor Statistics, Current Population Survey, employment-population ratio, 2024 annual average (M13), not seasonally adjusted: series LNU02300000 (16 years and over), LNU02300036 (20-24), LNU02300089 (25-34), LNU02300091 (35-44), LNU02300093 (45-54), LNU02300095 (55-64), LNU02300097 (65 and over)"
+    url: https://api.bls.gov/publicAPI/v2/timeseries/data/
+    read: '2026-12-13'
+    status: read
+  bls-atus-2024:
+    cite: "U.S. Bureau of Labor Statistics, American Time Use Survey - 2024 Results, USDL-25-1060, 26 June 2025, Table 6 (Employed persons working at home, workplace, and time spent working at each location), 2024 annual averages"
+    url: https://fraser.stlouisfed.org/files/docs/releases/atus/atus_20250626.pdf
+    read: '2026-12-13'
+    status: read
+values:
+  employment-population-ratio:
+    source: bls-cps-epop-2024
+    note: LNU02300000, 2024 annual average, 60.1 percent
+    value: 0.601
+  all-work-at-home-share:
+    source: bls-atus-2024
+    note: "Table 6, Total, 15 years and over: of the 112,224 thousand who worked on an average day, 81,252 thousand worked at their workplace; the rest, 30,972, worked only elsewhere, overwhelmingly at home (36,447 thousand worked at home at all). 30,972 / 112,224"
+    value: 0.275984
+  full-time-hours-on-days-worked:
+    source: bls-atus-2024
+    note: Table 6, Full-time workers, average hours of work on days worked, 8.05
+    value: 8.05
+by_age:
+  employment-population-ratio:
+    source: bls-cps-epop-2024
+    note: "the lower bound of each age band, in years, and its 2024 annual ratio; used to weigh who of the town's adults is employed, never to change how many"
+    bands:
+      - { from: 20, series: LNU02300036, value: 0.663 }
+      - { from: 25, series: LNU02300089, value: 0.801 }
+      - { from: 35, series: LNU02300091, value: 0.819 }
+      - { from: 45, series: LNU02300093, value: 0.800 }
+      - { from: 55, series: LNU02300095, value: 0.641 }
+      - { from: 65, series: LNU02300097, value: 0.189 }

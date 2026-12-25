@@ -11,6 +11,7 @@ use crate::geometry::{
     Area, COORDINATE_BOUND, GAP, OBJECT_HALF_HEIGHT_MAX, OBJECT_HALF_MAX, OBJECT_HALF_MIN,
     OBJECTS_MAX, PERSON_RADIUS, Point, Room,
 };
+use crate::occupancy::Occupancy;
 use crate::system::BodiesSystem;
 
 /// The most solids one place may hold: the resolver builds every one into each scene it builds.
@@ -155,7 +156,8 @@ impl Solid {
 /// ```
 ///
 /// The furnishings are serialized only when there are any, so a shape without them encodes exactly
-/// as it did before `ARC-307` (schema 1 unchanged).
+/// as it did before `ARC-307` (schema 1 unchanged). The occupancy limit, resolved when the section was
+/// seeded (`ARC-394`, `occupancy.rs`), likewise: absent — no limit — encodes as before.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, try_from = "Authored")]
 pub struct PlaceShape {
@@ -163,6 +165,8 @@ pub struct PlaceShape {
     solids: Vec<Solid>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     furnishings: Vec<Furnishing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    occupancy: Option<Occupancy>,
 }
 
 owned_component! {
@@ -186,6 +190,18 @@ impl PlaceShape {
     /// The furnishings, in authored order.
     pub fn furnishings(&self) -> &[Furnishing] {
         &self.furnishings
+    }
+
+    /// The occupancy limit, if the place has one (`ARC-394`).
+    pub const fn occupancy(&self) -> Option<Occupancy> {
+        self.occupancy
+    }
+
+    /// The same shape with this occupancy limit.
+    #[must_use]
+    pub(crate) const fn with_occupancy(mut self, occupancy: Option<Occupancy>) -> Self {
+        self.occupancy = occupancy;
+        self
     }
 
     /// The same geometry as the resolver reads it.
@@ -221,6 +237,8 @@ struct Authored {
     solids: Vec<Solid>,
     #[serde(default)]
     furnishings: Vec<Furnishing>,
+    #[serde(default)]
+    occupancy: Option<Occupancy>,
 }
 
 impl TryFrom<Authored> for PlaceShape {
@@ -231,8 +249,9 @@ impl TryFrom<Authored> for PlaceShape {
             floor,
             solids,
             furnishings,
+            occupancy,
         } = authored;
-        Self::checked(floor, solids, furnishings)
+        Self::checked(floor, solids, furnishings).map(|shape| shape.with_occupancy(occupancy))
     }
 }
 
@@ -295,6 +314,7 @@ impl PlaceShape {
             floor,
             solids,
             furnishings,
+            occupancy: None,
         })
     }
 }

@@ -1,0 +1,158 @@
+consults 5393 {'recorded': 194669, 'replayed': 194990, 'same': 189222, 'sections equal': 2173}
+distinct facts {'bought': 134, 'ate': 71, 'said I would': 816, 'was answered': 268, 'late': 54}
+
+today: bytes median 3702, mean 3648, max 4808; lines said to me shown per consult 3.39
+  bought       <24h  consults   308/ 3058  10.1%   newest per subject   7.5%   all pairs    354/  5698   6.2%, 51% inside a shown episode's range
+  bought       >24h  consults     0/ 1505   0.0%   newest per subject   0.0%   all pairs      0/  3373   0.0%, 13% inside a shown episode's range
+  ate          <24h  consults   169/ 1619  10.4%   newest per subject  10.1%   all pairs    194/  2936   6.6%, 49% inside a shown episode's range
+  ate          >24h  consults     0/  737   0.0%   newest per subject   0.0%   all pairs      0/  1559   0.0%, 12% inside a shown episode's range
+  late         <24h  consults   257/ 1797  14.3%   newest per subject  14.3%   all pairs    257/  1828  14.1%, 37% inside a shown episode's range
+  late         >24h  consults     1/ 1037   0.1%   newest per subject   0.1%   all pairs      1/  1109   0.1%, 9% inside a shown episode's range
+  said I would <24h  consults  1576/ 3396  46.4%   newest per subject  28.8%   all pairs   2731/ 24649  11.1%, 73% inside a shown episode's range
+  said I would >24h  consults    62/  708   8.8%   newest per subject   3.6%   all pairs     63/  3564   1.8%, 39% inside a shown episode's range
+  was answered <24h  consults  1088/ 2899  37.5%   newest per subject  21.2%   all pairs   1382/  7866  17.6%, 61% inside a shown episode's range
+  was answered >24h  consults   153/  698  21.9%   newest per subject   7.3%   all pairs    161/  1891   8.5%, 33% inside a shown episode's range
+
+D1: bytes median 3709, mean 3666, max 4808; lines said to me shown per consult 3.60
+  bought       <24h  consults   364/ 3058  11.9%   newest per subject   9.2%   all pairs    500/  5698   8.8%, 48% inside a shown episode's range
+  bought       >24h  consults     0/ 1505   0.0%   newest per subject   0.0%   all pairs      0/  3373   0.0%, 13% inside a shown episode's range
+  ate          <24h  consults   197/ 1619  12.2%   newest per subject  12.2%   all pairs    368/  2936  12.5%, 46% inside a shown episode's range
+  ate          >24h  consults     0/  737   0.0%   newest per subject   0.0%   all pairs      0/  1559   0.0%, 12% inside a shown episode's range
+  late         <24h  consults   228/ 1797  12.7%   newest per subject  12.7%   all pairs    228/  1828  12.5%, 35% inside a shown episode's range
+  late         >24h  consults     1/ 1037   0.1%   newest per subject   0.1%   all pairs      1/  1109   0.1%, 9% inside a shown episode's range
+  said I would <24h  consults  1828/ 3396  53.8%   newest per subject  34.2%   all pairs   3289/ 24649  13.3%, 71% inside a shown episode's range
+  said I would >24h  consults    62/  708   8.8%   newest per subject   3.6%   all pairs     63/  3564   1.8%, 39% inside a shown episode's range
+  was answered <24h  consults  1204/ 2899  41.5%   newest per subject  24.2%   all pairs   1534/  7866  19.5%, 59% inside a shown episode's range
+  was answered >24h  consults   153/  698  21.9%   newest per subject   7.3%   all pairs    161/  1891   8.5%, 33% inside a shown episode's range
+
+D1+D2: bytes median 3709, mean 3656, max 4779; lines said to me shown per consult 4.39
+  bought       <24h  consults   359/ 3058  11.7%   newest per subject   9.1%   all pairs    492/  5698   8.6%, 49% inside a shown episode's range
+  bought       >24h  consults     0/ 1505   0.0%   newest per subject   0.0%   all pairs      0/  3373   0.0%, 12% inside a shown episode's range
+  ate          <24h  consults   194/ 1619  12.0%   newest per subject  12.0%   all pairs    357/  2936  12.2%, 46% inside a shown episode's range
+  ate          >24h  consults     0/  737   0.0%   newest per subject   0.0%   all pairs      0/  1559   0.0%, 12% inside a shown episode's range
+  late         <24h  consults   258/ 1797  14.4%   newest per subject  14.4%   all pairs    258/  1828  14.1%, 35% inside a shown episode's range
+  late         >24h  consults     1/ 1037   0.1%   newest per subject   0.1%   all pairs      1/  1109   0.1%, 10% inside a shown episode's range
+  said I would <24h  consults  1825/ 3396  53.7%   newest per subject  34.2%   all pairs   3282/ 24649  13.3%, 71% inside a shown episode's range
+  said I would >24h  consults    62/  708   8.8%   newest per subject   3.6%   all pairs     63/  3564   1.8%, 39% inside a shown episode's range
+  was answered <24h  consults  1206/ 2899  41.6%   newest per subject  24.1%   all pairs   1562/  7866  19.9%, 58% inside a shown episode's range
+  was answered >24h  consults   176/  698  25.2%   newest per subject  10.3%   all pairs    185/  1891   9.8%, 32% inside a shown episode's range
+
+D1+D2+D5 (MA-1 as first drafted): bytes median 3710, mean 3683, max 4779; lines said to me shown per consult 4.43
+  bought       <24h  consults   371/ 3058  12.1%   newest per subject   9.3%   all pairs    504/  5698   8.8%, 49% inside a shown episode's range
+  bought       >24h  consults     0/ 1505   0.0%   newest per subject   0.0%   all pairs      0/  3373   0.0%, 12% inside a shown episode's range
+  ate          <24h  consults   200/ 1619  12.4%   newest per subject  12.4%   all pairs    363/  2936  12.4%, 46% inside a shown episode's range
+  ate          >24h  consults     0/  737   0.0%   newest per subject   0.0%   all pairs      0/  1559   0.0%, 12% inside a shown episode's range
+  late         <24h  consults   313/ 1797  17.4%   newest per subject  17.4%   all pairs    313/  1828  17.1%, 35% inside a shown episode's range
+  late         >24h  consults     1/ 1037   0.1%   newest per subject   0.1%   all pairs      1/  1109   0.1%, 10% inside a shown episode's range
+  said I would <24h  consults  1803/ 3396  53.1%   newest per subject  34.1%   all pairs   3253/ 24649  13.2%, 71% inside a shown episode's range
+  said I would >24h  consults    60/  708   8.5%   newest per subject   3.6%   all pairs     61/  3564   1.7%, 39% inside a shown episode's range
+  was answered <24h  consults  1193/ 2899  41.2%   newest per subject  23.9%   all pairs   1545/  7866  19.6%, 59% inside a shown episode's range
+  was answered >24h  consults   175/  698  25.1%   newest per subject  10.3%   all pairs    180/  1891   9.5%, 32% inside a shown episode's range
+
+... and ranked by importance, any age: bytes median 3714, mean 3695, max 4787; lines said to me shown per consult 6.98
+  bought       <24h  consults    21/ 3058   0.7%   newest per subject   0.5%   all pairs     21/  5698   0.4%, 52% inside a shown episode's range
+  bought       >24h  consults     9/ 1505   0.6%   newest per subject   0.4%   all pairs      9/  3373   0.3%, 12% inside a shown episode's range
+  ate          <24h  consults    24/ 1619   1.5%   newest per subject   1.5%   all pairs     32/  2936   1.1%, 50% inside a shown episode's range
+  ate          >24h  consults     0/  737   0.0%   newest per subject   0.0%   all pairs      0/  1559   0.0%, 12% inside a shown episode's range
+  late         <24h  consults   308/ 1797  17.1%   newest per subject  17.1%   all pairs    314/  1828  17.2%, 34% inside a shown episode's range
+  late         >24h  consults     4/ 1037   0.4%   newest per subject   0.3%   all pairs      4/  1109   0.4%, 10% inside a shown episode's range
+  said I would <24h  consults  1212/ 3396  35.7%   newest per subject  21.2%   all pairs   1706/ 24649   6.9%, 73% inside a shown episode's range
+  said I would >24h  consults    60/  708   8.5%   newest per subject   3.6%   all pairs     61/  3564   1.7%, 39% inside a shown episode's range
+  was answered <24h  consults  1746/ 2899  60.2%   newest per subject  40.7%   all pairs   2478/  7866  31.5%, 50% inside a shown episode's range
+  was answered >24h  consults   175/  698  25.1%   newest per subject  10.3%   all pairs    180/  1891   9.5%, 32% inside a shown episode's range
+
+... and one line of each kind first, any age: bytes median 3736, mean 3717, max 4782; lines said to me shown per consult 3.63
+  bought       <24h  consults  1092/ 3058  35.7%   newest per subject  27.0%   all pairs   1377/  5698  24.2%, 38% inside a shown episode's range
+  bought       >24h  consults    11/ 1505   0.7%   newest per subject   0.5%   all pairs     11/  3373   0.3%, 12% inside a shown episode's range
+  ate          <24h  consults   536/ 1619  33.1%   newest per subject  33.1%   all pairs    882/  2936  30.0%, 35% inside a shown episode's range
+  ate          >24h  consults     3/  737   0.4%   newest per subject   0.4%   all pairs      3/  1559   0.2%, 12% inside a shown episode's range
+  late         <24h  consults   718/ 1797  40.0%   newest per subject  40.0%   all pairs    718/  1828  39.3%, 22% inside a shown episode's range
+  late         >24h  consults    14/ 1037   1.4%   newest per subject   1.4%   all pairs     14/  1109   1.3%, 10% inside a shown episode's range
+  said I would <24h  consults  1712/ 3396  50.4%   newest per subject  32.1%   all pairs   2563/ 24649  10.4%, 72% inside a shown episode's range
+  said I would >24h  consults    60/  708   8.5%   newest per subject   3.6%   all pairs     61/  3564   1.7%, 39% inside a shown episode's range
+  was answered <24h  consults   960/ 2899  33.1%   newest per subject  16.4%   all pairs   1189/  7866  15.1%, 60% inside a shown episode's range
+  was answered >24h  consults   175/  698  25.1%   newest per subject  10.3%   all pairs    180/  1891   9.5%, 32% inside a shown episode's range
+
+D1 and 400 B for own acts first: bytes median 3708, mean 3665, max 4801; lines said to me shown per consult 3.24
+  bought       <24h  consults  1669/ 3058  54.6%   newest per subject  47.2%   all pairs   2374/  5698  41.7%, 25% inside a shown episode's range
+  bought       >24h  consults     0/ 1505   0.0%   newest per subject   0.0%   all pairs      0/  3373   0.0%, 13% inside a shown episode's range
+  ate          <24h  consults   854/ 1619  52.7%   newest per subject  52.7%   all pairs   1288/  2936  43.9%, 25% inside a shown episode's range
+  ate          >24h  consults     0/  737   0.0%   newest per subject   0.0%   all pairs      0/  1559   0.0%, 12% inside a shown episode's range
+  late         <24h  consults   965/ 1797  53.7%   newest per subject  53.7%   all pairs    965/  1828  52.8%, 14% inside a shown episode's range
+  late         >24h  consults     1/ 1037   0.1%   newest per subject   0.1%   all pairs      1/  1109   0.1%, 9% inside a shown episode's range
+  said I would <24h  consults  1695/ 3396  49.9%   newest per subject  31.1%   all pairs   2777/ 24649  11.3%, 72% inside a shown episode's range
+  said I would >24h  consults    62/  708   8.8%   newest per subject   3.6%   all pairs     63/  3564   1.8%, 39% inside a shown episode's range
+  was answered <24h  consults  1094/ 2899  37.7%   newest per subject  20.7%   all pairs   1367/  7866  17.4%, 59% inside a shown episode's range
+  was answered >24h  consults   153/  698  21.9%   newest per subject   7.3%   all pairs    161/  1891   8.5%, 33% inside a shown episode's range
+
+D1, D5 and 400 B for own acts first, any age: bytes median 3709, mean 3697, max 4792; lines said to me shown per consult 4.01
+  bought       <24h  consults  1706/ 3058  55.8%   newest per subject  49.0%   all pairs   2469/  5698  43.3%, 25% inside a shown episode's range
+  bought       >24h  consults    23/ 1505   1.5%   newest per subject   1.1%   all pairs     23/  3373   0.7%, 12% inside a shown episode's range
+  ate          <24h  consults   896/ 1619  55.3%   newest per subject  55.3%   all pairs   1330/  2936  45.3%, 25% inside a shown episode's range
+  ate          >24h  consults     7/  737   0.9%   newest per subject   0.9%   all pairs      7/  1559   0.4%, 12% inside a shown episode's range
+  late         <24h  consults  1188/ 1797  66.1%   newest per subject  66.1%   all pairs   1189/  1828  65.0%, 8% inside a shown episode's range
+  late         >24h  consults    16/ 1037   1.5%   newest per subject   1.5%   all pairs     16/  1109   1.4%, 10% inside a shown episode's range
+  said I would <24h  consults  1621/ 3396  47.7%   newest per subject  29.8%   all pairs   2623/ 24649  10.6%, 72% inside a shown episode's range
+  said I would >24h  consults    60/  708   8.5%   newest per subject   3.6%   all pairs     61/  3564   1.7%, 39% inside a shown episode's range
+  was answered <24h  consults  1067/ 2899  36.8%   newest per subject  20.0%   all pairs   1359/  7866  17.3%, 59% inside a shown episode's range
+  was answered >24h  consults   175/  698  25.1%   newest per subject  10.3%   all pairs    180/  1891   9.5%, 32% inside a shown episode's range
+
+one row per subject, 600 B, inside the 1000 B: bytes median 3360, mean 3284, max 4649; lines said to me shown per consult 2.63
+  bought       <24h  consults  3058/ 3058 100.0%   newest per subject  99.7%   all pairs   5660/  5698  99.3%, 1% inside a shown episode's range
+  bought       >24h  consults  1505/ 1505 100.0%   newest per subject  93.3%   all pairs   3228/  3373  95.7%, 0% inside a shown episode's range
+  ate          <24h  consults  1619/ 1619 100.0%   newest per subject 100.0%   all pairs   2936/  2936 100.0%, 0% inside a shown episode's range
+  ate          >24h  consults   725/  737  98.4%   newest per subject  96.6%   all pairs   1464/  1559  93.9%, 0% inside a shown episode's range
+  late         <24h  consults  1793/ 1797  99.8%   newest per subject  99.8%   all pairs   1793/  1828  98.1%, 0% inside a shown episode's range
+  late         >24h  consults   571/ 1037  55.1%   newest per subject  55.1%   all pairs    571/  1109  51.5%, 8% inside a shown episode's range
+  said I would <24h  consults  1261/ 3396  37.1%   newest per subject  22.6%   all pairs   1854/ 24649   7.5%, 73% inside a shown episode's range
+  said I would >24h  consults    62/  708   8.8%   newest per subject   3.6%   all pairs     63/  3564   1.8%, 39% inside a shown episode's range
+  was answered <24h  consults   881/ 2899  30.4%   newest per subject  14.9%   all pairs   1069/  7866  13.6%, 61% inside a shown episode's range
+  was answered >24h  consults   153/  698  21.9%   newest per subject   7.3%   all pairs    161/  1891   8.5%, 33% inside a shown episode's range
+
+one row per subject, 600 B, added: bytes median 3932, mean 3821, max 5255; lines said to me shown per consult 3.39
+  bought       <24h  consults  3058/ 3058 100.0%   newest per subject  99.7%   all pairs   5660/  5698  99.3%, 1% inside a shown episode's range
+  bought       >24h  consults  1505/ 1505 100.0%   newest per subject  93.3%   all pairs   3228/  3373  95.7%, 0% inside a shown episode's range
+  ate          <24h  consults  1619/ 1619 100.0%   newest per subject 100.0%   all pairs   2936/  2936 100.0%, 0% inside a shown episode's range
+  ate          >24h  consults   725/  737  98.4%   newest per subject  96.6%   all pairs   1464/  1559  93.9%, 0% inside a shown episode's range
+  late         <24h  consults  1793/ 1797  99.8%   newest per subject  99.8%   all pairs   1793/  1828  98.1%, 0% inside a shown episode's range
+  late         >24h  consults   571/ 1037  55.1%   newest per subject  55.1%   all pairs    571/  1109  51.5%, 8% inside a shown episode's range
+  said I would <24h  consults  1576/ 3396  46.4%   newest per subject  28.8%   all pairs   2731/ 24649  11.1%, 73% inside a shown episode's range
+  said I would >24h  consults    62/  708   8.8%   newest per subject   3.6%   all pairs     63/  3564   1.8%, 39% inside a shown episode's range
+  was answered <24h  consults  1088/ 2899  37.5%   newest per subject  21.2%   all pairs   1382/  7866  17.6%, 61% inside a shown episode's range
+  was answered >24h  consults   153/  698  21.9%   newest per subject   7.3%   all pairs    161/  1891   8.5%, 33% inside a shown episode's range
+
+D1 and rows, 600 B, added: bytes median 3945, mean 3838, max 5255; lines said to me shown per consult 3.60
+  bought       <24h  consults  3058/ 3058 100.0%   newest per subject  99.7%   all pairs   5660/  5698  99.3%, 1% inside a shown episode's range
+  bought       >24h  consults  1505/ 1505 100.0%   newest per subject  93.3%   all pairs   3228/  3373  95.7%, 0% inside a shown episode's range
+  ate          <24h  consults  1619/ 1619 100.0%   newest per subject 100.0%   all pairs   2936/  2936 100.0%, 0% inside a shown episode's range
+  ate          >24h  consults   725/  737  98.4%   newest per subject  96.6%   all pairs   1464/  1559  93.9%, 0% inside a shown episode's range
+  late         <24h  consults  1793/ 1797  99.8%   newest per subject  99.8%   all pairs   1793/  1828  98.1%, 0% inside a shown episode's range
+  late         >24h  consults   571/ 1037  55.1%   newest per subject  55.1%   all pairs    571/  1109  51.5%, 8% inside a shown episode's range
+  said I would <24h  consults  1828/ 3396  53.8%   newest per subject  34.2%   all pairs   3289/ 24649  13.3%, 71% inside a shown episode's range
+  said I would >24h  consults    62/  708   8.8%   newest per subject   3.6%   all pairs     63/  3564   1.8%, 39% inside a shown episode's range
+  was answered <24h  consults  1204/ 2899  41.5%   newest per subject  24.2%   all pairs   1534/  7866  19.5%, 59% inside a shown episode's range
+  was answered >24h  consults   153/  698  21.9%   newest per subject   7.3%   all pairs    161/  1891   8.5%, 33% inside a shown episode's range
+
+D1, rows, and the newest words of each person present, 600 B, added: bytes median 4247, mean 4036, max 5803; lines said to me shown per consult 4.29
+  bought       <24h  consults  3058/ 3058 100.0%   newest per subject  99.7%   all pairs   5660/  5698  99.3%, 1% inside a shown episode's range
+  bought       >24h  consults  1505/ 1505 100.0%   newest per subject  93.3%   all pairs   3228/  3373  95.7%, 0% inside a shown episode's range
+  ate          <24h  consults  1619/ 1619 100.0%   newest per subject 100.0%   all pairs   2936/  2936 100.0%, 0% inside a shown episode's range
+  ate          >24h  consults   725/  737  98.4%   newest per subject  96.6%   all pairs   1464/  1559  93.9%, 0% inside a shown episode's range
+  late         <24h  consults  1793/ 1797  99.8%   newest per subject  99.8%   all pairs   1793/  1828  98.1%, 0% inside a shown episode's range
+  late         >24h  consults   571/ 1037  55.1%   newest per subject  55.1%   all pairs    571/  1109  51.5%, 8% inside a shown episode's range
+  said I would <24h  consults  2354/ 3396  69.3%   newest per subject  51.7%   all pairs   4289/ 24649  17.4%, 68% inside a shown episode's range
+  said I would >24h  consults   116/  708  16.4%   newest per subject  10.1%   all pairs    118/  3564   3.3%, 38% inside a shown episode's range
+  was answered <24h  consults  1304/ 2899  45.0%   newest per subject  27.3%   all pairs   1667/  7866  21.2%, 58% inside a shown episode's range
+  was answered >24h  consults   154/  698  22.1%   newest per subject   7.4%   all pairs    162/  1891   8.6%, 33% inside a shown episode's range
+
+D1, rows, and picked words of each person present, 600 B, added: bytes median 4204, mean 4038, max 5753; lines said to me shown per consult 4.27
+  bought       <24h  consults  3058/ 3058 100.0%   newest per subject  99.7%   all pairs   5660/  5698  99.3%, 1% inside a shown episode's range
+  bought       >24h  consults  1505/ 1505 100.0%   newest per subject  93.3%   all pairs   3228/  3373  95.7%, 0% inside a shown episode's range
+  ate          <24h  consults  1619/ 1619 100.0%   newest per subject 100.0%   all pairs   2936/  2936 100.0%, 0% inside a shown episode's range
+  ate          >24h  consults   725/  737  98.4%   newest per subject  96.6%   all pairs   1464/  1559  93.9%, 0% inside a shown episode's range
+  late         <24h  consults  1793/ 1797  99.8%   newest per subject  99.8%   all pairs   1793/  1828  98.1%, 0% inside a shown episode's range
+  late         >24h  consults   571/ 1037  55.1%   newest per subject  55.1%   all pairs    571/  1109  51.5%, 8% inside a shown episode's range
+  said I would <24h  consults  3391/ 3396  99.9%   newest per subject  93.1%   all pairs   6395/ 24649  25.9%, 61% inside a shown episode's range
+  said I would >24h  consults   285/  708  40.3%   newest per subject  31.4%   all pairs    298/  3564   8.4%, 37% inside a shown episode's range
+  was answered <24h  consults  2871/ 2899  99.0%   newest per subject  95.6%   all pairs   4402/  7866  56.0%, 31% inside a shown episode's range
+  was answered >24h  consults   422/  698  60.5%   newest per subject  49.1%   all pairs    499/  1891  26.4%, 26% inside a shown episode's range

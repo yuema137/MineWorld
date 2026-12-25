@@ -1,0 +1,31 @@
+# Red team 774-771 N3: trial-A check 10's luna configuration on port 7979.
+server         = "ws://127.0.0.1:7979/ws"
+invite_env     = "MINEWORLD_INVITE"
+nickname       = "cognition"
+store          = "cognition-state"
+decisions_json = "seats.json"
+
+[recording]
+mode     = "record"
+cassette = "calls.jsonl"
+
+[tiers]
+social    = "luna"
+summarize = "none"
+
+[backends.luna]
+preset    = "openai"
+model     = "gpt-5.6-luna"
+reasoning = "off"
+
+[budgets]
+calls_per_wall_hour = 120
+tokens_per_wall_day = 2000000
+
+[controller]
+consult_deadline_s = 20
+max_calls          = 5
+handback_s         = 10
+seat_retry_s       = 60
+recall_episodes    = 8
+greet_cooldown_s   = 1800

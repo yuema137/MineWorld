@@ -1,7 +1,9 @@
 //! The state this pack owns: which places open onto which, where the doorway is, and who is walking
 //! where.
 
-use mineworld_contracts::{EntityId, LocalPosition, Location, Millimetres, PlaceId, WorldTime};
+use mineworld_contracts::{
+    EntityId, LocalPosition, Location, Millimetres, PlaceId, Tag, WorldTime,
+};
 use mineworld_kernel::owned_component;
 use serde::{Deserialize, Serialize};
 
@@ -11,11 +13,11 @@ use crate::system::MovementSystem;
 /// A walk in progress: the walker's intention and the route the world planned for it
 /// (`DECISIONS.md` `ARC-75`; step-11 SD-N2).
 ///
-/// Owned by [`MovementSystem`], on the walker. Written when `walk-to` is resolved, at each `walk-step`
-/// and in this pack's reactions to the walker's own arrivals; removed when the walk ends. It is not a
-/// position — where the walker is stays presence's — and not a `Process`: it takes no calendar time,
-/// and nothing advances it but its walker's requests. Persisted and replayed like every component, so
-/// a resumed world continues the walk where it was.
+/// Owned by [`MovementSystem`], on the walker. Written when `walk-to` is resolved, at each stride of
+/// the stride clock and in this pack's reactions to the walker's own arrivals; removed when the walk
+/// ends. It is not a position — where the walker is stays presence's. It takes world time: the stride
+/// clock (`ARC-391`) strides it once a world second at the walker's speed. Persisted and replayed like
+/// every component, with the clock's ticks, so a resumed world continues the walk where it was.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Walking {
@@ -23,6 +25,9 @@ pub struct Walking {
     /// The instant the walk began — its `walk-started` — which ranks it against other walks (`ARC-333`
     /// R1: the earlier start ranks higher).
     pub(crate) started: WorldTime,
+    /// The instant of the walk's last stride, or of its start before the first: a walker strides at
+    /// most once an instant, and first at the second after `walk-to` (`ARC-391`).
+    pub(crate) strode: WorldTime,
     /// The places still to enter, in order; empty in the destination's own place.
     pub(crate) legs: Vec<PlaceId>,
     /// The current leg's waypoints not yet reached, in order.
@@ -66,8 +71,8 @@ owned_component! {
     component = Walking,
     owner = MovementSystem,
     component_type = "walking",
-    // 2: `started`, `waits` and `moved_by` (ARC-333).
-    schema_version = 2,
+    // 2: `started`, `waits` and `moved_by` (ARC-333). 3: `strode`, the stride clock (ARC-391).
+    schema_version = 3,
 }
 
 impl Walking {
@@ -99,9 +104,14 @@ pub const DISCLOSED_WAYS: usize = 32;
 /// The way from where a person stands to one place, as movement knows it (`ARC-281`): how many
 /// doorways it crosses and how long its straight segments are. A **lower bound** of the route — a side
 /// whose doorway position is not modelled contributes 0, and detours round furniture or people are not
-/// counted — and never a duration: how long it takes is the stride cadence of whoever drives the walk,
-/// which movement does not know (`ARC-75`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// counted. Not a duration either, but one follows from it: a walker covers their `gait` speed each
+/// world second, so a way takes at least `ceil(length / speed) + doors` seconds (`ARC-281` as amended
+/// by `ARC-391`).
+///
+/// It also says **what kind of place** it leads to, by the place's tags: a person knows where the cafés and
+/// the parks of their town are. Never who is there, what is in stock or what is happening (`ARC-281` note of
+/// 2026-12-23).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Way {
     /// Where it leads.
     pub place: PlaceId,
@@ -109,6 +119,10 @@ pub struct Way {
     pub doors: u8,
     /// The sum of its straight segments, in millimetres.
     pub length: Millimetres,
+    /// The tags of `place` as they stand now, in [`Tag`] order; empty when it has none, and in a record
+    /// written before ways carried them.
+    #[serde(default)]
+    pub tags: Vec<Tag>,
 }
 
 /// `ways`: the way to each place a person can reach, disclosed to that person about themself and

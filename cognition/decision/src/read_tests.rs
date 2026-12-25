@@ -41,7 +41,16 @@ impl DecisionModel for Steady {
         None
     }
 
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
+    fn busiest_draw(&self, (): &()) -> crate::PerHour {
+        crate::PerHour::ZERO
+    }
+
+    fn addressed(
+        &self,
+        (): &(),
+        _: mineworld_contracts::EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> Option<mineworld_contracts::WorldTime> {
         None
     }
 }
@@ -59,7 +68,16 @@ impl DecisionModel for Probe {
         None
     }
 
-    fn step(&self, _: &Patience, _: &Consult<'_>) -> Option<ActionRequest> {
+    fn busiest_draw(&self, _: &Patience) -> crate::PerHour {
+        crate::PerHour::ZERO
+    }
+
+    fn addressed(
+        &self,
+        _: &Patience,
+        _: mineworld_contracts::EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> Option<mineworld_contracts::WorldTime> {
         None
     }
 }
@@ -77,7 +95,16 @@ impl DecisionModel for RuleLike {
         None
     }
 
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
+    fn busiest_draw(&self, (): &()) -> crate::PerHour {
+        crate::PerHour::ZERO
+    }
+
+    fn addressed(
+        &self,
+        (): &(),
+        _: mineworld_contracts::EntityId,
+        _: &mineworld_contracts::EventEnvelope,
+    ) -> Option<mineworld_contracts::WorldTime> {
         None
     }
 }
@@ -799,11 +826,11 @@ fn the_json_document_has_a_fixed_shape_and_round_trips() {
     assert_eq!(
         written,
         format!(
-            "{{\"format\":3,\"world\":\"cafe\",\"digest\":\"{digest}\",\"seats\":[\
-             {{\"seat\":\"alice\",\"model\":{{\"id\":null,\"assigned\":\"lm\",\"chain\":[\"lm\",\"none\"]}},\"memory\":null}},\
-             {{\"seat\":\"bob\",\"model\":{{\"id\":\"rule\"}},\"memory\":null}},\
-             {{\"seat\":\"carol\",\"model\":{{\"id\":\"rule\"}},\"memory\":null}},\
-             {{\"seat\":\"dev\",\"model\":{{\"id\":\"rule\"}},\"memory\":null}}]}}"
+            "{{\"format\":4,\"world\":\"cafe\",\"digest\":\"{digest}\",\"seats\":[\
+             {{\"seat\":\"alice\",\"model\":{{\"id\":null,\"assigned\":\"lm\",\"chain\":[\"lm\",\"none\"]}},\"memory\":null,\"scheduled\":[]}},\
+             {{\"seat\":\"bob\",\"model\":{{\"id\":\"rule\"}},\"memory\":null,\"scheduled\":[]}},\
+             {{\"seat\":\"carol\",\"model\":{{\"id\":\"rule\"}},\"memory\":null,\"scheduled\":[]}},\
+             {{\"seat\":\"dev\",\"model\":{{\"id\":\"rule\"}},\"memory\":null,\"scheduled\":[]}}]}}"
         )
     );
     let back: ResolvedDecisionsJson = serde_json::from_str(&written).expect("round trips");
@@ -892,6 +919,10 @@ fn the_schema_states_what_the_reader_accepts() {
         ["class", "model", "seat"]
     );
     assert_eq!(keys("/$defs/Memory/properties"), ["assign", "default"]);
+    assert_eq!(
+        keys("/$defs/ScheduledSeat/properties"),
+        sorted(crate::scheduled::SEAT_KEYS)
+    );
     assert_eq!(
         keys("/$defs/MemoryPolicy/properties"),
         [

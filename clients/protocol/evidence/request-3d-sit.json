@@ -1,0 +1,32 @@
+[
+  {
+    "flavour": "3d",
+    "request": {
+      "action_type": "sit",
+      "actor": "20",
+      "actor_location": {
+        "facing": {
+          "pitch": null,
+          "yaw": 167206
+        },
+        "local": {
+          "x": 3065,
+          "y": 2561,
+          "z": 0
+        },
+        "place": {
+          "entity": "2",
+          "entity_type": "place"
+        }
+      },
+      "payload": {
+        "action_type": "sit",
+        "payload": {
+          "point": "window-stools.1"
+        }
+      },
+      "target": null
+    },
+    "token": "c11"
+  }
+]

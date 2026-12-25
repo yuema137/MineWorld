@@ -12,6 +12,9 @@ routine:
   - { from: "15:00", place: shore, label: nets }
   - { from: "19:00", place: boathouse, label: home }
 
+# Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
+home: { place: boathouse }
+
 tags:
   - fisherman
 

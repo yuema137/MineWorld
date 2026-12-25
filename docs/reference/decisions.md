@@ -18,9 +18,10 @@ Which decision model drives each seat of the world, and which memory policy each
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `assign` | list of [Assignment](#decisions-assignment) | no | — | — | Which model drives a seat, or every seat of a class. A seat's entry wins over its class's, and a class's over the default; one entry per seat and one per class. |
-| `default` | one of `rule`, `motivated`, `price-reporter`, `lm` | no | — | — | The model that drives every seat no assignment names. Absent, the rule model. |
+| `default` | one of `rule`, `motivated`, `drive`, `price-reporter`, `lm` | no | — | — | The model that drives every seat no assignment names. Absent, the rule model. |
 | `memory` | [Memory](#decisions-memory) | no | — | — | Which memory policy each seat's controller uses. Absent, the cognition process's own default for every seat. |
 | `models` | [`models`](#decisions-models) | no | — | — | The models this file configures, each once, by id: an in-process model's parameters, an out-of-process model's fallback. A model used but not listed runs with its defaults. |
+| `scheduled` | list of [ScheduledSeat](#decisions-scheduledseat) | no | — | — | Acts a seat performs at set world instants, through the world's own offers and judgement, before whatever model decides the rest of its day. One entry per seat. |
 
 Any other key is refused with `unknown field`, naming the key.
 
@@ -55,7 +56,7 @@ One assignment: exactly one of seat and class, and the model.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `class` | text | no | — | — | A class of persons defined in configure/classes.yaml; not person, which default: covers. |
-| `model` | one of `rule`, `motivated`, `price-reporter`, `lm` | yes | — | — | The model that drives it. |
+| `model` | one of `rule`, `motivated`, `drive`, `price-reporter`, `lm` | yes | — | — | The model that drives it. |
 | `seat` | text | no | — | — | A person of the world listed under seats: in world.yaml. |
 
 <a id="decisions-models"></a>
@@ -66,10 +67,21 @@ The models this file configures, each once, by id: an in-process model's paramet
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
+| `drive` | [`models.drive`](#decisions-models-drive) | no | — | — | The drive model, which the host runs in process. |
 | `lm` | [`models.lm`](#decisions-models-lm) | no | — | — | The lm model, which runs out of process; it must name a fallback. |
 | `motivated` | [`models.motivated`](#decisions-models-motivated) | no | — | — | The motivated model, which the host runs in process. |
 | `price-reporter` | [`models.price-reporter`](#decisions-models-price-reporter) | no | — | — | The price-reporter model, which the host runs in process. |
 | `rule` | [`models.rule`](#decisions-models-rule) | no | — | — | The rule model, which the host runs in process. |
+
+<a id="decisions-models-drive"></a>
+
+#### `models.drive`
+
+The drive model, which the host runs in process.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `parameters` | [`models.drive.parameters`](#decisions-models-drive-parameters) | no | — | — | The drive model's parameters; a key it does not take, or a value outside its bound, is refused. An empty mapping when it takes none. |
 
 <a id="decisions-models-lm"></a>
 
@@ -79,7 +91,7 @@ The lm model, which runs out of process; it must name a fallback.
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `fallback` | one of `rule`, `motivated`, `price-reporter`, `lm`, `none` | yes | — | — | The model that drives the seat while this one is absent or out of budget, or none to leave the seat idle; at most four steps, no cycle. |
+| `fallback` | one of `rule`, `motivated`, `drive`, `price-reporter`, `lm`, `none` | yes | — | — | The model that drives the seat while this one is absent or out of budget, or none to leave the seat idle; at most four steps, no cycle. |
 
 <a id="decisions-models-motivated"></a>
 
@@ -111,6 +123,17 @@ The rule model, which the host runs in process.
 | --- | --- | --- | --- | --- | --- |
 | `parameters` | [`models.rule.parameters`](#decisions-models-rule-parameters) | no | — | — | The rule model's parameters; a key it does not take, or a value outside its bound, is refused. An empty mapping when it takes none. |
 
+<a id="decisions-models-drive-parameters"></a>
+
+#### `models.drive.parameters`
+
+The drive model's parameters; a key it does not take, or a value outside its bound, is refused. An empty mapping when it takes none.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `choice` | [Choice](#decisions-choice) | no | — | — | How it chooses. |
+| `consult` | [Cadence](#decisions-cadence) | no | — | — | When a host asks it. |
+
 <a id="decisions-models-motivated-parameters"></a>
 
 #### `models.motivated.parameters`
@@ -125,6 +148,7 @@ The motivated model's parameters; a key it does not take, or a value outside its
 | `commute` | [Commute](#decisions-commute) | no | — | — | When to set out for a punctual part of the day: the same block as `rule`'s (`ARC-282`). |
 | `curve` | mapping: each key is text, each value is list of list | no | — | — | Per-world overrides of single curves, by name, as the points written. |
 | `curves` | one of `atus-a3-2025` | no | — | — | The named curve set. Only `atus-a3-2025` ships (SD-DLb-8). |
+| `governance` | [GovernancePolicy](#decisions-governancepolicy) | no | — | — | How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`). |
 | `homeward` | whole number | no | — | 0 to 600 | The tiredness a door home adds before it reads `pressure`, 0 … 600 (`pr-s35-nc3` SD-Nc3-2). |
 | `pricing` | [Pricing](#decisions-pricing) | no | — | — | How a seat prices what it sells and chooses what it buys: `rule`'s block (`ARC-117`). |
 | `reply_floor` | whole number | no | — | 0 to 1000 | Per mille, 0 … 1 000: the least chance an addressed person replies. |
@@ -161,6 +185,7 @@ The rule model's parameters; a key it does not take, or a value outside its boun
 | --- | --- | --- | --- | --- | --- |
 | `boss` | [Boss](#decisions-boss) | no | — | — | When a manager penalizes lateness, and how hard (`ARC-287`). |
 | `commute` | [Commute](#decisions-commute) | no | — | — | When to set out for a punctual part of the day. |
+| `governance` | [GovernancePolicy](#decisions-governancepolicy) | no | — | — | How the seat votes, a stance per provision; with none it never votes (`ARC-380`). |
 | `needs` | [NeedsPolicy](#decisions-needspolicy) | no | — | — | When to eat, go to bed and wake for work, in a world with `needs` and `sleep` (`ARC-286`). |
 | `pricing` | [Pricing](#decisions-pricing) | no | — | — | How a seat prices what it sells and chooses what it buys; default `hold` / `any` (`ARC-117`). |
 
@@ -175,6 +200,17 @@ One `attributes` entry (S30-f §5.7): a choice of `option` carries the considera
 | `attribute` | text | yes | — | — | A qualified attribute id, `<namespace>.<slug>`, of a `level` or `category` attribute. Its shape is checked; its existence is not (the decision list is decoded without a catalogue). |
 | `by` | mapping: each key is text, each value is whole number (at least 0) | yes | — | — | Per value slug, the consideration's value, per mille 0 … 1 000. |
 | `option` | text | yes | — | — | The option whose choices it adjusts: one of `base`'s options. |
+
+<a id="decisions-attributeterm"></a>
+
+#### `AttributeTerm`
+
+One attribute term: per mille per rank of a level attribute I am disclosed.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `id` | text | yes | — | — | A qualified attribute id, `<namespace>.<slug>`, of a `level` attribute. |
+| `per_level` | list of whole number | yes | — | 1 to 16 entries | Per mille added at each rank of the level, lowest first; 1 … 16 values, each −1 000 … 1 000. A rank past the list adds nothing. |
 
 <a id="decisions-base"></a>
 
@@ -200,6 +236,7 @@ The base weight of each kind of choice, per mille (§5.4).
 | `sleep` | whole number | no | — | 0 to 1000 | Go to sleep where the world allows it, in a world with `needs` (`ARC-286`). |
 | `stay` | whole number | no | — | 0 to 1000 | Do nothing. |
 | `stay-seated` | whole number | no | — | 0 to 1000 | Stay seated where my day keeps me, in a world with `posture` (S34-d1, Q-S34d1-2): by default the same weight as `sit` (the operator's ruling, 2026-11-27), and a decision list may set it apart. |
+| `vote` | whole number | no | — | 0 to 1000 | Vote on an open ballot by my stance, in a world with `governance` (`ARC-380`): the yes or no is the stance's; this weight makes a seat vote promptly. |
 | `wander` | whole number | no | — | 0 to 1000 | Wander to a point nearby. |
 
 <a id="decisions-boss"></a>
@@ -235,6 +272,30 @@ Which offer to buy a kind from, once a model has chosen to buy it.
 - `any`: The offer the model chose: today's behaviour.
 - `cheapest`: The cheapest available offer of the same kind; the first in observation order on a tie.
 
+<a id="decisions-cadence"></a>
+
+#### `Cadence`
+
+When a host asks `drive`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `lattice` | one of `on`, `off` | no | — | — | `on`: also on the host's fixed rhythm. `off`: only when something it perceives changes. |
+
+<a id="decisions-choice"></a>
+
+#### `Choice`
+
+How `drive` chooses.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `act_from` | [PerMotive](#decisions-permotive) | no | — | — | The band, counted from 0, from which each motive is acted on. |
+| `keep_margin_bands` | whole number | no | — | 0 to 3 | How many bands stronger another motive must be to interrupt what the person is doing, 0 … 3. |
+| `precedence` | list of [Motive](#decisions-motive) | no | — | — | Which motive comes first when two are in the same band: every motive once. |
+| `serves` | [PerMotive2](#decisions-permotive2) | no | — | — | What serves each motive, in the order tried. |
+| `unwanted_invitations` | [Unwanted](#decisions-unwanted) | no | — | — | What becomes of an invitation the person holds and is not going to take. |
+
 <a id="decisions-commute"></a>
 
 #### `Commute`
@@ -261,6 +322,16 @@ One way to free a hand, as a world writes it in `free_hand`.
 - `eat`: Eat a held kind that feeds me least.
 - `put-down`: Put a held thing down where I stand.
 - `give`: Give a held thing to somebody present.
+
+<a id="decisions-governancepolicy"></a>
+
+#### `GovernancePolicy`
+
+The `governance` block: a stance per provision this seat votes on. With none, it never votes.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `stances` | list of [Stance](#decisions-stance) | no | — | at most 16 entries | At most 16 stances, provisions distinct. |
 
 <a id="decisions-listrule"></a>
 
@@ -342,6 +413,19 @@ Whether the person plans the way at all.
 - `plan`: Set out early enough to arrive by the part's `from`, from the estimate.
 - `at-boundary`: Set out when the part begins, as before punctual parts existed: arrive one walk late.
 
+<a id="decisions-motive"></a>
+
+#### `Motive`
+
+One motive.
+
+**Type:** `company` or `solitude` or `food` or `sleep`.
+
+- `company`: Wanting company.
+- `solitude`: Wanting to be alone.
+- `food`: Wanting food.
+- `sleep`: Wanting sleep.
+
 <a id="decisions-needspolicy"></a>
 
 #### `NeedsPolicy`
@@ -376,6 +460,26 @@ The hours a person goes to bed in when tired: from `from` until `until`, which m
 | `from` | text | no | — | matches `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | When the night begins, `"HH:MM"`. |
 | `until` | text | no | — | matches `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | When it ends, `"HH:MM"`; never equal to `from`. |
 
+<a id="decisions-open"></a>
+
+#### `Open`
+
+`shop`'s one value.
+
+**Type:** `open`.
+
+- `open`: Open now.
+
+<a id="decisions-own"></a>
+
+#### `Own`
+
+`home`'s one value.
+
+**Type:** `own`.
+
+- `own`: My own home.
+
 <a id="decisions-penalizefrom"></a>
 
 #### `PenalizeFrom`
@@ -388,6 +492,204 @@ The least serious lateness a boss penalizes.
 - `warning`: A warning or worse.
 - `final`: Only a final one.
 - `never`: None: this boss only complains.
+
+<a id="decisions-permotive"></a>
+
+#### `PerMotive`
+
+One value for each motive.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `company` | whole number | yes | — | 0 to 255 | `company`'s. |
+| `food` | whole number | yes | — | 0 to 255 | `food`'s. |
+| `sleep` | whole number | yes | — | 0 to 255 | `sleep`'s. |
+| `solitude` | whole number | yes | — | 0 to 255 | `solitude`'s. |
+
+<a id="decisions-permotive2"></a>
+
+#### `PerMotive2`
+
+One value for each motive.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `company` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.company`](#decisions-permotive2-company) | yes | — | — | `company`'s. |
+| `food` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.food`](#decisions-permotive2-food) | yes | — | — | `food`'s. |
+| `sleep` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.sleep`](#decisions-permotive2-sleep) | yes | — | — | `sleep`'s. |
+| `solitude` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.solitude`](#decisions-permotive2-solitude) | yes | — | — | `solitude`'s. |
+
+<a id="decisions-permotive2-company"></a>
+
+#### `PerMotive2.company`
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `buy` | [`PerMotive2.company.buy`](#decisions-permotive2-company-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
+| `invite` | [`PerMotive2.company.invite`](#decisions-permotive2-company-invite) | no | — | — | Ask somebody here to do something with me. |
+| `walk-to` | [`PerMotive2.company.walk-to`](#decisions-permotive2-company-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
+
+<a id="decisions-permotive2-food"></a>
+
+#### `PerMotive2.food`
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `buy` | [`PerMotive2.food.buy`](#decisions-permotive2-food-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
+| `invite` | [`PerMotive2.food.invite`](#decisions-permotive2-food-invite) | no | — | — | Ask somebody here to do something with me. |
+| `walk-to` | [`PerMotive2.food.walk-to`](#decisions-permotive2-food-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
+
+<a id="decisions-permotive2-sleep"></a>
+
+#### `PerMotive2.sleep`
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `buy` | [`PerMotive2.sleep.buy`](#decisions-permotive2-sleep-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
+| `invite` | [`PerMotive2.sleep.invite`](#decisions-permotive2-sleep-invite) | no | — | — | Ask somebody here to do something with me. |
+| `walk-to` | [`PerMotive2.sleep.walk-to`](#decisions-permotive2-sleep-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
+
+<a id="decisions-permotive2-solitude"></a>
+
+#### `PerMotive2.solitude`
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `buy` | [`PerMotive2.solitude.buy`](#decisions-permotive2-solitude-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
+| `invite` | [`PerMotive2.solitude.invite`](#decisions-permotive2-solitude-invite) | no | — | — | Ask somebody here to do something with me. |
+| `walk-to` | [`PerMotive2.solitude.walk-to`](#decisions-permotive2-solitude-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
+
+<a id="decisions-permotive2-company-buy"></a>
+
+#### `PerMotive2.company.buy`
+
+Buy a kind sold here that nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
+<a id="decisions-permotive2-company-invite"></a>
+
+#### `PerMotive2.company.invite`
+
+Ask somebody here to do something with me.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-company-walk-to"></a>
+
+#### `PerMotive2.company.walk-to`
+
+`walk-to`'s filters. A place matches when every one that is written holds.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
+| `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
+| `tags` | list of text | no | — | — | The place has one of these tags. |
+
+<a id="decisions-permotive2-food-buy"></a>
+
+#### `PerMotive2.food.buy`
+
+Buy a kind sold here that nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
+<a id="decisions-permotive2-food-invite"></a>
+
+#### `PerMotive2.food.invite`
+
+Ask somebody here to do something with me.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-food-walk-to"></a>
+
+#### `PerMotive2.food.walk-to`
+
+`walk-to`'s filters. A place matches when every one that is written holds.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
+| `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
+| `tags` | list of text | no | — | — | The place has one of these tags. |
+
+<a id="decisions-permotive2-sleep-buy"></a>
+
+#### `PerMotive2.sleep.buy`
+
+Buy a kind sold here that nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
+<a id="decisions-permotive2-sleep-invite"></a>
+
+#### `PerMotive2.sleep.invite`
+
+Ask somebody here to do something with me.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-sleep-walk-to"></a>
+
+#### `PerMotive2.sleep.walk-to`
+
+`walk-to`'s filters. A place matches when every one that is written holds.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
+| `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
+| `tags` | list of text | no | — | — | The place has one of these tags. |
+
+<a id="decisions-permotive2-solitude-buy"></a>
+
+#### `PerMotive2.solitude.buy`
+
+Buy a kind sold here that nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
+<a id="decisions-permotive2-solitude-invite"></a>
+
+#### `PerMotive2.solitude.invite`
+
+Ask somebody here to do something with me.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-solitude-walk-to"></a>
+
+#### `PerMotive2.solitude.walk-to`
+
+`walk-to`'s filters. A place matches when every one that is written holds.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
+| `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
+| `tags` | list of text | no | — | — | The place has one of these tags. |
 
 <a id="decisions-precedence"></a>
 
@@ -424,6 +726,33 @@ The tags that make a place a role (§5.4): the first role whose tags intersect a
 | `outdoor` | list of text | no | — | at most 8 entries | Places a person is outdoors in. |
 | `shop` | list of text | no | — | at most 8 entries | Places a person shops in. |
 | `work` | list of text | no | — | at most 8 entries | Places a person works in. |
+
+<a id="decisions-scheduledseat"></a>
+
+#### `ScheduledSeat`
+
+One seat's scheduled acts.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `acts` | list of [`ScheduledSeat.acts`](#decisions-scheduledseat-acts) | no | — | — | The acts, each fired at most once: at the first consult at or after its instant at which the world offers it, inside its window; skipped when the window ends unfired. No two acts at one instant. |
+| `seat` | text | yes | — | — | A person of the world listed under seats: in world.yaml. |
+
+<a id="decisions-scheduledseat-acts"></a>
+
+#### `ScheduledSeat.acts`
+
+A scheduled publish-notice.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `act` | `publish-notice` | yes | — | — | The act, named by the action type it requests. |
+| `at` | text | yes | — | matches `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | The time of day, HH:MM, 00:00 … 23:59. |
+| `day` | whole number | yes | — | 0 to 4294967295 | The absolute world day: world seconds // 86 400. A pack's begins: gives the first day of its runs; mineworld decisions prints each act's instant. |
+| `text` | text | yes | — | at least 1 characters | The notice's one line: 1 … 280 UTF-8 bytes, no control character. |
+| `topic` | text | yes | — | — | The topic it is posted on, as configure/notices.yaml declares it. Whether the topic is declared, and whether the seat may publish it, the world judges when the act fires. |
+| `valid_for_minutes` | whole number | yes | — | 1 to 43200 | How long the notice is valid, in minutes; the topic's own bounds are the world's check. window_minutes must be less. |
+| `window_minutes` | whole number | no | `60` | 15 to 1440 | How long after its instant the act may still fire, in minutes: at a consult t with P ≤ t ≤ P + 60·window_minutes. Fixed, whatever the pace. |
 
 <a id="decisions-sell"></a>
 
@@ -467,6 +796,19 @@ How long a person who goes to bed inside the night sleeps for (Q-S35-OP1 (a)).
 - `night-end`: Until the night ends (`night.until`), or the commute's leave-by, whichever comes first.
 - `rested`: Until rested (tiredness at or below [`RESTED`], recovering at the disclosed rate), as before the ruling.
 
+<a id="decisions-stance"></a>
+
+#### `Stance`
+
+One stance: how likely this seat favours one provision.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `attribute` | [AttributeTerm](#decisions-attributeterm) | no | — | — | An adjustment by one of my own disclosed level attributes. |
+| `base` | whole number | yes | — | — | Per mille, −1 000 … 2 000: the chance of favouring it before any adjustment. |
+| `per_own_lateness` | whole number | no | — | — | Per mille per lateness in my own disclosed `employment.late`, −1 000 … 1 000; 0 when unsaid. |
+| `provision` | text | yes | — | — | The provision's id. |
+
 <a id="decisions-topicid"></a>
 
 #### `TopicId`
@@ -474,3 +816,14 @@ How long a person who goes to bed inside the night sleeps for (Q-S35-OP1 (a)).
 A topic's name: dotted lowercase segments, such as `prices.ingredients` or `news.daily`.
 
 **Type:** text. **Bounds:** at most 64 characters; matches `^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`.
+
+<a id="decisions-unwanted"></a>
+
+#### `Unwanted`
+
+What a person does about an invitation they are not going to take: they do not want company now, or they do and something more pressing has them.
+
+**Type:** `decline` or `ignore`.
+
+- `decline`: They say no, once nothing else is to be done.
+- `ignore`: They leave it unanswered until it lapses.

@@ -1,0 +1,8 @@
+note: A street 20 m long and 6 m deep with three doors on its south side; no occupancy limit (outdoor).
+
+tags:
+  - street
+  - outdoor
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 20000, y: 6000 } }

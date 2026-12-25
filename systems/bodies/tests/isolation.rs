@@ -8,8 +8,10 @@
 //! floats           no source file but rapier.rs names f32 or f64: positions, shapes and facts are
 //!                  integers, and only the sweep is float
 //! dependencies     the pack's system dependency is presence alone; the [dependencies] of its crate
-//!                  name no System Pack crate but presence, item and movement (step-11 QO-4, QO-16,
-//!                  QD-5)
+//!                  name no System Pack crate but presence, item, movement and home (step-11 QO-4,
+//!                  QO-16, QD-5; ARC-394)
+//! home             the home crate is read for `home_of` and `residents_of` only
+//!                  (ARC-394: the resident exemption, the effective limit and the genesis re-check)
 //! item             the item crate is used for one read only: every `mineworld_item` in this pack's
 //!                  sources is `mineworld_item::is_declared(` (step-11 §18.0's bound on the crate
 //!                  dependency; DECISIONS.md ARC-39 note 2, point 4)
@@ -176,9 +178,80 @@ fn this_packs_system_dependency_is_presence_and_its_pack_crates_are_presence_and
     println!("dependencies {dependencies:?}; packs named {named:?}");
     assert_eq!(
         named,
-        ["mineworld-item", "mineworld-movement", "mineworld-presence"],
-        "presence, item, and movement for its Wayfinder trait and its Passages (ARC-39 notes 5 and \
-         7) — no other pack crate"
+        [
+            "mineworld-item",
+            "mineworld-home",
+            "mineworld-movement",
+            "mineworld-presence"
+        ],
+        "presence, item, movement for its Wayfinder trait and its Passages (ARC-39 notes 5 and 7), \
+         and home for its read API (ARC-394) — no other pack crate"
+    );
+}
+
+/// ARC-394: what this pack uses of the home crate is its published read API — `home_of` and
+/// `residents_of` — and nothing else. It writes nothing of home's, and home names no `bodies` (the dependency is one way).
+#[test]
+fn this_pack_reads_home_only_through_its_read_api() {
+    const ALLOWED: [&str; 2] = ["home_of", "residents_of"];
+    let mut used = Vec::new();
+    for file in sources() {
+        let text = std::fs::read_to_string(&file).expect("a source reads");
+        for (number, line) in text.lines().enumerate() {
+            let mut rest = line;
+            while let Some(at) = rest.find("mineworld_home::") {
+                let tail = &rest[at + "mineworld_home::".len()..];
+                let names: Vec<&str> = if let Some(list) = tail.strip_prefix('{') {
+                    list.split('}')
+                        .next()
+                        .unwrap_or("")
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .collect()
+                } else {
+                    vec![
+                        tail.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                            .next()
+                            .unwrap_or(""),
+                    ]
+                };
+                for name in names {
+                    used.push((
+                        format!("{}:{}", file.display(), number + 1),
+                        name.to_owned(),
+                    ));
+                }
+                rest = tail;
+            }
+        }
+    }
+    assert!(
+        !used.is_empty(),
+        "the home crate is used: the resident rule reads it"
+    );
+    let other: Vec<&(String, String)> = used
+        .iter()
+        .filter(|(_, name)| !ALLOWED.contains(&name.as_str()))
+        .collect();
+    assert!(
+        other.is_empty(),
+        "bodies uses only home_of and residents_of of mineworld_home: {other:?}"
+    );
+    let mut home = Vec::new();
+    files_under(&root().join("systems/home"), &mut home);
+    let named: Vec<String> = home
+        .iter()
+        .filter(|file| {
+            file.extension().is_some_and(|extension| extension == "rs")
+                || file.file_name().is_some_and(|name| name == "Cargo.toml")
+        })
+        .flat_map(|file| naming(file, "bodies"))
+        .collect();
+    assert!(
+        named.is_empty(),
+        "home never names bodies:\n{}",
+        named.join("\n")
     );
 }
 

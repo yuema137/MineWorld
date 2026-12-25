@@ -1,5 +1,5 @@
-//! The actions this pack provides — `move`, `walk-to` and `walk-step` — and the numbers a client
-//! benefits from knowing.
+//! The actions this pack provides — `move` and `walk-to` — and the numbers a client benefits from
+//! knowing. A walk's strides are not requested: the stride clock takes them (`ARC-391`).
 
 use mineworld_contracts::{
     Action, ActionTypeId, Location, Millimetres, PersonId, SpatialRequirement, SystemId,
@@ -80,14 +80,6 @@ pub const fn move_offer_requirement() -> SpatialRequirement {
     SpatialRequirement::NONE
 }
 
-/// The most one `walk-step` carries a walker along their route: 1 340 mm (`DECISIONS.md` `ARC-75`).
-///
-/// A distance, not a duration: no rule here knows how often steps arrive. Sent once a wall second —
-/// the senders' cadence, never this pack's — it is 1.34 m/s, the mean free walking speed of pedestrians
-/// (Weidmann 1993; Bohannon 1997 measured 1.27–1.46 m/s comfortable gait for adults aged 20–59). Less
-/// than [`MAX_STRIDE`], so every stride of a walk is a stride `move` would also allow.
-pub const WALK_STRIDE: Millimetres = Millimetres::new(1_340);
-
 /// How near a walk to a person ends, centre to centre: 1 200 mm, the far limit of personal distance
 /// (Hall 1966, 0.46–1.22 m) — near enough to talk, not on top of them.
 pub const PERSON_APPROACH: Millimetres = Millimetres::new(1_200);
@@ -105,18 +97,20 @@ pub const PERSON_REACH: Millimetres = Millimetres::new(2_100);
 /// shoppers wedged at a shop door all night). Asked only after a stride to the doorway fell short.
 pub const DOORWAY_REACH: Millimetres = Millimetres::new(500);
 
-/// Consecutive steps with less than [`STALL_PROGRESS`] of progress after which a walk ends `stalled`.
+/// Consecutive strides with less than [`STALL_PROGRESS`] of progress after which a walk ends
+/// `stalled`. A stride is one world second (`ARC-391`), so three seconds without progress.
 pub const STALLS_MAX: u32 = 3;
 
-/// What counts as progress for [`STALLS_MAX`]: 50 mm between one step and the next.
+/// What counts as progress for [`STALLS_MAX`]: 50 mm between one stride and the next.
 pub const STALL_PROGRESS: Millimetres = Millimetres::new(50);
 
-/// Consecutive steps a walk may spend **waiting** before it ends `stalled` (`DECISIONS.md` `ARC-333`
-/// R2): steps whose stride was stopped short by a walker whose walk ranks higher — started earlier,
-/// or at the same instant with a lower id. Such a step is not a stall and not a re-plan; it counts
-/// here instead. 20 is about twenty strides of the walker ahead: long enough for a queue of four or
-/// five people to clear a single-file door (a stride is 1 340 mm, and a doorway passage one to two
-/// strides a person), short enough that a true deadlock still ends the walk within minutes.
+/// Consecutive strides a walk may spend **waiting** before it ends `stalled` (`DECISIONS.md`
+/// `ARC-333` R2): strides stopped short by a walker whose walk ranks higher — started earlier, or at
+/// the same instant with a lower id. Such a stride is not a stall and not a re-plan; it counts here
+/// instead. 20 is about twenty strides of the walker ahead: long enough for a queue of four or five
+/// people to clear a single-file door (a stride is about 1 340 mm, and a doorway passage one to two
+/// strides a person), short enough that a true deadlock still ends the walk. A stride is one world
+/// second (`ARC-391`), so that is twenty seconds of waiting.
 pub const WAITS_MAX: u32 = 20;
 
 /// Re-plans one walk may make — after a stopped or displaced stride, or a person destination that moved
@@ -145,7 +139,8 @@ pub enum Destination {
 }
 
 /// A person asks to walk somewhere: the server plans the route and keeps it as the walker's
-/// [`Walking`](crate::Walking); nothing moves until the walker asks for a [`WalkStep`].
+/// [`Walking`](crate::Walking); the stride clock then strides it once a world second, at the walker's
+/// speed, from the next second on (`ARC-391`).
 ///
 /// One request for "go to X", from every caller — a client's click, a menu entry, a controller — so
 /// that no client or controller computes a route (`ENGINEERING_RULES.md` §§8–9).
@@ -169,17 +164,4 @@ impl WalkTo {
     pub const fn to(&self) -> Destination {
         self.to
     }
-}
-
-/// The next stride of the actor's own walk: at most [`WALK_STRIDE`] along its route, or the crossing
-/// at a doorway. No payload — the walk is the world's, not the request's.
-///
-/// An embodied input: its sender paces it (a client once a wall second, a host at its cadence), and
-/// the walk takes exactly as many requests as it has strides (`DECISIONS.md` `ARC-67`, `ARC-75`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WalkStep {}
-
-impl Action for WalkStep {
-    const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("walk-step");
-    const OWNER: SystemId = MovementSystem::ID;
 }

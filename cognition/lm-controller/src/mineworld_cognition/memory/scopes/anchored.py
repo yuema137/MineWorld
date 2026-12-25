@@ -257,7 +257,7 @@ class _Reads:
 
 
 class _Section:
-    """P4's offering rule: each line cut to 160 bytes with its citation; stop at the first line over the
+    """P4's offering rule: each line cut to `LINE_BYTES` with its citation; stop at the first line over the
     section's lines or bytes, header and newlines counted."""
 
     def __init__(self, key: str, header: str, budget: SectionBudget) -> None:

@@ -206,11 +206,12 @@ fn a_system_the_world_does_not_enable_is_refused() {
 /// An enabled system that takes no configuration is refused, naming it.
 #[test]
 fn an_enabled_system_that_takes_no_configuration_is_refused() {
-    let scratch = Scratch::new("configure-not-configurable", "configure:\n  - movement\n");
-    scratch.write("configure/movement.yaml", "{}\n");
+    // Presence takes none; movement does since ARC-391 (`configure/movement.yaml`).
+    let scratch = Scratch::new("configure-not-configurable", "configure:\n  - presence\n");
+    scratch.write("configure/presence.yaml", "{}\n");
     match scratch.read() {
         Err(PackError::NotConfigurable { system, .. }) => {
-            assert_eq!(system, SystemId::from_static("movement"));
+            assert_eq!(system, SystemId::from_static("presence"));
         }
         other => panic!("expected NotConfigurable, got {other:?}"),
     }
@@ -275,4 +276,57 @@ fn no_installed_pack_has_a_framework_key_as_its_id() {
             "'{capability}' has a framework key as its id"
         );
     }
+}
+
+/// `ARC-391`: `configure/movement.yaml` sets the world's walking speed and a person's `gait:` their
+/// own; each is seeded as movement's genesis fact. A speed outside 300 … 2 000 mm/s is refused at
+/// assembly, naming the file, the line and the bound.
+#[test]
+fn movement_takes_a_walking_speed_and_a_person_a_gait() {
+    let configured = Scratch::new("configure-movement", "configure:\n  - movement\n");
+    configured.write("configure/movement.yaml", "walking_speed_mm_s: 1200\n");
+    configured.write(
+        "people/ada.yaml",
+        "tags: [walker]\nlocation:\n  place: square\ngait: { speed_mm_s: 900 }\n",
+    );
+    let pack = configured.read().expect("a valid speed and gait");
+    let kinds: Vec<String> = pack
+        .assemble()
+        .expect("assembles")
+        .facts
+        .iter()
+        .map(|fact| fact.event_type().as_str().to_owned())
+        .collect();
+    println!("genesis: {kinds:?}");
+    assert!(
+        kinds.contains(&"movement-configured".to_owned()),
+        "{kinds:?}"
+    );
+    assert!(kinds.contains(&"gait-declared".to_owned()), "{kinds:?}");
+
+    for (file, text) in [
+        ("configure/movement.yaml", "walking_speed_mm_s: 2600\n"),
+        ("configure/movement.yaml", "walking_speed_mm_s: 0\n"),
+    ] {
+        let refused = Scratch::new("configure-movement-bad", "configure:\n  - movement\n");
+        refused.write(file, text);
+        match refused.read() {
+            Err(PackError::Malformed { path, detail, .. }) => {
+                assert_eq!(path, refused.root.join(file));
+                assert!(
+                    detail.contains("line 1") && detail.contains("300 … 2000"),
+                    "names the line and the bound: {detail}"
+                );
+            }
+            other => panic!("expected Malformed, got {other:?}"),
+        }
+    }
+    let slow = Scratch::new("configure-gait-bad", "");
+    slow.write(
+        "people/ada.yaml",
+        "tags: [walker]\nlocation:\n  place: square\ngait: { speed_mm_s: 100 }\n",
+    );
+    let refused = slow.read();
+    println!("gait 100: {refused:?}");
+    assert!(refused.is_err(), "a gait below 300 mm/s is refused");
 }

@@ -57,3 +57,9 @@ MINEWORLD_BIN=<target>/debug/mineworld uv run --locked python clients/agent/test
 It runs `mineworld server worlds/social-cafe --listen 127.0.0.1:0` (no town): the wanderer walks to the café's
 first disclosed sit point by its `at`, stepping until the `sit` offer for it is available, and sits; then the
 visitor joins. A second server on the renamed-sit-points variant gives the visitor's first observation there.
+
+**Note, 2026-12-13 (RP-a, `ARC-391`).** These files were recorded before walks took world time. Since RP-a the
+server offers no `walk-step` (the world strides every walk itself), discloses `walking.speed_mm_s` and tells a
+person their own `gait`. The recordings are kept as recorded — the view tests read them as a server's frames, and
+the renderer ignores an action it does not know — and are re-recorded with `record.py` (which no longer sends a
+`walk-step`) when a view test needs the new records. A re-recording updates the hashes above.

@@ -21,7 +21,7 @@ const DEFAULT_ADDRESS := "127.0.0.1:7878"
 const DEFAULT_SEAT := "visitor"
 
 # What a client is allowed to decide for itself: wording, colour and layout.
-const VERB := { "talk": "Talk to", "move": "Step to", "walk-to": "Walk to", "walk-step": "Step" }
+const VERB := { "talk": "Talk to", "move": "Step to", "walk-to": "Walk to" }
 const REASON := {
 	"busy": "busy",
 	"too_far_away": "too far away",
@@ -54,10 +54,6 @@ const PIXELS_PER_METRE := 55.0
 const STAND_BESIDE := 2.0
 const GREETING := "hello Alice, this is the demonstration scene"
 
-# Wall seconds between two `walk-step`s: the cadence `ADOPTION.md` §4.2 publishes for every client
-# ("one walk-step every 1 s of wall time"), the same as the Python SDK's pacer. Pacing, not a world
-# rule: the server plans the route and decides every stride (`ARC-75`).
-const STEP_INTERVAL := 1.0
 
 var _world := MineWorldClient.new()
 var _address := DEFAULT_ADDRESS
@@ -79,18 +75,14 @@ var _requests: Array = []
 var _step := 0
 var _settled := 0
 
-# A walk in progress, which is the server's (`ARC-75`): whether one is being paced, the token of the
-# `walk-to` or `walk-step` waiting for its answer, the action the newest observation must reflect
-# before the walk is read from it, how many steps the server accepted, and whether the last walk is
-# over.
+# A walk in progress, which is the world's (`ARC-75`, `ARC-391`): whether one is followed, the token of
+# the `walk-to` waiting for its answer, the action the newest observation must reflect before the walk
+# is read from it, how many positions it was seen at, and whether the last walk is over.
 var _walking := false
 var _walk_token := ""
 var _awaited_action := ""
 var _steps := 0
 var _walked := false
-# The pacer's interval has passed and the next `walk-step` waits only for a frame that reflects the
-# last answer.
-var _step_due := false
 
 
 func _ready() -> void:
@@ -231,8 +223,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Walks up to somebody the way `ADOPTION.md` §4.2 says a client walks: one `walk-to` naming where
-## to go, then paced `walk-step`s. The server plans the route round the world's walls and furniture
-## and decides every stride (`ARC-75`); this client plans nothing and never splits a line itself.
+## to go. The server plans the route round the world's walls and furniture and walks it, a stride a
+## world second (`ARC-75`, `ARC-391`); this client plans nothing and never splits a line itself.
 ##
 ## The client works in its own space — where that person is *on the screen*, [constant STAND_BESIDE]
 ## below them — and converts once at the boundary. `MineWorldSpace` turns metres into the integer
@@ -248,48 +240,39 @@ func _walk_beside(whom: String) -> void:
 	var there := them + Vector2(0.0, STAND_BESIDE)
 	_steps = 0
 	_walked = false
-	_step_due = false
 	_walking = false
 	_walk_token = _world.submit("walk-to", null, {
 		"to": { "place": MineWorldSpace.location(place, MineWorldSpace.from_2d(there)) },
 	})
 
 
-## The server answered the `walk-to` or `walk-step` in flight.
+## The server answered the `walk-to` in flight.
 ##
-## Accepted: the walk goes on, and the next step waits [constant STEP_INTERVAL]. Rejected: a
-## `walk-step` the server rejects as `precondition_failed` is the walk being over (there is no walk to
-## step); anything else ends it too. Either way the client keeps to whatever the next observation
-## shows — it does not argue or retry (`server/PROTOCOL.md` §6.2).
+## Accepted: the world walks it. Rejected: the walk ends. Either way the client keeps to whatever the
+## next observation shows — it does not argue or retry (`server/PROTOCOL.md` §6.2).
 func _walk_answered(action_id: String, result: Dictionary) -> void:
 	_walk_token = ""
 	if not result.has("accepted"):
 		_end_walk("the server answered %s" % _describe(result))
 		return
 	_awaited_action = action_id
-	if _walking:
-		_steps += 1
 	_walking = true
-	get_tree().create_timer(STEP_INTERVAL).timeout.connect(func() -> void:
-		_step_due = true
-		_pace())
+	_pace()
 
 
-## Sends the next `walk-step` once one is due, while this person's own `walking` record is disclosed
-## — read only from an observation that reflects the last answered request (its `acted_through`), so
-## a step is never decided on an older frame. When the newest frame does not reflect it yet, the
-## step waits for the next observation ([method _on_observed] calls this again), not another interval.
+## Follows the world's walk: read only from an observation that reflects the `walk-to` (its
+## `acted_through`), it goes on while this person's own `walking` record is disclosed and is over when
+## the record is gone. [method _on_observed] calls this for every observation.
 func _pace() -> void:
-	if not _walking or not _step_due or _walk_token != "":
+	if not _walking or _walk_token != "":
 		return
 	var observation := _world.latest
 	if not _reflects_walk(observation):
 		return
-	_step_due = false
 	if observation.component_value(_world.observer, "walking") == null:
 		_end_walk("the world no longer shows a walk")
 		return
-	_walk_token = _world.submit("walk-step", null, {})
+	_steps += 1
 
 
 ## Whether an observation was computed after the walk's last answered request.
