@@ -169,8 +169,9 @@ GODOT_WEIGHTS: dict[str, int] = {
     "client_depiction": 4, "needs_rows_parity": 2,
     # S34-f: local wall times on an M-series Mac (2026-11-30, pr-s34f ledger session 9) until a night measures
     # them; client_sit_checks grew from 15 s with S34-f's seat_measure_check (the reference body measured on
-    # five seats in four surroundings)
-    "client_3d_sit_player": 199, "client_3d_sit_observer": 103,
+    # five seats in four surroundings). client_3d_sit_player was 199; 530 s is with #927's new test, on headless macOS
+    # (2026-12-24)
+    "client_3d_sit_player": 530, "client_3d_sit_observer": 103,
     # their first runs, on an M-series Mac (2026-12-24); client_2d_station's is an estimate from three of its five tests
     "client_advance": 136,
     "client_2d_station": 600, "client_2d_many": 555, "client_3d_market": 194, "layout_coverage": 89,
