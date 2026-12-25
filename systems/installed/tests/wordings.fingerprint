@@ -37,9 +37,17 @@ governance ballot-opened other	Ballot 1 is open until {0}: enact the provision l
 governance ballot-passed-over actor	A scheduled ballot to enact the provision lateness-fines did not open: a ballot on it was already open.
 governance ballot-passed-over other	A scheduled ballot to enact the provision lateness-fines did not open: a ballot on it was already open.
 governance provision-enacted actor	The provision lateness-fines is in force from {0}, enacted by ballot 1. [rule lateness-fines]
+governance provision-enacted actor	The provision lateness-fines is in force from {0}. [rule lateness-fines]
 governance provision-enacted other	The provision lateness-fines is in force from {0}, enacted by ballot 1. [rule lateness-fines]
+governance provision-enacted other	The provision lateness-fines is in force from {0}. [rule lateness-fines]
 governance provision-repealed actor	The provision lateness-fines is no longer in force from {0}, repealed by ballot 1. [rule lateness-fines]
+governance provision-repealed actor	The provision lateness-fines is no longer in force from {0}. [rule lateness-fines]
 governance provision-repealed other	The provision lateness-fines is no longer in force from {0}, repealed by ballot 1. [rule lateness-fines]
+governance provision-repealed other	The provision lateness-fines is no longer in force from {0}. [rule lateness-fines]
+governance scheduled-change-passed-over actor	The provision lateness-fines was to come into force at {0}, but it already was in force.
+governance scheduled-change-passed-over actor	The provision lateness-fines was to end at {0}, but it was not in force.
+governance scheduled-change-passed-over other	The provision lateness-fines was to come into force at {0}, but it already was in force.
+governance scheduled-change-passed-over other	The provision lateness-fines was to end at {0}, but it was not in force.
 governance voted actor	I voted yes on ballot 1.
 governance voted other	{0} voted on ballot 1.
 inventory items-transferred actor	I handed {0} to {1}.

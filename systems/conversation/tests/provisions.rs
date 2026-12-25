@@ -410,3 +410,21 @@ fn a_rule_naming_end_conversation_is_refused_at_load_with_or_without_a_provision
         assert!(refused.is_err(), "{rule}");
     }
 }
+
+/// G20-B (`ARC-385`): a provision the author's schedule enacts at 02:00 and repeals at 04:00, with no ballot,
+/// is answered as a ballot's: café talk refused between, allowed after.
+#[test]
+fn a_scheduled_change_is_answered_as_a_ballots() {
+    let scheduled = r#"{ "provisions": { "cafe-quiet": { "quorum": 1, "pass_permille": 501,
+        "voting_minutes": 15 } },
+      "scheduled": [ { "provision": "cafe-quiet", "change": "enact", "day": 0, "at": "02:00" },
+                     { "provision": "cafe-quiet", "change": "repeal", "day": 0, "at": "04:00" } ] }"#;
+    let mut town = town(QUIET, scheduled, false).expect("begins");
+    assert!(accepted(&town.talk(0, 1, HOUR)));
+    assert_eq!(
+        town.talk(0, 1, 2 * HOUR),
+        ActionResult::Rejected(Rejection::PermissionDenied),
+        "at the scheduled instant, after the change"
+    );
+    assert!(accepted(&town.talk(0, 1, 4 * HOUR)), "repealed at 04:00");
+}

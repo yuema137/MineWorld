@@ -7,6 +7,8 @@
 //! ballot-closed        Ballot 1 closed: enact "…" passed, 3 for, 0 against.
 //! provision-enacted    The provision "Fines for lateness" is in force from {0}, enacted by ballot 1.  [rule]
 //! provision-repealed   The provision "…" is no longer in force from {0}, repealed by ballot 1.       [rule]
+//!                      Without a ballot (a scheduled change, `ARC-385`) both sentences end at the instant.
+//! scheduled-change-passed-over   The provision "…" was to come into force at {0}, but it already was in force.
 //! vote (offer)         vote yes on ballot 1: enact "Fines for lateness"
 //! propose (offer)      propose a ballot to enact "Fines for lateness"
 //! ```
@@ -26,9 +28,10 @@ use serde_json::Value;
 
 use crate::action::{Propose, Vote};
 use crate::event::{
-    BallotClosed, BallotOpened, BallotPassedOver, ProvisionEnacted, ProvisionRepealed, Voted,
+    BallotClosed, BallotOpened, BallotPassedOver, NoChange, ProvisionEnacted, ProvisionRepealed,
+    ScheduledChangePassedOver, Voted,
 };
-use crate::ids::{Change, Choice, Outcome, ProvisionId};
+use crate::ids::{BallotId, Change, Choice, Outcome, ProvisionId};
 use crate::rules;
 
 fn decode<E: mineworld_contracts::Event + DeserializeOwned>(record: &EventRecord) -> Option<E> {
@@ -168,9 +171,9 @@ pub(crate) fn fact(
             let changed = &enacted.0;
             let provision = changed.provision();
             let text = format!(
-                "{} is in force from {{0}}, enacted by ballot {}.",
+                "{} is in force from {{0}}{}.",
                 capitalised(&named(world, provision)),
-                changed.ballot().get()
+                by_ballot("enacted", changed.ballot())
             );
             words(text, vec![WordingRef::Instant(fact.at())])?
                 .with_rule(rule(world, provision))
@@ -181,16 +184,37 @@ pub(crate) fn fact(
             let changed = &repealed.0;
             let provision = changed.provision();
             let text = format!(
-                "{} is no longer in force from {{0}}, repealed by ballot {}.",
+                "{} is no longer in force from {{0}}{}.",
                 capitalised(&named(world, provision)),
-                changed.ballot().get()
+                by_ballot("repealed", changed.ballot())
             );
             words(text, vec![WordingRef::Instant(fact.at())])?
                 .with_rule(rule(world, provision))
                 .ok()
         }
+        "scheduled-change-passed-over" => {
+            let passed: ScheduledChangePassedOver = decode(record)?;
+            let what = match passed.reason() {
+                NoChange::AlreadyInForce => {
+                    "was to come into force at {0}, but it already was in force"
+                }
+                NoChange::NotInForce => "was to end at {0}, but it was not in force",
+            };
+            words(
+                format!("{} {what}.", capitalised(&named(world, passed.provision()))),
+                vec![WordingRef::Instant(fact.at())],
+            )
+        }
         _ => None,
     }
+}
+
+/// `, enacted by ballot 1`, or nothing for a change that no ballot made: the reader learns that the provision holds,
+/// and no vote is claimed.
+fn by_ballot(verb: &str, ballot: Option<BallotId>) -> String {
+    ballot.map_or_else(String::new, |ballot| {
+        format!(", {verb} by ballot {}", ballot.get())
+    })
 }
 
 fn capitalised(text: &str) -> String {
@@ -238,7 +262,6 @@ pub(crate) fn offer(offer: &Affordance<Value>, world: &WorldRead<'_>) -> Option<
 /// its id.
 pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
     use crate::event::{PassOver, ProvisionChanged};
-    use crate::ids::BallotId;
 
     let fines = || ProvisionId::new("lateness-fines").expect("a provision id");
     let ballot = BallotId::FIRST;
@@ -261,12 +284,32 @@ pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
             false,
         ),
         sample(
-            |_| ProvisionEnacted(ProvisionChanged::new(fines(), ballot)),
+            |_| ProvisionEnacted(ProvisionChanged::by_ballot(fines(), ballot)),
             false,
             false,
         ),
         sample(
-            |_| ProvisionRepealed(ProvisionChanged::new(fines(), ballot)),
+            |_| ProvisionRepealed(ProvisionChanged::by_ballot(fines(), ballot)),
+            false,
+            false,
+        ),
+        sample(
+            |_| ProvisionEnacted(ProvisionChanged::by_schedule(fines())),
+            false,
+            false,
+        ),
+        sample(
+            |_| ProvisionRepealed(ProvisionChanged::by_schedule(fines())),
+            false,
+            false,
+        ),
+        sample(
+            |_| ScheduledChangePassedOver::new(fines(), Change::Enact, 0, NoChange::AlreadyInForce),
+            false,
+            false,
+        ),
+        sample(
+            |_| ScheduledChangePassedOver::new(fines(), Change::Repeal, 0, NoChange::NotInForce),
             false,
             false,
         ),

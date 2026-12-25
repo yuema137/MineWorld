@@ -96,6 +96,12 @@ ballots:                             # scheduled by the author (the constitution
   quorum.
 - **Integers only;** no draw anywhere in the pack.
 
+- **Amended 2026-12-09 (`ARC-385`, PR G20-B, operator Q-B-1).** A Provision may also be enacted or repealed
+  by the author's schedule, with no ballot: `scheduled:` in `configure/governance.yaml`. `provision-enacted` and
+  `provision-repealed` are schema 2, `{ provision, ballot?, by: ballot | schedule }`, and `governance` is version 2;
+  a change that makes no difference states `scheduled-change-passed-over`. The text above about ballots is
+  otherwise unchanged.
+
 ### 3.2 Conditional parameter entries: `while:` (a shared, generic addition to §4.2)
 
 Provisions cannot be declared in employment's section without a grammar change, because the grammar is closed

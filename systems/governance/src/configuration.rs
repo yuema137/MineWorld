@@ -88,12 +88,27 @@ pub struct Scheduled {
     pub entry: usize,
 }
 
-/// The world's governance: its provisions, by id, and its scheduled ballots, by opening instant.
+/// One ballot-free change the author scheduled (`ARC-385`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduledChange {
+    /// The provision it changes.
+    pub provision: ProvisionId,
+    /// Enact or repeal.
+    pub change: Change,
+    /// When it applies.
+    pub at: WorldTime,
+    /// Its index in the file's `scheduled:`, for a refusal and for the order at one instant.
+    pub entry: usize,
+}
+
+/// The world's governance: its provisions, by id, its scheduled ballots, by opening instant, and its
+/// scheduled ballot-free changes, by instant then file order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawConfiguration")]
 pub struct GovernanceConfiguration {
     provisions: Vec<Provision>,
     ballots: Vec<Scheduled>,
+    changes: Vec<ScheduledChange>,
 }
 
 impl GovernanceConfiguration {
@@ -113,6 +128,11 @@ impl GovernanceConfiguration {
     /// The scheduled ballots, by opening instant, then file order.
     pub fn ballots(&self) -> &[Scheduled] {
         &self.ballots
+    }
+
+    /// The scheduled ballot-free changes, by instant, then file order (`ARC-385`).
+    pub fn scheduled(&self) -> &[ScheduledChange] {
+        &self.changes
     }
 }
 
@@ -201,6 +221,25 @@ struct RawConfiguration {
     /// Ballots the author schedules, at most 64. Two on one provision may not overlap in time.
     #[serde(default)]
     ballots: Vec<RawBallot>,
+    /// Ballot-free changes the author schedules, at most 64 (`ARC-385`): each enacts or repeals a provision at
+    /// its instant, with no vote. Never within a scheduled ballot's window on the same provision, and never two
+    /// for one provision at one instant; at one instant, applied in list order.
+    #[serde(default)]
+    scheduled: Vec<RawChange>,
+}
+
+/// One scheduled ballot-free change as written.
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct RawChange {
+    /// The provision it changes: one `provisions` declares.
+    provision: ProvisionId,
+    /// enact or repeal. A change that makes no difference when it comes due is stated as passed over.
+    change: Change,
+    /// The world day it applies on, 0 … 36 500; day 0 is the day the world begins.
+    day: u32,
+    /// The local time it applies at, HH:MM; it must lie after the world's beginning.
+    at: TimeOfDay,
 }
 
 /// Refuses `value` of `field` outside `low ..= high`.
@@ -260,13 +299,22 @@ impl TryFrom<RawConfiguration> for GovernanceConfiguration {
                 proposers,
             });
         }
+        if raw.scheduled.len() > ENTRIES_MAX {
+            return Err(format!(
+                "scheduled lists at most {ENTRIES_MAX} entries, not {}",
+                raw.scheduled.len()
+            ));
+        }
         let configuration = Self {
             provisions,
             ballots: Vec::new(),
+            changes: Vec::new(),
         };
         let ballots = schedule(&configuration, raw.ballots)?;
+        let changes = scheduled_changes(&configuration, &ballots, raw.scheduled)?;
         Ok(Self {
             ballots,
+            changes,
             ..configuration
         })
     }
@@ -343,4 +391,59 @@ fn schedule(
         *previous = Some(ballot);
     }
     Ok(ballots)
+}
+
+/// The scheduled ballot-free changes, by instant then file order (`ARC-385`), each refused when its provision
+/// is not declared, its day is out of bound, another change names the same provision at the same instant, or
+/// its instant falls within a scheduled ballot's window on the same provision, from opening to closing
+/// inclusive. Whether it makes a difference is known only when it comes due.
+fn scheduled_changes(
+    configuration: &GovernanceConfiguration,
+    ballots: &[Scheduled],
+    written: Vec<RawChange>,
+) -> Result<Vec<ScheduledChange>, String> {
+    let mut changes: Vec<ScheduledChange> = Vec::with_capacity(written.len());
+    for (entry, change) in written.into_iter().enumerate() {
+        let Some(provision) = configuration.provision(&change.provision) else {
+            return Err(format!(
+                "scheduled[{entry}] is on '{}', which provisions does not declare",
+                change.provision
+            ));
+        };
+        if change.day > DAY_MAX {
+            return Err(format!(
+                "scheduled[{entry}].day is 0 … {DAY_MAX}, not {}",
+                change.day
+            ));
+        }
+        let at = WorldTime::from_seconds(i64::from(change.day) * DAY + change.at.seconds());
+        if let Some(twin) = changes
+            .iter()
+            .find(|other| other.provision == change.provision && other.at == at)
+        {
+            return Err(format!(
+                "scheduled[{}] and scheduled[{entry}] both change '{}' at the same instant",
+                twin.entry, change.provision
+            ));
+        }
+        if let Some(ballot) = ballots.iter().find(|ballot| {
+            ballot.provision == change.provision
+                && ballot.opens_at <= at
+                && at.seconds() <= ballot.opens_at.seconds() + provision.voting_seconds()
+        }) {
+            return Err(format!(
+                "scheduled[{entry}] changes '{}' within ballots[{}]'s window, from its opening to its \
+                 closing: the change would race the ballot's result",
+                change.provision, ballot.entry
+            ));
+        }
+        changes.push(ScheduledChange {
+            provision: change.provision,
+            change: change.change,
+            at,
+            entry,
+        });
+    }
+    changes.sort_by_key(|change| (change.at, change.entry));
+    Ok(changes)
 }
