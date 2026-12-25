@@ -93,7 +93,7 @@ class ReceivedState(TellState[Gain]):
 
 
 class Received(Telling[ReceivedState]):
-    META: ClassVar[str] = "received"
+    KIND: ClassVar[Literal["received", "told"]] = "received"
 
     def __init__(self, state: ReceivedState | None = None) -> None:
         super().__init__(ReceivedState() if state is None else state)

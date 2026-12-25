@@ -17,7 +17,7 @@ unanswered   the consult ended without a model's answer: it waits, with its own 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, ClassVar, NamedTuple, Self
+from typing import Any, ClassVar, Literal, NamedTuple, Self
 
 from mineworld_sdk.wire.contract import Observation
 
@@ -60,8 +60,9 @@ class Notice(NamedTuple):
 
 
 class Telling[StateT: TellState[Any]](ABC):
-    META: ClassVar[str]
-    """The row of a hosted seat's memory that holds the state; a lockstep seat has it in its state file."""
+    KIND: ClassVar[Literal["received", "told"]]
+    """The trigger it raises, and the row of a hosted seat's memory that holds the state; a lockstep seat has the state in
+    its state file."""
 
     def __init__(self, state: StateT) -> None:
         self.state = state
@@ -74,6 +75,10 @@ class Telling[StateT: TellState[Any]](ABC):
     def _raises(self, item: Item) -> bool:
         """Whether an item that came while a consult failed may raise a thought of its own."""
         return not item.late
+
+    def _untold(self, item: Item) -> Item:
+        """An item that no model was told in the consult that should have."""
+        return item.model_copy(update={"late": True})
 
     def consulted(self, trigger: Trigger) -> None:
         """A consult begins on `trigger`: what its words hold is being told, until it is known what became of it."""
@@ -89,7 +94,7 @@ class Telling[StateT: TellState[Any]](ABC):
         if answered:
             self._now(telling=(), joins=False)
         elif state.telling:
-            late = tuple(item.model_copy(update={"late": True}) for item in state.telling)
+            late = tuple(self._untold(item) for item in state.telling)
             new = any(self._raises(item) for item in (*state.back, *state.waiting))
             self._now(telling=(), back=(*state.back, *late), joins=not new)
 
@@ -104,7 +109,7 @@ class Telling[StateT: TellState[Any]](ABC):
         """What a hosted seat last kept; the start for a home written before, or with the switch off. What a consult was
         telling when the process ended is in it, and the seat gives it back before its first turn."""
         try:
-            return cls.kept_as(store.meta(cls.META))
+            return cls.kept_as(store.meta(cls.KIND))
         except KeyError:
             return cls.kept_as(None)
 
@@ -116,7 +121,7 @@ class Telling[StateT: TellState[Any]](ABC):
     def keep(self, store: SeatView) -> None:
         """Writes the state to the seat's memory, when it is not what was last written there."""
         if self.state != self._kept:
-            store.set_meta(self.META, self.state.model_dump_json())
+            store.set_meta(self.KIND, self.state.model_dump_json())
             self._kept = self.state
 
     def _now(self, **changed: object) -> None:

@@ -13,6 +13,7 @@ from the log. A cassette miss raises (`CassetteMiss`): it is never an outcome (R
 from __future__ import annotations
 
 import json
+import operator
 import os
 from collections.abc import Iterable
 from pathlib import Path
@@ -194,6 +195,11 @@ class Counters(CognitionModel):
     """Calls that reached a backend; a budget refusal and a `queue_timeout` (no slot in time) are not counted."""
     scope_defects: int = Field(ge=0, default=0)
     """Memory scopes withheld from a consult (pr-s28c §5.8): counted by the runner, as `handbacks` is."""
+    told: dict[str, dict[str, int]] = Field(
+        default_factory=dict[str, dict[str, int]], exclude_if=operator.not_
+    )
+    """With `[controller] notice_told`, by kind of fact: how many were `told` to a model that answered, how many times one
+    `raised` a thought or `joined` another, and how many still wait (`waits`, `told.Told`). Left out when there is nothing."""
 
 
 class ScopeDefectRecord(CognitionModel):
@@ -291,7 +297,7 @@ LogLine = Annotated[
 
 def counters_from(records: Iterable[DecisionRecord]) -> Counters:
     """Counts recomputed from the consult records alone (AP6-13 checks the status line against this)."""
-    counts = {name: 0 for name in Counters.model_fields if name != "kind"}
+    counts = {name: 0 for name in Counters.model_fields if name not in ("kind", "told")}
     for item in records:
         result = item.record
         counts["consults"] += 1
