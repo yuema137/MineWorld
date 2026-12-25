@@ -209,6 +209,7 @@ ListName = Literal[
     "attributes",
     "asks",
     "notices",
+    "topics",
     "sit_points",
 ]
 """A paged list of a view."""
@@ -374,6 +375,28 @@ class NoticeLine(AgentModel):
     """A prices notice's lines, in item order; left out for a text notice."""
     text: WorldText | None = Field(default=None, exclude_if=lambda value: value is None)
     """A text notice's words, as its publisher wrote them; left out for a prices notice."""
+
+
+class TopicLine(AgentModel):
+    """One notice topic of this world (the notices pack's `topics`), with what I may do on it."""
+
+    topic: TopicName
+    """The topic's name."""
+    body: Literal["prices", "text"]
+    """What its notices carry."""
+    valid_min_s: int
+    """The shortest time a notice on it may stay current, in seconds."""
+    valid_max_s: int
+    """The longest."""
+    per_day: int
+    """The most notices one publisher may post on it in any 24 hours."""
+    may_publish: bool
+    """Whether I am one of its publishers."""
+    subscribed: bool
+    """Whether I subscribe to it now."""
+    issued: list[int] = Field(default_factory=list[int], exclude_if=lambda value: not value)
+    """My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest
+    first; left out when there are none."""
 
 
 class ProposalLine(AgentModel):
@@ -829,6 +852,10 @@ class View(Timed):
     )
     """The current notices on the topics I subscribe to or publish, as the world lists them; paged
     (`PageRef(list="notices")`) and left out when none."""
+    topics: list[TopicLine] = Field(
+        default_factory=list[TopicLine], exclude_if=lambda value: not value
+    )
+    """Every notice topic of this world, by name; paged (`PageRef(list="topics")`) and left out when none."""
     calendar: CalendarLine | None = None
     weather: WeatherLine | None = None
     inbox: InboxCounts
@@ -860,6 +887,8 @@ class ViewDelta(Timed):
     """The currency when it changed; left out when unchanged."""
     notices: list[NoticeLine] | None = Field(default=None, exclude_if=lambda value: value is None)
     """The whole list of current notices when it changed; left out when unchanged."""
+    topics: list[TopicLine] | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The whole list of notice topics when it changed; left out when unchanged."""
     calendar: CalendarLine | None = None
     """`None` when unchanged."""
     weather: WeatherLine | None = None

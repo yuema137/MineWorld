@@ -235,14 +235,45 @@ fn sold(save: &SaveDir) -> Vec<(String, String, u64)> {
 
 // ── AC-e-2: the currency renames with zero client code ────────────────────────────────────────────────
 
+/// The visitor's authored wallet in `variant`, in minor units: the test holds for any amount the world gives.
+fn visitors_wallet(variant: &Variant) -> u64 {
+    let file = variant.dir.join("people/visitor.yaml");
+    let text = std::fs::read_to_string(&file).expect("visitor.yaml");
+    let (_, rest) = text.split_once("wallet: ").expect("the visitor's wallet");
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().expect("an amount")
+}
+
+/// `minor` units with `decimals` decimals and thousands separators: 1234567 with 2 is `12,345.67`.
+fn amount(minor: u64, decimals: u32) -> String {
+    let unit = 10_u64.pow(decimals);
+    let mut whole = (minor / unit).to_string();
+    let mut at = whole.len();
+    while at > 3 {
+        at -= 3;
+        whole.insert(at, ',');
+    }
+    match decimals as usize {
+        0 => whole,
+        width => format!("{whole}.{:0width$}", minor % unit),
+    }
+}
+
+/// What the money line says is held, without the worth it may add (`hud.money.wealth`).
+fn held(line: &str) -> &str {
+    line.split("  ·  ").next().unwrap_or(line)
+}
+
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
 async fn the_money_line_is_in_the_worlds_own_currency() {
-    for (variant, expected) in [
-        (Variant::usd("trade-e2-usd"), "$2,000.00"),
-        (Variant::crown("trade-e2-crown"), "200,000 cr"),
-        (Variant::dinar("trade-e2-dinar"), "KD200.000"),
+    for (variant, before, decimals, after) in [
+        (Variant::usd("trade-e2-usd"), "$", 2, ""),
+        (Variant::crown("trade-e2-crown"), "", 0, " cr"),
+        (Variant::dinar("trade-e2-dinar"), "KD", 3, ""),
     ] {
+        let shown = amount(visitors_wallet(&variant), decimals);
+        let expected = format!("Money: {before}{shown}{after}");
         let save = SaveDir::new("trade-e2");
         // Both clients take the visitor's seat in turn, under the server's default 30 s hold: the 2D
         // drive's exit sends `leave`, so the seat is free at once and the 3D join right after it is
@@ -253,7 +284,7 @@ async fn the_money_line_is_in_the_worlds_own_currency() {
         let (status, lines) = play(world.address, "visitor", "trade-e2-2d", &steps, &[]).await;
         assert!(status.success(), "the 2D drive ends cleanly");
         let money = hud(&lines)["money"].as_str().expect("money").to_owned();
-        assert!(money.contains(expected), "2D: {money} shows {expected}");
+        assert_eq!(held(&money), expected, "2D: {money}");
         seat_released(&world).await;
         let (status, lines) = godot3d::play(world.address, "visitor", "trade-e2-3d", &steps, &[]);
         world.kill();
@@ -262,7 +293,7 @@ async fn the_money_line_is_in_the_worlds_own_currency() {
             "the 3D probe passes"
         );
         let money = hud(&lines)["money"].as_str().expect("money").to_owned();
-        assert!(money.contains(expected), "3D: {money} shows {expected}");
+        assert_eq!(held(&money), expected, "3D: {money}");
     }
 }
 

@@ -82,6 +82,32 @@ def test_a_kind_is_named_from_the_catalogue_given_and_units_survive_a_reload() -
     assert got.text == "buy one newspaper for $2.00 here"
 
 
+def test_the_names_of_things_are_kept_apart_from_the_names_of_people() -> None:
+    # A purchase is remembered, and read again, where its shop's catalogue is out of sight. What bread is called is
+    # not a name this seat could address somebody by.
+    wording = _wording("I bought {0}.", [{"kind": str(NEWSPAPER)}])
+    with seat_view() as store:
+        names = NameBook(store, {})
+        names.learn_kind(NEWSPAPER, "The  Daily\nPost")
+        names.learn_kind(CAFE, " ")
+        reloaded = NameBook.load(store)
+        got = read(wording, reloaded)
+        assert reloaded.name(NEWSPAPER) is None
+        assert dict(reloaded.known()) == {}
+        assert reloaded.kind(CAFE) is None
+    assert (got.text, got.fallbacks) == ("I bought The Daily Post.", 0)
+
+
+def test_a_thing_is_called_as_in_sight_then_as_remembered_then_by_a_name_of_its_own() -> None:
+    with seat_view() as store:
+        names = NameBook(store, {NEWSPAPER: "its own name"})
+        assert names.item(NEWSPAPER) == "its own name"
+        names.learn_kind(NEWSPAPER, "as remembered")
+        assert names.item(NEWSPAPER, {CAFE: "another thing"}) == "as remembered"
+        assert names.item(NEWSPAPER, {NEWSPAPER: "as in sight"}) == "as in sight"
+        assert names.item(CAFE) is None
+
+
 def test_durations_count_started_minutes_and_hours() -> None:
     assert [duration(s) for s in (1, 60, 61, 1921, 3600, 3661, 7200)] == [
         "1 minute",

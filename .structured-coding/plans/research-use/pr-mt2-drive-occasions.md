@@ -1058,8 +1058,8 @@ main `a66b44637` (#910) was merged after that, at `f87726fb0`: `pyright`, `ruff`
 (1115, 329, 164) PASS; a Rust build of that tree is NOT RUN locally and left to CI.
 
 **Mutants.** 16 of the first 17 were caught. `N-pursue` (walking up to somebody does not count as something a Person is
-doing) SURVIVED; `walking_up_to_somebody_is_kept_until_another_motive_is_a_band_stronger` was added for it, and the mutant
-is NOT RUN against it yet. `N-town`, `M-ahead` and `N-wrap` are NOT RUN.
+doing) survived; `walking_up_to_somebody_is_kept_until_another_motive_is_a_band_stronger` was added for it. On `3b90cccb0` it
+and the remaining three, `N-town`, `M-ahead` and `N-wrap`, are caught as well: 20 of 20.
 
 **The committed saves of `visitor-in-flats`** held `group-activity` 3, so this PR made them unreadable. Both are recorded
 again (`SOURCE.md` there). Their reader, `client_3d_undrawn`, is `#[ignore]`d and in no CI job; run by hand on the new files,
@@ -1085,3 +1085,22 @@ Validated locally on the tree of this commit: `cargo check --workspace --all-tar
 features; `decision_models` 1, `inspect` 4, `social_composition` 6; and every `cargo test` command of the `python` layer:
 `lockstep_run` 11, `worded_parity` 1, `milestone_d` 1, `correction_memory` 1 and 3, `price_reporter_lm` 2;
 `test_inspect_claims_run`; `client_3d_undrawn` 3: PASS.
+
+**`20e4edee0`:** `test (4/6)` was red although its 310 tests passed: `drive_as_a_fallback_is_asked_when_drive_itself_would_be`
+left its scratch folder behind. Fixed in `28f7240c7`; `check_scratch.py left` then finds nothing under `target/tmp`.
+
+**Merge with main `cc3605f50` (#914, #924, #925, #942), 2026-12-24.** Git merged it cleanly, and the Python did not run: #924
+renamed `_component` and `_whole` of `controller/situation.py` to `component` and `whole`, which `_invited` still called by
+their old names. Both callers are fixed; the functions are otherwise unchanged. Where the changes meet in meaning:
+
+- `received` (#924, off by default) is offered last in a step, after `feeling` and the agenda part, and joins them, so the
+  steps D-MT2-7 adds only let a gain be noticed sooner.
+- A gain that no model answered only joins the next thought. With the rhythm off by default there is no hourly thought to
+  join, so it waits for the next feeling, agenda part or line. #924's own tests run with `think_every_minutes = 0`.
+- The two-part answer (#921, off by default) takes its account of the world from the same `told()` as the one-part answer, so
+  it shows the open invitations too.
+- #925 changes only the checks of the memory scale gate.
+
+Validated on this tree: `ruff` and `pyright`; every test file of `cognition/lm-controller` that starts no server (100 of 144
+files, 1 293 passed, 5 skipped); `sdk/python` 173; `cargo check --workspace --all-targets`: PASS. The merge changes no Rust
+but two client tests, so the Rust evidence on `3b90cccb0` stands.

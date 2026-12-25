@@ -156,12 +156,16 @@ async def consult_parts(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord
     return unsaid(await _Parts(input, deps).run())
 
 
+def was_answered(record: ConsultRecord) -> bool:
+    """Whether a model answered during the consult, so that what its prompt said has been told."""
+    return any(attempt.text is not None for attempt in record.attempts)
+
+
 def unmet_after(before: tuple[str, ...], record: ConsultRecord) -> tuple[str, ...]:
     """What the prompt after `record` says did not happen. `before`, what this decision's own prompt said, is done with
     once a model has answered it."""
-    told = any(attempt.text is not None for attempt in record.attempts)
     return (
-        *(() if told else before),
+        *(() if was_answered(record) else before),
         *(part.unmet for part in record.parts if part.unmet is not None),
     )
 

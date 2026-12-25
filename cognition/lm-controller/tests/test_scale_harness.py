@@ -40,6 +40,11 @@ MODULES = (
 )
 
 
+KNOWN_PLACES = 9
+"""Some people meet more places than this within the two days, so they forget some; the others keep a good number of
+rows, which S-5 compares. In the nightly gates nobody reaches the shipped limit of 256 (S-6)."""
+
+
 @pytest.fixture(scope="module")
 def smoke(tmp_path_factory: pytest.TempPathFactory) -> ScaleRun:
     scratch = tmp_path_factory.mktemp("scale")
@@ -55,6 +60,7 @@ def smoke(tmp_path_factory: pytest.TempPathFactory) -> ScaleRun:
         continuity=False,
         steady=True,
         window_checks=False,
+        anchors_max=KNOWN_PLACES,
     )
     return run_scale(spec, scratch)
 
@@ -110,6 +116,9 @@ def test_each_check_fires_on_its_planted_violation(smoke: ScaleRun) -> None:
     unbuilt = {key: digest for key, digest in smoke.rebuilt.items() if key != sampled}
     assert any("INCONCLUSIVE" in m for m in _one(replace(smoke, rebuilt=unbuilt), "S-5"))
     assert _one(with_home(anchor_rows_max=home.anchors_max + 1), "S-6")
+    unreached = with_home(places_met_max=home.anchors_max)
+    assert any("INCONCLUSIVE" in m for m in _one(unreached, "S-6"))
+    assert '"not reached"' in json.dumps(timings(unreached))
     cafe = replace(smoke, spec=replace(smoke.spec, continuity=True))
     # AS28-12' (a): sharing lost, the shared lines as large as the seats' own copies would be.
     unshared = replace(
