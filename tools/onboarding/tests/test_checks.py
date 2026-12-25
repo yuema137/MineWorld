@@ -247,6 +247,29 @@ def test_two_worlds_fail_a1(tmp_path: Path) -> None:
     assert row.verdict == checks.FAIL and "found 2" in row.evidence[0], row.evidence
 
 
+def test_one_person_moved_by_the_restart_fails_although_another_is_where_she_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    luca = [fact(20, "walk-ended", "beach"), fact(31, "walk-started", "lobby")]
+    anna = [fact(21, "walk-ended", "bar"), fact(32, "walk-started", "bar")]
+
+    def entity(_ctx: hosted.Context, _save: Path, _person: str) -> int:
+        return 5
+
+    def facts(_ctx: hosted.Context, _save: Path, person: str) -> list[hosted.Fact]:
+        return {"luca": luca, "anna": anna}[person]
+
+    monkeypatch.setattr(hosted, "entity_of", entity)
+    monkeypatch.setattr(hosted, "facts_of", facts)
+    ctx = context(tmp_path, tmp_path / "no-binary", work_with(tmp_path))
+    for people in (["luca", "anna"], ["anna", "luca"]):
+        ok, lines = hosted.compare_positions(ctx, tmp_path, people, 30)
+        assert not ok, lines
+        assert lines[0].startswith("1 person(s) resumed where they were"), lines
+        assert [line.split(":")[0] for line in lines[1:]] == ["luca"], lines
+    assert hosted.compare_positions(ctx, tmp_path, ["anna"], 30)[0]
+
+
 def test_a1_needs_brief_md_s_four_sections(tmp_path: Path) -> None:
     work = work_with(tmp_path)
     brief = work / "worlds" / "baia-serena" / "brief.md"
