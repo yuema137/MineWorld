@@ -202,6 +202,7 @@ The measures come from the needs-prompting report and the seats' logs, with the 
 
 **Every arm sets `answer_tokens = 512`** (§9), arm 0 included, so that no arm differs in how often an answer is cut. Arm 0 therefore differs from the v2.3 runs, which used 256, and is not compared with them.
 Arm 0 runs on the build that holds DA-1, never on an older one (note of 2026-12-24).
+**Dated note, 2026-12-24, before any paid run:** `[controller] notice_told` (#960) is on in every arm, arm 0 too, so ballots, changed rules, wages, fines and shift ends raise a thought in all of them alike. "Nothing turned on" in the table means none of this design's three switches. Market Town has no notices, so the runs say nothing about those.
 
 **What arm 2 against arm 0 measures** (note of 2026-12-24): the whole new answer form. The prompt, the schema and the re-asks of a two-part decision all differ from those of a one-part one, so a difference cannot be put down to the permission to act alone. `reply_out_of_reach` counts every such line, also when it was the hearer who walked off.
 
