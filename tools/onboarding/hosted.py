@@ -25,12 +25,14 @@ import audit
 HERE = Path(__file__).resolve().parent
 SEAT = HERE / "seat.py"
 SEED = "1"
-# The fact that says a person arrived in a place (the presence System Pack's), and where a person is: the place of
-# their newest fact that has one. The only event type the checks name (PROTOCOL.md §5.2.1).
+# The fact that says a person arrived in a place (the presence System Pack's).
 ENTERED = "person-entered-place"
 # A step of a walk ending somewhere (the movement System Pack's): a walk through a passage arrives in the new place
 # just before the person is recorded as entering it.
 ARRIVED = "arrived"
+# The facts whose place is where the person is (PROTOCOL.md §5.2.1). Another fact's place can be somewhere the person has
+# left: `conversation-ended` names the place of the conversation, also for someone who walked away from it (#954).
+WHEREABOUTS = (ENTERED, ARRIVED, "walk-started", "walk-ended")
 # A perceived line, as `mineworld perceived` prints it: `ID AT TYPE [place=KEY] caused_by=…`.
 PERCEIVED_LINE = re.compile(r"^(\d+) (-?\d+) (\S+)(?: place=(\S+))?")
 LISTENING = re.compile(r"listening on (?P<http>http://\S+) \((?P<url>ws://[^)\s]+)\)")
@@ -331,11 +333,11 @@ def fact_count(ctx: Context, save: Path) -> int:
 def resumed_elsewhere(
     was: str | None, after: list[Fact], names: dict[int, str | None]
 ) -> str | None:
-    """Why a person's first facts after a restart do not start where they were (`was`), or None when they do.
+    """Why a person's first WHEREABOUTS facts after a restart do not start where they were (`was`), or None when they do.
 
-    They start where they were when the first placed fact is in that place, or when the person was mid-walk
-    through a passage: only `ARRIVED` facts in the new place come before the `ENTERED` fact whose origin is that
-    place. A walk-start or any other act elsewhere first means the restart moved them."""
+    They start where they were when the first one is in that place, or when the person was mid-walk through a
+    passage: only `ARRIVED` facts in the new place come before the `ENTERED` fact whose origin is that place. A
+    walk-start elsewhere first means the restart moved them."""
     first = after[0]
     if first.place == was:
         return None
@@ -352,15 +354,15 @@ def resumed_elsewhere(
 def compare_positions(
     ctx: Context, save: Path, people: list[str], boundary: int
 ) -> tuple[bool, list[str]]:
-    """Positions at fact `boundary` (each person's newest place up to it), against what the restarted world did
-    first with each person: their first fact after the boundary must start where they were (an arrival from that
-    place, or any other placed fact in it). A person with no fact after the boundary is not verified."""
+    """Positions at fact `boundary` (each person's newest WHEREABOUTS fact up to it), against what the restarted world
+    did first with each person: their first such fact after the boundary must start where they were. A person who
+    has none after the boundary is not verified."""
     verified, unverified = 0, 0
     wrong: list[str] = []
     for person in people:
         me = entity_of(ctx, save, person)
         perceived = facts_of(ctx, save, person)
-        facts = [f for f in perceived if me in f.subjects and f.place is not None]
+        facts = [f for f in perceived if me in f.subjects and f.type in WHEREABOUTS]
         names = {f.place_entity: f.place for f in perceived if f.place_entity is not None}
         before = [f for f in facts if f.id <= boundary]
         after = [f for f in facts if f.id > boundary]
@@ -374,6 +376,6 @@ def compare_positions(
         else:
             wrong.append(f"{person}: {problem}")
     lines = [
-        f"{verified} person(s) resumed where they were, {unverified} did nothing after the restart"
+        f"{verified} person(s) resumed where they were, {unverified} did not move after the restart"
     ]
     return not wrong and verified > 0, lines + wrong
