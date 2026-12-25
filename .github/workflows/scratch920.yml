@@ -15,4 +15,4 @@ jobs:
         with: { path: tree, ref: main, fetch-depth: 0, persist-credentials: false }
       - run: |
           cp tree/scripts/ci_parity.py /tmp/ci_parity.py; END=$(git -C tree rev-parse --short=9 HEAD); echo "end $END"
-          python3 tool/walk.py "$PWD/tree" /tmp/ci_parity.py "$END"
+          python3 tool/late.py "$PWD/tree" /tmp/ci_parity.py
