@@ -28,6 +28,8 @@ extends SceneTree
 ## its thighs nearer to level than to upright: the lowest seat vertex is less than cos 45 deg of a thigh under the hips
 ## (a standing body's is at the knee, a whole thigh under them).
 ##
+## The feet must also take hold of the ground at their own rate in the steps of a measurement, however slow the frames.
+##
 ## Then the measuring cut short, at instants that fall into each of its parts: the body stands up and sits down again, it
 ## stands and stays, it is freed. It must end shown, animated and where it was last asked to be, and the look's cache must
 ## hold the gate's numbers or none: every later body of the look takes them from there.
@@ -99,7 +101,8 @@ func _measure(kind: String, heights: Array) -> Dictionary:
 		"one foot on the pavement":
 			_slab(0.0, Vector3(10, 1, 20), Vector3(-5, 0, 0))
 			_slab(kerb, Vector3(10, 1, 20), Vector3(5, 0, 0))
-	if kind == "far camera":
+	# far off, the feet have no hold when the measuring starts: with slowed frames too, or they would never take one there
+	if kind in ["far camera", "slow frames"]:
 		var cam := Camera3D.new()
 		_stage.add_child(cam)
 		cam.position = Vector3(0.0, 1.6, float(FootGrounding.tunables()["ik_distance_m"]) + 5.0)
@@ -108,8 +111,11 @@ func _measure(kind: String, heights: Array) -> Dictionary:
 	if kind == "slow frames":
 		Engine.max_fps = SLOW_FPS
 		await _frames(2)
+	var hurried := _watch_feet(h)
 	await h.premeasure(heights)
 	Engine.max_fps = 0
+	if hurried[0] > 0:
+		_fail("%s: the feet took hold faster than a step of 1/60 s allows, in %d steps" % [kind, hurried[0]])
 	var out := {}
 	for height: float in heights:
 		var key := h.seat._seat_key(height)
@@ -121,6 +127,24 @@ func _measure(kind: String, heights: Array) -> Dictionary:
 	_stage.queue_free()
 	await _frames(2)
 	return out
+
+
+## Counts, in the returned array, the steps of a measurement in which a foot's hold on the ground (`FootGrounding`'s
+## `influence`) grew by more than its rate allows in one step. The feet have a clock of their own; were it the drawn
+## frame's, they would take hold in a step or two on a slow machine. The numbers above hide that: they are read after
+## ten steps at the earliest.
+func _watch_feet(h: Human) -> Array:
+	var hurried := [0]
+	var before := {}
+	var most: float = float(FootGrounding.tunables()["influence_per_s"]) * HumanSeat.MEASURE_STEP_S + 1e-4
+	h.skeleton.skeleton_updated.connect(func() -> void:
+		var by_hand := h.skeleton.modifier_callback_mode_process == Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+		for side: String in FootGrounding.SIDES:
+			var now: float = h._feet.feet[side]["influence"]
+			if by_hand and before.has(side) and now - float(before[side]) > most:
+				hurried[0] += 1
+			before[side] = now)
+	return hurried
 
 
 ## The pose measured on a seat within reach is a seated one. A seat out of reach is `cut` without a measurement.
@@ -160,6 +184,15 @@ func _check_left(case: String, h: Human, height: float, at_gate: Array, whole: b
 	if h._tree.process_mode == Node.PROCESS_MODE_DISABLED \
 			or h.skeleton.modifier_callback_mode_process == Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL:
 		_fail("%s: the body is frozen" % case)
+	var kept := {
+		"the feet keep the measurement's clock": h._feet.step_s >= 0.0,
+		"the feet keep to the reference floor": h._feet.reference_floor,
+		"the feet no longer look for the ground": not h._feet.enabled,
+		"the seat no longer reports": h.seat._quiet,
+	}
+	for what: String in kept:
+		if kept[what]:
+			_fail("%s: %s" % [case, what])
 	var over: Variant = h.seat._seat_grounded.get(h.seat._seat_key(height))
 	var flexion := h.seat_flexion(height)
 	if (whole or over != null) and (over == null or absf(float(over) - float(at_gate[2])) > OVER_EQUAL_M):
@@ -211,20 +244,29 @@ func _cut_short(height: float, at_gate: Array) -> void:
 		h.queue_free()
 		# the body goes while it is measured, as a hidden copy's or a sitting person's does with its world
 		for copy: bool in [true, false]:
-			h = await _body()
-			if copy:
-				h.premeasure([height])
-			else:
-				h.sit_on(height, true, SIT_DEPTH_M)
-			var busy: Dictionary = h.seat._bind_seat_cache()
-			await _wait(at)
-			h.free()
-			await _wait(0.2)
-			if int(busy["busy"]) != 0:
-				_fail("freed %.2f s into the measuring: its look still counts as being measured" % at)
+			await _freed(at, height, copy)
+	# at once too: only in its first frames does a measurement wait where the engine drops it with the body
+	await _freed(0.0, height, true)
 	Engine.max_fps = 0
 	_stage.queue_free()
 	await _frames(2)
+
+
+## A body that goes `at` seconds into its measuring, a hidden `copy` or a sitting one, leaves nobody waiting for its look.
+func _freed(at: float, height: float, copy: bool) -> void:
+	var h := await _body()
+	if copy:
+		h.premeasure([height])
+	else:
+		h.sit_on(height, true, SIT_DEPTH_M)
+	var busy: Dictionary = h.seat._bind_seat_cache()
+	if copy and int(busy["busy"]) != 1:
+		_fail("a copy's measuring is not counted")
+	await _wait(at)
+	h.free()
+	await _wait(0.2)
+	if int(busy["busy"]) != 0:
+		_fail("freed %.2f s into the measuring: its look still counts as being measured" % at)
 
 
 func _run() -> void:
