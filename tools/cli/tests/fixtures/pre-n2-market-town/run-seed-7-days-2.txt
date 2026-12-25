@@ -86,3 +86,14 @@ facts      weather-day 3
 facts      woke 15
 activity   days 1-2  alice move 50 talk 19  bob move 67 talk 34  carol move 47 talk 48  dev move 57 talk 41  erin move 54 talk 57  felix move 55 talk 50  grace move 56 talk 50  hana move 51 talk 33  ivan move 59 talk 35  visitor move 52 talk 25  wanderer move 55 talk 33
 faults     0
+occasions  alice: rule lattice every 900 s: lattice 192 told 23 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  bob: rule lattice every 900 s: lattice 192 told 34 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  carol: rule lattice every 900 s: lattice 192 told 52 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  dev: rule lattice every 900 s: lattice 192 told 41 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  erin: rule lattice every 900 s: lattice 192 told 62 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  felix: rule lattice every 900 s: lattice 192 told 53 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  grace: rule lattice every 900 s: lattice 192 told 64 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  hana: rule lattice every 900 s: lattice 192 told 40 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  ivan: rule lattice every 900 s: lattice 192 told 42 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  visitor: rule lattice every 900 s: lattice 192 told 28 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  wanderer: rule lattice every 900 s: lattice 192 told 34 changed 0 first 0 act-due 0 deferred 0 refused 0

@@ -96,3 +96,31 @@ fn a_provision_shortens_the_half_life_only_while_in_force() {
         );
     }
 }
+
+/// T-18 (red team on #860, N3; M-N3). A `while:` provision scoped to a region — the G-20 A1 form — cannot
+/// reach `motivation`'s parameters at all: the half-lives are scoped by the person alone (no place role),
+/// and a region's parameter entries never carry `while:` (`ARC-380`, `ARC-384`). So the section that would
+/// apply a café-only provision is refused as it loads, at its line and column, and the folded set can never
+/// be applied town-wide. Both halves are refused on their own.
+#[test]
+fn a_region_scoped_provision_on_a_half_life_is_refused_at_load() {
+    use mineworld_motivation::MotivationSystem;
+    use mineworld_sdk::interactions::Section;
+    use serde::Deserialize;
+    let decode = |json: &str| {
+        Section::<MotivationSystem>::deserialize(&mut serde_json::Deserializer::from_str(json))
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    };
+    let conditional = r#"{ "regions": { "cafe": { "parameters": [
+        { "while": "quiet-hours", "alone_half_life_minutes": 189 } ] } } }"#;
+    let refusal = decode(conditional).expect_err("refused");
+    assert!(refusal.contains("line"), "{refusal}");
+    let plain =
+        r#"{ "regions": { "cafe": { "parameters": [ { "alone_half_life_minutes": 189 } ] } } }"#;
+    let refusal = decode(plain).expect_err("a half-life is not a place's to set");
+    assert!(
+        refusal.contains("a region may not set 'alone_half_life_minutes'"),
+        "{refusal}"
+    );
+}

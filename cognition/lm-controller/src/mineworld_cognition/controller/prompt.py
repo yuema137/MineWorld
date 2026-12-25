@@ -55,12 +55,17 @@ DailyKind = Literal["rhythm", "reached", "agenda"]
 """My own activity ending, my own agenda part beginning, and the interim rhythm (pr-lm-daily-life r5), raised by
 `controller.daily`."""
 DAILY_KINDS: frozenset[str] = frozenset(("rhythm", "reached", "agenda"))
+WORDED_KINDS = DAILY_KINDS | {"complaint", "feeling", "due", "received"}
+"""The kinds whose `words` are the line the seat is told."""
 
 
 class Trigger(CognitionModel):
     event: EventId
-    kind: Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due"] | DailyKind
-    """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `due`
+    kind: (
+        Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due", "received"]
+        | DailyKind
+    )
+    """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `received`: I got an item (`received`). `due`
     (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line. The rhythm's
     kinds (`reached`, `agenda`, `rhythm`) carry their perceived line in `words` too."""
     speaker: EntityId | None
@@ -343,6 +348,7 @@ def told(
             *possible,
             *_needs(situation),
             *situation.governance,
+            *situation.invited,
             "Offers:",
             offers,
             "",
@@ -540,7 +546,7 @@ def _heard(trigger: Trigger, situation: Situation) -> str:
         return "Someone I know came into this place."
     if trigger.kind == "upcoming":
         return "I think about what comes next in my day."
-    if trigger.kind in ("complaint", "feeling", "due") or trigger.kind in DAILY_KINDS:
+    if trigger.kind in WORDED_KINDS:
         return trigger.words
     labels = {person.entity: person.label for person in situation.present}
     speaker = labels.get(trigger.speaker, "Someone") if trigger.speaker is not None else "Someone"

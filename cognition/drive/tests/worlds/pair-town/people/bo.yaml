@@ -1,0 +1,13 @@
+name: Bo
+
+attributes: { traits-mbti.ei: 0 }
+
+home: { place: home-bo }
+
+location:
+  place: park
+  position: { x: 9000, y: 6000 }
+
+economy: { wallet: 2500000 }
+
+needs: { food_energy: { initial_kcal: 1500 }, tiredness: 40 }

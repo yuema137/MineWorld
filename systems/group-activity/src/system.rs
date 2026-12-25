@@ -17,7 +17,7 @@ use crate::action::{
     accept_requirement, decline_requirement, join_requirement,
 };
 use crate::codec;
-use crate::component::{Invitation, Invitations, Participation};
+use crate::component::{Invitation, Invitations, Participation, SentInvitation, SentInvitations};
 use crate::event::{
     GroupActivityEnded, GroupActivityStarted, InvitationAccepted, InvitationDeclined, Invited,
     JoinedGroupActivity, LeftGroupActivity,
@@ -63,13 +63,16 @@ impl System for GroupActivitySystem {
     /// 2 since S17's PR IL-b: the section's component and configured fact, and `Invitations`' schema 2.
     /// 3 since PR IL-e: the section gained three rules, `invite_range`, `activity_length` and its seven
     /// facts' consequences, so a configured fact's payload changed shape (`ARC-25`).
-    const VERSION: SystemVersion = SystemVersion::new(3);
+    /// 4 since MT-2 (F-MT2-9, `ARC-398`): it owns `SentInvitations`, so a save written by version 3, whose
+    /// inviters hold none, is refused by name.
+    const VERSION: SystemVersion = SystemVersion::new(4);
 
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
             SystemDeclaration::of::<Self>()
                 .depending_on([PresenceSystem::ID])
                 .owning::<Invitations>()
+                .owning::<SentInvitations>()
                 .owning::<Participation>()
                 .providing::<Invite>()
                 .providing::<AcceptInvitation>()
@@ -97,6 +100,7 @@ impl System for GroupActivitySystem {
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
         interactions::install::<Self>(tables)?;
         tables.component::<Invitations>()?;
+        tables.component::<SentInvitations>()?;
         tables.component::<Participation>()
     }
 
@@ -292,12 +296,25 @@ impl System for GroupActivitySystem {
                 now,
             );
             world.insert(invitee, held)?;
+            let inviter = invited.inviter().entity_id();
+            let mut sent = sent_invitations(world, inviter);
+            sent.send(
+                SentInvitation::new(invited.invitee(), invited.kind().clone(), now, until),
+                now,
+            );
+            world.insert(inviter, sent)?;
         } else if *kind == InvitationAccepted::EVENT_TYPE {
             let answer: InvitationAccepted = codec::event_payload(event.payload())?;
             answered(world, answer.invitee(), answer.inviter(), now)?;
+            told(world, answer.inviter(), |sent| {
+                sent.accepted(answer.invitee(), now);
+            })?;
         } else if *kind == InvitationDeclined::EVENT_TYPE {
             let answer: InvitationDeclined = codec::event_payload(event.payload())?;
             answered(world, answer.invitee(), answer.inviter(), now)?;
+            told(world, answer.inviter(), |sent| {
+                sent.declined(answer.invitee(), now);
+            })?;
         } else if *kind == GroupActivityStarted::EVENT_TYPE {
             let started: GroupActivityStarted = codec::event_payload(event.payload())?;
             for member in started.members() {
@@ -429,6 +446,31 @@ fn invitations(world: &WorldView<'_, GroupActivitySystem>, invitee: EntityId) ->
         .component::<Invitations>(invitee)
         .cloned()
         .unwrap_or_default()
+}
+
+/// The invitations a person has made, or none yet.
+fn sent_invitations(
+    world: &WorldView<'_, GroupActivitySystem>,
+    inviter: EntityId,
+) -> SentInvitations {
+    world
+        .read()
+        .component::<SentInvitations>(inviter)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Notes an answer on the inviter's side.
+fn told(
+    world: &mut WorldView<'_, GroupActivitySystem>,
+    inviter: PersonId,
+    note: impl FnOnce(&mut SentInvitations),
+) -> Result<(), KernelError> {
+    let inviter = inviter.entity_id();
+    let mut sent = sent_invitations(world, inviter);
+    note(&mut sent);
+    world.insert(inviter, sent)?;
+    Ok(())
 }
 
 /// Forgets an answered invitation.

@@ -1,0 +1,262 @@
+//! `V`: the part of an Observation the choice reads (`pr-mt2-drive-occasions.md` D-MT2-10).
+//!
+//! It holds bands, places, people and offers, and **no instant and no continuous quantity**: two
+//! Observations of one state of the world, taken at different instants, give equal views. That is what makes
+//! a consult between two changes return what the last one did (premise P2 of `ARC-398`).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mineworld_contracts::{
+    Action, Affordance, EntityId, ItemId, Observation, PerceivedEntity, PlaceId, Rejection, Tag,
+};
+use mineworld_conversation::EndConversation;
+use mineworld_group_activity::{Invite, Participation, SentInvitations};
+use mineworld_movement::{Destination, Ways};
+use mineworld_rule_controller::needs::{i_sleep, own, sleeping};
+use mineworld_rule_controller::read::{destination_tags, disclosed, doorways, heading};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use crate::motive::{Motive, PerMotive};
+
+/// `motivation`'s record of my urges, by its component type.
+const MOTIVES: &str = "motives";
+/// `economy`'s list of the world's shops and their signs. This crate names no market crate (`ARC-35`).
+const SHOP_STOCK: &str = "shop-stock";
+/// `home`'s record of where I live.
+const HOME: &str = "home";
+
+/// One offer the world says is possible now.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Offered {
+    /// Its action type.
+    pub act: String,
+    /// Whom or what it is offered against.
+    pub target: Option<EntityId>,
+    /// The kind it names, for `eat`, `drink` and `buy`.
+    pub item: Option<ItemId>,
+    /// Whether the world stated its whole payload.
+    pub complete: bool,
+}
+
+/// What the choice reads.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct View {
+    /// Whether I am asleep.
+    pub asleep: bool,
+    /// The band of each motive I have.
+    pub bands: PerMotive<Option<u8>>,
+    /// Whether I take part in an activity.
+    pub taking_part: bool,
+    /// Whether I am in a conversation: somebody I could end one with.
+    pub conversing: bool,
+    /// Where my walk goes, when I walk to a place.
+    pub heading: Option<PlaceId>,
+    /// Whom I am walking up to.
+    pub approaching: Option<EntityId>,
+    /// Whom I have invited: `true` while they have not answered, `false` when they declined.
+    pub asked: BTreeMap<EntityId, bool>,
+    /// What I am offered and may do now, in a fixed order.
+    pub offers: BTreeSet<Offered>,
+    /// Where I am.
+    pub here: Option<PlaceId>,
+    /// Where I live.
+    pub home: Option<PlaceId>,
+    /// Every place I can walk to.
+    pub reachable: BTreeSet<PlaceId>,
+    /// The tags of each place whose tags I am told: where I am, and every place I can walk to.
+    pub tags: BTreeMap<PlaceId, BTreeSet<Tag>>,
+    /// Every shop, and whether its posted hours say it is open.
+    pub shops: BTreeMap<PlaceId, bool>,
+    /// The people here who sleep.
+    pub sleeping: BTreeSet<EntityId>,
+    /// The people here whom only the distance keeps me from inviting.
+    pub out_of_reach: BTreeSet<EntityId>,
+    /// The kinds that nourish me.
+    pub nourishing: BTreeSet<ItemId>,
+}
+
+/// The part of the `motives` record this reads: the band, never the intensity.
+#[derive(Deserialize)]
+struct Motives {
+    motives: Vec<Urge>,
+}
+
+#[derive(Deserialize)]
+struct Urge {
+    id: String,
+    band: u8,
+}
+
+#[derive(Deserialize)]
+struct Shops {
+    shops: Vec<Shop>,
+}
+
+#[derive(Deserialize)]
+struct Shop {
+    place: PlaceId,
+    /// Its sign. A record from before the sign lists only what is on sale, and reads as open.
+    #[serde(default = "yes")]
+    open: bool,
+}
+
+const fn yes() -> bool {
+    true
+}
+
+#[derive(Deserialize)]
+struct Home {
+    place: PlaceId,
+}
+
+impl View {
+    /// What `observation` tells its observer that the choice reads.
+    pub fn of(observation: &Observation<Value>) -> Self {
+        let me = observation.observer();
+        let mine = observation.entity(me);
+        let here = observation.self_location().map(|here| here.place());
+        let ways = mine
+            .and_then(disclosed::<Ways>)
+            .map_or_else(Vec::new, |ways| ways.0);
+        let mut reachable: BTreeSet<PlaceId> = ways.iter().map(|way| way.place).collect();
+        let mut tags: BTreeMap<PlaceId, BTreeSet<Tag>> = ways
+            .into_iter()
+            .map(|way| (way.place, way.tags.into_iter().collect()))
+            .collect();
+        if let Some(here) = observation.self_location().copied() {
+            let signs = destination_tags(observation, here).into_iter();
+            tags.extend(signs.map(|(place, tags)| (place, tags.into_iter().collect())));
+            if let Some(doors) = doorways(observation, here) {
+                reachable.extend(doors.iter().map(|passage| passage.to()));
+            }
+            if let Some(place) = observation.entity(here.place().entity_id()) {
+                tags.insert(here.place(), place.tags().iter().cloned().collect());
+            }
+        }
+        let walk = heading(observation);
+        let here_too = |person: &EntityId| {
+            let entity = observation.entity(*person);
+            entity.is_some_and(|entity| entity.location().map(|at| at.place()) == here)
+        };
+        Self {
+            asleep: i_sleep(observation),
+            bands: bands(observation),
+            taking_part: mine.and_then(disclosed::<Participation>).is_some(),
+            conversing: observation
+                .affordances()
+                .iter()
+                .any(|offer| *offer.action_type() == EndConversation::ACTION_TYPE),
+            heading: match walk {
+                Some(Destination::Place(to)) => Some(to.place()),
+                _ => None,
+            },
+            approaching: match walk {
+                Some(Destination::Person(to)) => Some(to.entity_id()),
+                _ => None,
+            },
+            asked: mine
+                .and_then(disclosed::<SentInvitations>)
+                .map(|asked| {
+                    asked
+                        .sent()
+                        .iter()
+                        .map(|sent| (sent.to().entity_id(), !sent.declined()))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            offers: offers(observation),
+            here,
+            home: record::<Home>(observation, HOME).map(|home| home.place),
+            reachable,
+            tags,
+            shops: record::<Shops>(observation, SHOP_STOCK)
+                .map(|stock| {
+                    stock
+                        .shops
+                        .into_iter()
+                        .map(|shop| (shop.place, shop.open))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            sleeping: observation
+                .entities()
+                .iter()
+                .map(PerceivedEntity::id)
+                .filter(|person| *person != me && sleeping(observation, *person))
+                .collect(),
+            out_of_reach: observation
+                .affordances()
+                .iter()
+                .filter(|offer| {
+                    *offer.action_type() == Invite::ACTION_TYPE
+                        && offer.unavailable_reason() == Some(&Rejection::TooFarAway)
+                })
+                .filter_map(Affordance::target)
+                .filter(here_too)
+                .filter(|person| {
+                    let theirs = observation
+                        .entity(*person)
+                        .and_then(disclosed::<Participation>);
+                    theirs.is_none()
+                })
+                .collect(),
+            nourishing: own(observation)
+                .map(|felt| {
+                    felt.kinds
+                        .iter()
+                        .chain(&felt.nourishment)
+                        .filter(|kind| kind.hunger > 0)
+                        .map(|kind| kind.item)
+                        .collect()
+                })
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Whether somebody I invited has not answered yet.
+    pub fn waiting(&self) -> bool {
+        self.asked.values().any(|unanswered| *unanswered)
+    }
+}
+
+/// My own record `component`, decoded as `T`.
+fn record<T: DeserializeOwned>(observation: &Observation<Value>, component: &str) -> Option<T> {
+    let found = observation
+        .entity(observation.observer())?
+        .components()
+        .iter()
+        .find(|record| record.component_type().as_str() == component)?;
+    serde_json::from_value(found.payload().clone()).ok()
+}
+
+fn bands(observation: &Observation<Value>) -> PerMotive<Option<u8>> {
+    let mut bands = PerMotive::default();
+    for urge in record::<Motives>(observation, MOTIVES).map_or_else(Vec::new, |found| found.motives)
+    {
+        if let Some(motive) = Motive::named(&urge.id) {
+            *bands.of_mut(motive) = Some(urge.band);
+        }
+    }
+    bands
+}
+
+fn offers(observation: &Observation<Value>) -> BTreeSet<Offered> {
+    observation
+        .affordances()
+        .iter()
+        .filter(|offer| offer.is_available())
+        .map(|offer| Offered {
+            act: offer.action_type().as_str().to_owned(),
+            target: offer.target(),
+            item: item_named(offer),
+            complete: offer.payload().is_some(),
+        })
+        .collect()
+}
+
+/// The kind a complete offer names: `eat`, `drink` and `buy` do.
+pub(crate) fn item_named(offer: &Affordance<Value>) -> Option<ItemId> {
+    serde_json::from_value(offer.payload()?.get("item")?.clone()).ok()
+}

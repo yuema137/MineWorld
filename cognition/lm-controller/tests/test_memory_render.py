@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ac10_harness import unlabelled_digits
 from memory_fixtures import (
     ALICE,
@@ -389,6 +391,74 @@ def test_a_sale_is_remembered_by_the_buyer_the_seller_and_a_witness() -> None:
     assert report.decode_fallbacks == 0
 
 
+def test_a_worded_sale_changes_the_line_and_nothing_else_about_the_record() -> None:
+    from mineworld_cognition.memory.render import render
+
+    said: dict[str, JsonValue] = {
+        "text": "I bought {0} for {1} at {2}.",
+        "refs": [
+            {"kind": str(FLOWERS)},
+            {"amount": {"value": 267, "unit": "money"}},
+            {"entity": {"id": str(CAFE), "as": "place"}},
+        ],
+    }
+    plain = _sold(10, BOB, ALICE, 267)
+    worded = PerceivedEvent.model_validate({**plain.model_dump(mode="json"), "wording": said})
+    with seat_view() as store:
+        names = NameBook(store, {CAFE: "The Daily Bean"})
+        names.learn_unit("money", "$", 2)
+        names.learn_kind(FLOWERS, "Flowers")
+        before, after = render(plain, ALICE, names), render(worded, ALICE, names)
+    assert before.gist == "I bought Flowers from someone for 267"
+    assert after.gist == "I bought Flowers for $2.67 at The Daily Bean."
+    assert replace(after, gist=before.gist) == before
+
+
+def test_a_sale_seen_once_names_only_who_and_what_i_knew_and_stays_as_it_was() -> None:
+    # The shop is seen once. Dan, who buys there, is a stranger then; Bob is known and leaves the town later.
+    stranger = EntityId("7999999999")
+
+    def seen(event: int, buyer: EntityId, item: EntityId, price: int) -> PerceivedEvent:
+        said: dict[str, JsonValue] = {
+            "text": "{0} bought {1} for {2} at {3}.",
+            "refs": [
+                {"entity": {"id": str(buyer), "as": "person"}},
+                {"kind": str(item)},
+                {"amount": {"value": price, "unit": "money"}},
+                {"entity": {"id": str(CAFE), "as": "place"}},
+            ],
+        }
+        plain = _sold(event, EntityId("48"), buyer, price)
+        return PerceivedEvent.model_validate({**plain.model_dump(mode="json"), "wording": said})
+
+    with seat_view() as store:
+        names = NameBook.load(store)
+        names.learn(CAFE, "The Daily Bean")
+        names.learn(BOB, "Bob Achterberg")
+        names.learn_unit("money", "$", 2)
+        names.learn_kind(FLOWERS, "Flowers")
+        unnamed = EntityId("4000000041")
+        ingest(
+            store,
+            [
+                seen(10, BOB, FLOWERS, 267),
+                seen(11, stranger, FLOWERS, 267),
+                seen(12, BOB, unnamed, 9),
+            ],
+            EventId("12"),
+        )
+        # Later: another price, the stranger introduced, and no shop, catalogue or unit in sight.
+        NameBook.load(store).learn(stranger, "Dan")
+        ingest(store, [seen(13, stranger, FLOWERS, 300)], EventId("13"))
+        gists = {str(r["event_id"]): str(r["gist"]) for r in _rows(store.dump(), "l0")}
+    assert gists == {
+        "10": "Bob Achterberg bought Flowers for $2.67 at The Daily Bean.",
+        "11": "someone bought Flowers for $2.67 at The Daily Bean.",
+        "12": "Bob Achterberg bought an item for $0.09 at The Daily Bean.",
+        "13": "Dan bought Flowers for $3.00 at The Daily Bean.",
+    }
+
+
 def test_ask_changes_are_remembered_with_their_prices() -> None:
     item = _item(FLOWERS)
     gists, report = _gists(
@@ -415,6 +485,27 @@ def test_a_sale_names_the_item_when_the_seat_knows_it_and_is_mine_only_when_i_tr
     assert (bought.mine, bought.importance, bought.salience) == (True, 400, "notable")
     assert (seen.mine, seen.importance) == (False, 300)
     assert any(anchor.entity == FLOWERS for anchor in bought.anchors)
+
+
+def test_an_ask_changed_in_the_shop_i_keep_is_my_own_act() -> None:
+    # The shop's operator is the seller. The fact is about the keeper too, who only so is the one who did it.
+    from mineworld_cognition.memory.render import render
+
+    operator, item = EntityId("48"), _item(FLOWERS)
+    asks: list[tuple[str, dict[str, JsonValue]]] = [
+        ("listed", {"seller": operator, "item": item, "price": 120}),
+        ("price-set", {"seller": operator, "item": item, "from": 120, "to": 150}),
+        ("withdrawn", {"seller": operator, "item": item}),
+    ]
+    with seat_view() as store:
+        names = NameBook.load(store)
+        for kind, payload in asks:
+            kept = _economy(10, kind, payload, [operator, ALICE])
+            mine, seen = render(kept, ALICE, names), render(kept, CAROL, names)
+            assert (mine.mine, mine.importance) == (True, 400), kind
+            assert mine.gist.startswith("I "), mine.gist
+            assert (seen.mine, seen.importance) == (False, 300), kind
+            assert seen.gist.startswith("someone "), seen.gist
 
 
 def test_an_economy_fact_that_does_not_decode_falls_back_and_is_counted() -> None:

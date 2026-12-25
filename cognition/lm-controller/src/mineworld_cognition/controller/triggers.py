@@ -29,7 +29,7 @@ from mineworld_sdk.wire.contract import Observation, PerceivedEvent, PlaceId, Sy
 from mineworld_sdk.wire.ids import EntityId, EntityIdField, JsonValue
 
 from mineworld_cognition.backend.model import CognitionModel
-from mineworld_cognition.controller.prompt import DAILY_KINDS, Trigger
+from mineworld_cognition.controller.prompt import DAILY_KINDS, WORDED_KINDS, Trigger
 from mineworld_cognition.controller.repeats import exchange, repeated
 from mineworld_cognition.controller.situation import NextPart, Situation
 from mineworld_cognition.memory.home import SeatView
@@ -96,7 +96,7 @@ def detect(
 def complaint_line(body: dict[str, JsonValue], me: EntityId, names: NameBook) -> str | None:
     """employment's `late-for-shift` (§0.6) in my words, when I am its employee or its manager; else `None`.
 
-    *"Alice was 12 minutes late for the shift at the Café — the third time in 7 days."* Every part the fact
+    *"Alice was 12 minutes late for the shift at the Café — the third time."* Every part the fact
     does not carry is left out; nothing is inferred."""
     employee, manager = person_of(body, "employee"), person_of(body, "manager")
     if employee is None or me not in (employee, manager):
@@ -117,8 +117,7 @@ def complaint_line(body: dict[str, JsonValue], me: EntityId, names: NameBook) ->
         line = f"{who} was late for {shift}"
     if count is not None and count >= 1:
         nth = ORDINALS[count - 1] if count <= len(ORDINALS) else f"{count}th"
-        window = _int(body.get("window_days"))
-        line += f" — the {nth} time" + ("" if window is None else f" in {window} days")
+        line += f" — the {nth} time"
     level = body.get("level")
     tail = {"warning": " It is a warning.", "final": " It is a final warning."}
     return line + "." + (tail.get(level, "") if isinstance(level, str) else "")
@@ -302,6 +301,36 @@ class Pending:
             ):
                 return
         self._set([Waiting(trigger, heard_at, received_at)])
+
+    def add(
+        self,
+        trigger: Trigger,
+        heard_at: int,
+        received_at: float,
+        instead_of: str,
+        *,
+        joins: bool = False,
+    ) -> None:
+        """What I notice beside anything else (`received`): it displaces nothing. When nothing waits it waits, unless it
+        only `joins`. When a trigger that is told in words waits, its lines join that one, in place of `instead_of`, what
+        it said before. Behind a person's words, or a kind that has no line of its own, it is not taken: the caller offers
+        it again. Without words it only takes back `instead_of`."""
+        if not self._waiting:
+            if trigger.words and not joins:
+                self._set([Waiting(trigger, heard_at, received_at)])
+            return
+        first = self._waiting[0]
+        if first.trigger.kind not in WORDED_KINDS:
+            return
+        gone = instead_of.split("\n")
+        lines = [line for line in first.trigger.words.split("\n") if line not in gone]
+        if trigger.words:
+            lines.append(trigger.words)
+        if not lines:
+            self.take_waiting()
+            return
+        joined = first.trigger.model_copy(update={"words": "\n".join(lines)})
+        self._waiting[0] = first._replace(trigger=joined)
 
     def _offer_line(self, trigger: Trigger, heard_at: int, received_at: float) -> None:
         lines = [waiting for waiting in self._waiting if waiting.trigger.kind == "spoken_to"]
