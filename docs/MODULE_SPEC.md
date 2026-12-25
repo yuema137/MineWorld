@@ -3304,9 +3304,10 @@ models:
   held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses nothing.
 - **What refuses me here would refuse me there** (#962). Where `buy` of such food is refused for the Person's own full
   hands (`cannot-carry`) or empty purse (`insufficient-funds`), a `walk-to` in the same list whose filters the present
-  place matches is not tried: they carry the reason along, and would walk from shop to shop for ever. A shop's own reason
-  (sold out) does not hold them: with two open shops both sold out they walk back and forth until a Person remembers
-  what they found (G-MT2-5), which `run`'s `walks` line shows. So somebody too poor for the food here does not learn that another shop is cheaper.
+  place matches is not tried: they carry the reason along, and would walk from shop to shop for ever. So somebody too
+  poor for the food here does not learn that another shop is cheaper. A shop's own reason (sold out) does not hold them:
+  with two open shops both sold out they still walk back and forth, until a Person remembers what they found there
+  (G-MT2-5). `run`'s `walks` line shows it.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
   has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
