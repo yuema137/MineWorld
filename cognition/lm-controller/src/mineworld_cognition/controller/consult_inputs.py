@@ -20,9 +20,10 @@ from mineworld_cognition.controller.consult import ConsultInput
 from mineworld_cognition.controller.log import DecisionInput
 from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Talking, Trigger
+from mineworld_cognition.controller.prompt import Talking, Trigger, to_fill_text
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.repeats import exchange
+from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
 from mineworld_cognition.controller.situation import Situation, anchors_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
@@ -54,13 +55,17 @@ def prepare(
     trigger: Trigger,
     heard_at: int,
     holding: bool = False,
+    unmet: tuple[str, ...] = (),
 ) -> Prepared:
     """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory.
-    `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`)."""
+    `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`).
+    `unmet`: as `ConsultInput.unmet`."""
     names = NameBook.load(store)
     trigger = with_talking(store, trigger)
     situation = Situation.of(observation, names, locale=controller.locale, holding=holding)
     persona, _absent = Persona.of(observation)
+    # What the consult will do, not only what is configured: a language without a rule is logged as unchecked.
+    names_checked = controller.name_check and checks_names(controller.locale)
     attributes = SelfAttributes.of(observation, controller.locale)
     counterparts = tuple(person.entity for person in situation.present)
     if trigger.speaker is not None and trigger.speaker not in counterparts:
@@ -80,6 +85,7 @@ def prepare(
         controller.recall_episodes,
     )
     memory = said_from.annotate(recalled.section)
+    fillables = fill.listed(observation, names, fill_config)
     return Prepared(
         consult=ConsultInput(
             seat=seat,
@@ -88,9 +94,13 @@ def prepare(
             memory=memory,
             trigger=trigger,
             attributes=attributes,
-            fillables=fill.listed(observation, names, fill_config),
+            fillables=fillables,
             locale=controller.locale,
             shuffle_people=controller.shuffle_people,
+            name_check=names_checked,
+            words_with_act=controller.words_with_act,
+            answer_tokens=controller.answer_tokens,
+            unmet=unmet,
         ),
         decision=DecisionInput(
             persona=persona,
@@ -100,6 +110,13 @@ def prepare(
             observation=observation,
             attributes=attributes,
             shuffle_people=controller.shuffle_people,
+            speech_rule=SPEECH_RULE,
+            name_check=names_checked,
+            locale=controller.locale,
+            to_fill=to_fill_text(fillables),
+            words_with_act=controller.words_with_act,
+            answer_tokens=controller.answer_tokens,
+            unmet=unmet,
         ),
         world_at=world_at,
         defects=tuple(recalled.defects),

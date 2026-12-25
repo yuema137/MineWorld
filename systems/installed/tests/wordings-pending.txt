@@ -19,19 +19,15 @@ conversation	conversation-ended	FR-3
 conversation	conversation-started	FR-3
 conversation	spoke	FR-3
 economy	funded	FR-2
-economy	listed	FR-2
 economy	postage-paid	FR-2
 economy	postage-refused	FR-2
 economy	price-proposed	FR-2
-economy	price-set	FR-2
 economy	prices-adjusted	FR-2
 economy	prices-restored	FR-2
 economy	proposal-accepted	FR-2
 economy	proposal-declined	FR-2
 economy	proposal-withdrawn	FR-2
 economy	shop-opened	FR-2
-economy	sold	FR-2
-economy	withdrawn	FR-2
 fishing	fishing-ended	FR-5
 fishing	fishing-spot	FR-5
 fishing	fishing-started	FR-5
@@ -47,7 +43,6 @@ happenings	happening-began	FR-5
 happenings	happening-ended	FR-5
 inventory	items-consumed	FR-2
 inventory	items-produced	FR-2
-inventory	items-transferred	FR-2
 inventory	portion-used	FR-2
 inventory	stocked	FR-2
 item	item-kind-declared	FR-5

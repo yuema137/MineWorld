@@ -336,7 +336,7 @@ def timings(spec, results) -> dict[str, JsonValue]                    # written 
   (S28-c's signature, C0); a day whose L2 section is empty is recorded. At the end: the counterpart with the most
   perceived facts in the seat's stream (an oracle counted by the harness from the stream it fed, never from
   memory) must be named in L3; 1 000 ids drawn (SplitMix64, seed 7) from the seat's stream are explained by S28-e's
-  `inspect` API, and any id it calls "never perceived" counts as unexplained.
+  `explain`, and any answer but held, merged or forgotten counts as unexplained (see S-9).
 - **Sampled rebuild.** After the groups end, `sample` seats drawn with SplitMix64 (seed 7) over the sorted keys are
   each rebuilt alone in a fresh one-seat home from a null cursor, frames of 256, in reverse key order;
   `rebuild_alone` returns the sha256 of `SeatView.dump()`.
@@ -372,19 +372,20 @@ harness, write `timings(...)`, and assert `check(...) == []`. The checks:
 | Id | Check (hard) | Source |
 | --- | --- | --- |
 | S-1 | After every `absorb` call, `view.size() ≤ bounds.bound`; every pass's `bytes_after ≤ bounds.target` | AS28-17 "every seat view ≤ bound at every pass point"; §7.3 |
-| S-2 | Per home: `physical ≤ logical ≤ seats × bounds.bound` | I-S28-6; §7.3 |
+| S-2 | Per home: `physical ≤ logical ≤ seats × bounds.bound`. The upper half follows from S-1 and is no evidence of its own | I-S28-6; §7.3 |
 | S-3 | Per home, after `reclaim()`: `file_bytes ≤ physical × K_FILE + 8 MiB`, `K_FILE` as ruled **[QS28g-3]** | AS28-17 |
 | ~~S-4~~ | ~~Per worker: `peak_rss ≤ page_cache_kib × 1 024 + cache_records × 512 + 256 MiB`, with `cache_records = 0` while no LRU exists (R-S28g-f-1)~~. Replaced 2026-12-09 (operator ruling on #739) | ~~AS28-17~~ |
 | S-4 | Per worker: `peak_rss ≤ rss_bound(sys.platform)`, the OS's largest measured peak × 1.25 rounded up to a MiB (`scale_checks.RSS_PEAKS`, pinned by `test_s4_bounds_are_the_measured_peaks_times_one_and_a_quarter`). Measured on the 12-person gate after #736: Linux 240 586 752 B (nightly 47948251700; also 240 111 616 in 47927508779, 240 218 112 in 48170943626) → **287 MiB**; macOS 269 287 424 B (47948251700; also 259 850 240 in 47927508779, 261 210 112 in 48170943626) → **322 MiB**; Windows 200 835 072 B (48170943626; also 181 018 624 in 47948251700) → **240 MiB**. Earlier peaks, all under these bounds: macOS 275 480 576 (46837570854) and 283 541 504 (46412434902, #642); Windows 180 764 672 (46837570854). The 100-person gate's per-block workers measured macOS 160–164 MB and Windows 127 MB (weekly 46522380490, nightly 46837570854); its one-home Linux worker has no completed run, so its peak is unmeasured and a trip there is evidence for a re-derivation, not a defect by itself | AS28-17 as amended 2026-12-09 |
 | S-5 | Each sampled seat's rebuilt-alone sha256 equals its seat view's in the run | AS28-17 "rebuild determinism"; I-S28-2 at 300 days |
-| S-6 | Every seat's `anchor_known` row count ≤ the `place` and `item` scopes' `anchors_max` | §7.3 place/item private |
+| S-6 | Every seat's `anchor_known` row count ≤ the `place` and `item` scopes' `anchors_max`. In the nightly gates nobody comes near the shipped 256 (at most 81 rows in the 100-person run), so there it shows nothing about forgetting; the timings file says `anchor_limit: not reached`. Since 2026-12-24 (#923) the per-PR smoke run sets the limit to 9 for people who meet more places, and is INCONCLUSIVE if nobody does. It reaches the limit for places only: `item_known` is empty in the café. Which row goes, and that no more go than must, is `test_scope_tables.py`'s | §7.3 place/item private |
 | ~~S-7~~ | ~~The café only: `physical ≤ 0.70 × logical`~~. Replaced 2026-12-06 by S-7a … S-7w (AS28-12′, operator ruling; step-28 §15.1): the whole-home ratio is reported, not gated | ~~AS28-12 steady state~~ |
 | S-7a | The café only: `fact` + `access` + `fact_who` dump bytes ≤ 0.70 × the seats' `l0` + `l0_who` bytes (measured 0.577 × 1.2) | AS28-12′ (a) |
 | S-7b | The café's 300-day gate: each seat's private bytes (view less `l0`, `l0_who`) at the end ≤ 1.5 × at day 100 | AS28-12′ (b) |
 | S-7c | The café only: exactly one daily pass for each world day after the first on which the seat absorbed a fact | AS28-12′ (c) |
 | S-7w | The per-PR probe (café, 70 days): R-W0 and R-W1, each covering a non-zero count | step-28 §15.1.6 |
 | S-8 | The café only, sampled seats: no L2-empty day from day 8; the most-met counterpart is in L3 | C-8 **[QS28g-5]** |
-| S-9 | The café only, sampled seats: 0 unexplained of 1 000 ids | C-7 **[QS28g-5]** |
+| S-9 | The café only, sampled seats: 0 unexplained of 1 000 ids; every id is held, merged or forgotten. It finds an id that no record, episode, chapter or forgotten range accounts for, not every lost record: one whose episode survives reads merged (S-9b). Until 2026-12-24 only `never-perceived` was counted, which a drawn id can never be, so the check could not fail | C-7 **[QS28g-5]** |
+| S-9b | The café (sampled seats) and the probe (every seat), against what the seat perceived: each surviving episode counts exactly the perceived facts in its range; every fact of the last `l1_weeks` before the last pass, and every later one, lies in an episode; every fact since the last pass is held; the first `keepsakes` lines exchanged with each person are held. The second and the fourth are judged while no pass was forced. A rule that looked at nothing, or that was judged for nobody, is INCONCLUSIVE, and so are S-5 without a rebuild and S-8 without a day | C-7; #923 (2026-12-24) |
 
 Printed beside the checks (advisory, in the timings file, never asserted): ρ (distinct held ÷ held copies),
 expected physical by §7.3's formula against measured, the anchored shared-index bytes against

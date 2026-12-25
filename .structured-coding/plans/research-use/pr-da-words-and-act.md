@@ -87,9 +87,13 @@ Taking leave belongs to speaking, so "goodbye, I'm off home" is one answer (`tal
 | refused, or failed in the Controller | `nothing`, refused, or failed | `fell_back`, as today | as today |
 | `none`, or dropped | refused, or failed | `fell_back`, as today | as today |
 
+> **Dated note, 2026-12-24** ([`pr-spoken-claims.md`](pr-spoken-claims.md) §3.6, by the operator's answer to its Q-SC-2). Words are no longer refused for their citations, only for an invented name or an internal
+> identifier. That changes one row for those two causes: words so refused, with an act that is `nothing`, refused or failed, end the consult as **`chose`**, cause `unknown_name` or `leak`, and the fallback does not act, however the
+> consult then ends. Words that "failed in the Controller" for any other cause keep the row. In T-4 and T-13 the words are refused for an invented name; what the tests prove stays.
+
 - **One accepted half means `acted`: no handback, and the breaker counts a success.** The same holds when the deadline, the call cap, the budget or the connection ends the consult after one half was accepted. A half still waiting then is settled first, as above. So nobody else ever acts for a person who has already spoken or acted in this decision.
 - The person learns the end of both halves from their own memory and from the next prompt ("My buying of the bread did not happen: …").
-- The decision record gains `parts: [{part, request, end, tries}]`. `request` stays and holds the first accepted request, for older readers. #885's link from an act to its decision uses these rows.
+- The decision record gains `parts: [{part, request, end, tries}]` (as built, also `events` and `cause`, and `refusals`: see the ledger, §9). `request` stays and holds the first accepted request, for older readers. #885's link from an act to its decision uses these rows.
 
 **The lockstep limit is `1 + 2 × tries`: 5 at the defaults.** Once #845 is merged a step holds no stride, only one scheduled act and two tries of two halves. `MAX_SUBMITS` lives only in the run's host (`tools/cli/src/lockstep/frames.rs`) and goes from 4 to 5. The number of tries is
 configurable per seat, so a seat whose `1 + 2 × tries` is above the limit is refused at start with both numbers. DA-1 waits for #845, so the limit moves once.
@@ -196,6 +200,11 @@ The three switches are Controller settings, default **off** until the experiment
 **Set-up.** One session is Market Town, 11 LM people, 3 days, one seed, from the town's ordinary start. The same five seeds in every arm; each arm changes one thing; results are paired by seed. People in a session influence each other, so the session is the unit.
 The measures come from the needs-prompting report and the seats' logs, with the counts of §2. The report's tool must first learn the `received` trigger. The registration is written before the first run.
 
+**Every arm sets `answer_tokens = 512`** (§9), arm 0 included, so that no arm differs in how often an answer is cut. Arm 0 therefore differs from the v2.3 runs, which used 256, and is not compared with them.
+Arm 0 runs on the build that holds DA-1, never on an older one (note of 2026-12-24).
+
+**What arm 2 against arm 0 measures** (note of 2026-12-24): the whole new answer form. The prompt, the schema and the re-asks of a two-part decision all differ from those of a one-part one, so a difference cannot be put down to the permission to act alone. `reply_out_of_reach` counts every such line, also when it was the hearer who walked off.
+
 **What this can show: a sign, not a result.** If nothing had changed, "at least 4 of 5 seeds" would still come out in 6 of 32 cases, 19 %. For arm 2, which has no minimum size of effect, that is the whole test. Five pairs can show only a large effect. A pass is a reason to keep the switch and look
 further, never a finding about people. A result between the bounds is INCONCLUSIVE and is reported so. No arm has a target rate.
 
@@ -251,7 +260,13 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | Red-team review | [x] r1 not ready; r2 passes after corrections; r3 "freeze" with one line changed, which is made here (2026-12-23) |
 | Operator rulings (§8) | [x] Q-DA-1 to Q-DA-4 as recommended, 2026-12-23 |
 | Freeze | [x] 2026-12-23 |
-| DA-1 | [ ] implementation · [ ] validation · [ ] logic review; waits for #845 and #861 |
-| DA-3 | [ ] implementation · [ ] validation · [ ] logic review |
+| **Bounded addition: the answer's length is its own setting** (coordinator, 2026-12-23) | `[controller] answer_tokens`, default 256, so a seat with nothing switched on sends the same bytes as before. In the five Market Town sessions of v2.3, **1,233 of 10,909 decision calls (11 %) were cut at 256 tokens, every one inside its citations** ([`evidence/words-and-act/answer_length.py`](evidence/words-and-act/answer_length.py)). The two-part form is estimated to need up to about 384, and more with `why`; 512 leaves room. If the length came with `words_with_act`, arm 2 would change two things |
+| **As built beside the frozen record** (bounded, 2026-12-24) | A row of `parts` also holds `events`, the facts its request caused, which tell the words' facts from the act's; and `cause`, what ended the half: without it, words that were never said beside an accepted act could not be counted. `refusals` holds what the world said to each refused request, because one answer can be refused twice and an attempt keeps one failure; a replay reads it. All are left out when empty |
+| **What the next prompt says of a half that did not come about** (2026-12-24, red team R1) | The one line of D-DA-1 is built as `What I chose to do ("Buy Bread for $4") did not happen: <the world's reason>.` and `What I wanted to say to Bob was not said: <reason>.` In front stands the decision's own time, `Day 2 21:40:`, as on a remembered line, since the next prompt may be a night later. The act is quoted as the person read it in their list: an offer's wording is the pack's own text, and turning it into "my buying of" would need a grammar for each language. It is said once, stays until a model has answered a prompt that held it, and is logged with the decision's input. A lockstep seat keeps it in its state file; a hosted seat in memory only, so if the cognition process restarts first, the person is not told |
+| **A lockstep run killed inside a decision** (2026-12-24, red team R2) | The state is saved after every request the world accepts, so the run resumes after that instant and sends nothing twice. The half still open is lost, and that decision has no row in the log |
+| **To read again before it is built**: `pr-lt-e-lockstep.md` | It still counts 4 requests a decision (`MAX_SUBMITS`); it is 5 since DA-1 |
+| DA-1 | [x] implementation, on the code of `pr-spoken-claims.md` · [ ] validation · [ ] logic review |
+| **DA-3 as built** (2026-12-24) | The line gives the count: `I now have: Bread from Everyday Mart; Soup (2 more, 3 in all).` A gain waits until a model has answered a consult that told it, and joins another thought that waits and is told in words, so waking makes one. It is taken back if the item is gone first. Givers are named only when what they handed over is all of the gain; an unnamed one, or a part picked up, leaves the source out. A shop's keeper is an organization, whose name nobody perceives; what is bought there names the place, from the `sold` fact of the same purchase. An abandoned consult or a killed process has told nothing. After a consult that no model answered, the gain only joins the person's next thought, so a model that does not answer is not asked again at every observation; it is told with its own time in front, `Day 2 21:40: I now have: Bread.`, and may raise a thought again once a model has answered the person. Somebody who has no thought at all is not told until they think. A hosted seat keeps the state in one row of its memory, written only with the switch on; a lockstep seat in its state file. The needs-prompting report does not know the trigger yet: **arm 4 is not paid for before it does** (§6) |
+| DA-3 | [x] implementation · [ ] validation · [ ] logic review |
 | DA-2 | [ ] implementation · [ ] validation · [ ] logic review |
 | The paid arms (§6) | [ ] registered · [ ] run · [ ] read |

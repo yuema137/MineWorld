@@ -183,7 +183,7 @@ impl Mode {
         }
     }
 
-    /// B2's dry case `variant` (`reask_once`, `wrong_code`, `vague`; `pr-dialogue-b2-fact-recalls.md` §8.3) under the
+    /// B2's dry case `variant` (`strange_name`, `wrong_code`, `vague`; `pr-dialogue-b2-fact-recalls.md` §8.3) under the
     /// gate's configuration.
     pub fn variant(variant: &'static str) -> Self {
         let Self::Scripted { sink, gate, .. } = Self::scripted(true) else {

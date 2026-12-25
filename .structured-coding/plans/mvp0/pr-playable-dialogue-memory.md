@@ -557,6 +557,9 @@ and original code) are in the shown context and cited by valid recalls; (f) turn
 to the player's words (not a generic template). Plus: at least one other resident's action is recorded during
 inference, and disk growth of `cognition/market-town/` and the save is reported.
 
+**Dated note, 2026-12-24** ([`pr-spoken-claims.md`](../research-use/pr-spoken-claims.md) Q-SC-5, `ARC-404`). The rubric's text is unchanged. A line is no longer asked again for its citations, so (c) and (e) are read on
+the answer as given, and a miss is a result about the model. A gate run before that change is not comparable with one after it.
+
 **Judges.** First the independent red-team reviewer scores (a)–(f) from the saved transcript, events and consult
 log; then the operator's manual acceptance, recorded separately (operator requirement §6). Machine checks own
 (a), (c), (e); (b), (d), (f) are reviewer judgments against the rubric.

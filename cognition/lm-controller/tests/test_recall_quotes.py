@@ -28,7 +28,6 @@ from mineworld_cognition.controller.validate import (
     Proposal,
     Quoted,
     Say,
-    Unattributed,
     validate,
 )
 from mineworld_cognition.memory.records import Citation, EventRange
@@ -74,9 +73,7 @@ def _cite(*quotes: str) -> SocialChoice:
 
 
 def _checked(outcome: object) -> Proposal:
-    """The proposal as checked: the answer itself, or what an `Unattributed` answer keeps after its failing recalls."""
-    if isinstance(outcome, Unattributed):
-        return outcome.checked
+    """The proposal as checked, without its failing recalls."""
     assert isinstance(outcome, Nothing | Say), outcome
     return outcome
 
@@ -245,11 +242,11 @@ def _say(words: str, *recalls: tuple[str, str]) -> SocialChoice:
 GATE_LAST = "Where is my bag now, and what is my locker code?"
 
 
-def test_gate6_my_own_reply_is_refused_and_its_uncited_code_hands_the_act_back() -> None:
+def test_gate6_my_own_reply_supports_nothing_and_the_line_is_said() -> None:
     """§11.17, the sixth gate's turn 7 (`fixtures/gate6_turn7_memory.json`), its three quotes given the facts its
     words state (B2 §1): the trigger #628, Alice's own reply #516 for the code, the correction #524 for the place.
-    #516 is shown for context but is not citable (`own_line`), so the code has no supporting line: unsafe, and the
-    words' VKZ-7999 is uncovered (C4). The trigger supports only a fact the question already holds (`no_value`)."""
+    #516 is shown for context but is not citable (`own_line`), so the code has no supporting line; the line is said all
+    the same (`pr-spoken-claims.md` §3.1) and the failed recall recorded. The trigger supports only a fact the question already holds (`no_value`)."""
     memory = _gate_memory("gate6_turn7_memory.json")
     answer = _say(
         "It's VKZ-7999. Your bag is at the bookshop.",
@@ -264,11 +261,9 @@ def test_gate6_my_own_reply_is_refused_and_its_uncited_code_hands_the_act_back()
         ),
     )
     outcome = validate(answer, _situation(), memory, heard=GATE_LAST)
-    assert isinstance(outcome, Unattributed) and outcome.kept is None
-    assert outcome.failure.reason == "unsupported_fact"
-    assert "7999" in outcome.failure.detail
-    assert outcome.checked.recalls == ("[#628]", "[#524]")
-    assert [q.outcome for q in outcome.checked.quoted] == ["no_value", "own_line", "resolved"]
+    assert isinstance(outcome, Say)
+    assert outcome.recalls == ("[#628]", "[#524]")
+    assert [q.outcome for q in outcome.quoted] == ["no_value", "own_line", "resolved"]
     assert "Yes, I do. My locker code is VKZ-7999" in memory.render(for_model=True), (
         "shown for context"
     )
@@ -277,8 +272,8 @@ def test_gate6_my_own_reply_is_refused_and_its_uncited_code_hands_the_act_back()
 def test_gate7_a_trace_to_a_line_that_only_mentions_the_code_does_not_support_it() -> None:
     """§11.20 (operator ruling 2026-11-30), the seventh gate's turn 7: the only quote was Alice's own turn-3 reply
     #591, whose consult cited the correction #542. The trace still reaches #542 (the chain is recorded), but #542 only
-    says "Same locker code": it does not state OVF-3806 (C2). Under B2 that is the luna failure, refused: the code
-    carries digits, so the act is handed back."""
+    says "Same locker code": it does not state OVF-3806 (C2), so the recall is recorded as failed and cites
+    nothing."""
     memory = _gate_memory("gate7_turn7_memory.json")
     answer = _say(
         "The bookshop it is then. The code OVF-3806 stays the same.",
@@ -288,10 +283,10 @@ def test_gate7_a_trace_to_a_line_that_only_mentions_the_code_does_not_support_it
         ),
     )
     outcome = validate(answer, _situation(), memory, heard=GATE_LAST)
-    assert isinstance(outcome, Unattributed) and outcome.kept is None
-    traced = outcome.checked.quoted[0]
+    assert isinstance(outcome, Say)
+    traced = outcome.quoted[0]
     assert traced.outcome == "value_missing" and traced.chain == ("[#591]", "[#542]")
-    assert traced.sources == () and outcome.checked.recalls == ()
+    assert traced.sources == () and outcome.recalls == ()
     place = _say(
         "The bookshop it is then.",
         (

@@ -655,7 +655,7 @@ fn the_evidence_reads_checked_recalls_and_calls_per_consult() {
     assert_eq!(calls_of(&refused), (0, 0));
 }
 
-/// One of B2's dry cases (`pr-dialogue-b2-fact-recalls.md` §8.3) through the gate's configuration and the real
+/// One of B2's dry cases (`pr-dialogue-b2-fact-recalls.md` §8.3, as `ARC-404` changed them) through the gate's configuration and the real
 /// processes: the run, and turn 7's logged consult.
 async fn dry_case(variant: &'static str) -> (Run, Value) {
     let run = corrected(&Mode::variant(variant)).await;
@@ -668,21 +668,18 @@ async fn dry_case(variant: &'static str) -> (Run, Value) {
     (run, consult)
 }
 
-/// §8.3 (i): turn 7's first answer cites the code by the correction line, which only says "Same locker code". The
-/// controller refuses it (`unsupported_fact`) and re-asks once; the second answer cites each fact by the line that
-/// states it, so (e) holds, and turn 7 is charged two calls.
+/// A strange name (`ARC-404` decisions 2 and 3): turn 7's first answer names nobody she was shown. The controller refuses it
+/// (`unknown_name`) and re-asks once; the second answer cites each fact by the line that states it, so (e) holds, and
+/// turn 7 is charged two calls.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
-async fn b2_dry_case_a_mention_only_code_is_reasked_once_and_then_cited() {
-    let (run, consult) = dry_case("reask_once").await;
+async fn b2_dry_case_a_strange_name_is_reasked_once_and_never_spoken() {
+    let (run, consult) = dry_case("strange_name").await;
+    let record = &consult["record"];
+    assert_eq!(calls_of(&consult), (2, 1), "one content re-ask: {record}");
     assert_eq!(
-        calls_of(&consult),
-        (2, 1),
-        "turn 7: the first ask and one content re-ask"
-    );
-    assert_eq!(
-        consult["record"]["attempts"][0]["failure"]["reason"], "unsupported_fact",
-        "the first answer was refused for its code"
+        record["attempts"][0]["failure"]["reason"], "unknown_name",
+        "the first answer was refused for its name: {record}"
     );
     let facts = facts(&run);
     for (check, holds, detail) in machine_checks(&run, &facts) {
@@ -690,54 +687,39 @@ async fn b2_dry_case_a_mention_only_code_is_reasked_once_and_then_cited() {
     }
 }
 
-/// §8.3 (ii): both answers state the code and cite it by a line that does not state it. The act is invalid and handed
-/// back (`fell_back`): the LM seat submits nothing for it (the rule controller answers or stays silent, §5).
+/// A code cited by a line that only says "Same locker code" (`ARC-404` decision 1): the words are said, without a
+/// second call, and the record says that the cited line does not hold the code. Check (e) then fails visibly.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
-async fn b2_dry_case_an_unsupported_code_is_handed_back_and_never_spoken() {
+async fn b2_dry_case_an_unsupported_code_is_spoken_and_recorded() {
     let (run, consult) = dry_case("wrong_code").await;
-    assert_eq!(
-        (&consult["record"]["outcome"], &consult["record"]["cause"]),
-        (&json!("fell_back"), &json!("content")),
-        "the act is handed back"
-    );
-    assert_eq!(
-        calls_of(&consult),
-        (2, 1),
-        "one re-ask, then the safety rule"
-    );
-    let last = run
-        .turns
-        .iter()
-        .find(|turn| turn.words == LAST)
-        .expect("turn 7");
-    assert!(
-        last.reply.is_none() && consult["said"].as_array().is_none_or(Vec::is_empty),
-        "the LM seat said nothing for turn 7: the unsupported code was never spoken as remembered"
-    );
+    said_unsupported(&run, &consult, 1, &run.lines.code);
 }
 
-/// §8.3 (iii): both answers say only where the bag is and cite it by the first line, which names the old place. The
-/// fact is descriptive: the words stand (`acted`), the recall is recorded as `value_missing` and not cited, and the
-/// machine check (e) fails visibly.
+/// The same for a place cited by the first line, which names the old one.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
-async fn b2_dry_case_an_unsupported_place_keeps_the_words_and_fails_e() {
+async fn b2_dry_case_an_unsupported_place_is_spoken_and_recorded() {
     let (run, consult) = dry_case("vague").await;
-    assert_eq!(consult["record"]["outcome"], "acted");
-    assert_eq!(calls_of(&consult), (2, 1));
+    said_unsupported(&run, &consult, 0, run.lines.new);
+}
+
+/// Turn 7 was answered with `value` in one call; its recall number `recall` is recorded as not holding it, and (e) fails.
+fn said_unsupported(run: &Run, consult: &Value, recall: usize, value: &str) {
+    let record = &consult["record"];
+    assert_eq!(record["outcome"], "acted", "the words stand: {record}");
+    assert_eq!(calls_of(consult), (1, 0), "no second question: {record}");
     assert_eq!(
-        consult["record"]["proposal"]["quoted"][0]["outcome"], "value_missing",
-        "the recall is recorded, not cited"
+        record["proposal"]["quoted"][recall]["outcome"], "value_missing",
+        "the recall is recorded, not cited: {record}"
     );
-    let reply = run
-        .turns
-        .last()
-        .and_then(|turn| turn.reply.clone())
-        .expect("turn 7 was answered");
-    assert!(reply.contains(run.lines.new), "the words stand: {reply:?}");
-    let facts = facts(&run);
-    let checks = machine_checks(&run, &facts);
+    let reply = run.turns.last().and_then(|turn| turn.reply.clone());
+    assert!(
+        reply.as_ref().is_some_and(|reply| reply.contains(value)),
+        "the words are said: {reply:?}"
+    );
+    let facts = facts(run);
+    let checks = machine_checks(run, &facts);
     let e = checks
         .iter()
         .find(|(check, _, _)| check.starts_with("(e)"))

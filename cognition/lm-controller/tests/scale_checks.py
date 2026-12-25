@@ -8,17 +8,20 @@ import json
 import math
 import os
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from typing import cast
 
 from binary import REPOSITORY
 from scale_harness import (
+    EXPLAINED,
     EXPLAINED_IDS,
     FILE_SLACK,
     K_FILE,
     MIB,
     PLATEAU,
     SHARED_STATE,
+    HomeResult,
     ScaleRun,
     ScaleSpec,
     SeatResult,
@@ -60,21 +63,24 @@ def check(run: ScaleRun) -> list[str]:
                 out.append(
                     f"S-1 {seat.seat}: after a pass {seat.largest_after_pass} B > target {bounds.target} B"
                 )
+            if seat.dump_sha256 is not None and seat.seat not in run.rebuilt:
+                out.append(f"S-5 {seat.seat}: INCONCLUSIVE, sampled and not rebuilt")
             if seat.seat in run.rebuilt and seat.dump_sha256 != run.rebuilt[seat.seat]:
                 out.append(
                     f"S-5 {seat.seat}: rebuilt alone {run.rebuilt[seat.seat]} != in the run {seat.dump_sha256}"
                 )
             if run.spec.continuity and seat.dump_sha256 is not None:
+                if not seat.l2_days_asked:
+                    out.append(f"S-8 {seat.seat}: INCONCLUSIVE, no day's L2 was looked at")
                 if seat.l2_empty_days:
                     out.append(f"S-8 {seat.seat}: L2 empty on days {list(seat.l2_empty_days)}")
                 if seat.most_met_in_l3 is False:
                     out.append(f"S-8 {seat.seat}: the most-met counterpart is not in L3")
-                if seat.unexplained:
-                    out.append(
-                        f"S-9 {seat.seat}: {seat.unexplained} of {EXPLAINED_IDS} ids unexplained"
-                    )
+                out.extend(seat_explained(seat))
+            out.extend(seat_losses(seat))
             out.extend(_seat_steady(run.spec, seat))
         seats = len(home.seats)
+        # The upper half follows from S-1, which holds every seat to the bound. It stays as a check of the sum.
         if not home.physical <= home.logical <= seats * bounds.bound:
             out.append(
                 f"S-2 {home.path}: physical {home.physical} B, logical {home.logical} B, {seats} seats"
@@ -93,10 +99,62 @@ def check(run: ScaleRun) -> list[str]:
             out.append(
                 f"S-6 {home.path}: {home.anchor_rows_max} anchor rows > anchors_max {home.anchors_max}"
             )
+        if run.spec.anchors_max is not None and not limit_reached(home):
+            out.append(
+                f"S-6 {home.path}: INCONCLUSIVE, nobody met more than {home.places_met_max} places, "
+                f"anchors_max {home.anchors_max}"
+            )
         shareable = sum(seat.shareable for seat in home.seats)
         if run.spec.steady and home.shared_physical > SHARED_STATE * shareable:
             out.append(
                 f"S-7a {home.path}: shared part {home.shared_physical} B > {SHARED_STATE} * {shareable} B"
+            )
+    out.extend(unjudged_rules([seat for home in run.homes for seat in home.seats]))
+    return out
+
+
+def limit_reached(home: HomeResult) -> bool:
+    """Whether somebody met more places than they may know, so that S-6 could have failed."""
+    return home.places_met_max > home.anchors_max
+
+
+def seat_explained(seat: SeatResult) -> list[str]:
+    """S-9: memory accounts for every drawn id, as held, merged or forgotten (what it cannot see: `EXPLAINED`)."""
+    found = seat.explained_as or {}
+    if sum(found.values()) != EXPLAINED_IDS:
+        return [
+            f"S-9 {seat.seat}: INCONCLUSIVE, {sum(found.values())} of {EXPLAINED_IDS} ids asked"
+        ]
+    defects = {kind: count for kind, count in sorted(found.items()) if kind not in EXPLAINED}
+    if defects:
+        return [
+            f"S-9 {seat.seat}: {sum(defects.values())} of {EXPLAINED_IDS} ids unexplained: {defects}"
+        ]
+    return []
+
+
+def unjudged_rules(seats: Iterable[SeatResult]) -> list[str]:
+    """S-9b: a rule that a forced pass kept from being judged for every followed seat."""
+    found = [seat.losses.rules() for seat in seats if seat.losses is not None]
+    return [
+        f"S-9b {name}: INCONCLUSIVE, judged for nobody (forced passes)"
+        for name in (found[0] if found else {})
+        if all(rules[name] is None for rules in found)
+    ]
+
+
+def seat_losses(seat: SeatResult) -> list[str]:
+    """S-9b: what the seat perceived and memory lost (`scale_losses`). A seat that was not followed has none."""
+    out: list[str] = []
+    for name, rule in (seat.losses.rules() if seat.losses is not None else {}).items():
+        if rule is None:
+            continue  # a forced pass; `check` asks that somebody was judged
+        if not rule.looked_at:
+            out.append(f"S-9b {seat.seat}: {name} INCONCLUSIVE, looked at nothing")
+        elif rule.broken:
+            out.append(
+                f"S-9b {seat.seat}: {name}, {len(rule.broken)} of {rule.looked_at} lost: "
+                f"{', '.join(rule.broken[:5])}"
             )
     return out
 
@@ -190,10 +248,28 @@ def timings(run: ScaleRun) -> dict[str, object]:
                     for seat in home.seats
                     if seat.rw0_covered is not None
                 },
+                "explained": {
+                    seat.seat: dict(seat.explained_as)
+                    for seat in home.seats
+                    if seat.explained_as is not None
+                },
+                "losses": {
+                    seat.seat: {
+                        name: "not judged, forced pass"
+                        if rule is None
+                        else [rule.looked_at, len(rule.broken)]
+                        for name, rule in seat.losses.rules().items()
+                    }
+                    for seat in home.seats
+                    if seat.losses is not None
+                },
                 "file_bytes": home.file_bytes,
                 "file_over_physical": home.file_bytes / home.physical if home.physical else None,
                 "peak_rss": home.peak_rss,
                 "anchor_rows_max": home.anchor_rows_max,
+                "anchors_max": home.anchors_max,
+                "places_met_max": home.places_met_max,
+                "anchor_limit": "reached" if limit_reached(home) else "not reached",
                 "wall_s": home.wall,
             }
             for home in run.homes

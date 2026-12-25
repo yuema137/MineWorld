@@ -21,18 +21,27 @@ mod support;
 use std::collections::BTreeSet;
 
 use mineworld_contracts::{EventTypeId, Visibility, WorldTime};
+use mineworld_decision::Seed;
+use mineworld_drive::DriveParameters;
 use mineworld_kernel::Emission;
 use mineworld_motivation::{MotivationSystem, next_band_change, urges};
 use mineworld_needs::interactions::parameters;
 use mineworld_needs::{Needs, NeedsSystem, felt_hunger};
 use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
+use mineworld_presence::OccasionProvider;
 use mineworld_sdk::interactions::{self, InteractionSection, Section, SectionConfigured};
+use mineworld_test_support::occasions::check;
 use serde::Deserialize;
 use serde_json::Value;
 use support::{Assembled, GENESIS, HOUR, Kind, Town, accepted, assemble, compose};
 
 const SWELLS: &str = r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000,
     "hunger_feeling": "meal-swells", "meal_learning_permille": 500 },
+    { "actor": "big", "energy_kcal_per_day": 2400 } ] }"#;
+
+/// The largest ebb a world may write where `hungry` begins at 600, and a habit made by one meal.
+const LARGEST_EBB: &str = r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000,
+    "hunger_feeling": "meal-swells", "hunger_ebb_permille": 400, "meal_learning_permille": 1000 },
     { "actor": "big", "energy_kcal_per_day": 2400 } ] }"#;
 
 /// `hour:minute` on `day`.
@@ -361,6 +370,31 @@ fn the_food_urge_follows_the_feeling_and_its_changes_are_named() {
     );
 }
 
+/// The occasion channel (`ARC-398`): hal rests on nothing but the clock from lunch on, and the instants needs answers
+/// include each at which hunger falls or rises again, by hand from the table above; no felt word changes before one.
+/// A bisection would miss 13:30, where hunger falls and is back a quarter of an hour later.
+#[test]
+fn hunger_that_falls_between_two_facts_is_an_occasion_at_that_second() {
+    let mut town = lunch_then_nothing(SWELLS);
+    let person = town.id("hal");
+    let ask = |town: &Town| NeedsSystem.next_occasion(&town.world.read(), person, town.now());
+    let start = town.now().seconds();
+    let answers = check(start, start + 26 * HOUR, 900, false, |at| {
+        town.pass_to(WorldTime::from_seconds(at));
+        let record = town.disclosed("hal", "hal").expect("a needs record");
+        let felt = (record["words"].clone(), record["felt"].clone());
+        (felt, ask(&town).map(WorldTime::seconds))
+    });
+    for (what, at) in [
+        ("hungry", on(0, 17, 0)),
+        ("famished", on(1, 10, 45)),
+        ("it falls", on(1, 13, 30)),
+        ("it is back", on(1, 13, 45)),
+    ] {
+        assert!(answers.contains(&at.seconds()), "{what}: {answers:?}");
+    }
+}
+
 fn resolved(parameters: &str) -> Result<(), String> {
     let json = format!(r#"{{ "parameters": [ {parameters} ] }}"#);
     let section: Section<NeedsSystem> =
@@ -391,15 +425,47 @@ fn an_ebb_that_silences_a_starving_person_is_refused() {
     with(late).expect("a level world may move its words");
     too_large(with(&format!(r#"{late}, "hunger_feeling": "meal-swells""#)));
 
-    let mut starving = lunch_then_nothing(
-        r#"{ "parameters": [ { "hunger_model": "food-energy", "energy_kcal_per_day": 2000,
-            "hunger_feeling": "meal-swells", "hunger_ebb_permille": 400,
-            "meal_learning_permille": 1000 },
-            { "actor": "big", "energy_kcal_per_day": 2400 } ] }"#,
-    );
+    let mut starving = lunch_then_nothing(LARGEST_EBB);
     // 09:00, 3 h before the usual meal and 9 h after the reserve ran out: 1 000 × (1 000 − 400) ÷ 1 000.
     starving.pass_to(on(1, 9, 0));
     assert_eq!(hunger(&starving), (1_000, 600, "hungry".to_owned()));
+}
+
+/// T-9, `drive`'s half: that starving person's urge is two bands and not three, and `drive` still has them eat.
+#[test]
+fn drive_has_a_starving_person_eat_between_two_swells() {
+    let mut assembled = with_section(Kind::FoodEnergy, LARGEST_EBB);
+    assembled
+        .world
+        .install(MotivationSystem)
+        .expect("motivation");
+    assembled.facts.push(food_only());
+    let mut town = Town::from_assembled(Kind::FoodEnergy, assembled);
+    town.providers.push(Box::new(MotivationSystem));
+    let food = |town: &Town| -> u64 {
+        let seen = serde_json::to_value(town.observation("hal")).expect("serialises");
+        let entities = seen["entities"].as_array().expect("a list");
+        let records = entities
+            .iter()
+            .flat_map(|entity| entity["components"].as_array().into_iter().flatten());
+        let motives = records
+            .filter(|record| record["component_type"] == "motives")
+            .map(|record| record["payload"]["motives"][0].clone())
+            .next()
+            .expect("a motives record");
+        assert_eq!(motives["id"], "food");
+        motives["band"].as_u64().expect("a band")
+    };
+    let chosen = |town: &Town| {
+        let seen = town.observation("hal");
+        mineworld_drive::decide(&DriveParameters::default(), Seed::new(7), &seen)
+            .map(|request| request.payload().action_type().as_str().to_owned())
+    };
+    town.pass_to(on(0, 12, 0));
+    assert!(accepted(&town.eat("hal", "loaf")));
+    assert_eq!((food(&town), chosen(&town)), (1, None), "just fed");
+    town.pass_to(on(1, 9, 0));
+    assert_eq!((food(&town), chosen(&town)), (2, Some("eat".to_owned())));
 }
 
 /// Every parameter of the feeling belongs to food energy: refused in a unitless world by the model's own

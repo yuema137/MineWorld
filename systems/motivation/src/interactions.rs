@@ -267,6 +267,15 @@ impl InteractionSection for MotivationSystem {
         ("tiredness_curve", BASE),
         ("sleep_thresholds", BASE),
         ("sleep_grid_seconds", BASE),
+        // Listed so a region entry setting them is refused at its line and column: the lookup is by the
+        // person alone, so a region's value would otherwise be silently inert (red team on #860, N3;
+        // `pr-mt2-drive-occasions.md` T-18). A field this list omits may be scoped by every parameter role.
+        ("start", PERSON),
+        ("alone_target", PERSON),
+        ("alone_half_life_minutes", PERSON),
+        ("contact_target", PERSON),
+        ("contact_half_life_minutes", PERSON),
+        ("traits", PERSON),
     ];
     /// A parameter entry may apply only while a Provision is in force (`ARC-380`; `src/provisions.rs`).
     const CONDITIONS: bool = true;
