@@ -5,11 +5,10 @@ Decision: **Q-B-1 accepted**, the governance 1 → 2 documented save break (§2.
 frozen. Progress and evidence stay writable.
 
 **Lifecycle.** PR design (frozen; see Status) under [`design-g20-mid-run-interventions.md`](design-g20-mid-run-interventions.md)
-(DESIGN FROZEN, operator 2026-12-09, Q-G20-3/4: "我们要做就做完善" ("if we do it, we do it completely"), Phase B now).
+(DESIGN FROZEN, operator 2026-12-09, Q-G20-3/4, Phase B now).
 Its own freeze is the Status above. **Implemented by the GOV-a lane.** It is an **amendment to frozen
 GOV-a** (`pr-gov-a-provisions.md`, `ARC-380`), with an ARC and an event schema bump.
 **Base.** `origin/main @ 0d446145b`.
-**Author.** Delegated Claude subagent, lane `exp-social-1`.
 
 ---
 
