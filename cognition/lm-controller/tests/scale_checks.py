@@ -21,6 +21,7 @@ from scale_harness import (
     MIB,
     PLATEAU,
     SHARED_STATE,
+    HomeResult,
     ScaleRun,
     ScaleSpec,
     SeatResult,
@@ -79,6 +80,7 @@ def check(run: ScaleRun) -> list[str]:
             out.extend(seat_losses(seat))
             out.extend(_seat_steady(run.spec, seat))
         seats = len(home.seats)
+        # The upper half follows from S-1, which holds every seat to the bound. It stays as a check of the sum.
         if not home.physical <= home.logical <= seats * bounds.bound:
             out.append(
                 f"S-2 {home.path}: physical {home.physical} B, logical {home.logical} B, {seats} seats"
@@ -97,6 +99,11 @@ def check(run: ScaleRun) -> list[str]:
             out.append(
                 f"S-6 {home.path}: {home.anchor_rows_max} anchor rows > anchors_max {home.anchors_max}"
             )
+        if run.spec.anchors_max is not None and not limit_reached(home):
+            out.append(
+                f"S-6 {home.path}: INCONCLUSIVE, nobody met more than {home.places_met_max} places, "
+                f"anchors_max {home.anchors_max}"
+            )
         shareable = sum(seat.shareable for seat in home.seats)
         if run.spec.steady and home.shared_physical > SHARED_STATE * shareable:
             out.append(
@@ -104,6 +111,11 @@ def check(run: ScaleRun) -> list[str]:
             )
     out.extend(unjudged_rules([seat for home in run.homes for seat in home.seats]))
     return out
+
+
+def limit_reached(home: HomeResult) -> bool:
+    """Whether somebody met more places than they may know, so that S-6 could have failed."""
+    return home.places_met_max > home.anchors_max
 
 
 def seat_explained(seat: SeatResult) -> list[str]:
@@ -255,6 +267,9 @@ def timings(run: ScaleRun) -> dict[str, object]:
                 "file_over_physical": home.file_bytes / home.physical if home.physical else None,
                 "peak_rss": home.peak_rss,
                 "anchor_rows_max": home.anchor_rows_max,
+                "anchors_max": home.anchors_max,
+                "places_met_max": home.places_met_max,
+                "anchor_limit": "reached" if limit_reached(home) else "not reached",
                 "wall_s": home.wall,
             }
             for home in run.homes

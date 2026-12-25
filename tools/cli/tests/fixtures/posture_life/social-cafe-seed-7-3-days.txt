@@ -49,3 +49,14 @@ facts      walk-started 1427
 activity   days 1-3  alice move 124 talk 96  bob move 151 talk 131  carol move 128 talk 159  dev move 137 talk 151  erin move 137 talk 120  felix move 117 talk 162  grace move 114 talk 171  hana move 125 talk 105  ivan move 139 talk 103  visitor move 113 talk 122  wanderer move 142 talk 110
 faults     0
 history    13806 facts, fingerprint 277e94a0718cfe8a (FNV-1a 64, for reading; not evidence)
+occasions  alice: rule lattice every 900 s: lattice 288 told 106 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  bob: rule lattice every 900 s: lattice 288 told 154 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  carol: rule lattice every 900 s: lattice 288 told 168 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  dev: rule lattice every 900 s: lattice 288 told 161 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  erin: rule lattice every 900 s: lattice 288 told 131 changed 0 first 0 act-due 0 deferred 0 refused 3
+occasions  felix: rule lattice every 900 s: lattice 288 told 172 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  grace: rule lattice every 900 s: lattice 288 told 181 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  hana: rule lattice every 900 s: lattice 288 told 119 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  ivan: rule lattice every 900 s: lattice 288 told 124 changed 0 first 0 act-due 0 deferred 0 refused 2
+occasions  visitor: rule lattice every 900 s: lattice 288 told 128 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  wanderer: rule lattice every 900 s: lattice 288 told 115 changed 0 first 0 act-due 0 deferred 0 refused 3

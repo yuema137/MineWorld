@@ -7,6 +7,7 @@ members = [
     # `cognition/*` glob would make Cargo look for a manifest that is not there.
     "cognition/decision",
     "cognition/installed",
+    "cognition/drive",
     "cognition/motivated",
     "cognition/price-reporter",
     "cognition/rule-controller",
@@ -78,6 +79,7 @@ mineworld-relationships = { path = "systems/relationships" }
 mineworld-schedule = { path = "systems/schedule" }
 mineworld-weather = { path = "systems/weather" }
 mineworld-motivated = { path = "cognition/motivated" }
+mineworld-drive = { path = "cognition/drive" }
 mineworld-price-reporter = { path = "cognition/price-reporter" }
 mineworld-rule-controller = { path = "cognition/rule-controller" }
 mineworld-scheduled = { path = "cognition/scheduled" }

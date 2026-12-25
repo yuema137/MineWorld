@@ -253,11 +253,11 @@ LT, not here.
 2. **Scope.** `systems/relationships/src/{section.rs (new), event.rs, component.rs, level.rs, system.rs, codec.rs, lib.rs}`; the
    pack's registration in `systems/installed`; **`sdk/rust/src/interactions/lookup.rs`: `permits_unplaced`** and its test. **Non-goals:** the increments, decay, levels' thresholds, the kernel, the loader.
 3. **Implementation.**
-   - [ ] `AuthoredKnows` with the two exclusive forms, bounds and duplicate check; `SECTION = "knows"`, `CARRIED_BY = [Person]`, `references`
-   - [ ] the level table in `level.rs`, read by both `level()` and the section
-   - [ ] `AcquaintanceAuthored` (schema 1, holder-only audience, in `BIOGRAPHICAL`); the pack subscribes to it and emits it
-   - [ ] the genesis reduction: causation, `acquaint` through `permits_unplaced`, cap; edge and entry together; `first_met: Option`
-   - [ ] confirm that the configured facts are reduced before the person sections' (`worldpack/src/configure.rs`); if not, the checks run
+   - [x] `AuthoredKnows` with the two exclusive forms, bounds and duplicate check; `SECTION = "knows"`, `CARRIED_BY = [Person]`, `references`
+   - [x] the level table in `level.rs`, read by both `level()` and the section
+   - [x] `AcquaintanceAuthored` (schema 1, holder-only audience, in `BIOGRAPHICAL`); the pack subscribes to it and emits it
+   - [x] the genesis reduction: causation, `acquaint` through `permits_unplaced`, cap; edge and entry together; `first_met: Option`
+   - [x] confirm that the configured facts are reduced before the person sections' (`worldpack/src/configure.rs`); if not, the checks run
      when the later of the two arrives, as `ARC-370` does
 4. **Validation.** T-1 … T-7. No Gate.
 5. **Acceptance.** Each row's observable; M-1 … M-10 and M-16 caught.
@@ -266,49 +266,49 @@ LT, not here.
 7. **Commands.** `cargo test -p mineworld-relationships -p mineworld-sdk`; `cargo clippy` on the same two with `-D warnings`.
 8. **Boundary.** One pack, its registration line and one SDK lookup.
 
-- [ ] Implementation · [ ] Validation · [ ] Review (single ownership; no second copy of the thresholds)
+- [x] Implementation · [x] Validation · [x] Review (single ownership; no second copy of the thresholds)
 
 ### C2 `feat(relationships,agent): the holder's record words a prior tie; first_met may be before the world`
 
 1. **Goal.** E-3, the world's half: the owner words the tie in the fact and in the disclosed entry.
 2. **Scope.** The pack's `wording.rs` (FR-1's shape); `clients/agent/src/mineworld_agent/{disclosed.py, models.py}` and its generated tool
    reference. **Non-goals:** cognition (C3), clients 2D and 3D.
-3. **Implementation.** [ ] `words` on the agent client's `AcquaintanceLine`; [ ] one wording function, used by `word_fact` and by the disclosure; [ ] `words` on entries with no first meeting; [ ] the wordings fingerprint re-recorded, covering the disclosed words; [ ] `first_met: int | None`.
+3. **Implementation.** [x] `words` on the agent client's `AcquaintanceLine`; [x] one wording function, used by `word_fact` and by the disclosure; [x] `words` on entries with no first meeting; [x] the wordings fingerprint re-recorded, covering the disclosed words; [x] `first_met: int | None`.
 4. **Validation.** T-8, T-10, T-13, T-14. No Gate: no model behaviour is claimed.
 5. **Acceptance.** The holder's perceived stream holds the sentence; the counterpart's does not hold the fact.
 6. **Failure cases.** An unlearned name renders as the reader's "someone", never as an identifier (G-RI-1).
 7. **Commands.** `cargo test -p mineworld-relationships`; `uv run --locked pytest clients/agent`; ruff; pyright.
 8. **Boundary.** What a person is told, and one client field.
 
-- [ ] Implementation · [ ] Validation · [ ] Review (the words describe and do not instruct, E-5)
+- [x] Implementation · [x] Validation · [x] Review (the words describe and do not instruct, E-5)
 
 ### C3 `feat(cognition): a person's own ties, as the world discloses them, head "People I know"`
 
 1. **Goal.** E-3, the reader's half; the one reader `pr-talk-regard.md` also needs.
 2. **Scope.** `cognition/lm-controller/src/mineworld_cognition/{controller/situation.py, controller/consult_inputs.py, memory/scopes/interface.py, memory/scopes/person.py, memory/retrieve.py, compress/stable.py}`.
    **Non-goals:** the L0–L2 sections, ingestion, the renderer registry, budgets, the system message, any level or number in cognition.
-3. **Implementation.** [ ] the observer's own `acquaintances` entries with `words`, never another entity's; [ ] `RecallQuery.ties`; [ ] the L3 line and its order (B-1); [ ] the genesis fact's line (B-2); [ ] the decision log records the ties only when there are any.
+3. **Implementation.** [x] the observer's own `acquaintances` entries with `words`, never another entity's; [x] `RecallQuery.ties`; [x] the L3 line and its order (B-1); [x] the genesis fact's line (B-2); [x] the decision log records the ties only when there are any.
 4. **Validation.** T-12, T-15, T-16. Gate 1 is not required: no model behaviour is claimed. A study that claims it runs its own.
 5. **Acceptance.** Both spouses' day-3 prompts hold the tie, in both seeding orders; every existing prompt fixture is unchanged.
 6. **Failure cases.** A malformed `words` is skipped and the line renders as today; more ties than the section holds: people present first, then the record's order, cut by the budget.
 7. **Commands.** `uv run --locked pytest cognition/lm-controller` on the touched modules; ruff; pyright.
 8. **Boundary.** One reader. No relationship vocabulary enters cognition.
 
-- [ ] Implementation · [ ] Validation · [ ] Review (cognition stays ignorant of what a level is)
+- [x] Implementation · [x] Validation · [x] Review (cognition stays ignorant of what a level is)
 
 ### C4 `test(cli),docs: real binary, parity, MODULE_SPEC, ARC-400`
 
 1. **Goal.** The integration checkpoint and the record.
 2. **Scope.** `tools/cli/tests/` (one new file); `docs/MODULE_SPEC.md` §4.1; the pack's README; generated `docs/reference`;
    `docs/decisions/ARC-400.md` and `INDEX.md`; the digests I-RI-2 names.
-3. **Implementation.** [ ] T-11; [ ] T-9 against the base build, `home`'s I-H5 precedent; [ ] the documents.
+3. **Implementation.** [x] T-11; [x] T-9 against the base build, `home`'s I-H5 precedent; [x] the documents.
 4. **Validation.** T-9, T-11.
 5. **Acceptance.** Base and head fact logs of every bundled world are equal; only composition digests move, each listed with its reason.
 6. **Failure cases.** Any other fact moves: stop (§10).
 7. **Commands.** The two named tests of `mineworld-cli`; the documentation generators' `--check`.
 8. **Boundary.** No behaviour change.
 
-- [ ] Implementation · [ ] Validation · [ ] Review (English authoritative; mirrors stay mirrors)
+- [x] Implementation · [x] Validation · [x] Review (English authoritative; mirrors stay mirrors)
 
 **Test ownership.** Static: clippy, ruff, pyright. In-process: T-1 … T-8, T-10, T-12 … T-16. Real binary: T-9, T-11. Gate 1: not
 required.
@@ -371,10 +371,28 @@ biography resolves names when it is written (T-11). G-RI-2: every pair of a type
 
 | Commit | Implementation | Validation | Review | Evidence |
 | --- | --- | --- | --- | --- |
-| C1 | [ ] | [ ] | [ ] | |
-| C2 | [ ] | [ ] | [ ] | |
-| C3 | [ ] | [ ] | [ ] | |
-| C4 | [ ] | [ ] | [ ] | |
+| C1 | [x] | [x] | [x] | `systems/relationships/tests/authored.rs`, 16 tests; mutants M-1 … M-10, M-16 caught |
+| C2 | [x] | [x] | [x] | the same file (T-8, T-13, T-14); `clients/agent/tests/test_info.py` (T-10); M-11, M-12, M-14, M-19, M-21 caught |
+| C3 | [x] | [x] | [x] | `cognition/lm-controller/tests/test_standing_ties.py`, 10 tests (T-12, T-15, T-16); M-17, M-18, M-21, M-22 caught |
+| C4 | [x] | [x] | [x] | `tools/cli/tests/knows.rs` (T-11); T-9 measured, §9.1 |
+
+### 9.1 Execution (2026-12-24)
+
+Bounded discoveries, none of which changes a frozen name, field, audience or value:
+
+| ID | What | How it was resolved |
+| --- | --- | --- |
+| DS-RI-1 | C3's file list omits `memory/records.py` and `memory/render/__init__.py`; `memory/scopes/person.py` needed no change | A "People I know" line of a tie that no fact has named yet cites nothing, so a citation may be empty; a check keeps that to this one section. B-2 is met in the renderer: the genesis fact is held but told nowhere of itself, as the record tells it with today's words |
+| DS-RI-2 | `permits_unplaced` has no test in the SDK's own crate | An SDK test has no installed pack with a list to ask. Its behaviours (nothing configured, forbidden, and the other direction permitted) are tested through its only caller, as `parameters_unplaced`'s are; M-16 is caught there |
+| DS-RI-3 | The decision log gains nothing (C3 item 5) | It already records the observation the ties are read from and the memory lines as told |
+| DS-RI-4 | The agent client had kept no name of a person who left | The seat's lexicon keeps the last display name it saw, so the words name an absent spouse; a person never seen named reads "someone" |
+| DS-RI-5 | M-20 (words built from the counterpart's entry) cannot be planted as one edit | The wording function is given one person's values and has no access to the other's; T-14 tests the two sides against different values |
+
+| Open | What |
+| --- | --- |
+| OI-RI-1 | Both saves under `tools/cli/tests/fixtures/visitor-in-flats/` hold `relationships` 3 and are refused by name. Recorded again once, after FN-1's recording of the Market Town save; no CI list runs their reader |
+| OI-RI-2 | `mineworld biography` lists a fact's subjects and participants, and the holder is the only one of both (I-RI-5), so the opening entry shows that there was a tie and not with whom. The command reads the whole history as the host, so a name can come from the payload without touching the audience, but the command decodes no pack's payload itself (`ARC-31`). Proposed follow-up: the owning pack names a fact's further counterparts for this command |
+| OI-RI-3 | The nightly's long-run digests (`scripts/baselines.txt`) hold the composition, so `sealed-300s` moves in every world that installs `relationships`. They were last recorded before several merged version changes; recorded once at the next re-record, not here |
 
 ## 10. Execution contract
 

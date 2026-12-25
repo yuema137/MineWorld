@@ -96,7 +96,7 @@ def detect(
 def complaint_line(body: dict[str, JsonValue], me: EntityId, names: NameBook) -> str | None:
     """employment's `late-for-shift` (§0.6) in my words, when I am its employee or its manager; else `None`.
 
-    *"Alice was 12 minutes late for the shift at the Café — the third time in 7 days."* Every part the fact
+    *"Alice was 12 minutes late for the shift at the Café — the third time."* Every part the fact
     does not carry is left out; nothing is inferred."""
     employee, manager = person_of(body, "employee"), person_of(body, "manager")
     if employee is None or me not in (employee, manager):
@@ -117,8 +117,7 @@ def complaint_line(body: dict[str, JsonValue], me: EntityId, names: NameBook) ->
         line = f"{who} was late for {shift}"
     if count is not None and count >= 1:
         nth = ORDINALS[count - 1] if count <= len(ORDINALS) else f"{count}th"
-        window = _int(body.get("window_days"))
-        line += f" — the {nth} time" + ("" if window is None else f" in {window} days")
+        line += f" — the {nth} time"
     level = body.get("level")
     tail = {"warning": " It is a warning.", "final": " It is a final warning."}
     return line + "." + (tail.get(level, "") if isinstance(level, str) else "")

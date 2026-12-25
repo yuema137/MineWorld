@@ -138,6 +138,7 @@ impl View {
             place: place(CAFE),
             doors: 1,
             length: Millimetres::new(13_400),
+            tags: Vec::new(),
         }]);
         let mut mine = vec![
             ComponentRecord::new::<Agenda>(id(ME), serde_json::to_value(&disclosed).expect("ok")),

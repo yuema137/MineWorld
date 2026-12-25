@@ -363,6 +363,15 @@ def test_a_fact_that_runs_ahead_of_its_item_names_nobody_until_the_item_is_there
     assert both.words == "I now have: Bread (2)."
 
 
+def test_a_thing_given_away_from_its_shop_is_called_as_i_remember_it() -> None:
+    names = NameBook(cast(Any, None), {}, kinds={EntityId(BREAD): "Bread"})
+    received = Received()
+    received.observed(_observed(30, {}, named=False), names)
+    got = received.observed(_observed(60, {BREAD: 1}, named=False), names)
+    assert got is not None
+    assert got.words == "I now have: Bread."
+
+
 def test_a_greeting_goes_before_what_i_got_and_displaces_nothing(tmp_path: Path) -> None:
     arrives = _seen(step(90, _comes_in("4", 90)), {BREAD: 1})
     arrives["observation"]["affordances"] = [_talk_to_bob(True)]

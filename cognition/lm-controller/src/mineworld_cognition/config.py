@@ -499,15 +499,15 @@ class ControllerConfig(ConfigModel):
         ),
     )
     think_every_minutes: Annotated[int, Field(ge=0, le=240)] = Field(
-        default=60,
+        default=0,
         description=(
-            "INTERIM until the motivation pack, then off by default (operator, 2026-12-13: a fixed rhythm is too"
-            " rigid; people think when they perceive a change, when a felt state crosses a band, and when their own"
-            " activity ends or commitment comes). The period of the seat's thinking rhythm in world minutes: 0 is off,"
-            " else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult"
-            " restarts it, and each seat's first tick has a seeded phase. The default, 60, and the sweep 30/60/120"
-            " are the ruling on the emergence audit (2026-12-13, audit-emergence.md §7.1, Q-EM-1); the period is"
-            " reported with every run, and its effect is a measured finding."
+            "INTERIM; off by default since MT-2 (ARC-398; operator, 2026-12-13: a fixed rhythm is too rigid; people"
+            " think when they perceive a change, when a felt state crosses a band, and when their own activity ends"
+            " or commitment comes, and the host now shows the seat its Person at those instants). The period of the"
+            " seat's thinking rhythm in world minutes: 0 is off, else 15 to 240. An awake seat is consulted once this"
+            " long has passed without a consult; any consult restarts it, and each seat's first tick has a seeded"
+            " phase. A run that turns it on declares it: the sweep 30/60/120 is the ruling on the emergence audit"
+            " (2026-12-13, audit-emergence.md §7.1, Q-EM-1), and its effect is a measured finding."
         ),
     )
 

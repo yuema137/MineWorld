@@ -178,6 +178,9 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// Re-captured 2026-12-23 by RP-a after merging main 3402ec52d and #877 (#873's fix): a line is answerable from the
 /// instant it ends, so `rule` answers lines it used to miss. Lines 12 562 → 13 319, consults 45 247 → 46 041, walks
 /// 13 634 → 13 642. From this build's own `run`.
+/// Re-captured 2026-12-24 by MT-2 (`pr-mt2-drive-occasions.md` T-20, `ARC-398`) on its merge with main dc0273b48: the
+/// report gains one `occasions` line for each of the eleven seats. No other line moves, the history fingerprint among
+/// them. From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =

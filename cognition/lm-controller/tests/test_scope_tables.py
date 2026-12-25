@@ -118,6 +118,19 @@ def test_the_cap_evicts_the_least_recently_seen(home: MemoryHome) -> None:
     assert {str(row[0]) for row in got} == {str(row[0]) for row in kept}
 
 
+def test_one_write_over_the_cap_evicts_no_more_than_it_must(home: MemoryHome) -> None:
+    most = 2
+    view = home.seat(SEAT)
+    home.bind_scopes(view, stack(("tally", {"most": most})))
+    for seen, fact in enumerate(FACTS, start=1):
+        ingest(view, [fact], fact.id)
+        met = len(fold(FACTS[:seen]))
+        assert len(lines(view, "tally_seen")) == min(met, most), f"after fact {seen}"
+        if met > most:
+            return
+    pytest.fail("no write went over the cap")
+
+
 def test_remove_seat_leaves_no_scope_row(home: MemoryHome) -> None:
     view = home.seat(SEAT)
     home.bind_scopes(view, stack(("tally", {})))
