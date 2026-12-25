@@ -275,6 +275,13 @@ def test_an_answer_is_applied_to_the_rows_it_was_asked_about(tmp_path: Path) -> 
     assert b"Carol Mensah" in together[0]
 
 
+def _waits(node: ast.AST) -> bool:
+    """Whether running `node` can hand the loop to another task."""
+    if isinstance(node, ast.comprehension):
+        return node.is_async == 1
+    return isinstance(node, ast.Await | ast.AsyncWith | ast.AsyncFor)
+
+
 def test_no_transaction_in_the_source_holds_an_await() -> None:
     """The rule of `controller/homes.py` for every transaction, also one written later."""
     opened = 0
@@ -284,7 +291,7 @@ def test_no_transaction_in_the_source_holds_an_await() -> None:
                 continue
             if any("transaction(" in ast.unparse(item.context_expr) for item in node.items):
                 opened += 1
-                waits = [n for n in ast.walk(node) if isinstance(n, ast.Await)]
+                waits = [each for each in ast.walk(node) if _waits(each)]
                 assert waits == [], f"{path.name}:{node.lineno} awaits inside a transaction"
     assert opened, "the search still finds the transactions"
 
