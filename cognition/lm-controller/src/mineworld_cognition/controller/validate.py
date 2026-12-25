@@ -331,10 +331,10 @@ def _attempt(choice: SocialChoice, situation: Situation) -> Attempt | ContentFai
 
 
 def _go(choice: SocialChoice, situation: Situation) -> Go | ContentFailure:
-    for place in situation.places:
-        if place.label == choice.place:
-            return Go(kind="go", place=place.entity, recalls=())
-    return ContentFailure(reason="unknown_place", detail="that place is not listed")
+    place = situation.place_called(choice.place)
+    if place is None:
+        return ContentFailure(reason="unknown_place", detail="that place is not listed")
+    return Go(kind="go", place=place.entity, recalls=())
 
 
 def _sleep(choice: SocialChoice, situation: Situation) -> Sleep | ContentFailure:

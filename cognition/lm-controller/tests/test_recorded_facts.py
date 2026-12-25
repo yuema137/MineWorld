@@ -67,7 +67,10 @@ def _shapes(recorded: dict[str, dict[str, Any]]) -> dict[str, object]:
 @pytest.mark.real_binary
 def test_the_packs_still_write_the_shapes_that_are_recorded(tmp_path: Path) -> None:
     """A field that a pack renames, removes, adds, or gives another type is a difference here: record again, and the
-    other tests tell whether a reader misses it. What the facts say may differ."""
+    other tests tell whether a reader misses it. What the facts say may differ.
+
+    A changed world can fail this too, with no field changed: a walk's `facing` is null in some runs and an
+    object in others."""
     assert _shapes(record(tmp_path)) == _shapes(RECORDED)
 
 
