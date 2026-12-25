@@ -153,7 +153,7 @@ def test_what_the_ballot_would_change_follows_its_own_line_in_my_names() -> None
             "text": f"If it passes, for 2 employees at {{2}}: {fine}",
             "refs": [*money, {"entity": {"id": "77", "as": "place"}}],
         },
-        {"text": "Now, for the same 2 employees: lateness costs no money.", "refs": []},
+        {"text": "Now, for the same 2 employees: nothing is deducted for lateness.", "refs": []},
     ]
     names = NameBook.load(open_view())
     names.learn_unit("money", "$", 2)
@@ -163,7 +163,7 @@ def test_what_the_ballot_would_change_follows_its_own_line_in_my_names() -> None
         "Ballot 1 open until 09:00: enact lateness-fines; I have not voted",
         "If it passes, for 2 employees at somewhere: a shift started late or missed costs $0.05 for each started "
         "minute, at most $3.00 a shift.",
-        "Now, for the same 2 employees: lateness costs no money.",
+        "Now, for the same 2 employees: nothing is deducted for lateness.",
     )
     assert "\n".join(situation.governance) in _user(situation)
 
@@ -178,7 +178,7 @@ def test_a_ballot_without_effects_reads_as_before() -> None:
 def test_a_changed_line_is_no_occasion_to_think() -> None:
     names = NameBook.load(open_view())
     said: list[dict[str, Any]] = [
-        {"text": f"Now, for the same {n} employees: lateness costs no money.", "refs": []}
+        {"text": f"Now, for the same {n} employees: nothing is deducted for lateness.", "refs": []}
         for n in (2, 3)
     ]
     before, after = (

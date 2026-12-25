@@ -17,7 +17,7 @@ With this design, in a world that switches it on, the voter also reads:
 
 > If it passes, for 2 employees at The Daily Bean: a shift started late or missed costs $0.05 for each started minute, at most
 > $3.00 a shift.
-> Now, for the same 2 employees: lateness costs no money.
+> Now, for the same 2 employees: nothing is deducted for lateness.
 
 - Every eligible voter reads the same words, employee or not, as long as the ballot is open.
 - The numbers are those that would really apply, and the sentence means what the rule does. Both are tested (§6).
@@ -111,7 +111,7 @@ frame it. Its only choice of voice is "their manager" or, in a notice to the sta
 
 | Case | Clause |
 | --- | --- |
-| No fine: the deduction is off, or its amount or cap is 0 | "lateness costs no money" |
+| No fine: the deduction is off, or its amount or cap is 0 | "nothing is deducted for lateness" |
 | No manager, no grace | "a shift started late or missed costs {0} for each started minute, at most {1} a shift" |
 | No manager, a grace | "a shift started more than {2} late costs {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift" |
 | A manager, no grace | "for a shift started late or missed, their manager may deduct up to {0} for each started minute, at most {1} a shift" |
@@ -163,7 +163,7 @@ the catalog, only for an open ballot on a provision with `show_effects`.
   | --- | --- |
   | The two clauses differ for an employee | the group's two lines |
   | They are the same, for example a changed amount while there is no fine before or after | no lines for that employee |
-  | They are the same for everybody | one line, from `employment`: "If it passes, the cost of lateness stays the same for every employee." |
+  | They are the same for everybody | one line, from `employment`: "If it passes, what is deducted for lateness stays the same for every employee." |
   | The grace changes and there is no fine before, after or both | also `complete: false`: the grace still decides who is recorded as late, and no clause says so |
   | `window_days`, `warning_at` or `final_at` changes | also `complete: false` |
   | Only `announce_topic` changes | nothing. It says where terms are posted, and is no rule for staff |

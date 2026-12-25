@@ -141,7 +141,7 @@ fn undescribed(bound: &Bound) -> bool {
 fn lines(groups: &[Group]) -> Vec<Option<Wording>> {
     if groups.is_empty() {
         return vec![words(
-            "If it passes, the cost of lateness stays the same for every employee.",
+            "If it passes, what is deducted for lateness stays the same for every employee.",
             Vec::new(),
         )];
     }
@@ -154,7 +154,7 @@ fn lines(groups: &[Group]) -> Vec<Option<Wording>> {
     if more > 0 {
         let noun = if more == 1 { "group" } else { "groups" };
         lines.push(words(
-            format!("If it passes, the cost of lateness also changes for {more} more {noun} of employees."),
+            format!("If it passes, what is deducted for lateness also changes for {more} more {noun} of employees."),
             Vec::new(),
         ));
     }
@@ -288,11 +288,11 @@ mod tests {
         assert_eq!(lines(&groups(5)).len(), 9);
         assert_eq!(
             last(5),
-            "If it passes, the cost of lateness also changes for 1 more group of employees."
+            "If it passes, what is deducted for lateness also changes for 1 more group of employees."
         );
         assert_eq!(
             last(7),
-            "If it passes, the cost of lateness also changes for 3 more groups of employees."
+            "If it passes, what is deducted for lateness also changes for 3 more groups of employees."
         );
     }
 
@@ -346,11 +346,14 @@ mod tests {
             [
                 (two.as_str(), Some(&money(5))),
                 (
-                    "Now, for the same 2 employees: lateness costs no money.",
+                    "Now, for the same 2 employees: nothing is deducted for lateness.",
                     None
                 ),
                 (one.as_str(), Some(&money(9))),
-                ("Now, for the same employee: lateness costs no money.", None),
+                (
+                    "Now, for the same employee: nothing is deducted for lateness.",
+                    None
+                ),
                 (one.as_str(), Some(&money(5))),
                 (already.as_str(), Some(&money(2))),
             ]

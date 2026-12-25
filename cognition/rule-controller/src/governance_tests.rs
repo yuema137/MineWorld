@@ -325,7 +325,7 @@ fn the_effects_of_a_ballot_change_no_decision() {
                 .pointer_mut("/entities/0/components/0/payload/0")
                 .expect("the ballot");
             ballot["effects"] = json!([
-                { "text": "If it passes, for 1 employee: lateness costs no money.", "refs": [] }
+                { "text": "If it passes, for 1 employee: nothing is deducted for lateness.", "refs": [] }
             ]);
             let told: Observation<Value> = serde_json::from_value(told).expect("decodes");
             assert_ne!(told, plain);

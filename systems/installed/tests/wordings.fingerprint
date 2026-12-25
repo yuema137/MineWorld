@@ -34,10 +34,10 @@ employment terms ballot fine-after-grace 1 passes	If it passes, for 1 employee a
 employment terms ballot fine-after-grace 1 stands	Now, for the same employee: a shift started more than {2} late costs {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
 employment terms ballot fine-after-grace 2 passes	If it passes, for 2 employees at {3}: a shift started more than {2} late costs {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
 employment terms ballot fine-after-grace 2 stands	Now, for the same 2 employees: a shift started more than {2} late costs {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
-employment terms ballot free 1 passes	If it passes, for 1 employee at {0}: lateness costs no money.
-employment terms ballot free 1 stands	Now, for the same employee: lateness costs no money.
-employment terms ballot free 2 passes	If it passes, for 2 employees at {0}: lateness costs no money.
-employment terms ballot free 2 stands	Now, for the same 2 employees: lateness costs no money.
+employment terms ballot free 1 passes	If it passes, for 1 employee at {0}: nothing is deducted for lateness.
+employment terms ballot free 1 stands	Now, for the same employee: nothing is deducted for lateness.
+employment terms ballot free 2 passes	If it passes, for 2 employees at {0}: nothing is deducted for lateness.
+employment terms ballot free 2 stands	Now, for the same 2 employees: nothing is deducted for lateness.
 employment terms ballot manager 1 passes	If it passes, for 1 employee at {2}: for a shift started late or missed, their manager may deduct up to {0} for each started minute, at most {1} a shift.
 employment terms ballot manager 1 stands	Now, for the same employee: for a shift started late or missed, their manager may deduct up to {0} for each started minute, at most {1} a shift.
 employment terms ballot manager 2 passes	If it passes, for 2 employees at {2}: for a shift started late or missed, their manager may deduct up to {0} for each started minute, at most {1} a shift.
@@ -46,10 +46,10 @@ employment terms ballot manager-after-grace 1 passes	If it passes, for 1 employe
 employment terms ballot manager-after-grace 1 stands	Now, for the same employee: for a shift started more than {2} late, their manager may deduct up to {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
 employment terms ballot manager-after-grace 2 passes	If it passes, for 2 employees at {3}: for a shift started more than {2} late, their manager may deduct up to {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
 employment terms ballot manager-after-grace 2 stands	Now, for the same 2 employees: for a shift started more than {2} late, their manager may deduct up to {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
-employment terms ballot unchanged	If it passes, the cost of lateness stays the same for every employee.
+employment terms ballot unchanged	If it passes, what is deducted for lateness stays the same for every employee.
 employment terms notice fine	My employer's rule: while "Fines for lateness" is in force, a shift started late or missed costs {0} for each started minute, at most {1} a shift.
 employment terms notice fine-after-grace	My employer's rule: while "Fines for lateness" is in force, a shift started more than {2} late costs {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
-employment terms notice free	My employer's rule: while "Fines for lateness" is in force, lateness costs no money.
+employment terms notice free	My employer's rule: while "Fines for lateness" is in force, nothing is deducted for lateness.
 employment terms notice manager	My employer's rule: while "Fines for lateness" is in force, for a shift started late or missed, my manager may deduct up to {0} for each started minute, at most {1} a shift.
 employment terms notice manager-after-grace	My employer's rule: while "Fines for lateness" is in force, for a shift started more than {2} late, my manager may deduct up to {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
 employment wage-deduction-due actor	My employer deducted {0} from my pay for being {1} late for my shift on {2}. [rule lateness-fines]

@@ -199,7 +199,7 @@ fn without_a_grace_every_minute_counts_and_a_missed_shift_reaches_the_cap() {
     let told = [
         "If it passes, for 2 employees at the cafe: a shift started late or missed costs $0.05 for each started \
          minute, at most $3.00 a shift.",
-        "Now, for the same 2 employees: lateness costs no money.",
+        "Now, for the same 2 employees: nothing is deducted for lateness.",
     ];
     assert_eq!(lines(&town, "alice", 0), told, "a voter without a job");
     assert_eq!(lines(&town, "carol", 0), told, "an employee reads the same");
@@ -263,7 +263,7 @@ fn a_grace_is_not_charged_except_in_a_missed_shift() {
         [
             "If it passes, for 3 employees at the cafe: a shift started more than 10 minutes late costs $0.05 for \
              each started minute after that, or for every minute of a missed shift, at most $3.00 a shift.",
-            "Now, for the same 3 employees: lateness costs no money.",
+            "Now, for the same 3 employees: nothing is deducted for lateness.",
         ]
     );
     let mut facts = vote(&mut town, "alice", 1, 6 * HOUR + MINUTE);
@@ -297,7 +297,7 @@ fn where_there_is_a_manager_the_fine_is_theirs_to_make() {
             "If it passes, for 2 employees at the cafe: for a shift started more than 10 minutes late, their \
              manager may deduct up to $0.05 for each started minute after that, or for every minute of a missed \
              shift, at most $3.00 a shift.",
-            "Now, for the same 2 employees: lateness costs no money.",
+            "Now, for the same 2 employees: nothing is deducted for lateness.",
         ]
     );
     let mut facts = vote(&mut town, "bob", 1, 6 * HOUR + MINUTE);
@@ -329,7 +329,7 @@ fn where_there_is_a_manager_the_fine_is_theirs_to_make() {
     );
 }
 
-/// For a repeal the clauses change places: what passes is that lateness costs nothing.
+/// For a repeal the clauses change places: what passes is that nothing is deducted.
 #[test]
 fn a_repeal_says_the_fine_stands_now() {
     let governance = ENACT
@@ -343,7 +343,7 @@ fn a_repeal_says_the_fine_stands_now() {
     assert_eq!(
         lines(&town, "alice", 0),
         [
-            "If it passes, for 1 employee at the cafe: lateness costs no money.",
+            "If it passes, for 1 employee at the cafe: nothing is deducted for lateness.",
             "Now, for the same employee: a shift started late or missed costs $0.05 for each started minute, at \
              most $3.00 a shift.",
         ]
@@ -373,10 +373,10 @@ fn each_group_reads_its_own_count_and_amount() {
         [
             "If it passes, for 2 employees at the cafe: a shift started late or missed costs $0.05 for each \
              started minute, at most $3.00 a shift.",
-            "Now, for the same 2 employees: lateness costs no money.",
+            "Now, for the same 2 employees: nothing is deducted for lateness.",
             "If it passes, for 1 employee at the street: a shift started late or missed costs $0.09 for each \
              started minute, at most $3.00 a shift.",
-            "Now, for the same employee: lateness costs no money.",
+            "Now, for the same employee: nothing is deducted for lateness.",
         ]
     );
 }
@@ -384,7 +384,8 @@ fn each_group_reads_its_own_count_and_amount() {
 /// What counts as a change is judged on what is said, and what is not said is admitted (§3.4's table).
 #[test]
 fn what_counts_as_a_change() {
-    const SAME: &str = "If it passes, the cost of lateness stays the same for every employee.";
+    const SAME: &str =
+        "If it passes, what is deducted for lateness stays the same for every employee.";
     const ALSO: &str = "It also changes rules that are not described here.";
     let read = |entries: &str| {
         let mut town = town(
@@ -398,7 +399,7 @@ fn what_counts_as_a_change() {
     let fines = [
         "If it passes, for 1 employee at the cafe: a shift started late or missed costs $0.05 for each started \
          minute, at most $3.00 a shift.",
-        "Now, for the same employee: lateness costs no money.",
+        "Now, for the same employee: nothing is deducted for lateness.",
     ];
     // An amount for a fine that is off before and after.
     assert_eq!(
@@ -442,7 +443,7 @@ fn what_counts_as_a_change() {
         ),
         [SAME]
     );
-    // The grace decides who is recorded as late, also where lateness costs nothing, before or after.
+    // The grace decides who is recorded as late, also where nothing is deducted, before or after.
     assert_eq!(
         read(r#"{ "while": "lateness-fines", "grace_minutes": 10 }"#),
         [SAME, ALSO]
@@ -475,7 +476,7 @@ fn a_change_for_the_manager_alone_is_not_hidden() {
     assert_eq!(
         lines(&town, "alice", 0),
         [
-            "If it passes, the cost of lateness stays the same for every employee.",
+            "If it passes, what is deducted for lateness stays the same for every employee.",
             "It also changes rules that are not described here.",
         ]
     );
@@ -495,7 +496,7 @@ fn a_managers_new_grace_is_not_described_even_beside_a_fine() {
     assert_eq!(
         read(&[("carol", MANAGER)]),
         [
-            "If it passes, the cost of lateness stays the same for every employee.",
+            "If it passes, what is deducted for lateness stays the same for every employee.",
             ALSO
         ]
     );

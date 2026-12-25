@@ -6,7 +6,7 @@
 //! What the clause has to say rightly, because the rule does it (`src/lateness.rs`, `src/system.rs`):
 //!
 //! ```text
-//! a manager     where the employer has one, lateness costs nothing until the manager fines it: "may deduct up to"
+//! a manager     where the employer has one, nothing is deducted until the manager decides it: "may deduct up to"
 //! the grace     minutes count from its end, not from the shift's start: "after that"
 //! absence       a missed shift is charged for its whole length, without the grace: "missed"
 //! ```
@@ -68,7 +68,7 @@ impl Terms {
     /// deducted unless they do it.
     pub(crate) fn clause(&self, manager_decides: bool, voice: Voice) -> (String, Vec<WordingRef>) {
         if !self.cost_money() {
-            return ("lateness costs no money".to_owned(), Vec::new());
+            return ("nothing is deducted for lateness".to_owned(), Vec::new());
         }
         let money = |value: u64| WordingRef::Amount {
             value: i64::try_from(value).unwrap_or(i64::MAX),
@@ -186,7 +186,7 @@ mod tests {
             for manager in [false, true] {
                 assert_eq!(
                     free.clause(manager, Voice::Mine),
-                    ("lateness costs no money".to_owned(), Vec::new())
+                    ("nothing is deducted for lateness".to_owned(), Vec::new())
                 );
             }
         }
