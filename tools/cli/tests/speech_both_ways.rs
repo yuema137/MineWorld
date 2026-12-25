@@ -60,6 +60,13 @@ const REPLY_PATIENCE: Duration = Duration::from_secs(60);
 const VARIANT_NAME: &str = "Mira Okafor";
 /// The words both clients type for AC-3DS-2 (13b's and AC-13's line).
 const COFFEE_PLEASE: &str = "Hello! A coffee, please.";
+/// A line that takes about 15 s to say (48 words at the default 193 a minute), so that the next one is typed while
+/// it is still being said, on a slow machine too.
+const LONG_LINE: &str = "I came down from the hills this morning with my brother, and we walked along the river for \
+                         an hour before the shops opened, because he wanted to see the boats and I wanted to find a \
+                         quiet place to sit down and drink something warm with you.";
+/// The line typed while [`LONG_LINE`] is being said.
+const TYPED_MEANWHILE: &str = "And a croissant, please.";
 /// AC-3DS-1's Chinese line, sent byte for byte.
 const CHINESE: &str = "我叫小魏，我画船。";
 /// The most bytes an utterance may have (`systems/conversation` `UTTERANCE_MAX_BYTES`).
@@ -657,7 +664,8 @@ async fn told_in_2d_recalled_in_3d_in_a_generated_world() {
 
 /// The 3D client, in the generated world with Alice unplugged: the typing gate; English typed with the
 /// body turned away after E (the line stays pinned); an empty and an over-long line, both sent and
-/// refused by the server; Chinese. Then the 2D client types the same English line, and the server's
+/// refused by the server; Chinese; a long line and one typed while it is being said, which the client holds and
+/// sends when the speaker is free (`ARC-393`, #967). Then the 2D client types the same English line, and the server's
 /// comparison finds only the actor's position differing.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs Godot 4.7: run by the speech layer, scripts/ci_layer.py"]
@@ -666,7 +674,14 @@ async fn the_3d_line_sends_what_was_typed_and_typing_does_not_play() {
     let town = ids(&world.pack);
     let alice = town["alice"].clone();
     let too_long = "w".repeat(UTTERANCE_MAX_BYTES + 1);
-    let typed = [COFFEE_PLEASE, "", too_long.as_str(), CHINESE];
+    let typed = [
+        COFFEE_PLEASE,
+        "",
+        too_long.as_str(),
+        CHINESE,
+        LONG_LINE,
+        TYPED_MEANWHILE,
+    ];
 
     let save_3d = SaveDir::new("speech-typed-3d");
     let mut server = Server::start(&[
@@ -685,6 +700,8 @@ async fn the_3d_line_sends_what_was_typed_and_typing_does_not_play() {
         { "say": typed[1], "to": alice },
         { "say": typed[2], "to": alice },
         { "say": typed[3], "to": alice },
+        { "say": typed[4], "to": alice },
+        { "say": typed[5], "to": alice },
         { "sleep": 2 }, { "report": true }
     ]);
     let (status, lines_3d) = godot3d::play_in(
@@ -756,7 +773,14 @@ async fn the_3d_line_sends_what_was_typed_and_typing_does_not_play() {
         .iter()
         .map(|(r, _)| result_of(&lines_3d, &r["token"]))
         .collect();
-    for i in [0, 3] {
+    // ARC-393: the last line was typed while the one before it was being said. The client held it and said so, then
+    // sent it by itself; the world accepting it below means that the speaker was free by then.
+    let held = tagged(&lines_3d, "STEP_DONE ")
+        .into_iter()
+        .find(|done| done["token"] == sent[5].0["token"])
+        .expect("the last say step completed");
+    assert_eq!(held["held"], true, "the client held the line: {held}");
+    for i in [0, 3, 4, 5] {
         assert!(
             answers[i]["result"].get("accepted").is_some(),
             "{:?} is accepted: {}",
@@ -785,8 +809,8 @@ async fn the_3d_line_sends_what_was_typed_and_typing_does_not_play() {
         .collect();
     assert_eq!(
         said,
-        [COFFEE_PLEASE, CHINESE],
-        "the save holds the two accepted lines, UTF-8 byte for byte"
+        [COFFEE_PLEASE, CHINESE, LONG_LINE, TYPED_MEANWHILE],
+        "the save holds the four accepted lines in order, UTF-8 byte for byte"
     );
 
     // AC-3DS-2: the 2D client types the same line; the two requests differ only in ActorLocation.
