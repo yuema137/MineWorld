@@ -57,6 +57,9 @@ def session(tmp_path_factory: pytest.TempPathFactory) -> Session:
     tool.town(REPOSITORY / "worlds" / "market-town", world)
     lane = Lane(root, script="lockstep_teller.py", world=world)
     config = lane.config()
+    # A thought an hour, off by default: without it the scripted people do too little to fill a section.
+    with config.open("a", encoding="utf-8") as controller:
+        controller.write("think_every_minutes = 60\n")
     lane.run(1, config)
     lane.run(2, config)  # stopped after a day, and resumed from the save up to the second
     streams = {seat: root / f"{seat}.jsonl" for seat in ("alice", "bob")}
