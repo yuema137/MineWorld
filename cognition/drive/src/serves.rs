@@ -3,6 +3,7 @@
 //! ```yaml
 //! - eat                                    # an act the world offers complete
 //! - { buy: { nourishes: true } }
+//! - make-room                              # full hands keep me from the food here: put a thing down
 //! - { invite: { kind: coffee } }
 //! - approach                               # walk up to somebody here I would have to come nearer to invite
 //! - { walk-to: { home: own } }
@@ -21,7 +22,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// The act audit (`docs/decisions/ARC-398.md`): every act `drive` may submit, and what an accepted one
 /// changes in the actor's own Observation. An act that changed nothing there would be chosen again at the
 /// next consult, for ever.
-pub const EFFECTS: [(&str, &str); 11] = [
+pub const EFFECTS: [(&str, &str); 12] = [
     ("accept-invitation", "participation"),
     ("decline-invitation", "invitations"),
     ("join-group-activity", "participation"),
@@ -32,8 +33,12 @@ pub const EFFECTS: [(&str, &str); 11] = [
     ("eat", "holdings"),
     ("drink", "holdings"),
     ("buy", "holdings"),
+    ("put-down", "holdings"),
     ("sleep-until", "asleep"),
 ];
+
+/// The act `make-room` submits.
+const PUT_DOWN: &str = "put-down";
 
 /// Acts this build has that the audit names no effect for, or that nothing here could complete.
 const UNAUDITED: [&str; 4] = ["move", "sleep", "talk", "wake"];
@@ -43,6 +48,8 @@ const TAGS_AT_MOST: usize = 8;
 
 /// How a list writes [`Entry::Approach`]. Not an act of its own: it is submitted as `walk-to` a person.
 const APPROACH: &str = "approach";
+/// How a list writes [`Entry::MakeRoom`]. It is submitted as `put-down`.
+const MAKE_ROOM: &str = "make-room";
 
 /// One entry of a motive's list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +58,8 @@ pub enum Entry {
     Offered(String),
     /// Buy something here that nourishes me.
     Buy,
+    /// Put down something that does not nourish me, when full hands are what keeps me from food sold here.
+    MakeRoom,
     /// Ask somebody here to do this with me.
     Invite(ActivityKind),
     /// Walk up to somebody here whom I could invite if I stood nearer. Nothing is decided about them by it:
@@ -66,6 +75,7 @@ impl Entry {
         match self {
             Self::Offered(act) => act,
             Self::Buy => "buy",
+            Self::MakeRoom => PUT_DOWN,
             Self::Invite(_) => "invite",
             Self::Approach | Self::WalkTo(_) => "walk-to",
         }
@@ -145,7 +155,12 @@ fn audited<E: DeError>(act: &str) -> Result<(), E> {
 }
 
 fn names() -> String {
-    format!("{}, {APPROACH}", EFFECTS.map(|(act, _)| act).join(", "))
+    let acts = EFFECTS.map(|(act, _)| act);
+    let written = acts.into_iter().filter(|act| *act != PUT_DOWN);
+    written
+        .chain([APPROACH, MAKE_ROOM])
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 impl<'de> Deserialize<'de> for Entry {
@@ -167,6 +182,9 @@ impl<'de> Visitor<'de> for EntryVisitor {
         if act == APPROACH {
             return Ok(Entry::Approach);
         }
+        if act == MAKE_ROOM {
+            return Ok(Entry::MakeRoom);
+        }
         audited::<E>(act)?;
         match act {
             "invite" => Err(refused(
@@ -176,6 +194,10 @@ impl<'de> Visitor<'de> for EntryVisitor {
             "buy" => Err(refused(
                 "FilterMissing: 'buy' does not say what",
                 "{ buy: { nourishes: true } }",
+            )),
+            PUT_DOWN => Err(refused(
+                "FilterMissing: 'put-down' does not say what",
+                MAKE_ROOM,
             )),
             "walk-to" => Err(refused(
                 "FilterMissing: 'walk-to' does not say where",
@@ -237,11 +259,12 @@ impl Serialize for Entry {
         match self {
             Self::Offered(act) => return serializer.serialize_str(act),
             Self::Approach => return serializer.serialize_str(APPROACH),
+            Self::MakeRoom => return serializer.serialize_str(MAKE_ROOM),
             _ => {}
         }
         let mut map = serializer.serialize_map(Some(1))?;
         match self {
-            Self::Offered(_) | Self::Approach => {}
+            Self::Offered(_) | Self::Approach | Self::MakeRoom => {}
             Self::Buy => map.serialize_entry("buy", &BuyFilter { nourishes: true })?,
             Self::Invite(kind) => {
                 map.serialize_entry("invite", &InviteFilter { kind: kind.clone() })?;
@@ -265,12 +288,12 @@ impl JsonSchema for Entry {
         let complete: Vec<&str> = EFFECTS
             .iter()
             .map(|(act, _)| *act)
-            .filter(|act| !matches!(*act, "invite" | "buy" | "walk-to"))
-            .chain([APPROACH])
+            .filter(|act| !matches!(*act, "invite" | "buy" | "walk-to" | PUT_DOWN))
+            .chain([APPROACH, MAKE_ROOM])
             .collect();
         let walk = <WalkTo as JsonSchema>::json_schema(generator);
         schemars::json_schema!({
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`.",
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when full hands keep me from food sold here), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`.",
             "anyOf": [
                 { "type": "string", "enum": complete },
                 { "type": "object", "properties": {

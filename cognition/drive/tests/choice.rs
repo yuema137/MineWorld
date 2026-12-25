@@ -4,7 +4,7 @@ mod support;
 
 use mineworld_decision::Seed;
 use mineworld_drive::DriveParameters;
-use support::{BO, CAFE, CY, HOME, SOUP, STORE, Scene, TEA, did, parameters};
+use support::{BO, CAFE, CY, FLOWERS, HOME, PEN, SCARF, SOUP, STORE, Scene, TEA, did, parameters};
 
 #[test]
 fn the_strongest_band_wins_and_precedence_breaks_a_tie() {
@@ -117,6 +117,88 @@ fn only_what_nourishes_is_bought_or_eaten() {
     assert_eq!(scene(SOUP).chosen(), did("buy", None));
     let tea = Scene::at(CAFE).urge("food", 2).item_offer("drink", TEA);
     assert_eq!(tea.chosen(), None);
+}
+
+/// #962: Erin, famished, held six gifts and walked between two shops 2,782 times in two days.
+mod refused_for_my_own_reasons {
+    use super::*;
+
+    /// Hungry in an open shop, with another one a door away.
+    fn hungry_in_a_shop() -> Scene {
+        Scene::at(STORE)
+            .in_a("grocery")
+            .urge("food", 2)
+            .shop(STORE, true, &[SOUP])
+            .shop(CAFE, true, &[SOUP])
+            .door(CAFE, &["cafe"])
+    }
+
+    #[test]
+    fn with_full_hands_i_put_down_what_does_not_feed_me() {
+        let full = hungry_in_a_shop()
+            .item_refused("buy", SOUP, "cannot-carry")
+            .item_offer("put-down", TEA)
+            .item_offer("put-down", SOUP);
+        assert_eq!(full.item(), Some(TEA));
+        assert_eq!(full.chosen(), did("put-down", None));
+        // With a hand free the food is bought, and nothing is put down for its own sake.
+        let free = hungry_in_a_shop()
+            .item_offer("buy", SOUP)
+            .item_offer("put-down", TEA);
+        assert_eq!(free.chosen(), did("buy", None));
+        let nothing_here = hungry_in_a_shop().item_offer("put-down", TEA);
+        assert_eq!(nothing_here.chosen(), did("walk-to", Some(CAFE)));
+    }
+
+    #[test]
+    fn a_spare_one_goes_before_the_only_one() {
+        let full = |held: &[(u64, u32)]| {
+            held.iter().fold(
+                hungry_in_a_shop()
+                    .item_refused("buy", SOUP, "cannot-carry")
+                    .holding(held),
+                |scene, (item, _)| scene.item_offer("put-down", *item),
+            )
+        };
+        for spare in [FLOWERS, PEN, SCARF] {
+            let held = [FLOWERS, PEN, SCARF].map(|item| (item, 1 + u32::from(item == spare)));
+            assert_eq!(full(&held).item(), Some(spare));
+        }
+        // More loaves than flowers: the food stays.
+        assert_eq!(full(&[(SOUP, 5), (FLOWERS, 1)]).item(), Some(FLOWERS));
+    }
+
+    #[test]
+    fn with_nothing_but_food_in_hand_i_eat_and_put_nothing_down() {
+        let full = hungry_in_a_shop()
+            .item_refused("buy", SOUP, "cannot-carry")
+            .holding(&[(SOUP, 6)])
+            .item_offer("put-down", SOUP);
+        assert_eq!(full.chosen(), None, "and I do not walk off");
+        assert_eq!(full.item_offer("eat", SOUP).chosen(), did("eat", None));
+    }
+
+    #[test]
+    fn what_refuses_me_here_would_refuse_me_there() {
+        for code in ["cannot-carry", "insufficient-funds"] {
+            let refused = hungry_in_a_shop().item_refused("buy", SOUP, code);
+            assert_eq!(refused.chosen(), None, "{code}");
+        }
+        // The shop's reasons are not mine; nor does a refused cup of tea say anything about food.
+        let other = [(SOUP, "out-of-stock"), (TEA, "cannot-carry")];
+        for (item, code) in other {
+            let shop = hungry_in_a_shop().item_refused("buy", item, code);
+            assert_eq!(shop.chosen(), did("walk-to", Some(CAFE)), "{code}");
+        }
+    }
+
+    #[test]
+    fn it_keeps_me_from_no_walk_for_another_motive() {
+        let lonely_too = hungry_in_a_shop()
+            .item_refused("buy", SOUP, "insufficient-funds")
+            .urge("company", 1);
+        assert_eq!(lonely_too.chosen(), did("walk-to", Some(CAFE)));
+    }
 }
 
 /// The operator's ruling of 2026-12-22 (F-MT2-9): the inviter sees what they asked, and waits.

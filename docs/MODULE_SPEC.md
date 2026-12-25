@@ -3282,7 +3282,7 @@ models:
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
-          food:     [eat, drink, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          food:     [eat, drink, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
           sleep:    [sleep-until, { walk-to: { home: own, stay: true } }]
       consult: { lattice: off }
 ```
@@ -3298,6 +3298,15 @@ models:
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
 - **What feeds.** `eat`, `drink` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **`make-room`** (#962): where food that nourishes the Person is sold and `buy` is refused `cannot-carry`, they put down
+  one thing that does not nourish them, submitted as `put-down`: of the kind they hold most of, ties as below, so a
+  spare one goes before the only one. The world marks no thing as a present or as needed for work, so among kinds
+  held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses nothing.
+- **What refuses me here would refuse me there** (#962). Where `buy` of such food is refused for the Person's own full
+  hands (`cannot-carry`) or empty purse (`insufficient-funds`), a `walk-to` in the same list whose filters the present
+  place matches is not tried: they carry the reason along, and would walk from shop to shop for ever. A shop's own reason
+  (sold out) does not hold them: with two open shops both sold out they walk back and forth until a Person remembers
+  what they found (G-MT2-5), which `run`'s `walks` line shows. So somebody too poor for the food here does not learn that another shop is cheaper.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
   has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
@@ -4492,7 +4501,9 @@ no out-of-process model; its fallback leaves own-will acts alone)` clause per se
 one `day` line per completed simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
 this invocation recorded); a summary of consults (lattice and step), requests by action type and outcome, facts by
 event type, accepted movement requests (`move` — a `move` or a `walk-to`) and `talk` per seat in each 30-day bucket, faults, and the history
-fingerprint, which always covers the world's whole history; and last, on its own line beginning `wall`, the elapsed real time. Everything
+fingerprint, which always covers the world's whole history; when a seat's model is consulted on what its Person perceives (`drive`), or runs outside the process, `walks`,
+the walks each Person set out on in a day of this invocation, the most first (thousands mean somebody walks between two
+places that do not serve them, #962), and one `occasions` line per such seat; and last, on its own line beginning `wall`, the elapsed real time. Everything
 before the `wall` line is a function of the pack, the seed, the age and the code. The fingerprint
 (`FNV-1a 64` over every fact's stored encoding in `EventId` order, printed with the number of facts
 it covers) is for a person comparing two runs by eye; it is not a proof of equality.

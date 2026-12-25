@@ -28,6 +28,12 @@ impl WalkTo {
         self.stay && view.here.is_some_and(|here| self.matches(view, here))
     }
 
+    /// Whether I stand at such a place now and am refused the food sold here for a reason of my own, which I would
+    /// take along to the next. Without this a hungry person with full hands walks between two shops for ever.
+    pub(crate) fn no_better_than_here(&self, view: &View) -> bool {
+        !view.barred.is_empty() && view.here.is_some_and(|here| self.matches(view, here))
+    }
+
     /// The places it could lead to from here: never the place I am in.
     pub(crate) fn destinations<'a>(&'a self, view: &'a View) -> impl Iterator<Item = PlaceId> + 'a {
         view.reachable

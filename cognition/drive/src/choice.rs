@@ -7,6 +7,8 @@
 //!                                invitation that serves m too is accepted first
 //!   I await an answer            stop at a motive ordered after `invite`'s; in `invite`'s, stop at `invite`
 //!   a place to `stay` in, here    nothing after it in this list is tried; a weaker motive is, but not its walks
+//!   food here is refused me      for full hands or an empty purse: another such place would refuse me too,
+//!                                so I do not walk there
 //!   the first entry offered      do it; ties by a hash of (seed, person, option), which holds no instant
 //! nothing chosen                 stop a walk into a shop that has closed, or to company I have found on the
 //!                                way; else decline an invitation I hold; else nothing
@@ -21,7 +23,7 @@ use mineworld_group_activity::ActivityKind;
 use crate::motive::Motive;
 use crate::parameters::{Choice, Unwanted};
 use crate::serves::Entry;
-use crate::view::View;
+use crate::view::{Bar, View};
 
 /// What was chosen.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,7 +119,8 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
         {
             return None;
         }
-        for entry in choice.serves.of(motive) {
+        let list = choice.serves.of(motive);
+        for entry in list {
             if asking && matches!(entry, Entry::Invite(_)) {
                 return None;
             }
@@ -125,6 +128,9 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
                 staying |= filters.keeps_me_here(view);
                 if staying {
                     break;
+                }
+                if list.contains(&Entry::Buy) && filters.no_better_than_here(view) {
+                    continue;
                 }
             }
             if let Some(act) = option(entry, seed, me, view) {
@@ -209,6 +215,20 @@ fn option(entry: &Entry, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
         Entry::Buy => offered("buy", seed, me, view, |item| {
             item.is_some_and(|item| view.nourishing.contains(&item))
         }),
+        Entry::MakeRoom if view.barred.contains(&Bar::HandsFull) => {
+            let held = |item| view.held.get(&item).copied().unwrap_or(0);
+            let open = view.offers.iter().filter(|offer| offer.act == "put-down");
+            let most = open
+                .filter(|offer| offer.complete)
+                .filter_map(|offer| offer.item)
+                .filter(|item| !view.nourishing.contains(item))
+                .map(held)
+                .max()?;
+            offered("put-down", seed, me, view, |item| {
+                item.is_some_and(|item| !view.nourishing.contains(&item) && held(item) == most)
+            })
+        }
+        Entry::MakeRoom => None,
         Entry::Invite(kind) => {
             let free = view
                 .offers
