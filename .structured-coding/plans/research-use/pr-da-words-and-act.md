@@ -213,22 +213,22 @@ further, never a finding about people. A result between the bounds is INCONCLUSI
 | 0 | the build, nothing turned on | — | its lost replies and dropped offers are counted too |
 | 2 | words and act | decisions that buy, eat or drink, a person-day, are above arm 0 in at least 4 of 5 seeds | `reply_out_of_reach` above 10 % of the lines said **and** above arm 0's share in at least 4 of 5 seeds; **or** a share of mistaken gifts above 48 % (27 of 56 in F-DA-2), judged only if at least 20 gifts were made beside words. Below 20 the number is reported without a judgement |
 | 3 | own reason | arrivals of a hungry person where food is for sale that end in nothing or talk are at least 10 points below arm 0 (74 of 77; corrected below, 74 of 88 in §1) in at least 4 of 5 seeds | — |
-| 4 | `received` | food bought while famished and eaten within 6 h is at least 10 points above arm 0 (3 of 31; corrected below, was 9 of 31) in at least 4 of 5 seeds | — |
+| 4 | `received` | food bought while famished and eaten within 6 h is at least 10 points above arm 0 (2 of 31; corrected below, was 9 of 31) in at least 4 of 5 seeds | — |
 
 **Correction of two baselines, 2026-12-24, before any paid run. Arms, thresholds and harms are unchanged.** Only decisions made by the language model count in this experiment, not those of the rule that stands in for it. Two figures did not follow that:
 
-- **Arm 4: 3 of 31, not 9 of 31.** The purchases are the model's, but whoever ate was counted. The words above leave open who eats and what happens to a food in portions. Fixed here: a purchase counts when the model decided to eat **any portion** of it within 6 h. Every food eaten belongs to one purchase of its kind, the oldest first. Within 6 h the model ate of 3, only the rule of 5, and 23 were not eaten. By seed: 2, 0, 1, 0, 0 of 8, 5, 9, 6, 3. If the first portion alone decided, it would be 2 of 31; the difference is one loaf of which the rule ate one portion and the model, 12 seconds later, the next.
+- **Arm 4: 2 of 31, not 9 of 31.** The purchases are the model's, but whoever ate was counted. The words above leave open who eats and what happens to a food in portions. Fixed here: a purchase counts when the model decided to eat **any portion** of it within 6 h. Every food eaten belongs to one purchase of its kind, the oldest first; a food begun before the purchase belongs to none. Within 6 h the model ate of 2, only the rule of 5, and 24 were not eaten. By seed: 1, 0, 1, 0, 0 of 8, 5, 9, 6, 3. **Limit:** a whole older food of the same kind, already in hand, is credited to the new purchase.
 - **Arm 3: 74 of 77, not 74 of 88.** At 11 of the 88 arrivals the model gave no usable decision, so they are not in what is divided by. The 74 were the model's already.
 
-Each arm also reports, deciding nothing: the foods only the rule ate, those not eaten in 6 h, and the model's share among the foods the rule alone did not eat (3 of 26).
-**What the thresholds can show, if arm 0 is as in v2.3,** by simulation with independent events (with 512 tokens and #910 arm 0 may start higher, so this is computed again from arm 0's own sessions before arms 3 and 4 start):
+Each arm also reports, deciding nothing: the foods only the rule ate, those not eaten in 6 h, and the model's share among the foods the rule alone did not eat (2 of 26).
+**What the thresholds can show, if arm 0 is as in v2.3,** by simulation with independent events (with 512 tokens and #910 arm 0 may start higher, and arm 4 then needs a higher share to pass):
 
 | | no effect | a true share of | |
 | --- | --- | --- | --- |
-| Arm 4 passes in | about 3 % of cases | 30 % / 40 % / 50 % | 49 % / 74 % / 90 % |
+| Arm 4 passes in | about 1 % of cases | 30 % / 40 % / 50 % | 61 % / 83 % / 94 % |
 | Arm 3 passes in | under 1 % | 80 % / 75 % / 70 % | 53 % / 77 % / 91 % |
 
-The 19 % above is for arm 2. **A second reading for arm 4, deciding nothing alone:** the five seeds together, at least 10 points above arm 0. If arm 0 is as in v2.3, that comes out in about 9 % of cases without any effect.
+The 19 % above is for arm 2. **A second reading for arm 4, deciding nothing alone:** the five seeds together, at least 10 points above arm 0. If arm 0 is as in v2.3, that comes out in about 6 % of cases without any effect.
 **Arm 2's measure counts any purchase,** not food only: in v2.3's arm A 35 of 161 such decisions were for candles, pens, flowers, newspapers or coffee. The food-only figure is reported beside it and decides nothing.
 
 A **mistaken gift** is one given beside words that do not mention the item. Arms 3 and 4 rest on about 18 and 6 events a session.
