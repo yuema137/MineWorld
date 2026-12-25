@@ -1,0 +1,4 @@
+models:
+  rule:
+    parameters:
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180, tired_from: 435 }

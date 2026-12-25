@@ -1,0 +1,31 @@
+Up from 07:00. Three-process rested at 07:00 as the town starts (tiredness 0)
+clock  tiredness: linear  three-process   motivated's threshold   S+C+U  KSS without inertia
+12:00       300     162    1000   12.35   3.19
+18:00       660     322    1000   12.64   3.01
+21:00       840     390     960   10.70   4.18
+22:00       900     411     924    9.63   4.82
+23:00       960     432     890    8.48   5.51
+00:00+1    1000     451     861    7.36   6.18
+02:00+1    1000     489     825    5.63   7.22
+04:00+1    1000     524     825    4.92   7.65
+06:00+1    1000     556     861    5.10   7.54
+07:00+1    1000     571     890    5.36   7.38
+08:00+1    1000     586     924    5.65   7.21
+22:00+1    1000     748     924    5.63   7.22
+tired_from 600 reached after 26.0 h awake | linear 10.0 h
+motivated's lowest threshold 820 reached after 48.6 h awake | linear 13.7 h
+exhausted_from 1000 reached after 215.3 h awake | linear 16.7 h
+a usual day later (woken at 07:00 at tiredness 40): tiredness at 23:00 454; 600 after 24.8 h awake
+KSS at the published levels: falls asleep below 8.38 = 5.57 ; wakes above 11.38 = 3.77
+first minute at or below 8.38, up from 07:00, rested: 23:06
+  the same, woken at 07:00 after a usual night: 22:52
+Sleep begun at 23:00 at tiredness 454: until 50, by the world's three-process model and by the controllers' formula
+  7.4 h and 5.3 h
+hours before 8.38 on an ordinary evening, KSS without inertia (from 07:00, usual night):
+  5.00 h before: 3.19
+  1.67 h before: 4.48
+  1.00 h before: 4.90
+  0.00 h before: 5.58
+tiredness at which S+C+U is 8.38 / 11.38, by whole hour (motivated sleep_from / wake_at):
+[[0, 366], [60, 303], [120, 258], [180, 234], [240, 233], [300, 250], [360, 280], [420, 318], [480, 357], [540, 394], [600, 429], [660, 462], [720, 496], [780, 531], [840, 570], [900, 609], [960, 644], [1020, 670], [1080, 680], [1140, 670], [1200, 638], [1260, 585], [1320, 516], [1439, 366]]
+[[0, 114], [60, 51], [120, 5], [180, 0], [240, 0], [300, 0], [360, 28], [420, 66], [480, 105], [540, 142], [600, 177], [660, 210], [720, 244], [780, 279], [840, 318], [900, 357], [960, 392], [1020, 418], [1080, 428], [1140, 418], [1200, 386], [1260, 333], [1320, 264], [1439, 114]]
