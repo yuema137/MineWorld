@@ -223,6 +223,8 @@ class RecollectionReport(CognitionModel):
             "",
             "rows left out for want of room, by slot (hours since the person last met with them)",
         ]
+        if not any(row.left_out for row in self.left_out):
+            out.append("  NEVER FULL: every row held found room in the section")
         out += table(
             (
                 "slot",

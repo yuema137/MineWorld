@@ -50,18 +50,16 @@ class Session:
         return [line for line in lines if line["kind"] == "decision"]
 
 
-@pytest.fixture(scope="module")
-def session(tmp_path_factory: pytest.TempPathFactory) -> Session:
-    root = tmp_path_factory.mktemp("teller")
+def _lived(root: Path, *stops: int, settings: str = "") -> Session:
+    """A session up to each day of `stops`, resumed from its save after each but the last."""
     world = root / "world" / "market-town"
     tool.town(REPOSITORY / "worlds" / "market-town", world)
     lane = Lane(root, script="lockstep_teller.py", world=world)
     config = lane.config()
-    # A thought an hour, off by default: without it the scripted people do too little to fill a section.
     with config.open("a", encoding="utf-8") as controller:
-        controller.write("think_every_minutes = 60\n")
-    lane.run(1, config)
-    lane.run(2, config)  # stopped after a day, and resumed from the save up to the second
+        controller.write(settings)
+    for day in stops:
+        lane.run(day, config)
     streams = {seat: root / f"{seat}.jsonl" for seat in ("alice", "bob")}
     for seat, stream in streams.items():
         said = mineworld("perceived", world, "--save", lane.save, "--person", seat, "--json")
@@ -70,6 +68,12 @@ def session(tmp_path_factory: pytest.TempPathFactory) -> Session:
         seat: sorted(lane.store.glob(f"{seat}.decisions.jsonl*"), reverse=True) for seat in streams
     }
     return Session(root, logs, streams)
+
+
+@pytest.fixture(scope="module")
+def session(tmp_path_factory: pytest.TempPathFactory) -> Session:
+    """Two people who think once an hour, which is off by default: otherwise they do too little to fill a section."""
+    return _lived(tmp_path_factory.mktemp("teller"), 1, 2, settings="think_every_minutes = 60\n")
 
 
 def _run(
@@ -342,6 +346,19 @@ def test_the_share_stands_beside_the_words_lower_bound_and_no_use_is_said_to_be_
         and "NO USE FOUND" in bob.stdout
     )
     assert _of(session, "bob").shares_are == "lower bound"
+
+
+def test_a_section_that_was_never_full_is_said_to_be_so(session: Session, tmp_path: Path) -> None:
+    """A day at the default settings, without the hourly thought."""
+    quiet = _lived(tmp_path, 1)
+    raw = [each for seat in quiet.logs for each in quiet.raw(seat)]
+    assert raw and all(each["input"]["trigger"]["kind"] != "rhythm" for each in raw)
+    for lived, never_full in ((quiet, True), (session, False)):
+        said = _run(lived.streams.values(), [log for logs in lived.logs.values() for log in logs])
+        assert said.returncode == 0, said.stderr
+        assert ("NEVER FULL: every row held found room" in said.stdout) is never_full
+    fullness = _of(quiet, *quiet.logs).fullness
+    assert any(row.shown for row in fullness) and not any(row.no_room for row in fullness)
 
 
 def test_a_stretch_that_was_run_again_counts_once(session: Session) -> None:
