@@ -756,7 +756,7 @@ func clip_position(clip: String) -> Variant:
 ## up). `ArmClearance` sums its per-clip corrections by them.
 func clip_weights() -> Dictionary:
 	var out := {"Stand": 0.0, "Walk": 0.0, "Jog_Fwd": 0.0}
-	if _tree == null or is_sitting():
+	if _tree == null or seat._sitting:
 		return out
 	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	if playback != null and String(playback.get_current_node()) != MOVE_STATE:
@@ -948,14 +948,20 @@ func _ready() -> void:
 	_blink_next = _blink_rng.randf_range(0.5, 4.0)
 
 
-## One blink: 70 ms closing, 30 ms shut, 120 ms opening -- the lid comes down
-## faster than it goes up. Every 2.4-5.5 s, and one time in six a double.
-func _process(delta: float) -> void:
+## The seat's part of a drawn frame, before the animation advances; a measurement calls it for each of its steps
+## ([method HumanSeat._each_step]).
+func _seat_frame() -> void:
 	if seat._sitting:
 		seat._fit_seat()
 	if _feet:
 		# a seat clip moves the legs while the body stays put: no residual of the last frame is carried
 		_feet.pose_still = seat._seat_phase not in ["down", "up", "measure"]
+
+
+## One blink: 70 ms closing, 30 ms shut, 120 ms opening -- the lid comes down
+## faster than it goes up. Every 2.4-5.5 s, and one time in six a double.
+func _process(delta: float) -> void:
+	_seat_frame()
 	if _blink_idx < 0:
 		return
 	if blink_hold >= 0.0:
