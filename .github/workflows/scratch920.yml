@@ -5,19 +5,14 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
+  walk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { fetch-depth: 0, persist-credentials: false }
+        with: { path: tool, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: tree, ref: main, fetch-depth: 0, persist-credentials: false }
       - run: |
-          cp r.patch /tmp/r.patch; git checkout -q 76bb1b977e11b5a752caedbf50b0c80f8e79de38; git apply /tmp/r.patch; git add -A; git write-tree
-          cargo fmt --all --check
-          cargo clippy --locked -p mineworld-cli --test station_visit -- -D warnings
-          cargo test --release --locked -p mineworld-cli --test station_visit -- a_month_at a_shove_into
-          for m in 's/for from in \[0, 10, 20\]/for from in [20]/' 's/for from in \[0, 10, 20\]/for from in [0, 20]/'; do
-            sed -i "$m" tools/cli/tests/station_visit.rs; git diff --quiet && echo "MUTANT: nothing changed"
-            cargo test --release --locked -p mineworld-cli --test station_visit -- a_month_at 2>&1 | grep -E "MUTANT|only|test result" | sed "s|^|MUTANT $m: |" || true; git checkout -q -- tools
-          done
-        shell: bash
+          cp tree/scripts/ci_parity.py /tmp/ci_parity.py; END=$(git -C tree rev-parse --short=9 HEAD); echo "end $END"
+          python3 tool/walk.py "$PWD/tree" /tmp/ci_parity.py "$END"
