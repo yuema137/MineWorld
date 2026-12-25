@@ -320,11 +320,11 @@ change, a host without a catalog and two employers at one workplace are the clar
 binary resumed it to day 4. All 14,821 facts, the journal and the snapshots equal the other binary's own uninterrupted run, and
 `replay` verifies the save. The manifests differ only in the random instance number. An old save keeps the notices already posted.
 
-**Decisions.** `rule` and `motivated` people live the same two days with the switch on and off; only `governance-configured`
-differs (`tools/cli/tests/governance_vote.rs`). `drive` was not on main. Whichever of its PR and this one lands second checks the
-same for it.
+**Decisions.** `rule`, `motivated` and `drive` people live the same two days with the switch on and off; only
+`governance-configured` differs (`tools/cli/tests/governance_vote.rs`). `drive` (MT-2) landed first, so this PR checks it.
 
-**Mutants.** 25 planted one at a time, each restored: 25 caught. In the first round one that grouped everybody at a workplace
+**Mutants.** 26 planted one at a time, each restored: 26 caught. In the first round one that grouped everybody at a workplace
 survived, because no test had colleagues on different terms;
-`colleagues_on_different_terms_are_different_groups` was added and catches it. Three rows of §6 have their test but no planted
-mutant: effects stored at opening, the grace taken off a missed shift in the rule itself, and a Controller that reads `effects`.
+`colleagues_on_different_terms_are_different_groups` was added and catches it. The 26th keeps the lines
+of the first reading. Two rows of §6 have their test but no planted mutant: the grace taken off a missed shift in the rule itself,
+and a Controller that reads `effects`.

@@ -326,13 +326,19 @@ fn showing_what_a_ballot_would_change_moves_no_decision() {
     let shown = GOVERNANCE.replace("    quorum", "    show_effects: true\n    quorum");
     let lived = |governance: &str, name: &str| -> Vec<(u64, String, Value, Option<u64>)> {
         let arm = Arm::governed_by(name, governance, MIXED_BASE, MIXED_PER_LATENESS, &[]);
+        // `drive` compares motives, which `motivation` holds, and shops for food in this town.
+        let yaml = arm.world.path.join("world.yaml");
+        let text = std::fs::read_to_string(&yaml).expect("readable");
+        assert_eq!(text.matches("  - governance\n\n").count(), 1);
+        let text = text.replace("  - governance\n\n", "  - governance\n  - motivation\n\n");
+        std::fs::write(&yaml, text).expect("writable");
         let list = decisions(MIXED_BASE, MIXED_PER_LATENESS, &[]).replace(
             "\ndefault: rule\n",
-            "\n  drive:\n    parameters: {}\ndefault: rule\n",
+            "\n  drive:\n    parameters:\n      choice:\n        serves:\n          food: [eat, drink, \
+             { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, store] } }]\n\
+             default: rule\n",
         );
-        let list = list + "  - { seat: erin, model: drive }\n  - { seat: felix, model: drive }\n";
-        assert!(list.contains("  drive:\n"), "{list}");
-        std::fs::write(&arm.list, list).expect("writable");
+        std::fs::write(&arm.list, list + "  - { seat: dev, model: drive }\n").expect("writable");
         let save = fresh(&format!("gov-{name}"));
         arm.run(7, 2, &save);
         facts(&save)
@@ -346,6 +352,23 @@ fn showing_what_a_ballot_would_change_moves_no_decision() {
     );
     assert_eq!(plain.len(), told.len());
     assert!(plain.iter().any(|fact| fact.1 == "ballot-closed"));
+    // Dev lives by `drive`, and not only lies in bed: he goes to places and has meals.
+    let dev = plain
+        .iter()
+        .find(|fact| {
+            fact.1 == "named"
+                && fact.2["name"]
+                    .as_str()
+                    .is_some_and(|name| name.starts_with("Dev "))
+        })
+        .map(|fact| fact.2["person"]["entity"].clone())
+        .expect("Dev is named");
+    for kind in ["person-entered-place", "meal-ended"] {
+        let his = plain
+            .iter()
+            .filter(|fact| fact.1 == kind && fact.2["person"]["entity"] == dev);
+        assert!(his.count() > 1, "{kind}");
+    }
     let differing: Vec<&str> = plain
         .iter()
         .zip(&told)
