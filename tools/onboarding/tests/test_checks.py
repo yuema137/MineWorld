@@ -251,8 +251,15 @@ def test_the_end_of_a_conversation_says_nothing_about_where_a_person_is(
         fact(255, "conversation-ended", "lobby"),
         fact(263, "walk-started", "beach"),
     ]
-    monkeypatch.setattr(hosted, "entity_of", lambda *_: 5)
-    monkeypatch.setattr(hosted, "facts_of", lambda *_: seen)
+
+    def luca(_ctx: hosted.Context, _save: Path, _person: str) -> int:
+        return 5
+
+    def his(_ctx: hosted.Context, _save: Path, _person: str) -> list[hosted.Fact]:
+        return seen
+
+    monkeypatch.setattr(hosted, "entity_of", luca)
+    monkeypatch.setattr(hosted, "facts_of", his)
     ctx = context(tmp_path, tmp_path / "no-binary", work_with(tmp_path))
     for boundary in (251, 254, 255, 262):
         ok, lines = hosted.compare_positions(ctx, tmp_path, ["luca"], boundary)
