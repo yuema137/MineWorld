@@ -326,20 +326,23 @@ impl Cafe {
                 .as_ref()
                 .and_then(|needs| needs.people.iter().find(|(who, _, _)| *who == key).cloned());
             if let Some((_, hunger, tiredness)) = assigned {
-                let payload = format!(
-                    r#"{{ "person": {}, "hunger": {hunger}, "tiredness": {tiredness} }}"#,
-                    serde_json::to_string(&person(id)).expect("encodes")
-                );
-                let value: Value = serde_json::from_str(&payload).expect("a payload");
-                facts.push(
-                    Emission::new::<NeedsAssigned>(
-                        serde_json::to_vec(&value).expect("encodes"),
-                        Visibility::Entities([id].into_iter().collect()),
-                    )
-                    .about(vec![id])
-                    .with_participants(vec![id]),
-                );
+                facts.push(needs_assigned(id, &hunger, tiredness));
             }
+        }
+        // A needs entry naming anybody else is a Person who never arrives anywhere: needs, and no `motives`
+        // component (F-MT2-2). Created after Bo, so no other id moves.
+        let unplaced: Vec<(&'static str, String, u16)> = setup
+            .needs
+            .iter()
+            .flat_map(|needs| needs.people.iter().cloned())
+            .filter(|(who, _, _)| !["ivy", "ed", "bo"].contains(who))
+            .collect();
+        for (key, hunger, tiredness) in unplaced {
+            let id = world
+                .create_entity(EntityKey::new(key).expect("a key"), EntityType::Person)
+                .expect("created");
+            people.insert(key, id);
+            facts.push(needs_assigned(id, &hunger, tiredness));
         }
         if let Some(section) = &setup.section {
             facts.push(section_fact(section));
@@ -510,4 +513,19 @@ pub fn urge<'a>(record: &'a Value, id: &str) -> &'a Value {
 
 pub fn person(entity: EntityId) -> PersonId {
     PersonId::new(entity, EntityType::Person).expect("a person")
+}
+
+/// `needs-assigned` for `id`: `hunger` as the fact writes it (JSON), and a starting tiredness.
+fn needs_assigned(id: EntityId, hunger: &str, tiredness: u16) -> Emission {
+    let payload = format!(
+        r#"{{ "person": {}, "hunger": {hunger}, "tiredness": {tiredness} }}"#,
+        serde_json::to_string(&person(id)).expect("encodes")
+    );
+    let value: Value = serde_json::from_str(&payload).expect("a payload");
+    Emission::new::<NeedsAssigned>(
+        serde_json::to_vec(&value).expect("encodes"),
+        Visibility::Entities([id].into_iter().collect()),
+    )
+    .about(vec![id])
+    .with_participants(vec![id])
 }

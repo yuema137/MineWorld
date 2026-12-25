@@ -1124,6 +1124,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-drive"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "mineworld-conversation",
+ "mineworld-decision",
+ "mineworld-group-activity",
+ "mineworld-movement",
+ "mineworld-packages",
+ "mineworld-rule-controller",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mineworld-economy"
 version = "0.1.0"
 dependencies = [
@@ -1258,6 +1274,7 @@ version = "0.1.0"
 dependencies = [
  "mineworld-contracts",
  "mineworld-decision",
+ "mineworld-drive",
  "mineworld-motivated",
  "mineworld-price-reporter",
  "mineworld-rule-controller",
@@ -1301,6 +1318,7 @@ dependencies = [
  "mineworld-schedule",
  "mineworld-sdk",
  "mineworld-sleep",
+ "mineworld-test-support",
  "mineworld-weather",
 ]
 

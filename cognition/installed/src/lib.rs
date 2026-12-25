@@ -22,6 +22,7 @@ pub use mineworld_decision::Catalog;
 mineworld_decision::models! {
     Rule => mineworld_rule_controller::Rule,
     Motivated => mineworld_motivated::Motivated,
+    Drive => mineworld_drive::Drive,
     PriceReporter => mineworld_price_reporter::PriceReporter,
     external "lm",
     act mineworld_scheduled::PublishNoticeAct,

@@ -64,6 +64,7 @@ fn view(at: i64, next: Option<bool>) -> Observation<Value> {
         place: place(CAFE),
         doors: 1,
         length: Millimetres::new(13_400),
+        tags: Vec::new(),
     }]);
     let me = PerceivedEntity::new(id(ME), EntityType::Person)
         .at(here)

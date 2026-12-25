@@ -5,13 +5,14 @@
 //! lengths     straight segments, observer → first doorway → doorway to doorway; 0 in the destination
 //! unmodelled  a side with no doorway position counts 0: a lower bound
 //! order       ascending (doors, place); the observer's own place not listed
+//! kind        each place's tags, near and far, and nothing else about it (operator, 2026-12-22)
 //! absent      an unreachable place; the 33rd place beyond the cap of 32
 //! audience    the observer about themself; nobody else is told another's ways
 //! ```
 
 use mineworld_contracts::{
     Component, EntityId, EntityKey, EntityType, LocalPosition, Location, Millimetres, Observation,
-    PersonId, PlaceId, WorldTime,
+    PersonId, PlaceId, Tag, Tags, WorldTime,
 };
 use mineworld_kernel::{Emission, World};
 use mineworld_movement::{DISCLOSED_WAYS, MovementSystem, Way, Ways, passage};
@@ -32,33 +33,53 @@ struct Built {
     people: Vec<EntityId>,
 }
 
+/// What kind of place the third place of every built world is; the others have no tags.
+const TAGGED: usize = 2;
+
 /// A world of `places` places and `people` people, every person at (0, 0) in the first place, with
 /// the passages `joins` makes from the place list.
 fn build(places: usize, people: usize, joins: impl FnOnce(&[PlaceId]) -> Vec<Emission>) -> Built {
+    build_with(places, people, 0, joins)
+}
+
+/// [`build`], with everybody but the first person in the place numbered `others`.
+fn build_with(
+    places: usize,
+    people: usize,
+    others: usize,
+    joins: impl FnOnce(&[PlaceId]) -> Vec<Emission>,
+) -> Built {
     let mut world = World::new();
     world.install(PresenceSystem).expect("presence");
     world.install(MovementSystem).expect("movement");
-    let mut create = |key: String, kind| {
+    let mut create = |key: String, kind, tags: &[&str]| {
+        let tags = Tags::new(tags.iter().map(|tag| Tag::new(*tag).expect("a tag")));
         world
-            .create_entity(EntityKey::new(&key).expect("a key"), kind)
+            .create_authored_entity(EntityKey::new(&key).expect("a key"), kind, tags, None)
             .expect("created")
     };
     let places: Vec<PlaceId> = (0..places)
         .map(|n| {
+            let tags: &[&str] = if n == TAGGED {
+                &["public", "cafe"]
+            } else {
+                &[]
+            };
             PlaceId::new(
-                create(format!("place-{n}"), EntityType::Place),
+                create(format!("place-{n}"), EntityType::Place, tags),
                 EntityType::Place,
             )
             .expect("a place")
         })
         .collect();
     let people: Vec<EntityId> = (0..people)
-        .map(|n| create(format!("person-{n}"), EntityType::Person))
+        .map(|n| create(format!("person-{n}"), EntityType::Person, &[]))
         .collect();
     let mut facts = joins(&places);
-    for person in &people {
+    for (n, person) in people.iter().enumerate() {
+        let at = places[if n == 0 { 0 } else { others }];
         let person = PersonId::new(*person, EntityType::Person).expect("a person");
-        let at = Location::in_place(places[0]).with_local(local(0, 0).expect("a point"));
+        let at = Location::in_place(at).with_local(local(0, 0).expect("a point"));
         facts.push(arrival(&world.read(), person, at).expect("admitted"));
     }
     world.genesis(NOW, facts).expect("begins");
@@ -96,6 +117,7 @@ fn way(place: PlaceId, doors: u8, length: i32) -> Way {
         place,
         doors,
         length: Millimetres::new(length),
+        tags: Vec::new(),
     }
 }
 
@@ -118,7 +140,13 @@ fn lengths_are_straight_segments_doorway_to_doorway_and_unmodelled_sides_count_n
         [
             way(p[1], 1, 5_000),
             way(p[3], 1, 0),
-            way(p[2], 2, 15_000),
+            Way {
+                tags: vec![
+                    Tag::new("cafe").expect("a tag"),
+                    Tag::new("public").expect("a tag"),
+                ],
+                ..way(p[2], 2, 15_000)
+            },
             way(p[4], 2, 0),
         ],
         "by (doors, place); a lower bound where a doorway is not modelled; place 5 unreachable; \
@@ -162,4 +190,37 @@ fn nowhere_to_go_is_no_record() {
     let built = build(2, 1, |_| Vec::new());
     let me = built.people[0];
     assert!(ways(&built, me, me).is_none(), "absence, not an empty list");
+}
+
+/// The operator's ruling of 2026-12-22 (F-MT2-36): what kind of place, and nothing else about it. The names of an
+/// entry's fields are the whole disclosure, and somebody arriving there changes none of it.
+#[test]
+fn a_way_says_what_kind_of_place_it_leads_to_and_nothing_about_who_or_what_is_there() {
+    let joins = |p: &[PlaceId]| {
+        vec![
+            passage(p[0], None, p[1], None),
+            passage(p[1], None, p[2], None),
+        ]
+    };
+    let told = |people| {
+        let built = build_with(3, people, TAGGED, joins);
+        let me = built.people[0];
+        let seen = observation(&built, me);
+        let mine = seen.entity(me).expect("me");
+        let ways = mine
+            .components()
+            .iter()
+            .find(|record| *record.component_type() == Ways::COMPONENT_TYPE);
+        ways.expect("told my ways").payload().clone()
+    };
+    let alone = told(1);
+    let far = alone.as_array().expect("a list").last().expect("two ways");
+    let fields: Vec<&String> = far.as_object().expect("an entry").keys().collect();
+    assert_eq!(fields, ["doors", "length", "place", "tags"]);
+    assert_eq!(far["tags"], serde_json::json!(["cafe", "public"]));
+    assert_eq!(
+        told(3),
+        alone,
+        "two people are there now, and nothing says so"
+    );
 }

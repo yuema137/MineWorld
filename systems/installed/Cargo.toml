@@ -48,3 +48,5 @@ mineworld-recollection = { path = "../recollection" }
 # The consistency guard's negative control installs two stub packs, which are systems.
 mineworld-contracts = { workspace = true }
 mineworld-kernel = { workspace = true }
+# The channel lint's planted file is scratch removed when the test ends (DEP-29).
+mineworld-test-support = { workspace = true }

@@ -192,6 +192,53 @@ pub(crate) fn replay_after(
     Ok((rows, facts))
 }
 
+/// The saved world as it stood at the end of the second before `at`, rebuilt into a world with its systems
+/// installed and nothing else; `None` when it began at `at` or later.
+///
+/// `composed` makes one such world. The newest snapshot from before `at` is restored and the revisions after it
+/// that lie before `at` are re-executed, each required to reproduce, exactly as a resume does. An advance that
+/// went on to `at` or past it is taken only as far as the second before. Reads the save and writes nothing.
+///
+/// For a host that must know what a world expected at an instant whose own events may have removed every trace
+/// of it (`ARC-398`: a resumed run's scheduling channel).
+pub fn world_before(
+    backend: &dyn PersistenceBackend,
+    mut composed: World,
+    at: WorldTime,
+) -> Result<Option<World>, PersistError> {
+    let manifest = manifest(backend)?;
+    check_composition(&manifest.composition, &composed.composition())?;
+    let mut newest = backend.head()?;
+    let from = loop {
+        let Some((revision, bytes)) = backend.latest_snapshot(newest)? else {
+            return Ok(None);
+        };
+        let snapshot = decode_snapshot(&bytes, revision)?;
+        if snapshot.time.now < at {
+            composed.restore(snapshot)?;
+            break revision;
+        }
+        if revision <= WorldRevision::GENESIS {
+            return Ok(None);
+        }
+        newest = WorldRevision::from_raw(revision.raw() - 1);
+    };
+    for stored in backend.revisions_after(from)? {
+        let stored = stored?;
+        let entry: JournalEntry = decode(&stored.entry, "journal entry")?;
+        let until = match &entry.input {
+            WorldInput::Genesis { at, .. } | WorldInput::Dispatch { at, .. } => *at,
+            WorldInput::Advance { until } => *until,
+        };
+        if until >= at {
+            break;
+        }
+        reproduce(&mut composed, &stored)?;
+    }
+    let _ = composed.advance_to(WorldTime::from_seconds(at.seconds() - 1))?;
+    Ok(Some(composed))
+}
+
 /// What verifying a save from genesis compared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Verified {

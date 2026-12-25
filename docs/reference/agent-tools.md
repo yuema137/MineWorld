@@ -208,6 +208,7 @@ Act in the world: one call; `act.kind` chooses what to do. Each kind is:
 whether the world took it; a reply, if any, arrives as an event (see `wait`). A line takes speaking time:
 while that person or I am still speaking, the answer is `still_speaking { speaker, until }` at once, with
 `until` the world second that line ends. Nothing waits; say it again once talking is offered.
+I can speak and do one thing at the same time: `say` and an act are two calls.
 
 `walk_to`: Walk to the place, person or point `to`. Once the world accepts the walk, the world walks it, one stride a
 world second at my walking speed, until the seat arrives or the walk is stopped.
@@ -740,11 +741,13 @@ The seat's own person as this agent sees it: state, wallet, holdings and commitm
 | `name` | [`WorldText`](#model-worldtext) or null | yes |  | — |
 | `needs` | [`NeedsLine`](#model-needsline) or null | no | default `null` | How I feel: my needs and the pack's word for each, when needs discloses them (holder only). |
 | `place` | [`PlaceLine`](#model-placeline) or null | yes |  | — |
+| `places` | array of [`PlaceLine`](#model-placeline) | no |  | The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways first, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref` to `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list="places")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view. |
 | `plans` | [`PlansLine`](#model-plansline) or null | no | default `null` | The next part of my day and the way to it, when schedule discloses one. |
 | `position` | [`Point`](#model-point) or null | yes |  | — |
 | `proposals` | [`ProposalsLine`](#model-proposalsline) or null | no | default `null` | The price proposals I may answer and the ones I made (economy's `proposals`, mine alone); left out when there are none. |
 | `ref` | string | yes | matches `^E[1-9][0-9]{0,8}$` | — |
 | `seated` | [`SeatedLine`](#model-seatedline) or null | no | default `null` | The sit point I sit on, when posture discloses one; left out when I stand. |
+| `sent_invitations` | array of [`SentInvitationLine`](#model-sentinvitationline) | no |  | The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the other lists (`PageRef(list="sent_invitations")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view. |
 | `subscriptions` | array of string | no |  | The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none. |
 | `walking` | [`WalkLine`](#model-walkline) or null | yes |  | — |
 | `wallet` | [`Amount`](#model-amount) or null | no | default `null` | My money (economy's `wallet`), when disclosed. |
@@ -871,7 +874,7 @@ Where a paged list of a view continues: pass it back as `observe(page=…)`.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
-| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `attributes`, `asks`, `notices`, `sit_points` | yes |  | — |
+| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `sent_invitations`, `places`, `attributes`, `asks`, `notices`, `topics`, `sit_points` | yes |  | — |
 | `start` | integer | yes | ≥ 0 | — |
 | `view` | integer | yes | ≥ 1 | — |
 
@@ -1102,6 +1105,18 @@ posture's `posture-state`: seated on a sit point of the person's place, since `s
 | `since` | integer | yes |  | The world instant the person sat down, in world seconds. |
 | `words` | [`WorldText`](#model-worldtext) | yes |  | The sit point in words: its group as the world author named it (`window-stools` is "window stools"), else its key. |
 
+### Model SentInvitationLine
+
+An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `at` | integer | yes |  | When I invited them, in world seconds. |
+| `declined` | boolean | yes |  | Whether they said no. `false`: not answered yet. |
+| `kind` | [`WorldText`](#model-worldtext) | yes |  | The activity, as I named it. |
+| `to` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Whom I invited. |
+| `until` | integer | yes |  | The last instant they can answer, in world seconds. |
+
 ### Model SetPriceAct
 
 Kind `set_price`: change the asking price of a kind, mine or the shop's.
@@ -1212,6 +1227,21 @@ A walk to a point, in the walker's place or one a chain of passages reaches.
 | --- | --- | --- | --- | --- |
 | `point` | [`Point`](#model-point) | yes |  | — |
 
+### Model TopicLine
+
+One notice topic of this world (the notices pack's `topics`), with what I may do on it.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `body` | one of `prices`, `text` | yes |  | What its notices carry. |
+| `issued` | array of integer | no |  | My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest first; left out when there are none. |
+| `may_publish` | boolean | yes |  | Whether I am one of its publishers. |
+| `per_day` | integer | yes |  | The most notices one publisher may post on it in any 24 hours. |
+| `subscribed` | boolean | yes |  | Whether I subscribe to it now. |
+| `topic` | string | yes | length ≤ 64; matches `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$` | The topic's name. |
+| `valid_max_s` | integer | yes |  | The longest. |
+| `valid_min_s` | integer | yes |  | The shortest time a notice on it may stay current, in seconds. |
+
 ### Model TopicReading
 
 The notices pack's `subscribed` or `unsubscribed` (the fact's `event_type` says which).
@@ -1257,6 +1287,7 @@ One observation of this seat, rendered (step-27 §5.3): nothing else, and nothin
 | `offers` | array of [`OfferLine`](#model-offerline) | yes |  | What you may attempt, ordered by the kind of act each pack declares: social acts such as `talk` first, then other interactions, then commerce. |
 | `paused` | boolean | yes |  | — |
 | `time_scale` | integer | yes |  | World seconds per wall second, as the host paces it. |
+| `topics` | array of [`TopicLine`](#model-topicline) | no |  | Every notice topic of this world, by name; paged (`PageRef(list="topics")`) and left out when none. |
 | `view` | integer | yes | ≥ 1 | — |
 | `weather` | [`WeatherLine`](#model-weatherline) or null | no | default `null` | — |
 | `world_seconds_since_last_call` | integer or null | yes |  | World seconds since this handle's previous result; `None` on its first. |
@@ -1293,6 +1324,7 @@ What changed between `base_view` and `view` (step-27 §5.10).
 | `things` | array of [`ThingLine`](#model-thingline) | yes |  | — |
 | `things_gone` | array of string | yes |  | — |
 | `time_scale` | integer | yes |  | World seconds per wall second, as the host paces it. |
+| `topics` | array of [`TopicLine`](#model-topicline) or null | no | default `null` | The whole list of notice topics when it changed; left out when unchanged. |
 | `view` | integer | yes | ≥ 1 | — |
 | `weather` | [`WeatherLine`](#model-weatherline) or null | no | default `null` | `None` when unchanged. |
 | `world_seconds_since_last_call` | integer or null | yes |  | World seconds since this handle's previous result; `None` on its first. |

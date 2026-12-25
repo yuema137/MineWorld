@@ -58,6 +58,6 @@ pub use input::{JournalEntry, Outcome, WorldInput, WorldRevision};
 pub use operation::{
     AdvanceOutcome, EndReason, OperationEvent, OperationId, OperationRecord, unfinished,
 };
-pub use replay::{Verified, replay_until, verify, verify_from};
+pub use replay::{Verified, replay_until, verify, verify_from, world_before};
 pub use sqlite::{Durability, SAVE_FILE, SqliteBackend};
 pub use world::{Creation, DEFAULT_SNAPSHOT_INTERVAL, PersistentWorld, Resumed};

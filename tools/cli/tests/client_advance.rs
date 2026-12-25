@@ -14,9 +14,10 @@ mod godot3d;
 mod headless;
 mod support;
 
-use std::time::{Duration, Instant};
+use std::path::Path;
+use std::time::Instant;
 
-use godot2d::worlds::steps_file;
+use godot2d::worlds::{copy_dir, steps_file};
 use godot2d::{Drive, MARKET_TOWN, World, passed, tagged};
 use mineworld_contracts::EntityId;
 use serde_json::{Value, json};
@@ -30,18 +31,27 @@ const NEXT_SEVEN: i64 = 31 * 3_600;
 /// inclusive), so the longest night `sleep-until` can be offered for (`configure/sleep.yaml`).
 const FIVE_PM: i64 = 17 * 3_600;
 
-/// A `--solo` Market Town with every other Person hosted, its day run fast until 23:00 (a solo world may), then
-/// the ordinary 12×.
+/// A `--solo` Market Town with every other Person hosted, at 23:00 and the ordinary 12×.
 async fn night_town(save: &SaveDir) -> World {
     night_town_from(save, ELEVEN_PM).await
 }
 
-/// [`night_town`] with its day run fast until `bedtime` instead.
+/// [`night_town`], at `bedtime` instead. The town is a copy of Market Town that begins at that hour: these tests
+/// are about the night, so no day is run to reach it and nothing here waits for the clock. (Until 2026-12-24 the
+/// day ran at 3600×; a town's people cannot be consulted that seldom since `ARC-392`, INV-RP-6.)
 async fn night_town_from(save: &SaveDir, bedtime: i64) -> World {
+    let town = Path::new(save.path()).join("pack/market-town");
+    copy_dir(Path::new(MARKET_TOWN), &town);
+    let manifest = town.join("world.yaml");
+    let authored = std::fs::read_to_string(&manifest).expect("world.yaml reads");
+    let morning = "\nbegins: \"07:00\"\n";
+    assert_eq!(authored.matches(morning).count(), 1, "one begins: line");
+    let hour = format!("\nbegins: \"{:02}:00\"\n", bedtime / 3_600);
+    std::fs::write(&manifest, authored.replacen(morning, &hour, 1)).expect("written");
     let world = World::start(
         &[
             "server",
-            MARKET_TOWN,
+            town.to_str().expect("a UTF-8 path"),
             "--town",
             "--solo",
             "--save",
@@ -49,17 +59,19 @@ async fn night_town_from(save: &SaveDir, bedtime: i64) -> World {
             "--admin-token",
             TOKEN,
             "--time-scale",
-            "3600",
+            "6",
         ],
         None,
     )
     .await;
-    let deadline = Instant::now() + Duration::from_secs(60);
-    while world.status().await["at"].as_i64().expect("at") < bedtime {
-        assert!(Instant::now() < deadline, "the day did not pass");
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    let slowed = admin(
+    let at = world.status().await["at"].as_i64().expect("at");
+    assert!(
+        (bedtime..bedtime + 3_600).contains(&at),
+        "the town begins at bedtime: {at}"
+    );
+    // 12 is set on the running world, as an operator does: a night that ended at the scale the server started
+    // with, and not at the one in force before it, would then be seen.
+    let scaled = admin(
         world.address,
         "POST",
         "/admin/clock",
@@ -67,7 +79,7 @@ async fn night_town_from(save: &SaveDir, bedtime: i64) -> World {
         r#"{"time_scale": 12}"#,
     )
     .await;
-    assert_eq!(slowed.status, 200, "{:?}", slowed.body);
+    assert_eq!(scaled.status, 200, "{:?}", scaled.body);
     carol_home(&world).await;
     world
 }
@@ -111,7 +123,9 @@ async fn carol_home(world: &World) {
             "{slept:?}"
         );
     }
-    carol.send(json!({ "t": "leave" })).await;
+    // Wait for `closing(left)`: the 2D or 3D client joins `carol` next, and a leave read as a drop would hold her
+    // seat (#754).
+    carol.leave().await;
 }
 
 fn residential_passage(observation: &Value) -> Option<EntityId> {

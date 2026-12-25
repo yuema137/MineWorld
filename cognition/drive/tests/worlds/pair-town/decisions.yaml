@@ -1,0 +1,4 @@
+# Every person decides by comparing their needs (docs/MODULE_SPEC.md §5.1), when what they perceive changes.
+models:
+  drive: {}
+default: drive

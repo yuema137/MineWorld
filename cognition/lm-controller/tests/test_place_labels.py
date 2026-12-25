@@ -157,8 +157,20 @@ def test_a_display_name_wins_over_tags_and_a_tag_label_never_replaces_a_name() -
     assert later.place == "The Blue Door"
 
 
+def test_a_place_two_doors_away_is_labelled_by_the_tags_its_way_carries() -> None:
+    """The operator's ruling of 2026-12-22 (F-MT2-36): a person knows what kind of place each place they can
+    walk to is, not only the ones behind the next door."""
+    observation = _observation(CAFE, [_place(CAFE, ["cafe", "public"], [])], [SHORE])
+    record = next(c for c in observation.entities[1].components if c.component_type == "ways")
+    assert isinstance(record.payload, list) and isinstance(record.payload[0], dict)
+    record.payload[0]["tags"] = ["outdoor", "shore"]
+    view = open_view()
+    situation = Situation.of(observation, NameBook.load(view))
+    assert situation.places == (Place(label="outdoor/shore", entity=SHORE),)
+
+
 def test_a_place_never_perceived_stays_somewhere_and_a_learned_label_is_remembered() -> None:
-    """A way discloses only an id, so a place not yet seen is `somewhere`; once its tags were perceived, the
+    """A way to a place without tags says only an id, so it is `somewhere`; once its tags were perceived, the
     seat's name book keeps the label after it walked away."""
     view = open_view()
     street = EntityId("5000000009")

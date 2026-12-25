@@ -19,7 +19,8 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from itertools import chain
@@ -32,12 +33,13 @@ from binary import REPOSITORY, binary
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, WorldInstanceId
 from retention_stream import draw
+from scale_losses import Losses, Perceived
 from scale_relations import home_share, private_bytes, shareable_bytes, windows
 
 from mineworld_cognition.controller.assignment import ResolvedDecisions
 from mineworld_cognition.forgetting.consolidate import ConsolidateParameters
 from mineworld_cognition.memory.config import MemoryConfig
-from mineworld_cognition.memory.explain import explain
+from mineworld_cognition.memory.explain import ExplanationKind, explain
 from mineworld_cognition.memory.home import MemoryHome, SeatView
 from mineworld_cognition.memory.records import StoreIdentity
 from mineworld_cognition.memory.retention.absorb import absorb
@@ -48,13 +50,19 @@ from mineworld_cognition.memory.scopes.anchored import AnchoredParameters
 from mineworld_cognition.memory.scopes.host import recall
 from mineworld_cognition.memory.scopes.interface import RecallQuery
 from mineworld_cognition.memory.scopes.registry import ScopeRegistry
-from mineworld_cognition.memory.scopes.stack import MemoryStack, resolve_stack
+from mineworld_cognition.memory.scopes.stack import PERSON, MemoryStack, resolve_stack
 
 MIB = 1_048_576
 DAY = 86_400
 REBUILD_FRAME = 256
 CONTINUITY_FROM_DAY = 8
 EXPLAINED_IDS = 1_000
+EXPLAINED: frozenset[ExplanationKind] = frozenset(
+    {"held", "merged", "forgotten", "forgotten-below-watermark"}
+)
+"""S-9's sound answers for an id that the seat perceived and absorbed. Any other is a defect of memory, above all
+`incoherent`: no record, episode, chapter or forgotten range accounts for it. S-9 does not see every lost record: one
+that is gone while its episode survives reads `merged`, and one below the watermark reads forgotten."""
 SAMPLE_SEED = 7
 FILE_SLACK = 8 * MIB
 SHARED_STATE = 0.70
@@ -91,6 +99,9 @@ class ScaleSpec:
     """AS28-12' (a) and (c) (S-7a, S-7c): the café only."""
     plateau_day: int | None = None
     """AS28-12' (b) (S-7b): the day, counted from each seat's first fact, its private bytes are measured at."""
+    anchors_max: int | None = None
+    """A smaller limit on known places and things than the fixture's, so that S-6 sees the limit at work;
+    which row goes is `test_scope_tables.py`'s."""
     window_checks: bool = False
     """The probe's R-W0 and R-W1 (S-7w, step-28 §15.1.6): `consolidate` only."""
 
@@ -109,7 +120,12 @@ class SeatResult:
     """Sampled seats only."""
     l2_empty_days: tuple[int, ...] = ()
     most_met_in_l3: bool | None = None
-    unexplained: int | None = None
+    l2_days_asked: int = 0
+    """The days on which S-8 looked at the L2 section."""
+    losses: Losses | None = None
+    """S-9b (`scale_losses`): followed seats, and every seat of the probe."""
+    explained_as: Mapping[str, int] | None = None
+    """How many of the drawn ids `explain` gave each class (S-9); followed seats only."""
     shareable: int = 0
     """`l0` + `l0_who` bytes at the end (AS28-12' (a))."""
     private_at_plateau: int | None = None
@@ -134,6 +150,9 @@ class HomeResult:
     peak_rss: int
     anchor_rows_max: int
     anchors_max: int
+    places_met_max: int
+    """The most different places one seat's facts happened in. S-6 saw the limit at work only if it is larger than
+    `anchors_max`."""
     wall: dict[str, float] = field(default_factory=dict[str, float])
     shared_physical: int = 0
     """The `fact`, `access` and `fact_who` lines' bytes (AS28-12' (a))."""
@@ -252,9 +271,10 @@ def people(world: Path) -> list[Person]:
     return out
 
 
-def memory_choice(world: Path) -> MemoryPolicyChoice:
+def memory_choice(world: Path, anchors_max: int | None = None) -> MemoryPolicyChoice:
     """The fixture's `memory.default`, read through `mineworld decisions --json` and the controller's document
-    model. Every person gets it, seats or not: memory is the controller's, and every person perceives."""
+    model. Every person gets it, seats or not: memory is the controller's, and every person perceives.
+    `anchors_max` replaces the limit of every scope but `person`, which has none."""
     document = ResolvedDecisions.model_validate_json(
         _mineworld("decisions", world, "--decisions", DECISIONS, "--json")
     )
@@ -264,7 +284,16 @@ def memory_choice(world: Path) -> MemoryPolicyChoice:
     assert len(choices) == 1, (
         f"the scale fixture gives every seat one memory choice, not {len(choices)}"
     )
-    return MemoryPolicyChoice.model_validate_json(choices.pop())
+    choice = MemoryPolicyChoice.model_validate_json(choices.pop())
+    if anchors_max is None:
+        return choice
+    scopes = tuple(
+        one
+        if one.id == PERSON
+        else one.model_copy(update={"parameters": {**one.parameters, "anchors_max": anchors_max}})
+        for one in choice.scopes or ()
+    )
+    return choice.model_copy(update={"scopes": scopes})
 
 
 def frames(
@@ -449,6 +478,13 @@ def _counterpart(facts: Counter[EntityId], me: EntityId) -> EntityId | None:
     return facts.most_common(1)[0][0] if facts else None
 
 
+def explained_as(
+    view: SeatView, drawn: Iterable[EventId], perceived: AbstractSet[EventId]
+) -> dict[str, int]:
+    """How many of the drawn ids this seat's memory gives each class."""
+    return dict(Counter(explain(view, event, perceived).kind for event in drawn))
+
+
 def absorb_group(job: GroupJob) -> HomeResult:
     """Every person of the group, seat-major in key order, into one home (runs in a worker)."""
     spec = job.spec
@@ -460,6 +496,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
     job.home_path.parent.mkdir(parents=True, exist_ok=True)
     anchor_rows = 0
     anchors_max = 0
+    places_met = 0
     try:
         with MemoryHome.open(job.home_path, job.instance, page_cache_kib=page_cache_kib) as home:
             for person in sorted(job.group, key=lambda one: one.key):
@@ -484,8 +521,19 @@ def absorb_group(job: GroupJob) -> HomeResult:
                 met: Counter[EntityId] = Counter()
                 names: dict[EntityId, str] = {}
                 """The C-8 oracle's names: from the `named` facts this seat perceived, never from memory."""
-                ids: list[EventId] = []
+                parameters = (
+                    ConsolidateParameters.model_validate(job.choice.parameters)
+                    if job.choice.policy == "consolidate"
+                    else None
+                )
+                perceived = (
+                    Perceived(identity.self_entity, parameters)
+                    if parameters is not None and (watched or spec.window_checks)
+                    else None
+                )
+                l2_days_asked = 0
                 fact_days: set[int] = set()
+                places: set[EntityId] = set()
                 day_passes: list[int] = []
                 private_at_plateau: int | None = None
                 for frame in chain(first, stream):
@@ -495,6 +543,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                     facts += len(frame)
                     passes += len(report.passes)
                     fact_days.update(one.at // DAY for one in frame)
+                    places.update(one.place.entity for one in frame if one.place is not None)
                     day_passes.extend(one.day for one in report.passes if one.cause == "day")
                     if (
                         spec.plateau_day is not None
@@ -504,10 +553,13 @@ def absorb_group(job: GroupJob) -> HomeResult:
                         private_at_plateau = private_bytes(view)
                     largest = max(largest, view.size())
                     after = max([after, *(one.bytes_after for one in report.passes)])
+                    if perceived is not None:
+                        perceived.add(frame)
+                        for one in report.passes:
+                            perceived.passed(one.trigger, one.forced)
                     if watched:
                         for one in frame:
                             met.update(set(one.participants) | set(one.subjects))
-                            ids.append(one.id)
                             found = _named(one)
                             if found is not None:
                                 names[found[0]] = found[1]
@@ -518,14 +570,15 @@ def absorb_group(job: GroupJob) -> HomeResult:
                             and frame[-2].at // DAY < day
                             and day >= CONTINUITY_FROM_DAY
                         ):
+                            l2_days_asked += 1
                             section = recall(
                                 view, stack, RecallQuery(at=last.at), on_defect="raise"
                             ).section
                             if not any(line.level == "L2" for line in section.lines):
                                 empty_days.append(day)
                 most_met_in_l3: bool | None = None
-                unexplained: int | None = None
-                if watched:
+                explained: dict[str, int] | None = None
+                if watched and perceived is not None:
                     most = _counterpart(met, identity.self_entity)
                     section = recall(
                         view, stack, RecallQuery(at=spec.days * DAY), on_defect="raise"
@@ -534,23 +587,24 @@ def absorb_group(job: GroupJob) -> HomeResult:
                     most_met_in_l3 = bool(name) and any(
                         line.level == "L3" and name in line.text for line in section.lines
                     )
-                    perceived = frozenset(ids)
+                    ids = perceived.ids
                     drawn = (
-                        [ids[draw(SAMPLE_SEED, n, 3) % len(ids)] for n in range(EXPLAINED_IDS)]
+                        [
+                            EventId(str(ids[draw(SAMPLE_SEED, n, 3) % len(ids)]))
+                            for n in range(EXPLAINED_IDS)
+                        ]
                         if ids
                         else []
                     )
-                    unexplained = sum(
-                        explain(view, event, perceived).kind == "never-perceived" for event in drawn
-                    )
+                    explained = explained_as(view, drawn, frozenset(drawn))
                 dump = hashlib.sha256(view.dump()).hexdigest() if sampled else None
                 found = (
                     windows(
                         view,
                         day_passes[-1] * DAY,
-                        ConsolidateParameters.model_validate(job.choice.parameters),
+                        parameters,
                     )
-                    if spec.window_checks and job.choice.policy == "consolidate" and day_passes
+                    if spec.window_checks and parameters is not None and day_passes
                     else None
                 )
                 results.append(
@@ -564,7 +618,9 @@ def absorb_group(job: GroupJob) -> HomeResult:
                         dump_sha256=dump,
                         l2_empty_days=tuple(empty_days),
                         most_met_in_l3=most_met_in_l3,
-                        unexplained=unexplained,
+                        l2_days_asked=l2_days_asked,
+                        losses=None if perceived is None else perceived.losses(view),
+                        explained_as=explained,
                         shareable=shareable_bytes(view),
                         private_at_plateau=private_at_plateau,
                         private_end=private_bytes(view),
@@ -577,6 +633,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                     )
                 )
                 anchor_rows = max(anchor_rows, _anchor_rows(home, view))
+                places_met = max(places_met, len(places))
             home.reclaim()
             began = time.monotonic()
             physical = sum(len(text.encode("utf-8")) + 1 for text in home.dump_lines())
@@ -595,6 +652,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
         peak_rss=peak_rss_bytes(),
         anchor_rows_max=anchor_rows,
         anchors_max=anchors_max,
+        places_met_max=places_met,
         wall=dict(wall),
         shared_physical=share.shared_physical,
         distinct_held=share.distinct_held,
@@ -670,7 +728,7 @@ def run_scale(spec: ScaleSpec, scratch: Path) -> ScaleRun:
     save, instance = run_world(spec, scratch)
     wall["run"] = time.monotonic() - began
     everyone = people(spec.world)
-    choice = memory_choice(spec.world)
+    choice = memory_choice(spec.world, spec.anchors_max)
     bounds = resolve(choice, PolicyRegistry.installed()).bounds
     sampled = sampled_seats(everyone, spec.sample)
     store = scratch / "store" / str(instance)

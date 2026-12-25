@@ -93,6 +93,88 @@ def test_the_board_and_my_subscriptions_are_shown_as_disclosed() -> None:
     ]
 
 
+def topic_line(name: str, **changed: object) -> Raw:
+    line: Raw = {
+        "topic": name,
+        "body": "prices",
+        "valid_min": 60,
+        "valid_max": 604_800,
+        "per_day": 4,
+        "may_publish": False,
+        "subscribed": False,
+    }
+    return {**line, **changed}
+
+
+def test_a_publisher_sees_the_topic_s_limit_and_when_they_posted() -> None:
+    # Issue #872: refused `over-daily-limit`, an agent could not see the limit or its own posts.
+    value = recorded()
+    plant(
+        value,
+        me(value),
+        "topics",
+        {
+            "topics": [
+                topic_line("news.daily", body="text", subscribed=True),
+                topic_line("prices.food", per_day=2, may_publish=True, issued=[40, 90]),
+            ]
+        },
+    )
+    view, _ = shown(value)
+    news, food = view.topics
+    assert (news.topic, news.body, news.subscribed, news.may_publish) == (
+        "news.daily",
+        "text",
+        True,
+        False,
+    )
+    assert (food.per_day, food.may_publish, food.issued) == (2, True, [40, 90])
+    assert (food.valid_min_s, food.valid_max_s) == (60, 604_800)
+    assert "issued" not in news.model_dump()
+
+
+def test_a_line_that_does_not_read_is_left_out_and_no_record_shows_nothing() -> None:
+    value = recorded()
+    broken = topic_line("news.daily")
+    del broken["per_day"]
+    plant(value, me(value), "topics", {"topics": [broken, topic_line("prices.food")]})
+    view, _ = shown(value)
+    assert [line.topic for line in view.topics] == ["prices.food"]
+    assert "topics" not in shown(recorded())[0].model_dump()
+
+
+def test_the_most_topics_a_world_declares_are_paged_under_the_cap() -> None:
+    value = recorded()
+    names = [f"t{n:02d}." + "x" * 60 for n in range(32)]
+    lines = [
+        topic_line(name, may_publish=True, issued=[10**9 + n for n in range(4)]) for name in names
+    ]
+    plant(value, me(value), "topics", {"topics": lines})
+    rendered, _ = rendered_of(value)
+    caps = Caps(max_bytes=RESULT_MAX_BYTES - WRAPPER_BYTES)
+    first = view_of(rendered, MOMENT, INBOX, caps)
+    seen = [line.topic for line in first.topics]
+    pending = [page for page in first.more if page.list == "topics"]
+    assert pending, "one page does not hold them"
+    while pending:
+        page = page_of(rendered, pending.pop(0), MOMENT, INBOX, caps)
+        seen += [line.topic for line in page.topics]
+        pending += [more for more in page.more if more.list == "topics"]
+    assert seen == names
+
+
+def test_a_post_of_mine_changes_the_delta_s_topics() -> None:
+    value = recorded()
+    before, refs = rendered_of(value)
+    plant(value, me(value), "topics", {"topics": [topic_line("prices.food", issued=[40])]})
+    after, _ = rendered_of(value, refs=refs, number=2)
+    changed = delta_of(before, after, MOMENT, INBOX, Caps())
+    assert changed is not None and changed.topics is not None
+    assert [line.issued for line in changed.topics] == [[40]]
+    same = delta_of(after, after, MOMENT, INBOX, Caps())
+    assert same is not None and same.topics is None
+
+
 def test_the_board_is_shown_as_disclosed_even_a_notice_past_its_time() -> None:
     # The pack lists only current notices; the adapter never filters by `valid_until` (M-g-3).
     value = recorded()

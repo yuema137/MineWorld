@@ -102,7 +102,8 @@ pub(crate) fn shop_stock(world: &WorldRead<'_>, observer: EntityId) -> ShopStock
                 let place = PlaceId::new(entity, EntityType::Place).ok()?;
                 let operator = shop.operator().entity_id();
                 let held = world.component::<Holdings>(operator);
-                let on_sale = shop.open_at(now) && !shop.kept_by(observer);
+                let open = shop.open_at(now);
+                let on_sale = open && !shop.kept_by(observer);
                 let stocked = asks_of(world, operator)
                     .asks()
                     .iter()
@@ -110,7 +111,7 @@ pub(crate) fn shop_stock(world: &WorldRead<'_>, observer: EntityId) -> ShopStock
                     .filter(|item| held.is_some_and(|held| held.count(*item) > 0))
                     .filter(|_| on_sale)
                     .collect();
-                Some(StockedShop::new(place, stocked))
+                Some(StockedShop::new(place, open, stocked))
             })
             .collect(),
     )

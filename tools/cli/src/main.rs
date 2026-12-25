@@ -64,6 +64,7 @@
 
 mod attributes;
 mod attributes_resolve;
+mod attributes_sources;
 mod biography;
 mod closed_stdout;
 mod create;
@@ -271,6 +272,10 @@ enum Subcommand {
         /// Walks take world time on their own (`ARC-391`): nothing paces them.
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
         step: Option<u64>,
+        /// Whether a seat consulted on what its Person perceives is also consulted every `--pace` (ARC-398);
+        /// its model's own choice when not given. Refused when no seat is: the others need their lattice.
+        #[arg(long, value_name = "on|off", value_parser = ["on", "off"])]
+        lattice: Option<String>,
         /// Host the seats assigned an out-of-process model through the cognition process given after
         /// `--`, in lockstep: world time waits for each consult (ARC-383). Requires --save.
         #[arg(long, requires = "command")]
@@ -398,6 +403,10 @@ enum AttributesCommand {
         /// Also list what the world's label packs lack in this locale; repeatable.
         #[arg(long, value_name = "LOCALE", value_parser = locale)]
         locale: Vec<mineworld_attributes_model::Locale>,
+        /// Refuse a world that samples anybody from a source whose figures are still to be verified
+        /// (`status: verify`, or a distribution's `verify` mark), naming each.
+        #[arg(long)]
+        strict_sources: bool,
         #[command(flatten)]
         packs: PackDirs,
     },
@@ -694,6 +703,7 @@ async fn main() -> ExitCode {
             save,
             pace,
             step,
+            lattice,
             cognition,
             command,
             decisions,
@@ -712,6 +722,10 @@ async fn main() -> ExitCode {
                 roots,
                 pace: pace.map_or(run::PACE, seconds),
                 step: step.map_or(run::LOCKSTEP_STEP, seconds),
+                lattice: lattice.as_deref().map(|lattice| match lattice {
+                    "on" => mineworld_decision::Lattice::On,
+                    _ => mineworld_decision::Lattice::Off,
+                }),
                 decisions: decisions.args(),
                 cognition: cognition.then_some(command),
             })
@@ -785,10 +799,11 @@ async fn main() -> ExitCode {
             AttributesCommand::Check {
                 world,
                 locale,
+                strict_sources,
                 packs,
             } => packs
                 .roots()
-                .and_then(|roots| attributes::check(&world, &locale, &roots)),
+                .and_then(|roots| attributes::check(&world, &locale, strict_sources, &roots)),
             AttributesCommand::Backends { world, packs } => packs
                 .roots()
                 .and_then(|roots| attributes::backends(&world, &roots)),

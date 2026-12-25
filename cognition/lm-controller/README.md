@@ -89,6 +89,12 @@ also stops consults on lines later than that many minutes into one conversation.
 skipped line by reason (`suppressed_closed`, `suppressed_repeat`, `suppressed_budget`). Specification:
 [`pr-conversation-closings.md`](../../.structured-coding/plans/research-use/pr-conversation-closings.md) D-CC-9, D-CC-10.
 
+**Words and an act.** By default one answer holds one act: a person says something, or does something. With
+`[controller] words_with_act = true` one answer may hold both ("I'll have the soup", and buying it), and each half is
+judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 256, cuts long answers. The decision log
+says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
+[`ARC-402`](../../docs/decisions/ARC-402.md).
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 
@@ -182,7 +188,7 @@ MINEWORLD_INVITE=<the server's invite> python -m mineworld_cognition --config co
   of its routine in force now and whether it is there, and when a `sleep-until` ends. Nothing reminds it to eat or
   sleep: it thinks when it is spoken to or someone comes in, when a word of how it feels changes (or it wakes), when a
   walk it chose ends, and when a part of its own agenda begins; plus, for now, an interim rhythm
-  (`think_every_minutes`, default 60, `0` off). Never while asleep, and it is not consulted about arrivals while
+  (`think_every_minutes`, off by default). Never while asleep, and it is not consulted about arrivals while
   asleep. `[controller] daily_life = false` turns the walk, agenda and rhythm consults off. The rules, defaults
   and their sources:
   [`pr-lm-daily-life.md`](../../.structured-coding/plans/research-use/pr-lm-daily-life.md).

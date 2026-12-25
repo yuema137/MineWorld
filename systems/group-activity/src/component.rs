@@ -135,6 +135,119 @@ owned_component! {
     schema_version = 2,
 }
 
+/// One invitation a person has made: to whom, to do what, when, until when it can be answered, and
+/// whether it was declined.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct SentInvitation {
+    to: PersonId,
+    kind: ActivityKind,
+    at: WorldTime,
+    until: WorldTime,
+    declined: bool,
+}
+
+impl SentInvitation {
+    /// An invitation to `to` to do `kind`, made at `at`, open until `until` inclusive, not yet answered.
+    pub const fn new(to: PersonId, kind: ActivityKind, at: WorldTime, until: WorldTime) -> Self {
+        Self {
+            to,
+            kind,
+            at,
+            until,
+            declined: false,
+        }
+    }
+
+    /// Who was invited.
+    pub const fn to(&self) -> PersonId {
+        self.to
+    }
+
+    /// What was proposed.
+    pub const fn kind(&self) -> &ActivityKind {
+        &self.kind
+    }
+
+    /// When it was made, on the world's clock.
+    pub const fn at(&self) -> WorldTime {
+        self.at
+    }
+
+    /// The last instant it can be answered, and the last at which its maker is shown it.
+    pub const fn until(&self) -> WorldTime {
+        self.until
+    }
+
+    /// Whether the invitee said no. An acceptance is the activity it began, and leaves no entry.
+    pub const fn declined(&self) -> bool {
+        self.declined
+    }
+
+    /// Whether it still stands at `now`, declined or not: the invitee's own test, [`Invitation::is_open_at`].
+    pub fn is_open_at(&self, now: WorldTime) -> bool {
+        now <= self.until
+    }
+}
+
+/// The invitations a person has made that have not lapsed, at most one per invitee, by invitee: the
+/// inviter's side of [`Invitations`], disclosed to the inviter alone (operator, 2026-12-22, F-MT2-9).
+///
+/// A **reduction** of this pack's own `invited`, `invitation-accepted` and `invitation-declined` facts. A
+/// repeated invitation replaces the earlier entry, its decline included; a decline marks the entry; an
+/// acceptance removes it. Lapsed entries are dropped whenever the component is written, and are not
+/// disclosed before that.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SentInvitations {
+    sent: Vec<SentInvitation>,
+}
+
+impl SentInvitations {
+    /// Every invitation held, by invitee.
+    pub fn sent(&self) -> &[SentInvitation] {
+        &self.sent
+    }
+
+    /// Those still standing at `now`; [`None`] when there are none.
+    pub fn standing_at(&self, now: WorldTime) -> Option<Self> {
+        let mut standing = self.clone();
+        standing.prune(now);
+        (!standing.sent.is_empty()).then_some(standing)
+    }
+
+    /// Records an invitation made at `now`.
+    pub fn send(&mut self, invitation: SentInvitation, now: WorldTime) {
+        self.sent.retain(|held| held.to != invitation.to);
+        self.sent.push(invitation);
+        self.sent.sort();
+        self.prune(now);
+    }
+
+    /// Marks the invitation to `invitee` declined.
+    pub fn declined(&mut self, invitee: PersonId, now: WorldTime) {
+        for held in self.sent.iter_mut().filter(|held| held.to == invitee) {
+            held.declined = true;
+        }
+        self.prune(now);
+    }
+
+    /// Forgets the invitation to `invitee`: it was accepted.
+    pub fn accepted(&mut self, invitee: PersonId, now: WorldTime) {
+        self.sent.retain(|held| held.to != invitee);
+        self.prune(now);
+    }
+
+    fn prune(&mut self, now: WorldTime) {
+        self.sent.retain(|held| held.is_open_at(now));
+    }
+}
+
+owned_component! {
+    component = SentInvitations,
+    owner = GroupActivitySystem,
+    component_type = "sent-invitations",
+    schema_version = 1,
+}
+
 /// That a person is part of an activity: which, doing what, since when.
 ///
 /// A reduction of `group-activity-started` and `joined-group-activity`, removed by
