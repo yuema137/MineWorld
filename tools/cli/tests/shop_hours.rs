@@ -7,6 +7,8 @@
 //!          opening; N1-I7 — at most one refused `buy` `shop-closed` per shop per closed interval, and
 //!          nobody enters a closed shop more than once per closed interval; at least one resident sleeps, wakes and
 //!          starts a shift present
+//! drive    the same two days in a copy with `motivation`, every seat on `drive`: the same bounds, and stronger ones —
+//!          nobody enters a closed shop, and no `buy` is refused `shop-closed`
 //! resume   a Market Town save created from the pack without hours (what a binary before N1 saved)
 //!          resumes under the pack with hours: hours are content, not configuration (`ARC-61` item 7),
 //!          so it is not drift and keeps its genesis terms — its shops open with no hours
@@ -281,6 +283,50 @@ fn motivated_residents_do_not_haunt_closed_shops() {
     let facts = social::facts_of(&Tables::read(&save));
     let _ = keeps_hours("motivated", &facts, &printed, &shops(&facts), 2);
 }
+
+/// T-16, AC-MT2-7 (`pr-mt2-drive-occasions.md`; I-MT2-8): people who compare their needs read a shop's sign before they
+/// set out, turn back when it closes on the way, and ask to buy only what is offered. So N1-I7's bound is zero for them.
+#[test]
+fn drive_residents_never_walk_into_a_closed_shop_nor_ask_it_to_sell() {
+    let pack = MarketCopy::with_motivation("shop-hours-drive-pack");
+    let decisions = Path::new(pack.path()).with_file_name("drive.yaml");
+    // The defaults, with this town's word for a food shop beside the usual two.
+    std::fs::write(
+        &decisions,
+        "models:\n  drive:\n    parameters:\n      choice:\n        serves:\n          food: [eat, drink, \
+         { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery, store] } }]\n\
+         default: drive\n",
+    )
+    .expect("writable");
+    let save = fresh("shop-hours-drive");
+    let printed = run_with(Path::new(pack.path()), 2, &save, decisions.to_str());
+    let facts = social::facts_of(&Tables::read(&save));
+    let shops = shops(&facts);
+    let sales = keeps_hours("drive", &facts, &printed, &shops, 2);
+    assert!(!printed.contains("shop-closed"), "{printed}");
+    let hours = |place: u64| shops.get(&place).and_then(Option::as_ref);
+    let entered: Vec<(i64, Value)> = of(&facts, "person-entered-place")
+        .map(|fact| (fact.at().seconds(), payload(fact)))
+        .collect();
+    let closed: Vec<&(i64, Value)> = entered
+        .iter()
+        .filter(|(at, entry)| hours(id_of(&entry["place"])).is_some_and(|it| !open(it, *at)))
+        .collect();
+    assert!(closed.is_empty(), "entered while closed: {closed:?}");
+    // It holds because they read the sign, not because nobody goes: they shop, and on both days.
+    let visits = entered
+        .iter()
+        .filter(|(_, entry)| hours(id_of(&entry["place"])).is_some())
+        .count();
+    println!("drive: {visits} entries into shops, {} sales", sales.len());
+    assert!(visits > 10, "{visits} entries");
+    let genesis = facts[0].at().seconds();
+    for day in [true, false] {
+        let sold = sales.iter().any(|(at, _)| (*at < genesis + DAY) == day);
+        assert!(sold, "nothing sold on one of the days: {sales:?}");
+    }
+}
+
 /// N1-I7 where residents actually meet a closure: a copy of Market Town whose café closes for lunch
 /// (12:00–14:00), when Carol, Ivan, Erin, Felix and the wanderer's routines take them there. Under `rule`,
 /// people do walk into the closed café in that window — so the closure is met, not merely absent — and

@@ -18,7 +18,7 @@ Which decision model drives each seat of the world, and which memory policy each
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `assign` | list of [Assignment](#decisions-assignment) | no | — | — | Which model drives a seat, or every seat of a class. A seat's entry wins over its class's, and a class's over the default; one entry per seat and one per class. |
-| `default` | one of `rule`, `motivated`, `price-reporter`, `lm` | no | — | — | The model that drives every seat no assignment names. Absent, the rule model. |
+| `default` | one of `rule`, `motivated`, `drive`, `price-reporter`, `lm` | no | — | — | The model that drives every seat no assignment names. Absent, the rule model. |
 | `memory` | [Memory](#decisions-memory) | no | — | — | Which memory policy each seat's controller uses. Absent, the cognition process's own default for every seat. |
 | `models` | [`models`](#decisions-models) | no | — | — | The models this file configures, each once, by id: an in-process model's parameters, an out-of-process model's fallback. A model used but not listed runs with its defaults. |
 | `scheduled` | list of [ScheduledSeat](#decisions-scheduledseat) | no | — | — | Acts a seat performs at set world instants, through the world's own offers and judgement, before whatever model decides the rest of its day. One entry per seat. |
@@ -56,7 +56,7 @@ One assignment: exactly one of seat and class, and the model.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `class` | text | no | — | — | A class of persons defined in configure/classes.yaml; not person, which default: covers. |
-| `model` | one of `rule`, `motivated`, `price-reporter`, `lm` | yes | — | — | The model that drives it. |
+| `model` | one of `rule`, `motivated`, `drive`, `price-reporter`, `lm` | yes | — | — | The model that drives it. |
 | `seat` | text | no | — | — | A person of the world listed under seats: in world.yaml. |
 
 <a id="decisions-models"></a>
@@ -67,10 +67,21 @@ The models this file configures, each once, by id: an in-process model's paramet
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
+| `drive` | [`models.drive`](#decisions-models-drive) | no | — | — | The drive model, which the host runs in process. |
 | `lm` | [`models.lm`](#decisions-models-lm) | no | — | — | The lm model, which runs out of process; it must name a fallback. |
 | `motivated` | [`models.motivated`](#decisions-models-motivated) | no | — | — | The motivated model, which the host runs in process. |
 | `price-reporter` | [`models.price-reporter`](#decisions-models-price-reporter) | no | — | — | The price-reporter model, which the host runs in process. |
 | `rule` | [`models.rule`](#decisions-models-rule) | no | — | — | The rule model, which the host runs in process. |
+
+<a id="decisions-models-drive"></a>
+
+#### `models.drive`
+
+The drive model, which the host runs in process.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `parameters` | [`models.drive.parameters`](#decisions-models-drive-parameters) | no | — | — | The drive model's parameters; a key it does not take, or a value outside its bound, is refused. An empty mapping when it takes none. |
 
 <a id="decisions-models-lm"></a>
 
@@ -80,7 +91,7 @@ The lm model, which runs out of process; it must name a fallback.
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `fallback` | one of `rule`, `motivated`, `price-reporter`, `lm`, `none` | yes | — | — | The model that drives the seat while this one is absent or out of budget, or none to leave the seat idle; at most four steps, no cycle. |
+| `fallback` | one of `rule`, `motivated`, `drive`, `price-reporter`, `lm`, `none` | yes | — | — | The model that drives the seat while this one is absent or out of budget, or none to leave the seat idle; at most four steps, no cycle. |
 
 <a id="decisions-models-motivated"></a>
 
@@ -111,6 +122,17 @@ The rule model, which the host runs in process.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `parameters` | [`models.rule.parameters`](#decisions-models-rule-parameters) | no | — | — | The rule model's parameters; a key it does not take, or a value outside its bound, is refused. An empty mapping when it takes none. |
+
+<a id="decisions-models-drive-parameters"></a>
+
+#### `models.drive.parameters`
+
+The drive model's parameters; a key it does not take, or a value outside its bound, is refused. An empty mapping when it takes none.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `choice` | [Choice](#decisions-choice) | no | — | — | How it chooses. |
+| `consult` | [Cadence](#decisions-cadence) | no | — | — | When a host asks it. |
 
 <a id="decisions-models-motivated-parameters"></a>
 
@@ -250,6 +272,30 @@ Which offer to buy a kind from, once a model has chosen to buy it.
 - `any`: The offer the model chose: today's behaviour.
 - `cheapest`: The cheapest available offer of the same kind; the first in observation order on a tie.
 
+<a id="decisions-cadence"></a>
+
+#### `Cadence`
+
+When a host asks `drive`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `lattice` | one of `on`, `off` | no | — | — | `on`: also on the host's fixed rhythm. `off`: only when something it perceives changes. |
+
+<a id="decisions-choice"></a>
+
+#### `Choice`
+
+How `drive` chooses.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `act_from` | [PerMotive](#decisions-permotive) | no | — | — | The band, counted from 0, from which each motive is acted on. |
+| `keep_margin_bands` | whole number | no | — | 0 to 3 | How many bands stronger another motive must be to interrupt what the person is doing, 0 … 3. |
+| `precedence` | list of [Motive](#decisions-motive) | no | — | — | Which motive comes first when two are in the same band: every motive once. |
+| `serves` | [PerMotive2](#decisions-permotive2) | no | — | — | What serves each motive, in the order tried. |
+| `unwanted_invitations` | [Unwanted](#decisions-unwanted) | no | — | — | What becomes of an invitation the person holds and is not going to take. |
+
 <a id="decisions-commute"></a>
 
 #### `Commute`
@@ -367,6 +413,19 @@ Whether the person plans the way at all.
 - `plan`: Set out early enough to arrive by the part's `from`, from the estimate.
 - `at-boundary`: Set out when the part begins, as before punctual parts existed: arrive one walk late.
 
+<a id="decisions-motive"></a>
+
+#### `Motive`
+
+One motive.
+
+**Type:** `company` or `solitude` or `food` or `sleep`.
+
+- `company`: Wanting company.
+- `solitude`: Wanting to be alone.
+- `food`: Wanting food.
+- `sleep`: Wanting sleep.
+
 <a id="decisions-needspolicy"></a>
 
 #### `NeedsPolicy`
@@ -401,6 +460,26 @@ The hours a person goes to bed in when tired: from `from` until `until`, which m
 | `from` | text | no | — | matches `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | When the night begins, `"HH:MM"`. |
 | `until` | text | no | — | matches `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | When it ends, `"HH:MM"`; never equal to `from`. |
 
+<a id="decisions-open"></a>
+
+#### `Open`
+
+`shop`'s one value.
+
+**Type:** `open`.
+
+- `open`: Open now.
+
+<a id="decisions-own"></a>
+
+#### `Own`
+
+`home`'s one value.
+
+**Type:** `own`.
+
+- `own`: My own home.
+
 <a id="decisions-penalizefrom"></a>
 
 #### `PenalizeFrom`
@@ -413,6 +492,204 @@ The least serious lateness a boss penalizes.
 - `warning`: A warning or worse.
 - `final`: Only a final one.
 - `never`: None: this boss only complains.
+
+<a id="decisions-permotive"></a>
+
+#### `PerMotive`
+
+One value for each motive.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `company` | whole number | yes | — | 0 to 255 | `company`'s. |
+| `food` | whole number | yes | — | 0 to 255 | `food`'s. |
+| `sleep` | whole number | yes | — | 0 to 255 | `sleep`'s. |
+| `solitude` | whole number | yes | — | 0 to 255 | `solitude`'s. |
+
+<a id="decisions-permotive2"></a>
+
+#### `PerMotive2`
+
+One value for each motive.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `company` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.company`](#decisions-permotive2-company) | yes | — | — | `company`'s. |
+| `food` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.food`](#decisions-permotive2-food) | yes | — | — | `food`'s. |
+| `sleep` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.sleep`](#decisions-permotive2-sleep) | yes | — | — | `sleep`'s. |
+| `solitude` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.solitude`](#decisions-permotive2-solitude) | yes | — | — | `solitude`'s. |
+
+<a id="decisions-permotive2-company"></a>
+
+#### `PerMotive2.company`
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `buy` | [`PerMotive2.company.buy`](#decisions-permotive2-company-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
+| `invite` | [`PerMotive2.company.invite`](#decisions-permotive2-company-invite) | no | — | — | Ask somebody here to do something with me. |
+| `walk-to` | [`PerMotive2.company.walk-to`](#decisions-permotive2-company-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
+
+<a id="decisions-permotive2-food"></a>
+
+#### `PerMotive2.food`
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `buy` | [`PerMotive2.food.buy`](#decisions-permotive2-food-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
+| `invite` | [`PerMotive2.food.invite`](#decisions-permotive2-food-invite) | no | — | — | Ask somebody here to do something with me. |
+| `walk-to` | [`PerMotive2.food.walk-to`](#decisions-permotive2-food-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
+
+<a id="decisions-permotive2-sleep"></a>
+
+#### `PerMotive2.sleep`
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `buy` | [`PerMotive2.sleep.buy`](#decisions-permotive2-sleep-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
+| `invite` | [`PerMotive2.sleep.invite`](#decisions-permotive2-sleep-invite) | no | — | — | Ask somebody here to do something with me. |
+| `walk-to` | [`PerMotive2.sleep.walk-to`](#decisions-permotive2-sleep-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
+
+<a id="decisions-permotive2-solitude"></a>
+
+#### `PerMotive2.solitude`
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `buy` | [`PerMotive2.solitude.buy`](#decisions-permotive2-solitude-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
+| `invite` | [`PerMotive2.solitude.invite`](#decisions-permotive2-solitude-invite) | no | — | — | Ask somebody here to do something with me. |
+| `walk-to` | [`PerMotive2.solitude.walk-to`](#decisions-permotive2-solitude-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
+
+<a id="decisions-permotive2-company-buy"></a>
+
+#### `PerMotive2.company.buy`
+
+Buy a kind sold here that nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
+<a id="decisions-permotive2-company-invite"></a>
+
+#### `PerMotive2.company.invite`
+
+Ask somebody here to do something with me.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-company-walk-to"></a>
+
+#### `PerMotive2.company.walk-to`
+
+`walk-to`'s filters. A place matches when every one that is written holds.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
+| `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
+| `tags` | list of text | no | — | — | The place has one of these tags. |
+
+<a id="decisions-permotive2-food-buy"></a>
+
+#### `PerMotive2.food.buy`
+
+Buy a kind sold here that nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
+<a id="decisions-permotive2-food-invite"></a>
+
+#### `PerMotive2.food.invite`
+
+Ask somebody here to do something with me.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-food-walk-to"></a>
+
+#### `PerMotive2.food.walk-to`
+
+`walk-to`'s filters. A place matches when every one that is written holds.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
+| `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
+| `tags` | list of text | no | — | — | The place has one of these tags. |
+
+<a id="decisions-permotive2-sleep-buy"></a>
+
+#### `PerMotive2.sleep.buy`
+
+Buy a kind sold here that nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
+<a id="decisions-permotive2-sleep-invite"></a>
+
+#### `PerMotive2.sleep.invite`
+
+Ask somebody here to do something with me.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-sleep-walk-to"></a>
+
+#### `PerMotive2.sleep.walk-to`
+
+`walk-to`'s filters. A place matches when every one that is written holds.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
+| `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
+| `tags` | list of text | no | — | — | The place has one of these tags. |
+
+<a id="decisions-permotive2-solitude-buy"></a>
+
+#### `PerMotive2.solitude.buy`
+
+Buy a kind sold here that nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
+<a id="decisions-permotive2-solitude-invite"></a>
+
+#### `PerMotive2.solitude.invite`
+
+Ask somebody here to do something with me.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-solitude-walk-to"></a>
+
+#### `PerMotive2.solitude.walk-to`
+
+`walk-to`'s filters. A place matches when every one that is written holds.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `home` | [Own](#decisions-own) | no | — | — | `own`: my own home, as `home` tells me. |
+| `shop` | [Open](#decisions-open) | no | — | — | `open`: where the place is a shop, its posted hours say it is open now. Written alone, the place must be a shop. |
+| `stay` | true or false | no | — | — | `true`: being at a place that matches serves the motive too, so I stay there and look no further along the list. Not a filter: it says what to do on arrival, and needs one of the others beside it. |
+| `tags` | list of text | no | — | — | The place has one of these tags. |
 
 <a id="decisions-precedence"></a>
 
@@ -539,3 +816,14 @@ One stance: how likely this seat favours one provision.
 A topic's name: dotted lowercase segments, such as `prices.ingredients` or `news.daily`.
 
 **Type:** text. **Bounds:** at most 64 characters; matches `^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`.
+
+<a id="decisions-unwanted"></a>
+
+#### `Unwanted`
+
+What a person does about an invitation they are not going to take: they do not want company now, or they do and something more pressing has them.
+
+**Type:** `decline` or `ignore`.
+
+- `decline`: They say no, once nothing else is to be done.
+- `ignore`: They leave it unanswered until it lapses.

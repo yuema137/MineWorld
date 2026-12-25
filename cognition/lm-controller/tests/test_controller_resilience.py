@@ -43,6 +43,7 @@ from support import completion, run
 from test_controller_server import (
     _count,  # pyright: ignore[reportPrivateUsage]
     _last_counters,  # pyright: ignore[reportPrivateUsage]
+    _say,  # pyright: ignore[reportPrivateUsage]
 )
 from test_provider_scan import PATTERN
 
@@ -393,15 +394,6 @@ async def _talk_available(visitor: SeatSession, alice: EntityId) -> None:
                 f"no observation with talk to Alice available arrived within {PATIENCE_S:.0f} s"
             )
         await asyncio.sleep(0.2)
-
-
-async def _say(visitor: SeatSession, alice: EntityId, text: str) -> None:
-    observation = (await visitor.changed()).observation
-    request = offers.request(observation, TALK, target=alice, payload={"utterance": text})
-    outcome = await visitor.submit(request)
-    assert isinstance(outcome, Answered) and isinstance(outcome.result, Accepted), (
-        f"the visitor's line was not accepted: {outcome}"
-    )
 
 
 async def _await_record(store: Path, before: int, what: str) -> None:

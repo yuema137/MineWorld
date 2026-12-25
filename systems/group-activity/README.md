@@ -4,7 +4,7 @@
 together is a `Process` that this pack starts and ends.
 
 ```text
-owns        Invitations, Participation, the group-activity Process
+owns        Invitations, SentInvitations, Participation, the group-activity Process
 provides    invite, accept-invitation, decline-invitation, join-group-activity, leave-group-activity
 emits       invited, invitation-accepted, invitation-declined, group-activity-started,
             joined-group-activity, left-group-activity, group-activity-ended
@@ -19,6 +19,8 @@ An accepted invitation either starts an activity at the place or joins the invit
 ends when its hour is up (the kernel wakes this pack) or as soon as fewer than two people remain.
 Walking into another place leaves it. Every ending names everyone who took part. That fact is what
 `relationships` and a person's biography read.
+
+Whoever invites sees whom they asked, what for, until when, and whether they declined, until it lapses.
 
 An invitation stays open for 30 simulated minutes. That is two of `mineworld run`'s consult paces,
 so every invitee is asked in time. The derivation is in `src/component.rs`.

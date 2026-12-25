@@ -1,0 +1,215 @@
+//! `drive` through the real binary on `cognition/drive/tests/worlds/pair-town` (`pr-mt2-drive-occasions.md` T-1,
+//! T-2, T-12, T-20; AC-MT2-1, AC-MT2-2). Stops at other instants, and what a seat sees and asks, are
+//! `tools/cli/src/run/drive_tests.rs`.
+//!
+//! ```text
+//! cadence   three days, seeds 1 and 2, lattice off and every 60, 300 and 900 s: the stored facts are byte for
+//!           byte the same (I-MT2-4). The journal of requests is not compared: it is not claimed equal
+//! refused   no request a `drive` seat makes is refused (I-MT2-5)
+//! lives     each of the three eats at the café while it is open, never enters it closed, and sleeps at home
+//! resume    a run stopped at each midnight and resumed states the facts of the run that was not
+//! fallback  `drive` in the place of an out-of-process model that is not there: the same facts, the same occasions
+//! report    each seat's line names its model and lattice and counts its occasions by kind; no instant
+//! ```
+
+mod headless;
+mod social;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use headless::{Tables, fresh, mineworld, stderr, stdout};
+use mineworld_contracts::EventEnvelope;
+use serde_json::Value;
+
+const PAIR: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../cognition/drive/tests/worlds/pair-town"
+);
+const ENTITIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../entities");
+const HOUR: i64 = 3_600;
+const DAY: i64 = 24 * HOUR;
+
+/// `run` to day `days`, with `extra` flags; what it printed.
+fn run(seed: &str, days: &str, save: &Path, extra: &[&str]) -> String {
+    let save = save.to_str().expect("a printable path");
+    let mut arguments = vec![
+        "run",
+        PAIR,
+        "--packs",
+        ENTITIES,
+        "--headless",
+        "--seed",
+        seed,
+        "--days",
+        days,
+        "--save",
+        save,
+    ];
+    arguments.extend(extra);
+    let output = mineworld(&arguments);
+    assert!(output.status.success(), "{extra:?}: {}", stderr(&output));
+    stdout(&output)
+}
+
+fn payload(fact: &EventEnvelope) -> Value {
+    serde_json::from_slice(fact.payload().payload()).unwrap_or(Value::Null)
+}
+
+/// The first difference between two histories, by name and instant.
+fn same_facts(what: &str, one: &Tables, other: &Tables) {
+    let (left, right) = (social::facts_of(one), social::facts_of(other));
+    for (a, b) in left.iter().zip(&right) {
+        assert_eq!(
+            (a.at().seconds(), a.event_type().as_str(), payload(a)),
+            (b.at().seconds(), b.event_type().as_str(), payload(b)),
+            "{what}: the first difference"
+        );
+    }
+    assert_eq!(left.len(), right.len(), "{what}: how many facts");
+    assert_eq!(one.facts, other.facts, "{what}: the stored bytes");
+}
+
+fn refusals(printed: &str) -> Vec<&str> {
+    printed
+        .lines()
+        .filter(|line| line.starts_with("requests") && line.contains("rejected"))
+        .collect()
+}
+
+#[test]
+fn how_often_a_drive_seat_is_asked_changes_no_fact() {
+    for seed in ["1", "2"] {
+        let off = fresh(&format!("drive-off-{seed}"));
+        let printed = run(seed, "3", &off, &["--lattice", "off"]);
+        assert_eq!(refusals(&printed), Vec::<&str>::new(), "{printed}");
+        let reference = Tables::read(&off);
+        eprintln!("seed {seed}: {} facts\n{printed}", reference.facts.len());
+        for pace in ["60", "300", "900"] {
+            let save = fresh(&format!("drive-{pace}-{seed}"));
+            let printed = run(seed, "3", &save, &["--lattice", "on", "--pace", pace]);
+            assert_eq!(refusals(&printed), Vec::<&str>::new(), "{printed}");
+            same_facts(
+                &format!("seed {seed}, every {pace} s"),
+                &reference,
+                &Tables::read(&save),
+            );
+        }
+        lives(&social::facts_of(&reference));
+    }
+}
+
+/// Eating, sleeping and gathering happen, where and when they should.
+fn lives(facts: &[EventEnvelope]) {
+    let of = |kind: &'static str| {
+        facts
+            .iter()
+            .filter(move |fact| fact.event_type().as_str() == kind)
+    };
+    let who = |fact: &EventEnvelope, field: &str| payload(fact)[field].to_string();
+    let people = |kind: &'static str, field: &'static str| -> BTreeSet<String> {
+        of(kind).map(|fact| who(fact, field)).collect()
+    };
+    assert_eq!(people("fell-asleep", "person").len(), 3, "everybody sleeps");
+    assert_eq!(people("sold", "buyer").len(), 3, "everybody buys food");
+    assert!(
+        of("group-activity-started").next().is_some(),
+        "people gather"
+    );
+    let open = |at: i64| (7 * HOUR..20 * HOUR).contains(&at.rem_euclid(DAY));
+    let cafe = of("shop-opened").map(|fact| who(fact, "place")).next();
+    let closed_entries: Vec<i64> = of("person-entered-place")
+        .filter(|fact| Some(who(fact, "place")) == cafe && !open(fact.at().seconds()))
+        .map(|fact| fact.at().seconds())
+        .collect();
+    assert_eq!(
+        closed_entries,
+        Vec::<i64>::new(),
+        "nobody enters the closed café"
+    );
+    let slept_in: BTreeMap<String, String> = of("fell-asleep")
+        .map(|fact| (who(fact, "person"), who(fact, "place")))
+        .collect();
+    assert_eq!(
+        slept_in.values().collect::<BTreeSet<_>>().len(),
+        3,
+        "each at their own home: {slept_in:?}"
+    );
+}
+
+#[test]
+fn a_run_stopped_and_resumed_states_the_same_facts() {
+    let whole = fresh("drive-whole");
+    run("1", "3", &whole, &["--lattice", "off"]);
+    let whole = Tables::read(&whole);
+    let parts = fresh("drive-parts");
+    for day in ["1", "2", "3"] {
+        run("1", day, &parts, &["--lattice", "off"]);
+    }
+    same_facts("stopped each midnight", &whole, &Tables::read(&parts));
+}
+
+/// `ARC-407` with `ARC-398`: a fallback is wrapped, so that it leaves the person's own will alone. The wrapper is asked
+/// when the model itself would be, so in a town with nothing to vote on the two lives are one.
+#[test]
+fn drive_as_a_fallback_is_asked_when_drive_itself_would_be() {
+    let own = fresh("drive-own");
+    let direct = run("1", "2", &own, &[]);
+    let lists = fresh("drive-fallback-list");
+    std::fs::create_dir_all(&lists).expect("made");
+    let list = lists.join("decisions.yaml");
+    std::fs::write(
+        &list,
+        "models:\n  drive: {}\n  lm: { fallback: drive }\ndefault: lm\n",
+    )
+    .expect("writes");
+    let fallback = fresh("drive-fallback");
+    let list = list.to_str().expect("a printable path");
+    let replaced = run("1", "2", &fallback, &["--decisions", list]);
+    same_facts(
+        "as a fallback",
+        &Tables::read(&own),
+        &Tables::read(&fallback),
+    );
+    let asked = |printed: &str| -> Vec<String> {
+        let lines = headless::lines(printed, "occasions");
+        lines.iter().map(|line| (*line).to_owned()).collect()
+    };
+    assert_eq!(asked(&direct).len(), 3, "{direct}");
+    assert!(asked(&direct)[0].contains("lattice off"), "{direct}");
+    assert_eq!(asked(&direct), asked(&replaced));
+}
+
+/// T-20: what the report says of each seat is its model, its lattice and counts, in fixed words, so there is no
+/// place in it for an instant the channel named.
+#[test]
+fn the_report_names_what_drives_each_seat_and_counts_its_occasions() {
+    let kinds = [
+        "lattice", "told", "changed", "first", "act-due", "deferred", "refused",
+    ];
+    for (flags, lattice) in [
+        (vec!["--lattice", "off"], "off"),
+        (vec!["--lattice", "on", "--pace", "300"], "every 300 s"),
+    ] {
+        let printed = run("1", "1", &fresh("drive-report"), &flags);
+        let lines = headless::lines(&printed, "occasions");
+        assert_eq!(lines.len(), 3, "{printed}");
+        for (line, seat) in lines.iter().zip(["bo", "ed", "ivy"]) {
+            let counts = line
+                .strip_prefix(&format!("occasions  {seat}: drive lattice {lattice}: "))
+                .unwrap_or_else(|| panic!("{seat}, {lattice}: {line}"));
+            let words: Vec<&str> = counts.split(' ').collect();
+            let named: Vec<&str> = words.iter().step_by(2).copied().collect();
+            assert_eq!(named, kinds, "{line}");
+            let of = |kind: &str| -> u64 {
+                let at = named.iter().position(|it| *it == kind).expect("named");
+                words[2 * at + 1].parse().expect("a count")
+            };
+            assert_eq!(of("lattice") > 0, lattice != "off", "{line}");
+            assert_eq!(of("first"), 1, "{line}");
+            assert!(of("told") > 0 && of("changed") > 0, "{line}");
+            let day = u64::try_from(DAY).expect("fits");
+            assert!(kinds.iter().all(|kind| of(kind) < day), "{line}");
+        }
+    }
+}

@@ -6,7 +6,7 @@
 recommended; final once reviewed"). Q-MT2-1 … Q-MT2-8 answered as recommended (§10), **including an explicit yes to
 Q-MT2-1's reversal of LDL r4's "one 60-minute rhythm" default for LM seats** (red team C2; LDL amendment dated
 2026-12-14 in `pr-lm-daily-life.md`). The red team passed r1 (head `9f90db4c8`) PASS-WITH-NITS
-(`/Users/yuema137/mineworld-worktrees/_reviews/865-20261214.md`); this revision (r2) folds C1, C2 and N1–N3 in (§0.3).
+(review of #865, 2026-12-14); this revision (r2) folds C1, C2 and N1–N3 in (§0.3).
 **Frozen scope:** §§0–10. Progress, evidence and bounded discoveries (§11) stay writable.
 **Lifecycle:** `DESIGN FROZEN` r2 (2026-12-14). Implementation needs a fresh session, the filled execution contract
 (§9), and the dependencies of §0.2 on `main` (RP-a for C4–C6).
@@ -14,8 +14,8 @@ Q-MT2-1's reversal of LDL r4's "one 60-minute rhythm" default for LM seats** (re
 rule as data), §4.3 (cadence invariance by construction), §4.5 (when a Person thinks), §7 (what RP-b1 becomes).
 **Sibling designs:** [`pr-mc1-conversation-world.md`](pr-mc1-conversation-world.md) (MC-1) and
 [`pr-mc2-drive-conversation.md`](pr-mc2-drive-conversation.md) (MC-2) build on this PR.
-**Audit base:** `origin/main @ 92ea967a3` (MT-1 #860 merged), 2026-12-14. Worktree
-`/Users/yuema137/mineworld-worktrees/design-mt2`, branch `docs/pr-design-mt2-mc`.
+**Audit base:** `origin/main @ 92ea967a3` (MT-1 #860 merged), 2026-12-14. Branch
+`docs/pr-design-mt2-mc`.
 **Binding:** [`CLAUDE.md`](../../../CLAUDE.md) §4 (rules 1, 3, 5, 7, 9, 10, 13); [`ENGINEERING_RULES.md`](../../../docs/ENGINEERING_RULES.md)
 §8 (offers carry dispatch's verdict), §23 (E-1 … E-9; **E-4 as amended on #849**); `CORE_CONCEPTS.md` INV-4, INV-11,
 INV-13; `ARC-27`, `ARC-341`, `ARC-383`, `ARC-392` (reply consults), `ARC-397` (motivation); `pr-research-parity.md`
@@ -311,6 +311,10 @@ pub trait OccasionProvider {
 | `sleep` | `next_offer_change` if `sleep-until`'s availability moves with time (C3 decides from `offer.rs`) | exact or not needed |
 | `schedule` | `next_part_start`: the `since` of the Person's next agenda part (the Commitment's own instant, never a lead time) | exact |
 
+**Bounded correction, 2026-12-22 (F-MT2-15, §11.1; accepted by the red team on #871):** `next_floor_change` answers
+`until`, not `until + 1`, and for every speaker in the Person's place, not only the Person and their partners. The table
+row above keeps the frozen text. `movement` needs no provider (F-MT2-20).
+
 The host takes the minimum over providers. Each provider names no other pack.
 
 ### D-MT2-5 · What a model declares: occasions and the lattice
@@ -390,7 +394,7 @@ models:
         precedence: [sleep, food, solitude, company]                         # ties within a band (prepotency, data)
         keep_margin_bands: 1                                                 # PSI selection threshold
         serves:
-          company:  [accept-invitation, join-group-activity, invite, { walk-to: { tags: [cafe, park], people: present } }]
+          company:  [accept-invitation, join-group-activity, invite, { walk-to: { tags: [cafe, park], people: present } }]   # invite: { kind: coffee }, amended 2026-12-22
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
           food:     [eat, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]   # public tags; no remote stock (C1)
           sleep:    [sleep-until, { walk-to: { home: own } }]
@@ -411,7 +415,7 @@ models:
   refinement); **`shop: open`** (the shop's posted hours say it is open now: `shop-stock`'s `open`, D-MT2-9; public
   knowledge, like a local café's hours). **No filter reads another place's current stock** (red team C1: remote stock
   is omniscience under Q-EM-10); whether a shop has food is learned on arrival, where `buy` is offered or not. A
-  destination equal to the current place is never chosen.
+  destination equal to the current place is never chosen. (`tags` and `people` amended 2026-12-23, below.)
 - **Ties** between equal options (two open shops, two invitations): the smallest `hash(seed, person, option key)`
   (SipHash-1-3 with the run seed, as `mineworld_decision::Draw` mixes; **no instant in the key**). Option keys are
   stable ids (place id, activity id, offer id).
@@ -425,6 +429,65 @@ models:
   `shop: open` knowledge every walk uses, carried in the default data (`company`'s café entry carries `shop: open`
   where the place is a shop), not a guard written for N1-I7; a world may remove it, and T-16 then measures the
   consequence. A keeper's commute is MT-4's.
+
+**Amendment, 2026-12-22 (operator's ruling on F-MT2-9: "能看到，并等答复"; the red team's four parts on #871).** It adds to
+the text above and replaces it where they differ.
+
+1. **The inviter sees their own invitations.** `group-activity` keeps, on the inviter, what they asked: to whom, what,
+   until when, and whether it was declined (`sent-invitations`, a component of its own; `invitations` stays what a Person
+   *received*). It is disclosed to the inviter, whatever controls them, until the invitation would have lapsed. A decline
+   stays visible that long; an acceptance removes the entry, for the activity it begins is then disclosed. A repeated
+   `invite` stays accepted, as before, and replaces the entry.
+2. **`drive` waits.** While an entry is open and not declined, waiting is an engaged act of the motive whose `serves` holds
+   `invite`. Its keep margin is **0**, not `keep_margin_bands`: any candidate that orders before that motive (a higher band,
+   or the same band earlier in `precedence`) takes the Person away; nothing else does. While waiting, the Person still
+   takes an entry of the same motive that stands before `invite` in its list (an invitation they receive, an activity to
+   join), and never `invite` or an entry after it.
+3. **A decline is an answer.** `drive` never invites somebody whose entry it can see, declined or open.
+4. **The entry's end is an occasion.** `next_offer_change` answers for the inviter too: the record disappears at
+   `until + 1` with no fact.
+5. **`invite` in `serves` names its `kind`:** `{ invite: { kind: coffee } }`. The offer is not complete (the kind is free
+   text), and the view holds nothing to complete it from. A bare `invite` is refused at load (`KindMissing`).
+
+**Second amendment, 2026-12-23 (operator's rulings of 2026-12-22 on F-MT2-36 and F-MT2-37).** It replaces the text above
+where they differ.
+
+1. **`tags` reaches every place the Person can walk to.** `movement`'s `ways` carries each place's tags, for every
+   Controller (`ARC-281` note): the kind of place, never its occupants, stock or name.
+2. **Company goes out and stays.** The default company walk is `{ walk-to: { tags: [cafe, park], shop: open, stay: true } }`,
+   without `people: present`: go to an open café or the park and stay there until somebody comes, a stronger need arises or
+   the place closes. `stay: true` makes being at a matching place serve the motive: nothing later in the list and no
+   candidate ordered after the motive is tried. As with waiting for an answer the margin is 0, so a candidate of the same
+   band that `precedence` puts first counts as stronger. `stay` alone is refused (`FilterMissing`). The filter `people:
+   present` stays in the vocabulary and matches no place while nobody is told who is elsewhere.
+
+**Third amendment, 2026-12-23 (operator's rulings of that date on F-MT2-43, F-MT2-44 and F-MT2-45; the coordinator's on
+`people: present`).** It replaces the text above where they differ.
+
+1. **Saying no.** Whoever holds an invitation and is not going to take it declines, once nothing else is to be done:
+   they do not want company now, or something more pressing has them. The inviter sees it and may ask again once the
+   invitation would have lapsed. **Classification (`ENGINEERING_RULES.md` §23): family M policy, in data**
+   (`unwanted_invitations: decline | ignore`). It reads the Person's own bands and what they are doing; no term of it
+   counts invitations or names an inviter, so it is no brake on repeated asking, which may still happen.
+2. **An invitation met on the way.** A Person who walks to find company, or is in a conversation, takes an invitation up,
+   and then ends the walk. Without this they would have refused the very thing they were looking for.
+3. **`approach`** stands between `invite` and the walk out: walk up to somebody here whom only the distance keeps from
+   being invited, then choose again. Ordinary `walk-to` a person; no new act and no new disclosure.
+4. **Without a home.** No rule in `drive`. PS-1's *overcome by sleep* is the ruling's "when they cannot stay awake, where
+   they are", as a rule of the body for every Controller. Research worlds with `drive` therefore use the three-process
+   model with `overcome_from_kss_tenths: 95`. A hotel comes later.
+5. **`people: present` is removed**; it matched nothing.
+6. **Nobody disclosed asleep is invited or walked up to**, as in `motivated`.
+
+7. **Somebody sleepy at home stays there** (F-MT2-46): sleep's walk home carries `stay: true`. For most of an hour after
+   waking the three-process model still says sleepy, and at 07:00 the next morning is beyond the longest sleep, so
+   `sleep-until` is not offered. Sleep sent them home, the weaker want for company out, and so on every 40 s. To stay is
+   not to walk away: a weaker motive is still served by what can be done there, such as eating what one holds. This
+   **replaces** "no candidate ordered after the motive is tried" in the second amendment, for every `stay`, the café and
+   the park included (accepted by the coordinator, 2026-12-24; the red team checks it in the PR).
+
+**Known limit (operator informed):** a shift starting does not end the wait, nor anything else `drive` does, before MT-4's
+commitment motive (G-MT2-1).
 
 ### D-MT2-9 · `economy`: `shop-stock` says whether each shop is open
 
@@ -512,7 +575,7 @@ ignores unknown fields; C2 confirms against `codec.rs`).
 | --- | --- | --- |
 | T-1 | `cognition/drive/tests/cadence.rs` (real binary on `pair-town`, 3 days, seeds 1 and 2) | **I-MT2-4.** Lattice off and lattice 60/300/900: fact logs byte-identical (stored bytes in log order, action ids included); the journal is printed, not compared |
 | T-2 | `cognition/drive/tests/restart.rs` (real binary) | I-MT2-6: kill and resume at a channel instant, at a fact's instant, at one second after it, mid-gathering, and on a deferred consult's instant; each resumed log equals the uninterrupted one |
-| T-3 | `cognition/drive/tests/interval.rs` (in-process, real kernel) | **Frequency emerges.** Ivy and Ed alone in the pair world (no Bo): the instants of `invited`, `joined-group-activity`, `left-group-activity` equal a committed reference table computed by an independent exact-rational generator (`tests/reference/interval.py`, as MT-1's `balance.py`) from `h_alone(ei)`, `h_contact(ei)`, the band thresholds, `act_from`, `keep_margin_bands` and the walking times; to the world second; changing `ei` changes the table and the run identically |
+| T-3 | `tools/cli/src/run/drive_tests.rs` (in-process, real kernel; design: `cognition/drive/tests/interval.rs`) | **Frequency emerges.** Ivy and Ed alone in the pair world (no Bo): the instants of `invited`, `joined-group-activity`, `left-group-activity` equal a committed reference table computed by an independent exact-rational generator (`tests/reference/interval.py`, as MT-1's `balance.py`) from `h_alone(ei)`, `h_contact(ei)`, the band thresholds, `act_from`, `keep_margin_bands` and the walking times; to the world second; changing `ei` changes the table and the run identically |
 | T-4 | `cognition/drive/tests/choice.rs` | Decision-list semantics on constructed Observations: highest band wins; `precedence` breaks ties; nothing below `act_from`; an engaged act is kept unless out-banded by the margin; an unavailable offer is skipped; no candidate → `nothing`; load refusals by name with positions |
 | T-5 | same | Ties by hash: the same seed and person choose the same option at any instant; a different seed may choose another; the key holds no instant (two Observations differing only in instant) |
 | T-6 | `cognition/drive/tests/door.rs` | `walk-to` filters: own home (none without a disclosed home), tags, `shop: open`; no filter reads a remote shop's `stocked` (a fixture with an open, sold-out shop: the Person walks there, finds no `buy` offered, and walks on); never the current place |
@@ -529,7 +592,7 @@ ignores unknown fields; C2 confirms against `codec.rs`).
 | T-17 | `systems/movement/tests/reach_change.rs` (after RP-a) | `next_reach_change` exact to the second against a brute-force second-by-second evaluation for 300 seeded walk pairs |
 | T-18 | `systems/motivation/tests/governed.rs` (T-9b) | N3: a region-scoped `while: provision.<id>` on `alone_half_life` applies only to Persons inside the region, by each Person's place at the fold |
 | T-19 | `systems/motivation/tests/disclosure.rs` (extended) | N4: derived entries carry `form: derived` and `input`; `felt` stays `company`/`solitude` |
-| T-20 | `tools/cli/tests/run_report.rs` | The report prints, per seat, model, lattice on/off and period, `think_every_minutes`, occasions counted by kind (b, c, first, scheduled), deferred consults, refusals by model; no instant |
+| T-20 | `tools/cli/tests/run_report.rs` | The report prints, per seat, model, lattice on/off and period, occasions counted by kind (b, c, first, scheduled), deferred consults, refusals by model; no instant. `think_every_minutes` is **not** in it (coordinator, 2026-12-23, F-MT2-28): it stays in the cognition process's own log, and `ready` gains no field |
 | T-21 | `authoring/attributes/tests/strict_sources.rs`, `tools/cli/tests/run_report.rs` | N5: `attributes check --strict-sources` exits 1 naming `traits-mbti/us-adults-mbti` (`mbti-manual-1998`, verify) when a world samples it, 0 when the values are authored; the run report lists unverified sampled sources |
 
 **Not owned by MT-2's tests:** the LM's behaviour after a push (a model finding; Gate below), conversation behaviour
@@ -722,7 +785,7 @@ its evidence; an inapplicable item is `N/A` with the audited reason.
 | R-1 | Perceived-fact occasions multiply consults in busy places (every line heard) | in-process consults are cheap; C4 records wall time; LM seats are unaffected (their own triggers decide whether to call) |
 | R-2 | P3 fails for an owner not yet audited | C3's table; class (iii) stops the PR |
 | R-3 | RP-a slips | C3 (except movement), C1, C2, C7 proceed; C4–C6 wait (§9) |
-| G-MT2-1 | `drive` has no commitment motive: no shifts | MT-4 |
+| G-MT2-1 | `drive` has no commitment motive: no shifts, and a shift starting does not end a wait for an answer (nor any engaged act) | MT-4 |
 | G-MT2-2 | `drive` neither answers nor starts conversations | MC-2 |
 | G-MT2-3 | `shop-stock` disclosed everywhere (E-9 debt from N1-I6) | Q-EM-10's shop memory; `drive` then reads the remembered sign |
 | G-MT2-4 | No exactness on the server | stated; research runs use `run` |
@@ -732,7 +795,7 @@ its evidence; an inapplicable item is `N/A` with the audited reason.
 
 - **Base:** `origin/main` with RP-a merged for C4–C6 (C1–C3 except movement's provider, and C7, may start on the
   audit base); CC-d merged or its `reply_instant` change rebased onto `occasion_instant` (one function).
-- **Owner:** one implementation session, one worktree under `/Users/yuema137/mineworld-worktrees/`, one branch
+- **Owner:** one implementation session, one worktree, one branch
   `impl/mt2-drive-occasions`.
 - **Validation scope:** package-scoped tests through the slot wrapper; the real-binary tests of §4; CI by impact
   selection, with the one full-suite run the run-loop change triggers on the final head; no local full-workspace run.
@@ -761,14 +824,283 @@ yes to Q-MT2-1's reversal of LDL r4's rhythm default (red team C2).
 
 ## 11. Ledger (live)
 
-Not started. Implementation session, base, and evidence are recorded here.
+Implementation session: branch `impl/mt2-drive-occasions`,
+base `origin/main @ cc136fb04` (2026-12-22). RP-a #845 open at start:
+C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4–C6 wait.
 
 | Commit | Implementation | Validation | Review | Evidence |
 | --- | --- | --- | --- | --- |
-| C1 docs | [ ] | [ ] | [ ] | |
-| C2 motivation fixes | [ ] | [ ] | [ ] | |
-| C3 channel, publishers | [ ] | [ ] | [ ] | |
+| C1 docs | [x] `docs/decisions/ARC-398.md` (decision, premises, proof, options, amendments, N2 debt; audit tables filled in C3); notes appended to ARC-341, ARC-383, ARC-392; `MODULE_SPEC.md` §3.1 (occasion-provider contract and the `occasions:` line), `motivation` (record `form`/`input`, provider, absent component), economy `shop-stock.open`, §5.1 (when a seat is consulted; `drive`); INDEX regenerated. `cognition/README.md` row deferred to C6 (the crate does not exist yet). `docs/reference/` regenerated in C6 | [x] `scripts/check_decision_ids.py` (299 ids, index current); `scripts/check_doc_headings.py` (no duplicates); terminology: "occasion" is a host term, no CORE_CONCEPTS term redefined | [x] doc/design agreement checked against §§2–3; no instant in any specified record; E-4/E-9 wording quoted from §23 | §11.1 |
+| C2 motivation fixes | [x] F-MT2-2, F-MT2-3 (`next_occasion`), D7 skip-ahead, `FIELD_ROLES` (N3), `form`/`input` (N4), named tolerance (N1) | [x] `mineworld-motivation` tests, clippy; M-4, M-12, M-13, M-N3, M-skip, M-form | [x] no band value, threshold or MT-1 expectation changed; integers only | §11.2 |
+| C3 channel, publishers | [x] the trait, the `occasions:` line, `WorldPack::occasion_providers`; providers in motivation, needs, economy, group-activity, sleep, and conversation (after CC-d, in its own commit on top of the reviewed head); `shop-stock.open`; the owner and act audits in ARC-398. **Open:** `movement` (RP-a) | [x] T-15 per provider, T-13 part 1, clippy; M-15, M-D and six more; nine for conversation. **Open:** T-17 | [x] each provider reads its own pack's state; no instant in any `discloses`; an old `shop-stock` record decodes as open | §11.2; ARC-398 |
 | C4 run occasions | [ ] | [ ] | [ ] | |
 | C5 server, LM, default | [ ] | [ ] | [ ] | |
-| C6 drive | [ ] | [ ] | [ ] | |
-| C7 strict sources | [ ] | [ ] | [ ] | |
+| C6 drive | [x] `cognition/drive`, `pair-town`, reference; ways carry tags (F-MT2-36), `stay` (F-MT2-37) | [x] T-1 to T-6, T-10 to T-13, T-16, T-20; the town run, `evidence/mt-2/town-run.md` | [x] | §11.2, C6 addenda. F-MT2-43 to F-MT2-46 ruled and built; open: F-MT2-49, F-MT2-50 |
+| C7 strict sources | [x] `sampled_sources`, `attributes check --strict-sources`, the run report's `sources` lines, the MODULE_SPEC rule; `docs/reference/cli.md` regenerated | [x] T-21 (`strict_sources.rs`, `run_report.rs`); M-verify, M-strict | [x] authored conventions never flagged; stated as a pre-registration rule; a world that samples nobody prints nothing | §11.2 |
+
+### 11.1 Findings and bounded deviations (C1–C3, C7)
+
+| ID | Previous assumption | Evidence | Consequence |
+| --- | --- | --- | --- |
+| F-MT2-8 | T-18: a region-scoped `while:` on a half-life applies by each Person's place | the SDK refuses `while:` on a region's parameter entries (`ARC-380`, `ARC-384`), and motivation's half-lives are looked up by the person alone. A plain region entry decoded and was silently inert | every per-person field is listed in `FIELD_ROLES`, so a region entry is refused at its line. T-18 asserts both refusals; N3's town-wide leak cannot be written |
+| **F-MT2-9** | P5: `invite` changes the inviter's own `group-activity` record | the invitation is written on the invitee and disclosed to the invitee alone; `invite` stays offered. An inviting `drive` would invite again one second later, without end | **Ruled 2026-12-22 (operator): yes, and wait for the answer.** Design: the dated amendment of D-MT2-8 (four parts, margin 0 while waiting, a declared `kind`, a repeat stays accepted). A declined entry needs state, for the answer deletes the invitee's entry, so the inviter's record is a component and not a view of the invitees' |
+| F-MT2-10 | the `schedule` provider `next_part_start` is needed | every agenda part starts with an `agenda-changed` fact at its instant | no provider; E-4's occasion 3 is occasion (b) |
+| F-MT2-11 | `sleep` publishes only if availability moves | it does: available at the morning − `longest_minutes`, moved a day at − `shortest_minutes` | `sleep::next_offer_change`, on the occasions line |
+| F-MT2-12 | `economy` changes only at shop hours | a haggling proposal lapses with no fact | `next_proposal_lapse`, a lower bound, since a listed pack answers for all it owns |
+| F-MT2-13 | a parted pair talk again after a fact | the parted Process wakes and records nothing (`closing.rs`, `wake`) | published by `next_floor_change` |
+| F-MT2-14 | an eating Person can be seen as engaged | no pack discloses the meal Process | C6: `drive` keeps no engagement for eating; a view of it would be an owner's change |
+| F-MT2-15 | §3 D-MT2-4: `next_floor_change` is `until + 1` of a floor held by the Person or their partners | the floor clears at `until` itself (`floor.rs`; CC-d (ii) accepts a line at exactly `until`), and `speaking` and the `Busy` offer are shown to everybody in the place | `until`, for every speaker in the Person's place. A partners-only answer is late for an onlooker (mutant M-onlooker). An occasion per line heard is R-1's cost, unchanged: the line's own `spoke` is already one. An LM seat's own triggers decide whether it calls the model |
+| **F-MT2-16** | P5: `end-conversation` changes the actor's own view from `t + 1` | since CC-d a wordless farewell by somebody mid-line is accepted, states nothing and leaves the offer standing until their line ends | none in MT-2, whose `drive` says no lines. **MC-2** must close it before `drive` talks (keep the act engaged while its own floor is held, or disclose the pending farewell to the leaver) |
+| F-MT2-17 | D-MT2-3: CC-d's line end replaces `+ 1` in `occasion_instant` for a `spoke` fact | for a `Perceived` seat that would leave the view changed from `t + 1` with no consult until `until`, against P6 | C4: the line's end applies to `Addressed` seats only (`reply_instant` as merged); a `Perceived` seat keeps `fact.at + 1`, and the line's end reaches it as occasion (c) from this provider |
+| F-MT2-18 | T-13: no serialised Observation holds a value equal to a channel instant | CC-d discloses `speaking { until }`, which is the floor's end | C6: T-13 excludes `speaking.until`, disclosed by its owner on purpose (D-CCd C1), and only that |
+| **F-MT2-19** | P3: whoever sees a record change perceives a fact | where a world narrows a fact's audience, an onlooker sees the record change with no fact of theirs: `spoke` (`speaking`, the `Busy` offer), and, red team on #871, `group-activity`'s started, joined, left and ended (`participation`, `join`, `invite`'s availability), which `drive` reads | **Settled 2026-12-22, before C6:** the invariance claim is not stated for a world that narrows any of `group-activity`'s four membership facts below `place` (`ARC-398`, "Worlds the claim excludes", with the options not taken). No shipped world does. C6's cadence tests assert that their worlds narrow none. For `spoke` MC-2 decides, because `drive` reads neither `talk` nor `speaking` before it |
+| **F-MT2-20** | D-MT2-4, T-17: `movement` publishes `next_reach_change`, over a piecewise-linear walk | RP-a strides every walker once a world second and states each stride as an `arrived` heard in the walker's place, so no reach or view changes without a fact. Somebody left behind hears no departure, but heard the stride a second earlier and is consulted at the instant the walker is gone | no provider (as F-MT2-10). T-17 is the evidence instead: `systems/movement/tests/reach_change.rs`, 300 seeded towns, every second, every observer, with a control that fails |
+| **F-MT2-21** | D-MT2-6, P6: a seat owed a (b) at `t + 1` is not consulted at `t` by **any** kind of consult | with a stride a second, everybody watching a walker is owed a (b) at every second, so nobody watching would ever be consulted | deferred: a consult only the lattice or the channel called for. Made: one an earlier fact owes, and the first. Their instants are functions of the fact log, so I-MT2-4 stands; T-10 as designed. ARC-398 item 3, P6 and MODULE_SPEC §5.1 amended. **For the red team** |
+| F-MT2-22 | D-MT2-6: a `Perceived` seat's scheduled band runs at the window's start | an act not offered at `P` would be lost, where a legacy seat tries again at each lattice instant in the window | the band runs at `P` and at every later consult of the seat; between two occasions nothing new is offered, so the lattice still changes no fact |
+| F-MT2-23 | D-MT2-6: the channel is recomputed "after each consult of a `Perceived` seat" | a lattice consult would then move the horizon answers (`after` + 48 h) with the cadence | recomputed after facts were recorded, and for one seat after its own (c) came due |
+| F-MT2-24 | D-MT2-6: on resume (c) is recomputed "from the world at `start − 1`" | a save resumes at its head only; the state before the head's instant is gone | recomputed from the head's state, asked after `start − 1` for the seats still to be consulted at `start`. A change the facts of that instant made cannot be mistaken for one: its Person perceived them, so F-MT2-21 defers that consult in either run |
+| F-MT2-25 | F-MT2-10: `schedule` needs no provider | true of a `Perceived` seat, which hears `agenda-changed`; an external lockstep seat is shown its Person at steps only, and D-MT2-7 promises its `agenda` trigger at the part's start | `schedule` publishes `next_part_start` after all (the end of the Agenda in force, exact; `systems/schedule/tests/occasion.rs`). A `Perceived` seat gains nothing and loses nothing: the fact at that instant defers the consult to `t + 1` |
+| F-MT2-26 | D-MT2-7: the server pushes an observation frame to a session at a channel instant | the server already sends every session a fresh Observation at every sweep, once a tick | no code: the changed state is shown at the next tick, and no exactness is claimed for the server. `runtime/advance/town.rs`, named by the scope, is a test stub; the hosted seats' (c) lives in `hosted.rs`, `seats.rs` and `runtime.rs` |
+| **F-MT2-27** | I-MT2-1's second clause: a world whose LM seats set `think_every_minutes` encodes the base's facts byte for byte | D-MT2-7's extra steps move an LM seat's `feeling`, `agenda` and line triggers up to 30 s earlier, whatever the rhythm, so its facts move too | D-MT2-7 is implemented; the clause cannot hold with it. The first clause (no `drive` seat, no lockstep seat) is untouched. **Settled 2026-12-23 (coordinator), with F-MT2-40:** the extra steps stay, for people answer when the other stops talking |
+| F-MT2-28 | T-20: the run report states `think_every_minutes` | `run` does not know it: the cognition process reads its own configuration and `ready` carries cursors only | **Settled 2026-12-23 (coordinator):** it stays in the cognition process's own log; no field on `ready`. T-20 amended |
+| F-MT2-29 | D-MT2-7: configs that relied on the rhythm state 60 | no World Pack, example or gate fixture runs on it. LDL's acceptance session does | `test_lockstep_daily_life.py` states `think_every_minutes = 60`. LDL's finished gate script (`evidence/lm-daily-life/session.sh`) and archived session configs are records and are not edited: a rerun must add the line |
+| F-MT2-30 | D-MT2-6, resume: "an answer that comes due at the resumed instant is owed" | killed before anything moved the clock off the world's first instant, a resumed run took what holds from that instant on (shops opening at the 07:00 a world begins) for a change that came due there, and consulted every seat at once | nothing comes due at genesis (`Occasions::settle`). Found by T-2's kill at the first consult; mutant M-genesis |
+| F-MT2-31 | N5 (red team on #871, B2) | `attributes lock` without a value pins the drawn value as `locked`, which `--strict-sources` and the report passed over | a `locked` entry under an unverified distribution counts, worded "pinned, provenance unknown", and is refused under strict; `ruled` and `authored` are exempt. Mutants M-pinned, M-pinread |
+| F-MT2-32 | D-MT2-8: `food: [eat, { buy: { nourishes: true } }, …]` | a carton of milk nourishes and is drunk, not eaten: `buy` would take it, `eat` never would, and the Person would buy again | `drink` stands after `eat` in the default list, and both take only a kind that nourishes the Person |
+| F-MT2-33 | D-MT2-8: sleep is an engaged act that a stronger motive may end | a sleeper is offered `walk-to` and `eat` as available, and no list holds `wake`: a famished sleeper would walk while asleep | a sleeper decides nothing; the alarm or the body wakes them. Test `a_sleeper_decides_nothing` |
+| F-MT2-34 | D-MT2-6, resume (found by `drive_cadence` on `pair-town`) | a run stopped at the second its people woke asked `needs` about the second before, when the state did not exist: a panic in a debug build, a clamped answer in a release build | `Occasions::settle` does not ask for a seat that was told a fact at that second: the latency puts its consult off anyway |
+| F-MT2-35 | I-MT2-8: a walk into a shop that closes on the way | the offer has no act that ends a walk, so the Person would enter it closed | with nothing else chosen, `drive` asks `move` to where it stands, which ends the walk. Test `a_walk_into_a_shop_that_has_closed_is_stopped` |
+| F-MT2-36 | D-MT2-8: the `tags` filter reads a destination's disclosed tags | only places one doorway away disclose theirs; `ways` carries none by contract (`MODULE_SPEC`, `ARC-363` item 3) | **Ruled 2026-12-22 (operator): yes, for everybody.** `ways` carries each place's tags for every Controller, and no occupants, stock or name (`ARC-281`, `ARC-363`, MODULE_SPEC). Tests: `systems/movement/tests/ways.rs`, `cognition/drive/tests/door.rs`, the SDK's, the LM controller's and the agent adapter's |
+| F-MT2-37 | D-MT2-8: `people: present` | who is in another place is never disclosed, and the current place is never a destination: the filter never matches | **Ruled 2026-12-22 (operator): go to an open café or the park and stay** until somebody comes, a stronger need arises or it closes. `stay: true`; D-MT2-8's second amendment |
+| F-MT2-38 | T-13: no serialised Observation holds a value equal to a channel instant | the morning a `sleep-until` offer names, and the sleeper's own `alarm` after accepting it, are 07:00, which is also when pair-town's café opens and `economy` names. `sleep`'s part of the channel names only when that offer changes | T-13 exempts those two values, besides `speaking.until` (F-MT2-18). Mutant M-ahead (a real channel instant in the `motives` record) is still caught |
+| **F-MT2-39** | D-MT2-6, resume: what came due at the resumed instant is asked of the save's state | the instant's own events may have removed it: a line's end takes the `speaking` record away and states no fact. A run stopped at that second lost the consult, for in-process and lockstep seats alike (I-MT2-6); a lockstep seat was refused as `SeatStateUnavailable` | `mineworld_persistence::world_before` (new, read-only, additive) rebuilds the world as it stood a second earlier from the newest snapshot before it, and `Occasions::settle` asks that one. It also replaces F-MT2-34's guard. Cost: one more partial re-execution at a resume, only when a seat listens to the channel. Tests: `a_run_killed_as_a_line_ends_still_consults_who_was_waiting`, `the_world_before_an_instant_is_the_twin_that_never_reached_it`; mutants M-9, M-after, M-before, M-clock |
+| **F-MT2-40** | F-MT2-15, F-MT2-27: an LM seat's own triggers decide whether it calls the model at an extra step | they fire on a line that has ended, so two LM seats answer at each line's end instead of at the next 30 s step. Scripted Market Town pair, one world day, consults other than the rhythm's: fixed thank-yous 81 (RP-a: 140), farewells 65 (RP-a: 108). The unbudgeted, never-repeating loop: 454 in 0.3 world hours when the test's 600 s ran out (RP-a: 743 in 6.2), so `test_a_wording_varied_loop_…` fails | **Settled 2026-12-23 (coordinator): kept.** People answer when the other person stops talking. **Every paid run sets `consult_minutes` and a call budget.** The test's first lane has a 20-minute budget instead of none, so that it ends; its claim (the loop itself outlasts 11 minutes, and `consult_minutes = 11` bounds it) is unchanged |
+| F-MT2-41 | C7: the rhythm is off by default | `test_daily_seat.py` relied on the old default and failed on the pushed head `9e53a0c2e` too | the test asks for 60; no assertion changed. The farewell test counts a goodbye dropped from the hold (`dropped_held`) with one suppressed on arrival: a seat stepped at a line's end is holding it when the pair parts |
+| F-MT2-42 | T-3: frequency follows from `ei` alone | group-activity ends an activity after `activity_length` (3 600 s) if nobody left before. Two reserved people part by themselves after 46 min; everybody else is parted by the hour | the reference models the rule. How often people meet still follows from `ei`; how long, only for the reserved. Two rules were missing from the first reference table and were found by the run: this one, and that each stride is a perceived fact, so a walker is asked in the second they arrive |
+| **F-MT2-43** | D-MT2-8: ties are broken by a hash with no instant in it; an unanswered invitation is forgotten when it lapses | a person asks the same person again every 30 min: 59 times in three days in one run, with willing people beside them (`evidence/mt-2/town-run.md`) | **Ruled 2026-12-23 (operator): they may decline.** Built: D-MT2-8, third amendment, 1 and 2 |
+| **F-MT2-44** | D-MT2-8: `invite` when the other is free in the same place | an invitation reaches 3 m, and no entry walks up to somebody | **Ruled 2026-12-23 (operator): walk up, then decide.** Built: `approach`, after `invite` in the list, for whoever is in reach is asked first |
+| **F-MT2-45** | D-MT2-8: sleep is `walk-to` home, then `sleep-until` | a person with no home never sleeps | **Ruled 2026-12-23 (operator): where they are, when the need is extreme.** PS-1's overcome by sleep does it; no code in `drive` |
+| **F-MT2-46** | D-MT2-8: `sleep: [sleep-until, walk-to home]` | under three-process sleep, people walked between home and the café or the park for up to an hour after waking (14 round trips in one run of the first town run, unnoticed then) | corrected: `stay: true` on that walk (third amendment, 7) |
+| **F-MT2-47** | T-13: no serialised Observation holds a value equal to a channel instant | an invitation states its own end; the channel names the second after it. With refusals, a person sends two invitations a second apart, and the two coincide (115744 and 115745 in pair-town) | the test exempts an invitation's `until` for its sender and holder, as it does `speaking.until`; this loosens it. Any other field is still compared |
+| **F-MT2-48** | T-3's reference: who is asked first in one second | it asked Ivy before Ed; the roster is sorted by name (`WorldPack::seats`), and `ARC-392` asks in roster order | the generator corrected from the rule; 9 of its rows move by one second, all refusals |
+| **F-MT2-49** | the ruling on F-MT2-43: whoever does not want company says no | 84 to 86 % of `drive`'s invitations are declined, each taking 30 from the inviter's regard, and one person asks up to ten others within minutes (`evidence/mt-2/town-run.md`) | measured, no cap added (coordinator, 2026-12-24). Open: whether a refusal should cost that much regard; `drive` does not read regard |
+| F-MT2-50 | D-MT2-8: ties between foods are broken by a hash | one person bought almost only apples and walked to the store all day | open, a separate item: prefer the more filling food |
+| F-MT2-51 | D-MT2-4: a host reads `occasions` and `lattice` from the seat's model | main's `LeavesOwnWill` (`ARC-407`) wraps every fallback and did not have them; both are required of a `SeatModel`, so the merge would not compile | the wrapper passes on both; a unit test, and `drive_cadence` runs `drive` as a fallback against `drive` itself |
+| D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
+| D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
+| D-3 | the run report names each sampled attribute's status | a sampled world has dozens | counts by status, and one line per unverified source; nothing for a world that samples nobody, so bundled worlds' summaries do not move |
+| D-4 | `shop-stock.open` moves recorded observation fixtures | the fixtures are recorded by hand and read, never compared with a live run; an old record decodes as `open: true` | not re-recorded here |
+
+### 11.2 Validation and mutants (2026-12-22, Darwin/arm64, base `cc136fb04`, through the slot wrapper)
+
+| Package or test | Result |
+| --- | --- |
+| `mineworld-motivation`, `-presence` (27), `-needs` (22), `-economy` (72), `-group-activity` (19), `-sleep` (43), `-installed-systems` (8), `-sdk` (35), `-worldpack` (158), `-test-support` (22), `-attributes-model` (71) | PASS |
+| `mineworld-consumption` | PASS (needs' T-15 lives here; two first-draft expectations of that new test were wrong by hand and were recomputed, and only that test target was rerun) |
+| `mineworld-cli`: `run_report`, `attributes_resolve`, `attributes_builtin`, `attributes_labels`, `traits_mbti_only`, `ac5_takeover`, `shop_hours`, `cadence_invariance`, `run_restart`, `reference` | PASS |
+| `mineworld-cli --test decisions` | FAIL, one of 7: `with_no_decision_list_run_prints_what_the_base_printed`. **Pre-existing:** the base prints the same fingerprint `f06956420fd73c2b` against the golden's `cf0f0e0aca891d4e`; every count agrees. This branch moves nothing there |
+| `mineworld-cli --test price_reporter` | FAIL, one of 5: `clerk_publishes_and_keepers_follow`. **Pre-existing:** the same assertion (one refused publish, expected none) fails on the base |
+| `cargo clippy --all-targets -D warnings` on the 13 changed packages | PASS |
+| `needs_rows_parity` | NOT RUN (ignored: it needs Godot) |
+| Full workspace, GitHub CI | NOT RUN locally (R-LOAD-1); CI does not gate |
+
+| Mutant | Planted | Caught by |
+| --- | --- | --- |
+| M-4 | `next_band_change` one second late | `the_band_change_instant_is_exact` |
+| M-12 | no change in the horizon answered "never" | `nothing_within_the_horizon_answers_the_horizon` |
+| M-13 | an absent balance answers `None` | `a_person_without_a_balance_still_has_food_and_sleep_changes` |
+| M-N3 | the half-life left out of the scoped fields | `a_region_scoped_provision_on_a_half_life_is_refused_at_load` |
+| M-skip, M-kss | the KSS bound a twelfth of itself | motivation `the_band_change_instant_is_exact`; needs `awake_every_three_process_answer_is_a_word_changing` |
+| M-form | food labelled `owned` | `every_person_in_a_needs_world_has_food_and_sleep` |
+| M-15 | shop hours one second late | `a_shops_daytime_hours_are_exact_for_everybody` and one more |
+| M-lapse | only the buyer's own proposals counted | `a_full_sellers_first_lapse_…`, `a_proposals_lapse_is_exact_…` |
+| M-invite | an invitation's lapse one second late | `each_invitation_a_person_holds_…` |
+| M-morning | the morning's move forgotten | `awake_the_offer_changes_at_17_00_and_06_45` and one more |
+| M-felt | needs' word one second late | four needs tests |
+| M-D | a Controller crate names `next_band_change` | `no_controller_client_sdk_or_protocol_names_the_channel` |
+| M-list | a provider listed twice | `every_type_on_the_occasions_line_…` |
+| M-verify | the distribution's own mark ignored | `a_marked_distribution_is_unverified_…` |
+| M-strict | the flag ignored | `strict_sources_refuses_…` |
+
+16 of 16 caught. The rest of §4.1 belongs to C4–C6.
+
+**Addendum: `conversation`'s provider, on `origin/main @ e2a54383c` (CC-d) merged into the reviewed head `9e53a0c2e`.**
+
+| Package or test | Result |
+| --- | --- |
+| `mineworld-conversation` (56, six of them T-15), `-installed-systems` (8), `-sleep` (46) | PASS |
+| `mineworld-worldpack` (158) | FAIL, one: `social_cafe::a_person_at_the_counter_can_talk_to_alice`. **Pre-existing on main:** the same assertion fails at `e2a54383c` (`Busy`, expected `TooFarAway`). The test says two lines at one instant, and since CC-d the first still holds the floor. Not fixed here |
+| `mineworld-cli`: `decisions`, `price_reporter`, `reference`, `cadence_invariance`, `reply_consults`, `run_report`, `shop_hours` | PASS (one `shop_hours` test is ignored). The two that failed at the milestone pass on the merged tree |
+| `cargo clippy --all-targets -D warnings` on conversation and installed-systems | PASS |
+| Other CLI tests, full workspace, GitHub CI | NOT RUN |
+
+| Mutant | Planted |
+| --- | --- |
+| M-floor | a line's end one second late |
+| M-onlooker | only lines by or to the Person |
+| M-anywhere | lines said in other places too |
+| M-parted | a parting's end left out |
+| M-absent | a parted partner elsewhere counted |
+| M-lift | the gap alone, a line still being said ignored |
+| M-gap | the gap one second late |
+| M-forgot | a forgotten line one second late |
+| M-history | forgetting left out |
+
+Nine of nine caught by `systems/conversation/tests/occasion.rs`. M-absent survived the first draft, whose walk stopped
+before the needless answer at 401; the test now asks for the answer directly.
+
+The results above the addendum are for the final tree of the milestone; C2 and C3 were not built as separate commits.
+
+**Addendum: C4 and C6 (2026-12-23, on RP-a `4c7ff6cfb` merged, not pushed).** T-2, T-10, T-12 and T-13 part 2 are in
+`tools/cli/src/run/drive_tests.rs` and T-20 in `tools/cli/tests/drive_cadence.rs`, not in the files §4 names: the first
+four need a run that stops at any second and a watched model and channel, which only the crate's own harness has.
+
+| Package or test | Result |
+| --- | --- |
+| `mineworld-drive` (20), `mineworld-group-activity` (20) | PASS |
+| `mineworld-cli` bin tests `run::` (12); `drive_cadence` (3); `cargo clippy --all-targets -D warnings` on `mineworld-cli` | PASS |
+| `mineworld-cli`: `reference`, `reply_consults`, `price_reporter`, `run_restart`, `motivated_town`, `run_report` | PASS |
+| `mineworld-cli`: `shop_hours` (3 of 4), `lockstep_run` (3 of 13) | PASS; the rest are `#[ignore]`d and were not run |
+| `mineworld-cli --test interaction_runs` | FAIL, one of 3: `a_longer_gap_and_a_shorter_lifetime_change_the_world_as_configured` (1 116 acceptances with and without a 60 s lifetime). **Pre-existing on main:** the same assertion fails at `e2a54383c` (1 091 and 1 091) and at RP-a `4c7ff6cfb` (1 116 and 1 116, this branch's counts) |
+| `mineworld-cli --test decisions` | FAIL, one of 7, expected: the 11 new `occasions` lines; the golden is re-recorded after #845 |
+
+| Mutant | Planted | Caught by |
+| --- | --- | --- |
+| M-1, M-2, M-6, M-7, M-14, M-17, M-wait, M-asked, M-asleep, M-stop, M-feeds | `drive`'s choice, view and doors | `cognition/drive/tests` |
+| M-lapsed, M-declined, M-leak | a lapsed invitation shown; a decline not shown; anybody shown another's | `an_inviter_sees_their_own_invitations_until_they_lapse` |
+| M-ahead (M-11's Observation half) | a channel instant in the `motives` record | T-13 part 2 |
+| M-16 | an inviter not shown their own invitations | T-12, T-10, T-13 part 2 |
+| M-3 | no perception latency | T-10 and three more |
+| M-genesis, M-told, M-elapsed, M-5 | the occasion loop | the `run::` tests |
+| M-after | the resumed state asked instead of the one before it | `a_run_killed_as_a_line_ends_…`, T-2 |
+| M-before, M-clock | the world rebuilt one input too far; its clock left behind | `the_world_before_an_instant_…` |
+| M-8 | `rule` given `Perceived` occasions | `reply_consults` |
+| M-10 | the rhythm's default back at 60 | `test_a_rhythm_of_zero_is_the_default_…` |
+| M-9 | what is due at the resumed instant forgotten | `a_run_killed_between_two_seats_of_one_channel_instant_consults_the_second` |
+| M-first | a first consult put off | `only_a_consult_no_fact_and_no_beginning_owes_is_put_off` |
+
+M-9 and M-first survived until those two tests were written. M-inviter, which dropped only the subject check, is
+equivalent: `presence` drops a record that is not about the subject. M-leak replaces it.
+
+| Suite, 2026-12-23 | Result |
+| --- | --- |
+| `mineworld-persistence` (37); 16 of 17 further packages: motivation, needs, consumption, economy, sleep, schedule, movement, presence, installed-systems, decision, rule-controller, motivated, attributes-model, sdk, worldpack, server | PASS |
+| `mineworld-conversation --test conversation_and_presence` | FAIL, one of 14, **from RP-a**: `each_pack_writes_its_own_state_and_reads_the_others` passes at `e2a54383c` and fails at `4c7ff6cfb` |
+| `clients/agent` (376, 1 skipped); T-14 | PASS |
+| `cognition/lm-controller`, before F-MT2-39 to F-MT2-41 | 1123 passed, 12 failed. Two were F-MT2-41's. Three, `test_lockstep_closings`, fail on this branch only: F-MT2-39, F-MT2-40, F-MT2-41 |
+| the other seven | FAIL, **not from MT-2**: `test_controller_server` (a, c; b fails now and then), `_unconfirmed_leave`, `_supervised_process` and `_lockstep_daily_life` fail at `e2a54383c` too; `_controller_resilience` and `_lockstep_run` fail at RP-a `4c7ff6cfb` and pass at `e2a54383c` |
+| `client_2d_interact_stub` (6, Godot 4.7.2) | PASS |
+| The channel's cost (D-MT2-6: lattice off at most 1.5 × lattice every 900 s) | PASS: pair-town, 10 days, seed 1, three runs each: 0.33 to 0.35 s of processor time off, 0.48 to 0.50 s on |
+
+**Addendum: C6, second part (2026-12-23, `6f576bf3d` to `c1005e6f5`, not pushed).** F-MT2-36, F-MT2-37, T-3, T-16 and the
+town runs ([`evidence/mt-2/town-run.md`](evidence/mt-2/town-run.md)).
+
+| Package or test | Result |
+| --- | --- |
+| `mineworld-movement`, `-drive`, `-rule-controller` (111), `-motivated` (69); clippy on movement, drive and `mineworld-cli` | PASS |
+| `mineworld-cli`: `run::drive_tests` (5, T-3 with them), `shop_hours` (4, T-16 with them; 1 ignored), `drive_cadence` (3), `reference` (9), `client_2d_interact_stub` (6, Godot) | PASS |
+| `clients/agent` | 373 of 377 passed at `aaf0456ba`. Four live tests failed **because of this PR**: `me.places` took the room of the `walk-to` offer in a full view. Fixed in `c1005e6f5`, with a regression test; those four and the view tests (54) pass there. The whole suite was not run again |
+| `sdk/python` without `test_real_resume.py` | FAIL, one of 169: `test_real_server::test_two_seats_hold_one_conversation_…` speaks to somebody who is still speaking (`busy`). It fails in the RP-a lane too |
+| `sdk/python/tests/test_real_resume.py` | INCONCLUSIVE: hung at its first test and was stopped after ten minutes. The RP-a lane's run stopped at the same test |
+| `cognition/lm-controller` | 1127 passed, 7 failed, 2 errors. The seven are the ones listed above. The shortened loop test passes |
+| the two errors: `test_milestone_d_100_days.py` | FAIL every time, **origin not established**. Alice's answer is refused as `not_offered`, apparently while the visitor's line is still being said (`ARC-393`). The same with the old `situation.py`, so not the tags in the prompt. Not compared with main |
+
+| Mutant | Planted | Caught by |
+| --- | --- | --- |
+| M-kind, M-who | a way without tags; a way that counts who is there | `systems/movement/tests/ways.rs` |
+| M-near, M-leave, M-closed | far tags ignored; `stay` ignored; staying in a closed café | `cognition/drive/tests` |
+| M-late | the band's change one second late | T-3 |
+| M-7, M-14, M-15 again | as in §4.1 | package tests, which run first; T-3 and T-16 were not shown to catch them |
+
+**Addendum, 2026-12-24: after the merge of main.** main was merged at `dc0273b48`, then at `b72b5cb42` (#902). By the
+coordinator's decision the open checks are left to GitHub CI on Linux and are **not run** locally.
+
+| Check | Result |
+| --- | --- |
+| at `dd735ba16` or its code (before #902): `cargo check --workspace --all-targets --locked`; `mineworld-drive`, `-decision`, `-server`; `run::drive_tests` with T-3 and T-13; `drive_cadence`; `shop_hours`; `ruff`, `pyright` | PASS |
+| `decisions` | 6 of 7 PASS at `0e1e0da09`; the seventh, the golden, was re-recorded and NOT RUN since. The file differs from main's at `b72b5cb42` by eleven new `occasions` lines and nothing else, and #902 did not change main's |
+| Python tests that start no server: `clients/agent` 329, `sdk/python` 164 | PASS |
+| the same, `cognition/lm-controller` | 1010 passed, 1 FAILED **because of this PR**: `test_scheduled_seat::test_an_action_answered_before_a_handback_does_not_blind_the_rejoined_seat` (from #893) relied on the thinking rhythm that is now off by default. It declares the rhythm since `769db6d95`; its file passes, 7 of 7, and fails again when its bug is put back. The whole suite was not run again |
+| anything on the head with #902 in it | NOT RUN locally |
+| the other packages that `scripts/ci_impact.py` selects (it selects the full suite), the other CLI tests, clippy, the Python tests that need a server, `test_milestone_d_100_days`, `test_real_resume`, Godot, removability | NOT RUN, left to CI |
+| 20 mutants on the rulings of 2026-12-23 and on `LeavesOwnWill` | NOT RUN yet; they wait for the slot |
+| AC-MT2-9, the Haiku session | NOT RUN; after the red team's PASS |
+
+**Red team on #871 at `763cba136` (2026-12-24): PASS on the code.** Recorded from it:
+
+- L1, to F-MT2-49: the largest cause of the refusals is that `act_from` for company is also the threshold for accepting.
+  The first follow-up separates the two as declared data.
+- L2: who changes without choosing `drive` is listed in the PR description (old saves of worlds with `group-activity`, LM
+  seats, outside agents, the 2D client).
+- L3, **for FN-1**: `systems/needs/src/occasion.rs` finds hunger's next change by bisection, which is right only while hunger
+  just rises. FN-1's branch does not have this file, so its merge will conflict in `motivation/src/next_change.rs` only, and
+  this one would stay wrong without a conflict (a change told too late).
+
+**The two errors of `test_milestone_d_100_days`: cause found, not MT-2's.** The test's scripted model read only the prompt
+line `I can talk to:`. Since CC-d (`e2a54383c`, `ARC-393`) somebody who has just begun to speak is named in `When that line
+ends I can talk to:`, so the model answered nobody and the shared setup of both tests failed. It happens on unmodified
+`e2a54383c` too (`pr-conversation-closings.md` §15.6). #859 (`3402ec52d`) taught the model the second line. The revisions
+that failed here (`aaf0456ba`, `c1005e6f5`) had `e2a54383c` and lacked #859; `763cba136` has both. CI run 51614046858 shows
+whether that is all.
+
+**Addendum, 2026-12-24: CI on `763cba136` was red because of this PR** (run 51614046858, cancelled by the coordinator).
+
+| Red | Cause | Fix |
+| --- | --- | --- |
+| `fast`, `removability-shard (3d, 1/6)` | the merge of #902 was clean for Git and did not compile: its new test uses `reply_instant`, here `occasion_instant`. It was pushed without a workspace check | the test uses the new name. After every merge, `cargo check --workspace --all-targets` comes first |
+| `python 1/4` on three systems | `pyright`: private imports in `test_occasion_push.py`. The addendum above lists `pyright` as PASS; that was wrong for this file | the imports are marked like the other tests' |
+| would have followed: `sleep_until`, `posture_life`, `lakeside_bodies` | they compare whole run summaries, which gained `occasions` lines | re-recorded; only `occasions` lines were added (11; 10, 11, 11; 10) |
+
+Validated at `872935878` (main `fb1660030`, #900): workspace check; clippy with all features; `mineworld-rule-controller` 115;
+`mineworld-drive` 38; `decisions` 7; `sleep_until` 2; `posture_life` 7; `lakeside_bodies` 4; `test_lockstep_closings` and
+`test_occasion_push` on the built binary, 5; `pyright`, `ruff` and the Python tests without a server (1011, 329, 164): PASS.
+main `a66b44637` (#910) was merged after that, at `f87726fb0`: `pyright`, `ruff` and the Python tests without a server
+(1115, 329, 164) PASS; a Rust build of that tree is NOT RUN locally and left to CI.
+
+**Mutants.** 16 of the first 17 were caught. `N-pursue` (walking up to somebody does not count as something a Person is
+doing) survived; `walking_up_to_somebody_is_kept_until_another_motive_is_a_band_stronger` was added for it. On `3b90cccb0` it
+and the remaining three, `N-town`, `M-ahead` and `N-wrap`, are caught as well: 20 of 20.
+
+**The committed saves of `visitor-in-flats`** held `group-activity` 3, so this PR made them unreadable. Both are recorded
+again (`SOURCE.md` there). Their reader, `client_3d_undrawn`, is `#[ignore]`d and in no CI job; run by hand on the new files,
+3 of 3 PASS.
+
+**`drive` seed 1 on `763cba136`:** the same 8 829 facts, byte for byte, as the run of `15706239f` in `town-run.md`.
+
+**Addendum, 2026-12-24: CI on `55c00b482` was red because of this PR** (run 51628774869).
+
+| Red | Cause | Fix |
+| --- | --- | --- |
+| `python 3/4`: `test_inspect_claims_run` (#910) | an LM person is asked more often, so Bob repeats the rumour 84 times. In 83 the report says `told`; in one his prompt held only his own earlier line, and it says `own`. The origin is Alice's first line in all 84 | the first repeat must be `told`, later ones `told` or `own`; the origin is still Alice's every time |
+| `python 4/4`: `lockstep_run`, 2 of 11 | they pinned 5 760 steps and 96 handbacks: a step each 30 s and no other. D-MT2-7 adds steps where the Person's state changes with time: 5 929 (169 more) and 2 913 (33 more, so 98 handbacks) | every stride instant is still required, none missing and none twice, and at least one more; the printed totals must equal what the child received |
+| `removability-shard (lm, 4/6)`: `decision_models` | `drive` in Social Café, which has no `motivation`, does almost nothing: 579 facts in ten days, under the floor of 1 000 (with `motivation`, 2 317) | the test's own copy of the café enables `motivation`, for every model; the floor is unchanged |
+| the same shard: `social_composition`; `inspect` would have followed | `group-activity v3` in the expected composition | v4 |
+
+The `lockstep_run` tests were listed above as `#[ignore]`d and not run; reading them did not show the failure, running them
+does.
+
+Ten jobs of that run were red when it was replaced, and all ten had one of these causes.
+
+Validated locally on the tree of this commit: `cargo check --workspace --all-targets`; clippy for `mineworld-cli` with all
+features; `decision_models` 1, `inspect` 4, `social_composition` 6; and every `cargo test` command of the `python` layer:
+`lockstep_run` 11, `worded_parity` 1, `milestone_d` 1, `correction_memory` 1 and 3, `price_reporter_lm` 2;
+`test_inspect_claims_run`; `client_3d_undrawn` 3: PASS.
+
+**`20e4edee0`:** `test (4/6)` was red although its 310 tests passed: `drive_as_a_fallback_is_asked_when_drive_itself_would_be`
+left its scratch folder behind. Fixed in `28f7240c7`; `check_scratch.py left` then finds nothing under `target/tmp`.
+
+**Merge with main `cc3605f50` (#914, #924, #925, #942), 2026-12-24.** Git merged it cleanly, and the Python did not run: #924
+renamed `_component` and `_whole` of `controller/situation.py` to `component` and `whole`, which `_invited` still called by
+their old names. Both callers are fixed; the functions are otherwise unchanged. Where the changes meet in meaning:
+
+- `received` (#924, off by default) is offered last in a step, after `feeling` and the agenda part, and joins them, so the
+  steps D-MT2-7 adds only let a gain be noticed sooner.
+- A gain that no model answered only joins the next thought. With the rhythm off by default there is no hourly thought to
+  join, so it waits for the next feeling, agenda part or line. #924's own tests run with `think_every_minutes = 0`.
+- The two-part answer (#921, off by default) takes its account of the world from the same `told()` as the one-part answer, so
+  it shows the open invitations too.
+- #925 changes only the checks of the memory scale gate.
+
+Validated on this tree: `ruff` and `pyright`; every test file of `cognition/lm-controller` that starts no server (100 of 144
+files, 1 293 passed, 5 skipped); `sdk/python` 173; `cargo check --workspace --all-targets`: PASS. The merge changes no Rust
+but two client tests, so the Rust evidence on `3b90cccb0` stands.

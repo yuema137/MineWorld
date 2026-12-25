@@ -1,0 +1,22 @@
+[package]
+name = "mineworld-drive"
+description = "The drive decision model: a no-LLM controller that compares a person's needs, by band, and does the first thing the world offers for the strongest."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+# What a consult reads and what a choice submits, and the readers and request builders the models share.
+mineworld-contracts = { workspace = true }
+mineworld-decision = { workspace = true }
+mineworld-rule-controller = { workspace = true }
+mineworld-conversation = { workspace = true }
+mineworld-group-activity = { workspace = true }
+mineworld-movement = { workspace = true }
+mineworld-packages = { workspace = true }
+# The parameter block's JSON Schema, for the generated reference (ARC-90).
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

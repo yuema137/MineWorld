@@ -198,7 +198,7 @@ async fn joined(server: &Server, until: &str, after: u64, limit: Duration) -> Jo
         seen,
         "a live `{until}` reached the joined client in {limit:?}"
     );
-    client.send(json!({ "t": "leave" })).await;
+    client.leave().await;
     Joined {
         facts,
         observations,
