@@ -48,7 +48,7 @@ resolver = "2"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97.1"
-license = "MIT"
+license-file = "LICENSE"
 authors = ["Yue Ma"]
 
 # One authoritative version per dependency across the workspace. A crate that needs a

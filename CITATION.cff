@@ -7,9 +7,9 @@ version: 0.1.0
 authors:
   - family-names: Ma
     given-names: Yue
-license: MIT
+license-url: https://github.com/yuema137/MineWorld/blob/main/LICENSE
 repository-code: "https://github.com/yuema137/MineWorld"
-abstract: "MineWorld is an open-source framework for building persistent, modular living game worlds, composed from independent entities, simulation systems, controllers and presentation layers."
+abstract: "MineWorld is a source-available framework for building persistent, modular living game worlds, composed from independent entities, simulation systems, controllers and presentation layers."
 keywords:
   - game framework
   - living worlds
