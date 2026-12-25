@@ -18,6 +18,8 @@
 //!              deduction_enabled   whether lateness costs money, default false (`ARC-287`, I-LE2-4)
 //!              per_late_minute     minor units per minute late, 0 … 10 000, default 10
 //!              cap_per_shift       minor units at most per shift, 0 … 1 000 000, default 600
+//!              produce_permille    per mille of each produced count, after proration, 0 … 2 000, default
+//!                                  1 000; written into the section's encoding only when set (ARC-386)
 //! roles        actor = the employee, target = the employer, place = the workplace
 //! ```
 //!
@@ -63,6 +65,11 @@ mineworld_sdk::parameters! {
         /// staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule
         /// through its consequence. Requires `notices`.
         announce_topic: AnnounceTopic = AnnounceTopic::OFF, AnyTopic;
+        @omitted at default {
+            /// Per mille of each `produces` count a shift yields, after its proration by time present,
+            /// rounded down: 1 000 is the job's own output, 500 half, 0 none (`ARC-386`; T5's supply cut).
+            produce_permille: u32 = 1_000, 0 ..= 2_000;
+        }
     }
 }
 

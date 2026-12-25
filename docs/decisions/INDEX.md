@@ -210,6 +210,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
 | [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
 | [ARC-385](ARC-385.md) | Scheduled, ballot-free enact and repeal of Provisions; `provision-enacted` schema 2 |
+| [ARC-386](ARC-386.md) | `employment`'s `produce_permille`; `parameters!`'s opt-in `omitted at default` group |
 | [ARC-387](ARC-387.md) | The macOS CI jobs may run on the operator's Mac, through a self-hosted runner that refuses fork code |
 | [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
 | [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
