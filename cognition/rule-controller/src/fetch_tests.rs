@@ -7,7 +7,9 @@ use mineworld_contracts::{
     Location, Observation, PerceivedEntity, PlaceId, ProcessId, Rejection, RejectionCode,
     SimDuration, SpatialRequirement, Tag, Tags, WorldTime,
 };
-use mineworld_movement::{Passage, Passages, WalkTo, Ways, move_offer_requirement};
+use mineworld_movement::{
+    Passage, Passages, WALKING_SPEED, WalkTo, WalkingSpeed, Ways, move_offer_requirement,
+};
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
 
@@ -79,6 +81,8 @@ struct Scene {
     ways: Option<Vec<(u64, u8, i32)>>,
     /// My disclosed job: workplace, from, until; `None` discloses no record.
     job: Option<(u64, &'static str, &'static str)>,
+    /// My own walking speed, mm/s (`gait`); `None` discloses no record.
+    speed_mm_s: Option<u32>,
     /// The instant, in world seconds.
     now: i64,
 }
@@ -95,6 +99,7 @@ impl Scene {
             stock: None,
             ways: None,
             job: None,
+            speed_mm_s: None,
             now: MORNING,
         }
     }
@@ -181,6 +186,9 @@ impl Scene {
                 })
                 .collect();
             mine.push(ComponentRecord::new::<Ways>(id(ME), json!(ways)));
+        }
+        if let Some(speed) = self.speed_mm_s {
+            mine.push(record(ME, "gait", json!({ "speed_mm_s": speed })));
         }
         if let Some((workplace, from, until)) = self.job {
             mine.push(record(
@@ -790,6 +798,37 @@ fn the_errand_fit_counts_the_round_trip_once_and_the_commute_lead() {
     };
     assert!(fits(edge), "at the edge the errand fits");
     assert!(!fits(edge + 1), "a second later it would make me late");
+}
+
+/// S35 N-i §2.1 rule 1 with `ARC-391`: the fit counts the walk at my own disclosed speed. At 300 mm/s the deli
+/// (30 m, 2 doors) is 103 s away, not 26 s, so an errand that a person of the default speed still fits in would
+/// make a slow walker late; theirs fits at their own, earlier edge.
+#[test]
+fn the_errand_fit_counts_the_walk_at_my_own_speed() {
+    let pace = SimDuration::from_seconds(900);
+    let commute = Commute::default();
+    let shift = MORNING + 3_600;
+    let base = Scene {
+        job: Some((STORE, "07:00", "12:00")),
+        ways: Some(vec![(STORE, 1, 10_000), (DELI, 2, 30_000)]),
+        ..far_shops()
+    };
+    let store = way_to(&base.build(), place(STORE)).expect("a way");
+    let slowest = WalkingSpeed::new(300).expect("in range");
+    let edge = |travel: i64, speed| shift - 2 * 900 - 2 * travel - commute.lead(Some(&store), speed);
+    let fits = |speed_mm_s: Option<u32>, now: i64| {
+        let scene = Scene {
+            speed_mm_s,
+            now,
+            ..base.clone()
+        };
+        errand_fits(&scene.build(), &commute, pace, place(DELI))
+    };
+    let (usual, slow) = (edge(26, WALKING_SPEED), edge(103, slowest));
+    assert!(slow < usual);
+    assert!(fits(None, usual) && !fits(None, usual + 1));
+    assert!(!fits(Some(300), usual), "a slow walker would be late");
+    assert!(fits(Some(300), slow) && !fits(Some(300), slow + 1));
 }
 
 /// S35 N-i §2.1 rule 1 across midnight (red team R2): a 22:00 – 06:00 shift at the store is in force at 23:00

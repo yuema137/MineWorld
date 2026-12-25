@@ -626,3 +626,19 @@ against the three-margin `2·lead(here→to) + lead_here`:
   `options.rs` 687 → 681 lines, so the `context.rs` split stays a follow-up.
 - [ ] **AC-Ni-6:** re-measured on the merged tree once #733 merges. Then main is merged in (never rebased), and AC-Ni-6
   is run for seeds 1, 7 and 42.
+
+### C5 — merge of `origin/main` @ `83d5da726` (2026-12-24, commit `807d49aab`)
+
+- [x] **Implementation.** Four source conflicts, resolved to §2.1; no frozen rule changed.
+  - `ARC-391` (#845): the walk's estimate uses the walking speed my own observation discloses, not a stride in seconds.
+    §2.1's formula stays as written; `estimate` and `lead` take the speed. `motivated`'s host context keeps the pace only.
+  - `ARC-392`: `rule`'s agenda walk is a band of the joint initiative roll, not an early return. The band and the
+    `leave` door band both ask `agenda_walk`, because both walk to the agenda's place (rule 1).
+  - `docs/MODULE_SPEC.md` now states §2.1's rules and `nearest_food`; this PR had changed the behaviour and not the
+    specification.
+- [x] **Test added:** `fetch_tests::the_errand_fit_counts_the_walk_at_my_own_speed` (300 mm/s against the default).
+- [ ] **Deterministic validation.** Type check of `mineworld-motivated` with its tests passed on the merge. NOT RUN: both
+  crates' tests, clippy, `cargo check --workspace --all-targets`, the planted mutants, the town acceptance.
+- [ ] **AC-Ni-6** with #733 and the walking speed.
+- [ ] **Generated reference** (`docs/reference`): `motivated`'s `fetch_from`.
+- [ ] **Goldens** of §3: once, last.
