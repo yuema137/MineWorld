@@ -815,7 +815,8 @@ fn the_errand_fit_counts_the_walk_at_my_own_speed() {
     };
     let store = way_to(&base.build(), place(STORE)).expect("a way");
     let slowest = WalkingSpeed::new(300).expect("in range");
-    let edge = |travel: i64, speed| shift - 2 * 900 - 2 * travel - commute.lead(Some(&store), speed);
+    let edge =
+        |travel: i64, speed| shift - 2 * 900 - 2 * travel - commute.lead(Some(&store), speed);
     let fits = |speed_mm_s: Option<u32>, now: i64| {
         let scene = Scene {
             speed_mm_s,
