@@ -129,6 +129,16 @@ def _row(value: JsonValue) -> Row | None:
     )
 
 
+def kinds_of(rows: Iterable[Row], observation: Observation, names: NameBook) -> dict[EntityId, str]:
+    """What the kinds of thing in sight and those my rows tell of are called: a kind I saw in a shop has its name also
+    where no catalogue is (`NameBook.item`)."""
+    kinds = item_names(observation)
+    told = {
+        EntityId(ref.kind) for row in rows for ref in row.wording.refs if isinstance(ref, KindRef)
+    }
+    return kinds | {kind: name for kind in told if (name := names.item(kind, kinds)) is not None}
+
+
 def with_recollection(
     memory: MemorySection, observation: Observation, names: NameBook, words: str
 ) -> MemorySection:
@@ -136,8 +146,9 @@ def with_recollection(
     room, the last of "People I know" gives way. A line of "The last day" about a fact that a row of my own states is
     left out, and stays where that row found no room. A summary never is, even one that rests on that fact alone.
     Unchanged when there is nothing to add."""
-    kinds = item_names(observation)
-    picked = chosen(rows_of(observation), here(observation, names, kinds, words), names, kinds)
+    rows = rows_of(observation)
+    kinds = kinds_of(rows, observation, names)
+    picked = chosen(rows, here(observation, names, kinds, words), names, kinds)
     if not picked:
         return memory
     heading = SectionHeading(key=KEY, header=HEADER)
@@ -258,12 +269,11 @@ def _distinct(rows: Sequence[Row]) -> list[Row]:
 
 
 def _line(row: Row, names: NameBook, kinds: Mapping[EntityId, str]) -> SectionLine | None:
-    """The row as a line, or nothing when it is about a kind of thing whose name is not at hand here."""
-    for ref in row.wording.refs:
-        if isinstance(ref, KindRef):
-            kind = EntityId(ref.kind)
-            if kinds.get(kind) is None and names.name(kind) is None:
-                return None
+    """The row as a line, or nothing when it is about a kind of thing whose name I never learned (`kinds_of`)."""
+    if any(
+        isinstance(ref, KindRef) and EntityId(ref.kind) not in kinds for ref in row.wording.refs
+    ):
+        return None
     citation = Citation.of(row.newest)
     text = worded.read(row.wording, names, kinds).text
     return SectionLine(

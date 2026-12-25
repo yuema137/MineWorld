@@ -378,13 +378,26 @@ def test_the_section_and_the_page_keep_their_bounds(names: NameBook) -> None:
 
 
 def test_a_row_that_cannot_be_named_or_read_is_left_out(names: NameBook) -> None:
-    """Never "something" for a kind whose name is not at hand, and never a guess at a row of another shape."""
+    """Never "something" for a kind whose name was never learned, and never a guess at a row of another shape."""
     unknown = bought("99", 96)
     broken: Row = {**bought(BREAD, 97), "wording": {"text": "I bought {4}.", "refs": []}}
     unworded: Row = {key: value for key, value in bought(BREAD, 98).items() if key != "wording"}
     assert shown(names, [unknown, broken, unworded, voted(1, 90)]) == [
         "Day 1 09:00: I voted yes on ballot 1."
     ]
+
+
+def test_a_kind_i_saw_elsewhere_keeps_its_name_where_no_catalogue_is(names: NameBook) -> None:
+    """Shown by the name I remember, and in question when somebody says it. Mutants: only the catalogue in sight
+    names a row; the words heard are matched with that catalogue alone."""
+    cheese = "7731"
+    price = saw(cheese, 95)
+    assert shown(names, [price]) == []
+    names.learn_kind(EntityId(cheese), "cheese")
+    assert shown(names, [price]) == ["Day 1 09:00: I saw cheese for $2.67 at the mart."]
+    crowd = [thing(n, source="mine") for n in range(40)]
+    assert not any("cheese" in line for line in shown(names, [*crowd, price]))
+    assert any("cheese" in line for line in shown(names, [*crowd, price], words="Any cheese?"))
 
 
 def test_my_own_act_is_not_evidence_of_what_somebody_told_me(names: NameBook) -> None:
