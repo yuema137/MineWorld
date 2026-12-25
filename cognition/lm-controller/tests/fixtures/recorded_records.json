@@ -1,0 +1,291 @@
+{
+  "facts": [
+    {
+      "id": "242",
+      "at": 25200,
+      "event_type": "spoke",
+      "subjects": [
+        "11"
+      ],
+      "participants": [
+        "10",
+        "11"
+      ],
+      "place": {
+        "entity": "2",
+        "entity_type": "place"
+      },
+      "caused_by": {
+        "action": "1"
+      },
+      "payload": {
+        "event_type": "spoke",
+        "schema_version": 2,
+        "payload": {
+          "listener": {
+            "entity": "11",
+            "entity_type": "person"
+          },
+          "speaker": {
+            "entity": "10",
+            "entity_type": "person"
+          },
+          "until": 25202,
+          "utterance": "Good day, Bob Achterberg."
+        }
+      },
+      "visibility": {
+        "place": {
+          "entity": "2",
+          "entity_type": "place"
+        }
+      },
+      "provenance": {
+        "emitted_by": "conversation",
+        "controller_decision": "1"
+      }
+    },
+    {
+      "id": "592",
+      "at": 25744,
+      "event_type": "conversation-ended",
+      "subjects": [
+        "10",
+        "11"
+      ],
+      "participants": [
+        "10",
+        "11"
+      ],
+      "place": {
+        "entity": "2",
+        "entity_type": "place"
+      },
+      "caused_by": {
+        "process": "22"
+      },
+      "payload": {
+        "event_type": "conversation-ended",
+        "schema_version": 2,
+        "payload": {
+          "first_line_at": 25200,
+          "how": "silence",
+          "last_line_at": 25443,
+          "lines": 9,
+          "listener": {
+            "entity": "11",
+            "entity_type": "person"
+          },
+          "speaker": {
+            "entity": "10",
+            "entity_type": "person"
+          }
+        }
+      },
+      "visibility": "participants",
+      "provenance": {
+        "emitted_by": "conversation",
+        "controller_decision": null
+      }
+    },
+    {
+      "id": "441",
+      "at": 25226,
+      "event_type": "person-entered-place",
+      "subjects": [
+        "16"
+      ],
+      "participants": [
+        "16"
+      ],
+      "place": {
+        "entity": "2",
+        "entity_type": "place"
+      },
+      "caused_by": {
+        "event": "440"
+      },
+      "payload": {
+        "event_type": "person-entered-place",
+        "schema_version": 1,
+        "payload": {
+          "from": {
+            "entity": "8",
+            "entity_type": "place"
+          },
+          "person": {
+            "entity": "16",
+            "entity_type": "person"
+          },
+          "place": {
+            "entity": "2",
+            "entity_type": "place"
+          }
+        }
+      },
+      "visibility": {
+        "place": {
+          "entity": "2",
+          "entity_type": "place"
+        }
+      },
+      "provenance": {
+        "emitted_by": "presence",
+        "controller_decision": null
+      }
+    },
+    {
+      "id": "245",
+      "at": 25200,
+      "event_type": "sold",
+      "subjects": [
+        "10",
+        "46"
+      ],
+      "participants": [
+        "10",
+        "46"
+      ],
+      "place": {
+        "entity": "2",
+        "entity_type": "place"
+      },
+      "caused_by": {
+        "action": "2"
+      },
+      "payload": {
+        "event_type": "sold",
+        "schema_version": 1,
+        "payload": {
+          "buyer": "10",
+          "count": 1,
+          "item": {
+            "entity": "27",
+            "entity_type": "item"
+          },
+          "place": {
+            "entity": "2",
+            "entity_type": "place"
+          },
+          "price": 425,
+          "seller": "46"
+        }
+      },
+      "visibility": {
+        "place": {
+          "entity": "2",
+          "entity_type": "place"
+        }
+      },
+      "provenance": {
+        "emitted_by": "economy",
+        "controller_decision": "2"
+      }
+    },
+    {
+      "id": "247",
+      "at": 25200,
+      "event_type": "items-transferred",
+      "subjects": [
+        "46",
+        "10"
+      ],
+      "participants": [
+        "46",
+        "10"
+      ],
+      "place": null,
+      "caused_by": {
+        "action": "2"
+      },
+      "payload": {
+        "event_type": "items-transferred",
+        "schema_version": 1,
+        "payload": {
+          "count": 1,
+          "from": "46",
+          "item": {
+            "entity": "27",
+            "entity_type": "item"
+          },
+          "to": "10"
+        }
+      },
+      "visibility": "participants",
+      "provenance": {
+        "emitted_by": "economy",
+        "controller_decision": "2"
+      }
+    }
+  ],
+  "components": [
+    {
+      "entity": "2",
+      "component_type": "display-name",
+      "schema_version": 1,
+      "payload": {
+        "forms": {
+          "zh_Hans": "每日咖啡豆"
+        },
+        "name": "The Daily Bean"
+      }
+    },
+    {
+      "entity": "10",
+      "component_type": "holdings",
+      "schema_version": 1,
+      "payload": {
+        "capacity": 6,
+        "held": [
+          {
+            "count": 2,
+            "item": {
+              "entity": "29",
+              "entity_type": "item"
+            }
+          },
+          {
+            "count": 1,
+            "item": {
+              "entity": "30",
+              "entity_type": "item"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "entity": "2",
+      "component_type": "item-catalogue",
+      "schema_version": 1,
+      "payload": {
+        "kinds": [
+          {
+            "category": "food",
+            "item": {
+              "entity": "22",
+              "entity_type": "item"
+            },
+            "name": "Apple"
+          },
+          {
+            "category": "goods",
+            "item": {
+              "entity": "23",
+              "entity_type": "item"
+            },
+            "name": "Book"
+          }
+        ]
+      }
+    },
+    {
+      "entity": "15",
+      "component_type": "speaking",
+      "schema_version": 1,
+      "payload": {
+        "until": 57631
+      }
+    }
+  ]
+}

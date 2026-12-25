@@ -342,8 +342,8 @@ def test_the_complaint_line_in_the_manager_s_and_the_employee_s_words() -> None:
     names.learn(ALICE, "Alice")
     names.learn(EMPLOYER, "the Café")
     assert (
-        complaint_line(_late(window_days=7), BOB, names)
-        == "Alice was 12 minutes late for the shift at the Café — the third time in 7 days."
+        complaint_line(_late(), BOB, names)
+        == "Alice was 12 minutes late for the shift at the Café — the third time."
         " It is a final warning."
     )
     assert (

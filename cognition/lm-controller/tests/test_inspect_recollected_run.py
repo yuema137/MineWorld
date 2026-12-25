@@ -385,6 +385,22 @@ def test_a_row_about_a_thing_the_log_cannot_name_is_said_to_be_unnamed(session: 
     assert (row.shown, row.no_room, row.squeezed, row.unnamed) == (1, 0, 0, 1)
 
 
+def test_a_thing_once_seen_keeps_its_name_where_no_catalogue_is(session: Session) -> None:
+    """The report is the same when only the first decision had the catalogue in sight."""
+
+    def seen_once(raw: list[Raw]) -> list[Raw]:
+        stripped = 0
+        for each in raw[1:]:
+            for entity in each["input"]["observation"]["entities"]:
+                kept = [c for c in entity["components"] if c["component_type"] != "item-catalogue"]
+                stripped += len(kept) < len(entity["components"])
+                entity["components"] = kept
+        assert stripped
+        return raw
+
+    assert _rewritten(session, seen_once) == _rewritten(session, lambda raw: raw)
+
+
 def _first_row(change: Callable[[Raw], None]) -> Callable[[list[Raw]], list[Raw]]:
     """The first decision with a seen price on the page alone, that price's row changed."""
 

@@ -30,6 +30,7 @@
 
 mod codec;
 mod section;
+mod wording;
 
 pub mod admit;
 pub mod component;

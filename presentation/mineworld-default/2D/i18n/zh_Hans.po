@@ -130,6 +130,9 @@ msgstr "你认识的人"
 msgid "panel.invitations"
 msgstr "邀请"
 
+msgid "panel.sent-invitations"
+msgstr "你发出的邀请"
+
 msgid "panel.agenda"
 msgstr "你的一天"
 
@@ -150,6 +153,12 @@ msgstr "{speaker}：{utterance}"
 
 msgid "ui.row.invitation"
 msgstr "{inviter} 邀请你：{kind}"
+
+msgid "ui.row.invitation-sent"
+msgstr "你邀请了{invitee}：{kind}（{until} 前有效）"
+
+msgid "ui.row.invitation-declined"
+msgstr "{invitee} 谢绝了：{kind}"
 
 msgid "ui.row.agenda"
 msgstr "{from}–{until}，{label}，在{place}"

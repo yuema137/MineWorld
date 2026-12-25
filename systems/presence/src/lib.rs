@@ -80,6 +80,7 @@ pub mod event;
 pub mod interaction;
 pub mod lesson;
 pub mod observe;
+pub mod occasion;
 pub mod resolve;
 pub mod system;
 
@@ -91,6 +92,7 @@ pub use lesson::{
     register_lessons, registered_lessons, require_lessons,
 };
 pub use observe::observe;
+pub use occasion::OccasionProvider;
 pub use resolve::{
     ArrivalResolver, Arriving, Resolution, admission, register_resolvers, registered_resolvers,
     require_registered,

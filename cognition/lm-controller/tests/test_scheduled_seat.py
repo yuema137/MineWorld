@@ -88,7 +88,8 @@ def _runner(tmp_path: Path, server: ScriptedServer, model: _Nothing | None = Non
         {
             "recording": {"mode": "scripted"},
             "tiers": {"social": "local"},
-            "controller": {"handback_s": 10},
+            # The rejoined seat's consult is raised by the interim rhythm; off by default since MT-2 (ARC-398).
+            "controller": {"handback_s": 10, "think_every_minutes": 60},
             "backends": {
                 "local": {
                     "kind": "openai-compatible",

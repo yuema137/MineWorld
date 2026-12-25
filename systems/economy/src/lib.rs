@@ -86,6 +86,7 @@ pub mod haggle;
 pub mod hours;
 pub mod lesson;
 pub mod money;
+pub mod occasion;
 pub mod postage;
 pub mod proposal;
 pub mod system;

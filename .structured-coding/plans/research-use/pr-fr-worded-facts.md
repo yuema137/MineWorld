@@ -299,6 +299,10 @@ in FR-1 none of the fifteen are touched, because FR-1's packs (employment, gover
 plug-in except economy's `sold`/`listed`/`price-set`/`withdrawn`, which FR-2 moves. Each later FR PR deletes the
 plug-ins its packs replace; FR-5 deletes the registry (§11).
 
+*2026-12-24:* `economy` words `sold`, `listed`, `price-set` and `withdrawn` now, and their Python renderer stays for the
+time being: it says whose act such a fact is and how much it matters, and it reads facts that carry no words. See the
+amendment of that date in `docs/decisions/ARC-396.md`.
+
 The Python SDK (`sdk/python/src/mineworld_sdk/wire/contract.py`) gains the `Wording` model, strict, matching the
 contract's schema.
 

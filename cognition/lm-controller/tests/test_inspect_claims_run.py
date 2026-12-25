@@ -52,8 +52,11 @@ def test_a_false_price_told_on_is_flagged_and_traced_to_its_first_speaker(tmp_pa
     assert first.speaker == ALICE and first.listener == BOB and first.status == "unshown"
     told_on = [row for row in rest if row.speaker == BOB]
     assert told_on, "Bob passed it on"
+    # The first time he has it from Alice's words. Later his prompt may hold only his own earlier line, and `own` is then
+    # the true status; where the price came from must be traced to Alice all the same.
+    assert told_on[0].status == "told"
     for row in told_on:
-        assert row.status == "told" and row.origin is not None
+        assert row.status in ("told", "own") and row.origin is not None
         assert (row.origin.speaker, row.origin.event) == (ALICE, first.event)
         assert row.origin.words == RUMOUR
     said = {row.event: row.line for row in after.differs}

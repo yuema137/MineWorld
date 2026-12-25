@@ -181,12 +181,14 @@ impl View {
                 place: place(CAFE),
                 doors: 1,
                 length: Millimetres::new(LENGTH),
+                tags: Vec::new(),
             }];
             if self.way_home {
                 ways.push(Way {
                     place: place(HOME),
                     doors: 1,
                     length: Millimetres::new(LENGTH),
+                    tags: Vec::new(),
                 });
             }
             let ways = Ways(ways);
@@ -265,6 +267,7 @@ fn strides_estimate_and_lead_follow_the_literal_table() {
             place: place(CAFE),
             doors: u8::try_from(doors).expect("doors"),
             length: Millimetres::new(i32::try_from(length).expect("length")),
+            tags: Vec::new(),
         };
         assert_eq!(
             strides(&way, speed),

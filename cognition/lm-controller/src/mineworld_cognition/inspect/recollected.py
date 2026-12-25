@@ -44,9 +44,10 @@ from mineworld_cognition.controller.recollection import (
     Row,
     held,
     here,
+    kinds_of,
     rows_of,
 )
-from mineworld_cognition.controller.situation import item_names, learn_from
+from mineworld_cognition.controller.situation import learn_from
 from mineworld_cognition.controller.validate import Quoted
 from mineworld_cognition.inspect.claims.lines import line_of
 from mineworld_cognition.inspect.claims.owned import mentions, plain
@@ -379,8 +380,8 @@ def _pages(records: Sequence[DecisionRecord]) -> Iterator[Page]:
 
 def _page(record: DecisionRecord, names: NameBook) -> Page:
     observation = record.input.observation
-    kinds = item_names(observation)
     rows = rows_of(observation)
+    kinds = kinds_of(rows, observation, names)
     left = held(rows, names, kinds)
     lines = [line for line in record.input.memory.lines if line.level == KEY]
     shown: list[Shown] = []

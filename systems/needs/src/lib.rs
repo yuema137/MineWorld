@@ -48,6 +48,7 @@ pub mod felt;
 pub mod food_energy;
 pub mod interactions;
 pub mod level;
+pub mod occasion;
 pub mod portion;
 pub mod section;
 pub mod system;

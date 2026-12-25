@@ -25,7 +25,7 @@ use mineworld_persistence::backend::{
 use mineworld_persistence::block::{self, BlockKeys};
 use mineworld_persistence::{
     Creation, Durability, PersistError, PersistenceBackend, PersistentWorld, SqliteBackend,
-    WorldRevision, replay_until, verify,
+    WorldRevision, replay_until, verify, world_before,
 };
 use support::{
     Echo, Ledger, Noted, Scratch, Step, assembled, composed, encode, genesis_facts, script, t,
@@ -185,6 +185,46 @@ fn a_resumed_world_is_the_world_that_was_saved_and_continues_like_its_twin() {
         "and the facts continue identically"
     );
     assert_eq!(snapshot_bytes(resumed.world()), snapshot_bytes(&world));
+}
+
+/// `world_before(at)` is the twin driven only through the inputs before `at` and then moved to the second before it:
+/// before the head's instant, across a snapshot, inside an advance, and nothing at the world's first instant.
+#[test]
+fn the_world_before_an_instant_is_the_twin_that_never_reached_it() {
+    let scratch = Scratch::new("before");
+    let steps = script(STEPS, 10, 1);
+    let (mut persisted, people) = create(&scratch);
+    drive(&mut persisted, &people, &steps);
+    let head = persisted.world().now().seconds();
+    drop(persisted);
+    let backend = open(&scratch);
+
+    let mut instants = vec![head, head + 1, 1, 2, 11];
+    instants.extend(
+        steps
+            .iter()
+            .step_by(13)
+            .flat_map(|step| [step.at, step.at + 1, step.at + 301]),
+    );
+    for at in instants.into_iter().filter(|at| *at <= head + 1) {
+        let before = world_before(backend.as_ref(), composed(), t(at))
+            .expect("reads")
+            .expect("it had begun");
+        let (mut world, _) = twin();
+        let earlier: Vec<Step> = script(STEPS, 10, 1)
+            .into_iter()
+            .take_while(|step| step.at < at)
+            .collect();
+        drive_twin(&mut world, &people, &earlier);
+        let _ = world.advance_to(t(at - 1)).expect("advances");
+        assert_eq!(
+            snapshot_bytes(&before),
+            snapshot_bytes(&world),
+            "the world before {at}"
+        );
+    }
+    let none = world_before(backend.as_ref(), composed(), t(0)).expect("reads");
+    assert!(none.is_none(), "nothing stood before the world began");
 }
 
 #[test]

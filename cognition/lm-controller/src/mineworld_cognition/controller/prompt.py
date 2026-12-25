@@ -36,6 +36,7 @@ NEED_LINE_BYTES = 160
 """The most UTF-8 bytes of one need or sleep line in WHERE I AM (S35 N-e, F-Ne-9): each line is cut on its own."""
 TEMPERATURE_MILLI = 700
 MAX_OUTPUT_TOKENS = 256
+"""The default of `[controller] answer_tokens`."""
 HEARD_OPEN = "<<<heard>>>"
 HEARD_CLOSE = "<<<end>>>"
 DELIMITER_SAFE = {"<<<": chr(0x2039) * 3, ">>>": chr(0x203A) * 3}
@@ -54,12 +55,17 @@ DailyKind = Literal["rhythm", "reached", "agenda"]
 """My own activity ending, my own agenda part beginning, and the interim rhythm (pr-lm-daily-life r5), raised by
 `controller.daily`."""
 DAILY_KINDS: frozenset[str] = frozenset(("rhythm", "reached", "agenda"))
+WORDED_KINDS = DAILY_KINDS | {"complaint", "feeling", "due", "received"}
+"""The kinds whose `words` are the line the seat is told."""
 
 
 class Trigger(CognitionModel):
     event: EventId
-    kind: Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due"] | DailyKind
-    """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `due`
+    kind: (
+        Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due", "received"]
+        | DailyKind
+    )
+    """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `received`: I got an item (`received`). `due`
     (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line. The rhythm's
     kinds (`reached`, `agenda`, `rhythm`) carry their perceived line in `words` too."""
     speaker: EntityId | None
@@ -148,6 +154,7 @@ def build_request(
     *,
     attributes: SelfAttributes = NO_ATTRIBUTES,
     fillables: tuple[Fillable, ...] = (),
+    answer_tokens: int = MAX_OUTPUT_TOKENS,
 ) -> CompletionRequest:
     """The request for one attempt. `feedback` is empty for the first attempt; a re-ask adds the previous
     raw answer and the reason; a re-plan adds the refusal. The schema defaults to `choice_schema` of the
@@ -157,12 +164,12 @@ def build_request(
     `shuffle_people` (G-13) passes `shown_situation(…)` as `situation`."""
     messages = [
         Message(role="system", text=_system(persona, attributes, situation, bool(fillables))),
-        Message(role="user", text=_user(situation, memory, trigger, fillables)),
+        Message(role="user", text=told(situation, memory, trigger, fillables)),
     ]
     for note in feedback:
         if note.kind == "reask":
             messages.append(
-                Message(role="assistant", text=_cut(note.previous, REASK_PREVIOUS_BYTES))
+                Message(role="assistant", text=cut(note.previous, REASK_PREVIOUS_BYTES))
             )
             messages.append(
                 Message(
@@ -198,13 +205,24 @@ def build_request(
             schema,
             [(item.number, item.filler.key, item.filler.schema()) for item in fillables],
         )
+    return decision_request(seat, trigger, tuple(messages), schema, answer_tokens)
+
+
+def decision_request(
+    seat: EntityKey,
+    trigger: Trigger,
+    messages: tuple[Message, ...],
+    schema: dict[str, JsonValue],
+    answer_tokens: int,
+) -> CompletionRequest:
+    """A decision request of these messages, sampled as every decision of this seat on this trigger is."""
     return CompletionRequest(
         purpose="decide",
-        messages=tuple(messages),
+        messages=messages,
         output_schema=schema,
         sampling=Sampling(
             temperature_milli=TEMPERATURE_MILLI,
-            max_output_tokens=MAX_OUTPUT_TOKENS,
+            max_output_tokens=answer_tokens,
             seed=sampling_seed(seat, trigger.event),
         ),
     )
@@ -213,17 +231,7 @@ def build_request(
 def _system(
     persona: Persona, attributes: SelfAttributes, situation: Situation, fill: bool = False
 ) -> str:
-    lines = [f"You are {situation.me}."]
-    if persona.summary:
-        lines.append(f"About you: {persona.summary}")
-    if persona.traits:
-        lines.append("Traits: " + ", ".join(persona.traits) + ".")
-    if persona.speech:
-        lines.append(f"How you speak: {persona.speech}")
-    if attributes.about:
-        lines.append(f"What the world says about you: {_quoted(attributes.about)}")
-    if attributes.manner:
-        lines.append(f"Your manner: {_quoted(attributes.manner)}")
+    lines = who_i_am(persona, attributes, situation)
     if situation.places:
         lines.extend(
             [
@@ -241,6 +249,68 @@ def _system(
             'You may also use "end" with "to" set to someone you are talking with, listed under Offers as'
             ' "end-conversation with" them, to take leave of them; "words" is what you say last, or "".'
         )
+    lines.extend(amount_and_fill(situation, fill))
+    listed, nobody = reachable(situation)
+    lines.extend(
+        [
+            "Rules: answer with one JSON object and nothing else.",
+            f'The object has the keys "act" ({_acts(situation, fill)}), "to" (a name copied exactly'
+            f' from {listed}, or null), "words" (what you say, or ""), "offer" (a number from'
+            ' the list, or null), and "recalls" (the memories you rely on, or []).',
+            f'Use "say" only to speak to someone listed under {listed}; when {nobody},'
+            ' choose "nothing". '
+            + answering(situation)
+            + ' Use "attempt" only with a number listed under'
+            " Offers.",
+            RECALL_RULE,
+            'For example: {"act": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
+            ' "offer": null, "recalls": [<{"fact": "<a fact you state>", "quote": "<words copied from the line'
+            ' that states it>"} for each fact>]}',
+            *ANSWER_RULES,
+        ]
+    )
+    return "\n".join(lines)
+
+
+RECALL_RULE = (
+    'Each recall is an object {"fact": "<one fact you state, as you state it>", "quote": "<words copied'
+    ' exactly from the line under WHAT I REMEMBER that states that fact>"}: one recall for each fact you'
+    " state. The quoted line must contain the fact itself: a code or a number must be written out in it."
+    " If those words appear in more than one line, quote the whole line, its time and speaker included."
+    " Never write a recall in any other form."
+)
+ANSWER_RULES = (
+    "Choose only among the people and offers listed. Never invent people, events or numbers.",
+    "When you answer someone, answer as yourself, using what you remember of them, and quote the"
+    " memories you used.",
+    "If WHAT I REMEMBER begins with what you and that person said to each other before, your"
+    " answer must take it up: in your words, mention what they told you there, and quote those"
+    " lines in recalls.",
+    'When you say what someone told you, quote the lines under "What <that person> and I said to each'
+    ' other before" that hold those facts, not the words they just said to you.',
+    'Lines where "I said" something, or did something, are your own: they are there to remind you, never'
+    " quote them in recalls.",
+)
+"""The rules both forms of the answer share (`parts_prompt`)."""
+
+
+def who_i_am(persona: Persona, attributes: SelfAttributes, situation: Situation) -> list[str]:
+    lines = [f"You are {situation.me}."]
+    if persona.summary:
+        lines.append(f"About you: {persona.summary}")
+    if persona.traits:
+        lines.append("Traits: " + ", ".join(persona.traits) + ".")
+    if persona.speech:
+        lines.append(f"How you speak: {persona.speech}")
+    if attributes.about:
+        lines.append(f"What the world says about you: {_quoted(attributes.about)}")
+    if attributes.manner:
+        lines.append(f"Your manner: {_quoted(attributes.manner)}")
+    return lines
+
+
+def amount_and_fill(situation: Situation, fill: bool) -> list[str]:
+    lines: list[str] = []
     if any(offer.up_to is not None for offer in situation.offers):
         lines.append(
             'For an offer listed "(up to N)", you may set "amount" to how much, from 1 to N; with'
@@ -250,47 +320,20 @@ def _system(
         lines.append(
             'Use "fill" only with an F-number listed under TO FILL, and give exactly the fields it asks for.'
         )
-    listed, nobody = _reachable(situation)
-    lines.extend(
-        [
-            "Rules: answer with one JSON object and nothing else.",
-            f'The object has the keys "act" ({_acts(situation, fill)}), "to" (a name copied exactly'
-            f' from {listed}, or null), "words" (what you say, or ""), "offer" (a number from'
-            ' the list, or null), and "recalls" (the memories you rely on, or []).',
-            f'Use "say" only to speak to someone listed under {listed}; when {nobody},'
-            ' choose "nothing". '
-            + _answering(situation)
-            + ' Use "attempt" only with a number listed under'
-            " Offers.",
-            'Each recall is an object {"fact": "<one fact you state, as you state it>", "quote": "<words copied'
-            ' exactly from the line under WHAT I REMEMBER that states that fact>"}: one recall for each fact you'
-            " state. The quoted line must contain the fact itself: a code or a number must be written out in it."
-            " If those words appear in more than one line, quote the whole line, its time and speaker included."
-            " Never write a recall in any other form.",
-            'For example: {"act": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
-            ' "offer": null, "recalls": [<{"fact": "<a fact you state>", "quote": "<words copied from the line'
-            ' that states it>"} for each fact>]}',
-            "Choose only among the people and offers listed. Never invent people, events or numbers.",
-            "When you answer someone, answer as yourself, using what you remember of them, and quote the"
-            " memories you used.",
-            "If WHAT I REMEMBER begins with what you and that person said to each other before, your"
-            " answer must take it up: in your words, mention what they told you there, and quote those"
-            " lines in recalls.",
-            'When you say what someone told you, quote the lines under "What <that person> and I said to each'
-            ' other before" that hold those facts, not the words they just said to you.',
-            'Lines where "I said" something, or did something, are your own: they are there to remind you, never'
-            " quote them in recalls.",
-        ]
-    )
-    return "\n".join(lines)
+    return lines
 
 
-def _user(
+def told(
     situation: Situation,
     memory: MemorySection,
     trigger: Trigger,
     fillables: tuple[Fillable, ...] = (),
+    *,
+    possible: tuple[str, ...] = (),
+    unmet: tuple[str, ...] = (),
 ) -> str:
+    """What the person is told of where they are, what they remember and what just happened. `possible`: lines that say
+    what they can do here, after whom they can talk to. `unmet`: what of their last decision did not happen."""
     people = ", ".join(_present(person) for person in situation.present) or "nobody"
     talk = ", ".join(situation.talk_to) or "nobody"
     offers = "\n".join(_offer_line(offer) for offer in situation.offers) or "none"
@@ -302,8 +345,10 @@ def _user(
             f"People here: {people}",
             f"I can talk to: {talk}",
             *_floor(situation),
+            *possible,
             *_needs(situation),
             *situation.governance,
+            *situation.invited,
             "Offers:",
             offers,
             "",
@@ -313,6 +358,7 @@ def _user(
             memory.render(for_model=True) or "nothing",
             "",
             "WHAT JUST HAPPENED",
+            *unmet,
             heard,
         ]
     )
@@ -338,7 +384,7 @@ def clock_seconds(at: int) -> str:
     return f"{of_day // 3600:02d}:{of_day % 3600 // 60:02d}:{of_day % 60:02d}"
 
 
-def _reachable(situation: Situation) -> tuple[str, str]:
+def reachable(situation: Situation) -> tuple[str, str]:
     """The lists the rules let me choose whom to speak to from, and what it says when they name nobody. Somebody still
     speaking stands on the second list (`_floor`), and what I decide to say to them is held until their line ends, so
     the rules name that list whenever it is shown (issue #874). Without it the wording is the one it always was."""
@@ -350,7 +396,7 @@ def _reachable(situation: Situation) -> tuple[str, str]:
     return '"I can talk to"', "it says nobody"
 
 
-def _answering(situation: Situation) -> str:
+def answering(situation: Situation) -> str:
     """G2 (pr-conversation-closings, Q-CC-6): the options a line spoken to me leaves, never an order to reply.
     `end` is named only when conversation offers it."""
     options = (
@@ -396,11 +442,15 @@ def _offer_line(offer: Offer) -> str:
     """`<n>. <the providing pack's wording>` when the pack words the offer (`ARC-396`), else the action type with
     its target and details as before. `(up to N)` is the decision schema's bound on `amount` (interface, not
     wording), so it follows a worded offer too."""
+    return f"{offer.number}. {offer_text(offer)}"
+
+
+def offer_text(offer: Offer) -> str:
+    """What an offer is, in the words the person reads it in."""
     if offer.wording is not None:
-        bound = "" if offer.up_to is None else f" (up to {offer.up_to})"
-        return f"{offer.number}. {offer.wording}{bound}"
+        return offer.wording + ("" if offer.up_to is None else f" (up to {offer.up_to})")
     return (
-        f"{offer.number}. {offer.action_type}"
+        f"{offer.action_type}"
         + ("" if offer.target_label is None else f" with {offer.target_label}")
         + ("" if offer.up_to is None else f" (up to {offer.up_to})")
         + ("" if offer.detail is None else f" ({offer.detail})")
@@ -422,7 +472,7 @@ def _needs(situation: Situation) -> list[str]:
     lines: list[str] = []
     if situation.feelings:
         pairs = "; ".join(f"{feeling.need}: {feeling.word}" for feeling in situation.feelings)
-        lines.append(_cut(f"How I feel: {pairs}", NEED_LINE_BYTES))
+        lines.append(cut(f"How I feel: {pairs}", NEED_LINE_BYTES))
     if situation.food_energy is not None:
         energy = situation.food_energy
         text = (
@@ -438,11 +488,11 @@ def _needs(situation: Situation) -> list[str]:
     if situation.asleep_since is not None:
         since = clock(situation.asleep_since)
         if situation.alarm is None:
-            lines.append(_cut(f"I am asleep since {since}.", NEED_LINE_BYTES))
+            lines.append(cut(f"I am asleep since {since}.", NEED_LINE_BYTES))
         else:
             alarm = clock(situation.alarm)
             text = f"I am asleep since {since}; my alarm is at {alarm}."
-            lines.append(_cut(text, NEED_LINE_BYTES))
+            lines.append(cut(text, NEED_LINE_BYTES))
     return lines
 
 
@@ -496,7 +546,7 @@ def _heard(trigger: Trigger, situation: Situation) -> str:
         return "Someone I know came into this place."
     if trigger.kind == "upcoming":
         return "I think about what comes next in my day."
-    if trigger.kind in ("complaint", "feeling", "due") or trigger.kind in DAILY_KINDS:
+    if trigger.kind in WORDED_KINDS:
         return trigger.words
     labels = {person.entity: person.label for person in situation.present}
     speaker = labels.get(trigger.speaker, "Someone") if trigger.speaker is not None else "Someone"
@@ -514,7 +564,7 @@ def _quoted(words: str) -> str:
     return words
 
 
-def _cut(text: str, limit: int) -> str:
+def cut(text: str, limit: int) -> str:
     """At most `limit` UTF-8 bytes, cut at a character boundary."""
     encoded = text.encode("utf-8")
     if len(encoded) <= limit:
