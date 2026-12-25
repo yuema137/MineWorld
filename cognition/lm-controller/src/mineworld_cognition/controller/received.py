@@ -3,29 +3,18 @@
 What I hold is compared between two observations made awake, kind by kind, so every way of getting an item counts:
 bought, given, picked up. No food, shop or act is named here. Who gave it is said only when a fact I perceived names them.
 
-A gain is told once. Until a model has answered the consult that told it, it is kept here, so it is not lost behind a
-person's words, with an abandoned consult or with the process; what I no longer hold by then is not told. Asleep I notice
+A gain is told once, as `telling` says; what I no longer hold by the time it would be told is not told. Asleep I notice
 nothing: the comparison stays with what I last saw awake.
 
 A shop's keeper is often an organization, whose name nobody perceives. Then a purchase names the place it was made in,
 from the `sold` fact of the same purchase.
-
-```text
-got          it waits to be told
-consulted    what the waiting line says is being told; what I get meanwhile waits for a line of its own
-answered     told
-given back   the consult was abandoned: it waits again
-unanswered   the consult ended without a model's answer: it waits, with its own time in front (it has not "just
-             happened" any more), and only joins the next thought I have, so a model that does not answer is not asked
-             again at every observation. Once a model answers me again, it may raise a thought of its own
-```
 """
 
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from typing import Literal, NamedTuple
+from typing import ClassVar, Literal, Self
 
 from mineworld_sdk.wire.contract import Observation, PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EntityIdField
@@ -33,15 +22,14 @@ from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.summarize import clock, day_number
-from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.situation import (
     component,
     item_names,
     observer_asleep,
     whole,
 )
+from mineworld_cognition.controller.telling import Item, Notice, Telling, TellState
 from mineworld_cognition.controller.triggers import person_of
-from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.render import Payload, decode
 from mineworld_cognition.memory.render.economy import ItemRef, Sold
@@ -49,8 +37,6 @@ from mineworld_cognition.memory.render.economy import ItemRef, Sold
 HOLDINGS = "holdings"
 ITEMS_TRANSFERRED = "items-transferred"
 SOLD = "sold"
-RECEIVED_META = "received"
-"""The row of a hosted seat's memory that holds its `ReceivedState`; a lockstep seat has it in its state file."""
 
 
 class PlaceRef(Payload):
@@ -85,13 +71,9 @@ class Giver(CognitionModel):
         return names.name(self.shop) if own is None and self.shop is not None else own
 
 
-class Gain(CognitionModel):
-    """What I have got. Ids, names and counts only."""
+class Gain(Item):
+    """What I have got, `at` when I noticed it. Ids, names and counts only."""
 
-    at: int
-    """When I noticed it."""
-    late: bool = False
-    """Whether a consult that no model answered was to tell it: then the line says when it was."""
     gained: dict[EntityIdField, int]
     names: dict[EntityIdField, str] = Field(default_factory=dict[EntityIdField, str])
     """The names of the gained kinds, as the place where I got them gave them."""
@@ -99,7 +81,7 @@ class Gain(CognitionModel):
     """Who handed me what of it."""
 
 
-class ReceivedState(CognitionModel):
+class ReceivedState(TellState[Gain]):
     """What a seat holds between observations for this."""
 
     held: dict[EntityIdField, int] | None = None
@@ -108,31 +90,17 @@ class ReceivedState(CognitionModel):
     """When that first observation was. What was handed to me before it explains no gain."""
     handed: tuple[Giver, ...] = ()
     """Who handed me what, from the facts I perceived, until an observation as late as the fact has been read."""
-    waiting: tuple[Gain, ...] = ()
-    """What `told` says, the oldest first: each late gain, then what I have got since."""
-    told: str = ""
-    """The lines that wait for a consult; empty when none do."""
-    telling: tuple[Gain, ...] = ()
-    """What the running consult tells."""
-    back: tuple[Gain, ...] = ()
-    """What came back from a consult; the next observation puts it into the lines."""
-    joins: bool = False
-    """What waits raises no thought of its own."""
 
 
-class Notice(NamedTuple):
-    words: str
-    """The line to tell now, or one a line; empty when what waited to be told is gone again."""
-    instead_of: str
-    """What it replaces, if that still waits."""
-    joins: bool
-    """Whether it only joins a thought that waits already."""
+class Received(Telling[ReceivedState]):
+    META: ClassVar[str] = "received"
 
-
-class Received:
     def __init__(self, state: ReceivedState | None = None) -> None:
-        self.state = ReceivedState() if state is None else state
-        self._kept = self.state
+        super().__init__(ReceivedState() if state is None else state)
+
+    @classmethod
+    def kept_as(cls, text: str | None) -> Self:
+        return cls(None if text is None else ReceivedState.model_validate_json(text))
 
     def heard(self, facts: Sequence[PerceivedEvent], me: EntityId) -> None:
         """Remembers who handed me an item, and how many. The holdings, not these facts, say that I have it. `facts` are
@@ -202,48 +170,6 @@ class Received:
             joins=joins,
         )
         return Notice(told, state.told, joins) if told or state.told else None
-
-    def consulted(self, trigger: Trigger) -> None:
-        """A consult begins on `trigger`: what its words hold is being told, until it is known what became of it."""
-        told = self.state.told
-        if told and set(told.split("\n")) <= set(trigger.words.split("\n")):
-            self._now(telling=self.state.waiting, waiting=(), told="")
-
-    def ended(self, answered: bool) -> None:
-        """The consult has ended. With no model's answer, what it was to tell is late, and waits for my next thought,
-        unless I have got something else since: that raises one. After an answer, whatever the consult was about, what
-        waits may raise a thought again: each answer allows at most one more, so this ends."""
-        state = self.state
-        if answered:
-            self._now(telling=(), joins=False)
-        elif state.telling:
-            late = tuple(gain.model_copy(update={"late": True}) for gain in state.telling)
-            new = any(not gain.late for gain in (*state.back, *state.waiting))
-            self._now(telling=(), back=(*state.back, *late), joins=not new)
-
-    def give_back(self) -> None:
-        """What a consult that never ended was to tell waits again; nothing when none was."""
-        state = self.state
-        if state.telling:
-            self._now(telling=(), back=(*state.back, *state.telling))
-
-    @staticmethod
-    def load(store: SeatView) -> Received:
-        """What a hosted seat last kept; the start for a home written before, or with the switch off. What a consult was
-        telling when the process ended is in it, and the seat gives it back before its first turn."""
-        try:
-            return Received(ReceivedState.model_validate_json(store.meta(RECEIVED_META)))
-        except KeyError:
-            return Received()
-
-    def keep(self, store: SeatView) -> None:
-        """Writes the state to the seat's memory, when it is not what was last written there."""
-        if self.state != self._kept:
-            store.set_meta(RECEIVED_META, self.state.model_dump_json())
-            self._kept = self.state
-
-    def _now(self, **changed: object) -> None:
-        self.state = self.state.model_copy(update=changed)
 
 
 def holdings(observation: Observation) -> dict[EntityId, int]:
