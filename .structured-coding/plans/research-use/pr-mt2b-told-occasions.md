@@ -149,3 +149,21 @@ there. The paid world has no `notices` pack.
 
 Four changes asked for, all made: items and their payment (rule 6), the stand-in's acts, the first observation (rule 5),
 and the test on wordings with the start of a shift as a listed exception. Limits added: invitations.
+
+## 10. The free run (code of `57d87bb6f`)
+
+Market Town of the paid arms, 11 people, 3 days, seed 101, one run each way. A scripted model that never votes, and that
+fails in 9 % of the thoughts, as Haiku did.
+
+| Kind of fact | Raised a thought | Joined one |
+| --- | ---: | ---: |
+| ballot opened | 7 | 4 |
+| ballot closed | 0 | 11 |
+| wage due | 0 | 13 |
+| money received | 0 | 13 |
+| end of a shift | 0 | 15 |
+
+**Wages and shift ends join the thought that happens anyway, as intended.** `told` raised 7 thoughts in the session, 0.21 a
+person a day. In all there were 931 thoughts with it and 935 without, so any other change is within the small differences
+between two runs. Three of the 7 came within a minute of another thought, each about something else (an arrival, a
+feeling, the day's plan). No fine, notice or passed rule occurred in this run, so it says nothing about those.
