@@ -6,6 +6,8 @@
 //! server     Ben asks to sleep at Ann's: refused, in his offers and at dispatch; Ann asks him to stay, he
 //!            is told and she is, Cy is not; he sleeps; Cy is refused until she asks him too
 //! SIGKILL    the server again: Ben still asleep with the same alarm, Cy still asked to stay
+//! undisturbed a copy of that save goes to the next evening in one run; another is first opened by a server and
+//!            killed again while Ben sleeps: the same facts, byte for byte, and Ben's alarm wakes him in both
 //! next day   `run` takes the same save to 21:00 the day after: Cy, back at Ann's, is refused again; the save
 //!            replays
 //! old save   one from before `own_home_only` (`fixtures/pre-own-home/`, its SOURCE.md) is refused by name and
@@ -166,6 +168,7 @@ async fn a_stranger_is_refused_a_guest_is_not_and_a_kill_changes_neither() {
     let died = server.kill();
     assert!(died.killed(), "the server died of SIGKILL: {died:?}");
     drop((anns, bens, cys));
+    a_kill_mid_sleep_changes_no_fact(save.path(), ben).await;
 
     let mut server = Server::start(&command).await;
     let mut bens = Client::connect(server.address).await;
@@ -210,6 +213,52 @@ async fn a_stranger_is_refused_a_guest_is_not_and_a_kill_changes_neither() {
     );
     let (status, printed) = run_command(&["replay", WORLD, "--save", save.path()]);
     assert!(status.success(), "the save replays: {printed}");
+}
+
+/// `save`, in which `sleeper` is asleep, to the next evening twice: in one run, and after another server was
+/// killed on it mid-sleep.
+async fn a_kill_mid_sleep_changes_no_fact(save: &str, sleeper: EntityId) {
+    let copies = fresh("sleep-home-kill");
+    let [undisturbed, killed] = ["undisturbed", "killed"].map(|name| {
+        let copy = copies.join(name);
+        std::fs::create_dir_all(&copy).expect("writable");
+        for file in std::fs::read_dir(save).expect("the save") {
+            let file = file.expect("an entry");
+            std::fs::copy(file.path(), copy.join(file.file_name())).expect("copied");
+        }
+        copy
+    });
+    let mut server = Server::start(&[
+        "server",
+        WORLD,
+        "--save",
+        killed.to_str().expect("a printable path"),
+    ])
+    .await;
+    assert!(server.kill().killed(), "the second server died of SIGKILL");
+    let stopped = Tables::read(&killed);
+    let about = |tables: &Tables, kind: &str| -> Vec<EventEnvelope> {
+        facts(tables)
+            .into_iter()
+            .filter(|fact| fact.event_type().as_str() == kind)
+            .filter(|fact| {
+                fact.participants().contains(&sleeper) || fact.subjects().contains(&sleeper)
+            })
+            .collect()
+    };
+    let alarm = payload(&about(&stopped, "alarm-set")[0])["alarm"]
+        .as_i64()
+        .expect("an instant");
+    assert!(stopped.head_instant() < alarm, "killed while he slept");
+    assert!(about(&stopped, "woke").is_empty(), "killed while he slept");
+
+    run_to(1, &undisturbed, &[]);
+    run_to(1, &killed, &[]);
+    let (undisturbed, killed) = (Tables::read(&undisturbed), Tables::read(&killed));
+    assert_eq!(killed.facts, undisturbed.facts, "the kill changed a fact");
+    let woke = about(&killed, "woke").remove(0);
+    assert_eq!(payload(&woke)["reason"], "alarm", "his alarm woke him");
+    assert_eq!(woke.at().seconds(), alarm);
 }
 
 /// `mineworld run` to `days` days after genesis.
