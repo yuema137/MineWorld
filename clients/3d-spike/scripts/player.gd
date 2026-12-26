@@ -301,8 +301,20 @@ func _physics_process(delta: float) -> void:
 		_sync_body()
 
 
-## One tick held by a seat: nothing moves; the first-person eye follows the body's `Head` bone (the seated eye is
-## wherever the body puts it, SD-34f-5); a movement key's first frame is reported.
+## The held first-person eye: on the way from the standing eye to the body's `Head` bone, and back, by how far the body
+## has sat; seated, it is at the bone (SD-34f-5). While the body is measured on the seat, hidden and in poses that are
+## not where the person is, the eye stays where it was (#903).
+func _held_eye() -> float:
+	var human: Human = body.body if body != null else null
+	if human == null:
+		return NAN
+	if human.seat.measuring:
+		return rig.eye_height
+	return lerpf(EYE_HEIGHT, head_height(), human.seat.share)
+
+
+## One tick held by a seat: nothing moves; the first-person eye follows the body ([method _held_eye]); a movement key's
+## first frame is reported.
 func _held_step(delta: float) -> void:
 	velocity = Vector3.ZERO
 	var driving := look_enabled or scripted_look
@@ -314,7 +326,7 @@ func _held_step(delta: float) -> void:
 	_speed_smooth = 0.0
 	rig.bob = Vector2.ZERO
 	_follow_drawn_head()
-	rig.eye_height = head_height()
+	rig.eye_height = _held_eye()
 	rig.update(delta)
 
 
@@ -364,8 +376,8 @@ func _on_drawn() -> void:
 	# assumes the held eye has no bob: `_held_step` sets `rig.bob` to zero every tick while held, so this is the
 	# position `CameraRig.update` would give; a bob while held would need `update` here instead
 	if held and rig != null:
-		rig.eye_height = _drawn_head
-		rig.first_person.position.y = _drawn_head + rig.bob.y
+		rig.eye_height = _held_eye()
+		rig.first_person.position.y = rig.eye() + rig.bob.y
 
 
 ## Back to the controller (the seat let go): the eye returns to standing height.
