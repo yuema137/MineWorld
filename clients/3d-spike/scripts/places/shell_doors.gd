@@ -11,12 +11,14 @@
 ##   the room      once the shell is drawn, its floor's box up to the same height (`SliceShells.interior`)
 ##
 ## Every art collider (`Build.LAYER_ART`: what the camera boom, the targeting ray and the geometry probe
-## meet; the body already ignores art where a place discloses its walls) and every occluder whose box
-## meets either region is switched off: the collider's shapes disabled, the occluder hidden. Nothing is
-## moved or redrawn, and nothing outside those boxes is touched. The regions are sizes the client already
-## declares; none is fitted to the art. A closed door's reveal has no floor, so one is drawn through it in
-## the shell's floor style (`_threshold_floor`), as an enterable door's art draws its threshold. The art
-## drawn wholly inside the passage box -- the leaf -- is hidden (`_hide_leaf`), so the door reads as open,
+## meet; the body already ignores art where a place discloses its walls) whose box meets either region has
+## that region cut out of it: its shape is disabled, and boxes of the same body stand for the rest of it, so
+## the wall beside the door stays solid (#973; a frontage's wall is one box many metres long). The passage is
+## cut right through whatever it meets, along the door's normal. A shape that is no box, or stands at an
+## angle to the scene's axes, is switched off whole. An occluder that meets either region is hidden. Nothing
+## is moved or redrawn. The regions are sizes the client already declares; none is fitted to the art. A
+## closed door's reveal has no floor, so one is drawn through it in the shell's floor style
+## (`_threshold_floor`), as an enterable door's art draws its threshold. The art drawn wholly inside the passage box -- the leaf -- is hidden (`_hide_leaf`), so the door reads as open,
 ## as the world says it is; an authored place asset (3D-UP-2) later draws a real open door.
 ##
 ## Presentation only. Which place the body is in stays the server's answer (`movement` decides the
@@ -31,6 +33,8 @@ const INSET := 0.02
 var opened := {}
 ## The colliders' shapes and occluders switched off, to switch back on when the world instance changes.
 var _shapes: Array[CollisionShape3D] = []
+## The boxes that stand for the rest of a cut shape, dropped when the world instance changes.
+var _rests: Array[CollisionShape3D] = []
 var _occluders: Array[OccluderInstance3D] = []
 ## The floors drawn through doors' reveals (`_threshold_floor`), dropped when the world instance changes.
 var _floors: Array[Node3D] = []
@@ -55,7 +59,7 @@ func observe(layout: SliceLayout, shells: SliceShells, root: Node3D) -> bool:
 		var regions: Array[AABB] = [passage(layout.door_of(place))]
 		if room.has_volume():
 			regions.append(room)
-		var counts := _switch_off(root, regions)
+		var counts := _switch_off(root, regions, float(layout.door_of(place)[1]))
 		var hidden := 0
 		if not opened.has(place):
 			_threshold_floor(root, layout, shells, place)
@@ -157,11 +161,13 @@ static func meets(box: AABB, regions: Array[AABB]) -> bool:
 	return false
 
 
-## Switch on again everything switched off: the world instance changed (`ARC-45` point 2).
+## Switch on again everything switched off: the world instance changed (`ARC-45` point 2). Colliders at once,
+## not deferred: the new world's first observation may come in the same frame, and `observe` skips a shape
+## that is still off.
 func forget() -> void:
 	for cs in _shapes:
 		if is_instance_valid(cs):
-			cs.set_deferred("disabled", false)
+			cs.disabled = false
 	for oi in _occluders:
 		if is_instance_valid(oi):
 			oi.visible = true
@@ -171,15 +177,20 @@ func forget() -> void:
 	for mi in hidden_meshes:
 		if is_instance_valid(mi):
 			mi.visible = true
+	for cs in _rests:
+		if is_instance_valid(cs):
+			cs.free()
 	_shapes.clear()
+	_rests.clear()
 	_occluders.clear()
 	_floors.clear()
 	hidden_meshes.clear()
 	opened.clear()
 
 
-## [art colliders' shapes, occluders] switched off under `root` that meet `regions`.
-func _switch_off(root: Node, regions: Array[AABB]) -> Array:
+## [art colliders' shapes cut or switched off, occluders hidden] under `root`: those that meet `regions`,
+## the first of which is the passage of a door facing `yaw`.
+func _switch_off(root: Node, regions: Array[AABB], yaw: float) -> Array:
 	var counts := [0, 0]
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
@@ -191,7 +202,9 @@ func _switch_off(root: Node, regions: Array[AABB]) -> Array:
 			if body == null or body.collision_layer & Build.LAYER_ART == 0 or cs.disabled or cs.shape == null:
 				continue
 			if meets(cs.global_transform * cs.shape.get_debug_mesh().get_aabb(), regions):
-				cs.set_deferred("disabled", true)
+				_leave_rest(cs, body, regions, yaw)
+				# at once, not deferred: another door opened now may cut the same wall
+				cs.disabled = true
 				_shapes.append(cs)
 				counts[0] += 1
 		elif n is OccluderInstance3D:
@@ -203,6 +216,65 @@ func _switch_off(root: Node, regions: Array[AABB]) -> Array:
 				_occluders.append(oi)
 				counts[1] += 1
 	return counts
+
+
+## Gives `body` the boxes that are left of its box shape `cs` once `regions` are cut out of it.
+func _leave_rest(cs: CollisionShape3D, body: CollisionObject3D, regions: Array[AABB], yaw: float) -> void:
+	var shape := cs.shape as BoxShape3D
+	if shape == null or not _square(cs.global_basis) or not _square(Basis(Vector3.UP, yaw)):
+		return
+	var box := cs.global_transform * AABB(-shape.size * 0.5, shape.size)
+	var normal := Vector3.AXIS_X if absf(sin(yaw)) > 0.5 else Vector3.AXIS_Z
+	var through := regions[0]
+	through.position[normal] = minf(through.position[normal], box.position[normal])
+	through.size[normal] = maxf(regions[0].end[normal], box.end[normal]) - through.position[normal]
+	var holes: Array[AABB] = [through]
+	holes.append_array(regions.slice(1))
+	for piece in rest_of(box, holes):
+		var rest := CollisionShape3D.new()
+		rest.shape = BoxShape3D.new()
+		(rest.shape as BoxShape3D).size = piece.size
+		rest.transform = body.global_transform.affine_inverse() * Transform3D(Basis.IDENTITY, piece.get_center())
+		body.add_child(rest)
+		_rests.append(rest)
+
+
+## What is left of `box` with `holes` cut out: boxes that together cover the rest and do not overlap; a
+## piece thinner than INSET is dropped.
+static func rest_of(box: AABB, holes: Array[AABB]) -> Array[AABB]:
+	var left: Array[AABB] = [box]
+	for hole in holes:
+		var next: Array[AABB] = []
+		for b in left:
+			if not hole.grow(-INSET).intersects(b):
+				next.append(b)
+				continue
+			for axis in 3:
+				var low := b
+				low.size[axis] = hole.position[axis] - b.position[axis]
+				if low.size[axis] >= INSET:
+					next.append(low)
+				var high := b
+				high.position[axis] = hole.end[axis]
+				high.size[axis] = b.end[axis] - hole.end[axis]
+				if high.size[axis] >= INSET:
+					next.append(high)
+				# the slab between them is cut along the next axis
+				var from := maxf(b.position[axis], hole.position[axis])
+				b.size[axis] = minf(b.end[axis], hole.end[axis]) - from
+				b.position[axis] = from
+		left = next
+	return left
+
+
+## Whether `basis` only turns by right angles, to within about 2.5 degrees, and does not scale, so a box stays
+## (nearly) a box of the scene's axes.
+static func _square(basis: Basis) -> bool:
+	for i in 3:
+		var c := basis[i].abs()
+		if absf(c[c.max_axis_index()] - 1.0) > 1e-3 or c.length_squared() - 1.0 > 1e-3:
+			return false
+	return true
 
 
 static func _occluder_box(o: Occluder3D) -> AABB:
