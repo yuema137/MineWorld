@@ -29,10 +29,11 @@ pub(crate) const REQUIREMENT: SpatialRequirement = SpatialRequirement::same_plac
 ///
 /// ```text
 /// 2 host and guest are two living Persons                       NoSupportedInteraction
-/// - neither is asleep                                            Busy
+/// - the host is awake                                          Busy
 /// 3 the host is somewhere, and own_home_only holds for them     NoSupportedInteraction
 /// 4 the host lives there                                        PermissionDenied
 /// 5 the guest is there too                                      TooFarAway
+/// - the guest is awake: asked here, so only who is in the same place learns it   Busy
 /// 6 the guest does not live there                               NoSupportedInteraction
 /// - an invitation would give the guest a bed there               NoSupportedInteraction
 /// ```
@@ -47,7 +48,7 @@ pub(crate) fn may_invite(
     if !living_person(read, host) || !living_person(read, guest) {
         return Err(Rejection::NoSupportedInteraction);
     }
-    if read.has_component::<Asleep>(host) || read.has_component::<Asleep>(guest) {
+    if read.has_component::<Asleep>(host) {
         return Err(Rejection::Busy);
     }
     let here = located(read, host).ok_or(Rejection::NoSupportedInteraction)?;
@@ -60,6 +61,9 @@ pub(crate) fn may_invite(
     }
     if located(read, guest) != Some(here) {
         return Err(Rejection::TooFarAway);
+    }
+    if read.has_component::<Asleep>(guest) {
+        return Err(Rejection::Busy);
     }
     if lives_at(read, guest, here) || bed(read, guest, here).is_none() {
         return Err(Rejection::NoSupportedInteraction);

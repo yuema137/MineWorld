@@ -649,8 +649,13 @@ where the rule is off. r2 leaves Larkfield's configuration to LT-d, which nobody
 request of its own right after this one, which lets the town's specification set `own_home_only: true`.
 
 **R3-4. Nobody invites, or is invited, asleep.** §3.2's checks do not ask it, so a sleeping host may invite and a
-sleeping guest may be asked. Found while implementing. Coordinator, 2026-12-24: both are refused `Busy`, after check 2
+sleeping guest may be asked. Found while implementing. Coordinator, 2026-12-24: both are refused `Busy`
 (`stay.rs`, `nobody_asks_or_is_asked_asleep`).
+
+*Corrected by the coordinator, 2026-12-26 (review of #977, F3).* Both used to be asked after check 2. Then anybody could
+name any person, anywhere, and read from `Busy` whether they were asleep, in every world with `sleep`. The host's own
+sleep is still asked after check 2; the guest's is asked after check 5, so only somebody in the same place learns it
+(`the_answer_does_not_tell_who_sleeps_elsewhere`, with the rule on and off).
 
 **R3-5. No invitation to a home without a bed.** In a home that is not tagged `residential` nobody sleeps by the pack's
 own rule, an invited guest included (§3.1), yet a resident there is offered to invite. Coordinator,

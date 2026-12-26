@@ -223,6 +223,22 @@ fn nobody_asks_or_is_asked_asleep() {
     }
 }
 
+/// Who sleeps elsewhere is nobody's business: naming them gets the answer it gets while they are awake, where
+/// the rule holds and where it does not (coordinator, 2026-12-26).
+#[test]
+fn the_answer_does_not_tell_who_sleeps_elsewhere() {
+    for (section, answer) in [
+        (ON, Rejection::TooFarAway),
+        (None, Rejection::NoSupportedInteraction),
+    ] {
+        let mut town = homes::town(section, &[("ann", "ash-flat"), ("ben", "birch-flat")]);
+        let awake = ask(&mut town, "ann", "ben").0;
+        assert!(may_sleep_now(&mut town, "ben"));
+        assert_eq!(ask(&mut town, "ann", "ben").0, awake);
+        assert_eq!(awake, ActionResult::Rejected(answer));
+    }
+}
+
 /// No invitation to a place where the guest would be refused a bed all the same (coordinator, 2026-12-24):
 /// a home that is not `residential`, and one a rule closes to them. A rule that permits it opens both.
 #[test]

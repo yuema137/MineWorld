@@ -2652,10 +2652,10 @@ is byte-identical to one written before they existed.
   `home` system: a world without it is refused at load, naming `home`. `sleep` declares no system dependency on
   `home`. The checks run in this order: the bounds, the place, then whether the person is speaking.
 - **A guest for the night: `invite-to-stay {}`** (*added 2026-12-24*, `ARC-416`). The target may stay where the actor
-  is. Checked in this order: two living Persons, not one — `NoSupportedInteraction`; both
-  awake — `Busy`; `own_home_only` in force for the
+  is. Checked in this order: two living Persons, not one — `NoSupportedInteraction`; the
+  actor is awake — `Busy`; `own_home_only` in force for the
   actor there — `NoSupportedInteraction`; it is the actor's home — `PermissionDenied`; the target is in the same place —
-  `TooFarAway`; it is not the target's home, and the target could have a bed there (no rule or default
+  `TooFarAway`; the target is awake, asked only now so that nobody elsewhere learns it — `Busy`; it is not the target's home, and the target could have a bed there (no rule or default
   forbids it, and the place is `residential` or a rule permits it) — `NoSupportedInteraction`. It is offered, complete, only when all of them
   pass, and is not an action of the section. It states `invited-to-stay { host, guest, place, until }` to its two
   participants alone (a `consequences` entry may switch `biography` on), with `until` the instant `sleep-until` would
