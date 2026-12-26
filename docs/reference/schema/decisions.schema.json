@@ -790,7 +790,8 @@
                   "eat",
                   "drink",
                   "sleep-until",
-                  "approach"
+                  "approach",
+                  "make-room"
                 ],
                 "type": "string"
               },
@@ -860,7 +861,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when full hands keep me from food sold here), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -878,7 +879,8 @@
                   "eat",
                   "drink",
                   "sleep-until",
-                  "approach"
+                  "approach",
+                  "make-room"
                 ],
                 "type": "string"
               },
@@ -948,7 +950,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when full hands keep me from food sold here), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -966,7 +968,8 @@
                   "eat",
                   "drink",
                   "sleep-until",
-                  "approach"
+                  "approach",
+                  "make-room"
                 ],
                 "type": "string"
               },
@@ -1036,7 +1039,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when full hands keep me from food sold here), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -1054,7 +1057,8 @@
                   "eat",
                   "drink",
                   "sleep-until",
-                  "approach"
+                  "approach",
+                  "make-room"
                 ],
                 "type": "string"
               },
@@ -1124,7 +1128,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when full hands keep me from food sold here), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         }

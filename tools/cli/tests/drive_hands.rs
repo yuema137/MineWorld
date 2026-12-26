@@ -56,9 +56,10 @@ fn rewrite(pack: &str, person: &str, lines: &[(&str, &str)]) {
     std::fs::write(&file, text).expect("writable");
 }
 
-#[test]
-fn a_refusal_i_carry_with_me_does_not_send_me_from_shop_to_shop() {
-    let pack = MarketCopy::with_motivation("drive-hands-pack");
+/// Two days of Market Town with Erin's hands full and Grace poor, both on `drive` with the list `decisions`: the facts,
+/// once neither of the two has walked without end.
+fn town(name: &str, decisions: &str) -> Vec<EventEnvelope> {
+    let pack = MarketCopy::with_motivation(&format!("{name}-pack"));
     rewrite(
         pack.path(),
         "erin",
@@ -75,9 +76,9 @@ fn a_refusal_i_carry_with_me_does_not_send_me_from_shop_to_shop() {
             ("economy:", "economy: { wallet: 1 }"),
         ],
     );
-    let decisions = Path::new(pack.path()).with_file_name("drive-hands.yaml");
-    std::fs::write(&decisions, DECISIONS).expect("writable");
-    let save = fresh("drive-hands");
+    let list = Path::new(pack.path()).with_file_name("drive-hands.yaml");
+    std::fs::write(&list, decisions).expect("writable");
+    let save = fresh(name);
     let output = mineworld(&[
         "run",
         pack.path(),
@@ -89,7 +90,7 @@ fn a_refusal_i_carry_with_me_does_not_send_me_from_shop_to_shop() {
         "--save",
         save.to_str().expect("a printable path"),
         "--decisions",
-        decisions.to_str().expect("a printable path"),
+        list.to_str().expect("a printable path"),
     ]);
     assert!(output.status.success(), "{}", headless::stderr(&output));
     let printed = headless::stdout(&output);
@@ -104,7 +105,20 @@ fn a_refusal_i_carry_with_me_does_not_send_me_from_shop_to_shop() {
         assert!(a_day(person) < WALKS_A_DAY, "{person}: {}", walks[0]);
     }
 
-    let facts = social::facts_of(&Tables::read(&save));
+    social::facts_of(&Tables::read(&save))
+}
+
+/// A list without `make-room` leaves Erin hungry, but at the shop, not coming and going at its door.
+#[test]
+fn hands_that_stay_full_do_not_send_me_in_and_out_of_the_shop() {
+    let list = DECISIONS.replace("make-room, ", "");
+    assert_ne!(list, DECISIONS);
+    let _ = town("drive-hands-full", &list);
+}
+
+#[test]
+fn a_refusal_i_carry_with_me_does_not_send_me_from_shop_to_shop() {
+    let facts = town("drive-hands", DECISIONS);
     let person = |name: &str| {
         facts
             .iter()

@@ -192,12 +192,53 @@ mod refused_for_my_own_reasons {
         }
     }
 
+    /// The same person at the shop, whatever its reason, and lonely: outside, hunger would turn them round at once.
     #[test]
-    fn it_keeps_me_from_no_walk_for_another_motive() {
-        let lonely_too = hungry_in_a_shop()
+    fn a_weaker_motive_does_not_walk_me_away_from_where_a_stronger_one_brings_me() {
+        let only_shop = || {
+            Scene::at(STORE)
+                .in_a("grocery")
+                .urge("food", 2)
+                .shop(STORE, true, &[SOUP])
+                .door(support::PARK, &["park"])
+        };
+        let lonely = |scene: Scene| scene.urge("company", 1);
+        let sold_out = lonely(only_shop().item_refused("buy", SOUP, "out-of-stock"));
+        let poor = lonely(only_shop().item_refused("buy", SOUP, "insufficient-funds"));
+        assert_eq!(sold_out.chosen(), None);
+        assert_eq!(poor.chosen(), None);
+        // What needs no walk is still done, and a stronger motive leads them away.
+        let with_bo = sold_out.clone().open_offer("invite", Some(BO));
+        assert_eq!(with_bo.chosen(), did("invite", Some(BO)));
+        let exhausted = sold_out.urge("sleep", 3).door(HOME, &["residential"]);
+        assert_eq!(exhausted.chosen(), did("walk-to", Some(HOME)));
+        // The shop closes: it is no longer where hunger leads.
+        let closed = lonely(
+            Scene::at(STORE)
+                .in_a("grocery")
+                .urge("food", 2)
+                .shop(STORE, false, &[SOUP])
+                .door(support::PARK, &["park"]),
+        );
+        assert_eq!(closed.chosen(), did("walk-to", Some(support::PARK)));
+    }
+
+    /// The refusal is about food. A list that walks for something else goes on to its other places.
+    #[test]
+    fn it_keeps_me_from_no_walk_in_another_list() {
+        let strolling = parameters(
+            r#"{"choice": {"serves": {"company": [{"walk-to": {"tags": ["grocery", "park"]}}]}}}"#,
+        )
+        .expect("accepted");
+        let lonely = Scene::at(STORE)
+            .in_a("grocery")
+            .urge("company", 1)
             .item_refused("buy", SOUP, "insufficient-funds")
-            .urge("company", 1);
-        assert_eq!(lonely_too.chosen(), did("walk-to", Some(CAFE)));
+            .door(support::PARK, &["park"]);
+        assert_eq!(
+            lonely.chosen_with(&strolling, support::SEED),
+            did("walk-to", Some(support::PARK))
+        );
     }
 }
 

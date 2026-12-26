@@ -3308,6 +3308,11 @@ models:
   poor for the food here does not learn that another shop is cheaper. A shop's own reason (sold out) does not hold them:
   with two open shops both sold out they still walk back and forth, until a Person remembers what they found there
   (G-MT2-5). `run`'s `walks` line shows it.
+- **Where a stronger motive's walk leads, a weaker one does not walk away** (#962). At a place that a `walk-to` entry's
+  filters match, and with no other place of the kind to try, no later `walk-to` of that list or of a motive ordered after it
+  is tried: outside, the stronger motive would turn the Person round at once. What needs no walk is still done, and a
+  motive ordered before it leads them away, as does the shop's closing. So a hungry Person waits in the only open shop,
+  sold out or not, and may invite whoever is there.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
   has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
