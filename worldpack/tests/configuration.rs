@@ -135,19 +135,19 @@ fn the_framework_keys_are_read_by_their_owners_not_resolved_as_systems() {
 }
 
 /// IB-9: `configure/packages.yaml` replaces the default licence policy for this world — narrowing it
-/// refuses the bundled MIT packs, naming one, its expression and the allowed list; allowing MIT reads;
+/// refuses the bundled packs, naming one, its expression and the allowed list; allowing their licence reads;
 /// an identifier that is no SPDX licence is refused at its line and column — and it is not world
 /// state: the genesis facts equal the same world's without the key.
 /// M-IB9: `requirements::resolve` handed the default again → the Apache-only case reads and this fails.
 #[test]
 fn a_world_licence_policy_replaces_the_default_and_is_not_seeded() {
     let narrowed = Scratch::new("configure-packages-narrowed", "configure:\n  - packages\n");
-    narrowed.write("configure/packages.yaml", "allowed: [Apache-2.0]\n");
+    narrowed.write("configure/packages.yaml", "allowed: [Apache-2.0, MIT]\n");
     match narrowed.read() {
         Err(PackError::Requirements { refusal, .. }) => {
             let message = refusal.to_string();
             assert!(
-                message.contains("MIT") && message.contains("Apache-2.0"),
+                message.contains("LicenseRef-MITNC-1.0") && message.contains("Apache-2.0, MIT"),
                 "names the expression and the allowed list: {message}"
             );
             assert!(
@@ -159,8 +159,11 @@ fn a_world_licence_policy_replaces_the_default_and_is_not_seeded() {
     }
 
     let allowed = Scratch::new("configure-packages-allowed", "configure:\n  - packages\n");
-    allowed.write("configure/packages.yaml", "allowed: [MIT]\n");
-    let pack = allowed.read().expect("MIT is allowed");
+    allowed.write(
+        "configure/packages.yaml",
+        "allowed: [LicenseRef-MITNC-1.0]\n",
+    );
+    let pack = allowed.read().expect("the bundled licence is allowed");
     let plain = Scratch::new("configure-packages-allowed-plain", "");
     let without = plain.read().expect("the same world without the key");
     let facts = |pack: &WorldPack| {

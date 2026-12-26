@@ -1516,7 +1516,8 @@ refused by name, in this order:
    allowed ones.
 
 The **licence policy**'s default allows `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`,
-`Zlib`, `CC0-1.0` and `Unlicense`. An expression is allowed when it can be satisfied with those
+`Zlib`, `CC0-1.0`, `Unlicense` and `LicenseRef-MITNC-1.0`, the bundled packs' own licence and the only
+`LicenseRef` a policy knows (`ARC-55` note, 2026-12-25). An expression is allowed when it can be satisfied with those
 identifiers alone, with no `WITH` addition and no `+`: `MIT OR GPL-3.0-only` is allowed, `MIT AND
 GPL-3.0-only` is not. The policy is a typed value, so a world will be able to narrow or extend it
 through the generic configuration seam (S17); until then every world uses the default.
