@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 import ci_archive
 import ci_changes
+import ci_godot
 import ci_layer
 import ci_python_shard
 import ci_removability
@@ -783,7 +784,13 @@ class ExecutionTests(unittest.TestCase):
         # check the cast out, cache first, before Godot runs. The --sit-points probes are the seat gate's alone
         # (option (b)): none stays in the nightly clients-probes.
         self.assertFalse([c for c in ci_layer.LAYERS["clients-probes"] if "--sit-points" in c])
-        for job in ("clients-linux", "clients-mac"):
+        # On Linux the weights decide which shard holds the sit tests, so every shard that does is held to it.
+        sharded = [job for job in ("clients-linux", "clients-linux-2", "clients-linux-3")
+                   if {"client_3d_sit_player", "client_sit_checks"} & set(ci_godot.tests_targets(
+                       "Linux", re.search(r"^          shard: (\d/\d)$", nightly[nightly.index(f"\n  {job}:\n"):],
+                                          re.MULTILINE).group(1), False)[0] or [])]
+        self.assertTrue(sharded)
+        for job in ("clients-linux", "clients-mac", *sharded):
             start = nightly.index(f"\n  {job}:\n")
             body = nightly[start : nightly.index("\n\n", start + 1)]
             step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n")

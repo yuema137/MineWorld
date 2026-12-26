@@ -134,7 +134,7 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                # N2-C4 (ARC-374): both clients sleep until morning and the host runs the night fast. In no job until
                # 2026-12-24, so #852 broke all six tests unseen
                "client_advance"]
-# Godot test files that only the nightly's two Linux `clients` shards run (#913: no job ran them until 2026-12-24). Not
+# Godot test files that only the nightly's three Linux `clients` shards run (#913: no job ran them until 2026-12-24). Not
 # per pull request, where jobs are the bottleneck; not on macOS, whose `clients` job has no minutes left; and not yet on
 # Windows, whose `clients` split of 2026-12-24 has not been timed. A pull request that changes one of them says so in its plan (ci_impact.py) and runs it by hand. That every
 # ignored test is in a job or on a list of reasons is ci_ignored.py's check, run by this file's self-test.
@@ -152,31 +152,20 @@ IMPACT_OWN_JOB: dict[str, str] = {"client_far_field": "farfield"}
 # farfield-linux (layer `farfield`) and farfield-windows (layer `farfield-3d`). macOS keeps it in clients-mac (69 min
 # in all that night), with its two 3D sector checks skipped by name as before.
 OWN_JOB_SYSTEMS = frozenset({"Linux", "Windows"})
-# Seconds per Godot test target, for `tests --shard K/N` (ARC-110's rule, ci_shard.partition): the wall time
-# between cargo's `Running` lines on macos-26 in nightly 40412844680 (2026-10-26). Linux matched macOS within
-# 3 % per target on the night both ran whole (39676698282, 2026-10-21), so one table serves both. ac13_clients
-# failed in 0.5 s that night; its 300 s is ac15_clients' per-test cost (~45 s for each of the two clients)
-# times its three tests, an estimate until a green night measures it. demo_a's 420 s is a local time, since its story
-# walks at real time again (#902). A target missing here weighs
-# ci_shard.DEFAULT_WEIGHT and still lands in exactly one shard. Linux runs the Godot tests as two shards
-# because, unsharded beside the probes, the job outran its 75 minutes (nightly 40412844680), and
-# Windows since 2026-12-24, because whole they took 83 of its job's 100 minutes. A Windows runner is about twice as
-# slow, evenly enough for one table: its two shards measured 2 536 s and 2 116 s in nightly 51632827041.
+# Seconds per Godot test target, for `tests --shard K/N` (ARC-110's rule, ci_shard.partition): cargo's own times on
+# ubuntu-24.04 in run 51718816424 (2026-12-25). client_3d_sit_player took 228 s there, before #927's test, which adds
+# about 330 s. client_far_field, which the Linux and Windows jobs leave out, has its macOS time. Windows differs per
+# target (client_settings 1 898 s, the rest near Linux's), evenly enough for one table. A target missing here weighs
+# ci_shard.DEFAULT_WEIGHT and still lands in exactly one shard. Linux runs three shards: as two, the first and the
+# probes outran the job's 75 minutes in that run. Windows runs two since 2026-12-24.
 GODOT_WEIGHTS: dict[str, int] = {
-    "client_settings": 1139, "client_far_field": 411, "ac13_clients": 300, "client_2d": 291, "demo_a": 420,
-    "shown_parity": 170, "ac15_clients": 128, "client_2d_interact": 89, "client_2d_interact_stub": 31,
-    "client_sit_rule": 13, "client_2d_sit": 40, "client_sit_checks": 135, "client_station": 9, "client_2d_attributes": 8, "item_names": 5,
-    "client_depiction": 4, "needs_rows_parity": 2,
-    # S34-f: local wall times on an M-series Mac (2026-11-30, pr-s34f ledger session 9) until a night measures
-    # them; client_sit_checks grew from 15 s with S34-f's seat_measure_check (the reference body measured on
-    # five seats in four surroundings). client_3d_sit_player was 199; 530 s is with #927's new test, on headless macOS
-    # (2026-12-24)
-    "client_3d_sit_player": 530, "client_3d_sit_observer": 103,
-    # their first runs, on an M-series Mac (2026-12-24); client_2d_station's is an estimate from three of its five tests
-    "client_advance": 136,
-    "client_2d_station": 600, "client_2d_many": 555, "client_3d_market": 194, "layout_coverage": 89,
-    "client_2d_bodies": 75, "client_2d_occupancy": 43, "client_3d_undrawn": 34, "client_trade": 32,
-    "drawn_speed_3d": 25, "label_declutter": 9, "label_declutter_2d": 7,
+    "client_settings": 1388, "client_far_field": 616, "client_3d_sit_player": 558, "client_2d_many": 553,
+    "client_2d_station": 537, "demo_a": 430, "shown_parity": 343, "client_2d": 331, "client_sit_checks": 264,
+    "ac13_clients": 221, "client_3d_market": 204, "ac15_clients": 155, "client_trade": 131, "client_3d_sit_observer": 116,
+    "client_2d_interact": 109, "client_2d_bodies": 73, "client_3d_undrawn": 69, "client_advance": 67, "client_2d_sit": 66,
+    "layout_coverage": 62, "client_2d_interact_stub": 48, "client_2d_occupancy": 39, "drawn_speed_3d": 24,
+    "client_2d_attributes": 19, "client_sit_rule": 18, "client_station": 5, "client_depiction": 4, "label_declutter": 4,
+    "label_declutter_2d": 4, "item_names": 3, "needs_rows_parity": 2,
 }
 # SET-b's connected 3D settings tests. They hung on llvmpipe and on WARP (nightly 38919486641: fewer than 12
 # frames in 240 s; ARC-149) and were skipped there. Since ARC-291 every harness launch of the slice passes
@@ -1075,7 +1064,7 @@ def self_test() -> int:
         ("every OS has a pinned build", set(ASSETS) == set(OSES) and all(len(pin) == 128 for _, pin, _ in ASSETS.values())),
         ("every weighed Godot target is a Godot test target", set(GODOT_WEIGHTS) <= set(GODOT_TESTS + GODOT_NIGHTLY)),
         ("no Godot target is on both lists", not set(GODOT_TESTS) & set(GODOT_NIGHTLY)),
-        ("the two Linux shards hold every Godot target exactly once",
+        ("two shards hold every Godot target exactly once",
          sorted(shard_targets("1/2")[0] + shard_targets("2/2")[0]) == sorted(GODOT_TESTS)),
         ("shards 1,2/2 together are the whole list", shard_targets("1,2/2")[0] == sorted(GODOT_TESTS)),
         # #668: an impact run gives client_far_field its own job, as a full run does; every other target is in
@@ -1098,9 +1087,9 @@ def self_test() -> int:
            (lambda t: t[1] and t[0] is not None and "client_far_field" not in t[0])(tests_targets(system, shard, False)))
           for system in ("Linux", "Windows") for how, shard in (("unsharded", None), ("shard 2/2", "2/2"))],
         *[(f"the nightly's {system} shards hold every other target{and_more} exactly once",
-           sorted(tests_targets(system, "1/2", False)[0] + tests_targets(system, "2/2", False)[0])
+           sorted(t for k in range(1, count + 1) for t in tests_targets(system, f"{k}/{count}", False)[0])
            == sorted(t for t in GODOT_TESTS + more if t not in IMPACT_OWN_JOB))
-          for system, and_more, more in (("Linux", " and the nightly list", GODOT_NIGHTLY), ("Windows", "", []))],
+          for system, count, and_more, more in (("Linux", 3, " and the nightly list", GODOT_NIGHTLY), ("Windows", 2, "", []))],
         ("no impact shard and no other OS takes the nightly list",
          not set(GODOT_NIGHTLY) & {t for system, shard, impact in (("Linux", "1,2,3/3", True), ("Windows", "1/1", False),
                                                                  ("Darwin", "1/1", False))
