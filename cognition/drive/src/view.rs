@@ -79,7 +79,8 @@ pub struct View {
     pub nourishing: BTreeSet<ItemId>,
     /// How many of each kind I hold.
     pub held: BTreeMap<ItemId, u32>,
-    /// Why food sold here is refused me, when the reason is mine and not the shop's: I would meet it at any shop.
+    /// Why food is refused me, or would be, for a reason of my own: I meet it at any shop. That my hands are full I
+    /// know wherever I am. That I am too poor I see at the shop, where the prices are.
     pub barred: BTreeSet<Bar>,
 }
 
@@ -139,6 +140,16 @@ const fn yes() -> bool {
 #[derive(Deserialize)]
 struct Holdings {
     held: Vec<Held>,
+    /// The most I can carry, every kind together.
+    #[serde(default)]
+    capacity: Option<u32>,
+}
+
+impl Holdings {
+    fn full(&self) -> bool {
+        let carried: u32 = self.held.iter().map(|line| line.count).sum();
+        self.capacity.is_some_and(|most| carried >= most)
+    }
 }
 
 #[derive(Deserialize)]
@@ -191,6 +202,8 @@ impl View {
                     .collect()
             })
             .unwrap_or_default();
+        let holdings = record::<Holdings>(observation, HOLDINGS);
+        let hands_full = holdings.as_ref().is_some_and(Holdings::full);
         Self {
             asleep: i_sleep(observation),
             bands: bands(observation),
@@ -253,7 +266,7 @@ impl View {
                     theirs.is_none()
                 })
                 .collect(),
-            held: record::<Holdings>(observation, HOLDINGS)
+            held: holdings
                 .map(|mine| {
                     mine.held
                         .into_iter()
@@ -267,6 +280,7 @@ impl View {
                 .filter(|offer| offer.action_type().as_str() == "buy")
                 .filter(|offer| item_named(offer).is_some_and(|item| nourishing.contains(&item)))
                 .filter_map(Bar::of)
+                .chain(hands_full.then_some(Bar::HandsFull))
                 .collect(),
             nourishing,
         }

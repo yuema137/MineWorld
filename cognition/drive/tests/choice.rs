@@ -150,6 +150,47 @@ mod refused_for_my_own_reasons {
         assert_eq!(nothing_here.chosen(), did("walk-to", Some(CAFE)));
     }
 
+    /// A list that cannot free a hand: hunger leads nowhere, in the shop and outside, and the rest of life goes on.
+    #[test]
+    fn hands_that_stay_full_leave_my_day_to_my_other_wants() {
+        let no_room = parameters(
+            r#"{"choice": {"serves": {"food": ["eat", {"buy": {"nourishes": true}}, {"walk-to": {"shop": "open", "tags": ["cafe", "grocery"]}}]}}}"#,
+        )
+        .expect("accepted");
+        let full = |scene: Scene| {
+            scene
+                .holding(&[(FLOWERS, 6)])
+                .urge("company", 1)
+                .door(support::PARK, &["park"])
+        };
+        let in_the_shop = full(hungry_in_a_shop()).item_refused("buy", SOUP, "cannot-carry");
+        let outside = full(
+            Scene::at(support::STREET)
+                .urge("food", 2)
+                .shop(STORE, true, &[SOUP])
+                .door(STORE, &["grocery"]),
+        );
+        for scene in [outside, in_the_shop] {
+            let (act, to) = scene
+                .chosen_with(&no_room, support::SEED)
+                .expect("goes out for company");
+            assert_eq!(act, "walk-to");
+            assert_ne!(to, Some(STORE));
+        }
+        // One hand free, hunger leads again.
+        let free = Scene::at(support::STREET)
+            .urge("food", 2)
+            .urge("company", 1)
+            .holding(&[(FLOWERS, 5)])
+            .shop(STORE, true, &[SOUP])
+            .door(STORE, &["grocery"])
+            .door(support::PARK, &["park"]);
+        assert_eq!(
+            free.chosen_with(&no_room, support::SEED),
+            did("walk-to", Some(STORE))
+        );
+    }
+
     #[test]
     fn a_spare_one_goes_before_the_only_one() {
         let full = |held: &[(u64, u32)]| {

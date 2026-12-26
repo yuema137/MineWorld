@@ -9,8 +9,8 @@
 //!   a place to `stay` in, here    nothing after it in this list is tried; a weaker motive is, but not its walks
 //!   where an entry's walk leads   I try its other places, then as above: a weaker motive's walk would be turned
 //!                                round at the door
-//!   food here is refused me      for full hands or an empty purse: another such place would refuse me too,
-//!                                so I do not walk there either
+//!   food here is refused me      for an empty purse: another such place would refuse me too, so I do not walk
+//!                                there either. With full hands I walk to no shop, wherever I am
 //!   the first entry offered      do it; ties by a hash of (seed, person, option), which holds no instant
 //! nothing chosen                 stop a walk into a shop that has closed, or to company I have found on the
 //!                                way; else decline an invitation I hold; else nothing
@@ -127,6 +127,9 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
                 return None;
             }
             if let Entry::WalkTo(filters) = entry {
+                if list.contains(&Entry::Buy) && view.barred.contains(&Bar::HandsFull) {
+                    continue; // no shop can serve this want, and I know it here: it leads nowhere
+                }
                 staying |= filters.keeps_me_here(view);
                 if staying {
                     break;
