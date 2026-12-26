@@ -25,6 +25,7 @@ fn the_default_allows_the_permissive_set_and_judges_whole_expressions() {
         "MIT OR Apache-2.0",
         "MIT OR GPL-3.0-only",
         "MIT AND CC0-1.0",
+        "LicenseRef-MITNC-1.0 OR GPL-3.0-only",
     ] {
         judge(&policy, allowed).unwrap_or_else(|refusal| panic!("{allowed}: {refusal}"));
     }
@@ -40,6 +41,11 @@ fn the_default_allows_the_permissive_set_and_judges_whole_expressions() {
         ("Apache-2.0+", "Apache-2.0+"),
         ("LicenseRef-MITNC-2.0", "LicenseRef-MITNC-2.0"),
         ("LicenseRef-Proprietary", "LicenseRef-Proprietary"),
+        ("LicenseRef-mitnc-1.0", "LicenseRef-mitnc-1.0"),
+        (
+            "LicenseRef-MITNC-1.0 WITH LLVM-exception",
+            "LicenseRef-MITNC-1.0 WITH LLVM-exception",
+        ),
         (
             "DocumentRef-other:LicenseRef-MITNC-1.0",
             "DocumentRef-other:LicenseRef-MITNC-1.0",
