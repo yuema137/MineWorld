@@ -27,6 +27,7 @@
 //!             one `ballot` Process        per open ballot: tallies and who voted; due at closes_at
 //! discloses   provisions                  to every Person: each provision's id, title, in force
 //!             ballots                     to an eligible Person: open ballots, closes_at, whether I voted
+//! teaches     my-vote, ballot-result, provision-in-force   what a Person remembers of these facts (ARC-405)
 //! ```
 //!
 //! **Aggregation** (Q-GA-6): abstentions do not count; fewer votes cast than `quorum` is `no-quorum`;
@@ -41,6 +42,7 @@ pub mod component;
 pub mod configuration;
 pub mod event;
 pub mod ids;
+pub mod lesson;
 pub mod process;
 mod rules;
 pub mod system;

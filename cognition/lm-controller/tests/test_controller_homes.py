@@ -1,22 +1,23 @@
 """The `[memory]` table, the page cache, and the process's homes with their write lock (pr-s28f §§5.2-5.4;
 AC-f-1, AC-f-5, AC-f-6).
 
-The concurrency case is F-S28f-1: an assisted pass awaits its model inside its transaction on the home's one
-connection, so a second seat's write in that window must wait for the home's lock. Its oracle is the same two calls
+The concurrency case is F-S28f-1: an assisted pass awaits its model between what it read and what it writes, on the
+home's one connection, so a second seat's `absorb` in that window must wait for the home's lock. Its oracle is the same two calls
 run one after the other in a fresh home: no expected byte comes from the code under test.
 """
 
 from __future__ import annotations
 
+import ast
 import asyncio
+import json
 import re
-import sqlite3
 from pathlib import Path
 
 import pytest
 from memory_fixtures import INSTANCE, alice_identity
 from mineworld_sdk.wire.contract import PerceivedEvent
-from mineworld_sdk.wire.ids import EntityKey
+from mineworld_sdk.wire.ids import EntityId, EntityKey
 from retention_stream import PEOPLE, stream
 from support import run
 from test_controller_config import BASE, write
@@ -25,8 +26,10 @@ from test_lm_summarise import GENEROUS, gateway, retention, scripted
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
 from mineworld_cognition.config import ConfigError, load
 from mineworld_cognition.controller.homes import SeatHomes, home_path
+from mineworld_cognition.controller.received import Received, ReceivedState
 from mineworld_cognition.memory.config import MemoryConfig, SharingModeUnavailable
-from mineworld_cognition.memory.home import MemoryHome, SeatView
+from mineworld_cognition.memory.home import MemoryHome, SeatView, schema
+from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import StoreIdentity
 from mineworld_cognition.memory.retention.absorb import absorb
 from mineworld_cognition.memory.retention.registry import PolicyRegistry
@@ -219,8 +222,82 @@ def test_a_second_seats_write_waits_for_an_assisted_pass_parked_at_its_model(
     assert run(concurrent(), timeout_s=120) == run(one_after_the_other(), timeout_s=120)
 
 
-def test_without_the_lock_a_second_seats_write_fails_inside_the_open_pass(tmp_path: Path) -> None:
-    """Why the lock exists (F-S28f-1): the same window with no lock is SQLite's nested-transaction error."""
+def _rows(dump: bytes) -> list[list[object]]:
+    """The dump's rows, a pass-log row without `bytes_before` and `bytes_after`."""
+    rows: list[list[object]] = [json.loads(line) for line in dump.splitlines()]
+    (log,) = (table for table in schema.VIEW_TABLES if table.name == "retention_passes")
+    at = 1 + log.columns.index("bytes_before")
+    return [row[:at] + row[at + 2 :] if row[0] == "retention_passes" else row for row in rows]
+
+
+def test_an_answer_is_applied_to_the_rows_it_was_asked_about(tmp_path: Path) -> None:
+    """While Alice's pass waits for its model she perceives another day, Bob absorbs, and she learns a name. What the
+    answer folds or drops is what it was shown: her new facts wait for the lock, and every row of both seats is as
+    if the calls had run one after the other. The name, which no plan touches, is there in both. The pass log's two sizes
+    are left out: they count the name's own row from when it is there."""
+    days = list(stream(11, 3))
+    two = _two_days()
+    late, bobs = days[len(two) :], two[::2]
+    assert days[: len(two)] == two and late, "the third day only adds"
+    someone = EntityId("9002")
+
+    async def lives(where: str, *, at_once: bool) -> tuple[bytes, bytes]:
+        gate = asyncio.Event()
+        backend = _Gated(gate)
+        assisted = retention(gateway(backend, **GENEROUS), calls_per_sim_day=24)
+        homes = SeatHomes(tmp_path / where, MemoryConfig(verify="every-commit"))
+        alice = await homes.hold(alice_identity())
+        bob = await homes.hold(BOB)
+        first = asyncio.create_task(_absorb_all(alice.view, two, assisted, alice.lock))
+        while backend.calls == 0:
+            await asyncio.sleep(0)
+        if not at_once:
+            gate.set()
+            await first
+        rest = [
+            asyncio.create_task(_absorb_all(alice.view, late, assisted, alice.lock)),
+            asyncio.create_task(_absorb_all(bob.view, bobs, _consolidate(), bob.lock)),
+        ]
+        for _ in range(20):
+            await asyncio.sleep(0)
+        NameBook.load(alice.view).learn(someone, "Carol Mensah")
+        if at_once:
+            assert not any(task.done() for task in (first, *rest))
+        gate.set()
+        await asyncio.gather(first, *rest)
+        dumps = alice.view.dump(), bob.view.dump()
+        homes.close()
+        return dumps
+
+    together = run(lives("together", at_once=True), timeout_s=120)
+    in_turn = run(lives("in turn", at_once=False), timeout_s=120)
+    assert [_rows(dump) for dump in together] == [_rows(dump) for dump in in_turn]
+    assert b"Carol Mensah" in together[0]
+
+
+def _waits(node: ast.AST) -> bool:
+    """Whether running `node` can hand the loop to another task."""
+    if isinstance(node, ast.comprehension):
+        return node.is_async == 1
+    return isinstance(node, ast.Await | ast.AsyncWith | ast.AsyncFor)
+
+
+def test_no_transaction_in_the_source_holds_an_await() -> None:
+    """The rule of `controller/homes.py` for every transaction, also one written later."""
+    opened = 0
+    for path in sorted(SOURCE.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.With | ast.AsyncWith):
+                continue
+            if any("transaction(" in ast.unparse(item.context_expr) for item in node.items):
+                opened += 1
+                waits = [each for each in ast.walk(node) if _waits(each)]
+                assert waits == [], f"{path.name}:{node.lineno} awaits inside a transaction"
+    assert opened, "the search still finds the transactions"
+
+
+def test_no_transaction_is_open_while_a_pass_waits_for_its_model(tmp_path: Path) -> None:
+    """What makes a write without the lock safe (`controller/homes.py`): there is no transaction it could fall into."""
     facts = _two_days()
 
     async def go() -> None:
@@ -229,14 +306,61 @@ def test_without_the_lock_a_second_seats_write_fails_inside_the_open_pass(tmp_pa
         assisted = retention(gateway(backend, **GENEROUS), calls_per_sim_day=24)
         homes = SeatHomes(tmp_path, MemoryConfig())
         alice = await homes.hold(alice_identity())
-        bob = await homes.hold(BOB)
-        first = asyncio.create_task(absorb(alice.view, facts, facts[-1].id, assisted))
+        pass_ = asyncio.create_task(_absorb_all(alice.view, facts, assisted, alice.lock))
         while backend.calls == 0:
             await asyncio.sleep(0)
-        with pytest.raises(sqlite3.OperationalError, match="within a transaction"):
-            await absorb(bob.view, facts[::2], facts[::2][-1].id, _consolidate())
+        assert not alice.view.connection.in_transaction
         gate.set()
-        await first
+        await pass_
         homes.close()
+
+    run(go(), timeout_s=120)
+
+
+@pytest.mark.parametrize("ends", ["the pass stops", "the process ends"])
+def test_what_a_seat_writes_at_once_outlives_another_seats_unfinished_pass(
+    tmp_path: Path, ends: str
+) -> None:
+    """A seat writes what it got and the names it learns when it observes them, without the home's lock: observing
+    never waits for a model. Alice's pass is waiting for its model then. Whether it is stopped (her seat is handed
+    back) or the process ends with it, what Bob wrote stays, and nothing of the pass is written."""
+    facts = _two_days()
+    cafe, carol = EntityId("9001"), EntityId("9002")
+
+    async def go() -> None:
+        backend = _Gated(asyncio.Event())
+        assisted = retention(gateway(backend, **GENEROUS), calls_per_sim_day=24)
+        homes = SeatHomes(tmp_path, MemoryConfig())
+        alice = await homes.hold(alice_identity())
+        bob = await homes.hold(BOB)
+        pass_ = asyncio.create_task(_absorb_all(alice.view, facts, assisted, alice.lock))
+        while backend.calls == 0:
+            await asyncio.sleep(0)
+        before = alice.view.dump()
+        names = NameBook.load(bob.view)
+        names.learn(carol, "Carol Mensah")
+        names.learn_unit("coin", "c", 2)
+        names.learn_kind(cafe, "Coffee")
+        got = Received()
+        got.state = ReceivedState(held={cafe: 1}, since=60)
+        got.keep(bob.view)
+        if ends == "the pass stops":
+            pass_.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await pass_
+            assert alice.view.dump() == before
+        homes.close()
+        pass_.cancel()
+        await asyncio.gather(pass_, return_exceptions=True)
+
+        again = SeatHomes(tmp_path, MemoryConfig())
+        bobs = (await again.hold(BOB)).view
+        known = NameBook.load(bobs)
+        assert known.name(carol) == "Carol Mensah"
+        assert known.kind(cafe) == "Coffee"
+        unit = known.unit("coin")
+        assert unit is not None and (unit.symbol, unit.scale) == ("c", 2)
+        assert Received.load(bobs).state.held == {cafe: 1}
+        again.close()
 
     run(go(), timeout_s=120)

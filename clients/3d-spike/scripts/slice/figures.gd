@@ -346,12 +346,16 @@ var seat_heights: Array = []
 ## measures on its own level floor plane, as the seat gate does (`FootGrounding.reference_floor`; §15 session 8: the
 ## kerb under it once made a look `cut`); it has no collider and is never shown.
 func _premeasure(id: String, character: String, at: Vector3) -> void:
-	var n: NPC = nodes.get(id)
+	await premeasure_look(id, nodes.get(id), cast.body_for(character) if cast != null else {}, 1.72, at)
+
+
+## [method _premeasure] for any drawn body `n`, built by `spec` at `height`: the player's own too (#903).
+func premeasure_look(id: String, n: NPC, spec: Dictionary, height: float, at: Vector3) -> void:
 	if seat_heights.is_empty() or n == null or n.body == null or n.body.seats_measured(seat_heights):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(id)
-	var copy := NPC.make_body(rng, NPC.Pose.STAND, 1.72, cast.body_for(character) if cast != null else {})
+	var copy := NPC.make_body(rng, NPC.Pose.STAND, height, spec)
 	copy.name = "Measure_" + id
 	copy.visible = false
 	world_root.add_child(copy)

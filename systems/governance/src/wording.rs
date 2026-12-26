@@ -31,12 +31,14 @@ use crate::event::{
 use crate::ids::{Change, Choice, Outcome, ProvisionId};
 use crate::rules;
 
-fn decode<E: mineworld_contracts::Event + DeserializeOwned>(record: &EventRecord) -> Option<E> {
+pub(crate) fn decode<E: mineworld_contracts::Event + DeserializeOwned>(
+    record: &EventRecord,
+) -> Option<E> {
     serde_json::from_slice(record.payload_for::<E>().ok()?).ok()
 }
 
 /// The provision as its record names it: `the provision "Fines for lateness"`, or by its id without a title.
-fn named(world: &WorldRead<'_>, provision: &ProvisionId) -> String {
+pub(crate) fn named(world: &WorldRead<'_>, provision: &ProvisionId) -> String {
     title(world, provision).map_or_else(
         || format!("the provision {provision}"),
         |title| format!("the provision \"{title}\""),
@@ -61,17 +63,25 @@ fn rule(world: &WorldRead<'_>, provision: &ProvisionId) -> WordingRule {
     }
 }
 
-const fn change(change: Change) -> &'static str {
+pub(crate) const fn change(change: Change) -> &'static str {
     match change {
         Change::Enact => "enact",
         Change::Repeal => "repeal",
     }
 }
 
-const fn choice(choice: Choice) -> &'static str {
+pub(crate) const fn choice(choice: Choice) -> &'static str {
     match choice {
         Choice::Yes => "yes",
         Choice::No => "no",
+    }
+}
+
+pub(crate) const fn outcome(outcome: Outcome) -> &'static str {
+    match outcome {
+        Outcome::Passed => "passed",
+        Outcome::Failed => "failed",
+        Outcome::NoQuorum => "did not reach its quorum",
     }
 }
 
@@ -146,17 +156,13 @@ pub(crate) fn fact(
         }
         "ballot-closed" => {
             let closed: BallotClosed = decode(record)?;
-            let outcome = match closed.outcome() {
-                Outcome::Passed => "passed",
-                Outcome::Failed => "failed",
-                Outcome::NoQuorum => "did not reach its quorum",
-            };
             words(
                 format!(
-                    "Ballot {} closed: {} {} {outcome}, {} for, {} against.",
+                    "Ballot {} closed: {} {} {}, {} for, {} against.",
                     closed.ballot().get(),
                     change(closed.change()),
                     named(world, closed.provision()),
+                    outcome(closed.outcome()),
                     closed.yes(),
                     closed.no()
                 ),
@@ -193,7 +199,7 @@ pub(crate) fn fact(
     }
 }
 
-fn capitalised(text: &str) -> String {
+pub(crate) fn capitalised(text: &str) -> String {
     let mut chars = text.chars();
     chars.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(chars).collect()

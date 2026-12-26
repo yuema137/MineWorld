@@ -5,11 +5,11 @@
 > 本文是英文 [`README.md`](README.md) 的中文镜像。两者如有出入，以英文版为准。
 
 [![CI](https://github.com/yuema137/MineWorld/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yuema137/MineWorld/actions/workflows/ci.yml)
-[![许可证：MIT](https://img.shields.io/badge/license-MIT-b8792b?style=flat-square)](LICENSE)
+[![许可证：MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-b8792b?style=flat-square)](LICENSE)
 ![支持 macOS、Linux、Windows](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-5b6470?style=flat-square)
 ![状态：pre-alpha](https://img.shields.io/badge/status-pre--alpha-a46a00?style=flat-square)
 
-**MineWorld 是一个开源框架，用可安装的部件搭建持久的、活的世界。** 一个人们在里面工作、吃饭、聊天、
+**MineWorld 是一个源码公开的框架，用可安装的部件搭建持久的、活的世界。** 一个人们在里面工作、吃饭、聊天、
 记事、睡觉的小镇，不是写成一整个程序，而是用包（pack）拼起来的：一个包管对话，一个包管钱，一个包管工作，
 一个包管食物，等等。换一组包，就得到另一个世界，底下的引擎不变。
 
@@ -170,8 +170,8 @@ macOS、Linux 和 Windows 上运行。或者用几句话描述一个世界，让
 
 ## 许可证
 
-MIT，但 `clients/3d-spike/tools/blender/` 里的 Blender 脚本除外：它们使用 Blender 的 GPL 接口，因此是
-GPL-2.0-or-later。有两类随附文件保留各自的条款，不受 MIT 覆盖：Noto Sans SC 字体，采用 SIL Open Font License 1.1；
+MITNC-1.0，但 `clients/3d-spike/tools/blender/` 里的 Blender 脚本除外：它们使用 Blender 的 GPL 接口，因此是
+GPL-2.0-or-later。有两类随附文件保留各自的条款，不受 MITNC-1.0 覆盖：Noto Sans SC 字体，采用 SIL Open Font License 1.1；
 以及用 CMU 动作捕捉数据制作的 3D 坐下动画，可用于研究和商业产品，但不得直接转售。其他第三方美术资源是 CC0。每一份美术资源的来源，包括用 AI 工具制作的部分，都列在
 [`NOTICE`](NOTICE) 里。`docs/images/readme/` 和 `docs/assets/readme/` 里的截图、短片和图表是为本项目制作的；
 短片剪自[介绍视频](https://github.com/yuema137/MineWorld/releases/tag/promo-v2.2)，视频旁白是 AI 生成的声音。

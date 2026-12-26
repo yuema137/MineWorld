@@ -25,7 +25,7 @@ use mineworld_persistence::backend::{
 use mineworld_persistence::block::{self, BlockKeys};
 use mineworld_persistence::{
     Creation, Durability, PersistError, PersistenceBackend, PersistentWorld, SqliteBackend,
-    WorldRevision, verify, world_before,
+    WorldRevision, replay_until, verify, world_before,
 };
 use support::{
     Echo, Ledger, Noted, Scratch, Step, assembled, composed, encode, genesis_facts, script, t,
@@ -265,6 +265,65 @@ fn verification_re_executes_every_revision_and_every_snapshot_from_genesis() {
         verified.snapshots, 3,
         "genesis and the newest two scheduled snapshots, each equal to the history's state"
     );
+}
+
+/// `replay_until` gives the world as it stood at an instant that lies between two requests, inside an
+/// advance the save journaled as one, and at the instant of a request, with what it did. Mutants: the advance
+/// is applied whole, or not at all; what happened at the instant itself is left out.
+#[test]
+fn a_save_gives_the_world_as_it_stood_at_an_instant_gone_by() {
+    let scratch = Scratch::new("until");
+    let steps = script(120, 10, 1);
+    let (mut persisted, people) = create(&scratch);
+    drive(&mut persisted, &people, &steps);
+    drop(persisted);
+
+    let mut between = 0;
+    for cut in [1, 40, 41, 42, 119] {
+        let at = t(steps[cut].at - 1);
+        let (mut world, _) = twin();
+        drive_twin(&mut world, &people, &steps[..cut]);
+        if world.advance_to(at).expect("advances").instants() > 0 {
+            between += 1;
+        }
+        let mut seen = 0;
+        let replayed = replay_until(open(&scratch).as_ref(), composed(), at, |_| seen += 1)
+            .expect("the history reproduces");
+        assert_eq!(
+            snapshot_bytes(&replayed),
+            snapshot_bytes(&world),
+            "cut {cut}"
+        );
+        assert!(seen > cut, "every revision was shown: {seen}");
+
+        // The instant somebody acted: what they did then is part of it.
+        let at = steps[cut].at;
+        let through = steps.partition_point(|step| step.at <= at);
+        let (mut world, _) = twin();
+        drive_twin(&mut world, &people, &steps[..through]);
+        let replayed = replay_until(open(&scratch).as_ref(), composed(), t(at), |_| {})
+            .expect("the history reproduces");
+        assert_eq!(
+            snapshot_bytes(&replayed),
+            snapshot_bytes(&world),
+            "at the act of cut {cut}"
+        );
+    }
+    assert!(
+        between > 0,
+        "some instant lies inside an advance that fired"
+    );
+    assert!(matches!(
+        replay_until(open(&scratch).as_ref(), composed(), t(-1), |_| {}),
+        Err(PersistError::NotBegun { .. })
+    ));
+    // The last instant of the save is its own; the one after it is nobody's.
+    let end = steps.last().expect("steps").at;
+    assert!(replay_until(open(&scratch).as_ref(), composed(), t(end), |_| {}).is_ok());
+    assert!(matches!(
+        replay_until(open(&scratch).as_ref(), composed(), t(end + 1), |_| {}),
+        Err(PersistError::AfterTheEnd { at, last }) if at == t(end + 1) && last == t(end)
+    ));
 }
 
 // ---------------------------------------------------------------------------------------------

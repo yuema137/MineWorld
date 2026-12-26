@@ -15,7 +15,7 @@ day's first fact only the daily pass runs. A crash between a stop and its pass r
 
 `ingest` alone never forgets (FGb-7). `absorb` is async because an assisted policy (FG-c) awaits a
 gateway. Every pass is awaited: a plain policy's plan is synchronous, and an assisted one (FG-c) awaits its
-`SummaryGateway` inside the pass's transaction, before any write.
+`SummaryGateway` before the pass's transaction opens.
 """
 
 from __future__ import annotations

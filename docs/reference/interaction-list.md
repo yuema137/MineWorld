@@ -659,3 +659,60 @@ Band thresholds on the 0 … 1 000 urge scale, strictly increasing; one fewer th
 **Type:** list of whole number.
 
 **Reference lists** a section may `extends`: `default`.
+
+<a id="configure-recollection"></a>
+
+## `configure/recollection.yaml`
+
+Read when `world.yaml` lists `recollection` under `configure:`.
+Read by the `recollection` system (package `mineworld-recollection`), which a world enables in `systems:`.
+
+configure/recollection.yaml: this pack's section of the World's Interaction List. Every key is optional; an empty file keeps the pack's own defaults.
+
+Any other key is refused with `is not a key of a section`, naming the key.
+
+Example:
+
+```yaml
+parameters:
+  - held_at_most_days: 365
+```
+
+### Actions of `configure/recollection.yaml`
+
+| Action | Roles a rule may name | A region may scope it |
+| --- | --- | --- |
+
+### Parameters of `configure/recollection.yaml`
+
+A parameter entry may name `actor`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `held_at_most_days` | whole number | no | `365` | 1 to 3650 | The most world days anything is held, however often it was perceived. |
+| `held_days` | whole number | no | `30` | 1 to 3650 | World days an ordinary thing is held after it was last perceived. |
+| `held_percent` | whole number | no | `100` | 1 to 1000 | Every held time in per cent: 50 for somebody who forgets twice as fast. |
+| `lasting_held_days` | whole number | no | `180` | 1 to 3650 | World days a thing its owner calls lasting is held: a vote. |
+| `rows_max` | whole number | no | `128` | 1 to 1024 | The most rows a person keeps. |
+| `slot_days` | [SlotDays](#configure-recollection-block-slotdays) | no | `{}` | — | World days for named slots, instead of the two general numbers. |
+| `slots_off` | [SlotsOff](#configure-recollection-block-slotsoff) | no | `[]` | — | Slots nobody learns. |
+
+### Types used above
+
+<a id="configure-recollection-block-slotdays"></a>
+
+#### `SlotDays`
+
+World days a row of the named slot is held; the general days for any other.
+
+**Type:** mapping: each key is text, each value is whole number (1 to 3650).
+
+<a id="configure-recollection-block-slotsoff"></a>
+
+#### `SlotsOff`
+
+Slots nobody learns.
+
+**Type:** list of text.
+
+**Reference lists** a section may `extends`: `default`.

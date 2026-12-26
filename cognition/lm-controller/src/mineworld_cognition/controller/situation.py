@@ -25,7 +25,7 @@ agenda to me, and whether I am at its place. A world without the records renders
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple, cast
 
 from mineworld_sdk import door_names, ways
@@ -36,7 +36,7 @@ from pydantic import Field
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
-from mineworld_cognition.memory.names import NameBook, tag_label
+from mineworld_cognition.memory.names import NameBook, place_kind
 from mineworld_cognition.memory.render import worded
 
 DISPLAY_NAME_COMPONENT = "display-name"
@@ -123,6 +123,14 @@ class Place(CognitionModel):
 
     label: str
     entity: EntityId
+    kind: str = Field(default="", exclude_if=lambda value: not value)
+    """What kind of place it is, by its tags (`public/shop/store`), when the label does not say it: every person knows
+    the kind of each place they can walk to, and a name alone does not tell it (`ARC-281`)."""
+
+    @property
+    def listed(self) -> str:
+        """How the list of places shows it: `Everyday Mart (public/shop/store)`."""
+        return f"{self.label} ({self.kind})" if self.kind else self.label
 
 
 class NextPart(CognitionModel):
@@ -203,6 +211,14 @@ class Situation(CognitionModel):
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
 
+    def place_called(self, answer: str | None) -> Place | None:
+        """The listed place an answer names: by its label, or as the list shows it, with its kind. A label goes first: it
+        may look like another place with its kind."""
+        for place in sorted(self.places, key=lambda each: each.label != answer):
+            if answer in (place.label, place.listed):
+                return place
+        return None
+
     @staticmethod
     def of(
         observation: Observation, names: NameBook, *, locale: str = "en", holding: bool = False
@@ -282,7 +298,7 @@ class Situation(CognitionModel):
             None if next_part is None else next_part.place,
             None if now_part is None or now_part.here else now_part.place,
         )
-        places = _places(known_ways, extras, names, home_id)
+        places = _places(known_ways, extras, names, home_id, _kinds(observation, known_ways))
         home = next((place for place in places if place.entity == home_id), None)
         return Situation(
             me=labels.get(observation.observer, names.person(observation.observer)),
@@ -727,10 +743,12 @@ def _places(
     extras: tuple[EntityId | None, ...],
     names: NameBook,
     home: EntityId | None,
+    kinds: Mapping[EntityId, str],
 ) -> tuple[Place, ...]:
     """The places a `go` may name: `ways`, then those not among them of the next part, of the part in force when I
     am not there, and my home. My home is labelled first, so its label stays as it is and a place of the same name
-    takes the ` (n)` (D-LDL-1)."""
+    takes the ` (n)` (D-LDL-1). A place has its kind beside its name; one without a name is labelled by its kind
+    already, and of my home I know it."""
     entities = [way.place for way in known]
     for extra in (*extras, home):
         if extra is not None and extra not in entities:
@@ -747,7 +765,22 @@ def _places(
         name = names.place(entity)
         seen[name] = seen.get(name, 0) + 1
         labels[entity] = name if seen[name] == 1 else f"{name} ({seen[name]})"
-    return tuple(Place(label=labels[entity], entity=entity) for entity in entities)
+    return tuple(
+        Place(
+            label=labels[entity],
+            entity=entity,
+            kind="" if entity == home or kind == names.place(entity) else kind,
+        )
+        for entity in entities
+        for kind in (kinds.get(entity, ""),)
+    )
+
+
+def _kinds(observation: Observation, known: Sequence[ways.Way]) -> dict[EntityId, str]:
+    """What kind of place each place I perceive or can walk to is, by its tags. `ways` leaves out where I stand."""
+    seen = {each.id: each.tags for each in observation.entities if each.entity_type == PLACE}
+    seen |= {way.place: way.tags for way in known}
+    return {place: place_kind(tags) or "" for place, tags in seen.items()}
 
 
 def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, ...]:
@@ -824,7 +857,7 @@ def _units(observation: Observation) -> list[tuple[str, str, int]]:
 
 
 def _learn_tags(names: NameBook, place: EntityId, tags: Sequence[str]) -> None:
-    label = tag_label(tags)
+    label = place_kind(tags)
     if label is not None and names.name(place) is None:
         names.learn(place, label)
 

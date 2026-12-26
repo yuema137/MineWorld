@@ -14,6 +14,8 @@
 //! mineworld inspect <save> [--last N]   what a save holds; every fact's cause checked (AC-9)
 //! mineworld biography|perceived <world> --save DIR --person KEY [--json]
 //!                                       a Person's biography (ARC-29), or what they perceived (ARC-43)
+//! mineworld recollection <world> --save DIR --person KEY --at SECONDS [--forgotten | --json]
+//!                                       what a Person held in memory at an instant (ARC-405)
 //! mineworld create <directory>          a new, minimal World Pack
 //! mineworld far-field <world> --setting S --into DIR | --list
 //!                                       the world's far field, from a reviewed setting (ARC-376)
@@ -77,6 +79,7 @@ mod lockstep;
 mod packs;
 mod perceive;
 mod perceived;
+mod recollection;
 mod reference;
 mod run;
 mod schedule_report;
@@ -319,6 +322,8 @@ enum Subcommand {
     },
     /// Print the facts a Person perceived, from a save's fact log, by the server's audience rule.
     Perceived(perceived::PerceivedArgs),
+    /// Print what a Person held in memory at an instant of a save (ARC-405). Reads the save only.
+    Recollection(recollection::RecollectionArgs),
     /// What a World Pack's Interaction List resolves to: each configured section, base then regions,
     /// and each entity's class (ARC-63, ARC-64). Reads the pack only.
     Interactions {
@@ -759,6 +764,7 @@ async fn main() -> ExitCode {
             })
         }),
         Subcommand::Perceived(args) => perceived::perceived(args),
+        Subcommand::Recollection(args) => recollection::recollection(args),
         Subcommand::Interactions {
             world,
             place,
@@ -881,6 +887,7 @@ fn not_yet(command: &str) -> Result<(), String> {
         "mineworld {command} does not exist yet — docs/MODULE_SPEC.md §8 describes it as intended, \
          and MVP-0 does not implement it. What works today: mineworld server, mineworld validate, \
          mineworld replay, mineworld run, mineworld inspect, mineworld biography, mineworld perceived, \
+         mineworld recollection, \
          mineworld create, mineworld packs, mineworld reference (see mineworld --help)."
     ))
 }
