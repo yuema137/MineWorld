@@ -3,7 +3,7 @@
 //! ```yaml
 //! - eat                                    # an act the world offers complete
 //! - { buy: { nourishes: true } }
-//! - make-room                              # full hands keep me from the food here: put a thing down
+//! - make-room                              # my hands are full, so no shop can sell me food: put a thing down
 //! - { invite: { kind: coffee } }
 //! - approach                               # walk up to somebody here I would have to come nearer to invite
 //! - { walk-to: { home: own } }
@@ -58,7 +58,7 @@ pub enum Entry {
     Offered(String),
     /// Buy something here that nourishes me.
     Buy,
-    /// Put down something that does not nourish me, when full hands are what keeps me from food sold here.
+    /// Put down something that does not nourish me, when my hands are full: I could take no food at any shop.
     MakeRoom,
     /// Ask somebody here to do this with me.
     Invite(ActivityKind),
@@ -293,7 +293,7 @@ impl JsonSchema for Entry {
             .collect();
         let walk = <WalkTo as JsonSchema>::json_schema(generator);
         schemars::json_schema!({
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when full hands keep me from food sold here), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`.",
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`.",
             "anyOf": [
                 { "type": "string", "enum": complete },
                 { "type": "object", "properties": {
