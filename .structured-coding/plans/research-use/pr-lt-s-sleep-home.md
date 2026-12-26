@@ -639,7 +639,9 @@ each host:
 - **Scheduling (`ARC-398`).** The host's offer needs no occasion, since it does not change. An entry that ends, however,
   leaves what its holder perceives with no fact, and `ARC-398` counts that: a pack must name the first instant at which
   anything it shows changes with time alone. `group-activity` names it for both sides. So `next_offer_change` also names
-  the earliest `until` of the person's own entries, host or guest, wherever they are. The instant itself is never shown.
+  the earliest `until` of the person's own entries, host or guest, wherever they are, awake or asleep: the entries are
+  asked before the function returns early for somebody asleep or nowhere. The instant itself is never shown. (#977
+  corrects this for the guest's entries with or without r4; r4 adds the host's.)
 - **Controllers.** `rule` and `motivated` still never ask by chance, and `drive` does not know the action.
 - **Version.** If the operator approves before #977 merges, the code goes into #977: `sleep` stays at version 4, and old
   saves are refused once. If it comes later, `sleep` becomes version 5, which costs:
@@ -662,7 +664,11 @@ each host:
 | §3.2, Disclosure | "lists `{ place, until }` (not the host, which the fact carries)" | lists the host as well, and the words |
 | §3.1, who may sleep there | while the guest's entry for the place stands | while any entry for the place stands |
 | M-s10 (§5) | "a third person in the room perceives neither" | also: neither of the two is shown the other's record |
-| r3, §12.2 c | the guest's `until` where they stand | the earliest `until` of the person's own entries, wherever they are |
+| r3, §12.2 c | the earliest `until` the guest holds | the earliest `until` of the person's own entries, as guest or as host |
+| `ARC-416`, point 3 (#977) | the guest's record "names places and instants, never a resident" | names the resident who asked as well: the guest was told by the fact |
+| `ARC-416`, point 5 (#977) | the end of the guest's invitation is an occasion | the end of a host's entry as well |
+| `MODULE_SPEC`, `invite-to-stay` (#977) | the guest holds "at most one for each home", shown as `{ stays: [{ place, until }] }` | one for each home and host, shown with `host` and `wording`; the host holds and is shown `sent-stays` |
+| `ARC-398`, the owner table, row `sleep` (#977) | `sleep-until`'s two instants and the end of the guest's entry | also the end of a host's entry |
 
 Unchanged: §3.2's check list, "exactly when checks 2–6 would pass" (with r3's additions), the length of an
 invitation, and the test `nobody_asks_or_is_asked_asleep`.
@@ -684,6 +690,7 @@ invitation, and the test `nobody_asks_or_is_asked_asleep`.
 | a second before `until` both entries are there; at `until` neither is | `<=` for `<` |
 | two hosts with different mornings: two entries, the bed open until the later one, and refused at it | the entry keyed by place alone; the bed read from the first entry |
 | the next occasion of host and guest is the earliest `until` of their own entries, also when they are apart | the host's entries left out; only the place where they stand asked about |
+| asleep with an alarm at 09:00 and an entry until 07:00, for host and for guest: the next occasion is 07:00. Asleep with no entry: none | the entries asked after the early return for a sleeper |
 | both records and their ends are the same after a restart | the host's entry dropped when the save is read |
 | each entry's words, for host and guest, with day and time | host's and guest's sentence exchanged |
 | language model: one line for each entry; without the records the prompt is unchanged, byte for byte; `recollection`'s rows are not shown twice | the reader that skips `recollection` made to include it |
