@@ -232,7 +232,7 @@ them, as today. New terms, or the end of the rule, replace the value. The row is
 | Reader | Use |
 | --- | --- |
 | Any Controller | the component `recollection` on their own entity in the Observation. Disclosed to the holder only |
-| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds and rows whose subject is myself have the rest, those of lasting slots first, then the newest. **Of `i-ate` only the newest row is shown** ("I last ate at …"): it has one row per food, so a person who bought and ate six foods would otherwise fill the section with meals. `SlotDeclaration` says so for a slot (*newest only*), so the reader names no slot. The other rows stay in the component. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) Not shown twice when the home also has it |
+| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds and rows whose subject is myself have the rest, those of lasting slots first, then the newest. **Of `i-ate` only the newest row is shown** ("I last ate at …"): it has one row per food, so a person who bought and ate six foods would otherwise fill the section with meals. `SlotDeclaration` says so for a slot (*newest only*), so the reader names no slot. The other rows stay in the component. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) What I did or what was done to me, where the home also shows it as a line of its own, is shown once, as the row (corrected 2026-12-24: the home's line was kept before, and says "an item" where the row says bread); what I only witnessed may stand in both |
 | `rule` | where the pack is installed, its fetch rule reads `on-sale-at`; with no row it walks to a shop whose posted sign says food, as `drive` does. **Where it is not installed, it shops by `shop-stock` exactly as today** (§3.9) |
 | `motivated`, `drive` | walk filters and considerations over a row's presence and value; `drive`'s "own experience" sentence (its deferred candidate kind) quotes the slot's Wording |
 | Outside agent | the same component through its tools, so it also knows what "its" person learned before it connected |
@@ -381,10 +381,13 @@ day 40, no bread since → the bread rows are gone from her Observation; the pur
 | T-7 | a hostile provider (4 KiB values, 10,000 lessons, undeclared slots) is refused by name; bounds hold | a missing bound |
 | T-8 | a world without the pack is byte-identical to today, `shop-stock` included; with it, removing one slot changes no other row | — |
 | T-9 | the component's type is private to the pack, and a dependency test fails when any other System names it or depends on the crate | an added dependency |
-| T-10 | §7's tool on the recorded sessions, with the real pack: the shares of §2.3 for own acts. A check that the pack does what the script did, not a measure of quality | the section filled newest first with prices |
-| T-11 | 100 people, 30 days: time per fact, save growth and snapshot size, against `AC-SAVE-1` | — |
+| T-10 (corrected 2026-12-24) | `memory_quality.py agree`, on saves of this build, `rule` people, at least 3 seeds and 40 days, compared on days 2, 8, 30 and 40: every `i-bought`, `i-ate` and `my-vote` row equals the one worked out from `mineworld perceived`, with no code shared with the pack. At least one row must have been forgotten by day 40, else INCONCLUSIVE. Not covered here: other slots, votes' 180 days, the 128-row limit, language-model people | a day counted twice; a row not dropped after its days; another shop not starting the days again |
+| T-10b (split off 2026-12-24) | the section still states an own act when a crowd of newer prices is held: `test_newer_prices_do_not_push_an_own_act_off_the_page` in `cognition/lm-controller/tests/test_memory_quality.py`, judged as gate M-1 judges it | the section filled newest first with prices |
+| T-11 | 100 people, 30 days: time per fact, save growth and snapshot size, against `AC-SAVE-1` (0.5 MiB a day). The town is made by `tools/worldgen/town.py` from `worlds/_specs/larkfield.yaml`, for no shipped world has 100 people. Two arms that differ in any fact but the pack's own are INCONCLUSIVE | — |
 | T-12 | gate M-1 on 30-day `rule` runs (§7) | the 200 reserved bytes given to own acts |
 | T-13 | a purchase the home has forgotten is still shown from its row, and a citation of it resolves; one that neither holds does not | the row filtered by the home's forgotten set |
+
+**Correction of T-10** (coordinator, 2026-12-24; wording by the red team). As frozen it asked for the real pack on the recorded sessions. That cannot be run: those saves have no `recollection`, and the loader refuses a save whose systems differ. The new test claims less. It shows that the pack applies the rules to three slots. It does not repeat the shares of §2.3 with the real pack. The 128-row limit and the 180 days of a vote are tested in the pack itself (`systems/recollection/tests/bounds.rs`, `tests/town.rs`). Gate M-1 and its thresholds do not change.
 
 **Stop if** a System needs to read `Recollection`; the save growth gate cannot be met by lowering `rows_max` or by teaching fewer kinds; or a disclosure of 128 rows slows a hosted client's updates measurably (then only rows relevant to the place are pushed, and the rest is asked for).
 
@@ -444,12 +447,14 @@ No tool was found that gives many people in one replayable world separate memori
 
 ## 7. Measuring memory quality
 
+MA-2a brings `cognition/lm-controller/tools/memory_quality.py`, which reads saves of its own build made by `rule` people (T-10 to T-12); the recorded sessions cannot be used for the pack (T-10, corrected 2026-12-24). The rest of this paragraph is the tool for the memory home, which comes with MA-1.
+
 The tool of §2.3 becomes part of the repository. It reads a **recorded session** (save, homes, decision logs) and needs no model. It derives questions from the log ("what did P last pay for bread, and where?"), and checks the stored rows and the lines shown at each recorded consult. After a change it re-runs ingestion,
 retention and retrieval over the same stream, so two designs are compared on the same days.
 
 | ID | Measure | Today | Gate |
 | --- | --- | --- | --- |
-| M-1 | own acts stated when I am asked anything, by age (1, 2, 7, 30, 100 days) and kind | 6 % bought, 10 % voted (< 24 h); 0 % after | **the gate, on 30-day `rule` runs** (below). On the recorded sessions the figure is a test of the pack (T-10), since it cannot fail there |
+| M-1 | own acts stated when I am asked anything, by age (1, 2, 7, 30, 100 days) and kind | 6 % bought, 10 % voted (< 24 h); 0 % after | **the gate, on 30-day `rule` runs** (below). It is not measured on the recorded sessions: their saves have no `recollection` and the loader refuses them (T-10, corrected 2026-12-24) |
 | M-2 | words with a person present: what I said I would do, and answers I got | 46 %, 43 % (< 24 h) | at least 60 % and 50 % in Market Town after MA-1. "Hidden by a shown line" is no longer a gate: it can reach 0 while nobody sees more |
 | M-3 | currency: when a stored statement is out of date, the present value is shown with it | in 22 of 1,186 consults after a vote, an outdated "I haven't voted" of one's own was among the memory lines | 100 % for typed slots after MA-2a |
 | M-4 | "I do not know": no line about anything not perceived, or faded | exact for facts today | 100 % |
@@ -468,6 +473,10 @@ retention and retrieval over the same stream, so two designs are compared on the
   The thresholds are chosen, not derived, and stand before the first run. If one is missed, the section's split or size is changed and the result is reported with both figures. The threshold is not moved.
 - **Long horizons without cost:** `rule` and `drive` worlds of 30, 100 and 300 days for M-1, M-3, M-4, M-8 and M-9. The recorded LM sessions are 3 days long and say nothing about weeks. A 14-day LM session is the smallest that would; it is a paid run and is **not** requested here.
 - **What only a live model shows:** whether people *use* what they are shown. Reported from the next approved session, never gated: contradictions of one's own recorded acts (Bob's case), answers that state a value on the page, meals after passing a shop they know.
+- **Conditions of the first language-model run with `recollection`** (coordinator, 2026-12-24). T-12 shows that the page states what `rule` people did. It is **no proof that a model uses it**, and no report may cite it as such. The run is not requested here and has a budget and an approval of its own. Its plan states, and its report gives, beside the points above:
+  - **How full the section is:** at each consult, its bytes, and whether a row the person held found no room in the 600 bytes; the share of consults where that happened, per person and world day. `rule` people repeat a few purchases, so T-12 says little about this.
+  - **Whether decisions use the rows:** the share of decisions with the section on the page whose recalls cite a fact that a row of the section states, by slot; and, among spoken lines that state a value on the page, how many agree with the row. A fact that another section also showed is counted apart. An uncited use is not seen, so the share is a lower bound, and no use found is reported as such.
+  - Both are counted from the decision logs, by a tool that exists and is tested before the run.
 - **Declared before the run:** measures, slots and seeds. `held_days` is never tuned on M-1.
 
 ## 8. Cost
@@ -507,9 +516,10 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | G-PM-2 | People forget but never misremember a typed value |
 | G-PM-3 | A person's own old statement that has become false still comes back as words. M-3 shows the present value beside it; nothing deletes the words |
 | G-PM-4 | After weeks a person may hold more rows than the 600 bytes show. Own acts alone fill them for 3 of 53 and 5 of 46 people after three days. Which rows come first then decides what they seem to remember. Gate M-1 measures it |
-| G-PM-5 | The replay's rows were made by the script, not by the pack. T-10 repeats the figure with the real one |
+| G-PM-5 | The replay's rows were made by the script, not by the pack. T-10, as corrected on 2026-12-24, shows that the pack follows the rules for three slots. The figure itself is not repeated with the pack |
 | G-PM-6 | Two people cannot yet compare what they know. Told-by beliefs (MA-4) and typed hearsay by `drive` come first |
 | G-PM-7 | The size of `access_anchor` (#724) is not touched. MA-1 adds no anchor rows |
+| G-PM-8 | A rule in force ranks by age, as a price somebody saw, and leaves the section after about two days where people see many prices. Measured 2026-12-24 on 389 pages of a three-day session of two scripted people, with a rule put on them: missing on 238. No own act and no vote was missing there. Nor does any pack teach a row for a fine or a wage deduction. To be settled, with the operator's word on how long a rule in force is held, before a world lists the pack |
 
 ## 11. Ledger (live)
 
@@ -523,6 +533,10 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | Revision 4: that addition; from #883: the one row a reading leaves, the slot for terms that bind a person (MA-2b), one CORE_CONCEPTS edit | [x] §§3.3, 3.4, 3.8, 3.10, 5.1, 7. Relayed by the coordinator; no ruling of §9 changes |
 | Operator rulings (Q-RM-1 to Q-RM-4) | [x] 2026-12-23, §9 |
 | Freeze | [x] 2026-12-23 |
-| K-1 | [ ] written, #894; not merged |
-| MA-2a | [ ] waits for #861 and K-1 |
+| K-1 | [x] merged 2026-12-24, #894 |
+| T-10 corrected: a test that cannot be run is replaced by a narrower one, and T-10b split off | [x] 2026-12-24, §§5.1, 7, 10; coordinator, wording by the red team. No ruling of §9 and no threshold changes |
+| MA-2a, #912 | [ ] merged, not accepted: T-1 to T-10b and T-12 PASS; T-11 not yet run. No world may list `recollection` before both T-11 and T-12 pass and G-PM-8 is settled |
+| T-10 | [x] PASS, 2026-12-24: 12 people of Market Town, seeds 101, 102 and 103, 40 days each, compared on days 2, 8, 30 and 40: 653 rows expected, 0 different, 16 forgotten by day 40. The binary was built from `110279953`, before `main`'s #902 changed how a walk's clock ends; the pack and the world are the same since |
+| T-12, gate M-1 | [x] PASS, 2026-12-24, on the three saves of T-10, code of `25ef14ec3`: acts of the last 7 days 372 of 372; votes of day 1 on day 30 66 of 66; other acts of 7 to 30 days 9 of 9; in a shop, something on offer 51 of 51; the largest section 600 bytes. The third figure rests on 9 acts, and the people are `rule` people: no proof that a model uses the page (§7) |
+| Red-team review of MA-2a's code | [x] 2026-12-24, three readings: the world part matches this design; the corrections of the measuring tool, the section and the tests are made and were read again |
 | MA-1, reduced | [ ] |
