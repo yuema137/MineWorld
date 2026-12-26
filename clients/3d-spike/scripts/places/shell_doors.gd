@@ -161,11 +161,13 @@ static func meets(box: AABB, regions: Array[AABB]) -> bool:
 	return false
 
 
-## Switch on again everything switched off: the world instance changed (`ARC-45` point 2).
+## Switch on again everything switched off: the world instance changed (`ARC-45` point 2). Colliders at once,
+## not deferred: the new world's first observation may come in the same frame, and `observe` skips a shape
+## that is still off.
 func forget() -> void:
 	for cs in _shapes:
 		if is_instance_valid(cs):
-			cs.set_deferred("disabled", false)
+			cs.disabled = false
 	for oi in _occluders:
 		if is_instance_valid(oi):
 			oi.visible = true
@@ -177,7 +179,7 @@ func forget() -> void:
 			mi.visible = true
 	for cs in _rests:
 		if is_instance_valid(cs):
-			cs.queue_free()
+			cs.free()
 	_shapes.clear()
 	_rests.clear()
 	_occluders.clear()
@@ -265,7 +267,8 @@ static func rest_of(box: AABB, holes: Array[AABB]) -> Array[AABB]:
 	return left
 
 
-## Whether `basis` only turns by right angles and does not scale, so a box stays a box of the scene's axes.
+## Whether `basis` only turns by right angles, to within about 2.5 degrees, and does not scale, so a box stays
+## (nearly) a box of the scene's axes.
 static func _square(basis: Basis) -> bool:
 	for i in 3:
 		var c := basis[i].abs()

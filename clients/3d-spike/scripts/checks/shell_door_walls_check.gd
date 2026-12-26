@@ -14,10 +14,14 @@ extends SceneTree
 ## 1. Beside the passage (`SliceClientBodies.DOOR_GAP` wide) a query that the façade stopped before is stopped
 ##    at the same place. Once the room is drawn, the solid mass that stood in it is gone (3D-UP R-1), so a
 ##    query through a window, which only that mass stopped, is not compared then.
-## 2. In the passage no art stops one on its way from the sill to the door's in-point.
+## 2. In the passage no art stops one on its way from the sill to the door's in-point; and once the room is
+##    drawn, no art collider stands in the passage or in the room.
 ## 3. After `forget` every query is stopped where it was at first, and no box is left over.
+## 4. The same holds for doors opened again in the frame of the `forget`: a restarted world's welcome and first
+##    observation can come together.
 ##
-## Two doors opened at once in one wall leave it solid between and beside them, and both passages open.
+## `SliceShellDoors.rest_of` with two holes: each point of a box lies in exactly one piece, or in a hole and in
+## none. Two doors opened at once in one wall leave it solid between and beside them, and both passages open.
 ##
 ## And in front of each door of the pack's place art stands a drawn step (`Build.STEP_GROUP`), as its builder
 ## put it there: the group is how the geometry probe tells it from a wall.
@@ -46,6 +50,7 @@ func _init() -> void:
 
 
 func _run() -> void:
+	_check_rest_of()
 	_check_two_doors()
 	for world in WORLDS:
 		await _check_world(world)
@@ -94,6 +99,15 @@ func _check_world(world: String) -> void:
 	for place in closed:
 		_compare("%s, place %s, its room drawn" % [world, place], layout.door_of(place), before[place],
 			FROM_M + float(layout.door_of(place)[4]))
+	_check_rooms("%s, the rooms drawn" % world, closed, layout, shells, drawn)
+	# no frame between: the room's part of each wall is cut again with the passage
+	opener.forget()
+	opener.observe(layout, shells, drawn)
+	await _settle()
+	for place in closed:
+		_compare("%s, place %s, forgotten and opened in one frame" % [world, place], layout.door_of(place), before[place],
+			FROM_M + float(layout.door_of(place)[4]))
+	_check_rooms("%s, forgotten and opened in one frame" % world, closed, layout, shells, drawn)
 	opener.forget()
 	await _settle()
 	for place in closed:
@@ -102,6 +116,21 @@ func _check_world(world: String) -> void:
 		str(_shapes(drawn)))
 	stage.queue_free()
 	await _settle()
+
+
+## No enabled art collider meets a passage or the drawn room behind it.
+func _check_rooms(label: String, closed: Array, layout: SliceLayout, shells: SliceShells, drawn: Node3D) -> void:
+	var standing := []
+	for place in closed:
+		var regions: Array[AABB] = [SliceShellDoors.passage(layout.door_of(place)), shells.interior(place)]
+		for n in drawn.find_children("*", "CollisionShape3D", true, false):
+			var cs := n as CollisionShape3D
+			var body := cs.get_parent() as StaticBody3D
+			if body != null and body.collision_layer & Build.LAYER_ART != 0 and not cs.disabled \
+					and SliceShellDoors.meets(cs.global_transform * cs.shape.get_debug_mesh().get_aabb(), regions):
+				standing.append("place %s: %s" % [place, body.name])
+	_check(standing.is_empty(), "%s: no art collider in %d passages and rooms" % [label, closed.size()],
+		"%d stand there: %s" % [standing.size(), "; ".join(PackedStringArray(standing.slice(0, 3)))])
 
 
 ## Every door of the place art has a drawn step in front of its sill.
@@ -179,6 +208,34 @@ func _compare(label: String, door: Array, before: Dictionary, facade_m := -1.0) 
 		return
 	_check(blocked.is_empty(), "%s: nothing stands in the passage" % label, "%d queries are stopped: %s"
 		% [blocked.size(), "; ".join(PackedStringArray(blocked.slice(0, 3)))])
+
+
+## A wall ten metres long and three high, and the mass behind it, less a passage and the room it leads to, which
+## overlap; and the same less two passages apart. Points off every face, 0.1 m apart.
+func _check_rest_of() -> void:
+	var box := AABB(Vector3(-5.0, 0.0, -2.0), Vector3(10.0, 3.0, 2.0))
+	var passage := AABB(Vector3(-1.0, 0.0, -0.8), Vector3(2.0, 2.5, 0.8))
+	var cases := {
+		"a passage and its room": [passage, AABB(Vector3(-2.0, 0.0, -2.0), Vector3(5.0, 2.7, 1.6))],
+		"two passages": [passage, AABB(Vector3(2.5, 0.0, -0.8), Vector3(2.0, 2.5, 0.8))],
+	}
+	for name in cases:
+		var holes: Array[AABB] = []
+		holes.assign(cases[name])
+		var pieces := SliceShellDoors.rest_of(box, holes)
+		var wrong := []
+		var points := 0
+		for x in 100:
+			for y in 30:
+				for z in 20:
+					var p := box.position + Vector3(x + 0.5, y + 0.5, z + 0.5) * 0.1
+					var inside := pieces.filter(func(b: AABB) -> bool: return b.has_point(p)).size()
+					var want := 0 if holes.any(func(h: AABB) -> bool: return h.has_point(p)) else 1
+					points += 1
+					if inside != want:
+						wrong.append("%s in %d pieces, not %d" % [p, inside, want])
+		_check(wrong.is_empty(), "a box less %s: %d points, each in one piece or in a hole" % [name, points],
+			"%d are not: %s" % [wrong.size(), "; ".join(PackedStringArray(wrong.slice(0, 3)))])
 
 
 func _check_two_doors() -> void:
