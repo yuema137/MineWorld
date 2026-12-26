@@ -1,6 +1,8 @@
 //! What a person is offered and told about sleep (SD-Na-6).
 
-use mineworld_contracts::{ComponentRecord, EntityId, Rejection, SpatialRequirement, WorldTime};
+use mineworld_contracts::{
+    ComponentRecord, EntityId, PlaceId, Rejection, SpatialRequirement, WorldTime,
+};
 use mineworld_kernel::WorldRead;
 use mineworld_presence::Offer;
 use serde::Serialize;
@@ -8,9 +10,10 @@ use serde_json::Value;
 
 use crate::action::{Sleep, SleepUntil, Wake};
 use crate::codec;
-use crate::component::{Asleep, SleepTerms};
+use crate::component::{Asleep, SleepTerms, StayInvitations};
 use crate::interactions::{SleepParameters, terms};
-use crate::place::allowed;
+use crate::place::may_sleep_at;
+use crate::stay;
 use crate::system::{Asked, alarm_within, living_person, located, may_wake};
 
 /// The `asleep` record as disclosed: whether, and since when; the alarm only to the sleeper. The
@@ -23,8 +26,22 @@ struct AsleepRecord {
     alarm: Option<mineworld_contracts::WorldTime>,
 }
 
+/// The `stay-invitations` record as disclosed: where the guest may stay the night, and until when. Who
+/// asked is the fact's to say; whose home it is, nobody's (`home` tells that to the people who live there).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct StaysRecord {
+    stays: Vec<StayRecord>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+struct StayRecord {
+    place: PlaceId,
+    until: WorldTime,
+}
+
 /// What `observer` may know about `subject`'s sleep: `asleep` to anyone perception hands the subject
-/// to, with the alarm only to the sleeper; `sleep-terms` to oneself, a living Person who is located.
+/// to, with the alarm only to the sleeper; `sleep-terms` to oneself, a living Person who is located;
+/// `stay-invitations` to oneself while any still holds.
 pub(crate) fn disclosed(
     world: &WorldRead<'_>,
     observer: EntityId,
@@ -56,6 +73,21 @@ pub(crate) fn disclosed(
             }),
         ));
     }
+    if own && let Some(held) = world.component::<StayInvitations>(subject) {
+        let stays: Vec<StayRecord> = held
+            .in_force(world.at())
+            .map(|stay| StayRecord {
+                place: stay.place(),
+                until: stay.until(),
+            })
+            .collect();
+        if !stays.is_empty() {
+            records.push(ComponentRecord::new::<StayInvitations>(
+                subject,
+                codec::to_value(&StaysRecord { stays }),
+            ));
+        }
+    }
     records
 }
 
@@ -67,13 +99,17 @@ const DAY: i64 = 86_400;
 /// What `observer` may attempt, with no target: awake, `sleep` — parametric, `for` is the
 /// requester's — and `sleep-until` — complete, its `at` the next morning ([`morning_after`]) — each
 /// refused as `validate` would refuse it here; asleep, a complete `wake`, and `sleep` and `sleep-until`
-/// refused `Busy`. With a target, or for anything but a living Person, nothing.
+/// refused `Busy`. With a target, a complete `invite-to-stay` when they may be asked to stay here
+/// ([`stay::offer`]). For anything but a living Person, nothing.
 pub(crate) fn offered(
     world: &WorldRead<'_>,
     observer: EntityId,
     target: Option<EntityId>,
 ) -> Vec<Offer> {
-    if target.is_some() || !living_person(world, observer) {
+    if let Some(target) = target {
+        return stay::offer(world, observer, target);
+    }
+    if !living_person(world, observer) {
         return Vec::new();
     }
     let sleep = Offer::new::<Sleep>(SpatialRequirement::NONE);
@@ -97,25 +133,23 @@ pub(crate) fn offered(
             until.refused(Rejection::PreconditionFailed),
         ];
     };
-    let permitted = allowed(world, observer, here);
+    let place = may_sleep_at(world, observer, here);
     // validate's order: 7, the floor (CC-d), after the place (6), as LT-s §7.1 orders it.
     let speaking = mineworld_conversation::is_speaking(world, observer);
     let bounds = terms(world, observer, here);
     let at = morning_after(world.at(), &bounds);
     // validate's order: the bounds (5) before the place (6).
-    let until = match alarm_within(world.at(), Asked::Until(at), &bounds) {
-        Err(refusal) => until.refused(refusal),
-        Ok(_) if !permitted => until.refused(Rejection::PermissionDenied),
-        Ok(_) if speaking => until.refused(Rejection::Busy),
-        Ok(_) => Offer::complete(&SleepUntil::new(at), SpatialRequirement::NONE)
-            .expect("sleep-until encodes"),
-    };
-    let sleep = if !permitted {
-        sleep.refused(Rejection::PermissionDenied)
-    } else if speaking {
-        sleep.refused(Rejection::Busy)
-    } else {
-        sleep
+    let until =
+        match alarm_within(world.at(), Asked::Until(at), &bounds).and_then(|_| place.clone()) {
+            Err(refusal) => until.refused(refusal),
+            Ok(()) if speaking => until.refused(Rejection::Busy),
+            Ok(()) => Offer::complete(&SleepUntil::new(at), SpatialRequirement::NONE)
+                .expect("sleep-until encodes"),
+        };
+    let sleep = match place {
+        Err(refusal) => sleep.refused(refusal),
+        Ok(()) if speaking => sleep.refused(Rejection::Busy),
+        Ok(()) => sleep,
     };
     vec![sleep, until]
 }

@@ -1,10 +1,11 @@
 //! The facts this pack records.
 //!
-//! All three are this pack's own state changes, reduced by it alone: `alarm-set` writes [`Asleep`],
-//! `woke` removes it. `fell-asleep` writes nothing; it is what the room perceives, and it carries no
+//! All are this pack's own state changes, reduced by it alone: `alarm-set` writes [`Asleep`], `woke`
+//! removes it, `invited-to-stay` writes the guest's [`StayInvitations`]. `fell-asleep` writes nothing; it is what the room perceives, and it carries no
 //! alarm (step-35 §4.1). None has a public constructor: only this pack states them.
 //!
 //! [`Asleep`]: crate::Asleep
+//! [`StayInvitations`]: crate::StayInvitations
 
 use mineworld_contracts::{
     Event, EventSchemaVersion, EventTypeId, PersonId, PlaceId, SystemId, WorldTime,
@@ -161,5 +162,57 @@ impl Woke {
     /// Why.
     pub const fn reason(&self) -> WokeReason {
         self.reason
+    }
+}
+
+/// `host` asked `guest` to stay the night at `place`, the host's home, until `until`. To the two of them
+/// alone. Not biographical unless the world's list says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InvitedToStay {
+    host: PersonId,
+    guest: PersonId,
+    place: PlaceId,
+    until: WorldTime,
+}
+
+impl Event for InvitedToStay {
+    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("invited-to-stay");
+    const OWNER: SystemId = SleepSystem::ID;
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+}
+
+impl InvitedToStay {
+    pub(crate) const fn new(
+        host: PersonId,
+        guest: PersonId,
+        place: PlaceId,
+        until: WorldTime,
+    ) -> Self {
+        Self {
+            host,
+            guest,
+            place,
+            until,
+        }
+    }
+
+    /// Who asked: somebody who lives at [`place`](Self::place).
+    pub const fn host(&self) -> PersonId {
+        self.host
+    }
+
+    /// Who may stay.
+    pub const fn guest(&self) -> PersonId {
+        self.guest
+    }
+
+    /// Where.
+    pub const fn place(&self) -> PlaceId {
+        self.place
+    }
+
+    /// The first instant at which the guest may no longer go to bed there.
+    pub const fn until(&self) -> WorldTime {
+        self.until
     }
 }

@@ -56,11 +56,17 @@
             "description": "The fact the entry is about: one this pack lets a list govern.",
             "enum": [
               "fell-asleep",
-              "woke"
+              "woke",
+              "invited-to-stay"
             ],
             "type": "string"
           },
           "place": {
+            "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
+            "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
+            "type": "string"
+          },
+          "target": {
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
             "type": "string"
@@ -114,6 +120,11 @@
             "maximum": 1439,
             "minimum": 0,
             "type": "integer"
+          },
+          "own_home_only": {
+            "default": false,
+            "description": "Whether a residential place may be slept in only by the people whose home it is. A rule about `sleep` decides before this does.",
+            "type": "boolean"
           },
           "place": {
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
@@ -179,11 +190,17 @@
                   "description": "The fact the entry is about: one this pack lets a list govern.",
                   "enum": [
                     "fell-asleep",
-                    "woke"
+                    "woke",
+                    "invited-to-stay"
                   ],
                   "type": "string"
                 },
                 "place": {
+                  "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
+                  "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
+                  "type": "string"
+                },
+                "target": {
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
@@ -222,6 +239,11 @@
                   "maximum": 1439,
                   "minimum": 0,
                   "type": "integer"
+                },
+                "own_home_only": {
+                  "default": false,
+                  "description": "Whether a residential place may be slept in only by the people whose home it is. A rule about `sleep` decides before this does.",
+                  "type": "boolean"
                 },
                 "place": {
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",

@@ -739,6 +739,12 @@ msgstr "睡到早上"
 msgid "action.sleep-until.done"
 msgstr "你睡下了，直到早上"
 
+msgid "action.invite-to-stay"
+msgstr "留{target}过夜"
+
+msgid "action.invite-to-stay.done"
+msgstr "你留{target}过夜"
+
 msgid "action.penalize"
 msgstr "处罚{target}"
 

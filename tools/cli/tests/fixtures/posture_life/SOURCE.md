@@ -122,3 +122,10 @@ Written by the test's own writer.
 Lakeside, eleven in Market Town and Social Café. Every other line, the history fingerprint among them, is unchanged.
 Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the
 posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-26 (Market Town only; PR LT-s #977, `ARC-416`, on main `116564753`).** `sleep`'s section has a new
+parameter, `own_home_only`, off here, so the genesis fact that states the section has other bytes. Only the `history`
+line moved (11 414 facts, fingerprint `e0c3da5961e8f13e` → `980ae8ea4d17a235`); every other line is unchanged, so no
+decision moved. Lakeside's and Social Café's files came out byte-identical. Written by the test's own writer
+(`MINEWORLD_WRITE_NO_POSTURE=1`) on this branch with #974's licence repair applied, without which no world starts.
+Nothing posture-related changed, so the posture-withheld independence check was not repeated.

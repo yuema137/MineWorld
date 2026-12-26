@@ -19,6 +19,9 @@ C2 are folded in"), with C1, C2 and N1–N5 and mutants M-s9 … M-s12 folded in
 | Q-LTs-6 | A: `sleep` v3 and section schema 3, journal rows identical (the N2 precedent) |
 | Q-LTs-7 | A: an invited night counts as `slept_as_guest` (reported); `slept_away` keeps its gate for uninvited nights |
 
+**Revision r3 is in §12 (2026-12-24).** Its R3-1 and R3-2 are proposed and not approved; until they are ruled on, r2 is
+the frozen text. R3-3 to R3-5 were agreed by the coordinator.
+
 **Implementation base:** `origin/main` at the PR's start, **after LDL has merged** (parent §6, Q-LT-14), recorded
 in the handoff.
 
@@ -358,12 +361,13 @@ Mutants (each must turn a named test red; recorded in §11):
 ## 6. Commit plan
 
 Each commit tracks implementation, validation and review separately. Commit with `git commit -F`.
+Evidence for every checked item is in §11.1; an open Review item waits for the independent review.
 
 ### S0 — Base and re-audit (Markdown only)
 1. **Goal.** Confirm LDL merged and the base; record the form of §3.1 rule 4; re-read LDL's merged renderer for targeted offers.
 2. **Scope.** §11 only.
 3. **Plan.**
-   - [ ] Implementation: record the base; confirm LDL's merge commit; record how LDL's merged `situation.py` lists a
+   - [x] Implementation: record the base; confirm LDL's merge commit; record how LDL's merged `situation.py` lists a
      complete targeted offer (it must appear as an ordinary numbered offer; if it is filtered, record it, do not
      change cognition); **record whether LDL's renderer shows the guest the `invited-to-stay` fact or the
      `stay-invitations` record as an in-world line (review #836 N2). If it filters unknown fact kinds, the guest is
@@ -371,7 +375,7 @@ Each commit tracks implementation, validation and review separately. Commit with
      as a known limitation for H4-0;** record which form §3.1 rule 4 takes (load-time refusal possible or not);
      record whether CC-d has landed and which commit must therefore add the §3.1 rule 6 order test; confirm no other
      caller of `place::allowed`.
-   - [ ] Validation: N/A (no code).
+   - [x] Validation: N/A (no code).
    - [ ] Review: each finding against §3; contradictions become recorded deviations.
 4. **Validation.** None.
 5. **Acceptance.** §11 holds the base, LDL's merge, and the form of §3.1 rule 4 with citations.
@@ -386,8 +390,8 @@ Each commit tracks implementation, validation and review separately. Commit with
    `docs/reference/interaction-list.md`, the regenerated `configure-sleep` schema, `docs/MODULE_SPEC.md`, the ARC
    record (A-7 adoption).
 3. **Plan.**
-   - [ ] Implementation: the parameter; the branch in `allowed`; versions 3; the old-save refusal.
-   - [ ] Validation: `where.rs` table extended (own home, another's, unresidented, rule permit/forbid, parameter off);
+   - [x] Implementation: the parameter; the branch in `allowed`; versions 3; the old-save refusal.
+   - [x] Validation: `where.rs` table extended (own home, another's, unresidented, rule permit/forbid, parameter off);
      the pinned-defaults test updated; Market Town parity (journal rows identical); pre-LT-s save refused by name;
      M-s1, M-s2, M-s7 caught.
    - [ ] Review: `allowed` is still the only evaluator; no write to `home`; the regional parameter resolves per
@@ -408,8 +412,8 @@ Each commit tracks implementation, validation and review separately. Commit with
    invitation branch); `cognition/rule-controller/src/paced.rs` (`DECIDED_BY_NAME` 14 → 15),
    `cognition/motivated/src/options.rs`; `clients/shared/settings/locale/*`; docs.
 3. **Plan.**
-   - [ ] Implementation: as stated.
-   - [ ] Validation: `stay.rs` (validate order 1–6; offer iff validate passes; refresh; two homes; expiry on both
+   - [x] Implementation: as stated.
+   - [x] Validation: `stay.rs` (validate order 1–6; offer iff validate passes; refresh; two homes; expiry on both
      sides of `until` and of the `morning_minute` cut-off; bounded component; a third person in the room learns
      nothing; a guest invited to two homes may sleep at each and at no third); restart/replay in the `integrity.rs`
      pattern; controller tests: no chance invite by `rule` or `motivated`; M-s3 … M-s6, M-s6b, M-s8 … M-s12
@@ -432,9 +436,9 @@ Each commit tracks implementation, validation and review separately. Commit with
 2. **Scope.** `tools/cli/tests/sleep_home.rs`, a fixture world `tools/cli/tests/worlds/sleep-home/` (two homes, a
    street, three people as §1.2, `configure/sleep.yaml` with `own_home_only: true`), §11 evidence.
 3. **Plan.**
-   - [ ] Implementation: the fixture and the test, following `home.rs` `kill_and_resume` (server, client join,
+   - [x] Implementation: the fixture and the test, following `home.rs` `kill_and_resume` (server, client join,
      intents, SIGKILL, restart) and two-process identity plus `mineworld replay`.
-   - [ ] Validation: the scenario; byte identity across processes and after kill/restart; replay; a headless run of
+   - [x] Validation: the scenario; byte identity across processes and after kill/restart; replay; a headless run of
      the fixture for 3 days with `rule` seats and again with `motivated` seats. Each run **first asserts that
      `invite-to-stay` was offered more than 0 times** (a seat stood at home with a non-resident present; the fixture's
      routines put a visitor in a home in the evening, and the count is read from the offers the seats were given),
@@ -567,10 +571,154 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
   `worlds/market-town/people/wanderer.yaml` and `configure/sleep.yaml`; worlds installing `sleep` enumerated from every
   `world.yaml` in the tree (Market Town; the `commute-town` CLI fixture).
 
+- 2026-12-24, S0, base `83d5da726`: LDL is merged and lists a complete targeted offer as an ordinary numbered one. The
+  guest is told through the pack's own wording (§12.2 b). §3.1 rule 4 is a refusal at load (§12.2 e). CC-d had landed
+  (§12.2 f). `place::allowed` had no caller outside `sleep`.
+- 2026-12-24, parity (S1), before main was merged: Market Town, rule off, 2 days, seed 7, the base's binary against this
+  one. PASS: all 2,918 journal rows after genesis are identical, and 7,900 of 7,901 facts. The other fact is `sleep`'s own
+  configuration.
+- 2026-12-26, on `116564753` merged with this branch and the licence repair of #974 (not part of this branch; without it
+  no world of this repository starts), macOS, debug build:
+
+| Check | Result |
+| --- | --- |
+| `mineworld-sleep` | PASS, 67 tests, 1 ignored |
+| `mineworld-rule-controller`, `mineworld-motivated` | PASS, 185 tests, before the test of M-s6b was added; `mineworld-motivated` again with it: PASS, 71 tests |
+| `mineworld-installed-systems` (wording gate and its fingerprint) | PASS, 10 tests |
+| CLI `sleep_home` | PASS, 4 tests, 3.6 s: refusal, invitation, SIGKILL and resume; five days each of `rule` and of `motivated` seats, twice, identical; a save from before the parameter refused by name and unchanged |
+| CLI `sleep_sections`, `sleep_until`, `reference`, `needs_controllers`, `recollection` | PASS, 18 tests, 3 ignored |
+| clippy `-D warnings`, all targets, on sleep, both controllers, installed-systems and the CLI | PASS |
+| Mutants | 19 of 19 caught: M-s1 to M-s12 (without M-s6b), M-s16, and four for §3.1 rule 4, R3-4 and R3-5; M-s6b see §11.2 |
+| Linux, Windows | NOT RUN locally |
+| M-s13, M-s14, M-s15 | NOT APPLICABLE until R3-1 is approved |
+
+- 2026-12-26, after the red-team review of #977, same base, again with #974's repair applied locally:
+
+| Check | Result |
+| --- | --- |
+| `mineworld-sleep`, with the test for F3 | PASS, 68 tests, 1 ignored |
+| CLI `sleep_home`, with the undisturbed run and Ben's alarm (F4) | PASS, 4 tests |
+| CLI `posture_life`, `a_world_without_posture_decides_as_before` | FAIL before its Market Town file was re-written (F1), PASS after; only the fingerprint line moved. Its other tests NOT RUN |
+| CLI `food_energy`, `sleep_until`, `sleep_sections`, `overcome`, `needs_sections`, `configure`, `decisions` | PASS, 30 tests |
+| clippy `-D warnings`, all targets, on sleep and the CLI | PASS |
+| Mutants for F3 | 3 of 3 caught: the host's check removed, the guest's removed, the guest's asked first |
+| The rest of what `ci_impact.py` selects (34 dependent packages, 155 CLI test targets, the Godot client tests) | NOT RUN: to be read from the full CI run once #974 is on main |
+
+- **Steps at the merge.** (1) `tools/cli/tests/fixtures/visitor-in-flats/market-town` holds `sleep` version 3 and is refused
+  from here on: re-record it by its SOURCE.md on the final merge with main, after #915, which writes the same file, and
+  run `client_3d_undrawn` by hand. The other committed saves that hold `sleep` (`pre-fe-save`, `pre-n2-market-town`,
+  `pre-own-home`) are there to be refused. (2) Market Town's section of `scripts/baselines.txt` moves for F1's reason. It is
+  re-recorded after the merges, together with the other changes that move it, not here.
+
 ### 11.2 Deviations from the parent
 - None. F-LT-6 (ii) is implemented as stated; Q-LTs-1 … Q-LTs-7, ruled as recommended on 2026-12-13, settle details
   the parent leaves to this design.
+- 2026-12-26, M-s6b survived S3's `motivated` run, as it was planned. That model scores a stray complete offer by the
+  shopping hours, which is next to nothing in the evening, when there are guests. It is now caught where the choice
+  is made: `social_tests.rs`, `a_complete_offer_to_stay_is_never_a_choice`. The run stays as an integration check.
+- S3's runs do not count the offers the seats were given, since no record holds them. They count the consults at which a host
+  stood awake at home with an awake guest, which is when `sleep` offers it, and require at least five. The runs are
+  five days long instead of three; in three the situation arose too seldom.
 
 ### 11.3 Review
+- 2026-12-26: red-team review of #977 at `195a4cfe4`, CHANGES NEEDED: F1 the stale `posture_life` file, F3 who sleeps
+  elsewhere (§12, R3-4) and F4 the missing comparison are fixed; F2 is a step at the merge (§11.1); F5, the host does
+  not see that the invitation stands, is a revision of its own (#978).
 - 2026-12-13: red-team review `_reviews/836-20261213.md`, PASS-WITH-NITS on r1 (`512325fb7`); C1, C2, N1–N5 and
   M-s9 … M-s12 folded into r2.
+
+---
+
+## 12. Revision r3 (2026-12-24): R3-1 and R3-2 PROPOSED, not approved
+
+**Status.** r2 above stays the frozen text. R3-1 and R3-2 are with the operator. Until they are ruled on, the code
+follows r2: a refused bed is `PermissionDenied`, made in one function (`place::may_sleep_at`), so R3-1 can be added in
+one commit. R3-3, R3-4 and R3-5 were agreed by the coordinator on 2026-12-24 and are in force; the last two are bounded
+completions of §3.2 that use its existing refusals. Base audited: `origin/main @ 83d5da726`. LDL (the order's
+condition) is merged.
+
+**The rule does not change.** Who may sleep where is §3.1's table, word for word; so are the invitation (§3.2), the
+default "off" (Q-LTs-1) and every answer of §9.
+
+### 12.1 What needs a ruling
+
+**R3-1. The person who is refused reads why.** r2 refuses with `PermissionDenied`. A player then reads "not allowed",
+which is also what they read in the park. A language-model person reads nothing: `sleep` is only missing from what
+they may do, and I-s-6 forbids changing that. Proposed, and only for the refusal this rule adds:
+
+| Reader | What changes | What they read |
+| --- | --- | --- |
+| player, 2D and 3D | the refusal has a code of its own, `not-my-home` (a `Rejection::System` of `sleep`), and the shared locale words it. No client logic: both menus already show a code's `reason.*` text | "this is not your home, and nobody who lives here has asked you to stay" |
+| outside agent | nothing to build: the adapter already gives a system's code | `not-my-home` |
+| language-model person | `sleep` words the refused offer and the refusal (`ARC-396`). The controller shows a refused `sleep`'s wording as one line about the place, when the pack gives one | "I may not sleep here: this is not my home, and nobody who lives here has asked me to stay." |
+
+- Every other refusal stays `PermissionDenied` and unworded: a place that is not `residential`, a rule or a default that
+  forbids. So with `own_home_only` off no refusal and no prompt changes.
+- The sentence is the same whether anybody lives there or not, so it tells nobody whose home a place is.
+- *Frozen text it replaces:* §3.1 rule 5 ("No new code"); in I-s-6 "No LM prompt change" becomes "no LM prompt change
+  where the rule is off"; I-s-7, §3.1 rule 6 and §7.1 name `not-my-home` for a stranger's home. The order is the same:
+  the place before the speaking `Busy`.
+
+**R3-2. A collapse is not refused.** Since PS-1 a person can fall asleep where they stand, and the operator ruled then
+that this ignores place rules, `own_home_only` by name (Q-PS-6). §9 says that uninvited sleep away from home is "0 by
+construction". That is true of sleep somebody chooses, not of `how: overcome`. S3 therefore asserts the sleeper's own
+home for chosen sleeps and counts the others. How gate P-10 counts a collapse in a stranger's home is the parent's
+question (LT-f). Recommended: report it by itself, outside the 2 %.
+
+**R3-3. The generated town does not switch the rule on by itself.** Its generator copies Market Town's `sleep` section,
+where the rule is off. r2 leaves Larkfield's configuration to LT-d, which nobody has begun. Recommended: a small pull
+request of its own right after this one, which lets the town's specification set `own_home_only: true`.
+
+**R3-4. Nobody invites, or is invited, asleep.** §3.2's checks do not ask it, so a sleeping host may invite and a
+sleeping guest may be asked. Found while implementing. Coordinator, 2026-12-24: both are refused `Busy`
+(`stay.rs`, `nobody_asks_or_is_asked_asleep`).
+
+*Corrected by the coordinator, 2026-12-26 (review of #977, F3).* Both used to be asked after check 2. Then anybody could
+name any person, anywhere, and read from `Busy` whether they were asleep, in every world with `sleep`. The host's own
+sleep is still asked after check 2; the guest's is asked after check 5, so only somebody in the same place learns it
+(`the_answer_does_not_tell_who_sleeps_elsewhere`, with the rule on and off).
+
+**R3-5. No invitation to a home without a bed.** In a home that is not tagged `residential` nobody sleeps by the pack's
+own rule, an invited guest included (§3.1), yet a resident there is offered to invite. Coordinator,
+2026-12-24: not offered, and refused `NoSupportedInteraction` after check 6, wherever the guest would be refused a bed all the same (`stay.rs`,
+`nobody_is_asked_where_there_is_no_bed_for_them`).
+
+### 12.2 What follows from merged work (bounded, recorded here)
+
+| # | r2 | Now |
+| --- | --- | --- |
+| a | `sleep` version 2 → 3 | 3 → 4, since PS-1 took 3. The section's schema stays 2 → 3 |
+| b | the `invited-to-stay` fact has a locale line | its pack must also word it, for host and guest (`ARC-396`, gate I-FR-6). This closes r2's N2: the guest is told in words |
+| c | "nothing is time-driven" | still no Process, but an invitation that ends changes an offer with no fact, so `sleep`'s answer on the scheduling channel (`ARC-398`, `occasion.rs`) must include its `until` |
+| d | `DECIDED_BY_NAME` 14 → 15 | 13 → 14. `drive` needs nothing: it submits only the acts its audit names |
+| e | §3.1 rule 4 leaves the form to S0 | the load can refuse: a section can require a system (`requires`, as `messages` requires `economy`). The loader words the refusal and names `home` |
+| f | CC-d may land second | CC-d landed first, with a test for a place that is not `residential`. This PR adds the two tests with homes |
+| g | the record's number is not named | `ARC-416`. 408, 409, 413, 414 and 415 are named by other open designs |
+
+Mutants added: M-s13, the new code also given in the park; M-s14, the refused offer unworded; M-s15, the model's line
+shown with the rule off; M-s16, the invitation's end missing from `occasion.rs`.
+
+### 12.3 A person without a home
+
+Wes Calloway in Market Town has none. The rule is off there, so nothing changes: he may sleep at The Flats, the only
+`residential` place. Where a world turns the rule on, a person without a home
+
+- **may** sleep in a home for the night when somebody who lives there, and stands there with them, invites them;
+- **may** sleep wherever a rule of the world permits it: an inn, a hostel, a bench in the park;
+- **falls asleep** where they are once they can no longer stay awake, if the world has that tiredness model
+  (`three-process` with `overcome_from_kss_tenths`);
+- **may not** lie down in a home uninvited, an empty one included, and reads why.
+
+With the `linear` model, no such rule and no invitation, they never sleep. Market Town has that model, so it needs an
+inn or a home for Wes before the rule could be on there. The generated town houses everybody.
+
+### 12.4 Open work on the same ground
+
+- **#871 (merged), #939:** the kind of a place is known to everybody. "Residential" says that it is a home, not whose.
+- **#951 (draft):** when `rule` and `motivated` go to bed, not where. No shared file with this PR except by its wording.
+- **#937 (draft):** will refuse sleep to a rested person, in the same function. Proposed order: the place, then the
+  body, then speaking. Whichever lands second adds the test.
+- **#935 (draft):** no change to `sleep`.
+- `motivated` treats every `residential` place as "home" (the other half of A-7, a non-goal of r2). With the rule on
+  it may walk to a neighbour's home and be refused. S3's run with `motivated` people shows how often; it is reported.
+- Older saves become unreadable (Q-LTs-6), so the merge must not fall between two arms of a paid comparison.

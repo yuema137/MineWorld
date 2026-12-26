@@ -976,6 +976,14 @@ msgstr ""
 msgid "action.sleep-until.done"
 msgstr ""
 
+#. Invite {target} to stay the night
+msgid "action.invite-to-stay"
+msgstr ""
+
+#. You invited {target} to stay the night
+msgid "action.invite-to-stay.done"
+msgstr ""
+
 #. Penalize {target}
 msgid "action.penalize"
 msgstr ""

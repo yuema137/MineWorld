@@ -1,0 +1,47 @@
+# Sleep Home — a test-only World Pack (`pr-lt-s-sleep-home.md` §1.2, S3): not a reference world.
+#
+# Two homes and a street, and `own_home_only: true`. Ann lives in ash-flat, Ben in birch-flat, Cy nowhere.
+# The world begins at 21:00 with all three at Ann's, where Ben and Cy spend every evening; so each evening
+# somebody stands at home with people who do not live there. Tiredness is the three-process model with
+# involuntary sleep, so that Cy, who has no bed, still sleeps in the end (ARC-416).
+#
+# Nothing in any crate names this world; `tools/cli/tests/sleep_home.rs` reads it by path.
+
+world:
+  id: sleep-home
+  name: Sleep Home
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  - home
+  - sleep
+  - needs
+
+configure:
+  - needs
+  - sleep
+
+places:
+  - ash-flat
+  - birch-flat
+  - street
+
+population:
+  - ann
+  - ben
+  - cy
+
+seats:
+  - ann
+  - ben
+  - cy
+
+begins: "21:00"

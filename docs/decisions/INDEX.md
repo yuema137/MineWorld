@@ -225,6 +225,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-404](ARC-404.md) | What a person says is recorded, not refused, when nothing supports it |
 | [ARC-405](ARC-405.md) | What a Person perceived is state of the Person: `recollection` keeps it, and the pack that owns a fact says what it teaches |
 | [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
+| [ARC-416](ARC-416.md) | A home is slept in by the people who live there and by those they ask to stay |
 
 ## DEP — Dependencies, and building our own instead
 
