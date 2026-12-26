@@ -301,7 +301,7 @@ LT, not here.
 1. **Goal.** The integration checkpoint and the record.
 2. **Scope.** `tools/cli/tests/` (one new file); `docs/MODULE_SPEC.md` §4.1; the pack's README; generated `docs/reference`;
    `docs/decisions/ARC-400.md` and `INDEX.md`; the digests I-RI-2 names.
-3. **Implementation.** [x] T-11; [ ] T-9 against the base build, `home`'s I-H5 precedent; [x] the documents.
+3. **Implementation.** [x] T-11; [x] T-9 against the base build, `home`'s I-H5 precedent; [x] the documents.
 4. **Validation.** T-9, T-11.
 5. **Acceptance.** Base and head fact logs of every bundled world are equal; only composition digests move, each listed with its reason.
 6. **Failure cases.** Any other fact moves: stop (§10).
@@ -374,9 +374,15 @@ biography resolves names when it is written (T-11). G-RI-2: every pair of a type
 | C1 | [x] | [x] | [x] | `systems/relationships/tests/authored.rs`, 16 tests; mutants M-1 … M-10, M-16 caught |
 | C2 | [x] | [x] | [x] | the same file (T-8, T-13, T-14); `clients/agent/tests/test_info.py` (T-10); M-11, M-12, M-14, M-19, M-21 caught |
 | C3 | [x] | [x] | [x] | `cognition/lm-controller/tests/test_standing_ties.py`, 10 tests (T-12, T-15, T-16); M-17, M-18, M-21, M-22 caught |
-| C4 | [x] | [ ] | [x] | `tools/cli/tests/knows.rs` (T-11); T-9 not measured yet |
+| C4 | [x] | [x] | [x] | `tools/cli/tests/knows.rs` (T-11); T-9 measured 2026-12-26, below |
 
 ### 9.1 Execution (2026-12-24)
+
+**T-9, 2026-12-26.** Base and head built on the same main ran Social Cafe, Market Town and Lakeside for two days and Bodies Yard for one, with
+one seed. Every fact is the same. In the saves of the three worlds that install `relationships`, the only difference is its declaration
+(version 4, and the fact kind it now states); Bodies Yard, without the pack, differs only in the instance number. No person's stored state
+differs, so what is disclosed from it can differ only through the record's own code, which
+`a_tie_formed_in_the_world_carries_no_words` tests.
 
 Bounded discoveries, none of which changes a frozen name, field, audience or value:
 
