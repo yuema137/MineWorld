@@ -324,15 +324,16 @@ the contracts and below the System Packs; no type, word or id of it is in the ke
 ## 4.6 Inner state
 
 A Person's **inner state** is the part of its state that is not location, possessions, Relations or employment.
-It comes in four kinds. Each kind has a world-truth owner (a System) and may have a subjective counterpart in
-Controller memory (INV-4, §5.3).
+It comes in four kinds, the last of them in two parts. Each of the first three has a world-truth owner (a System)
+and may have a subjective counterpart in Controller memory (INV-4, §5.3).
 
 | Kind | Examples | World-truth owner | How it changes |
 | --- | --- | --- | --- |
 | (i) stable traits | identity (§4.1), `fixed` attributes, an authored persona | the attribute's owner; the persona's System | never |
 | (ii) dispositions | `evolving` attributes such as personality and values (§4.2), a revision of the persona, a **Stance** on an **Issue** | the attribute's owner; the persona's System; the System that declares the Issue | only by its owner accepting a change that cites its cause (INV-15) |
 | (iii) fast states | needs; **affect** (the `mood` of §4.3), a Person's own state and never a Relation's | the System that models each | lazily, from Events and the passage of time |
-| (iv) memory | episodes, consolidated summaries, beliefs, a self-narrative, intentions | none: Controller-side (§5.3) | by the Controller's memory policy |
+| (iv-a) **recollection** | what the Person perceived, and when, as typed values: a price seen, one's own vote | the System that keeps it | from the facts the Person perceived; forgets by a pure rule in its reduction |
+| (iv-b) interpretation | episodes, consolidated summaries, beliefs, a self-narrative, intentions | none: Controller-side (§5.3) | by the Controller's memory policy |
 
 **Issue.** An Issue is a declared subject on which a Person may hold a Stance, such as a public question or a
 choice of taste.
@@ -346,18 +347,20 @@ choice of taste.
 - It changes like an `evolving` attribute: only through its owner, and every change cites its cause.
 - **Expressing** a Stance is a separate act, an Assertion (§12.2), with an audience. Others perceive what was
   expressed, never what is held, so a Person may say one thing and hold another.
-- A private opinion that no System reads is memory (iv), not a Stance.
+- A private opinion that no System reads is interpretation (iv-b), not a Stance.
 
 **Rules.**
 1. Only kinds (i)–(iii) are world truth, and only through their owners. A Controller, including a language model,
    changes them only by submitting an `ActionIntent` that the owner validates (INV-6).
-2. Memory (iv) never becomes world truth by being written. It reaches the world only as Intents.
+2. Interpretation (iv-b) never becomes world truth by being written. It reaches the world only as Intents.
+   Recollection (iv-a) is world state *about a Person*: it records that they perceived something. It is never
+   evidence of how the world is, and no System but its owner reads it.
 3. A Controller may keep deterministic state of its own, such as learned weights or expectations about others,
    only if that state is a pure function of the Observations it received and its seed. That state is then rebuilt
-   on replay and never stored as a second history. This rule is about such Controller state only. Memory
-   (kind iv), including a language-model Controller's persisted memory home, is governed by §5.3.
+   on replay and never stored as a second history. This rule is about such Controller state only.
+   Interpretation (kind iv-b), including a language-model Controller's persisted memory home, is governed by §5.3.
 
-`Inner state`, `Issue` and `Stance` are defined terms with these meanings only.
+`Inner state`, `Issue`, `Stance` and `Recollection` are defined terms with these meanings only.
 
 ---
 
@@ -385,8 +388,9 @@ regenerated from events.
 
 ## 5.3 Subjective memory
 
-What a character saw, heard, believes, remembers, forgot, or misunderstood. Memory belongs to
-cognition, not to the world.
+What a character saw, heard, believes, remembers, forgot, or misunderstood. What a person **makes** of
+what they perceived belongs to cognition, not to the world. **That** they perceived it, and for how long
+they hold it, is state of the Person, and a System may own it (place 1 below; Recollection, §4.6).
 
 ```text
 World truth:      Bob lost his job.
@@ -407,7 +411,7 @@ save for as long as the save exists.
 Forgetting happens in one of two places, and ownership decides which:
 
 1. **System-owned person state** — a relationship's familiarity and regard, an acquaintance list, a
-   conversation's remembered lines — is a Component of a System. The owning System forgets it by a
+   conversation's remembered lines, a Person's recollection — is a Component of a System. The owning System forgets it by a
    pure rule inside its own reduction, so replay reproduces it exactly (ARC-25). Decay writes no
    fact and starts no Process; a level change caused by decay is observed lazily, and a biographical
    fact about it is emitted only by a reduction that touches the pair. No model may touch this place.
@@ -417,10 +421,13 @@ Forgetting happens in one of two places, and ownership decides which:
 
 A controller cannot forget world state for the world; it can only stop reading it.
 
-Whichever place forgets, what the person no longer holds is recorded as the **forgotten set**: the
-Event ID ranges that were perceived and are no longer held, kept sorted and bounded. A forgotten
-Event ID is never shown to the person again and is never cited by anything the person says, but it
-still resolves in the save, so tools may say that a person has forgotten a span of time. Memory
+What the person no longer holds is their **forgotten set**: the Event IDs that were perceived and are
+no longer held. Place 2 **records** it, as Event ID ranges kept sorted and bounded, since nothing else
+could reproduce it. Place 1 forgets by a pure rule, so its forgotten set is **derived** from the Event Log
+and that rule; it states a fact when a limit, not time, removes something. An Event ID is **forgotten**
+when **neither** place holds it any more: a language-model person's own store may have dropped a purchase
+that their recollection still cites. A forgotten Event ID is never shown to the person again and is never
+cited by anything the person says, but it still resolves in the save, so tools may say that a person has forgotten a span of time. Memory
 remembers or forgot; it never deletes the truth. Its bounds are stated in
 [`ARCHITECTURE.md`](ARCHITECTURE.md) §9.3, and the decisions in `DECISIONS.md` `ARC-86` and `ARC-87`.
 
@@ -434,6 +441,10 @@ person's access to it is their perception and nothing else: no scope, policy, qu
 service may grant a person access to a fact they did not perceive. How a controller's memory is
 stored, shared and sized is stated in [`ARCHITECTURE.md`](ARCHITECTURE.md) §9.3, and the decisions
 are `DECISIONS.md` `ARC-98` and `ARC-99`.
+
+**A published text is neither the truth nor anybody's memory.** The world keeps what was published, by
+whom and when, and never that it is true. A person knows of it only after perceiving it. That they read
+it is recollection; what they make of it is interpretation.
 
 ## 5.4 Hierarchical biography compression
 
@@ -853,7 +864,7 @@ consequence of a breach.
     still ends normally.
   - A punctual agenda part (`ARC-280`).
   - An accepted invitation's activity.
-- **What is not a Commitment:** a promise said only in speech is the speaker's intention in memory (§4.6, kind iv)
+- **What is not a Commitment:** a promise said only in speech is the speaker's intention in memory (§4.6, kind iv-b)
   until a System records it.
 
 `Commitment` is a defined term with this meaning only.

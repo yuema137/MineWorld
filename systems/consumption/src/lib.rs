@@ -15,6 +15,7 @@
 //! offers      one complete eat or drink per edible or drinkable kind held, no target (ARC-34)
 //! process     meal               one per eater: started by the first eat or drink, extended by each
 //!                                later one to its instant + 20 min (food) or + 10 min (drink)
+//! teaches     i-ate              what the eater had, from meal-ended (ARC-405)
 //! owns        nothing            (no component; the meal Process's state is the pack's own)
 //! depends on  inventory          (and reads item's ItemKind and needs' published `portions`, by crate
 //!                                only: a world without needs eats whole units)
@@ -34,6 +35,7 @@ mod codec;
 mod offer;
 
 pub mod action;
+pub mod lesson;
 pub mod meal;
 pub mod system;
 

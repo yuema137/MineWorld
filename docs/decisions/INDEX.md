@@ -223,6 +223,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-398](ARC-398.md) | A Person is consulted on E-4's three occasions; owners publish their next time-driven change on a host-only channel; `drive` decides from banded state with no clock |
 | [ARC-402](ARC-402.md) | One decision may hold words and an act; each half is judged, sent and settled alone |
 | [ARC-404](ARC-404.md) | What a person says is recorded, not refused, when nothing supports it |
+| [ARC-405](ARC-405.md) | What a Person perceived is state of the Person: `recollection` keeps it, and the pack that owns a fact says what it teaches |
 | [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
 
 ## DEP — Dependencies, and building our own instead

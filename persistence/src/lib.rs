@@ -24,7 +24,7 @@
 //! input      WorldInput, Outcome, WorldRevision      what a journal entry is
 //! world      PersistentWorld                         a world and its save; create, resume, drive,
 //!                                                    and which snapshots it keeps
-//! replay     verify, verify_from                     re-execution and the byte comparison
+//! replay     verify, verify_from, replay_until       re-execution and the byte comparison
 //! backend    PersistenceBackend                      where rows are kept — DEP-2's isolating trait
 //! block      encode_block, decode_journal/facts      a sealed block: rows framed and compressed
 //! sqlite     SqliteBackend, Durability               the one backend, and the one file naming SQL
@@ -58,6 +58,6 @@ pub use input::{JournalEntry, Outcome, WorldInput, WorldRevision};
 pub use operation::{
     AdvanceOutcome, EndReason, OperationEvent, OperationId, OperationRecord, unfinished,
 };
-pub use replay::{Verified, verify, verify_from, world_before};
+pub use replay::{Verified, replay_until, verify, verify_from, world_before};
 pub use sqlite::{Durability, SAVE_FILE, SqliteBackend};
 pub use world::{Creation, DEFAULT_SNAPSHOT_INTERVAL, PersistentWorld, Resumed};

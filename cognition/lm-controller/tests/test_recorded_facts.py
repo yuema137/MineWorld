@@ -81,7 +81,7 @@ def test_a_fact_of_every_kind_that_is_read_is_recorded() -> None:
 def test_every_kind_that_the_source_names_is_among_the_kinds_that_are_read() -> None:
     declared = {
         kind
-        for source in (REPOSITORY / "systems").rglob("*.rs")
+        for source in (REPOSITORY / "systems").rglob("src/**/*.rs")
         for kind in re.findall(
             r'EventTypeId::from_static\(\s*"([^"]+)"', source.read_text(encoding="utf-8")
         )
