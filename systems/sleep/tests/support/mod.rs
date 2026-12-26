@@ -16,6 +16,8 @@
 
 #![allow(dead_code)]
 
+pub mod homes;
+
 use std::collections::BTreeMap;
 
 use mineworld_contracts::{
@@ -80,7 +82,6 @@ pub fn configured(section: &str, classes: &str) -> Emission {
 
 /// One test world.
 pub struct Town {
-    pub kind: Kind,
     pub world: World,
     pub providers: Vec<Box<dyn PerceptionProvider>>,
     pub places: BTreeMap<&'static str, PlaceId>,
@@ -166,14 +167,14 @@ impl Town {
     /// `is_speaking` through its published function only, with no system dependency).
     pub fn without_conversation(kind: Kind) -> Self {
         let assembled = assemble_with(kind, true, false, None);
-        Self::begin(kind, assembled)
+        Self::begin(assembled)
     }
 
     fn build(kind: Kind, sleep: bool, section: Option<Emission>) -> Self {
-        Self::begin(kind, assemble(kind, sleep, section))
+        Self::begin(assemble(kind, sleep, section))
     }
 
-    fn begin(kind: Kind, assembled: Assembled) -> Self {
+    fn begin(assembled: Assembled) -> Self {
         let Assembled {
             mut world,
             providers,
@@ -183,7 +184,6 @@ impl Town {
         } = assembled;
         let log = world.genesis(GENESIS, facts).expect("begins");
         Self {
-            kind,
             world,
             providers,
             places,

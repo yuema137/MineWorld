@@ -2,7 +2,9 @@
 //!
 //! A **System Pack** (`docs/DECISIONS.md` `ARC-38`, `ARC-283`). A person asks to sleep for a number of
 //! minutes where they are; the world's Interaction List decides where that is allowed, and when it says
-//! nothing, a place tagged `residential` is. While a person sleeps the pack holds [`Asleep`] and one
+//! nothing, a place tagged `residential` is — or, in a world that sets `own_home_only`, only the
+//! sleeper's own home (`mineworld_home::home_of`, read and never written) or one they are asked to stay
+//! the night at. While a person sleeps the pack holds [`Asleep`] and one
 //! `sleep` Process that ends at the alarm.
 //!
 //! ```text
@@ -10,12 +12,16 @@
 //!             sleep-until { at } until an instant within the same bounds; offered complete, `at` the
 //!                                next `morning_minute` (07:00 by default), so no client computes it
 //!             wake  { }          get up
+//!             invite-to-stay { } the target may stay the night here: at one's own home, face to face,
+//!                                where `own_home_only` holds (src/stay.rs)
 //! emits       fell-asleep        { person, place, how? }: to the place; it carries no alarm; `how:
 //!                                overcome` when sleep took the person where they were (PS-1)
 //!             alarm-set          { person, alarm, how? }: to the sleeper alone
 //!             woke               { person, slept, reason }: to the place the sleeper is in
+//!             invited-to-stay    { host, guest, place, until }: to the two of them alone
 //! owns        Asleep             { since, alarm, process, how? } on a sleeping person
 //!             SleepTerms         declared, never stored: the `sleep-terms` record, computed
+//!             StayInvitations    on a guest: where they may stay the night, and until when
 //! process     sleep              one per sleeper, ending at the alarm
 //! hears       arrived            presence's: a sleeper who walks wakes (`acted`)
 //!             spoke              conversation's: the listener wakes (`addressed`), the speaker too
@@ -38,6 +44,8 @@ mod advance;
 mod codec;
 mod offer;
 mod place;
+mod stay;
+mod wording;
 
 pub mod action;
 pub mod component;
@@ -48,9 +56,9 @@ pub mod process;
 pub mod recovery;
 pub mod system;
 
-pub use action::{Sleep, SleepUntil, Wake};
-pub use component::{Asleep, SleepTerms};
-pub use event::{AlarmSet, FellAsleep, How, Woke, WokeReason};
+pub use action::{InviteToStay, Sleep, SleepUntil, Wake};
+pub use component::{Asleep, SleepTerms, StayInvitation, StayInvitations};
+pub use event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 pub use interactions::{SleepParameters, SleepPartial};
 pub use place::SLEEPING_TAG;
 pub use process::{SleepProcess, SleepState};

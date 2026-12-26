@@ -15,14 +15,15 @@ use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
 use serde_json::Value;
 
-use crate::action::{Sleep, SleepUntil, Wake};
+use crate::action::{InviteToStay, Sleep, SleepUntil, Wake};
 use crate::codec;
-use crate::component::{Asleep, SleepTerms};
-use crate::event::{AlarmSet, FellAsleep, How, Woke, WokeReason};
+use crate::component::{Asleep, SleepTerms, StayInvitations};
+use crate::event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 use crate::interactions::{audience, terms};
 use crate::offer::{disclosed, offered};
-use crate::place::allowed;
+use crate::place::may_sleep_at;
 use crate::process::{SleepProcess, SleepState};
+use crate::stay;
 use mineworld_needs_facts::OvercomeBySleep;
 
 /// Sleeping, and getting up.
@@ -39,6 +40,29 @@ impl SystemIdentity for SleepSystem {
 impl SystemPack for SleepSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::interactions!();
+
+    /// An invitation to stay the night, to its host and to its guest (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer)
+    }
+
+    fn word_offer(
+        &self,
+        offer: &mineworld_contracts::Affordance<Value>,
+        _observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::offer(offer)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 /// The refusal of a `for` outside the bounds in force; its detail names them.
@@ -48,7 +72,8 @@ impl System for SleepSystem {
     // 2 since `sleep-until` and `morning_minute` (pr-nightlife N2-C1): the resolved section it owns changed
     // encoding (`ARC-370`'s precedent).
     // 3 since needs' `overcome-by-sleep` and `how` (PS-1, Q-PS-12).
-    const VERSION: SystemVersion = SystemVersion::new(3);
+    // 4 since `own_home_only` and `invite-to-stay` (LT-s): the resolved section changed encoding again.
+    const VERSION: SystemVersion = SystemVersion::new(4);
 
     /// Depends on presence, whose positions it reads. Hears presence's `arrived` and conversation's
     /// `spoke` through their published types, with no dependency on conversation (`ARC-28`).
@@ -58,14 +83,18 @@ impl System for SleepSystem {
                 .depending_on([PresenceSystem::ID])
                 .owning::<Asleep>()
                 .owning::<SleepTerms>()
+                .owning::<StayInvitations>()
                 .providing::<Sleep>()
                 .providing::<SleepUntil>()
                 .providing::<Wake>()
+                .providing::<InviteToStay>()
                 .emitting::<FellAsleep>()
                 .emitting::<AlarmSet>()
                 .emitting::<Woke>()
+                .emitting::<InvitedToStay>()
                 .subscribing_to::<AlarmSet>()
                 .subscribing_to::<Woke>()
+                .subscribing_to::<InvitedToStay>()
                 .subscribing_to::<Arrived>()
                 .subscribing_to::<Spoke>()
                 .subscribing_to::<OvercomeBySleep>(),
@@ -75,7 +104,8 @@ impl System for SleepSystem {
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
         interactions::install::<Self>(tables)?;
         tables.component::<Asleep>()?;
-        tables.component::<SleepTerms>()
+        tables.component::<SleepTerms>()?;
+        tables.component::<StayInvitations>()
     }
 
     /// Whether this request may happen, in order (step-35 §4.2; SD-Na-2).
@@ -93,6 +123,8 @@ impl System for SleepSystem {
     ///
     /// `wake`: the payload decodes, a living Person with no target, and asleep —
     /// `NoSupportedInteraction` otherwise; not overcome by sleep — `Unavailable` ([`may_wake`]).
+    ///
+    /// `invite-to-stay`: in `src/stay.rs`.
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection> {
         let kind = intent.payload().action_type();
         if *kind == Sleep::ACTION_TYPE {
@@ -119,13 +151,16 @@ impl System for SleepSystem {
             let _: Wake = codec::action_payload(intent.payload())
                 .map_err(|_| Rejection::PreconditionFailed)?;
             may_wake(world, intent.actor(), intent.target()).map(|_| ())
+        } else if *kind == InviteToStay::ACTION_TYPE {
+            stay::asked(world, intent).map(|_| ())
         } else {
             Err(Rejection::PreconditionFailed)
         }
     }
 
     /// `sleep` and `sleep-until` state `fell-asleep` (to the place, or as the list routes it) and `alarm-set` (to the
-    /// sleeper alone); `wake` states `woke` with `reason: asked`. Writes nothing: the reducer does.
+    /// sleeper alone); `wake` states `woke` with `reason: asked`; `invite-to-stay` states
+    /// `invited-to-stay` to host and guest. Writes nothing: the reducer does.
     fn resolve(
         &self,
         world: &mut WorldView<'_, Self>,
@@ -138,6 +173,10 @@ impl System for SleepSystem {
             action_type: intent.action_type().clone(),
         };
         let kind = intent.payload().action_type();
+        if *kind == InviteToStay::ACTION_TYPE {
+            let invited = stay::asked(&read, intent).map_err(|_| unresolvable())?;
+            return Ok(vec![stay::emission(&read, &invited)]);
+        }
         let asked = if *kind == Sleep::ACTION_TYPE {
             Some(Asked::For(
                 codec::action_payload::<Sleep>(intent.payload())?.minutes(),
@@ -176,8 +215,8 @@ impl System for SleepSystem {
     }
 
     /// The only writes of [`Asleep`]: `alarm-set` starts the sleep's Process and inserts it; `woke`
-    /// removes it and ends the Process when it is still running (an early wake). The world's section
-    /// is reduced first.
+    /// removes it and ends the Process when it is still running (an early wake). `invited-to-stay` is the
+    /// only write of [`StayInvitations`]. The world's section is reduced first.
     ///
     /// Two other packs' facts end a sleep, each by stating `woke` — never by touching `Asleep`:
     /// conversation's `spoke` wakes an asleep speaker (`acted`) and, when the listener's
@@ -218,6 +257,15 @@ impl System for SleepSystem {
             {
                 world.end_process::<SleepProcess>(asleep.process())?;
             }
+        } else if *kind == InvitedToStay::EVENT_TYPE {
+            let invited: InvitedToStay = codec::event_payload(event.payload())?;
+            let guest = invited.guest().entity_id();
+            let held = stay::received(
+                world.read().component::<StayInvitations>(guest),
+                &invited,
+                event.at(),
+            );
+            world.insert(guest, held)?;
         } else if *kind == OvercomeBySleep::EVENT_TYPE {
             let overcome: OvercomeBySleep = codec::event_payload(event.payload())?;
             return Ok(overcome_where_they_are(&world.read(), &overcome)
@@ -281,7 +329,7 @@ impl System for SleepSystem {
 impl PerceptionProvider for SleepSystem {
     /// With no target, for a living Person: awake, `sleep` (parametric) and `sleep-until` (complete, the
     /// next morning), refused as dispatch would refuse them here; asleep, a complete `wake`, and both
-    /// refused `Busy` (`src/offer.rs`).
+    /// refused `Busy` (`src/offer.rs`). With a target: to ask a guest to stay (`src/stay.rs`).
     fn offers(
         &self,
         world: &WorldRead<'_>,
@@ -292,7 +340,7 @@ impl PerceptionProvider for SleepSystem {
     }
 
     /// `asleep { asleep, since }` to whoever perceives the sleeper, with `alarm` only to the sleeper;
-    /// `sleep-terms` to oneself (`src/offer.rs`).
+    /// `sleep-terms` and `stay-invitations` to oneself (`src/offer.rs`).
     fn discloses(
         &self,
         world: &WorldRead<'_>,
@@ -344,9 +392,7 @@ pub(crate) fn may_sleep(
     let here = located(world, actor).ok_or(Rejection::PreconditionFailed)?;
     let bounds = terms(world, actor, here);
     let alarm = alarm_within(world.at(), asked, &bounds)?;
-    if !allowed(world, actor, here) {
-        return Err(Rejection::PermissionDenied);
-    }
+    may_sleep_at(world, actor, here)?;
     // Nobody falls asleep mid-sentence (CC-d Q-CCd-8 (A), `ARC-393`): refused `Busy` while the
     // sleeper's own line is being said. Read through conversation's published function only, so no
     // system dependency (ARC-28): without conversation it answers "not speaking". After the place

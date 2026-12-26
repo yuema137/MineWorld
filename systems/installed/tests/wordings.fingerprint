@@ -52,3 +52,5 @@ notices notice-published actor	I posted on staff.rules until {0}: «The market o
 notices notice-published other	{0} posted on staff.rules until {1}: «The market opens late tomorrow.»
 notices notice-withdrawn actor	A notice on staff.rules was taken down: My employer's rule: a shift started late costs {0} for each started minute.
 notices notice-withdrawn other	A notice on staff.rules was taken down: My employer's rule: a shift started late costs {0} for each started minute.
+sleep invited-to-stay actor	I invited {0} to stay the night here, until {1}.
+sleep invited-to-stay other	{0} invited me to stay the night at {1}, until {2}.
