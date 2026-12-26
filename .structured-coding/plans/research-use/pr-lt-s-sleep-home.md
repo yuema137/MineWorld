@@ -560,6 +560,106 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
 
 ---
 
+## 10a. Revision r4 (2026-12-26): the invitation stands in view of both. DRAFT, not approved
+
+**Status.** DRAFT. It adds a record that people see, text that a language model reads and one more save version, so it
+is a change of contract after the freeze and needs the operator's approval. No code before that. r2 above stays the
+frozen text; r3 is §12, which arrives with #977. **Until r4 is merged no world and no run sets `own_home_only`.**
+
+**Source.** The red-team review of #977, F5. For `group-activity` the operator ruled on 2026-12-22 that whoever
+invites sees whom, to what, until when, and whether they declined (`ARC-398`, F-MT2-9). r2 was frozen before that. The
+coordinator took the recommended answers of §10a.6 for this draft on 2026-12-26.
+
+### 10a.1 What is missing
+- **The host** is told once, by the fact `invited-to-stay`. After that nothing they perceive says that the invitation
+  stands, and the same complete offer stays on their list.
+- **The guest** holds `stay-invitations`, and `sleep` discloses it to them, but no client and no controller reads it.
+  They too are told once, and then only find `sleep` among what they may do.
+
+### 10a.2 What each of them perceives
+
+| Who | Record | Content | Lifetime |
+| --- | --- | --- | --- |
+| host, alone | `sent-stays` (new) | `{ sent: [{ guest, place, at, until }] }`, at most one entry for each guest and place | while now is before `until`; the record is absent when nothing stands |
+| guest, alone | `stay-invitations` (r2) | `{ stays: [{ place, until }] }` + `host` | as today |
+
+- `host` is added to what the guest is shown. The component already holds it and the fact already told them.
+- The host's record does not say whether the guest came, slept or left. The host sees that when they are there.
+- Nobody else perceives either record (r2's rule on third persons is unchanged).
+
+**The texts.** The same statement for each reader, in the shared locale for people and in the controller for a
+language model. They state a fact: no advice, no reminder, nothing that asks for a decision (`ENGINEERING_RULES.md`
+§23, E-3).
+
+| Reader | Host | Guest |
+| --- | --- | --- |
+| language-model person | "I invited Ben to stay the night at Ash Flat, until 07:00." | "Ann invited me to stay the night at Ash Flat, until 07:00." |
+| player: a row in the panel that lists invitations | "Invited Ben to stay the night at Ash Flat, until 07:00" | "Ann invites you to stay the night at Ash Flat, until 07:00" |
+| outside agent: a line about oneself | `sent_stays`: guest, place, until | `stays`: host, place, until |
+
+A prompt in which neither record is present is byte for byte what it was. A record prompts nobody to think: it adds no
+trigger of its own.
+
+### 10a.3 Asking again
+One check is added to §3.2, after the guest is found to be there and awake, and before check 6:
+
+> the host holds no standing entry for this guest at this place: otherwise `PreconditionFailed`
+
+- The offer is complete exactly when dispatch would accept it, as before, so `invite-to-stay` is not listed for that
+  guest until `until`.
+- This is a rule of the world, class (a) of §23.2, and the same for every controller: an invitation that stands cannot
+  be made a second time. It is not a pause between attempts, and has no rate and no number of its own. The host
+  perceives why, in the record.
+- Only the host's own invitations count. If Ann asked Ben, Bea, who lives there too, may still ask him. Hiding it from
+  her would tell her what Ann did. The guest still holds one entry for each place, the newest.
+- Close to the morning (from `shortest_minutes` before `morning_minute`) a new invitation would already mean the next
+  night. It is still not listed before `until`: one rule, late by `shortest_minutes` at most.
+
+### 10a.4 Ownership and mechanism
+- `sleep` owns the new component `SentStays` on the host. It is a reduction of `invited-to-stay`, written beside the
+  guest's. Entries that have ended are dropped on writing and never disclosed.
+- The pattern is `group-activity`'s `SentInvitations`. The code is not shared: that one has kinds, answers and declines,
+  and `sleep` has none of them. A third pack with the same need is when to extract it (`ENGINEERING_STANDARDS.md`, no
+  premature abstraction).
+- At `until` the offer returns with no fact. `sleep`'s answer on the scheduling channel (`ARC-398`, `next_offer_change`)
+  therefore also names the earliest `until` of the host's entries whose guest is there with them.
+- `sleep` goes from version 4 (#977) to 5, so an older save of a world with `sleep` is refused by name once more. The
+  section's schema does not change. The merge must not fall between two arms of one comparison.
+- `rule` and `motivated` still never ask by chance, and `drive` does not know the action.
+
+### 10a.5 Tests and mutants
+
+| Test | Mutant it must catch |
+| --- | --- |
+| host alone sees `sent-stays`, guest alone sees `stay-invitations` with its host; a housemate and a third person see neither | the record disclosed to whoever sees the host |
+| after asking, no offer for that guest and a repeat is refused `PreconditionFailed` and states no fact; another guest is still offered | the check removed; the check ignoring the guest |
+| a second before `until`: not offered, record there; at `until`: offered, record gone | `<=` for `<` |
+| a second host at the same home is still offered the guest | the check reading the guest's component |
+| the host's next occasion is `until` when the guest is there, and not when they are elsewhere | `until` left out of `next_offer_change` |
+| a guest asleep elsewhere, asked before, gets the answer of one awake elsewhere | the check placed before the same-place check |
+| a restart keeps the record and its end | the component left out of the declared tables |
+| language model: both lines with the record; without it the prompt is unchanged, byte for byte | the line shown without a record |
+| the 2D row and the agent's line, for host and guest | the reader's entry removed |
+| real binary: after SIGKILL the host still sees it and is still not offered it | none of its own |
+
+A 3D row only if the 3D client has a list of invitations by then; it has none today.
+
+### 10a.6 Questions for the operator (19c)
+
+| # | Question | Recommended, and assumed above |
+| --- | --- | --- |
+| Q-LTs-8 | Do host and guest see the standing invitation, and is a repeat refused until it ends? | Yes |
+| Q-LTs-9 | How is a repeat refused? | `PreconditionFailed`; `Busy` would read as "asleep" |
+| Q-LTs-10 | Whose invitations count when two people live there? | Each host's own only |
+| Q-LTs-11 | Is it listed in the last minutes before `until`? | No, at `until` |
+
+### 10a.7 Not in r4
+- **A guest's "no".** A guest can say no in words, or not stay. An action to decline, which the host would then see as
+  `group-activity`'s does, is possible later and needs a design of its own.
+- Withdrawing an invitation, and a housemate's veto (G-LTs-1).
+
+---
+
 ## 11. Ledger (live)
 
 ### 11.1 Evidence
