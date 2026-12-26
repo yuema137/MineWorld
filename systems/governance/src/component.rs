@@ -1,9 +1,10 @@
 //! The two records this pack discloses. They are declared component types so that presence keeps them,
 //! but no entity carries either: the state lives in the Processes, and these are how it is shown, on
 //! the observer themself (happenings' precedent). Neither says anything a public fact did not, except
-//! whether the observer has voted, which is theirs to know.
+//! whether the observer has voted, which is theirs to know, and what a ballot would change, where the author
+//! says that voters may know (`show_effects`).
 
-use mineworld_contracts::WorldTime;
+use mineworld_contracts::{Wording, WorldTime};
 use mineworld_kernel::owned_component;
 use serde::{Deserialize, Serialize};
 
@@ -47,6 +48,10 @@ pub struct ShownBallot {
     pub closes_at: WorldTime,
     /// Whether I have voted on it.
     pub voted: bool,
+    /// What it would change, in the words of the packs whose rules change (`ARC-412`), when the provision says
+    /// `show_effects`. The same for every voter, computed when read. Left out when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<Wording>,
 }
 
 /// `ballots`: the open ballots the observer may vote on, by number. Only to a Person in an electorate

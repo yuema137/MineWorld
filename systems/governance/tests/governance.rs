@@ -346,3 +346,46 @@ fn a_scheduled_ballot_that_opens_nothing_is_a_fact_with_its_reason() {
         (Change::Repeal, 0, PassOver::ChangeNotApplicable)
     );
 }
+
+/// `show_effects` (`ARC-412`): a voter is told that no rule is tied to the provision — this world has governance alone —
+/// somebody outside the electorate gets no record, and nobody is told anything after the close.
+#[test]
+fn effects_are_shown_to_voters_while_the_ballot_is_open() {
+    let shown = file(1, 501, "").replace("    quorum", "    show_effects: true\n    quorum");
+    let mut town = Town::begun("gov-effects", &shown);
+    town.advance(OPENS + 1);
+    let told = serde_json::json!([{ "text": "No rule in this world is tied to it.", "refs": [] }]);
+    assert_eq!(town.records("ada")["ballots"][0]["effects"], told);
+    assert_eq!(town.records("bo")["ballots"][0]["effects"], told);
+    assert!(!town.records("ed").contains_key("ballots"));
+    town.advance(CLOSES + 1);
+    assert!(!town.records("ada").contains_key("ballots"));
+}
+
+/// Unsaid, the key is nowhere: not in the configuration fact, so the world's digests stay, and not in the record.
+#[test]
+fn unsaid_effects_leave_no_trace() {
+    use mineworld_governance::GovernanceConfigured;
+
+    let configured = |text: &str| {
+        let town = Town::begun("gov-no-effects", text);
+        let (fact, _) = of::<GovernanceConfigured>(&town.facts)
+            .into_iter()
+            .next()
+            .expect("configured");
+        String::from_utf8(fact.payload().payload().to_vec()).expect("JSON")
+    };
+    let plain = file(1, 501, "");
+    // The bytes this pack wrote before the key existed, so a save from then is read as it was and compares equal.
+    assert_eq!(
+        configured(&plain),
+        r#"{"provisions":[{"id":"fines","title":"Fines for lateness","in_force":false,"electorate":{"tag":"resident"},"proposers":{"tag":"resident"},"quorum":1,"pass_permille":501,"voting_minutes":60}],"ballots":[{"provision":"fines","change":"enact","opens_at":3600,"entry":0}]}"#
+    );
+    assert!(
+        configured(&plain.replace("    quorum", "    show_effects: true\n    quorum"))
+            .contains("\"show_effects\":true")
+    );
+    let mut town = Town::begun("gov-no-effects-record", &plain);
+    town.advance(OPENS + 1);
+    assert!(town.records("ada")["ballots"][0].get("effects").is_none());
+}

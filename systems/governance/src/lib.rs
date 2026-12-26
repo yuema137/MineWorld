@@ -26,7 +26,9 @@
 //! owns        one `provisions` Process    the configuration and what is in force, from facts
 //!             one `ballot` Process        per open ballot: tallies and who voted; due at closes_at
 //! discloses   provisions                  to every Person: each provision's id, title, in force
-//!             ballots                     to an eligible Person: open ballots, closes_at, whether I voted
+//!             ballots                     to an eligible Person: open ballots, closes_at, whether I voted;
+//!                                         with `show_effects`, what each would change (ARC-412)
+//! catalog     ProvisionEffects            the packs that word what a provision changes (ARC-62)
 //! ```
 //!
 //! **Aggregation** (Q-GA-6): abstentions do not count; fewer votes cast than `quorum` is `no-quorum`;
@@ -39,6 +41,7 @@
 pub mod action;
 pub mod component;
 pub mod configuration;
+pub mod effects;
 pub mod event;
 pub mod ids;
 pub mod process;
@@ -51,6 +54,7 @@ pub use action::{
 };
 pub use component::{Ballots, Provisions, ShownBallot, ShownProvision};
 pub use configuration::{GovernanceConfiguration, Provision, Scheduled, Selection};
+pub use effects::{Effects, ProvisionEffects, register_effects, registered_effects};
 pub use event::{
     BallotClosed, BallotOpened, BallotPassedOver, GovernanceConfigured, PassOver, ProvisionChanged,
     ProvisionEnacted, ProvisionRepealed, Voted,

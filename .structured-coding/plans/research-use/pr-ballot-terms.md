@@ -1,6 +1,7 @@
 # PR design: a ballot says in plain words what the rule would do (BT)
 
-**Lifecycle:** `DESIGN FROZEN (operator, 2026-12-24)`, with the number of employees shown. Nothing is implemented yet.
+**Lifecycle:** `DESIGN FROZEN (operator, 2026-12-24)`, with the number of employees shown. **BT-a is implemented (§9); BT-b is not
+started.**
 **Requested by:** the operator, 2026-12-24, ruling on the cheaper rival named in `shared-knowledge.md` §2.4 (#883): a ballot
 should say in plain words what the rule would do, as a small design of its own.
 **Audit base:** `origin/main @ 9111f067d`, and FR-1 (#861, open) at `704c1f346`, cited as `[FR-1]`. FR-1 must be merged first.
@@ -166,6 +167,7 @@ the catalog, only for an open ballot on a provision with `show_effects`.
   | The grace changes and there is no fine before, after or both | also `complete: false`: the grace still decides who is recorded as late, and no clause says so |
   | `window_days`, `warning_at` or `final_at` changes | also `complete: false` |
   | Only `announce_topic` changes | nothing. It says where terms are posted, and is no rule for staff |
+  | A **manager's** own grace, window or thresholds change | also `complete: false`, even where the lines for staff state the new grace: no line is about the manager (*clarified 2026-12-24*) |
 
   The comparison names every field of `EmploymentParameters`, so a field added later does not compile until it is placed in this
   table.
@@ -174,6 +176,8 @@ the catalog, only for an open ballot on a provision with `show_effects`.
   `motivation` return no lines and `complete: false` until they have words of their own.
 - **No pack answers.** The line is "No rule in this world is tied to it." It is true only while every pack that can answer is in
   the catalog, so BT-a includes the gate of §6.
+  *Clarified 2026-12-24:* a host that registers no catalog cannot know this. There the line is "It changes rules that are not
+  described here."
 - **`governance` knows no employees.** Every sentence that speaks of employees or lateness comes from `employment`.
 - **Names.** A place is a typed reference. A voter who never learned its name reads "somewhere", as in every wording. The
   documentation of `show_effects` says: "Where a rule applies to a single employee, voters may recognise that person." The count
@@ -193,6 +197,8 @@ gone, unless the person spoke of them. Reading terms later is the archive's part
 
 None of these needs words on the ballot.
 
+- **Two employers at one workplace** (*recorded 2026-12-24*). Their groups stay apart, in the order of §3.4, but the line names
+  the place and not the employer, because Organizations have no names until FR-3. A voter then reads two groups at one place.
 - **The rule in force when somebody is late applies,** not the one in force at the vote.
 - **Another provision may pass after somebody has voted.** The "Now" line follows; the vote is already cast.
 - **A fine that cannot be paid moves no money.** `economy` states `deduction-unpaid`.
@@ -297,3 +303,28 @@ puts the shared clause into the notice and corrects all three errors of §2:
 - a missed shift is named, **for every employer**. So the notice changes also where there is no manager.
 
 The date at which this must land is in §7.
+
+## 9. Execution record: BT-a (2026-12-24)
+
+| Commit of §7 | Implementation | Validation | Logic review |
+| --- | --- | --- | --- |
+| 1 shared clause and core | [x] | [x] with the whole PR, not on its own head: it does not land alone | [x] |
+| 2 staff notice corrected | [x] | [x] as above; recorded texts and fingerprint | [x] |
+| 3 trait, switch, record | [x] | [x] | [x] |
+| 4 reader and gates | [x] | [x] | [x] |
+
+**Details the design did not state.** The trait carries the answering pack's id, as the catalog's key. A manager's own hidden
+change, a host without a catalog and two employers at one workplace are the clarifications of 2026-12-24 in §§3.4 and 3.5.
+
+**Saves.** A Market Town with `governance` and `employment` was saved by a binary without BT-a while a ballot was open. BT-a's
+binary resumed it to day 4. All 14,821 facts, the journal and the snapshots equal the other binary's own uninterrupted run, and
+`replay` verifies the save. The manifests differ only in the random instance number. An old save keeps the notices already posted.
+
+**Decisions.** `rule`, `motivated` and `drive` people live the same two days with the switch on and off; only
+`governance-configured` differs (`tools/cli/tests/governance_vote.rs`). `drive` (MT-2) landed first, so this PR checks it.
+
+**Mutants.** 26 planted one at a time, each restored: 26 caught. In the first round one that grouped everybody at a workplace
+survived, because no test had colleagues on different terms;
+`colleagues_on_different_terms_are_different_groups` was added and catches it. The 26th keeps the lines
+of the first reading. Two rows of §6 have their test but no planted mutant: the grace taken off a missed shift in the rule itself,
+and a Controller that reads `effects`.

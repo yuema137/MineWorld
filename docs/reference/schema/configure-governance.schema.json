@@ -95,6 +95,11 @@
           "minimum": 0,
           "type": "integer"
         },
+        "show_effects": {
+          "default": false,
+          "description": "Whether every eligible voter reads, while a ballot on it is open, what it would change, in the words of the packs whose rules change; false when unsaid. Where a rule applies to a single employee, voters may recognise that person.",
+          "type": "boolean"
+        },
         "title": {
           "default": null,
           "description": "A title for display, at most 80 bytes; no System reads it.",

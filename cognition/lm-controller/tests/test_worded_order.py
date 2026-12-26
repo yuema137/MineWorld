@@ -76,8 +76,9 @@ from mineworld_cognition.gateway import Lockstep
 from mineworld_cognition.memory.names import NameBook
 
 STAFF_RULE = (
-    'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift started late by more '
-    "than 5 minutes costs $0.05 for each started minute, at most $3.00 a shift."
+    'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift started more than '
+    "5 minutes late costs $0.05 for each started minute after that, or for every minute of a missed shift, at most "
+    "$3.00 a shift."
 )
 WORDED_REFUSAL = {
     "text": "I cannot talk to {0} now",
@@ -106,7 +107,8 @@ def _standing_notice(event: str, at: int) -> dict[str, Any]:
         at,
         {
             "text": 'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
-            "started late by more than {2} costs {0} for each started minute, at most {1} a shift.",
+            "started more than {2} late costs {0} for each started minute after that, or for every minute of a missed "
+            "shift, at most {1} a shift.",
             "refs": [
                 {"amount": {"value": 5, "unit": "money"}},
                 {"amount": {"value": 300, "unit": "money"}},

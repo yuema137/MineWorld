@@ -1605,6 +1605,7 @@ provisions:                        # 1 … 64, by id: lowercase letters, digits 
   lateness-fines:
     title: Fines for lateness      # optional, 1 … 80 bytes; display only, no System reads it
     in_force: false                # optional, false: whether it is in force at genesis
+    show_effects: false            # optional, false: voters read what a ballot on it would change (`ARC-412`)
     electorate: { tag: resident }  # optional: the Persons carrying the tag; omitted = every Person
     proposers: { tag: resident }   # optional: who may `propose`; omitted = the electorate
     quorum: 3                      # votes cast a ballot needs to count, 1 … 10 000
@@ -1629,6 +1630,14 @@ SystemInternal. At run time the pack states:
 | `voted` | `ballot`, `voter`, `choice` | the voter only |
 | `ballot-closed` | `ballot`, `provision`, `change`, `yes`, `no`, `outcome` (`passed`, `failed`, `no-quorum`) | Public |
 | `provision-enacted`, `provision-repealed` | `provision`, `ballot`; caused by the `ballot-closed` that passed | Public |
+
+**`show_effects`** (`ARC-412`; *added 2026-12-24*, PR BT-a). While a ballot on such a provision is open, each entry of a
+voter's `ballots` record also holds `effects`: a list of wordings, the same for every eligible voter, computed when read and
+never saved. The packs whose sections name the provision with `while:` write them, through the `ProvisionEffects` catalog
+(`ARC-62`): `employment` says for each group of employees what lateness would cost if the ballot passes and what it costs now;
+`conversation` and `motivation` say only that something changes that is not described. Where a rule applies to a single
+employee, voters may recognise that person, so it is off unless the author says it. The catalog must be registered before the
+world is assembled, as every extension catalog is.
 
 The pack's actions, records and aggregation are `ARC-380`'s; every field is in the generated
 [`docs/reference/configure.md`](reference/configure.md).
@@ -2392,7 +2401,8 @@ parameters:
   entries are a list of their own, absent from the encoding when empty, so a section without `while` encodes as
   before. The lookup takes the set of conditions that hold; with an empty set it answers exactly what it answers
   without conditions.
-- *Owner duties.* An owner that opts in requires the system its conditions come from whenever its section names
+- *Owner duties.* An owner that opts in answers `governance`'s `ProvisionEffects` catalog, at least by saying that it
+  changes something not described (`ARC-412`; the installed set's test refuses one that does not); it requires the system its conditions come from whenever its section names
   a `while:` (refused by name otherwise), and refuses at genesis an id that system does not declare
   (`InvalidGenesisContent`, `ARC-370`), so a typo never makes an entry silently inert. `employment` is the first
   owner: its conditions are `governance`'s Provisions (`configure/governance.yaml`, §4.1), answered with its own

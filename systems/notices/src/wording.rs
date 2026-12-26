@@ -77,11 +77,21 @@ fn renumber(text: &str, offset: usize) -> String {
     out
 }
 
+/// What stands before an organization's text while its notice is up.
+fn posted_on(topic: &str) -> String {
+    format!("Posted on {topic}: ")
+}
+
+/// What stands before a notice's text when it is taken down.
+fn taken_down(topic: &str) -> String {
+    format!("A notice on {topic} was taken down: ")
+}
+
 fn notice(notice: &Notice, observer: EntityId) -> Option<Wording> {
     let topic = notice.topic();
     let mut refs = Vec::new();
     let head = match notice.publisher() {
-        Publisher::Organization(_) => format!("Posted on {topic}: "),
+        Publisher::Organization(_) => posted_on(topic.as_str()),
         Publisher::Person(person) if person.entity_id() == observer => {
             refs.push(WordingRef::Instant(notice.valid_until()));
             format!("I posted on {topic} until {{0}}: ")
@@ -114,7 +124,7 @@ pub(crate) fn fact(
             let mut refs = Vec::new();
             let said = body(taken.body(), &mut refs);
             words(
-                format!("A notice on {} was taken down: {said}", taken.topic()),
+                format!("{}{said}", taken_down(taken.topic().as_str())),
                 refs,
             )
         }
@@ -180,7 +190,7 @@ pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
         OrganizationId::new(employer, EntityType::Organization).expect("an organization"),
         NoticeBody::Worded(
             WordedText::new(
-                "My employer's rule: a shift started late costs {0} for each started minute.",
+                "My employer's rule: a shift started late or missed costs {0} for each started minute.",
                 vec![WordingRef::Amount {
                     value: 5,
                     unit: MONEY.to_owned(),
@@ -213,7 +223,16 @@ pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
 
 #[cfg(test)]
 mod tests {
-    use super::renumber;
+    use mineworld_employment_notice_requests::FRAME_BYTES;
+
+    use super::{posted_on, renumber, taken_down};
+
+    /// A requester reckons the room for its text with `FRAME_BYTES`: a longer frame here would cut the end off.
+    #[test]
+    fn no_frame_is_longer_than_requesters_are_told() {
+        assert_eq!(taken_down("").len(), FRAME_BYTES);
+        assert!(posted_on("").len() <= FRAME_BYTES);
+    }
 
     #[test]
     fn a_requesters_placeholders_move_past_the_ones_before_them() {
