@@ -557,6 +557,151 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
 ## 10. Gaps raised
 - **G-LTs-1.** No withdrawal of an invitation and no housemate veto (Q-LTs-4); owner: households (A-2).
 - **G-LTs-2.** No beds: sleep is per place, not per furnishing (LDL §2.1). A guest needs no bed of their own here.
+- **G-LTs-3** (r4). The 3D client has no list of invitations, neither these nor `group-activity`'s; owner: the 3D client.
+
+---
+
+## 10a. Revision r4 (2026-12-26): the invitation stands in view of both. DRAFT, not approved
+
+**Status.** DRAFT, second version, after the red-team review of the first (2026-12-26). It adds a record that people
+see and text that a language model reads, so it is a change of contract after the freeze and needs the operator's
+approval (19c). No code before that. r2 above stays the frozen text; r3 is §12, which arrives with #977. **Until r4 is
+merged no world and no run sets `own_home_only`.**
+
+**Source.** The red-team review of #977, F5. For `group-activity` the operator ruled on 2026-12-22 that whoever
+invites sees whom, to what, until when, and whether they declined, and that a repeated `invite` stays accepted and
+replaces the entry (`ARC-398`, F-MT2-9; `pr-mt2-drive-occasions.md`). r2 was frozen before that. r4 applies the same
+rule here (coordinator, 2026-12-26). The first version refused a repeat and hid the offer; both are withdrawn.
+
+### 10a.1 What is missing
+- **The host** is told once, by the fact `invited-to-stay`. After that nothing they perceive says that the invitation
+  stands.
+- **The guest** holds `stay-invitations`, and `sleep` discloses it to them, but no client and no controller reads it.
+  They too are told once, and then only find `sleep` among what they may do.
+
+### 10a.2 What each of them perceives
+
+| Who | Record | One entry for each | Fields of an entry |
+| --- | --- | --- | --- |
+| host, alone | `sent-stays` (new), `{ sent: [...] }` | guest and place | `guest`, `place`, `until`, `wording` |
+| guest, alone | `stay-invitations`, `{ stays: [...] }` | host and place | `host` (new here), `place`, `until`, `wording` (new) |
+
+- An entry is shown while now is before its `until`. With no such entry the record is absent.
+- The two records mirror each other: each entry of a host is one entry of the guest, with the same `until`.
+- The host's record does not say whether the guest came, slept or left. The host sees that when they are there.
+- Nobody else perceives either record, a housemate included.
+
+**The words.** `sleep` words each entry itself (`ARC-396`), as `recollection` discloses each of its rows with its
+owner's `wording`. They state a fact: no advice, no reminder, no request (`ENGINEERING_RULES.md` §23, E-3).
+
+```text
+host    I invited {guest} to stay the night at {place}, until {until}.
+guest   {host} invited me to stay the night at {place}, until {until}.
+```
+
+`until` is an instant reference, which every reader writes with its day: "until Day 3 07:00". An hour alone would
+mislead, since an invitation can last almost 24 hours. The guest's sentence is the fact's own; the host's names the
+place, where the fact says "here", because they may read it elsewhere.
+
+| Reader | How it shows an entry |
+| --- | --- |
+| language-model person | the `wording`, one line for each entry, in the part of the prompt about their own situation |
+| outside agent | two lists about oneself, `sent_stays` and `stays`, with the fields and the worded line; left out when empty, and paged under the size cap like `sent_invitations` |
+| player, 2D | a row in the panel that lists invitations, from the fields and the shared locale, with day and time (`day_time`, not `clock`). Not from the `wording`, which is English only |
+| player, 3D | nothing: see §10a.7 |
+
+- The controller gets one reader for any record about oneself whose entries carry a `wording`; it names no component of
+  `sleep`. `recollection` keeps its own section and is left out of it. No other record carries one today, so a prompt
+  without these two records is byte for byte what it was.
+- A record prompts nobody to think: r4 adds no trigger.
+- `group-activity`'s own lines still show the hour without its day. Its invitations last one hour, so that misleads only
+  around midnight. Not changed here.
+
+### 10a.3 Asking again
+Unchanged from r2: `invite-to-stay` stays listed, a repeat is accepted, states its fact and replaces the entry of the
+same host, guest and place on both sides. Nothing is refused because an invitation stands. The host sees that it
+stands and decides.
+
+### 10a.4 Two hosts in one home
+Any resident may invite (Q-LTs-4), and two hosts can have different mornings where a class of persons has its own
+`morning_minute`. r2 keeps one entry for each place, the newest, so Bea's invitation until 07:00 would overwrite
+Ann's until 09:00: the guest would be refused a bed at 08:00 while Ann still reads "until 09:00". With one entry for
+each host:
+
+> the guest may sleep there while **any** entry for that place stands, so until the latest of them
+
+### 10a.5 Ownership, scheduling, version
+- **Owner.** `sleep` owns the new component `SentStays` on the host. It is a reduction of `invited-to-stay`, written
+  beside the guest's. Ended entries are dropped on writing and never disclosed, so neither component grows without
+  bound.
+- **The pattern** is `group-activity`'s `SentInvitations`. The code is not shared: that one has kinds, answers and
+  declines, and `sleep` has none of them.
+- **Scheduling (`ARC-398`).** The host's offer needs no occasion, since it does not change. An entry that ends, however,
+  leaves what its holder perceives with no fact, and `ARC-398` counts that: a pack must name the first instant at which
+  anything it shows changes with time alone. `group-activity` names it for both sides. So `next_offer_change` also names
+  the earliest `until` of the person's own entries, host or guest, wherever they are, awake or asleep: the entries are
+  asked before the function returns early for somebody asleep or nowhere. The instant itself is never shown. (#977
+  corrects this for the guest's entries with or without r4; r4 adds the host's.)
+- **Controllers.** `rule` and `motivated` still never ask by chance, and `drive` does not know the action.
+- **Version.** If the operator approves before #977 merges, the code goes into #977: `sleep` stays at version 4, and old
+  saves are refused once. If it comes later, `sleep` becomes version 5, which costs:
+  - older saves of worlds with `sleep` refused a second time, and a second merge day between two comparisons;
+  - `tools/cli/tests/fixtures/visitor-in-flats/market-town` recorded again, and `client_3d_undrawn` run by hand;
+  - "is v4 here" in `sleep_home.rs` and the pinned version in `interactions.rs` changed;
+  - a new fixture and test: a save of version 4 is refused by name and left unchanged.
+
+  The section's schema does not change either way, so the `posture_life` file should not move again.
+
+### 10a.6 Frozen text that r4 replaces
+
+| Where | Frozen | With r4 |
+| --- | --- | --- |
+| §1.3 | the shared locale gains the action, its `.done` and the fact's line; "No client logic" | also the 2D panel's rows and their locale lines, the agent adapter's two lists, and the controller's reader |
+| §1.4; I-s-6 (§4) | no change to language-model prompts | no change where neither record is present; triggers and memory stay unchanged everywhere |
+| §3.2, `owns` | `StayInvitations` on the guest, "at most one per place" | one for each place and host; and `SentStays` on the host |
+| §3.2, `discloses` | "to the guest alone (the host has the fact)" | each record to its holder alone |
+| §3.2, `resolve` | "replaces the guest's entry for that place"; "A second invitation to the same place refreshes `until`" | the same for a second invitation by the same host; another host's is an entry of its own |
+| §3.2, Disclosure | "lists `{ place, until }` (not the host, which the fact carries)" | lists the host as well, and the words |
+| §3.1, who may sleep there | while the guest's entry for the place stands | while any entry for the place stands |
+| M-s10 (§5) | "a third person in the room perceives neither" | also: neither of the two is shown the other's record |
+| r3, §12.2 c | the earliest `until` the guest holds | the earliest `until` of the person's own entries, as guest or as host |
+| `ARC-416`, point 3 (#977) | the guest's record "names places and instants, never a resident" | names the resident who asked as well: the guest was told by the fact |
+| `ARC-416`, point 5 (#977) | the end of the guest's invitation is an occasion | the end of a host's entry as well |
+| `MODULE_SPEC`, `invite-to-stay` (#977) | the guest holds "at most one for each home", shown as `{ stays: [{ place, until }] }` | one for each home and host, shown with `host` and `wording`; the host holds and is shown `sent-stays` |
+| `ARC-398`, the owner table, row `sleep` (#977) | `sleep-until`'s two instants and the end of the guest's entry | also the end of a host's entry |
+
+Unchanged: §3.2's check list, "exactly when checks 2–6 would pass" (with r3's additions), the length of an
+invitation, and the test `nobody_asks_or_is_asked_asleep`.
+
+### 10a.7 Not in r4
+- **3D.** The 3D client has no list of invitations, neither for these nor for `group-activity`'s (gap G-LTs-3). A 3D
+  player is told once, by the fact. They miss a reminder, not a reason: nothing is refused or hidden because an
+  invitation stands.
+- **A guest's "no".** A guest can say no in words, or not stay. An action to decline, which the host would then see as
+  `group-activity`'s does, is possible later and needs a design of its own.
+- Withdrawing an invitation, and a housemate's veto (G-LTs-1).
+
+### 10a.8 Tests and mutants
+
+| Test | Mutant it must catch |
+| --- | --- |
+| the host alone sees `sent-stays`, the guest alone `stay-invitations`; a housemate and a third person see neither | either record disclosed to whoever sees its holder |
+| after asking, the offer is still listed; a repeat is accepted and leaves one entry on each side, with the new `until` | the old entry kept beside the new one |
+| a second before `until` both entries are there; at `until` neither is | `<=` for `<` |
+| two hosts with different mornings: two entries, the bed open until the later one, and refused at it | the entry keyed by place alone; the bed read from the first entry |
+| the next occasion of host and guest is the earliest `until` of their own entries, also when they are apart | the host's entries left out; only the place where they stand asked about |
+| asleep with an alarm at 09:00 and an entry until 07:00, for host and for guest: the next occasion is 07:00. Asleep with no entry: none | the entries asked after the early return for a sleeper |
+| both records and their ends are the same after a restart | the host's entry dropped when the save is read |
+| each entry's words, for host and guest, with day and time | host's and guest's sentence exchanged |
+| language model: one line for each entry; without the records the prompt is unchanged, byte for byte; `recollection`'s rows are not shown twice | the reader that skips `recollection` made to include it |
+| the 2D row and the agent's two lists: day and time shown; the lists left out when empty, and paged | `clock` for `day_time`; an entry removed |
+| real binary: after SIGKILL host and guest still see it | none of its own |
+
+### 10a.9 The question for the operator (19c)
+
+| # | Question | Recommended |
+| --- | --- | --- |
+| Q-LTs-8 | Do host and guest both see that an invitation to stay stands, and until when? As for ordinary invitations, the host may still ask again. | Yes |
 
 ---
 
