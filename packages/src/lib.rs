@@ -64,7 +64,7 @@ pub use manifest::{
     check_style_manifest, pack_file_schema, read_pack_file, style_manifest_schema,
 };
 pub use place_asset::{AssetCode, MATERIAL_RULES_FILE, PLACE_ASSETS_DIR, PlaceAssets};
-pub use policy::LicencePolicy;
+pub use policy::{LicencePolicy, MINEWORLD_LICENCE};
 pub use resolve::{
     CodePack, Composition, FoundPack, Installed, Resolved, Source, SystemPackUsed,
     WorldRequirements, resolve,

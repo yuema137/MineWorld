@@ -255,8 +255,8 @@ provenance  authors; repository where stated                Cargo authors,     (
   are searched, one installed version per pack is checked, and each failure is refused by name
   ([`MODULE_SPEC.md`](MODULE_SPEC.md) §4.1).
 - **Licence policy** (`ARC-55`). A pack in a world's composition carries a licence the policy allows. The
-  default allows `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `Zlib`, `CC0-1.0` and
-  `Unlicense`; an expression is judged by whether it can be satisfied with those alone. The policy is a
+  default allows `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `Zlib`, `CC0-1.0`,
+  `Unlicense` and `LicenseRef-MITNC-1.0`, the bundled packs' own licence; an expression is judged by whether it can be satisfied with those alone. The policy is a
   typed value a world will be able to override through the generic configuration seam (S17).
   `CC-BY-4.0` is a candidate for asset packs once attribution is handled; it is not in the default.
 

@@ -157,8 +157,8 @@ fn validate_refuses_each_configuration_mistake_by_name() {
 }
 
 /// IB-9 through the real binary: a world that narrows its licence policy to Apache-2.0 is refused by
-/// both `validate` and `packs validate <world>`, naming a bundled MIT pack and the allowed list; the
-/// same world allowing MIT passes both. `packs validate` judges a World Pack by its own policy.
+/// both `validate` and `packs validate <world>`, naming a bundled pack and the allowed list; the
+/// same world allowing the bundled packs' licence passes both. `packs validate` judges a World Pack by its own policy.
 #[test]
 fn a_world_licence_policy_governs_validate_and_packs_validate() {
     let run = |args: &[&std::ffi::OsStr]| {
@@ -167,8 +167,11 @@ fn a_world_licence_policy_governs_validate_and_packs_validate() {
             .output()
             .expect("the binary runs")
     };
-    for (allowed, passes) in [("Apache-2.0", false), ("MIT", true)] {
-        let id = format!("cli-packages-{}", allowed.to_lowercase().replace('.', "-"));
+    for (allowed, passes) in [("Apache-2.0", false), ("MIT, LicenseRef-MITNC-1.0", true)] {
+        let id = format!(
+            "cli-packages-{}",
+            if passes { "allowed" } else { "refused" }
+        );
         let scratch = Scratch::new(&id, "configure:\n  - packages\n");
         scratch.write(
             "world.yaml",
@@ -191,10 +194,10 @@ fn a_world_licence_policy_governs_validate_and_packs_validate() {
             assert_eq!(output.status.success(), passes, "{allowed}: {stderr}");
             if !passes {
                 assert!(
-                    stderr.contains("MIT")
+                    stderr.contains("LicenseRef-MITNC-1.0")
                         && stderr.contains("Apache-2.0")
                         && (stderr.contains("presence") || stderr.contains("movement")),
-                    "names a bundled MIT pack, its licence and the allowed list: {stderr}"
+                    "names a bundled pack, its licence and the allowed list: {stderr}"
                 );
             }
         }

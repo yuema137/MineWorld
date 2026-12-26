@@ -10,7 +10,8 @@ all-features = true
 # allow-list for packs, and only what the graph needs beyond it, each with the crates that need it.
 [licenses]
 allow = [
-    # ARC-55's eight.
+    # ARC-55's nine: the project's own licence (the workspace's crates), and eight permissive ones.
+    "LicenseRef-MITNC-1.0",
     "MIT",
     "Apache-2.0",
     "BSD-2-Clause",

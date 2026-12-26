@@ -51,7 +51,7 @@ CHECK THE DOWNLOAD (optional)
   gh attestation verify <file> -R yuema137/MineWorld
 
 LICENCES
-  MIT (LICENSE). Exceptions, asset records and third-party notices: NOTICE and
+  MITNC-1.0 (LICENSE). Exceptions, asset records and third-party notices: NOTICE and
   LICENSES/. Some art was made with generative AI; NOTICE says which.
 
 
@@ -93,5 +93,5 @@ MineWorld 是一个用来构建"活着的"游戏世界的开源框架。这个�
   删除本文件夹;如需同时删除存档,再删除上述存档文件夹。
 
 许可
-  MIT(见 LICENSE)。例外、素材记录和第三方声明见 NOTICE 与 LICENSES/。
+  MITNC-1.0(见 LICENSE)。例外、素材记录和第三方声明见 NOTICE 与 LICENSES/。
   部分美术由生成式 AI 制作,NOTICE 中有说明。
