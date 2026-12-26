@@ -220,8 +220,8 @@ fn a_night_s_sleep_keeps_the_usual_meal_times() {
     }
 }
 
-/// T-5: stopped between lunch and the next day's swell, and again after that lunch was missed, a world
-/// resumed from its stored components reads what one that never stopped reads.
+/// T-5: stopped while hal sleeps after lunch, and again after the next day's lunch was missed, a world resumed
+/// from its stored components reads what one that never stopped reads: he wakes with the meal times he had.
 #[test]
 fn a_resumed_world_feels_what_the_uninterrupted_one_feels() {
     fn create(scratch: &mineworld_test_support::Scratch) -> (PersistentWorld, support::Keys) {
@@ -273,10 +273,14 @@ fn a_resumed_world_feels_what_the_uninterrupted_one_feels() {
     let lunch = |world: &mut PersistentWorld, keys: &support::Keys| {
         let _ = world.advance_to(on(0, 12, 0)).expect("advances");
         support::request_eat(world, keys, "hal", "loaf", 1);
+        let learned = needs(world, keys).usual_meals().copied();
+        support::request_sleep(world, keys, "hal", 480, 2);
+        assert!(learned.is_some());
+        assert_eq!(needs(world, keys).usual_meals().copied(), learned);
     };
     let supper = |world: &mut PersistentWorld, keys: &support::Keys| {
         let _ = world.advance_to(on(2, 18, 0)).expect("advances");
-        support::request_eat(world, keys, "hal", "loaf", 2);
+        support::request_eat(world, keys, "hal", "loaf", 3);
     };
     let (evening, afternoon, end) = (on(0, 18, 7), on(1, 14, 7), on(4, 0, 0));
 
