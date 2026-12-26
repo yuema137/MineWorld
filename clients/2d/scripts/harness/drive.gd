@@ -348,11 +348,15 @@ func _strides(n: int) -> void:
 
 
 ## Follows the walk under way to its end, sampling the drawn body every frame against the wall clock, and
-## prints `EVIDENCE {"drawn_walk": …}`: the median drawn speed over the frames the body moved, in metres
-## per wall second, beside the speed the world disclosed and the time scale (`pr-research-parity.md`
-## §4.6: drawn speed = disclosed speed × time scale; `client_2d.rs` holds it to ±5 %).
+## prints `EVIDENCE {"drawn_walk": …}`: the drawn speed, which is the metres of the frames the body moved over
+## their wall seconds, beside the speed the world disclosed and the time scale (`pr-research-parity.md` §4.6:
+## drawn speed = disclosed speed × time scale; `client_2d.rs` holds it to ±5 %). `median_m_s`, the median of
+## each frame's own speed, is printed only for comparison: a frame's step and its wall time are not measured
+## at one instant, so on an uneven runner it is off while the walk is not.
 func _drawn_walk() -> void:
 	var speeds: Array[float] = []
+	var metres := 0.0
+	var seconds := 0.0
 	var world_speed := 0.0
 	var last: Vector2 = app.walker.body_plan
 	var last_us := Time.get_ticks_usec()
@@ -365,14 +369,18 @@ func _drawn_walk() -> void:
 		# A frame whose step ended on the position the world gave (`move_toward` arrived) is short of a
 		# whole frame of walking, and a jump is no walk: neither is a sample.
 		if moved > 1e-6 and moved < 1.0 and now_us > last_us and here.distance_to(app.walker._goal) > 1e-4:
-			speeds.append(moved / (float(now_us - last_us) / 1e6))
+			var took := float(now_us - last_us) / 1e6
+			speeds.append(moved / took)
+			metres += moved
+			seconds += took
 		if app.walker._pacing:
 			world_speed = app.walker.world_speed()
 		last = here
 		last_us = now_us
 	speeds.sort()
 	var median: float = speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
-	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"median_m_s": median, "frames": speeds.size(),
+	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"speed_m_s": metres / maxf(seconds, 1e-6),
+		"seconds": seconds, "median_m_s": median, "frames": speeds.size(),
 		"world_speed_m_s": world_speed, "time_scale": app.walker.time_scale}}))
 
 
