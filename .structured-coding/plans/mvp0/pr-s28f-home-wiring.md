@@ -728,3 +728,11 @@ F-S28f-1 … F-S28f-8 (§3.2), recorded at design time.
   in `<store>/<instance>/`), and asserts the home file is among those scanned.
 - **Lock choice.** `asyncio.Lock` (stdlib), as §4 records: one loop, one connection; SQLite's own
   `locking_mode = EXCLUSIVE` still guards the file across processes (`HomeBusy`).
+- **Correction, 2026-12-24 (bounded; F-S28f-1, A-7).** "Every call that can write runs under the lock" did not hold:
+  `NameBook.learn`, `learn_unit` and `learn_kind` (through `Situation.of`) and, since D-DA-3, `Received.keep` write while
+  the seat observes, without it. While another seat's assisted pass awaited its model inside `BEGIN IMMEDIATE`, they
+  joined its transaction, and its rollback, or the end of the process, took them back. They cannot take the lock:
+  observing must not wait for a model. So `run_pass` now opens its transaction after its last `await`. FGc-6 holds as
+  before: a miss leaves the store as it was, and all writes of a pass are one transaction. The mutation M-f-1 (no
+  lock) is still caught by `test_a_second_seats_write_waits_for_an_assisted_pass_parked_at_its_model`; it no longer
+  shows as SQLite's nested-transaction error.
