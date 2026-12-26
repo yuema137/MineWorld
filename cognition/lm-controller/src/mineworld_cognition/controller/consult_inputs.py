@@ -3,7 +3,8 @@
 Shared by the hosted `SeatRunner` and the lockstep `LockstepSeat` (`pr-ma-3-world-day-budgets.md` §4.4), so both
 hosts build the same consult from the same observation, trigger and memory: the seat's state lives in its host, the
 assembly here. Recall is made at the later of the observation's `at` and the trigger's `heard_at` (D-P6-41). A line
-spoken to me carries its conversation's extent as my memory holds it (pr-conversation-closings G3, `repeats`).
+spoken to me carries its conversation's extent as my memory holds it (pr-conversation-closings G3, `repeats`). What the
+world keeps of what the person perceived is added to the recalled memory as a section of its own (`recollection`).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Talking, Trigger, to_fill_text
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.recollection import with_recollection
 from mineworld_cognition.controller.repeats import exchange
 from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
 from mineworld_cognition.controller.situation import Situation, anchors_of
@@ -84,7 +86,9 @@ def prepare(
         ),
         controller.recall_episodes,
     )
-    memory = said_from.annotate(recalled.section)
+    memory = with_recollection(
+        said_from.annotate(recalled.section), observation, names, trigger.words
+    )
     fillables = fill.listed(observation, names, fill_config)
     return Prepared(
         consult=ConsultInput(

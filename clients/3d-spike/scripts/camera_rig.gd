@@ -144,11 +144,16 @@ func apply_mode(m: Mode) -> void:
 	active().make_current()
 
 
+## The first-person eye's height now, without the bob.
+func eye() -> float:
+	return EYE_HEIGHT if is_nan(eye_height) else eye_height
+
+
 ## Called by the controller from `_physics_process`, after `move_and_slide`:
 ## the body transform is then final for the tick, and a space query is legal.
 ## Reads the body, writes the cameras.
 func update(delta: float) -> void:
-	first_person.position = Vector3(bob.x, (EYE_HEIGHT if is_nan(eye_height) else eye_height) + bob.y, 0.0)
+	first_person.position = Vector3(bob.x, eye() + bob.y, 0.0)
 	first_person.rotation = Vector3(pitch, 0.0, 0.0)
 
 	var pivot := global_position + Vector3.UP * PIVOT_HEIGHT
