@@ -265,7 +265,8 @@ func _make(recipe: Dictionary, pack: SlicePack) -> Object:
 	return o
 
 
-## Sets every recorded property on `o`, decoded and converted to the property's own type.
+## Sets every recorded property on `o`, decoded and converted to the property's own type, and puts a node
+## in the groups its recipe lists.
 func _apply(o: Object, recipe: Dictionary, pack: SlicePack) -> void:
 	var set: Dictionary = recipe.get("set", {})
 	for key in set:
@@ -277,6 +278,9 @@ func _apply(o: Object, recipe: Dictionary, pack: SlicePack) -> void:
 		if now != null and typeof(now) != typeof(v) and typeof(now) != TYPE_OBJECT:
 			v = type_convert(v, typeof(now))
 		o.set(key, v)
+	if o is Node:
+		for group in recipe.get("groups", []):
+			(o as Node).add_to_group(str(group))
 
 
 ## A recorded value (the export's `_value`), back to a Godot value.
