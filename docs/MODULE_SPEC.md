@@ -2655,9 +2655,9 @@ is byte-identical to one written before they existed.
   is. Checked in this order: two living Persons, not one — `NoSupportedInteraction`; the
   actor is awake — `Busy`; `own_home_only` in force for the
   actor there — `NoSupportedInteraction`; it is the actor's home — `PermissionDenied`; the target is in the same place —
-  `TooFarAway`; the target is awake, asked only now so that nobody elsewhere learns it — `Busy`; it is not the target's home, and the target could have a bed there (no rule or default
-  forbids it, and the place is `residential` or a rule permits it) — `NoSupportedInteraction`. It is offered, complete, only when all of them
-  pass, and is not an action of the section. It states `invited-to-stay { host, guest, place, until }` to its two
+  `TooFarAway`; the target is awake, asked only now so that nobody elsewhere learns it — `Busy`; it is not the target's
+  home, and the target could have a bed there (no rule or default forbids it, and the place is `residential` or a rule
+  permits it) — `NoSupportedInteraction`. It is offered, complete, only when all of them pass, and is not an action of the section. It states `invited-to-stay { host, guest, place, until }` to its two
   participants alone (a `consequences` entry may switch `biography` on), with `until` the instant `sleep-until` would
   be offered for: the first `morning_minute` more than `shortest_minutes` ahead, by the host's parameters there. While
   now is before `until`, that home admits the guest as their own does; at `until` it no longer does, and a sleep already

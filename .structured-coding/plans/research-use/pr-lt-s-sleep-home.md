@@ -592,6 +592,24 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
 | Linux, Windows | NOT RUN locally |
 | M-s13, M-s14, M-s15 | NOT APPLICABLE until R3-1 is approved |
 
+- 2026-12-26, after the red-team review of #977, same base, again with #974's repair applied locally:
+
+| Check | Result |
+| --- | --- |
+| `mineworld-sleep`, with the test for F3 | PASS, 68 tests, 1 ignored |
+| CLI `sleep_home`, with the undisturbed run and Ben's alarm (F4) | PASS, 4 tests |
+| CLI `posture_life`, `a_world_without_posture_decides_as_before` | FAIL before its Market Town file was re-written (F1), PASS after; only the fingerprint line moved. Its other tests NOT RUN |
+| CLI `food_energy`, `sleep_until`, `sleep_sections`, `overcome`, `needs_sections`, `configure`, `decisions` | PASS, 30 tests |
+| clippy `-D warnings`, all targets, on sleep and the CLI | PASS |
+| Mutants for F3 | 3 of 3 caught: the host's check removed, the guest's removed, the guest's asked first |
+| The rest of what `ci_impact.py` selects (34 dependent packages, 155 CLI test targets, the Godot client tests) | NOT RUN: to be read from the full CI run once #974 is on main |
+
+- **Steps at the merge.** (1) `tools/cli/tests/fixtures/visitor-in-flats/market-town` holds `sleep` version 3 and is refused
+  from here on: re-record it by its SOURCE.md on the final merge with main, after #915, which writes the same file, and
+  run `client_3d_undrawn` by hand. The other committed saves that hold `sleep` (`pre-fe-save`, `pre-n2-market-town`,
+  `pre-own-home`) are there to be refused. (2) Market Town's section of `scripts/baselines.txt` moves for F1's reason. It is
+  re-recorded after the merges, together with the other changes that move it, not here.
+
 ### 11.2 Deviations from the parent
 - None. F-LT-6 (ii) is implemented as stated; Q-LTs-1 … Q-LTs-7, ruled as recommended on 2026-12-13, settle details
   the parent leaves to this design.
@@ -603,6 +621,9 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
   five days long instead of three; in three the situation arose too seldom.
 
 ### 11.3 Review
+- 2026-12-26: red-team review of #977 at `195a4cfe4`, CHANGES NEEDED: F1 the stale `posture_life` file, F3 who sleeps
+  elsewhere (§12, R3-4) and F4 the missing comparison are fixed; F2 is a step at the merge (§11.1); F5, the host does
+  not see that the invitation stands, is a revision of its own (#978).
 - 2026-12-13: red-team review `_reviews/836-20261213.md`, PASS-WITH-NITS on r1 (`512325fb7`); C1, C2, N1–N5 and
   M-s9 … M-s12 folded into r2.
 
