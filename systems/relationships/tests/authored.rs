@@ -149,6 +149,11 @@ fn genesis_states_one_fact_per_entry_and_nothing_else() {
             .expect("created")
     };
     let (ann, _) = (create("ann"), create("ben"));
+    let nobody = seeded(&world, "ben", "[]").expect("seeds");
+    assert!(
+        nobody.is_empty(),
+        "an empty list states nothing: {nobody:?}"
+    );
     let facts = seeded(&world, "ann", "[{ person: ben, level: friendly }]").expect("seeds");
     let recorded = world.genesis(WorldTime::EPOCH, facts).expect("begins");
     let [fact] = recorded.as_slice() else {

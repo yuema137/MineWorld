@@ -374,7 +374,7 @@ biography resolves names when it is written (T-11). G-RI-2: every pair of a type
 | C1 | [x] | [x] | [x] | `systems/relationships/tests/authored.rs`, 16 tests; mutants M-1 … M-10, M-16 caught |
 | C2 | [x] | [x] | [x] | the same file (T-8, T-13, T-14); `clients/agent/tests/test_info.py` (T-10); M-11, M-12, M-14, M-19, M-21 caught |
 | C3 | [x] | [x] | [x] | `cognition/lm-controller/tests/test_standing_ties.py`, 10 tests (T-12, T-15, T-16); M-17, M-18, M-21, M-22 caught |
-| C4 | [x] | [x] | [x] | `tools/cli/tests/knows.rs` (T-11); T-9 measured 2026-12-26, below |
+| C4 | [x] | [x] | [x] | `tools/cli/tests/knows.rs` (T-11); T-9 measured 2026-12-26, below; M-13 and M-15 caught by `genesis_states_one_fact_per_entry_and_nothing_else` |
 
 ### 9.1 Execution (2026-12-24)
 
