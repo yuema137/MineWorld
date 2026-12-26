@@ -604,6 +604,11 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
 | Mutants for F3 | 3 of 3 caught: the host's check removed, the guest's removed, the guest's asked first |
 | The rest of what `ci_impact.py` selects (34 dependent packages, 155 CLI test targets, the Godot client tests) | NOT RUN: to be read from the full CI run once #974 is on main |
 
+- 2026-12-26, the end of the guest's invitation as an occasion wherever they are, awake or asleep (§12.2 c; found while
+  writing r4), on this branch itself, since the package's tests start no world: `mineworld-sleep` PASS, 69 tests,
+  1 ignored; clippy `-D warnings` on it PASS; 12 of 12 mutants caught, among them the entry left out altogether, left out for a
+  sleeper, and asked only about the place where the guest stands. The CLI tests were NOT RUN again.
+
 - **Steps at the merge.** (1) `tools/cli/tests/fixtures/visitor-in-flats/market-town` holds `sleep` version 3 and is refused
   from here on: re-record it by its SOURCE.md on the final merge with main, after #915, which writes the same file, and
   run `client_3d_undrawn` by hand. The other committed saves that hold `sleep` (`pre-fe-save`, `pre-n2-market-town`,
