@@ -135,14 +135,8 @@ pub(crate) fn received(
     StayInvitations::new(stays)
 }
 
-/// Until when `person` is asked to stay at `place`, if they still are.
-pub(crate) fn invited_until(
-    read: &WorldRead<'_>,
-    person: EntityId,
-    place: PlaceId,
-) -> Option<mineworld_contracts::WorldTime> {
-    read.component::<StayInvitations>(person)?
-        .in_force(read.at())
-        .find(|stay| stay.place() == place)
-        .map(StayInvitation::until)
+/// Whether an invitation to stay at `place` stands for `person` now.
+pub(crate) fn invited(read: &WorldRead<'_>, person: EntityId, place: PlaceId) -> bool {
+    read.component::<StayInvitations>(person)
+        .is_some_and(|held| held.in_force(read.at()).any(|stay| stay.place() == place))
 }

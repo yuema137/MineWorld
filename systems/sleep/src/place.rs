@@ -2,15 +2,13 @@
 //! pack's tag rule, narrowed to one's own home where the world says so (LT-s). The one place
 //! [`SLEEPING_TAG`] is read, and the one place a refusal for the place is made.
 
-use mineworld_contracts::{
-    Action, EntityId, EntityType, PersonId, PlaceId, Rejection, Tag, WorldTime,
-};
+use mineworld_contracts::{Action, EntityId, EntityType, PersonId, PlaceId, Rejection, Tag};
 use mineworld_kernel::WorldRead;
 use mineworld_sdk::interactions::{self, Ruling};
 
 use crate::action::Sleep;
 use crate::interactions::{sleeper, terms};
-use crate::stay::invited_until;
+use crate::stay::invited;
 use crate::system::SleepSystem;
 
 /// What a home is called in this pack's vocabulary: a place carrying this tag is one where people may
@@ -36,29 +34,16 @@ pub(crate) fn may_sleep_at(
     person: EntityId,
     place: PlaceId,
 ) -> Result<(), Rejection> {
-    grounds(read, person, place)
-        .map(|_| ())
-        .ok_or(Rejection::PermissionDenied)
-}
-
-/// Why a person may sleep at a place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Grounds {
-    /// A rule, the tag rule or their own home: nothing that time alone ends.
-    Standing,
-    /// An invitation and nothing else, which ends at this instant.
-    Invited(WorldTime),
-}
-
-/// The table of [`may_sleep_at`]; [`None`] when nothing lets them.
-pub(crate) fn grounds(read: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Option<Grounds> {
-    match bed(read, person, place)? {
-        Bed::Ruled => Some(Grounds::Standing),
-        Bed::Home if !terms(read, person, place).own_home_only || lives_at(read, person, place) => {
-            Some(Grounds::Standing)
+    let theirs = match bed(read, person, place) {
+        None => false,
+        Some(Bed::Ruled) => true,
+        Some(Bed::Home) => {
+            !terms(read, person, place).own_home_only
+                || lives_at(read, person, place)
+                || invited(read, person, place)
         }
-        Bed::Home => invited_until(read, person, place).map(Grounds::Invited),
-    }
+    };
+    theirs.then_some(()).ok_or(Rejection::PermissionDenied)
 }
 
 /// What makes a place one to sleep at for a person, before asking whose home it is.

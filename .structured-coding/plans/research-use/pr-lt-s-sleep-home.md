@@ -689,7 +689,7 @@ own rule, an invited guest included (§3.1), yet a resident there is offered to 
 | --- | --- | --- |
 | a | `sleep` version 2 → 3 | 3 → 4, since PS-1 took 3. The section's schema stays 2 → 3 |
 | b | the `invited-to-stay` fact has a locale line | its pack must also word it, for host and guest (`ARC-396`, gate I-FR-6). This closes r2's N2: the guest is told in words |
-| c | "nothing is time-driven" | still no Process, but an invitation that ends changes an offer with no fact, so `sleep`'s answer on the scheduling channel (`ARC-398`, `occasion.rs`) must include its `until` |
+| c | "nothing is time-driven" | still no Process, but an invitation that ends changes with no fact what the guest is offered in that home and what they are shown anywhere, so `sleep`'s answer on the scheduling channel (`ARC-398`, `occasion.rs`) includes the earliest `until` they hold, wherever they are, awake or asleep (corrected 2026-12-26: it was named only while the guest stood there awake) |
 | d | `DECIDED_BY_NAME` 14 → 15 | 13 → 14. `drive` needs nothing: it submits only the acts its audit names |
 | e | §3.1 rule 4 leaves the form to S0 | the load can refuse: a section can require a system (`requires`, as `messages` requires `economy`). The loader words the refusal and names `home` |
 | f | CC-d may land second | CC-d landed first, with a test for a place that is not `residential`. This PR adds the two tests with homes |

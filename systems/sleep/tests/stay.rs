@@ -442,30 +442,57 @@ fn the_hosts_terms_govern_the_asking_and_the_sleepers_the_sleeping() {
     assert!(may_sleep_now(&mut town, "ben"));
 }
 
-/// `ARC-398`: the end of the invitation is an instant at which the guest's offers change with no fact.
-#[test]
-fn its_end_is_one_of_the_guests_occasions() {
-    let mut town = homes::town(ON, &[("ann", "ash-flat"), ("ben", "ash-flat")]);
-    invited(&mut town, "ann", "ben");
+/// The provider's answers for ben until `until`, held against what he is offered and shown of sleep.
+fn bens_occasions(town: &mut Town, until: i64) -> Vec<i64> {
     let ben = town.person("ben");
-    let answers = check(town.now().seconds(), DAY, 120, true, |at| {
+    check(town.now().seconds(), until, 120, true, |at| {
         town.pass_to(instant(at));
         let next = SleepSystem.next_occasion(&town.world.read(), ben, town.now());
         let reasons = [
-            offer_refusal::<Sleep>(&town, "ben"),
-            offer_refusal::<SleepUntil>(&town, "ben"),
+            offer_refusal::<Sleep>(town, "ben"),
+            offer_refusal::<SleepUntil>(town, "ben"),
         ]
         .map(|refusal| match refusal {
             Some(Rejection::System { code, .. }) => Some(code.to_string()),
             other => other.map(|refusal| format!("{refusal:?}")),
         });
-        (reasons, next.map(|next| next.seconds()))
-    });
-    assert_eq!(
-        answers,
-        [MORNING - 15 * 60, MORNING, 17 * 3_600],
-        "sleep-until moves to the next morning, the invitation ends, that morning comes within reach"
-    );
+        (
+            (reasons, stays(town, "ben")),
+            next.map(|next| next.seconds()),
+        )
+    })
+}
+
+/// `ARC-398`: the end of the invitation is an instant at which what the guest is offered and shown changes
+/// with no fact; in the street, where it is no bed, his record of it still goes.
+#[test]
+fn its_end_is_one_of_the_guests_occasions() {
+    for walks_out in [false, true] {
+        let mut town = homes::town(ON, &[("ann", "ash-flat"), ("ben", "ash-flat")]);
+        invited(&mut town, "ann", "ben");
+        if walks_out {
+            assert!(accepted(&town.walk("ben", "street").0));
+        }
+        assert_eq!(
+            bens_occasions(&mut town, DAY),
+            [MORNING - 15 * 60, MORNING, 17 * 3_600],
+            "sleep-until moves to the next morning, the invitation ends, that morning comes within reach \
+             (in the street: {walks_out})"
+        );
+    }
+}
+
+/// The same for a guest who sleeps past it, whose offers do not change: from 01:00 to 09:00, asked until 07:00.
+#[test]
+fn its_end_is_an_occasion_of_a_guest_asleep() {
+    let mut town = homes::town(ON, &[("ann", "ash-flat"), ("ben", "ash-flat")]);
+    invited(&mut town, "ann", "ben");
+    let eight_hours = 480;
+    assert!(accepted(&town.sleep("ben", eight_hours).0));
+    let before_the_alarm = town.now().seconds() + i64::from(eight_hours) * 60 - 1;
+    assert!(before_the_alarm > MORNING);
+    assert_eq!(bens_occasions(&mut town, before_the_alarm), [MORNING]);
+    assert!(town.asleep("ben").is_some(), "he slept through it");
 }
 
 const INSTANCE: u128 = 0x5eed_0000_0000_0000_0000_0000_0835_0001;
