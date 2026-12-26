@@ -201,7 +201,10 @@
               "place": {
                 "entity": "2",
                 "entity_type": "place"
-              }
+              },
+              "tags": [
+                "cafe"
+              ]
             }
           ],
           "schema_version": 1
