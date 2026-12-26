@@ -4,7 +4,7 @@ description = "Renderer-integration spike: a hand-made world that speaks the rea
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.97.1"
-license = "MIT"
+license-file = "../../LICENSE"
 authors = ["Yue Ma"]
 publish = false
 

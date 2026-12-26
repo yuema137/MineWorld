@@ -182,6 +182,7 @@ func _sit(obs: MineWorldObservation, point: String) -> void:
 	_cut = cut
 	_log_line("SEATED %s%s" % [point, " CUT" if cut else ""])
 	_bind_settled(human)
+	human.seat.waits_for_copy = false
 	human.sit_on(height, seen_sitting and not cut, depth)
 
 
