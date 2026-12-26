@@ -385,3 +385,17 @@ The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-1
 - **Linux now has 180.** It took 102.7 min on 12-07 (47948251700) and 100.7 on 12-08 (48170943626), only a 1.17x margin under 120. 180 is about 1.75x the slowest.
 - **The Linux jump is open as #779.** From about 63 min to about 101 min between 7d9236e6 and c6324fcd. The higher cap must not hide a regression, and #779 holds the cause until it is found.
 - **macOS keeps 120.** Its worst was 87.7 min on 12-02 (46837570854), about 1.37x margin.
+
+## ARC-83 note: every ignored test has a job or a stated reason; the nightly runs the long acceptance tests (2026-12-24)
+
+**Date** 2026-12-24 · **Status** proposed with its pull request (#913) · **Design** `scripts/ci_ignored.py`, `scripts/ci_layer.py` (`ACCEPTANCE`), `scripts/ci_godot.py` (`GODOT_NIGHTLY`), `.github/workflows/nightly.yml` (`acceptance-linux`)
+
+#852 broke all six `client_advance` tests unseen, because no job ran them. Many more of the 208 `#[ignore]`d Rust tests on `fb1660030` ran in no job.
+
+- **The rule.** Every ignored test is run by a layer that a workflow runs, or is in `NOT_RUN` with its reason. `ci_godot.py --self-test`, in `fast`, fails otherwise, and also on an entry that a job runs or that names no test, and on an `#[ignore]` whose own `fn` cannot be read, as inside a macro. The crate counts as well as the file name. It proves where a test runs, not that it passes; it does not see an `#[ignore]` that a macro builds, nor that a test behind `#[cfg(windows)]` is absent on a Linux job.
+- **Eleven Godot files, 36 tests,** run in the nightly's Linux `clients` shards (three since run 51718816424). Not per pull request, where jobs are the bottleneck; not on macOS, whose `clients` job has no minutes left; and not yet on Windows, whose two `clients` jobs (ARC-110, 2026-12-24) should have about 30 minutes free each by projection, but the split has not been timed.
+- **Sixteen acceptance tests** run in the nightly's job `acceptance-linux`, by name, on the release build, on Linux only. A first run of twenty took 26 minutes, so one job holds them (scratch run 51620265279). The sixteenth is the test of #863, which passes again. The other five failed on `fb1660030` (#920). Not in `weekly.yml`: a release needs a green weekly run, and these tests have never been a release gate.
+- **Known failures** (`KNOWN_FAILING`: those five and #730) are run by the same job and not counted while they fail as their issue says, because a nightly that is always red hides the next failure. Each entry holds a few words of its expected message. A crash, a time-out or another message fails the step, and so does a test that passes: it belongs in `ACCEPTANCE`. The night's report names the issues every night.
+- **A changed file of either list** does not make a pull request's run full. A full run does not have these tests either, so it would cost every job and prove nothing about them. The plan names the file instead (`ci_impact.py`, `late`).
+- **The committed saves of `client_3d_undrawn`** are also opened by an ordinary test, without Godot, so a change that refuses them fails in its own pull request.
+- **Three tests are deleted.** Each compared today's run with a binary or a save from before changes that were made on purpose, so none could pass again: `needs_controllers` AC-Nc-1, `needs_town` AC-S35-2 (b), `market_settlement` AC-a-9. That a world without needs keeps every other pack's facts stays tested by `systems/consumption/tests/needs_removable.rs`.

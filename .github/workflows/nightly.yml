@@ -25,7 +25,7 @@ on:
         type: boolean
         default: true
       groups:
-        description: "all, or a comma list of: parity-long, stability, clients, repeat, memory-scale, optional"
+        description: "all, or a comma list of: parity-long, stability, clients, repeat, memory-scale, optional, acceptance"
         type: string
         default: all
   # Pre-merge and mutation evidence: a workflow is dispatchable only once it is on main (F-13c-8).
@@ -488,6 +488,36 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: warn
 
+  # ------------------------------------------------------------------------------------ acceptance
+  # The 30-day and longer acceptance runs, by name (ci_layer.py ACCEPTANCE; #913). Linux only: the same simulation
+  # runs on the other systems in the stability and repeat groups.
+  acceptance-linux:
+    name: acceptance-linux
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',acceptance,')
+    runs-on: ubuntu-24.04
+    # The first run took 26 minutes with a cold build, 5 of them the build (scratch run 51620265279).
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/layer
+        timeout-minutes: 65
+        with:
+          layer: acceptance
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job acceptance-linux --outcome "$STATUS" --layer acceptance
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-acceptance-linux
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
   memory-scale-12-mac:
     name: memory-scale-12-mac
     needs: gate
@@ -565,9 +595,9 @@ jobs:
   # which run if the setup succeeded, even when a Godot test failed. Windows has no clients-probes until
   # a portable launcher exists (S23 R-c; ARC-83). The S33-i agent + 3D observer pair (layer agent-observer)
   # needs Godot and uv but no bash launcher, so every OS runs it, on the same condition, after the probes.
-  # Linux runs the Godot tests as two shards (ci_godot.py GODOT_WEIGHTS): unsharded, the tests (60 min) and
-  # the probes outran this job's 75 minutes (nightly 40412844680). Shard 1 carries the probes and the
-  # agent-observer pair; shard 2, `clients-linux-2`, the other half of the tests alone.
+  # Linux runs the Godot tests as three shards (ci_godot.py GODOT_WEIGHTS): as two, shard 1 and the probes
+  # outran this job's 75 minutes (run 51718816424). Shard 1 carries the probes and the agent-observer pair;
+  # `clients-linux-2` and `clients-linux-3` run the other two shards alone.
   clients-linux:
     name: clients-linux
     needs: gate
@@ -596,12 +626,20 @@ jobs:
         uses: ./.github/actions/native
         with:
           layer: clients
-          shard: 1/2
+          shard: 1/3
       - name: Run layer clients-probes
         if: success() || steps.clients.outcome == 'failure'
+        # The native action's build settings, so that the clients layer's build is reused, not redone (5 min on Linux).
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
         run: python3 scripts/ci_layer.py clients-probes
       - name: Run layer agent-observer
         if: ${{ !cancelled() && (steps.clients.outcome == 'success' || steps.clients.outcome == 'failure') }}
+        # The native action's build settings, so that the clients layer's build is reused, not redone (5 min on Linux).
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
         run: python3 scripts/ci_layer.py agent-observer
       - name: Verdict
         if: always()
@@ -627,11 +665,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # This shard holds the 3D sit tests, which measure the cast's bodies (as clients-linux; test_ci_execution.py).
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: warm
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
           layer: clients
-          shard: 2/2
+          shard: 2/3
       - name: Verdict
         if: always()
         env:
@@ -641,6 +683,33 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-clients-linux-2
+          path: artifacts/nightly/
+          if-no-files-found: warn
+
+  clients-linux-3:
+    name: clients-linux-3
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/native
+        with:
+          layer: clients
+          shard: 3/3
+      - name: Verdict
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: python3 scripts/ci_nightly.py verdict --job clients-linux-3 --outcome "$STATUS" --layer clients
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-clients-linux-3
           path: artifacts/nightly/
           if-no-files-found: warn
 
@@ -734,9 +803,17 @@ jobs:
           layer: clients
       - name: Run layer clients-probes
         if: success() || steps.clients.outcome == 'failure'
+        # The native action's build settings, so that the clients layer's build is reused, not redone (5 min on Linux).
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
         run: python3 scripts/ci_layer.py clients-probes
       - name: Run layer agent-observer
         if: ${{ !cancelled() && (steps.clients.outcome == 'success' || steps.clients.outcome == 'failure') }}
+        # The native action's build settings, so that the clients layer's build is reused, not redone (5 min on Linux).
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
         run: python3 scripts/ci_layer.py agent-observer
       - name: Save Godot's shader cache
         if: always() && steps.shader-cache.outcome == 'success'
@@ -762,7 +839,7 @@ jobs:
           if-no-files-found: warn
 
   # Windows runs the Godot tests as two shards too, `clients-windows` and `clients-windows-2`; the second also runs the
-  # agent-observer pair. Whole, the tests took 83 minutes and the job was cancelled at 100 before the pair had run
+  # agent-observer pair. Whole, the tests took 83 minutes and the job was cancelled at 100 before the pair had finished
   # (nightlies 51393370616 and 51632827041).
   clients-windows:
     name: clients-windows
@@ -1301,6 +1378,7 @@ jobs:
       - stability-windows-slow
       - clients-linux
       - clients-linux-2
+      - clients-linux-3
       - clients-mac
       - clients-windows
       - clients-windows-2
@@ -1322,6 +1400,7 @@ jobs:
       - memory-scale-12-mac
       - memory-scale-12-windows
       - optional-linux
+      - acceptance-linux
       # Noted, not judged (ci_nightly.py NOTED_JOBS): a failed cache-warm is one line in the night's text.
       - cache-warm
     if: always()

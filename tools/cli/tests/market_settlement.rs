@@ -1,5 +1,5 @@
 //! Market Town settles atomically across kills and renames its coin with no code (S31-a, `ARC-111`,
-//! `ARC-112`; AC-a-4, AC-a-6, AC-a-7's binary arm, and AC-a-9's measurement).
+//! `ARC-112`; AC-a-4, AC-a-6, and AC-a-7's binary arm).
 //!
 //! ```text
 //! kills        run … --days 10 --save K, SIGKILLed at 20 wall offsets (SplitMix64 seed 31, uniform in
@@ -8,7 +8,6 @@
 //! rename       a copy whose currency is { crown, cr, 0, after }: the same facts but the one
 //!              currency-declared payload
 //! undeclared   the copy without configure/economy.yaml fails `validate` naming the code
-//! vocabulary   (ignored; S31A_BASE_SAVE) the base save's journal choices equal the head's
 //! ```
 //!
 //! What would make the kills pass without proving anything, and how each is excluded (`ARC-23`): the
@@ -239,33 +238,5 @@ fn market_town_without_its_currency_fails_validate_by_name() {
     assert!(
         said.contains("economy-currency-undeclared"),
         "names the code: {said}"
-    );
-}
-
-/// AC-a-9 (a measurement, run by hand at the milestone): Market Town's journal choices on the base
-/// save (`S31A_BASE_SAVE`, written by the base binary, `pr-s31a-currency-asks.md` §15 Evidence) equal
-/// the head's — the same (actor, action type, instant, outcome kind) in order.
-#[test]
-#[ignore = "a measurement against the base save; set S31A_BASE_SAVE"]
-fn vocabulary_only() {
-    let base = PathBuf::from(std::env::var("S31A_BASE_SAVE").expect("S31A_BASE_SAVE"));
-    let head = fresh("settlement-vocabulary");
-    run_pack(Path::new(MARKET_TOWN), SEED, 30, Some(&head));
-    let choices = |save: &Path| -> Vec<String> {
-        Tables::read(save)
-            .journal
-            .iter()
-            .map(|(_, bytes)| {
-                let entry: mineworld_persistence::JournalEntry =
-                    mineworld_persistence::format::decode(bytes, "journal entry").expect("decodes");
-                let input = format!("{:?}", entry.input);
-                input.split(", payload").next().unwrap_or(&input).to_owned()
-            })
-            .collect()
-    };
-    assert_eq!(
-        choices(&base),
-        choices(&head),
-        "the controllers chose the same"
     );
 }

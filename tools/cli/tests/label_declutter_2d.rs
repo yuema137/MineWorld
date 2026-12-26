@@ -7,13 +7,17 @@
 //! cargo test -p mineworld-cli --test label_declutter_2d -- --ignored
 //! ```
 
+mod godot2d;
+mod headless;
+mod support;
+
 use std::path::Path;
 use std::process::Command;
 
 #[test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test label_declutter_2d -- --ignored"]
 fn crowded_names_are_placed_apart_in_2d() {
-    let godot = std::env::var("GODOT").unwrap_or_else(|_| "godot".to_owned());
+    let godot = godot2d::imported();
     let client = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../clients/2d");
     let output = Command::new(&godot)
         .args(["--headless", "--path"])

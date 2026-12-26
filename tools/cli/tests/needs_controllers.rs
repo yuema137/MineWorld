@@ -1,17 +1,13 @@
 //! Controllers and needs on two worlds (`pr-s35-nc-controllers.md` §5): `rule` people go to bed at night,
 //! eat what they carry, and still arrive on time for work, in Market Town and in the test-only
 //! `commute-town`, with no code change between the two (R-LE2-2). Since N-d both worlds carry the packs
-//! as content (`pr-s35-nd-content.md` §§3–4); `fixture/needs.rs` now makes only the removal copy that
-//! AC-Nc-1 compares.
+//! as content (`pr-s35-nd-content.md` §§3–4).
 //!
 //! ```text
 //! AC-Nc-4   3 days, seed 7, all rule: every seated person falls asleep at least once between 22:00 and
 //!           02:00, and eats at least one nourishing item per day of the run (F-Nc-6)         default
 //! AC-Nc-3   30 days × seeds 1, 7, 42: every shift present, nobody late                        milestone
 //! AC-Nc3-4  the same, every seat `motivated` (`pr-s35-nc3-motivated-sleep.md` §5)                milestone
-//! AC-Nc-1   neither pack: `run` output identical to the base for all-rule and all-motivated  milestone
-//!           (the base is a binary built before N-c, named by MINEWORLD_BASE_BINARY; Lakeside and
-//!           Bodies Yard by the milestone's baseline digests)
 //! ```
 //!
 //! Facts are read as JSON by their slugs, so this test links neither the needs nor a market crate.
@@ -19,11 +15,7 @@
 mod headless;
 mod social;
 
-#[path = "fixture/needs.rs"]
-mod needs_fixture;
-
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use mineworld_contracts::EventEnvelope;
 use serde_json::Value;
@@ -324,44 +316,7 @@ fn every_shift_is_present(decisions: Option<&str>) {
     }
 }
 
-const CAFE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/social-cafe");
 const ALL_MOTIVATED: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../cognition/motivated/examples/social-cafe-all-motivated.yaml"
 );
-
-/// The deterministic lines of `binary run world` for 30 days, seed 7, with an optional decision list.
-fn printed(binary: &str, world: &str, decisions: Option<&str>) -> Vec<String> {
-    let mut arguments = vec!["run", world, "--headless", "--seed", "7", "--days", "30"];
-    if let Some(decisions) = decisions {
-        arguments.extend(["--decisions", decisions]);
-    }
-    let output = std::process::Command::new(binary)
-        .args(&arguments)
-        .output()
-        .expect("the binary runs");
-    assert!(output.status.success(), "{}", headless::stderr(&output));
-    headless::deterministic(&headless::stdout(&output))
-        .into_iter()
-        .map(str::to_owned)
-        .collect()
-}
-
-#[test]
-#[ignore = "acceptance at the milestone (SPEED FIRST): AC-Nc-1 against a binary built before N-c, named by \
-            MINEWORLD_BASE_BINARY; Lakeside and Bodies Yard by the milestone's baseline digests"]
-fn without_the_packs_every_run_is_the_base_run() {
-    let base = std::env::var("MINEWORLD_BASE_BINARY")
-        .expect("MINEWORLD_BASE_BINARY names a mineworld binary built before N-c");
-    // Market Town carries both packs since N-d: its "neither pack" form is the removal copy.
-    let market = needs_fixture::without_needs("needs-ac1-market", Path::new(MARKET));
-    for world in [market.to_str().expect("a printable path"), CAFE] {
-        for decisions in [None, Some(ALL_MOTIVATED)] {
-            assert_eq!(
-                printed(headless::BINARY, world, decisions),
-                printed(&base, world, decisions),
-                "{world} with {decisions:?}: AC-Nc-1"
-            );
-        }
-    }
-}
