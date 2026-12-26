@@ -47,6 +47,12 @@ def tag_label(tags: Iterable[str]) -> str | None:
     return label or None
 
 
+def place_kind(tags: Iterable[str]) -> str | None:
+    """`tag_label`, no longer than a name is kept: what a place without a name is called, and what stands beside a name."""
+    label = tag_label(tags)
+    return None if label is None else label[:MAX_NAME_LENGTH]
+
+
 @dataclass(frozen=True)
 class Unit:
     """How a disclosed unit is written (`ARC-396`): `value ÷ 10^scale`, after `symbol`. The reader never learns

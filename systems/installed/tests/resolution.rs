@@ -46,9 +46,9 @@ fn every_type_on_an_extension_line_is_an_installed_pack_listed_once() {
     let lines = Capability::extension_types();
     assert_eq!(
         lines.len(),
-        6,
-        "the real set has presence's line, movement's, bodies', relationships', happenings' and the \
-         advance stops'"
+        7,
+        "the real set has presence's line, movement's, bodies', relationships', happenings', the \
+         advance stops' and presence's lessons"
     );
     let installed = AVAILABLE.into_iter().map(Capability::type_name).collect();
     let faults = faults(lines, installed);

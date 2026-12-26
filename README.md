@@ -3,11 +3,11 @@
 English | [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/yuema137/MineWorld/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yuema137/MineWorld/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-b8792b?style=flat-square)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-b8792b?style=flat-square)](LICENSE)
 ![Platforms: macOS, Linux, Windows](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-5b6470?style=flat-square)
 ![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-a46a00?style=flat-square)
 
-**MineWorld is an open-source framework for building persistent, living worlds out of installable
+**MineWorld is a source-available framework for building persistent, living worlds out of installable
 parts.** A town where people work, eat, talk, remember and sleep is not written as one program. It is
 put together from packs: one pack for conversation, one for money, one for jobs, one for food, and so on.
 Change the packs and you get a different world, while the engine underneath stays the same.
@@ -182,8 +182,8 @@ Model Context Protocol. If you want worlds like this to exist, a ⭐ helps other
 
 ## License
 
-MIT, except the Blender scripts in `clients/3d-spike/tools/blender/`, which are GPL-2.0-or-later because
-they use Blender's GPL interface. Two bundled files keep their own terms, which MIT does not cover: the
+MITNC-1.0, except the Blender scripts in `clients/3d-spike/tools/blender/`, which are GPL-2.0-or-later because
+they use Blender's GPL interface. Two bundled files keep their own terms, which MITNC-1.0 does not cover: the
 Noto Sans SC font, under the SIL Open Font License 1.1, and the 3D sitting clips, made from CMU motion-capture
 data, which may be used in research and commercial products but may not be resold directly. Other
 third-party art is CC0. Where every piece of art came from,
