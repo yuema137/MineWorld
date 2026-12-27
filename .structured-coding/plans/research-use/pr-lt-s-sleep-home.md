@@ -609,11 +609,29 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
   1 ignored; clippy `-D warnings` on it PASS; 12 of 12 mutants caught, among them the entry left out altogether, left out for a
   sleeper, and asked only about the place where the guest stands. The CLI tests were NOT RUN again.
 
-- **Steps at the merge.** (1) `tools/cli/tests/fixtures/visitor-in-flats/market-town` holds `sleep` version 3 and is refused
-  from here on: re-record it by its SOURCE.md on the final merge with main, after #915, which writes the same file, and
-  run `client_3d_undrawn` by hand. The other committed saves that hold `sleep` (`pre-fe-save`, `pre-n2-market-town`,
-  `pre-own-home`) are there to be refused. (2) Market Town's section of `scripts/baselines.txt` moves for F1's reason. It is
-  re-recorded after the merges, together with the other changes that move it, not here.
+- 2026-12-26, merged with main `eaeb8ba07` (#974, #915 and others), macOS, debug build:
+
+| Check | Result |
+| --- | --- |
+| `mineworld-sleep`; `mineworld-installed-systems`; `mineworld-rule-controller` with `mineworld-motivated` | PASS, 69, 11 and 189 tests |
+| CLI `sleep_home` | PASS, 4 tests |
+| CLI `posture_life`, `a_world_without_posture_decides_as_before` | PASS after its Market Town file was re-written; only the fingerprint line moved |
+| CLI `client_3d_undrawn`, by hand | PASS, 3 tests, on Market Town's save recorded again and Social Café's as it was |
+| CLI `needs_sections`, `food_energy`, `sleep_until`, `sleep_sections`, `overcome`, `reference`, `configure`, `decisions`, `needs_controllers`, `recollection`, `needs_town`, `own_will`, `facts`, `run`, `inspect` | PASS, 62 tests; the ignored ones NOT RUN |
+| `test_notice_told.py` | PASS, 27 tests |
+| CLI `needs_fixtures` (all its tests are ignored), `perceived`, `place_names`, `shown_parity`, `motivated_town`, `punctuality`, `scheduled`, `save_retention`, `home`, `interaction_runs` | NOT RUN |
+| clippy `-D warnings`, all targets, on sleep, installed-systems, both controllers and the CLI | PASS |
+| the mutants, Linux, Windows | NOT RUN since the merge |
+
+- Two things the merge needed. The save from before `own_home_only` is written again, from a world that configures nothing:
+  #915 gave `needs`' section new fields, and the configuration is compared before the versions, so `needs` would have been
+  named and not `sleep`. And since #960 a worded kind raises a thought in a model person unless it is left out until
+  those thoughts have been counted: `invited-to-stay` is left out (`told.py`). The guest still perceives the fact.
+- **Steps at the merge.** (1) #979 also makes Market Town's visitor save unreadable, and Social Café's. Whichever of #977
+  and #979 merges second records both again on its merge with main and runs `client_3d_undrawn` by hand. The other
+  committed saves that hold `sleep` are there to be refused. (2) Market Town's section of `scripts/baselines.txt` moves for
+  F1's reason. It is re-recorded after the merges, together with the other changes that move it, not here. (3) Not between two arms of a
+  comparison: older saves with `sleep` become unreadable.
 
 ### 11.2 Deviations from the parent
 - None. F-LT-6 (ii) is implemented as stated; Q-LTs-1 … Q-LTs-7, ruled as recommended on 2026-12-13, settle details
