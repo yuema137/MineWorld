@@ -43,6 +43,7 @@ pub mod action;
 pub mod component;
 pub mod event;
 pub mod interactions;
+pub mod occasion;
 pub mod process;
 pub mod recovery;
 pub mod system;

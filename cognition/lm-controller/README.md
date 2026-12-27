@@ -188,7 +188,7 @@ MINEWORLD_INVITE=<the server's invite> python -m mineworld_cognition --config co
   of its routine in force now and whether it is there, and when a `sleep-until` ends. Nothing reminds it to eat or
   sleep: it thinks when it is spoken to or someone comes in, when a word of how it feels changes (or it wakes), when a
   walk it chose ends, and when a part of its own agenda begins; plus, for now, an interim rhythm
-  (`think_every_minutes`, default 60, `0` off). Never while asleep, and it is not consulted about arrivals while
+  (`think_every_minutes`, off by default). Never while asleep, and it is not consulted about arrivals while
   asleep. `[controller] daily_life = false` turns the walk, agenda and rhythm consults off. The rules, defaults
   and their sources:
   [`pr-lm-daily-life.md`](../../.structured-coding/plans/research-use/pr-lm-daily-life.md).

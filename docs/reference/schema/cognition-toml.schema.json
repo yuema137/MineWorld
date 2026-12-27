@@ -343,6 +343,12 @@
           "title": "Name Check",
           "type": "boolean"
         },
+        "notice_received": {
+          "default": false,
+          "description": "Whether getting an item asks the model to think (the `received` trigger, `ARC-402`): once for each gain in what the seat holds, however it came, and on waking for what came while asleep. `false`, the default, tells nothing; the prompt says what the seat holds either way.",
+          "title": "Notice Received",
+          "type": "boolean"
+        },
         "reask_minutes": {
           "default": 15,
           "description": "World minutes between two `upcoming` asks while the seat has not set out, arrived, or seen the part begin, from 5 to 120.",
@@ -382,8 +388,8 @@
           "type": "integer"
         },
         "think_every_minutes": {
-          "default": 60,
-          "description": "INTERIM until the motivation pack, then off by default (operator, 2026-12-13: a fixed rhythm is too rigid; people think when they perceive a change, when a felt state crosses a band, and when their own activity ends or commitment comes). The period of the seat's thinking rhythm in world minutes: 0 is off, else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult restarts it, and each seat's first tick has a seeded phase. The default, 60, and the sweep 30/60/120 are the ruling on the emergence audit (2026-12-13, audit-emergence.md \u00a77.1, Q-EM-1); the period is reported with every run, and its effect is a measured finding.",
+          "default": 0,
+          "description": "INTERIM; off by default since MT-2 (ARC-398; operator, 2026-12-13: a fixed rhythm is too rigid; people think when they perceive a change, when a felt state crosses a band, and when their own activity ends or commitment comes, and the host now shows the seat its Person at those instants). The period of the seat's thinking rhythm in world minutes: 0 is off, else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult restarts it, and each seat's first tick has a seeded phase. A run that turns it on declares it: the sweep 30/60/120 is the ruling on the emergence audit (2026-12-13, audit-emergence.md \u00a77.1, Q-EM-1), and its effect is a measured finding.",
           "maximum": 240,
           "minimum": 0,
           "title": "Think Every Minutes",
@@ -546,6 +552,19 @@
           "default": null,
           "description": "Overrides `[controller]` name_check for this seat.",
           "title": "Name Check"
+        },
+        "notice_received": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` notice_received for this seat.",
+          "title": "Notice Received"
         },
         "reask_minutes": {
           "anyOf": [

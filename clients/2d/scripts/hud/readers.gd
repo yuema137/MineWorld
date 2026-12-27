@@ -258,7 +258,7 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 			return PackedStringArray([Words.text("ui.row.asleep.no-alarm", {"since": Words.clock(asleep["since"])})])
 		return PackedStringArray([Words.text("ui.row.asleep", {"since": Words.clock(asleep["since"]),
 			"alarm": Words.clock(asleep["alarm"])})])
-	# The ways out of here (`ways`: `[{place, doors, length}]`, length in millimetres), nearest first as disclosed.
+	# The ways out of here (`ways`: `[{place, doors, length, tags}]`, length in millimetres), nearest first as disclosed.
 	if kind == "ways":
 		return _list(payload, func(w: Dictionary) -> String:
 			return Words.text("ui.row.way", {"place": place(_ref(w.get("place"))),
@@ -320,6 +320,12 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 			return _list(payload.get("pending"), func(i: Dictionary) -> String:
 				return Words.text("ui.row.invitation", {"inviter": person(_ref(i.get("from"))),
 					"kind": str(i.get("kind", ""))}))
+		# The invitations I made: open until they lapse, or declined.
+		"sent-invitations":
+			return _list(payload.get("sent"), func(i: Dictionary) -> String:
+				return Words.text("ui.row.invitation-declined" if i.get("declined") == true else "ui.row.invitation-sent",
+					{"invitee": person(_ref(i.get("to"))), "kind": str(i.get("kind", "")),
+					"until": Words.clock(int(i.get("until", 0)))}))
 		"agenda":
 			var rows := PackedStringArray([Words.text("ui.row.agenda", {"label": str(payload.get("label", "")),
 				"place": place(_ref(payload.get("place"))), "from": Words.clock(int(payload.get("since", 0))),

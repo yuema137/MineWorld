@@ -338,18 +338,20 @@ binary of `origin/main @ bb662ef7`. `hosted.py` names them in one place:
 - **Where a person is.** The same command with `--json` gives each fact's `subjects` and, for
   `person-entered-place`, the place it came `from`, by entity id; the readable form gives the place by key. They are
   joined by fact id. A person's entity id is read from `biography`'s header, `KEY (entity N)`. A person is where
-  their newest fact with a place, up to the boundary, was.
+  their newest `person-entered-place`, `arrived`, `walk-started` or `walk-ended` fact, up to the boundary, was. Other
+  facts do not count: `conversation-ended`, for one, names the place of the conversation, also for a person who walked
+  away from it before it ended (#954).
 - **The boundary.** `inspect S --last 0` prints `facts N`; fact ids run 1 … N, so "after the stop" is every fact with
   an id above N.
-- **Resumed where they were.** After the restart, a person's first fact with a place must be in the place they were
-  in; or, when they were mid-walk through a passage, only `arrived` facts (the movement System Pack's walk steps) in
-  the new place may come before the `person-entered-place` fact whose origin is the place they were in. Any other
+- **Resumed where they were.** After the restart, the first of those facts of a person must be in the place they were in;
+  or, when they were mid-walk through a passage, only `arrived` facts (the movement System Pack's walk steps) in the new
+  place may come before the `person-entered-place` fact whose origin is the place they were in. Any other
   first fact elsewhere (a walk started from another place) means the restart moved them: `FAIL`, naming the person.
   The servers of `A6` run at 900 world seconds a wall second (`POST /admin/clock` on a `--solo` server, consulted once
   a second): people act of their own accord at rates per world hour (`ARC-392`), and at a world's own pace the eight
   seconds a server runs are too short for anybody to act.
-  A person with no fact after the restart is counted as not verified; `A6` needs at least one verified person and no
-  moved one, in both variants.
+  A person with none of those facts after the restart is counted as not verified; `A6` needs at least one verified
+  person and no moved one, in both variants.
 
 #### 5.2.2 The clients
 

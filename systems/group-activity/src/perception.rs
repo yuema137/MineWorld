@@ -7,7 +7,8 @@
 //!                              (accept only while the observer is part of nothing);
 //!                              join, when they are part of an activity and the observer is not
 //! complete    every offer but invite, whose kind is free text: the payload is the empty object (ARC-34)
-//! discloses   to the observer  its own Invitations and its own Participation
+//! discloses   to the observer  its own Invitations, its own SentInvitations still standing, and its own
+//!                              Participation
 //!             about a member   that member's Participation — "they are together" is visible to
 //!                              anyone who can see them (SD-11)
 //! ```
@@ -32,7 +33,7 @@ use crate::action::{
     leave_requirement,
 };
 use crate::codec;
-use crate::component::{Invitations, Participation};
+use crate::component::{Invitations, Participation, SentInvitations};
 use crate::interactions::{answered, invite_terms, pair, permits};
 use crate::system::{GroupActivitySystem, located, participation, person, running};
 
@@ -134,6 +135,16 @@ impl PerceptionProvider for GroupActivitySystem {
             records.push(ComponentRecord::new::<Invitations>(
                 observer,
                 codec::to_value(held),
+            ));
+        }
+        if subject == observer
+            && let Some(sent) = world
+                .component::<SentInvitations>(observer)
+                .and_then(|sent| sent.standing_at(world.at()))
+        {
+            records.push(ComponentRecord::new::<SentInvitations>(
+                observer,
+                codec::to_value(&sent),
             ));
         }
         if let Some(theirs) = world.component::<Participation>(subject) {

@@ -212,8 +212,24 @@ further, never a finding about people. A result between the bounds is INCONCLUSI
 | --- | --- | --- | --- |
 | 0 | the build, nothing turned on | — | its lost replies and dropped offers are counted too |
 | 2 | words and act | decisions that buy, eat or drink, a person-day, are above arm 0 in at least 4 of 5 seeds | `reply_out_of_reach` above 10 % of the lines said **and** above arm 0's share in at least 4 of 5 seeds; **or** a share of mistaken gifts above 48 % (27 of 56 in F-DA-2), judged only if at least 20 gifts were made beside words. Below 20 the number is reported without a judgement |
-| 3 | own reason | arrivals of a hungry person where food is for sale that end in nothing or talk are at least 10 points below arm 0 (74 of 88 in §1) in at least 4 of 5 seeds | — |
-| 4 | `received` | food bought while famished and eaten within 6 h is at least 10 points above arm 0 (9 of 31 in §1) in at least 4 of 5 seeds | — |
+| 3 | own reason | arrivals of a hungry person where food is for sale that end in nothing or talk are at least 10 points below arm 0 (74 of 77; corrected below, 74 of 88 in §1) in at least 4 of 5 seeds | — |
+| 4 | `received` | food bought while famished and eaten within 6 h is at least 10 points above arm 0 (2 of 31; corrected below, was 9 of 31) in at least 4 of 5 seeds | — |
+
+**Correction of two baselines, 2026-12-24, before any paid run. Arms, thresholds and harms are unchanged.** Only decisions made by the language model count in this experiment, not those of the rule that stands in for it. Two figures did not follow that:
+
+- **Arm 4: 2 of 31, not 9 of 31.** The purchases are the model's, but whoever ate was counted. The words above leave open who eats and what happens to a food in portions. Fixed here: a purchase counts when the model decided to eat **any portion** of it within 6 h. Every food eaten belongs to one purchase of its kind, the oldest first; a food begun before the purchase belongs to none. Within 6 h the model ate of 2, only the rule of 5, and 24 were not eaten. By seed: 1, 0, 1, 0, 0 of 8, 5, 9, 6, 3. **Limit:** a whole older food of the same kind, already in hand, is credited to the new purchase.
+- **Arm 3: 74 of 77, not 74 of 88.** At 11 of the 88 arrivals the model gave no usable decision, so they are not in what is divided by. The 74 were the model's already.
+
+Each arm also reports, deciding nothing: the foods only the rule ate, those not eaten in 6 h, and the model's share among the foods the rule alone did not eat (2 of 26).
+**What the thresholds can show, if arm 0 is as in v2.3,** by simulation with independent events (with 512 tokens and #910 arm 0 may start higher, and arm 4 then needs a higher share to pass):
+
+| | no effect | a true share of | |
+| --- | --- | --- | --- |
+| Arm 4 passes in | about 1 % of cases | 30 % / 40 % / 50 % | 61 % / 83 % / 94 % |
+| Arm 3 passes in | under 1 % | 80 % / 75 % / 70 % | 53 % / 77 % / 91 % |
+
+The 19 % above is for arm 2. **A second reading for arm 4, deciding nothing alone:** the five seeds together, at least 10 points above arm 0. If arm 0 is as in v2.3, that comes out in about 6 % of cases without any effect.
+**Arm 2's measure counts any purchase,** not food only: in v2.3's arm A 35 of 161 such decisions were for candles, pens, flowers, newspapers or coffee. The food-only figure is reported beside it and decides nothing.
 
 A **mistaken gift** is one given beside words that do not mention the item. Arms 3 and 4 rest on about 18 and 6 events a session.
 
@@ -260,12 +276,14 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | Red-team review | [x] r1 not ready; r2 passes after corrections; r3 "freeze" with one line changed, which is made here (2026-12-23) |
 | Operator rulings (§8) | [x] Q-DA-1 to Q-DA-4 as recommended, 2026-12-23 |
 | Freeze | [x] 2026-12-23 |
+| Baselines of arms 3 and 4 | [x] corrected 2026-12-24 (§6), before any paid run; no threshold changed |
 | **Bounded addition: the answer's length is its own setting** (coordinator, 2026-12-23) | `[controller] answer_tokens`, default 256, so a seat with nothing switched on sends the same bytes as before. In the five Market Town sessions of v2.3, **1,233 of 10,909 decision calls (11 %) were cut at 256 tokens, every one inside its citations** ([`evidence/words-and-act/answer_length.py`](evidence/words-and-act/answer_length.py)). The two-part form is estimated to need up to about 384, and more with `why`; 512 leaves room. If the length came with `words_with_act`, arm 2 would change two things |
 | **As built beside the frozen record** (bounded, 2026-12-24) | A row of `parts` also holds `events`, the facts its request caused, which tell the words' facts from the act's; and `cause`, what ended the half: without it, words that were never said beside an accepted act could not be counted. `refusals` holds what the world said to each refused request, because one answer can be refused twice and an attempt keeps one failure; a replay reads it. All are left out when empty |
 | **What the next prompt says of a half that did not come about** (2026-12-24, red team R1) | The one line of D-DA-1 is built as `What I chose to do ("Buy Bread for $4") did not happen: <the world's reason>.` and `What I wanted to say to Bob was not said: <reason>.` In front stands the decision's own time, `Day 2 21:40:`, as on a remembered line, since the next prompt may be a night later. The act is quoted as the person read it in their list: an offer's wording is the pack's own text, and turning it into "my buying of" would need a grammar for each language. It is said once, stays until a model has answered a prompt that held it, and is logged with the decision's input. A lockstep seat keeps it in its state file; a hosted seat in memory only, so if the cognition process restarts first, the person is not told |
 | **A lockstep run killed inside a decision** (2026-12-24, red team R2) | The state is saved after every request the world accepts, so the run resumes after that instant and sends nothing twice. The half still open is lost, and that decision has no row in the log |
 | **To read again before it is built**: `pr-lt-e-lockstep.md` | It still counts 4 requests a decision (`MAX_SUBMITS`); it is 5 since DA-1 |
 | DA-1 | [x] implementation, on the code of `pr-spoken-claims.md` · [ ] validation · [ ] logic review |
-| DA-3 | [ ] implementation · [ ] validation · [ ] logic review |
+| **DA-3 as built** (2026-12-24) | The line gives the count: `I now have: Bread from Everyday Mart; Soup (2 more, 3 in all).` A gain waits until a model has answered a consult that told it, and joins another thought that waits and is told in words, so waking makes one. It is taken back if the item is gone first. Givers are named only when what they handed over is all of the gain; an unnamed one, or a part picked up, leaves the source out. A shop's keeper is an organization, whose name nobody perceives; what is bought there names the place, from the `sold` fact of the same purchase. An abandoned consult or a killed process has told nothing. After a consult that no model answered, the gain only joins the person's next thought, so a model that does not answer is not asked again at every observation; it is told with its own time in front, `Day 2 21:40: I now have: Bread.`, and may raise a thought again once a model has answered the person. Somebody who has no thought at all is not told until they think. A hosted seat keeps the state in one row of its memory, written only with the switch on; a lockstep seat in its state file. The needs-prompting report does not know the trigger yet: **arm 4 is not paid for before it does** (§6) |
+| DA-3 | [x] implementation · [ ] validation · [ ] logic review |
 | DA-2 | [ ] implementation · [ ] validation · [ ] logic review |
 | The paid arms (§6) | [ ] registered · [ ] run · [ ] read |

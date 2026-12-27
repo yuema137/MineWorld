@@ -72,7 +72,7 @@ JOBS = (
     ("stability-linux", "stability"), ("stability-mac", "stability"), ("stability-windows", "stability"),
     ("stability-windows-slow", "stability"),
     ("clients-linux", "clients"), ("clients-linux-2", "clients"), ("clients-mac", "clients"),
-    ("clients-windows", "clients"),
+    ("clients-windows", "clients"), ("clients-windows-2", "clients"),
     ("farfield-linux", "clients"), ("farfield-windows", "clients"), ("speech-linux", "clients"),
     *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),
     # pr-s28g: the 12-person memory scale gate for 300 days, one job per OS (ARC-83 notes of 2026-11-30). The

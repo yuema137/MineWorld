@@ -19,7 +19,7 @@ import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
-from mineworld_sdk import door_names
+from mineworld_sdk import door_names, ways
 from mineworld_sdk.wire.contract import (
     Affordance,
     Location,
@@ -57,9 +57,11 @@ from mineworld_agent.models import (
     Point,
     ReasonLine,
     RequirementLine,
+    SentInvitationLine,
     SitPointLine,
     ThingLine,
     ToPerson,
+    TopicLine,
     ToPlace,
     ToPoint,
     View,
@@ -90,9 +92,12 @@ class Caps:
     offers: int = 40
     acquaintances: int = 24
     invitations: int = 24
+    sent_invitations: int = 24
+    places: int = 32
     attributes: int = 32
     asks: int = 24
     notices: int = 8
+    topics: int = 32
     sit_points: int = 24
     max_bytes: int = 8192
 
@@ -128,12 +133,18 @@ class Rendered:
     """`me.acquaintances`, kept apart so that it pages like the other lists."""
     invitations: tuple[InvitationLine, ...] = ()
     """`me.invitations`, kept apart for the same reason."""
+    sent_invitations: tuple[SentInvitationLine, ...] = ()
+    """`me.sent_invitations`, kept apart for the same reason."""
+    places: tuple[PlaceLine, ...] = ()
+    """`me.places`, kept apart for the same reason."""
     attributes: tuple[AttributeLine, ...] = ()
     """`me.attributes`, kept apart for the same reason."""
     asks: tuple[AskLine, ...] = ()
     """`me.asks`, kept apart for the same reason."""
     notices: tuple[NoticeLine, ...] = ()
     """The board's current notices, whole: `View.notices` pages them."""
+    topics: tuple[TopicLine, ...] = ()
+    """The world's notice topics, whole: `View.topics` pages them."""
     currency: CurrencyLine | None = None
     calendar: CalendarLine | None = None
     weather: WeatherLine | None = None
@@ -305,6 +316,18 @@ def _exits(refs: RefTable, place: PerceivedEntity | None, here: EntityId) -> lis
     return exits
 
 
+def _places_beyond(
+    refs: RefTable, me: PerceivedEntity | None, exits: Sequence[ExitLine]
+) -> list[PlaceLine]:
+    """The places my `ways` reach that no exit leads to, by their tags (`ARC-281`)."""
+    next_door = {exit.leads_to.ref for exit in exits}
+    return [
+        place_line(refs, way.place, way.tags)
+        for way in ways.read(_payload(me, ways.WAYS))
+        if refs.ref(way.place) not in next_door
+    ]
+
+
 def render(
     observation: Observation,
     refs: RefTable,
@@ -374,6 +397,7 @@ def render(
     )
     acquaintances = disclosed.acquaintances(refs, mine)
     invitations = disclosed.invitations(refs, mine)
+    sent_invitations = disclosed.sent_invitations(refs, mine)
     sheet = disclosed.my_attributes(mine, locale)
     my_asks = disclosed.asks(refs, mine, known)
     calendar = calendar_of(observation)
@@ -424,9 +448,12 @@ def render(
         offers=tuple(offers),
         acquaintances=tuple(acquaintances),
         invitations=tuple(invitations),
+        sent_invitations=tuple(sent_invitations),
+        places=tuple(_places_beyond(refs, mine, exits)),
         attributes=tuple(sheet),
         asks=tuple(my_asks),
         notices=tuple(disclosed.notices(refs, mine, known)),
+        topics=tuple(disclosed.topics(mine)),
         currency=known.currency,
         calendar=calendar,
         weather=disclosed.weather(
@@ -450,9 +477,12 @@ class _Window:
     offers: tuple[int, int]
     acquaintances: tuple[int, int]
     invitations: tuple[int, int]
+    sent_invitations: tuple[int, int] = (0, 0)
+    places: tuple[int, int] = (0, 0)
     attributes: tuple[int, int] = (0, 0)
     asks: tuple[int, int] = (0, 0)
     notices: tuple[int, int] = (0, 0)
+    topics: tuple[int, int] = (0, 0)
     sit_points: tuple[int, int] = (0, 0)
     exits: bool = True
     deferred: set[ListName] = field(default_factory=set[ListName])
@@ -469,9 +499,12 @@ def _totals(rendered: Rendered) -> dict[ListName, int]:
         "offers": len(rendered.offers),
         "acquaintances": len(rendered.acquaintances),
         "invitations": len(rendered.invitations),
+        "sent_invitations": len(rendered.sent_invitations),
+        "places": len(rendered.places),
         "attributes": len(rendered.attributes),
         "asks": len(rendered.asks),
         "notices": len(rendered.notices),
+        "topics": len(rendered.topics),
         "sit_points": len(rendered.sit_points),
     }
 
@@ -483,9 +516,12 @@ def _windows(window: _Window) -> dict[ListName, tuple[int, int]]:
         "offers": window.offers,
         "acquaintances": window.acquaintances,
         "invitations": window.invitations,
+        "sent_invitations": window.sent_invitations,
+        "places": window.places,
         "attributes": window.attributes,
         "asks": window.asks,
         "notices": window.notices,
+        "topics": window.topics,
         "sit_points": window.sit_points,
     }
 
@@ -497,9 +533,12 @@ def _limits(caps: Caps) -> dict[ListName, int]:
         "offers": caps.offers,
         "acquaintances": caps.acquaintances,
         "invitations": caps.invitations,
+        "sent_invitations": caps.sent_invitations,
+        "places": caps.places,
         "attributes": caps.attributes,
         "asks": caps.asks,
         "notices": caps.notices,
+        "topics": caps.topics,
         "sit_points": caps.sit_points,
     }
 
@@ -524,15 +563,19 @@ def _view(rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Windo
     (p0, pn), (t0, tn), (o0, on) = window.people, window.things, window.offers
     (a0, an), (i0, in_) = window.acquaintances, window.invitations
     (s0, sn), (k0, kn), (n0, nn) = window.attributes, window.asks, window.notices
-    e0, en = window.sit_points
+    (e0, en), (v0, vn) = window.sit_points, window.sent_invitations
+    w0, wn = window.places
     me = rendered.me.model_copy(
         update={
             "acquaintances": list(rendered.acquaintances[a0 : a0 + an]),
             "invitations": list(rendered.invitations[i0 : i0 + in_]),
+            "sent_invitations": list(rendered.sent_invitations[v0 : v0 + vn]),
+            "places": list(rendered.places[w0 : w0 + wn]),
             "attributes": list(rendered.attributes[s0 : s0 + sn]),
             "asks": list(rendered.asks[k0 : k0 + kn]),
         }
     )
+    c0, cn = window.topics
     return View(
         at=moment.at,
         time_scale=moment.time_scale,
@@ -550,6 +593,7 @@ def _view(rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Windo
         offers=list(rendered.offers[o0 : o0 + on]),
         currency=rendered.currency,
         notices=[_slim(n) if window.slim else n for n in rendered.notices[n0 : n0 + nn]],
+        topics=list(rendered.topics[c0 : c0 + cn]),
         calendar=rendered.calendar,
         weather=rendered.weather,
         inbox=inbox,
@@ -564,7 +608,8 @@ def _shown(start: int, cap: int, total: int) -> tuple[int, int]:
 def _fit(
     rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Window, caps: Caps
 ) -> View:
-    """Shortens the largest shown list one entry at a time until the result fits `caps.max_bytes`. When every
+    """Shortens the largest shown list one entry at a time until the result fits `caps.max_bytes`; `me.places`
+    gives way before any other, for what I can do and who is here matter more than the rest of the town. When every
     shown list holds one entry, the first of them moves to its own page (`more`); when one list's one entry is
     still too large, a notice's price lines lose their item names; only then is the view refused."""
     while True:
@@ -572,6 +617,14 @@ def _fit(
         if json_bytes(view) <= caps.max_bytes:
             return view
         windows = _windows(window)
+        first_place, places = window.places
+        if places > 0 and any(
+            shown for listed, (_, shown) in windows.items() if listed != "places"
+        ):
+            window.places = (first_place, places - 1)
+            if places == 1:
+                window.deferred.add("places")
+            continue
         name, (start, count) = max(windows.items(), key=lambda item: item[1][1])
         if count > 1:
             setattr(window, name, (start, count - 1))
@@ -597,9 +650,12 @@ def view_of(rendered: Rendered, moment: Moment, inbox: InboxCounts, caps: Caps) 
         offers=_shown(0, limits["offers"], totals["offers"]),
         acquaintances=_shown(0, limits["acquaintances"], totals["acquaintances"]),
         invitations=_shown(0, limits["invitations"], totals["invitations"]),
+        sent_invitations=_shown(0, limits["sent_invitations"], totals["sent_invitations"]),
+        places=_shown(0, limits["places"], totals["places"]),
         attributes=_shown(0, limits["attributes"], totals["attributes"]),
         asks=_shown(0, limits["asks"], totals["asks"]),
         notices=_shown(0, limits["notices"], totals["notices"]),
+        topics=_shown(0, limits["topics"], totals["topics"]),
         sit_points=_shown(0, limits["sit_points"], totals["sit_points"]),
     )
     return _fit(rendered, moment, inbox, window, caps)
@@ -622,17 +678,21 @@ def delta_of(
     base: Rendered, newest: Rendered, moment: Moment, inbox: InboxCounts, caps: Caps
 ) -> ViewDelta | None:
     """What changed from `base` to `newest`, or `None` when the delta would not fit the cap (the caller
-    then answers a whole view). A change to my acquaintances, invitations, attributes or asks, paged lists
-    of `me`, or to my place's sit points, a paged list of `here`, also answers a whole view."""
+    then answers a whole view). A change to my acquaintances, invitations (made to me or by me), places,
+    attributes or asks, paged lists of `me`, or to my place's sit points, a paged list of `here`, also answers a whole view."""
     if (
         newest.acquaintances,
         newest.invitations,
+        newest.sent_invitations,
+        newest.places,
         newest.attributes,
         newest.asks,
         newest.sit_points,
     ) != (
         base.acquaintances,
         base.invitations,
+        base.sent_invitations,
+        base.places,
         base.attributes,
         base.asks,
         base.sit_points,
@@ -659,6 +719,7 @@ def delta_of(
         offers=None if newest.offers == base.offers else list(newest.offers),
         currency=None if newest.currency == base.currency else newest.currency,
         notices=None if newest.notices == base.notices else list(newest.notices),
+        topics=None if newest.topics == base.topics else list(newest.topics),
         calendar=None if newest.calendar == base.calendar else newest.calendar,
         weather=None if newest.weather == base.weather else newest.weather,
         inbox=inbox,

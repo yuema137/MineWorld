@@ -1,0 +1,16 @@
+tags: [cafe, public]
+note: The town's café. Every home opens onto it.
+
+passages:
+  - to: home-ivy
+    here: { x: 0, y: 2000 }
+    there: { x: 2000, y: 0 }
+  - to: home-ed
+    here: { x: 0, y: 5000 }
+    there: { x: 2000, y: 0 }
+  - to: home-bo
+    here: { x: 0, y: 8000 }
+    there: { x: 2000, y: 0 }
+  - to: park
+    here: { x: 4000, y: 0 }
+    there: { x: 0, y: 4000 }
