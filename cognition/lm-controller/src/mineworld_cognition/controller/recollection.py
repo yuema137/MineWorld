@@ -41,6 +41,7 @@ from mineworld_cognition.memory.retrieve import (
     SECTION_BYTES as MEMORY_BYTES,
 )
 from mineworld_cognition.memory.retrieve import (
+    UNCITED,
     GaveWay,
     MemorySection,
     SectionHeading,
@@ -194,12 +195,17 @@ def without_recollection(memory: MemorySection) -> MemorySection:
     if memory.gave_way is None:
         raise ValueError("this page was logged before what gave way to its section was recorded")
     lines = [line for line in memory.lines if line.level != KEY]
-    beside = {line.citation: line.reason for line in memory.lines if line.level == KEY}
-    for each in memory.gave_way:
-        # The reason of my act moved to the row that replaced its line (`with_reasons`), and comes back with it.
-        lines.insert(
-            each.at, each.line.model_copy(update={"reason": beside.get(each.line.citation)})
-        )
+    # The reason of my act moved to the row that replaced its line (`with_reasons`), and comes back with that line only:
+    # other rows and lines may rest on the same fact.
+    beside = {
+        line.citation: line.reason
+        for line in memory.lines
+        if line.level == KEY and line.reason is not None
+    }
+    for at, line in ((each.at, each.line) for each in memory.gave_way):
+        act = line.mine and line.level not in UNCITED
+        reason = beside.get(line.citation) if act else None
+        lines.insert(at, line.model_copy(update={"reason": reason}))
     return memory.model_copy(update={"lines": tuple(lines), "sections": sections, "gave_way": None})
 
 
