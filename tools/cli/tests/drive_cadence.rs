@@ -5,6 +5,7 @@
 //! ```text
 //! cadence   three days, seeds 1 and 2, lattice off and every 60, 300 and 900 s: the stored facts are byte for
 //!           byte the same (I-MT2-4). The journal of requests is not compared: it is not claimed equal
+//! swells    the same where hunger comes back at a person's own meal times and falls between them (`ARC-401`, T-7)
 //! refused   no request a `drive` seat makes is refused (I-MT2-5)
 //! lives     each of the three eats at the café while it is open, never enters it closed, and sleeps at home
 //! resume    a run stopped at each midnight and resumed states the facts of the run that was not
@@ -32,10 +33,14 @@ const DAY: i64 = 24 * HOUR;
 
 /// `run` to day `days`, with `extra` flags; what it printed.
 fn run(seed: &str, days: &str, save: &Path, extra: &[&str]) -> String {
+    run_in(PAIR, seed, days, save, extra)
+}
+
+fn run_in(world: &str, seed: &str, days: &str, save: &Path, extra: &[&str]) -> String {
     let save = save.to_str().expect("a printable path");
     let mut arguments = vec![
         "run",
-        PAIR,
+        world,
         "--packs",
         ENTITIES,
         "--headless",
@@ -97,6 +102,59 @@ fn how_often_a_drive_seat_is_asked_changes_no_fact() {
         }
         lives(&social::facts_of(&reference));
     }
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("a directory");
+    for entry in std::fs::read_dir(from).expect("reads") {
+        let entry = entry.expect("an entry");
+        if entry.path().is_dir() {
+            copy(&entry.path(), &to.join(entry.file_name()));
+        } else {
+            std::fs::copy(entry.path(), to.join(entry.file_name())).expect("copied");
+        }
+    }
+}
+
+/// `ARC-401` T-7: with `hunger_feeling: meal-swells` a food urge falls as well as rises with time alone, and still how
+/// often a seat is asked changes no fact. The largest ebb the words allow, and habits quick to form. The feeling
+/// does change the lives: these are not the facts of the town that feels its level.
+#[test]
+fn how_often_a_drive_seat_is_asked_changes_no_fact_when_hunger_comes_and_goes() {
+    let scratch = fresh("drive-swells");
+    let town = scratch.join("pair-town");
+    copy(Path::new(PAIR), &town);
+    let needs = town.join("configure/needs.yaml");
+    let text = std::fs::read_to_string(&needs).expect("reads");
+    let daily = "    energy_kcal_per_day: 2000\n";
+    assert_eq!(text.matches(daily).count(), 1);
+    let swells = "    hunger_feeling: meal-swells\n    hunger_ebb_permille: 400\n    meal_learning_permille: 500\n";
+    std::fs::write(&needs, text.replace(daily, &format!("{daily}{swells}"))).expect("writes");
+    let town = town.to_str().expect("a printable path");
+    let off = fresh("drive-swells-off");
+    let printed = run_in(town, "1", "3", &off, &["--lattice", "off"]);
+    assert_eq!(refusals(&printed), Vec::<&str>::new(), "{printed}");
+    let reference = Tables::read(&off);
+    for pace in ["60", "300", "900"] {
+        let save = fresh(&format!("drive-swells-{pace}"));
+        run_in(town, "1", "3", &save, &["--lattice", "on", "--pace", pace]);
+        same_facts(
+            &format!("swells, every {pace} s"),
+            &reference,
+            &Tables::read(&save),
+        );
+    }
+    lives(&social::facts_of(&reference));
+    let level = fresh("drive-swells-level");
+    run("1", "3", &level, &["--lattice", "off"]);
+    let sold = |tables: &Tables| -> Vec<i64> {
+        social::facts_of(tables)
+            .iter()
+            .filter(|fact| fact.event_type().as_str() == "sold")
+            .map(|fact| fact.at().seconds())
+            .collect()
+    };
+    assert_ne!(sold(&reference), sold(&Tables::read(&level)));
 }
 
 /// Eating, sleeping and gathering happen, where and when they should.

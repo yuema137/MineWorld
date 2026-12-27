@@ -2,7 +2,8 @@
 //! channel (`DECISIONS.md` `ARC-398`; `ENGINEERING_RULES.md` §23 E-4 item 2). Never disclosed.
 //!
 //! ```text
-//! hunger      monotone between facts (it only rises, awake or asleep): bisection on its word's band
+//! hunger      as it is felt: `felt_hunger::next_change`, exact to the second. Under `level` it only rises
+//!             between facts; under `meal-swells` it also falls, so no bisection could find it (`ARC-401`)
 //! tiredness   linear model: monotone between facts (rises awake, falls asleep): bisection
 //! sleepiness  three-process: KSS is not monotone; a scan of world seconds that skips ahead by
 //!             `kss_tenths_per_hour_bound`, exact to the second, within an evaluation budget
@@ -18,6 +19,7 @@ use mineworld_contracts::{EntityId, WorldTime};
 use mineworld_kernel::WorldRead;
 
 use crate::component::Needs;
+use crate::felt_hunger;
 use crate::interactions::{NeedsParameters, TirednessModel, parameters, rates};
 use crate::level::band;
 use crate::three_process::{SleepinessWord, disclosed_kss, kss_tenths_per_hour_bound};
@@ -124,24 +126,20 @@ pub fn next_felt_change(
     let rates = rates(&found);
     let daily = found.energy_kcal_per_day;
     let thresholds = found.thresholds.0;
-    let linear = found.tiredness_model == TirednessModel::Linear;
-    let monotone = bisect(after, |now| {
-        needs
-            .current(now, &rates, daily)
-            .map(|(hunger, tiredness)| {
-                (
-                    band(hunger, thresholds),
-                    linear.then(|| band(tiredness, thresholds)),
-                )
-            })
+    let hunger = felt_hunger::next_change(needs, after, &found, HORIZON_SECONDS, |hunger| {
+        band(hunger, thresholds)
     });
-    let sleepiness = if linear {
-        None
+    let rest = if found.tiredness_model == TirednessModel::Linear {
+        bisect(after, |now| {
+            needs
+                .current(now, &rates, daily)
+                .map(|(_, tiredness)| band(tiredness, thresholds))
+        })
     } else {
         sleepiness_scan(read, person, needs, after, &found)
     };
     Some(
-        [monotone, sleepiness]
+        [hunger, rest]
             .into_iter()
             .flatten()
             .min()

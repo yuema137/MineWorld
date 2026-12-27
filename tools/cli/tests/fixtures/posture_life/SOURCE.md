@@ -122,3 +122,9 @@ Written by the test's own writer.
 Lakeside, eleven in Market Town and Social Café. Every other line, the history fingerprint among them, is unchanged.
 Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the
 posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-26 (Market Town only; PR FN-1 #915, `ARC-401`).** The `needs` section gains fields, so the genesis fact
+`needs-interactions-configured` is schema 5 and Market Town, the one of the three worlds that configures `needs`, has another
+`history` fingerprint (11 414 facts, `e0c3da59…` → `7b3dd9cc…`). Every other line is unchanged, so no decision moved, and Lakeside and Social
+Café came out byte-identical. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so
+the posture-withheld independence check was not repeated.
