@@ -14,7 +14,7 @@ How it was made:
 2. `sqlite3 world.sqlite "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE; VACUUM;"`, so one file holds every
    row. No row was edited.
 
-The first one was a day of `overcome-town`. FN-1 (#915) made `needs` version 5, and a save is refused for the first system
-that differs, in the order of their names; `needs` comes before `sleep`. This world has `movement`, `presence` and `sleep`
-alone. When either of the first two gets a new version, the save has to be written again from a build with that version
-and `sleep` 3, or the test has served its purpose and goes.
+The first one was a day of `overcome-town`, which configures `needs`. FN-1 (#915) gave that section new fields, and a world's
+configuration is compared before the versions of its systems, so `needs` would be named and not `sleep`. This world
+configures nothing and has `presence`, `movement` and `sleep` alone. When either of the first two gets a new version, the
+save has to be written again from a build with that version and `sleep` 3, or the test has served its purpose and goes.

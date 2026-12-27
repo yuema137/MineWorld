@@ -39,6 +39,7 @@ LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
         ITEMS_TRANSFERRED: "getting an item is `received`'s",
         SOLD: "getting an item is `received`'s",
         "shift-started": "the day's plan tells it, and it is not on the approved list (2026-12-24)",
+        "invited-to-stay": "the thoughts it would raise have not been counted yet",
         "listed": OWN_ACT,
         "price-set": OWN_ACT,
         "voted": OWN_ACT,

@@ -1,5 +1,5 @@
-# One home and one person, for the save beside it (`../SOURCE.md`): the fewest packs `sleep` runs with, so that no other
-# pack's new version is met before `sleep`'s.
+# One home and one person, for the save beside it (`../SOURCE.md`): the fewest packs `sleep` runs with, and nothing
+# configured, so that nothing else is met before `sleep`'s new version.
 world:
   id: one-home
   name: One Home
