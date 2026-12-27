@@ -181,11 +181,14 @@ def test_with_nowhere_else_to_walk_i_still_read_my_day_and_no_way_to_go() -> Non
     assert "(say, attempt or nothing)" in rules, "no place, no `go` among the acts"
 
 
+@pytest.mark.parametrize("reasons", [False, True])
 @pytest.mark.parametrize("parts", [False, True])
-def test_a_seat_takes_the_switch_and_its_log_replays(tmp_path: Path, parts: bool) -> None:
+def test_a_seat_takes_the_switch_and_its_log_replays(
+    tmp_path: Path, parts: bool, reasons: bool
+) -> None:
     """The lockstep seat at home, spoken to: its request has the switch's form, and the logged decision replays to the
     same request. An answer that may hold words and an act has its own rules, which never told anybody to choose nothing;
-    there the rest of the switch holds alike."""
+    there the rest of the switch holds alike, and so it does beside `keep_reasons`."""
     answer = (
         '{"talk": "none", "to": null, "words": "", "act": "nothing", "offer": null, "recalls": []}'
     )
@@ -206,7 +209,7 @@ def test_a_seat_takes_the_switch_and_its_log_replays(tmp_path: Path, parts: bool
             home,
             [hello(), step, {"t": "bye"}],
             RecordingBackend(backend, cassette, binding="local", model="fake-model"),
-            controller={"open_choice": on, "words_with_act": parts},
+            controller={"open_choice": on, "words_with_act": parts, "keep_reasons": reasons},
         )
         assert status == 0
         log = home / "store" / "alice.decisions.jsonl"
@@ -227,6 +230,7 @@ def test_a_seat_takes_the_switch_and_its_log_replays(tmp_path: Path, parts: bool
     for told_what_to_do in (LEANS, TAKE_UP):
         assert told_what_to_do in asked[False] and told_what_to_do not in asked[True]
     assert OPEN in asked[True] and FORM in asked[True]
+    assert ['"why"' in asked[on] for on in (False, True)] == [reasons, reasons]
 
 
 def test_a_lockstep_seat_asked_again_after_a_refusal_still_has_the_shorter_list(
