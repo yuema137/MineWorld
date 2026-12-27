@@ -67,7 +67,10 @@ def _shapes(recorded: dict[str, dict[str, Any]]) -> dict[str, object]:
 @pytest.mark.real_binary
 def test_the_packs_still_write_the_shapes_that_are_recorded(tmp_path: Path) -> None:
     """A field that a pack renames, removes, adds, or gives another type is a difference here: record again, and the
-    other tests tell whether a reader misses it. What the facts say may differ."""
+    other tests tell whether a reader misses it. What the facts say may differ.
+
+    A changed world can fail this too, with no field changed: a walk's `facing` is null in some runs and an
+    object in others."""
     assert _shapes(record(tmp_path)) == _shapes(RECORDED)
 
 
@@ -78,7 +81,7 @@ def test_a_fact_of_every_kind_that_is_read_is_recorded() -> None:
 def test_every_kind_that_the_source_names_is_among_the_kinds_that_are_read() -> None:
     declared = {
         kind
-        for source in (REPOSITORY / "systems").rglob("*.rs")
+        for source in (REPOSITORY / "systems").rglob("src/**/*.rs")
         for kind in re.findall(
             r'EventTypeId::from_static\(\s*"([^"]+)"', source.read_text(encoding="utf-8")
         )

@@ -13,6 +13,7 @@ mineworld-decision = { workspace = true }
 # ARC-33 note of 2026-10-13). A model is installed by one line here and one there.
 mineworld-rule-controller = { workspace = true }
 mineworld-motivated = { workspace = true }
+mineworld-drive = { workspace = true }
 mineworld-price-reporter = { workspace = true }
 # The installed scheduled acts' adapters, one `act` line each in src/lib.rs (pr-scheduled-acts.md §4.3b).
 mineworld-scheduled = { workspace = true }

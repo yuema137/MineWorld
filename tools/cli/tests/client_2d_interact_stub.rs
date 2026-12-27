@@ -340,6 +340,17 @@ async fn the_panels_show_what_is_disclosed() {
             (
                 record(
                     me,
+                    "sent-invitations",
+                    json!({ "sent": [
+                        { "to": pia, "kind": "chess", "at": 0, "until": 32400, "declined": false },
+                        { "to": pia, "kind": "tea", "at": 0, "until": 32400, "declined": true },
+                    ] }),
+                ),
+                None,
+            ),
+            (
+                record(
+                    me,
                     "agenda",
                     json!({ "label": "visit", "place": place, "routine": "4",
                 "since": 28800, "until": 43200 }),
@@ -407,6 +418,10 @@ async fn the_panels_show_what_is_disclosed() {
     has("holdings", &["30", "2"]);
     has("acquaintances", &["Pia Stub"]);
     has("invitations", &["Pia Stub", "coffee"]);
+    has(
+        "sent-invitations",
+        &["You invited Pia Stub", "chess", "09:00", "declined", "tea"],
+    );
     has("agenda", &["visit", "08:00", "12:00"]);
     has("employment", &["90.00", "25200", "54000"]);
     has("shop", &["30", "2.50", "4"]);

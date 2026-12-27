@@ -360,8 +360,10 @@ def test_a_wording_varied_loop_escapes_the_repeat_guard_and_the_budget_bounds_it
     free, budgeted = Lane(tmp_path / "free"), Lane(tmp_path / "budgeted")
     for lane in (free, budgeted):
         lane.root.mkdir()
-    # 60 lines, one a step, are 30 minutes; without `--hush-at` the loop fills the day (2 884 consults) and shows no more.
-    free.run(1, free.config(), "--varied", "--hush-at", "60")
+    # The talk must pass 660 s. Two seats answer at each line's end (ARC-398), about 2 s a line (300 lines took 599 s), so
+    # 400 lines take about 800 s. Without `--hush-at` the loop fills the day and shows no more. No budget here: only the
+    # loop decides whether the talk gets there.
+    free.run(1, free.config(), "--varied", "--hush-at", "400")
     budgeted.run(1, budgeted.config(consult_minutes=11), "--varied")
     assert longest_talk(free) > 11 * 60, (
         "the known limit: without the budget the varied loop runs past 11 minutes"
@@ -400,4 +402,8 @@ def test_an_end_answer_is_a_farewell_the_world_accepts_and_the_parted_partner_is
         if decision["input"]["trigger"]["words"].startswith("Goodbye")
     ]
     assert not on_goodbye, "no consult was spent on a line from a partner who had taken leave"
-    assert sum(lane.counters(seat)["suppressed_closed"] for seat in SEATS) >= len(farewells)
+    # A seat stepped at a line's end (ARC-398) can be holding the goodbye when the world parts the pair: it is then
+    # dropped from the hold instead of suppressed on arrival. Either way it is counted, and cost nothing (above).
+    unconsulted = ("suppressed_closed", "dropped_held")
+    counted = sum(lane.counters(seat).get(name, 0) for seat in SEATS for name in unconsulted)
+    assert counted >= len(farewells)

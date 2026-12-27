@@ -25,7 +25,7 @@ agenda to me, and whether I am at its place. A world without the records renders
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple, cast
 
 from mineworld_sdk import door_names, ways
@@ -36,7 +36,7 @@ from pydantic import Field
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
-from mineworld_cognition.memory.names import NameBook, tag_label
+from mineworld_cognition.memory.names import NameBook, place_kind
 from mineworld_cognition.memory.render import worded
 
 DISPLAY_NAME_COMPONENT = "display-name"
@@ -59,6 +59,7 @@ ASLEEP_COMPONENT = "asleep"
 EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
 BALLOTS_COMPONENT = "ballots"
+SENT_INVITATIONS_COMPONENT = "sent-invitations"
 SLEEP = ActionTypeId("sleep")
 TALK = ActionTypeId("talk")
 END_CONVERSATION = ActionTypeId("end-conversation")
@@ -122,6 +123,14 @@ class Place(CognitionModel):
 
     label: str
     entity: EntityId
+    kind: str = Field(default="", exclude_if=lambda value: not value)
+    """What kind of place it is, by its tags (`public/shop/store`), when the label does not say it: every person knows
+    the kind of each place they can walk to, and a name alone does not tell it (`ARC-281`)."""
+
+    @property
+    def listed(self) -> str:
+        """How the list of places shows it: `Everyday Mart (public/shop/store)`."""
+        return f"{self.label} ({self.kind})" if self.kind else self.label
 
 
 class NextPart(CognitionModel):
@@ -186,6 +195,9 @@ class Situation(CognitionModel):
     governance: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The provisions and my open ballots, as `governance` discloses them to me (ARC-380), one line each;
     empty, and left out of the log, in a world without governance."""
+    invited: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """The invitations I made that still stand, as group-activity discloses them to me (operator,
+    2026-12-22), one line each; empty, and left out of the log, when none does."""
     speaking: tuple[SpeakingNow, ...] = Field(default=(), exclude_if=lambda value: not value)
     """Who is still speaking, me included, as conversation discloses it (`speaking`, CC-d §4.2): the floor is
     theirs until their line ends. Empty, and left out of the log, when nobody is."""
@@ -198,6 +210,14 @@ class Situation(CognitionModel):
     out of the log, without the record."""
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
+
+    def place_called(self, answer: str | None) -> Place | None:
+        """The listed place an answer names: by its label, or as the list shows it, with its kind. A label goes first: it
+        may look like another place with its kind."""
+        for place in sorted(self.places, key=lambda each: each.label != answer):
+            if answer in (place.label, place.listed):
+                return place
+        return None
 
     @staticmethod
     def of(
@@ -278,7 +298,7 @@ class Situation(CognitionModel):
             None if next_part is None else next_part.place,
             None if now_part is None or now_part.here else now_part.place,
         )
-        places = _places(known_ways, extras, names, home_id)
+        places = _places(known_ways, extras, names, home_id, _kinds(observation, known_ways))
         home = next((place for place in places if place.entity == home_id), None)
         return Situation(
             me=labels.get(observation.observer, names.person(observation.observer)),
@@ -303,6 +323,7 @@ class Situation(CognitionModel):
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
             governance=_governance(ballots),
+            invited=_invited(observation, labels, names),
             speaking=speaking,
             talk_after=talk_after,
             home=home,
@@ -410,6 +431,30 @@ def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
         lines.append(
             f"Ballot {ballot.get('ballot')} open{until}: {ballot.get('change')}"
             f" {ballot.get('provision')}; {voted}"
+        )
+    return tuple(lines)
+
+
+def _invited(
+    observation: Observation, labels: dict[EntityId, str], names: NameBook
+) -> tuple[str, ...]:
+    """One line per invitation I made that still stands: to whom, to do what, and whether they declined. The
+    pack discloses none that lapsed or was accepted; nothing is judged here."""
+    record = component(observation, SENT_INVITATIONS_COMPONENT)
+    entries = record.get("sent") if isinstance(record, dict) else None
+    lines: list[str] = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        to, kind = entry.get("to"), entry.get("kind")
+        entity, until = to.get("entity") if isinstance(to, dict) else to, whole(entry.get("until"))
+        if not isinstance(entity, str) or not isinstance(kind, str) or until is None:
+            continue
+        label = labels.get(EntityId(entity)) or names.person(EntityId(entity))
+        lines.append(
+            f"I invited {label} ({kind}): they declined"
+            if entry.get("declined") is True
+            else f"I invited {label} ({kind}): no answer yet, open until {clock(until)}"
         )
     return tuple(lines)
 
@@ -712,10 +757,12 @@ def _places(
     extras: tuple[EntityId | None, ...],
     names: NameBook,
     home: EntityId | None,
+    kinds: Mapping[EntityId, str],
 ) -> tuple[Place, ...]:
     """The places a `go` may name: `ways`, then those not among them of the next part, of the part in force when I
     am not there, and my home. My home is labelled first, so its label stays as it is and a place of the same name
-    takes the ` (n)` (D-LDL-1)."""
+    takes the ` (n)` (D-LDL-1). A place has its kind beside its name; one without a name is labelled by its kind
+    already, and of my home I know it."""
     entities = [way.place for way in known]
     for extra in (*extras, home):
         if extra is not None and extra not in entities:
@@ -732,7 +779,22 @@ def _places(
         name = names.place(entity)
         seen[name] = seen.get(name, 0) + 1
         labels[entity] = name if seen[name] == 1 else f"{name} ({seen[name]})"
-    return tuple(Place(label=labels[entity], entity=entity) for entity in entities)
+    return tuple(
+        Place(
+            label=labels[entity],
+            entity=entity,
+            kind="" if entity == home or kind == names.place(entity) else kind,
+        )
+        for entity in entities
+        for kind in (kinds.get(entity, ""),)
+    )
+
+
+def _kinds(observation: Observation, known: Sequence[ways.Way]) -> dict[EntityId, str]:
+    """What kind of place each place I perceive or can walk to is, by its tags. `ways` leaves out where I stand."""
+    seen = {each.id: each.tags for each in observation.entities if each.entity_type == PLACE}
+    seen |= {way.place: way.tags for way in known}
+    return {place: place_kind(tags) or "" for place, tags in seen.items()}
 
 
 def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, ...]:
@@ -756,9 +818,11 @@ def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, 
 def learn_from(observation: Observation, names: NameBook) -> None:
     """Teaches every disclosed display name first (R-P6-2), in observation order; then the name over each
     doorway of the observer's place (`door-names`, ARC-363); then labels each place that has no name yet by
-    its disclosed tags (D-P6-43): a perceived place's own tags, and each doorway's `to_tags`. A name always
-    wins over a tag label, and a tag label never replaces a name. The default name is taught, never a form
-    in another language: a seat has no language setting yet (pr-pdn OQ-3).
+    its disclosed tags (D-P6-43): a perceived place's own tags, each doorway's `to_tags`, and the tags of each
+    place I can walk to (`ways`, `ARC-281`: a person knows what kind of places their town has). A name always
+    wins over a tag label, and a tag label never replaces a name. What each kind of thing in the place's catalogue
+    is called is taught too, so a purchase remembered elsewhere still says what was bought. The default name is
+    taught, never a form in another language: a seat has no language setting yet (pr-pdn OQ-3).
 
     A host calls it before it absorbs facts perceived with the observation: a remembered line is stored as text, so a
     fact absorbed first would keep `somewhere` and `an amount` for ever (FR-1 B5)."""
@@ -773,6 +837,8 @@ def learn_from(observation: Observation, names: NameBook) -> None:
         names.learn(door.to, door.name)
     for unit, symbol, scale in _units(observation):
         names.learn_unit(unit, symbol, scale)
+    for kind, name in item_names(observation).items():
+        names.learn_kind(kind, name)
     for entity in observation.entities:
         if entity.entity_type == PLACE:
             _learn_tags(names, entity.id, entity.tags)
@@ -780,6 +846,8 @@ def learn_from(observation: Observation, names: NameBook) -> None:
             if record.component_type == PASSAGES_COMPONENT:
                 for place, tags in _doorway_tags(record.payload):
                     _learn_tags(names, place, tags)
+    for way in ways.of(observation):
+        _learn_tags(names, way.place, way.tags)
 
 
 def _units(observation: Observation) -> list[tuple[str, str, int]]:
@@ -803,7 +871,7 @@ def _units(observation: Observation) -> list[tuple[str, str, int]]:
 
 
 def _learn_tags(names: NameBook, place: EntityId, tags: Sequence[str]) -> None:
-    label = tag_label(tags)
+    label = place_kind(tags)
     if label is not None and names.name(place) is None:
         names.learn(place, label)
 

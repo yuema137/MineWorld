@@ -30,9 +30,11 @@ use mineworld_contracts::{
     ActionRequest, ActionResult, ActionTypeId, EntityId, EntityKey, EventEnvelope, SimDuration,
     WorldTime,
 };
-use mineworld_decision::{Consult, SeatModel, Seed, reply_instant};
+use mineworld_decision::{
+    Consult, Lattice, Occasions, ScheduledEntry, SeatModel, Seed, occasion_instant,
+};
 use mineworld_rule_controller::RuleController;
-use mineworld_server::{HostedAnswer, HostedController, WireObservation};
+use mineworld_server::{HostedAnswer, HostedController, NEVER, WireObservation};
 
 use crate::scheduled::SeatSchedule;
 
@@ -149,6 +151,11 @@ impl HostedController for ReactiveSeat {
 /// end of a line said to it, and at least one world second after the fact (a reply consult, `ARC-392`,
 /// `ARC-393`). The lattice and the reply consults are the adapter's and model-independent (SD-DLa-13); a walk is
 /// movement's to stride (`ARC-391`).
+///
+/// A model consulted on what its Person perceives ([`Occasions::Perceived`], `ARC-398`) is asked one second
+/// after each fact its Person perceives, at each change with time alone that the server's slot holds for it, as
+/// each scheduled act's window opens, and once when it is bound; its lattice runs only if it asks for one.
+/// Unlike `run`, the server promises no exact instant: a consult missed between two ticks is skipped.
 pub struct PacedSeat {
     model: Arc<dyn SeatModel>,
     seed: Seed,
@@ -171,6 +178,10 @@ pub struct PacedSeat {
     /// The seat's scheduled acts, shared by every controller the seat's factory builds, so a rebinding never
     /// forgets what was submitted (`pr-scheduled-acts.md` §4.2, D-SA-1); `None` for a seat without acts.
     schedule: Option<SharedSchedule>,
+    /// The model is consulted on what its Person perceives.
+    perceived: bool,
+    /// It has a lattice; always, unless `perceived`.
+    lattice: bool,
     /// The act the band asked for at the last consult, submitted once the world considers it.
     fired: Option<usize>,
 }
@@ -200,7 +211,10 @@ impl PacedSeat {
     ) -> Self {
         let scale = i64::from(pacing.scale.get());
         let pace = i64::from(pacing.pace.get()) * scale;
+        let perceived = model.occasions() == Occasions::Perceived;
         Self {
+            perceived,
+            lattice: !perceived || model.lattice() == Lattice::On,
             model,
             seed: Seed::new(pacing.seed),
             // Seat k's offset is k wall seconds too, so seats stay spread across ticks at any scale.
@@ -237,8 +251,18 @@ impl PacedSeat {
     fn on_lattice(&self, at: i64) -> bool {
         match self.last {
             None => at >= self.first,
+            Some(_) if !self.lattice => false,
             Some(last) => self.next_on(self.pace, last) <= at,
         }
+    }
+
+    /// A Perceived seat's scheduled act due now, without asking its model.
+    fn act_due(&mut self, observation: &WireObservation) -> Option<ActionRequest> {
+        let schedule = self.schedule.as_ref().filter(|_| self.perceived)?;
+        let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
+        let (index, request) = schedule.band.due(observation, &schedule.submitted)?;
+        self.fired = Some(index);
+        Some(request)
     }
 
     /// What the model is told at a deciding consult at `at`: the period, and the world time since the last
@@ -258,7 +282,20 @@ impl HostedController for PacedSeat {
     /// The first lattice instant `genesis + k + m·pace` strictly after `after`. A reply consult is the
     /// runtime's to hold (`heard`).
     fn next_consult(&self, after: WorldTime) -> WorldTime {
-        WorldTime::from_seconds(self.next_on(self.pace, after.seconds()))
+        // Without a lattice its first instant is still a consult: nothing has told it anything yet.
+        if self.lattice || self.last.is_none() {
+            return WorldTime::from_seconds(self.next_on(self.pace, after.seconds()));
+        }
+        let Some(schedule) = &self.schedule else {
+            return NEVER;
+        };
+        let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
+        let opens = schedule.band.acts().iter().map(ScheduledEntry::instant);
+        opens.filter(|at| *at > after).min().unwrap_or(NEVER)
+    }
+
+    fn notices_changes(&self) -> bool {
+        self.perceived
     }
 
     /// On the lattice, `decide`; at a reply consult the same, without the scheduled acts, which run on the
@@ -272,7 +309,7 @@ impl HostedController for PacedSeat {
         let decided = if lattice || reply {
             let asked = self.asked(at, observation);
             self.last_decided = Some(at);
-            match (&self.schedule, lattice) {
+            match (&self.schedule, lattice || self.perceived) {
                 (Some(schedule), true) => {
                     let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
                     let (decided, fired) =
@@ -285,7 +322,8 @@ impl HostedController for PacedSeat {
                 _ => self.model.decide(&asked),
             }
         } else {
-            None
+            // The window of a scheduled act opened, and nothing else called for the consult.
+            self.act_due(observation)
         };
         self.counting.consulted(decided)
     }
@@ -315,9 +353,9 @@ impl HostedController for PacedSeat {
     }
 
     /// A fact that addresses my Person asks for a reply consult, at the instant the model's reply rule names
-    /// (`mineworld_decision::reply_instant`: at the line's end, and at least one world second after it).
+    /// (`mineworld_decision::occasion_instant`: at the line's end, and at least one world second after it).
     fn heard(&mut self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
-        reply_instant(&*self.model, observer, fact)
+        occasion_instant(&*self.model, observer, fact)
     }
 
     fn replying(&mut self) {

@@ -20,9 +20,10 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `opened-units`   | inventory      | the holder           | `ItemCount.opened` in `MeLine.holdings` |
 | `employment`     | employment     | the employee         | `MeLine.job`                 |
 | `agenda`         | schedule       | the person           | `MeLine.agenda`, `MeLine.plans` |
-| `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`  |
+| `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`, `MeLine.places` |
 | `acquaintances`  | relationships  | the holder           | `MeLine.acquaintances`       |
 | `invitations`    | group-activity | the invitee          | `MeLine.invitations`         |
+| `sent-invitations` | group-activity | the inviter        | `MeLine.sent_invitations`    |
 | `participation`  | group-activity | anyone perceiving    | `MeLine.doing`, `PersonLine.doing` |
 | `item-catalogue` | item           | anyone in the place  | `ItemCount.name`, `AskLine.name`, `OfferLine.about_names`, `inspect(item)` |
 | `loose-objects`  | bodies         | anyone in the place  | `OfferLine.about_names`, `inspect(item)` (the object's tags) |
@@ -93,6 +94,7 @@ from mineworld_agent.models import (
     ProposalLine,
     ProposalsLine,
     SeatedLine,
+    SentInvitationLine,
     SitPointLine,
     TopicLine,
     WealthLine,
@@ -632,6 +634,34 @@ def invitations(refs: RefTable, me: PerceivedEntity | None) -> list[InvitationLi
         out.append(
             InvitationLine(
                 by=who, kind=WorldText(text=kind, by=who, kind="label"), at=at, until=until
+            )
+        )
+    return out
+
+
+def sent_invitations(refs: RefTable, me: PerceivedEntity | None) -> list[SentInvitationLine]:
+    """The invitations I made, as the `sent-invitations` record lists them; an entry that does not read is
+    left out. Whether one has lapsed is the pack's to say: it stops disclosing it."""
+    found = _obj(payload(me, "sent-invitations"))
+    out: list[SentInvitationLine] = []
+    for entry in _list(None if found is None else found.get("sent")):
+        line = _obj(entry)
+        if line is None:
+            continue
+        to, kind = entity_id(line.get("to")), line.get("kind")
+        at, until = _int(line.get("at")), _int(line.get("until"))
+        declined = line.get("declined")
+        if to is None or not isinstance(kind, str) or at is None or until is None:
+            continue
+        if not isinstance(declined, bool):
+            continue
+        out.append(
+            SentInvitationLine(
+                to=refs.ref(to),
+                kind=WorldText(text=kind, kind="label"),
+                at=at,
+                until=until,
+                declined=declined,
             )
         )
     return out

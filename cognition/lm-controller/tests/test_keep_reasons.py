@@ -38,7 +38,9 @@ from reasons_town import (
     Town,
     answer,
     bob_says,
+    bought_row,
     handed,
+    heard_row,
     resumed,
     seen,
     sold,
@@ -51,6 +53,7 @@ from test_lockstep_seat import INSTANCE, hello, serve
 from test_speaking_hold import _settle  # pyright: ignore[reportPrivateUsage]
 
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
+from mineworld_cognition.controller import recollection
 from mineworld_cognition.controller.choice import SocialChoice, parse_choice
 from mineworld_cognition.controller.log import read_decisions, replay_log
 from mineworld_cognition.controller.parts_choice import PartsChoice, parse_parts
@@ -281,6 +284,60 @@ def test_a_reason_never_takes_the_place_of_a_memory(tmp_path: Path) -> None:
     assert beside and room <= REASONS_BYTES
     bought = [line for line in reasoned if "I bought" in line.text]
     assert bought[: len(beside)] == beside, "the newest stand first in the last day"
+
+
+@both_forms
+def test_a_reason_stands_beside_the_row_that_replaces_my_memory_of_the_act(
+    tmp_path: Path, form: str
+) -> None:
+    """With the world's own memory of me (`ARC-405`) a purchase is told under "What I did and know" and no longer under
+    "The last day". Its reason goes with it, and is said once."""
+    model = Model(form, answer(form, "buy", "to have for lunch"))
+    row = bought_row("100", 30)
+    _serve(tmp_path, form, model, _sets_out(), step(60, bob_says("200", 60), bread=1, known=[row]))
+    prompt = model.prompts[1]
+    day, known = prompt.index("The last day:"), prompt.index("What I did and know:")
+    line = "Day 1 00:00: I bought Bread for 200. (to have for lunch)"
+    assert day < known < prompt.index(line) < prompt.index("WHAT JUST HAPPENED")
+    assert prompt.count("(to have for lunch)") == 1 and prompt.count("I bought Bread") == 1
+    assert "I still have: Bread (I got it to have for lunch)." in prompt
+
+
+def test_reasons_come_after_the_recollection_and_cost_it_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both switched on, on a page too small for every row: the same memories and the same rows with reasons as without,
+    and the reasons over and above the page, within their own 640 bytes. Put in first, they would push rows out."""
+
+    def life(name: str, why: str | None) -> MemorySection:
+        model = Model(ONE_ACT, *[answer(ONE_ACT, "buy", why)] * 6)
+        frames = [
+            step(
+                30 * n,
+                bob_says(str(100 * n - 50), 30 * n),
+                known=[heard_row(m) for m in range(8)]
+                + [bought_row(str(100 * m), 30 * m) for m in range(1, n)],
+            )
+            for n in range(1, 7)
+        ]
+        _serve(tmp_path / name, ONE_ACT, model, *frames)
+        return read_decisions(_log(tmp_path / name))[-1].input.memory
+
+    def rows(section: MemorySection) -> list[SectionLine]:
+        return [line for line in section.lines if line.level == recollection.KEY]
+
+    def size(section: MemorySection) -> int:
+        return len(section.render().encode())
+
+    roomy = life("roomy", None)
+    page = size(roomy) - 100
+    monkeypatch.setattr(recollection, "MEMORY_BYTES", page)
+    reasoned, plain = life("with", "to have for lunch with Bob"), life("without", None)
+    assert 5 < len(rows(plain)) < len(rows(roomy)), "some rows gave way, and none of my purchases"
+    assert [line.text for line in reasoned.lines] == [line.text for line in plain.lines]
+    beside = [line.text for line in rows(reasoned) if line.reason is not None]
+    assert beside == [line.text for line in rows(reasoned) if line.mine] and len(beside) == 5
+    assert size(plain) <= page < size(reasoned) <= page + REASONS_BYTES
 
 
 def test_reasons_beside_memories_stop_at_their_own_bound() -> None:

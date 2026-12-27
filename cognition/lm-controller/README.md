@@ -123,8 +123,8 @@ which stores each perceived fact once for every seat that holds it; `[memory] sh
 per seat and changes nothing a seat remembers. A memory file from before schema 4
 is refused; delete it and the seat rebuilds its memory from the perceived stream. Facts become one-line
 records, then episodes, weekly chapters and what it knows of each person, every line citing the Event
-IDs it stands for. The memory part of a decision's context stays under 6 000 bytes however long the
-world has run, and is written with no model; optional prose through the `summarize` tier never changes
+IDs it stands for. The memory part of a decision's context stays under 6 000 bytes (a person's own
+reasons, off by default, add at most 640) however long the world has run, and is written with no model; optional prose through the `summarize` tier never changes
 a citation. Specification:
 [`pr-s10-p4-memory.md`](../../.structured-coding/plans/mvp0/pr-s10-p4-memory.md). A world chooses each
 seat's memory stack in `decisions.yaml` `memory: scopes`; the scopes and their parameters are in the
@@ -192,7 +192,7 @@ MINEWORLD_INVITE=<the server's invite> python -m mineworld_cognition --config co
   of its routine in force now and whether it is there, and when a `sleep-until` ends. Nothing reminds it to eat or
   sleep: it thinks when it is spoken to or someone comes in, when a word of how it feels changes (or it wakes), when a
   walk it chose ends, and when a part of its own agenda begins; plus, for now, an interim rhythm
-  (`think_every_minutes`, default 60, `0` off). Never while asleep, and it is not consulted about arrivals while
+  (`think_every_minutes`, off by default). Never while asleep, and it is not consulted about arrivals while
   asleep. `[controller] daily_life = false` turns the walk, agenda and rhythm consults off. The rules, defaults
   and their sources:
   [`pr-lm-daily-life.md`](../../.structured-coding/plans/research-use/pr-lm-daily-life.md).

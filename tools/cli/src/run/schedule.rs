@@ -5,9 +5,8 @@
 //!               cognition process hosts a seat; every pace / period-th round is the lattice
 //! the lattice   a deciding consult; between lattice instants only an external lockstep seat (its step) is
 //!               consulted — movement strides every walk itself (ARC-391)
-//! replies       a reply consult one world second after a fact addressed the seat (run/replies.rs), run in
-//!               (instant, roster) order between the rounds, and merged into a round's consult at the same
-//!               (instant, seat)
+//! occasions     the consults the world's facts and passing time owe a seat (run/occasions.rs), run in (instant,
+//!               roster) order between the rounds, and merged into a round's consult at the same (instant, seat)
 //! resume        a position (instant, roster k), not an instant: consults may share an instant (D-b-5)
 //! ```
 //!
@@ -17,13 +16,19 @@ use std::path::Path;
 use std::sync::Arc;
 
 use mineworld_contracts::{EntityId, EntityKey, EventEnvelope, SimDuration, WorldTime};
-use mineworld_decision::{SeatModel, Seed};
-use mineworld_persistence::{Durability, PersistenceBackend, SqliteBackend, format};
+use mineworld_decision::{Lattice, SeatModel, Seed};
+use mineworld_kernel::World;
+use mineworld_persistence::{
+    Durability, PersistenceBackend, SqliteBackend, WorldRevision, format, world_before,
+};
+use mineworld_presence::audience::Whereabouts;
+use mineworld_presence::occasion::OccasionProvider;
+use mineworld_worldpack::WorldPack;
 
-use super::consult::{Consult, Fallback, Kind};
+use super::consult::{Consult, Fallback};
 use super::host::RunHost;
-use super::replies::{Position, Replies};
-use super::{BUCKET_DAYS, Begun, DAY, Tally, instant, stopped};
+use super::occasions::{Asks, Occasions, Owed, Position, Seat};
+use super::{BUCKET_DAYS, Begun, DAY, Tally, described, instant, stopped};
 use crate::lockstep::Hosting;
 use crate::scheduled::SeatSchedule;
 
@@ -45,41 +50,115 @@ pub(super) struct ConsultSchedule<'a> {
     pub(super) start: Position,
 }
 
+/// What moves as the loop goes: the world, the tally, the seats' scheduled acts and the next day to print.
+pub(super) struct Going<'a> {
+    pub(super) begun: &'a mut Begun,
+    pub(super) tally: &'a mut Tally,
+    pub(super) schedules: &'a mut [Option<SeatSchedule>],
+    pub(super) next_day: i64,
+}
+
+/// How a consult schedule begins, besides its cadence.
+pub(super) struct Beginning<'a> {
+    /// The save a resumed world's occasions are recomputed from.
+    pub(super) save: Option<&'a Path>,
+    /// Whether the cognition process hosts the external seats.
+    pub(super) lockstep: bool,
+    /// The head's request was an external seat's, whose step is taken again (`ARC-383`).
+    pub(super) restep_head: bool,
+    /// `--lattice`: for the seats consulted on what they perceive, instead of their model's own choice.
+    pub(super) lattice: Option<Lattice>,
+    /// The world's pack, which composes the world a resumed one stood at before its head.
+    pub(super) pack: &'a WorldPack,
+    /// The packs' host-only scheduling channel (`ARC-398`).
+    pub(super) providers: Vec<Box<dyn OccasionProvider>>,
+}
+
 impl ConsultSchedule<'_> {
-    /// Sets the start position and the reply consults each in-process seat is owed: none for a new world; for a
-    /// resumed save, recomputed from its facts (N1). `restep_head`: the head's request was an external seat's,
-    /// whose step is taken again (`ARC-383`).
+    /// Sets the start position and the occasions each in-process seat is owed: a new world's first consults;
+    /// for a resumed save, recomputed from its facts and its state (N1).
     pub(super) fn begin(
         &mut self,
         begun: &mut Begun,
-        save: Option<&Path>,
-        lockstep: bool,
-        restep_head: bool,
+        schedules: &[Option<SeatSchedule>],
+        beginning: Beginning<'_>,
     ) -> Result<(), String> {
+        let Beginning {
+            save,
+            lockstep,
+            restep_head,
+            lattice,
+            pack,
+            providers,
+        } = beginning;
         self.start = start_position(begun, self.observers, restep_head);
-        begun.replies = Replies::new(
-            (0..self.seats.len())
-                .map(|k| {
-                    let hosted = lockstep && self.external.contains(&k);
-                    let model = self.models[k].as_ref().filter(|_| !hosted)?;
-                    Some((self.observers[k], Arc::clone(model)))
-                })
-                .collect(),
-        );
+        let seats = (0..self.seats.len())
+            .map(|k| {
+                if lockstep && self.external.contains(&k) {
+                    return Some(Seat::external(self.observers[k]));
+                }
+                let model = self.models[k].as_ref()?;
+                let acts = schedules[k]
+                    .iter()
+                    .flat_map(|schedule| schedule.band.acts());
+                let opens = acts.map(|act| act.instant().seconds()).collect();
+                Some(Seat::new(
+                    self.observers[k],
+                    Arc::clone(model),
+                    lattice,
+                    opens,
+                ))
+            })
+            .collect();
+        let whereabouts = Whereabouts::from_world(&begun.driven.world().read());
+        begun.occasions = Occasions::new(seats, providers, whereabouts, self.genesis, self.start);
+        if restep_head {
+            begun.occasions.step_again(self.start);
+        }
+        if lattice.is_some() && !begun.occasions.perceiving() {
+            return Err(
+                "[mineworld] --lattice: no seat's model is consulted on what its Person perceives, so every \
+                 seat needs its lattice"
+                    .to_owned(),
+            );
+        }
         if let (Some(save), true) = (save, begun.how.starts_with("resumed")) {
-            // The world's own longest line (CC-d): a reply consult is due at a line's end, up to that long
-            // after the line began.
-            let longest_line =
-                mineworld_conversation::max_line_duration(&begun.driven.world().read());
-            let facts = facts_since(
-                save,
-                Replies::look_back_from(self.start, self.pace, longest_line),
-            )?;
-            begun
-                .replies
-                .resumed(facts, self.start, self.genesis, self.pace);
+            self.recall(save, pack, begun)?;
         }
         Ok(())
+    }
+
+    /// What a resumed run is owed, from the save's log, streamed one sealed block at a time (`ARC-89`), and then
+    /// from the state it left the world in.
+    fn recall(&self, save: &Path, pack: &WorldPack, begun: &mut Begun) -> Result<(), String> {
+        // The world's own longest line (CC-d): a reply consult is due at a line's end, up to that long
+        // after the line began.
+        let longest_line = mineworld_conversation::max_line_duration(&begun.driven.world().read());
+        let from = Occasions::look_back_from(self.start, self.pace, longest_line);
+        let decoded = |bytes: &[u8]| format::decode::<EventEnvelope>(bytes, "fact");
+        let backend = SqliteBackend::open(save, Durability::ProcessCrash).map_err(stopped)?;
+        let genesis = backend.facts_of(WorldRevision::GENESIS).map_err(stopped)?;
+        let began = genesis
+            .last()
+            .map(|fact| decoded(&fact.bytes))
+            .transpose()
+            .map_err(stopped)?
+            .map(|fact| fact.id());
+        begun.occasions.resume(self.start, self.genesis, self.pace);
+        for fact in backend.facts_after(None).map_err(stopped)? {
+            let fact = decoded(&fact.map_err(stopped)?.bytes).map_err(stopped)?;
+            begun.occasions.recall(&fact, self.start, from, began);
+        }
+        let now = WorldTime::from_seconds(self.start.0);
+        let before = if begun.occasions.watching() && self.start.0 > self.genesis {
+            let composed = pack.compose().map_err(described)?;
+            world_before(&backend, composed.world, now).map_err(stopped)?
+        } else {
+            None
+        };
+        let before = before.as_ref().map(World::read);
+        let world = begun.driven.world().read();
+        begun.occasions.settle(&world, before.as_ref(), self.start)
     }
 
     /// The first day whose line this invocation prints.
@@ -90,11 +169,8 @@ impl ConsultSchedule<'_> {
     /// Every consult from the start to the end, in time order, ties by roster.
     pub(super) fn run(
         &self,
-        begun: &mut Begun,
-        tally: &mut Tally,
-        schedules: &mut [Option<SeatSchedule>],
+        going: &mut Going<'_>,
         hosting: &mut Option<Hosting>,
-        next_day: &mut i64,
     ) -> Result<(), String> {
         let seat_count = i64::try_from(self.seats.len()).unwrap_or(i64::MAX);
         let per_pace = self.pace.seconds() / self.round.seconds();
@@ -110,103 +186,106 @@ impl ConsultSchedule<'_> {
                     round,
                     self.round.seconds(),
                 );
-                // The reply consults ordered before this one go first, in time order, ties by roster (ARC-392).
-                self.replies_before((at.min(self.end), k), begun, tally, schedules, next_day)?;
+                // The occasions ordered before this consult go first, in time order, ties by roster (ARC-392).
+                self.occasions_before((at.min(self.end), k), going, hosting)?;
                 if at >= self.end {
                     return Ok(());
                 }
-                self.round_consult(k, at, lattice, begun, tally, schedules, hosting, next_day)?;
+                self.at_position((at, k), lattice, going, hosting)?;
             }
         }
         Ok(())
     }
 
-    /// Seat `k`'s round instant `at`: its lattice consult, a reply consult owed there, or an external seat's step —
-    /// or nothing.
-    #[allow(clippy::too_many_arguments)]
-    fn round_consult(
+    /// Everything seat `k` is consulted for at `at`: whatever it is owed there and, at a round's own instant
+    /// (`lattice`: is it one, and does the lattice fall there), that round. One consult.
+    fn at_position(
         &self,
-        k: usize,
-        at: i64,
+        (at, k): Position,
         lattice: bool,
-        begun: &mut Begun,
-        tally: &mut Tally,
-        schedules: &mut [Option<SeatSchedule>],
+        going: &mut Going<'_>,
         hosting: &mut Option<Hosting>,
-        next_day: &mut i64,
     ) -> Result<(), String> {
-        let hosted = hosting.is_some() && self.external.contains(&k);
-        // A seat whose fallback chain ends at `none` is never consulted, unless the cognition process hosts it.
-        if self.models[k].is_none() && !hosted {
-            return Ok(());
+        let owed = going.begun.occasions.take((at, k));
+        match hosting.as_mut().filter(|_| self.external.contains(&k)) {
+            Some(hosting) => self.step_hosted((at, k), lattice, owed, going, hosting),
+            None => self.in_process((at, k), lattice, owed, going),
         }
-        // A reply consult owed at this very consult is this consult (ARC-392).
-        let reply = !hosted && begun.replies.take((at, k));
-        // Between lattice instants only a seat owed a reply is consulted, or an external seat in lockstep, which is
-        // stepped at every step instant (Q-MA3b-1). Nobody is asked for a stride (ARC-391).
-        if (at, k) < self.start || (!lattice && !reply && !hosted) {
-            return Ok(());
-        }
-        self.days_to(at, begun, tally, next_day);
-        let fired = begun.advance_to(WorldTime::from_seconds(at))?;
-        tally.facts(&fired);
-        let bucket = (at - self.genesis) / (BUCKET_DAYS * DAY);
-        // The handback that hands this instant to the seat's fallback, journaled with each of its requests (MC-0).
-        let mut handed = None;
-        if let (true, Some(hosting)) = (hosted, hosting.as_mut()) {
-            let seat = &self.seats[k];
-            let mut host = RunHost {
-                begun,
-                tally,
-                seat,
-                bucket,
-                schedule: schedules[k].as_mut(),
-            };
-            let handback = hosting.step(&mut host, (k, seat, self.observers[k]), at)?;
-            // A handback runs the fallback at this same instant, exactly as for a rule seat (§4.3): on the lattice.
-            if handback.is_none() || !lattice {
-                return Ok(());
-            }
-            handed = handback;
-        }
+    }
+
+    /// One consult of a seat `run` drives itself, at the lattice (`lattice`) or for what it is owed there —
+    /// or nothing: a seat whose fallback chain ends at `none` is never consulted, nobody is asked for a stride
+    /// (ARC-391), and one before this invocation's `start` was made by the invocation that recorded its fact.
+    fn in_process(
+        &self,
+        (at, k): Position,
+        lattice: bool,
+        owed: Owed,
+        going: &mut Going<'_>,
+    ) -> Result<(), String> {
         let Some(model) = &self.models[k] else {
             return Ok(());
         };
-        let kind = match (lattice, reply) {
-            (true, _) => Kind::Lattice,
-            (false, true) => Kind::Reply,
-            (false, false) => return Ok(()),
+        if (at, k) < self.start || !going.begun.occasions.calls(k, lattice, owed) {
+            return Ok(());
+        }
+        self.reach(at, going)?;
+        let asks = going.begun.occasions.asks(k, at, owed, lattice);
+        if asks == Asks::NOTHING {
+            return Ok(());
+        }
+        let elapsed = going.begun.occasions.elapsed(k, at, self.pace);
+        self.consult((at, k), asks, elapsed, None)
+            .run(&**model, self.seed, self.pace, going)
+    }
+
+    /// One step of a seat the cognition process hosts, at every step instant (Q-MA3b-1) and whenever its
+    /// Person's state changes with time alone (D-MT2-7), and the consult of its fallback when it is handed back
+    /// on the lattice.
+    fn step_hosted(
+        &self,
+        (at, k): Position,
+        lattice: bool,
+        owed: Owed,
+        going: &mut Going<'_>,
+        hosting: &mut Hosting,
+    ) -> Result<(), String> {
+        if (at, k) < self.start {
+            return Ok(());
+        }
+        self.reach(at, going)?;
+        if owed.changed {
+            going.begun.occasions.stepped(k);
+        }
+        let seat = &self.seats[k];
+        let mut host = RunHost {
+            begun: &mut *going.begun,
+            tally: &mut *going.tally,
+            seat,
+            bucket: self.bucket(at),
+            schedule: going.schedules[k].as_mut(),
+        };
+        let handback = hosting.step(&mut host, (k, seat, self.observers[k]), at)?;
+        // A handback runs the fallback at this same instant, exactly as for a rule seat (§4.3): on the lattice.
+        // It is journaled with each of the fallback's requests (MC-0).
+        let (Some(handback), true, Some(model)) = (handback, lattice, &self.models[k]) else {
+            return Ok(());
+        };
+        let fallback = Fallback {
+            hosting,
+            k,
+            handback,
         };
         // An external seat's fallback is told one pace: the cognition process, not this loop, tracks it.
-        let elapsed = if hosted {
-            self.pace
-        } else {
-            begun.replies.elapsed(k, at, self.pace)
-        };
-        let fallback = handed
-            .zip(hosting.as_mut())
-            .map(|(handback, hosting)| Fallback {
-                hosting,
-                k,
-                handback,
-            });
-        self.consult(k, at, kind, elapsed, bucket, fallback).run(
-            &**model,
-            schedules[k].as_mut(),
-            self.seed,
-            self.pace,
-            begun,
-            tally,
-        )
+        self.consult((at, k), Asks::LATTICE, self.pace, Some(fallback))
+            .run(&**model, self.seed, self.pace, going)
     }
 
     fn consult<'a>(
         &'a self,
-        k: usize,
-        at: i64,
-        kind: Kind,
+        (at, k): Position,
+        asks: Asks,
         elapsed: SimDuration,
-        bucket: i64,
         fallback: Option<Fallback<'a>>,
     ) -> Consult<'a> {
         Consult {
@@ -214,11 +293,23 @@ impl ConsultSchedule<'_> {
             k,
             observer: self.observers[k],
             at,
-            kind,
+            asks,
             elapsed,
-            bucket,
+            bucket: self.bucket(at),
             fallback,
         }
+    }
+
+    fn bucket(&self, at: i64) -> i64 {
+        (at - self.genesis) / (BUCKET_DAYS * DAY)
+    }
+
+    /// Advances the world to `at`, printing the days it passes and counting what fired.
+    fn reach(&self, at: i64, going: &mut Going<'_>) -> Result<(), String> {
+        self.days_to(at, going.begun, going.tally, &mut going.next_day);
+        let fired = going.begun.advance_to(WorldTime::from_seconds(at))?;
+        going.tally.facts(&fired);
+        Ok(())
     }
 
     /// Prints each day's line once the loop reaches its first instant.
@@ -229,39 +320,41 @@ impl ConsultSchedule<'_> {
         }
     }
 
-    /// Runs every reply consult owed before `position`, in order. One owed before this invocation's `start`
-    /// was run by the invocation that recorded its fact; one at or after the end is the next invocation's.
-    fn replies_before(
+    /// Runs every consult owed before `position`, in order; one at or after the end is the next invocation's.
+    ///
+    /// With a seat consulted on what its Person perceives, the world is stepped from one scheduled instant to
+    /// the next, so that each fact is heard — and the channel asked again — before anything later happens.
+    /// Without one it moves from consult to consult, as it always did.
+    fn occasions_before(
         &self,
         position: Position,
-        begun: &mut Begun,
-        tally: &mut Tally,
-        schedules: &mut [Option<SeatSchedule>],
-        next_day: &mut i64,
+        going: &mut Going<'_>,
+        hosting: &mut Option<Hosting>,
     ) -> Result<(), String> {
-        while let Some((at, k)) = begun.replies.next_before(position) {
-            if (at, k) < self.start || at >= self.end {
+        let watching = going.begun.occasions.watching();
+        loop {
+            going.begun.refresh_occasions()?;
+            let owed = going
+                .begun
+                .occasions
+                .first()
+                .filter(|owed| *owed < position);
+            let until = owed.map_or(position.0, |(at, _)| at);
+            if watching
+                && let Some(next) = going.begun.driven.world().next_instant()
+                && next.seconds() < until
+            {
+                self.reach(next.seconds(), going)?;
                 continue;
             }
-            let Some(model) = &self.models[k] else {
-                continue;
+            let Some((at, k)) = owed else {
+                return Ok(());
             };
-            self.days_to(at, begun, tally, next_day);
-            let fired = begun.advance_to(WorldTime::from_seconds(at))?;
-            tally.facts(&fired);
-            let elapsed = begun.replies.elapsed(k, at, self.pace);
-            let bucket = (at - self.genesis) / (BUCKET_DAYS * DAY);
-            self.consult(k, at, Kind::Reply, elapsed, bucket, None)
-                .run(
-                    &**model,
-                    schedules[k].as_mut(),
-                    self.seed,
-                    self.pace,
-                    begun,
-                    tally,
-                )?;
+            if at >= self.end {
+                return Ok(());
+            }
+            self.at_position((at, k), false, going, hosting)?;
         }
-        Ok(())
     }
 }
 
@@ -278,19 +371,4 @@ fn start_position(begun: &Begun, observers: &[EntityId], restep_head: bool) -> P
         Some(k) => (begun.start - 1, if restep_head { k } else { k + 1 }),
         None => (begun.start, 0),
     }
-}
-
-/// A save's facts recorded at or after `from`, in log order: what a resume recomputes its reply consults from.
-fn facts_since(save: &Path, from: i64) -> Result<Vec<EventEnvelope>, String> {
-    let backend = SqliteBackend::open(save, Durability::ProcessCrash).map_err(stopped)?;
-    let mut kept = Vec::new();
-    // Streamed, one sealed block at a time (`ARC-89`); only the tail is kept.
-    for fact in backend.facts_after(None).map_err(stopped)? {
-        let fact: EventEnvelope =
-            format::decode(&fact.map_err(stopped)?.bytes, "fact").map_err(stopped)?;
-        if fact.at().seconds() >= from {
-            kept.push(fact);
-        }
-    }
-    Ok(kept)
 }

@@ -106,7 +106,7 @@ class SectionHeading(CognitionModel):
 
 REASONS_BYTES = 640
 """All reasons beside memories together (`with_reasons`), in UTF-8 bytes with their brackets: over and above the section's
-budgets, so that a reason never costs a memory. A proposed exception to ARC-59's bound (`ARC-402`, item 9)."""
+budgets, so that a reason never costs a memory. An exception to ARC-59's bound (`ARC-402`, item 9)."""
 
 
 class MemorySection(CognitionModel):
@@ -119,7 +119,7 @@ class MemorySection(CognitionModel):
 
     def render(self, *, for_model: bool = False) -> str:
         """One header per non-empty section, one line per entry: the person scope's five in `BUDGETS`'
-        order, then each of `sections`; at most 6 000 bytes. `for_model` (the consult prompt) shows every line
+        order, then each of `sections`; at most 6 000 bytes, and `REASONS_BYTES` more with reasons. `for_model` (the consult prompt) shows every line
         without its token: the model cites by quoting a line's words, and the controller resolves the quote to
         the line (`quoted`; DM-20261128-4 A2', operator 2026-11-29). Every other reader sees every token."""
         out: list[str] = []
@@ -140,14 +140,14 @@ class MemorySection(CognitionModel):
         """The distinct tokens of the citable lines (`citable`) that `holds` the quote (DM-20261128-4 A2', §11.12
         to §11.14, §11.17). Empty when none does, and for a quote of fewer than `QUOTE_MIN_WORDS` words; more than
         one when the quote does not tell lines apart."""
+        return tuple(dict.fromkeys(line.citation.token() for line in self.holding(quote)))
+
+    def holding(self, quote: str) -> tuple[SectionLine, ...]:
+        """The citable lines that `holds` the quote, in render order: another line of the same fact is not one."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
-        tokens: dict[str, None] = {}
-        for line in self.lines:
-            if citable(line) and holds(line.text, wanted):
-                tokens.setdefault(line.citation.token(), None)
-        return tuple(tokens)
+        return tuple(line for line in self.lines if citable(line) and holds(line.text, wanted))
 
     def quotes_my_own(self, quote: str) -> bool:
         """Whether the quote is held only by lines of my own acts or words (`SectionLine.mine`), which are never

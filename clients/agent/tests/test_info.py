@@ -234,6 +234,102 @@ def test_invitations_to_me_name_the_inviter_and_the_activity() -> None:
     assert invitation.kind.by == invitation.by and (invitation.at, invitation.until) == (3, 900)
 
 
+def sent(entries: int) -> Raw:
+    value = rich()
+    made = [
+        {
+            "to": ref(str(50_000 + n)),
+            "kind": f"tea-{n}",
+            "at": 5,
+            "until": 1_805,
+            "declined": n == 1,
+        }
+        for n in range(entries)
+    ]
+    plant(value, ME, "sent-invitations", {"sent": made})
+    return value
+
+
+def test_invitations_i_made_name_the_invitee_and_whether_they_declined() -> None:
+    shown, _, refs = view(sent(2))
+    asked, refused = shown.me.sent_invitations
+    assert asked.to == of(refs, "50000") and asked.kind.text == "tea-0"
+    assert (asked.at, asked.until, asked.declined) == (5, 1_805, False)
+    assert refused.to == of(refs, "50001") and refused.declined
+    # Without the record a view says nothing of it: views of worlds that never invite are unchanged.
+    assert "sent_invitations" not in view(rich())[0].model_dump(mode="json")["me"]
+
+
+def test_places_beyond_my_exits_say_what_kind_they_are_and_can_be_walked_to() -> None:
+    """The operator's ruling of 2026-12-22 (F-MT2-36, `ARC-281`): every Controller knows what kind of place each
+    place it can walk to is. A place behind an exit is named there, and not twice."""
+    value = rich()
+    here, _, _ = view(value)
+    next_door = here.here.exits[0].leads_to
+    raw_next_door = next(
+        door["to"]["entity"]
+        for door in component(entity(value, value["self_location"]["place"]["entity"]), "passages")[
+            "leads_to"
+        ]
+    )
+    far = [
+        {"place": typed(raw_next_door, "place"), "doors": 1, "length": 10, "tags": ["street"]},
+        {"place": typed("70001", "place"), "doors": 2, "length": 20, "tags": ["cafe", "public"]},
+        {"place": typed("70002", "place"), "doors": 2, "length": 30},
+    ]
+    plant(value, ME, "ways", far)
+    _, rendered, refs = view(value)
+    assert next_door.ref == of(refs, raw_next_door)
+    cafe, plain = (
+        rendered.places
+    )  # this view is full, so they stand on a page of their own (the next test)
+    assert cafe.ref == of(refs, "70001") and [tag.text for tag in cafe.labels] == ["cafe", "public"]
+    assert plain.ref == of(refs, "70002") and plain.labels == []
+
+
+def test_the_places_give_way_to_everything_else_in_a_full_view_and_none_is_lost() -> None:
+    """A live world lost its `walk-to` offer from the first page when the places took its room."""
+
+    def town(places: int) -> dict[str, Any]:
+        value = sent(60)
+        far = [
+            {"place": typed(str(70000 + n), "place"), "doors": 2, "length": n, "tags": ["cafe"]}
+            for n in range(places)
+        ]
+        plant(value, ME, "ways", far)
+        return value
+
+    without, _, _ = view(town(0))
+    shown, rendered, refs = view(town(32))
+    assert shown.offers == without.offers and shown.here.people == without.here.people
+    seen = [place.ref for place in shown.me.places]
+    assert len(seen) < 32, "the view was not full"
+    pending = [page for page in shown.more if page.list == "places"]
+    while pending:
+        page = page_of(rendered, pending.pop(), MOMENT, INBOX, Caps())
+        seen += [place.ref for place in page.me.places]
+        pending += [more for more in page.more if more.list == "places"]
+    assert seen == [of(refs, str(70000 + n)) for n in range(32)], "every place exactly once"
+
+
+def test_a_change_to_the_invitations_i_made_answers_a_whole_view() -> None:
+    refs = RefTable()
+    before = render(decoded(sent(1)), refs, 1, True)
+    after = render(decoded(sent(2)), refs, 2, True)
+    assert delta_of(before, after, MOMENT, INBOX, Caps()) is None
+
+
+def test_many_invitations_i_made_page_and_none_is_lost() -> None:
+    shown, rendered, _ = view(sent(60))
+    seen = [i.to for i in shown.me.sent_invitations]
+    pending = [p for p in shown.more if p.list == "sent_invitations"]
+    while pending:
+        page = page_of(rendered, pending.pop(), MOMENT, INBOX, Caps())
+        seen += [i.to for i in page.me.sent_invitations]
+        pending += [p for p in page.more if p.list == "sent_invitations"]
+    assert len(seen) == len(set(seen)) == 60, "every invitation exactly once"
+
+
 def test_what_people_and_i_are_doing() -> None:
     shown, _, refs = view(rich())
     alice = next(p for p in shown.here.people if p.ref == of(refs, ALICE))

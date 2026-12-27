@@ -8,7 +8,7 @@
       },
       {
         "role": "user",
-        "text": "WHERE I AM\nPlace: High Street\nPeople here: Bob\nI can talk to: Bob\nHow I feel: hunger: famished\nI still have: Bread (I got it to have for lunch).\nOffers:\n1. purchase\n2. walk-to\n\nWHAT I REMEMBER\nPeople I know:\nBob: met on day 1, last seen day 1, met 0 times, 2 exchanges.\nThe last day:\nDay 1 00:01: I set out walking (to get something to eat)\nDay 1 00:01: Bob said to me: «Morning, Alice. It is 60.»\nDay 1 00:00: items-transferred at Bakery, with me\nDay 1 00:00: I bought an item from someone for 200 (to have for lunch)\nDay 1 00:00: Bob said to me: «Morning, Alice. It is 30.»\n\n\nWHAT JUST HAPPENED\nI have arrived at High Street. I came to get something to eat."
+        "text": "WHERE I AM\nPlace: High Street\nPeople here: Bob\nI can talk to: Bob\nHow I feel: hunger: famished\nI still have: Bread (I got it to have for lunch).\nOffers:\n1. purchase\n2. walk-to\n\nWHAT I REMEMBER\nPeople I know:\nBob: met on day 1, last seen day 1, met 0 times, 2 exchanges.\nThe last day:\nDay 1 00:01: I set out walking (to get something to eat)\nDay 1 00:01: Bob said to me: «Morning, Alice. It is 60.»\nDay 1 00:00: items-transferred at Bakery, with me\nDay 1 00:00: I bought Bread from someone for 200 (to have for lunch)\nDay 1 00:00: Bob said to me: «Morning, Alice. It is 30.»\n\n\nWHAT JUST HAPPENED\nI have arrived at High Street. I came to get something to eat."
       }
     ],
     "output_schema": {
@@ -91,7 +91,7 @@
       },
       {
         "role": "user",
-        "text": "WHERE I AM\nPlace: High Street\nPeople here: Bob\nI can talk to: Bob\nI can speak and do one thing at the same time.\nHow I feel: hunger: famished\nI still have: Bread (I got it to have for lunch).\nOffers:\n1. purchase\n2. walk-to\n\nWHAT I REMEMBER\nPeople I know:\nBob: met on day 1, last seen day 1, met 0 times, 2 exchanges.\nThe last day:\nDay 1 00:01: I set out walking (to get something to eat)\nDay 1 00:01: Bob said to me: «Morning, Alice. It is 60.»\nDay 1 00:00: items-transferred at Bakery, with me\nDay 1 00:00: I bought an item from someone for 200 (to have for lunch)\nDay 1 00:00: Bob said to me: «Morning, Alice. It is 30.»\n\n\nWHAT JUST HAPPENED\nI have arrived at High Street. I came to get something to eat."
+        "text": "WHERE I AM\nPlace: High Street\nPeople here: Bob\nI can talk to: Bob\nI can speak and do one thing at the same time.\nHow I feel: hunger: famished\nI still have: Bread (I got it to have for lunch).\nOffers:\n1. purchase\n2. walk-to\n\nWHAT I REMEMBER\nPeople I know:\nBob: met on day 1, last seen day 1, met 0 times, 2 exchanges.\nThe last day:\nDay 1 00:01: I set out walking (to get something to eat)\nDay 1 00:01: Bob said to me: «Morning, Alice. It is 60.»\nDay 1 00:00: items-transferred at Bakery, with me\nDay 1 00:00: I bought Bread from someone for 200 (to have for lunch)\nDay 1 00:00: Bob said to me: «Morning, Alice. It is 30.»\n\n\nWHAT JUST HAPPENED\nI have arrived at High Street. I came to get something to eat."
       }
     ],
     "output_schema": {

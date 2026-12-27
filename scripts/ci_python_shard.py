@@ -43,6 +43,7 @@ LM_FILE_SECONDS: dict[str, float] = {
     "test_lockstep_closings.py": 399.1,
     "test_inspect_cli.py": 351.3,
     "test_retention_policies.py": 289.7,
+    "test_occasion_push.py": 292.6,
     "test_home_retention_real.py": 236.8,
     "test_home_scale.py": 213.6,
     "test_home_golden.py": 171.8,
@@ -79,6 +80,7 @@ summed. Files that stayed under 20 s weigh DEFAULT_FILE.
 Three are estimates, no Windows run has them yet. `test_inspect_claims_run.py` and `test_words_and_act_run.py` took 68
 and 66 s on ubuntu-latest (run 51631913086), and the files known on both take 2.1 times as long on Windows (median of
 24). `test_recorded_facts.py` took 12.3 s on an M-series Mac, where `test_worded_genesis.py` (34.5 s) took 19.3 s.
+`test_occasion_push.py` (#871) is from run 51644147741, the one Windows run that has it.
 
 Three files are taken from fewer runs. `test_lockstep_closings.py` was made shorter after the first. The two retention
 files of ONE_WORLD_RUN are from the last run only, the one in which `test_ac10.py` paid for the world of all three. The

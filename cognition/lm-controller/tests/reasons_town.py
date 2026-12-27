@@ -101,9 +101,10 @@ def seen(
     bread: int = 0,
     felt: dict[str, int] | None = None,
     to: str = STREET,
+    known: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """What Alice sees at `at`. `felt`: her words for hunger, each with its band; `to`: the place she can walk to;
-    `bob_until`: when the line Bob is saying ends."""
+    `bob_until`: when the line Bob is saying ends; `known`: the rows of her `recollection` (`ARC-405`)."""
     here = {"place": {"entity": place, "entity_type": "place"}, "local": None, "facing": None}
 
     def entity(which: str, kind: str, *records: dict[str, Any]) -> dict[str, Any]:
@@ -127,6 +128,8 @@ def seen(
             for word, band in felt.items()
         ]
         mine.append(_record(OBSERVER, "needs", {"felt": entries}))
+    if known is not None:
+        mine.append(_record(OBSERVER, "recollection", {"rows": known}))
     if walking:
         mine.append(_record(OBSERVER, "walking", {"destination": _to(to), "next": []}))
     if asleep:
@@ -175,6 +178,22 @@ def seen(
             offer("walk-to", None, {"to": _to(to)}),
         ],
     }
+
+
+def bought_row(event: str, at: int) -> dict[str, Any]:
+    """What economy teaches me of my own purchase, as `recollection` discloses it (`systems/economy/src/lesson.rs`)."""
+    words = {"text": "I bought {0} for 200.", "refs": [{"kind": BREAD}]}
+    own = {"source": "mine", "lasting": False, "newest_only": False, "value": 200, "days": 1}
+    when = {"first_at": at, "last_at": at, "cites": [event, event]}
+    return own | when | {"subject": {"entity": BREAD}, "slot": "economy.i-bought", "wording": words}
+
+
+def heard_row(number: int) -> dict[str, Any]:
+    """Something I learned from others, long ago, about what is not here."""
+    subject = {"named": {"kind": "thing", "id": f"far-{number}"}}
+    words = {"text": f"I heard of far thing {number}.", "refs": []}
+    row = bought_row(str(9_000 + number), 0) | {"source": "witnessed", "slot": "teller.seen"}
+    return row | {"subject": subject, "wording": words}
 
 
 def step(at: int, *facts: dict[str, Any], **what: Any) -> dict[str, Any]:  # noqa: ANN401

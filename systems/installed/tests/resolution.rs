@@ -46,9 +46,9 @@ fn every_type_on_an_extension_line_is_an_installed_pack_listed_once() {
     let lines = Capability::extension_types();
     assert_eq!(
         lines.len(),
-        6,
-        "the real set has presence's line, movement's, bodies', relationships', happenings' and the \
-         advance stops'"
+        7,
+        "the real set has presence's line, movement's, bodies', relationships', happenings', the \
+         advance stops' and presence's lessons"
     );
     let installed = AVAILABLE.into_iter().map(Capability::type_name).collect();
     let faults = faults(lines, installed);
@@ -121,4 +121,33 @@ fn the_guard_sees_a_type_that_is_not_installed_and_one_listed_twice() {
             format!("'{stray}' is listed twice on one extension line"),
         ]
     );
+}
+
+/// The same guard for the occasions line (`ARC-398`): every type the host-only scheduling channel lists
+/// is an installed pack, once; and the generated lookup answers `Some` for exactly the listed packs.
+#[test]
+fn every_type_on_the_occasions_line_is_an_installed_pack_listed_once() {
+    use mineworld_installed_systems::{AVAILABLE, Capability};
+
+    let listed = Capability::occasion_types();
+    assert!(
+        !listed.is_empty(),
+        "the real set lists its occasion providers"
+    );
+    let installed: Vec<&'static str> = AVAILABLE.into_iter().map(Capability::type_name).collect();
+    let faults = faults(vec![("occasions", listed.clone())], installed);
+    assert!(faults.is_empty(), "{faults:#?}");
+
+    // No composition: what a provider is built with outside a world (the macro's own path to the type).
+    let contexts = mineworld_sdk::__private::ProviderContexts::none();
+    let answering: Vec<&'static str> = AVAILABLE
+        .into_iter()
+        .filter(|capability| capability.occasion_provider(&contexts).is_some())
+        .map(Capability::type_name)
+        .collect();
+    let mut expected = listed;
+    expected.sort_unstable();
+    let mut answering_sorted = answering;
+    answering_sorted.sort_unstable();
+    assert_eq!(answering_sorted, expected);
 }
