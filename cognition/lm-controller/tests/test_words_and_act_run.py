@@ -76,10 +76,16 @@ def _the_reason_stays_with_the_person(lane: Lane, first_day: int) -> None:
     assert any(held[1:first_day]) and any(held[first_day:]), "beside what she holds, in both runs"
     assert {why for each in held for why in each} == {WHY}
     assert beside and not [text for text in beside if " I " not in text], "only acts of her own"
-    gave = [_given(decision["input"]) for decision in lane.decisions("alice")]
-    assert any(gave[:first_day]) and any(gave[first_day:]), "beside her gift, in both runs"
-    texts = {text for each in gave for text in each}
-    assert not [text for text in texts if "I handed " not in text or " to Bob" not in text]
+    gifts = [
+        line
+        for each in given
+        for line in each["memory"]["lines"]
+        if "I handed " in line["text"] and " to Bob" in line["text"]
+    ]
+    # By the second life the first gift is over a day old and no longer on her page.
+    assert gifts, "she remembers her gift"
+    assert {line.get("reason", {}).get("why") for line in gifts} == {WHY_GIVEN}
+    assert sum(len(_given(each)) for each in given) == len(gifts), "and only there"
     assert not [each for each in lane.decisions("bob") if _given(each["input"])]
     files = [path for path in lane.save.rglob("*") if path.is_file()]
     assert files
