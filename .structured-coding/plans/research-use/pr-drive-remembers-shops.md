@@ -3,7 +3,7 @@
 ## DRAFT. Not frozen; nothing here is implemented
 
 **Audit base:** `origin/main @ 68d6968f0` (#983 and #979 included). **Evidence date:** 2026-12-27. All figures are EXPLORATORY: one run per cell, no pre-registration.
-**Revision:** 2, after the red-team review of the first draft.
+**Revision:** 3 (N1 to N3 of the second red-team reading; revision 2 made M1 to M5).
 **Closes when built:** #962 (gap G-MT2-5), for worlds that use it. **Then possible, under §8:** #1006 and its draft #1008.
 **Builds on:** [`person-memory.md`](person-memory.md) (model of §3 frozen; pack `recollection`, `ARC-405`, #912), [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) (premises P1 to P6), `ARC-398`.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1 to E-9); `CORE_CONCEPTS.md` §§4.6, 5.3, INV-4, INV-13; `ARC-43`.
@@ -117,10 +117,11 @@ economy: { shop: { at: cafe, hours: [{ from: "05:30", until: "22:00" }], goods_a
 
 - `economy` discloses what the sign **says**, the hours and the goods times, to every Controller, and words it once: "Open 05:30 to 22:00. New goods at 14:00." A language-model person reads the sentence at the shop and at its door. Today they are shown no opening hours at all; the door sign planned in FR-2 uses the same words. All of it only where `goods_seen` is on.
 - It never says what is on the shelf.
-- **It is checked.** `mineworld validate` compares the goods times of each shop with the ends of the shifts that make goods for its organization, in every world that sets one, and refuses a difference. A world that wants a wrong sign writes `sign_may_be_wrong: true` at that shop. The check stands in the command, because `economy` does not know `employment`.
+- **"No new goods are expected."** A shop that no shift fills writes `goods_at: []`, and its sign says so in these words. A person who found nothing there goes back only for money, for the next opening if it has one, or when they see the shelf again (N1).
+- **It is checked, a missing time too** (N2). In every world with `goods_seen: on`, `mineworld validate` compares **every** shop with the ends of the shifts that make goods for its organization. It refuses a time that is no shift's end, a shift's end that the sign leaves out, and a shop filled by a shift whose sign says nothing or `[]`. A world that wants a wrong sign writes `sign_may_be_wrong: true` at that shop. The check stands in the command, because `economy` does not know `employment`. `run` does not call `validate`; it prints one line for each shop whose sign and shifts differ, also where the wrong sign is declared.
 - A true sign can still disappoint: if Alice leaves early, less arrives. Whoever comes sees that, and knows it.
 
-**A shop that gives no reason to look again is refused (M3).** With `goods_seen: on`, the loader refuses a shop that never closes and has no `goods_at`, naming the shop. An earlier draft let it "open at 00:00"; no sign says that, so it would have been a clock trigger. I chose the refusal over a setting of `drive` ("I look again after a day"), because that would be the waiting time this design avoids, and because one line on the sign is enough.
+**A shop that says nothing about when to look again is refused (M3).** With `goods_seen: on`, the loader refuses a shop that never closes and does not write `goods_at`. Having no hours is the default, so many authors will meet this. The message names the shop and both ways out: "write `hours`, or write `goods_at`: the times at which new goods arrive, or `[]` if none do." An earlier draft let such a shop "open at 00:00"; no sign says that, so it would have been a clock trigger. I chose the refusal over a setting of `drive` ("I look again after a day"), because that would be the waiting time this design avoids.
 
 **Why the goods time is needed.** In Market Town the food reaches the shelf when a shift ends: at 14:00 in the café, at 13:00 in the store. With the opening alone, somebody who looks at 07:00 and finds nothing would look again only the next morning. They could stay hungry for days beside a full shelf.
 
@@ -164,11 +165,16 @@ It counts the hours at a food band from which the person acts, while every open 
 
 | Part | Class | Why |
 | --- | --- | --- |
-| `goods-seen`, both slots, the goods time on the sign | (b) perceivable information | plain description of what the person sees or can read; the same for every Controller |
+| `goods-seen`, both slots, the goods time on the sign | (b) perceivable information | plain description of what the person sees or can read. **The same facts and rows for every Controller, but the rows have no words for a language model until G-PM-8 is settled** (below). The sign: `drive` reads every shop's from anywhere, a language-model person only at the shop and its door |
 | not walking to a shop in the set | family M, a condition of `drive`'s policy | follows from what is remembered; names no number and no limit. Other Controllers may do otherwise |
 | 30 days | `recollection`'s own ruled parameter | unchanged, and it decides nothing here |
 
 The test: take the memory away and the walking is back; put bread on the shelf where the person sees it and they buy it. No rule mentions walking too often.
+
+**What is not equal yet, and what follows (N3).** A language model reads words, so a row without words is withheld from it in effect. In the shop it reads the shelf; elsewhere `drive` knows what it saw and a language-model person is not reminded. Therefore:
+
+- **Until both the rows and the sign have words everywhere, no study compares `drive` people with language-model people while the switch is on.** `run` prints this when a language-model person is in such a world.
+- Settling G-PM-8 includes these words. One line for each shop is enough: "Corner Store, today 12:10: bread $2.67, apple $0.79.", about 250 bytes for Market Town's three shops, or only what the last look found, about 60 bytes a shop: "At the café, today 12:10: nothing on sale." (Estimates of the red team.)
 
 ## 5. How others do it
 
@@ -187,7 +193,7 @@ The test: take the memory away and the walking is back; put bread on the shelf w
 - **Facts:** one `goods-seen` for each visit to an open shop, and one for each person inside when the shelf changes. `person-memory.md` §3.3 counted 0.4 to 0.8 shop visits a person and day. Against it, one endless walker made 57,452 `arrived` facts in two days (#962).
 - **Rows:** 14 in Market Town for somebody who has seen all three shops (11 kinds, 3 shops), of 128.
 - **G-PM-8, the 600 bytes.** Worded, these 14 rows would take about 830 bytes (about 60 each, estimated from lines of the section's form), more than the whole section "What I did and know" holds. They are renewed at every visit and rank by age, so they would push out a rule in force even sooner than prices do today, and in a shop they would fill the 200 bytes kept for what is here, although the shelf is on the page already.
-  **So in this slice both slots have no words, and a row without words is not shown on the page**: no byte of the 600 is used and G-PM-8 is not made worse. The rows are still held and disclosed for every Controller. The cost: away from the shop, a language-model person is not reminded what they saw there, while a `drive` person acts on it. How such rows are shown is decided when G-PM-8 is settled, with these rows counted.
+  **So in this slice both slots have no words, and a row without words is not shown on the page**: no byte of the 600 is used and G-PM-8 is not made worse. The rows are still held and disclosed for every Controller. The cost: away from the shop, a language-model person is not reminded what they saw there, while a `drive` person acts on it. How such rows are shown is decided when G-PM-8 is settled, with these rows counted; one line for each shop would need about 250 bytes, not 830 (§4.6).
 - **Saves:** one break, §4.2. No change of format.
 - **A restart** changes nothing: the rows are in the snapshot, and the set is worked out again from the rows, the sign and the purse.
 - **Language-model people:** with `goods_seen` off their page is the same to the byte. With it on, they perceive `goods-seen` and read the sign, so their page changes. **A paid study leaves it off unless its registration says so.**
@@ -195,7 +201,7 @@ The test: take the memory away and the walking is back; put bread on the shelf w
 
 ## 7. The PR
 
-**Before it:** the gap in `ARC-398` that this design's first draft named (goods that arrive at a shift's end prompt nobody in the shop) is real without this design too: in the test somebody starving bought 37 minutes after the food was there. It has its own issue and failing test (1011) and is not repaired here. Where `goods_seen` is on, the change of the shelf is a fact for everybody inside, so the gap is closed there.
+**Not part of it:** the gap in `ARC-398` that this design's first draft named. Goods that arrive at a shift's end prompt nobody in the shop: in the test somebody starving bought 37 minutes after the food was there. #1011 has the failing test and the repair, for all worlds and built on its own. Where `goods_seen` is on, a change of the shelf is also a fact for everybody inside.
 
 **Order of commits:** (1) `goods-seen`, its switch and two slots; (2) the goods time: sign, words, published instant, the check in `validate`; (3) the set and the condition in `drive`; (4) the `no food` line, documents, the acceptance runs.
 
@@ -212,7 +218,7 @@ The test: take the memory away and the walking is back; put bread on the shelf w
 | T-7 | **does not go back when nothing has changed**: too little money arrives; another shop opens; an hour passes; midnight passes | the set is emptied by any payment; midnight counts |
 | T-8 | hungry in the café with nothing for them: they go home to sleep, come for company, and the walk counts as one for company | the condition missing in one of its three places |
 | T-9 | same facts at every rhythm of asking (the exactness test of MT-2, switch on); same bytes after a kill and resume between the look and the next decision | the set kept in the process |
-| T-10 | the loader refuses: a shop that never closes without a goods time; the switch without `recollection`. `validate` refuses a goods time that is no shift's end, in every bundled world that sets one | each check removed |
+| T-10 | the loader refuses a shop that never closes and does not write `goods_at`, naming both ways out, and the switch without `recollection`; it accepts `goods_at: []`, and somebody who found nothing there does not come back as time passes. `validate` refuses a time that is no shift's end, a shift's end left out, and no time or `[]` where a shift fills the shop; it runs over every bundled world with the switch on. `run` prints the difference | each check removed |
 | T-11 | the sign's sentence stands on a language-model page and in `drive`'s Observation alike; `goods-seen` raises no language-model thought; no row of the two slots is on the page | the kind taken out of `LEFT_OUT` |
 | T-12 | switch off: same facts, prompts and golden files as before | — |
 
@@ -250,9 +256,11 @@ G-3 is a check on the result, not a limit in the model. Everybody on `drive`, an
 | --- | --- | --- | --- |
 | Q-DS-1 | A hungry person found a shop empty or too expensive. When should they try there again? **When it opens again, when the shop's sign says new goods arrive, or when they have enough money for what they saw.** Shops can then show a sign such as "new goods at 14:00", which everybody can read | whoever builds a town must keep the sign true | Yes |
 | Q-DS-2 | No shop can feed them. What should they do? **Go on with their day and stay hungry. The report says for how many hours.** Asking others for food or money comes later, as a design of its own | — | Yes |
-| Q-DS-3 | This needs a change in the shop system. Saves made before it, of every world with shops, can then no longer be continued. All right? | Old reports stay valid. It is done together with the next change of that kind, and never in the middle of a study. The other way keeps those saves, but two parts of the program would then be responsible for one shelf | Yes |
+| Q-DS-3 | This needs a change in the shop system. Saves made before it, of every world with shops, can then no longer be continued. It also needs a short note in the approved memory design (`person-memory.md` §3.9; the text is in §4.2): seeing a shelf gets a switch of its own, off by default. All right? | Old reports stay valid. It is done together with the next change of that kind, and never in the middle of a study. The other way keeps those saves, but two parts of the program would then be responsible for one shelf | Yes |
 
-None of this can be used before the decisions on the memory's size limit and on how long people remember a rule in force. A yes to Q-DS-3 includes the note of §4.2 in `person-memory.md`.
+**For now only rule-driven people act on this memory. People driven by a language model see the shelf in the shop, but are not reminded of it elsewhere until the memory page is settled.**
+
+None of this can be used before the decisions on the memory's size limit and on how long people remember a rule in force.
 
 ## 10. Ledger (live)
 
@@ -262,6 +270,7 @@ None of this can be used before the decisions on the memory's size limit and on 
 | Red-team review of the first draft | [x] 2026-12-27: right direction, not ready (M1 to M5) |
 | Revision 2: M1 to M5, `LEFT_OUT`, G-PM-8 | [x] §§4.2, 4.3, 4.4, 6, 7 |
 | Agreement with the lane of MA-2b on §§3, 4.2 | [ ] |
-| Second red-team reading | [ ] |
+| Second red-team reading | [x] 2026-12-27: ready for the operator; N1 to N3 before the freeze |
+| Revision 3: N1 to N3, the sentence and Q-DS-3 in §9 | [x] §§4.3, 4.6, 6, 7, 9 |
 | Operator's rulings Q-DS-1 to Q-DS-3 | [ ] |
 | Freeze | [ ] |
