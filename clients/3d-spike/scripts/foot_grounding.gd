@@ -23,7 +23,9 @@
 ##    rule, read as S36-P2 reads it); standing, both are. Its IK influence moves toward 1 (planted) or 0 at
 ##    `influence_per_s`.
 ## 5. `LimitAngularVelocityModifier3D` after the IK holds the leg bones under `max_leg_deg_per_s`. It is reset when
-##    the gait changes, so that it holds the IK's corrections and never the animation's own switch of clip.
+##    the gait changes, so that it holds the IK's corrections and never the animation's own switch of clip: at the first
+##    pose the animation writes after the change ([method animated]), whether whoever changed it ran before the animation
+##    in that frame (the player's body) or after it (`SliceFigures`).
 ## 6. Beyond `ik_distance_m` from the active camera the IK and the rays stand down (`GroundContact` keeps working).
 ## 7. Two grounds more than `max_step_m` apart: the higher foot is not lifted, and the frame is `unreached`.
 ##
@@ -58,8 +60,8 @@ var enabled := true
 ## The body's speed over the ground, m/s (`Human.set_gait`).
 var body_speed := 0.0:
 	set(v):
-		if absf(v - body_speed) > 1e-4 and _limit != null:
-			(_limit as LimitAngularVelocityModifier3D).reset()
+		if absf(v - body_speed) > 1e-4:
+			_switched = true
 		body_speed = v
 ## How many times faster than a real walk the gait is played (`Human.set_gait`; 1 at a time scale of 1). The two
 ## tunables that are rates (`influence_per_s`, `max_leg_deg_per_s`) are a real walk's, so they grow with it.
@@ -105,6 +107,8 @@ var _target := {}
 var _pole := {}
 var _tilt: FootTilt
 var _limit: SkeletonModifier3D
+## Whether the gait changed and the animation has not written a pose since ([method animated]).
+var _switched := false
 var _bones := {}
 var _pre_basis := {}
 var _rot := {}
@@ -198,6 +202,13 @@ func _build_modifiers() -> void:
 	skeleton.add_child(limit)
 	_configure_limit(limit)
 	_limit = limit
+
+
+## The animation has written this frame's pose, before any modifier runs (`AnimationMixer.mixer_applied`).
+func animated() -> void:
+	if _switched and _limit != null:
+		(_limit as LimitAngularVelocityModifier3D).reset()
+	_switched = false
 
 
 func _configure_limit(limit: LimitAngularVelocityModifier3D) -> void:
