@@ -873,11 +873,11 @@ func _fit_seat() -> void:
 
 
 ## The height of a held first-person eye: from `standing` to the drawn `head` by [member share], and back.
-## The head counts as if the body were already at its seated height. The body is raised onto the seat by the same share,
-## so a head taken as drawn is low twice on the way: on a stool the eye sank 4 cm below its seated height and came back
-## up (#981).
+## The body is raised onto the seat on the way, so a head taken as drawn is low twice: on a stool the eye sank 4 cm below
+## its seated height and came back up (#981). What is still to be raised is added, by the share again: added whole, it
+## lifts a head that is still standing, and the eye rose up to 2.3 cm above its standing height.
 func held_eye(standing: float, head: float) -> float:
-	return lerpf(standing, head + still_to_rise, share)
+	return lerpf(standing, head + still_to_rise * share, share)
 
 
 ## The sidecar path at `t` seconds, linearly between its samples: (lateral, Blender-forward) in rest hips heights.

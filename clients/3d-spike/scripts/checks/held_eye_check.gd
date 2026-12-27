@@ -9,19 +9,20 @@ extends SceneTree
 ## `HumanSeat.held_eye` of the drawn `Head` bone, as `Player` takes it. While the body is on its way (`share` below 1) the
 ## eye stays between its seated and its standing height, with the limits below. Every drawn frame is read, 240 a
 ## second of the engine's time, so a slow machine sees as much of the 0.2 s cross-fade as a fast one.
-## With the eye taken from the head as drawn, the stool fails: 12 mm on this body, 43 mm on Vera Lindgren's.
+## With the eye taken from the head as drawn, the stool fails: it sinks 10 mm here, 43 mm in the running client. With
+## the whole rise added at once it fails too: it rises 15 mm on the reference body, 23 mm on Nils Aaltonen's.
 
 const FIGURE_HEIGHT_M := 1.72
 ## The window stools of Social Café (`bar_chair_round_01`), where the dip was found.
 const STOOL_M := 0.6893
-## The cast body whose head dips furthest on the way to the stool: half a correction is enough for the reference body.
-const DEEP_DIP := "vera-lindgren"
+## The cast body whose seated eye is nearest its standing one, so that it rises the most on the way to the stool.
+const TALLEST_SEATED := "nils-aaltonen"
 const CHAIR_M := 0.45
 const DEPTH_M := 0.5
 const BELOW_M := 0.005
 ## A person leans forward before rising, and the recorded head goes down 3 cm with it (`EYE_OFF_M`, `slice_probe_sit.gd`).
 const BELOW_RISING_M := 0.04
-const ABOVE_M := 0.02
+const ABOVE_M := 0.01
 ## How long the seated eye is read: short of a breath, which moves it by 1.5 cm.
 const SEATED_S := 0.3
 const MIN_FRAMES := 5
@@ -55,11 +56,11 @@ func _run() -> void:
 	await _sit(stage, "stool, in one frame", reference, STOOL_M, false)
 	await _sit(stage, "chair, by the clips", reference, CHAIR_M, true)
 	var cast := SliceCast.load_pack(SlicePack.select().dir)
-	var deep := cast.body_for(DEEP_DIP) if cast != null else {}
-	if String(deep.get("kind", "")) == "cast":
-		await _sit(stage, "stool, in one frame, %s" % DEEP_DIP, deep, STOOL_M, false)
+	var tall := cast.body_for(TALLEST_SEATED) if cast != null else {}
+	if String(tall.get("kind", "")) == "cast":
+		await _sit(stage, "stool, in one frame, %s" % TALLEST_SEATED, tall, STOOL_M, false)
 	else:
-		print("SKIP %s: no buildable cast body in this checkout" % DEEP_DIP)
+		print("SKIP %s: no buildable cast body in this checkout" % TALLEST_SEATED)
 	print("held_eye_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
