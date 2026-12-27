@@ -165,12 +165,20 @@ func _first_view(observation) -> void:
 		sent[0] == _buy_token,
 		request.get("action_type") == _buy["action_type"],
 		request.get("target") == _buy["target"],
-		JSON.stringify(request.get("payload", {}).get("payload")) == JSON.stringify(_buy["payload"]),
+		_as_read(request.get("payload", {}).get("payload")) == JSON.stringify(_buy["payload"]),
+		# and as whole numbers, which is all the protocol sends here: 425, not 425.0
+		not JSON.stringify(request.get("payload", {}).get("payload")).contains(".0"),
 		request.get("payload", {}).get("action_type") == _buy["action_type"],
-	], [true, true, true, true, true])
+	], [true, true, true, true, true, true])
 	_note("bought item %s at price %d; wallet %d, held %d, revision %s" % [
 		_buy_item, _price, _wallet_before, _held_before, JSON.stringify(_revision_at_buy)])
 	_step = 2
+
+
+## `value` as text once it has been sent and read again. The client sends the whole number 425 as `425`, and Godot reads
+## every JSON number as a float, `425.0`: both sides are compared as read (#986).
+static func _as_read(value: Variant) -> String:
+	return JSON.stringify(JSON.parse_string(JSON.stringify(value)))
 
 
 func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
