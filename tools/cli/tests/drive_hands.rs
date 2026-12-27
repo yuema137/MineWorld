@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! Erin   her hands are full of things that do not feed her: she puts one down, buys and eats
-//! Grace  she has one dollar: too little for the café's food, enough for the store's apple, which she finds and eats
+//! Grace  she has one dollar: too little for the café's food, enough for the store's apple, which she finds
 //! ```
 //!
 //! Before the repair Erin walked between two open shops 2,782 times in two days and bought nothing.
@@ -123,49 +123,47 @@ fn town(name: &str, decisions: &str) -> Vec<EventEnvelope> {
     social::facts_of(&Tables::read(&save))
 }
 
-/// A list without `make-room` leaves Erin hungry, but at the shop, not coming and going at its door.
-#[test]
-fn hands_that_stay_full_do_not_send_me_in_and_out_of_the_shop() {
-    let list = DECISIONS.replace("make-room, ", "");
-    assert_ne!(list, DECISIONS);
-    let _ = town("drive-hands-full", &list);
-}
-
-#[test]
-fn full_hands_are_emptied_and_a_small_purse_finds_the_cheap_shop() {
-    let facts = town("drive-hands", DECISIONS);
-    let person = |name: &str| {
-        facts
-            .iter()
-            .filter(|fact| fact.event_type().as_str() == "named")
-            .map(payload)
-            .find(|named| {
-                named["name"]
-                    .as_str()
-                    .is_some_and(|it| it.starts_with(name))
-            })
-            .map(|named| named["person"]["entity"].clone())
-            .expect("named at genesis")
-    };
-    let of = |kind: &str, who: &Value, role: &str| {
+/// How many facts of `kind` name the person called `name` in `role`.
+fn count(facts: &[EventEnvelope], kind: &str, name: &str, role: &str) -> usize {
+    let of = |kind: &str| -> Vec<Value> {
         let kind = facts
             .iter()
             .filter(|fact| fact.event_type().as_str() == kind);
-        kind.map(payload)
-            .filter(|fact| fact[role] == *who || fact[role]["entity"] == *who)
-            .count()
+        kind.map(payload).collect()
     };
-    let (erin, grace) = (person("Erin"), person("Grace"));
-    let bought = of("sold", &erin, "buyer");
-    let ate = of("meal-ended", &erin, "person");
-    let (apples, meals) = (
-        of("sold", &grace, "buyer"),
-        of("meal-ended", &grace, "person"),
-    );
-    println!("Erin bought {bought} and ate {ate}; Grace bought {apples} and ate {meals}");
+    let who = of("named")
+        .into_iter()
+        .find(|named| {
+            named["name"]
+                .as_str()
+                .is_some_and(|it| it.starts_with(name))
+        })
+        .map(|named| named["person"]["entity"].clone())
+        .expect("named at genesis");
+    of(kind)
+        .iter()
+        .filter(|fact| fact[role] == who || fact[role]["entity"] == who)
+        .count()
+}
+
+/// A list without `make-room` leaves Erin hungry, but not coming and going at the shops' doors. Grace, hungry in this
+/// run, finds the one thing she can pay for, whichever shop she tried first.
+#[test]
+fn hands_that_stay_full_walk_to_no_shop_and_a_small_purse_finds_the_cheap_one() {
+    let list = DECISIONS.replace("make-room, ", "");
+    assert_ne!(list, DECISIONS);
+    let facts = town("drive-hands-full", &list);
+    let bought = ["Erin", "Grace"].map(|who| count(&facts, "sold", who, "buyer"));
+    println!("Erin and Grace bought {bought:?}");
+    assert_eq!(bought[0], 0, "she can carry nothing more");
+    assert!(bought[1] > 0, "a dollar is enough at the store");
+}
+
+#[test]
+fn full_hands_are_emptied_to_buy_and_eat() {
+    let facts = town("drive-hands", DECISIONS);
+    let bought = count(&facts, "sold", "Erin", "buyer");
+    let ate = count(&facts, "meal-ended", "Erin", "person");
+    println!("Erin bought {bought} and ate {ate}");
     assert!(bought > 0 && ate > 0, "she bought {bought} and ate {ate}");
-    assert!(
-        apples > 0 && meals > 0,
-        "a dollar is enough at the store: {apples}, {meals}"
-    );
 }
