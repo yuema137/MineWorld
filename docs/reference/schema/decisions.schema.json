@@ -1615,6 +1615,13 @@
                   ],
                   "type": "string"
                 },
+                "fetch_from": {
+                  "description": "The hunger at which a person goes for food holding none, 1 … 1 000 (S35 N-i §2.1 rule 5).",
+                  "format": "uint16",
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
                 "governance": {
                   "$ref": "#/$defs/GovernancePolicy",
                   "description": "How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`)."

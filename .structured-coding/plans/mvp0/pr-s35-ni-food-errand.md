@@ -642,3 +642,20 @@ against the three-margin `2·lead(here→to) + lead_here`:
 - [ ] **AC-Ni-6** with #733 and the walking speed.
 - [ ] **Generated reference** (`docs/reference`): `motivated`'s `fetch_from`.
 - [ ] **Goldens** of §3: once, last.
+
+### C6 — merge of `origin/main` @ `eaeb8ba07` (#915), and finding F-Ni-5 (2026-12-27, measured on `613c9d1f0`)
+
+- [x] **AC-Ni-6, Market Town:** 90 of 90 shifts, 0 late at seeds 1, 7 and 42. The late shift of D-Ni-1 is gone; main at `38e7d13c5`
+  has none at seed 7 either.
+- [ ] **AC-Ni-6, Commute Town:** 120 of 120, 0 late at seeds 1 and 7. **Seed 42: 1 late, FAIL** (Cy, day 21, 3 h 31 min). Main has none.
+- [x] **AC-Ni-1 PASS**, everyone eats on 30 of 30 days in Market Town. AC-Nc3-3 PASS in all six runs (longest famished 17.6 h). AC-Nc3-1's
+  sleep bound fails in Market Town as on main (9.68 / 9.71 / 9.71 h against 9.5 h, #730).
+- **F-Ni-5 (material, caused by this PR; not fixed, it needs an answer).** §2.1 rule 3 holds a hungry person at a food source until they buy.
+  Buying is weighed by the hour, and in the evening that weight is near zero: the person neither buys nor goes home, and cannot sleep
+  there.
+  - Cy went to the bakery at 20:45 on day 20, stood there until 08:15, went home at 08:30, fell asleep at 08:45 and slept through 09:00.
+  - Nights with no sleep in Commute Town, days 1 to 28: 5, 3 and 1 of 112 at seeds 1, 7 and 42; main 0, 0 and 0. Market Town: none.
+- [ ] Unit tests: `mineworld-motivated` 80 passed, 1 failed; `mineworld-rule-controller`'s tests did not compile (`Way` has `tags` since
+  #871). Both repaired after the run and **not run since**. Clippy passed for `mineworld-motivated`, on the code before the repair.
+- [ ] NOT RUN: the planted mutants, the `rule` towns, `cargo check --workspace --all-targets`, goldens.
+- [x] Generated reference: `fetch_from`.

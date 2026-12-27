@@ -859,7 +859,7 @@ fn the_agenda_walk_yields_to_a_shift_it_would_make_late_only_where_needs_are_dis
 }
 
 /// S35 N-i §2.1 rule 4 (red team R1): an errand that no longer fits before an obligation, with no food here,
-/// gives the agenda back — at 12:00, a shift at 15:00 (no way to work disclosed: a two-hour lead) leaves no
+/// gives the agenda back — at 12:00, a shift at 14:31 (no way to work disclosed: a two-hour lead) leaves no
 /// room for the café 40 m and two doorways away and back, but does for the agenda's street; so `Agenda` is
 /// offered, no errand, and the agenda walk goes to the street.
 #[test]
@@ -867,7 +867,7 @@ fn an_errand_that_no_longer_fits_gives_the_agenda_back() {
     let settings = Settings::defaults();
     let observation = Errand {
         agenda: Some(STREET),
-        job: Some("15:00"),
+        job: Some("14:31"),
         ..Errand::hungry(12 * 3_600, 900)
     }
     .build();

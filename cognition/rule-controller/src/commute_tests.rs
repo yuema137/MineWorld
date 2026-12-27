@@ -478,6 +478,7 @@ fn the_agenda_walk_yields_to_a_shift_it_would_make_late_only_where_needs_are_dis
             place: place(CAFE),
             doors: 1,
             length: Millimetres::new(LENGTH),
+            tags: Vec::new(),
         }),
         WALKING_SPEED,
     );
@@ -522,6 +523,7 @@ fn an_unreached_obligation_in_force_outranks_a_later_part() {
             place: place(CAFE),
             doors: 1,
             length: Millimetres::new(LENGTH),
+            tags: Vec::new(),
         }),
         WALKING_SPEED,
     );

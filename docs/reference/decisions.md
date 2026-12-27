@@ -148,6 +148,7 @@ The motivated model's parameters; a key it does not take, or a value outside its
 | `commute` | [Commute](#decisions-commute) | no | — | — | When to set out for a punctual part of the day: the same block as `rule`'s (`ARC-282`). |
 | `curve` | mapping: each key is text, each value is list of list | no | — | — | Per-world overrides of single curves, by name, as the points written. |
 | `curves` | one of `atus-a3-2025` | no | — | — | The named curve set. Only `atus-a3-2025` ships (SD-DLb-8). |
+| `fetch_from` | whole number | no | — | 1 to 1000 | The hunger at which a person goes for food holding none, 1 … 1 000 (S35 N-i §2.1 rule 5). |
 | `governance` | [GovernancePolicy](#decisions-governancepolicy) | no | — | — | How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`). |
 | `homeward` | whole number | no | — | 0 to 600 | The tiredness a door home adds before it reads `pressure`, 0 … 600 (`pr-s35-nc3` SD-Nc3-2). |
 | `pricing` | [Pricing](#decisions-pricing) | no | — | — | How a seat prices what it sells and chooses what it buys: `rule`'s block (`ARC-117`). |
