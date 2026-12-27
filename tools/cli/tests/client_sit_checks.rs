@@ -156,8 +156,8 @@ fn the_held_eye_does_not_sink_below_its_seated_height() {
     );
 }
 
-/// #1012: a solid the world discloses stops the player's body however low it is, walking and jogging; the camera still
-/// meets it at its own height only.
+/// #1012: a low solid the world discloses stops the player's body, also from a step beside it, walking and jogging; the
+/// camera still meets it at its own height only.
 #[test]
 #[ignore = "starts Godot"]
 fn a_low_solid_stops_the_body() {

@@ -88,8 +88,9 @@ static func build(where: String, shape: Dictionary, passages: Array, layout: Sli
 			if typeof(s) != TYPE_DICTIONARY:
 				continue
 			var height := float(s.get("height", 0)) / 1000.0
-			# The world lets nobody onto or through a solid, however low it is, so for the body it is as high as a
-			# wall: over a box of its own height the capsule rode up from a step beside it (#1012).
+			# The world lets nobody walk through a solid, so for the body it is as high as a wall: over a box of its
+			# own height the capsule rode up from a step beside it (#1012). Under about 75 mm the world's own sweep
+			# would probably slide over a solid, and this stops the body; the bundled worlds have none under 213 mm.
 			_box(root, where, layout, base_y, _mm(s.get("min", {})), _mm(s.get("max", {})), 0.0,
 				maxf(height, WALL_TALL), "Solid%d" % i)
 			# a solid is drawn (SliceFurnishings, I-FD-5), so the camera boom meets it, at its own height
