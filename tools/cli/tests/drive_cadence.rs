@@ -252,6 +252,34 @@ fn the_report_names_what_drives_each_seat_and_counts_its_occasions() {
         let printed = run("1", "1", &fresh("drive-report"), &flags);
         let lines = headless::lines(&printed, "occasions");
         assert_eq!(lines.len(), 3, "{printed}");
+        let walks = headless::lines(&printed, "walks");
+        let [walks] = walks.as_slice() else {
+            panic!("{printed}")
+        };
+        let rates: Vec<f64> = walks
+            .strip_prefix("walks      a day, the most first: ")
+            .unwrap_or_else(|| panic!("{walks}"))
+            .split(", ")
+            .map(|each| {
+                each.split(' ')
+                    .nth(1)
+                    .expect("a rate")
+                    .parse()
+                    .expect("a number")
+            })
+            .collect();
+        assert_eq!(rates.len(), 3, "{walks}");
+        assert!(rates.is_sorted_by(|a, b| a >= b), "{walks}");
+        // The run is one day long, so the rates add up to the requests.
+        let made: f64 = headless::lines(&printed, "requests")
+            .iter()
+            .filter_map(|line| line.strip_prefix("requests   walk-to accepted "))
+            .map(|count| count.parse::<f64>().expect("a count"))
+            .sum();
+        assert!(
+            made > 0.0 && (rates.iter().sum::<f64>() - made).abs() < 0.01,
+            "{walks}: {made}"
+        );
         for (line, seat) in lines.iter().zip(["bo", "ed", "ivy"]) {
             let counts = line
                 .strip_prefix(&format!("occasions  {seat}: drive lattice {lattice}: "))

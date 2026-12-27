@@ -3,7 +3,7 @@
 
 use mineworld_contracts::{
     ActionTypeId, Affordance, ComponentRecord, EntityId, EntityType, Location, Observation,
-    PerceivedEntity, PlaceId, Rejection, SpatialRequirement, Tag, Tags, WorldTime,
+    PerceivedEntity, PlaceId, Rejection, RejectionCode, SpatialRequirement, Tag, Tags, WorldTime,
 };
 use mineworld_decision::{ModelParameters, Seed};
 use mineworld_drive::{DriveParameters, decide};
@@ -19,6 +19,10 @@ pub const STORE: u64 = 32;
 pub const PARK: u64 = 33;
 pub const SOUP: u64 = 10;
 pub const TEA: u64 = 11;
+/// Goods, three kinds.
+pub const FLOWERS: u64 = 12;
+pub const PEN: u64 = 13;
+pub const SCARF: u64 = 14;
 pub const SEED: Seed = Seed::new(7);
 
 pub fn id(raw: u64) -> EntityId {
@@ -144,6 +148,28 @@ impl Scene {
     pub fn item_offer(mut self, act: &'static str, item: u64) -> Self {
         let payload = json!({ "item": typed(item, "item"), "price": 5 });
         self.offers.push((act, None, Some(payload), None));
+        self
+    }
+
+    /// What I hold: kind and count.
+    pub fn holding(self, held: &[(u64, u32)]) -> Self {
+        let held: Vec<Value> = held
+            .iter()
+            .map(|(item, count)| json!({ "item": typed(*item, "item"), "count": count }))
+            .collect();
+        self.record("holdings", 1, json!({ "held": held, "capacity": 6 }))
+    }
+
+    /// An act on `item` that a system refuses with its own `code`.
+    pub fn item_refused(mut self, act: &'static str, item: u64, code: &str) -> Self {
+        let payload = json!({ "item": typed(item, "item"), "price": 5 });
+        let code = RejectionCode::new(code).expect("a code");
+        self.offers.push((
+            act,
+            None,
+            Some(payload),
+            Some(Rejection::System { code, detail: None }),
+        ));
         self
     }
 
@@ -294,6 +320,13 @@ impl Scene {
     /// The act chosen with the default parameters: its type, and its target or the place walked to.
     pub fn chosen(&self) -> Option<(String, Option<u64>)> {
         self.chosen_with(&DriveParameters::default(), SEED)
+    }
+
+    /// The kind the chosen act names.
+    pub fn item(&self) -> Option<u64> {
+        let request = decide(&DriveParameters::default(), SEED, &self.build())?;
+        let payload: Value = serde_json::from_slice(request.payload().payload()).ok()?;
+        payload.pointer("/item/entity")?.as_str()?.parse().ok()
     }
 
     pub fn chosen_with(
