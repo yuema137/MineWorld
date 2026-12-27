@@ -17,7 +17,7 @@
 
 **Timing:** everything that changes the prompt lands before the paid comparison, in one step.
 
-**State:** slice a has code behind a switch that is off (#953). The replay failed one of its three marks by 0.06 points (§9.1), and the question is with the operator. Until the answer, slice b is written as a draft with the wording unchanged, and neither this document nor #953 nor slice b is merged.
+**State:** slice a has code behind a switch that is off (#953). The replay failed one of its three marks by 0.06 points (§9.1), and the question is with the operator. That replay did not test the exact text the code writes: 41 % of the entries in its lists of places read otherwise (2,593 of 6,372, §9.1). Until the answer, slice b is written as a draft with the wording unchanged, and neither this document nor #953 nor slice b is merged.
 **Audit base:** `origin/main @ 77d9ea4c7`. Open work read at: #871, #939, #912, #935, #937, #906.
 **A public contract changes (slice b):** `mineworld_presence::PerceptionProvider`, which every System Pack implements, gains two methods with empty defaults, and presence discloses one new record. No pack must change. The kernel, `contracts/`, the wire frames, the protocol version and saves do not change.
 **Relates to:** `ARC-34`, `ARC-281`, `ARC-363`, `ARC-396`, `ARC-402`; #945; [`audit-emergence.md`](audit-emergence.md) Q-EM-3, Q-EM-5; [`mt-conversation.md`](mt-conversation.md) Q-MC-5 and §7; [`pr-lm-daily-life.md`](pr-lm-daily-life.md) D-LDL-1. Slice b needs an ARC record; its number is taken when the code starts.
