@@ -134,14 +134,14 @@ class MemorySection(CognitionModel):
         """The distinct tokens of the citable lines (`citable`) that `holds` the quote (DM-20261128-4 A2', §11.12
         to §11.14, §11.17). Empty when none does, and for a quote of fewer than `QUOTE_MIN_WORDS` words; more than
         one when the quote does not tell lines apart."""
+        return tuple(dict.fromkeys(line.citation.token() for line in self.holding(quote)))
+
+    def holding(self, quote: str) -> tuple[SectionLine, ...]:
+        """The citable lines that `holds` the quote, in render order: another line of the same fact is not one."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
-        tokens: dict[str, None] = {}
-        for line in self.lines:
-            if citable(line) and holds(line.text, wanted):
-                tokens.setdefault(line.citation.token(), None)
-        return tuple(tokens)
+        return tuple(line for line in self.lines if citable(line) and holds(line.text, wanted))
 
     def quotes_my_own(self, quote: str) -> bool:
         """Whether the quote is held only by lines of my own acts or words (`SectionLine.mine`), which are never

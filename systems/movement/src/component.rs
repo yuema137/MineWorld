@@ -1,7 +1,9 @@
 //! The state this pack owns: which places open onto which, where the doorway is, and who is walking
 //! where.
 
-use mineworld_contracts::{EntityId, LocalPosition, Location, Millimetres, PlaceId, WorldTime};
+use mineworld_contracts::{
+    EntityId, LocalPosition, Location, Millimetres, PlaceId, Tag, WorldTime,
+};
 use mineworld_kernel::owned_component;
 use serde::{Deserialize, Serialize};
 
@@ -105,7 +107,11 @@ pub const DISCLOSED_WAYS: usize = 32;
 /// counted. Not a duration either, but one follows from it: a walker covers their `gait` speed each
 /// world second, so a way takes at least `ceil(length / speed) + doors` seconds (`ARC-281` as amended
 /// by `ARC-391`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// It also says **what kind of place** it leads to, by the place's tags: a person knows where the cafés and
+/// the parks of their town are. Never who is there, what is in stock or what is happening (`ARC-281` note of
+/// 2026-12-23).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Way {
     /// Where it leads.
     pub place: PlaceId,
@@ -113,6 +119,10 @@ pub struct Way {
     pub doors: u8,
     /// The sum of its straight segments, in millimetres.
     pub length: Millimetres,
+    /// The tags of `place` as they stand now, in [`Tag`] order; empty when it has none, and in a record
+    /// written before ways carried them.
+    #[serde(default)]
+    pub tags: Vec<Tag>,
 }
 
 /// `ways`: the way to each place a person can reach, disclosed to that person about themself and

@@ -1,0 +1,6 @@
+# The two models the motives are read from: a kcal reserve and the three-process alertness model.
+parameters:
+  - hunger_model: food-energy
+    energy_kcal_per_day: 2000
+    tiredness_model: three-process
+    restore: { hunger: [eating], tiredness: [sleeping] }

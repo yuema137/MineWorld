@@ -10,7 +10,9 @@ pub mod normal;
 pub mod normal_table;
 pub mod remainder;
 pub mod resolve;
+pub mod sources;
 pub(crate) mod values;
 
 pub use newcomer::{Arrival, Fixed, FixedBy, Newcomer, Resident, sample_newcomer};
 pub use resolve::{Member, Origin, Resolution, Words, resolve};
+pub use sources::{SampledSource, sampled_sources};

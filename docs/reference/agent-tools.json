@@ -968,6 +968,13 @@
                   }
                 ]
               },
+              "places": {
+                "description": "The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways\nfirst, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref`\nto `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list=\"places\")`). Always\nempty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/PlaceLine"
+                },
+                "type": "array"
+              },
               "plans": {
                 "anyOf": [
                   {
@@ -1017,6 +1024,13 @@
                 ],
                 "default": null,
                 "description": "The sit point I sit on, when posture discloses one; left out when I stand."
+              },
+              "sent_invitations": {
+                "description": "The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the\nother lists (`PageRef(list=\"sent_invitations\")`). Always empty in a `ViewDelta`'s `me`: a change to it\nanswers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentInvitationLine"
+                },
+                "type": "array"
               },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
@@ -1388,9 +1402,12 @@
                   "offers",
                   "acquaintances",
                   "invitations",
+                  "sent_invitations",
+                  "places",
                   "attributes",
                   "asks",
                   "notices",
+                  "topics",
                   "sit_points"
                 ],
                 "type": "string"
@@ -1861,6 +1878,41 @@
             ],
             "type": "object"
           },
+          "SentInvitationLine": {
+            "additionalProperties": false,
+            "description": "An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted.",
+            "properties": {
+              "at": {
+                "description": "When I invited them, in world seconds.",
+                "type": "integer"
+              },
+              "declined": {
+                "description": "Whether they said no. `false`: not answered yet.",
+                "type": "boolean"
+              },
+              "kind": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The activity, as I named it."
+              },
+              "to": {
+                "description": "Whom I invited.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last instant they can answer, in world seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "to",
+              "kind",
+              "at",
+              "until",
+              "declined"
+            ],
+            "type": "object"
+          },
           "SitPointLine": {
             "additionalProperties": false,
             "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
@@ -1978,6 +2030,63 @@
             ],
             "type": "object"
           },
+          "TopicLine": {
+            "additionalProperties": false,
+            "description": "One notice topic of this world (the notices pack's `topics`), with what I may do on it.",
+            "properties": {
+              "body": {
+                "description": "What its notices carry.",
+                "enum": [
+                  "prices",
+                  "text"
+                ],
+                "type": "string"
+              },
+              "issued": {
+                "description": "My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest\nfirst; left out when there are none.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "may_publish": {
+                "description": "Whether I am one of its publishers.",
+                "type": "boolean"
+              },
+              "per_day": {
+                "description": "The most notices one publisher may post on it in any 24 hours.",
+                "type": "integer"
+              },
+              "subscribed": {
+                "description": "Whether I subscribe to it now.",
+                "type": "boolean"
+              },
+              "topic": {
+                "description": "The topic's name.",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$",
+                "type": "string"
+              },
+              "valid_max_s": {
+                "description": "The longest.",
+                "type": "integer"
+              },
+              "valid_min_s": {
+                "description": "The shortest time a notice on it may stay current, in seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "topic",
+              "body",
+              "valid_min_s",
+              "valid_max_s",
+              "per_day",
+              "may_publish",
+              "subscribed"
+            ],
+            "type": "object"
+          },
           "View": {
             "additionalProperties": false,
             "description": "One observation of this seat, rendered (step-27 §5.3): nothing else, and nothing filtered.",
@@ -2054,6 +2163,13 @@
               "time_scale": {
                 "description": "World seconds per wall second, as the host paces it.",
                 "type": "integer"
+              },
+              "topics": {
+                "description": "Every notice topic of this world, by name; paged (`PageRef(list=\"topics\")`) and left out when none.",
+                "items": {
+                  "$ref": "#/$defs/TopicLine"
+                },
+                "type": "array"
               },
               "view": {
                 "minimum": 1,
@@ -2324,9 +2440,12 @@
                   "offers",
                   "acquaintances",
                   "invitations",
+                  "sent_invitations",
+                  "places",
                   "attributes",
                   "asks",
                   "notices",
+                  "topics",
                   "sit_points"
                 ],
                 "type": "string"
@@ -3246,6 +3365,13 @@
                   }
                 ]
               },
+              "places": {
+                "description": "The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways\nfirst, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref`\nto `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list=\"places\")`). Always\nempty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/PlaceLine"
+                },
+                "type": "array"
+              },
               "plans": {
                 "anyOf": [
                   {
@@ -3295,6 +3421,13 @@
                 ],
                 "default": null,
                 "description": "The sit point I sit on, when posture discloses one; left out when I stand."
+              },
+              "sent_invitations": {
+                "description": "The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the\nother lists (`PageRef(list=\"sent_invitations\")`). Always empty in a `ViewDelta`'s `me`: a change to it\nanswers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentInvitationLine"
+                },
+                "type": "array"
               },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
@@ -3666,9 +3799,12 @@
                   "offers",
                   "acquaintances",
                   "invitations",
+                  "sent_invitations",
+                  "places",
                   "attributes",
                   "asks",
                   "notices",
+                  "topics",
                   "sit_points"
                 ],
                 "type": "string"
@@ -4139,6 +4275,41 @@
             ],
             "type": "object"
           },
+          "SentInvitationLine": {
+            "additionalProperties": false,
+            "description": "An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted.",
+            "properties": {
+              "at": {
+                "description": "When I invited them, in world seconds.",
+                "type": "integer"
+              },
+              "declined": {
+                "description": "Whether they said no. `false`: not answered yet.",
+                "type": "boolean"
+              },
+              "kind": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The activity, as I named it."
+              },
+              "to": {
+                "description": "Whom I invited.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last instant they can answer, in world seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "to",
+              "kind",
+              "at",
+              "until",
+              "declined"
+            ],
+            "type": "object"
+          },
           "SitPointLine": {
             "additionalProperties": false,
             "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
@@ -4256,6 +4427,63 @@
             ],
             "type": "object"
           },
+          "TopicLine": {
+            "additionalProperties": false,
+            "description": "One notice topic of this world (the notices pack's `topics`), with what I may do on it.",
+            "properties": {
+              "body": {
+                "description": "What its notices carry.",
+                "enum": [
+                  "prices",
+                  "text"
+                ],
+                "type": "string"
+              },
+              "issued": {
+                "description": "My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest\nfirst; left out when there are none.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "may_publish": {
+                "description": "Whether I am one of its publishers.",
+                "type": "boolean"
+              },
+              "per_day": {
+                "description": "The most notices one publisher may post on it in any 24 hours.",
+                "type": "integer"
+              },
+              "subscribed": {
+                "description": "Whether I subscribe to it now.",
+                "type": "boolean"
+              },
+              "topic": {
+                "description": "The topic's name.",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$",
+                "type": "string"
+              },
+              "valid_max_s": {
+                "description": "The longest.",
+                "type": "integer"
+              },
+              "valid_min_s": {
+                "description": "The shortest time a notice on it may stay current, in seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "topic",
+              "body",
+              "valid_min_s",
+              "valid_max_s",
+              "per_day",
+              "may_publish",
+              "subscribed"
+            ],
+            "type": "object"
+          },
           "View": {
             "additionalProperties": false,
             "description": "One observation of this seat, rendered (step-27 §5.3): nothing else, and nothing filtered.",
@@ -4332,6 +4560,13 @@
               "time_scale": {
                 "description": "World seconds per wall second, as the host paces it.",
                 "type": "integer"
+              },
+              "topics": {
+                "description": "Every notice topic of this world, by name; paged (`PageRef(list=\"topics\")`) and left out when none.",
+                "items": {
+                  "$ref": "#/$defs/TopicLine"
+                },
+                "type": "array"
               },
               "view": {
                 "minimum": 1,
@@ -4516,6 +4751,21 @@
               "time_scale": {
                 "description": "World seconds per wall second, as the host paces it.",
                 "type": "integer"
+              },
+              "topics": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/TopicLine"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The whole list of notice topics when it changed; left out when unchanged."
               },
               "view": {
                 "minimum": 1,
@@ -8171,6 +8421,13 @@
                   }
                 ]
               },
+              "places": {
+                "description": "The places I can walk to beyond the exits of this room (`here.exits` has those), the fewest doorways\nfirst, each by its tags: what kind of place it is, never who is there or what it sells. Pass one's `ref`\nto `walk_to`. Left out when there are none. Paged like the other lists (`PageRef(list=\"places\")`). Always\nempty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/PlaceLine"
+                },
+                "type": "array"
+              },
               "plans": {
                 "anyOf": [
                   {
@@ -8220,6 +8477,13 @@
                 ],
                 "default": null,
                 "description": "The sit point I sit on, when posture discloses one; left out when I stand."
+              },
+              "sent_invitations": {
+                "description": "The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the\nother lists (`PageRef(list=\"sent_invitations\")`). Always empty in a `ViewDelta`'s `me`: a change to it\nanswers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentInvitationLine"
+                },
+                "type": "array"
               },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
@@ -8681,9 +8945,12 @@
                   "offers",
                   "acquaintances",
                   "invitations",
+                  "sent_invitations",
+                  "places",
                   "attributes",
                   "asks",
                   "notices",
+                  "topics",
                   "sit_points"
                 ],
                 "type": "string"
@@ -9441,6 +9708,41 @@
             ],
             "type": "object"
           },
+          "SentInvitationLine": {
+            "additionalProperties": false,
+            "description": "An invitation I made (group-activity), shown until it lapses at `until`, or until it is accepted.",
+            "properties": {
+              "at": {
+                "description": "When I invited them, in world seconds.",
+                "type": "integer"
+              },
+              "declined": {
+                "description": "Whether they said no. `false`: not answered yet.",
+                "type": "boolean"
+              },
+              "kind": {
+                "$ref": "#/$defs/WorldText",
+                "description": "The activity, as I named it."
+              },
+              "to": {
+                "description": "Whom I invited.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last instant they can answer, in world seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "to",
+              "kind",
+              "at",
+              "until",
+              "declined"
+            ],
+            "type": "object"
+          },
           "SitPointLine": {
             "additionalProperties": false,
             "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
@@ -9584,6 +9886,63 @@
             ],
             "type": "object"
           },
+          "TopicLine": {
+            "additionalProperties": false,
+            "description": "One notice topic of this world (the notices pack's `topics`), with what I may do on it.",
+            "properties": {
+              "body": {
+                "description": "What its notices carry.",
+                "enum": [
+                  "prices",
+                  "text"
+                ],
+                "type": "string"
+              },
+              "issued": {
+                "description": "My own notices on it that `per_day` may still count: when each was posted, in world seconds, oldest\nfirst; left out when there are none.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "may_publish": {
+                "description": "Whether I am one of its publishers.",
+                "type": "boolean"
+              },
+              "per_day": {
+                "description": "The most notices one publisher may post on it in any 24 hours.",
+                "type": "integer"
+              },
+              "subscribed": {
+                "description": "Whether I subscribe to it now.",
+                "type": "boolean"
+              },
+              "topic": {
+                "description": "The topic's name.",
+                "maxLength": 64,
+                "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$",
+                "type": "string"
+              },
+              "valid_max_s": {
+                "description": "The longest.",
+                "type": "integer"
+              },
+              "valid_min_s": {
+                "description": "The shortest time a notice on it may stay current, in seconds.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "topic",
+              "body",
+              "valid_min_s",
+              "valid_max_s",
+              "per_day",
+              "may_publish",
+              "subscribed"
+            ],
+            "type": "object"
+          },
           "TopicReading": {
             "additionalProperties": false,
             "description": "The notices pack's `subscribed` or `unsubscribed` (the fact's `event_type` says which).",
@@ -9694,6 +10053,13 @@
               "time_scale": {
                 "description": "World seconds per wall second, as the host paces it.",
                 "type": "integer"
+              },
+              "topics": {
+                "description": "Every notice topic of this world, by name; paged (`PageRef(list=\"topics\")`) and left out when none.",
+                "items": {
+                  "$ref": "#/$defs/TopicLine"
+                },
+                "type": "array"
               },
               "view": {
                 "minimum": 1,

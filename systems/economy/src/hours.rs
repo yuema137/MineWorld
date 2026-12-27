@@ -173,6 +173,31 @@ impl Hours {
             .flat_map(|opening| opening.spans())
             .any(|(start, end)| (start..end).contains(&now))
     }
+
+    /// The first instant strictly after `after` at which [`open_at`](Self::open_at) changes: the next
+    /// boundary of an interval where the shop actually opens or closes (two intervals that touch, as one
+    /// running past midnight does, have no change between them). `None` when it never changes — no
+    /// interval, or open all day. Exact: the hours repeat daily, so the next two days hold it.
+    pub fn next_change(&self, after: WorldTime) -> Option<WorldTime> {
+        let day = after.seconds().div_euclid(DAY) * DAY;
+        let mut boundaries: Vec<i64> = self
+            .0
+            .iter()
+            .flat_map(|opening| opening.spans())
+            .flat_map(|(start, end)| [start, end])
+            .collect();
+        boundaries.sort_unstable();
+        boundaries.dedup();
+        [day, day + DAY]
+            .into_iter()
+            .flat_map(|start| boundaries.iter().map(move |boundary| start + boundary))
+            .filter(|instant| *instant > after.seconds())
+            .find(|instant| {
+                self.open_at(WorldTime::from_seconds(*instant))
+                    != self.open_at(WorldTime::from_seconds(instant - 1))
+            })
+            .map(WorldTime::from_seconds)
+    }
 }
 
 impl<'de> Deserialize<'de> for Hours {

@@ -60,6 +60,7 @@ pub mod error;
 pub mod event;
 pub mod floor;
 pub mod interactions;
+pub mod occasion;
 pub mod process;
 pub mod provisions;
 pub mod system;

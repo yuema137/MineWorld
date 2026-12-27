@@ -70,7 +70,7 @@ def _scripts() -> dict[str, Path]:
     return found
 
 
-def _config(root: Path, *, daily_life: bool = True) -> Path:
+def _config(root: Path, *, daily_life: bool = True, think: int = 60) -> Path:
     decisions = root / "decisions.yaml"
     decisions.write_text(DECISIONS, encoding="utf-8")
     seats = root / "seats.json"
@@ -94,6 +94,8 @@ def _config(root: Path, *, daily_life: bool = True) -> Path:
         "tokens_per_wall_day = 1000000000",
         "[controller]",
         f"daily_life = {'true' if daily_life else 'false'}",
+        # LDL's own arm, pre-registered with r4's rhythm; off by default since MT-2 (ARC-398).
+        f"think_every_minutes = {think}",
     ]
     path = root / "cognition.toml"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
