@@ -12,7 +12,8 @@ extends SceneTree
 
 const NeedsHud := preload("res://scripts/slice/needs_hud.gd")
 
-const FIXTURES := ["market-town-night", "commute-late", "commute-sleeper", "market-town-food-energy"]
+const FIXTURES := ["market-town-night", "commute-late", "commute-sleeper", "market-town-food-energy",
+	"felt-hunger"]
 const LOCALES := ["en", "zh_Hans"]
 
 
