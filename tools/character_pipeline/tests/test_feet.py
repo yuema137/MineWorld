@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -14,7 +15,7 @@ from mwcast.tolerances import Tolerances
 
 
 def _frame(
-    n: int, segment: str, left: tuple[float, bool], right: tuple[float, bool], **extra: bool
+    n: int, segment: str, left: tuple[float, bool], right: tuple[float, bool], **extra: float
 ) -> dict[str, object]:
     def foot(row: tuple[float, bool]) -> dict[str, object]:
         return {"height_mm": row[0], "planted": row[1], "influence": 1.0, **extra}
@@ -64,6 +65,26 @@ def test_a_planted_float_past_the_bound_fails_and_an_unreached_one_is_listed() -
         "bob frame 3 left, segment stairs: unreached (+0.0 mm)",
         "bob frame 3 right, segment stairs: unreached (-140.0 mm)",
     ]
+
+
+def test_a_foot_is_named_by_its_own_stretch_and_its_run_goes_on_across_two() -> None:
+    frames = [_frame(n, "flat", (12.0, True), (0.0, True)) for n in range(3)]
+    for n, over in enumerate(["flat", "kerb_up", "kerb_up"]):
+        cast(dict[str, dict[str, object]], frames[n]["feet"])["left"]["segment"] = over
+    report = {"format": 1, "bodies": [{"id": "bob", "frames": frames}]}
+    failures = judge(report, Tolerances.load()).failures
+    assert [(f.frame, f.segment) for f in failures] == [(0, "flat"), (1, "kerb_up"), (2, "kerb_up")]
+
+
+def test_what_the_measurement_at_a_steps_edge_changes_is_counted() -> None:
+    """#1002: a verdict that only the measuring point at the edge changes is printed."""
+    cleared = judge(_report(_frame(1, "stairs", (4.0, True), (0.0, True), points_mm=54.0)), Tolerances.load())
+    assert cleared.passed
+    assert len(cleared.edge_cleared) == 6
+    assert "bob frame 1 left, segment stairs: +54.0 mm, at the edge +4.0 mm" in cleared.split()
+    added = judge(_report(_frame(1, "stairs", (-6.0, True), (-6.0, True), points_mm=0.0)), Tolerances.load())
+    assert (len(added.failures), added.edge_added) == (6, 6)
+    assert "failing foot-frames by stretch: stairs 6" in added.split()
 
 
 def test_the_bounds_come_from_the_tolerance_file(tmp_path: Path) -> None:
