@@ -18,7 +18,9 @@ extends SceneTree
 ## Every material is named `m_<hash>` and every node is named `<kind>_<hash>_<n>`, where `<hash>` is
 ## the first 12 hex digits of the MD5 of a RECIPE: the object's class and every stored property that
 ## differs from a fresh instance of that class, sub-resources inline, library files by path. The
-## recipe is written once into `material_rules.yaml`; the client re-binds by the name (16f-d2). Kinds:
+## recipe is written once into `material_rules.yaml`; the client re-binds by the name (16f-d2). A node's
+## groups are no stored property, so its recipe lists them beside `set` (`groups`, only when it has any):
+## a drawn step is told from a wall by its group (`Build.STEP_GROUP`; #973). Kinds:
 ##
 ##   mesh   a MeshInstance3D: its geometry and materials are glTF; the recipe holds the instance's
 ##          settings (shadow casting, the frame-cost category)
@@ -369,7 +371,22 @@ func _recipe(o: Object, used: Dictionary) -> Dictionary:
 		set[key] = _value(v, used)
 	if fresh != null and not (fresh is RefCounted):
 		fresh.free()
-	return {"class": o.get_class(), "set": set}
+	var recipe := {"class": o.get_class(), "set": set}
+	var groups := _groups(o)
+	if not groups.is_empty():
+		recipe["groups"] = groups
+	return recipe
+
+
+## The groups the builders put `o` in, sorted; the engine's own (a leading underscore) left out.
+static func _groups(o: Object) -> Array:
+	var out := []
+	if o is Node:
+		for g in (o as Node).get_groups():
+			if not String(g).begins_with("_"):
+				out.append(String(g))
+	out.sort()
+	return out
 
 
 func _value(v: Variant, used: Dictionary) -> Variant:
