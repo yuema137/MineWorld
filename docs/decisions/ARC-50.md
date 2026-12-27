@@ -66,15 +66,19 @@ world: it reports intent and draws the answer.
 form is used whenever `acted_through` names a recorded request. A pre-correction stride the server
 accepts after a correction moves the server's body, not the drawn one; the next report brings the two
 together again (step-11 §22.15). The person capsule is a client constant equal to the only value the
-server can have until a world can configure it (step-11 QE-7, R-S15-3).
+server can have until a world can configure it (step-11 QE-7, R-S15-3). Other people are drawn up to about
+two seconds behind the server, so a correction can put the player's body where somebody's drawn body still
+stands. The client's physics then pushes the player's body out, by at most about a body's width, and the next
+stride is reported from there. By reading (#984); not seen in a run and not tested.
 
-**Amendment, 2026-12-27 (#984): only the drawing glides.** Until then the body itself glided. It stopped at
+**Amendment, 2026-12-27 (#984): only the drawing glides.** Approved by the coordinator, 2026-12-27, under the
+delegation recorded for SD-E8 (step-11 §22.10, QE-3); to be shown to the operator at the milestone. Until then the body itself glided. It stopped at
 a person or a table on its way, the rest of the way was dropped, and its next strides were reported from
 where it had stopped, so the server corrected it again. Two repairs were tried in the running client:
 
 ```text
 (a) the body glides on through what is in its way     drawn 0.32 m from a person's centre (0.50 m touches): refused by
-                                                      12e's ruling 3
+                                                      B-a and B-b of step-11 §22.4
 (b) the body goes at once, only the drawing glides    chosen
 ```
 

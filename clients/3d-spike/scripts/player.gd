@@ -313,10 +313,12 @@ func _held_eye() -> float:
 	return human.seat.held_eye(EYE_HEIGHT, head_height())
 
 
-## One tick held by a seat: nothing moves; the first-person eye follows the body ([method _held_eye]); a movement key's
-## first frame is reported.
+## One tick held by a seat: nothing moves and no correction is drawn any more; the first-person eye follows the body
+## ([method _held_eye]); a movement key's first frame is reported.
 func _held_step(delta: float) -> void:
 	velocity = Vector3.ZERO
+	if gliding():
+		end_glide()
 	var driving := look_enabled or scripted_look
 	var wish := driving and (Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO
 		or Input.is_action_pressed("jump"))
@@ -446,12 +448,12 @@ func reported() -> void:
 	pressed_travel = 0.0
 
 
-## THE GLIDE (step-11 §22 SD-E8, ARC-50). A correction puts the body at the server's place at once, so what it reports next
-## starts there. Only the drawing, the visible body and the cameras, stays behind and catches up over GLIDE_SECONDS of
-## wall time; after a correction over GLIDE_UP_TO it does not trail. It never reaches into anything drawn (12e ruling 3):
-## it is cut where the way back from the body meets something. Before #984 the body itself glided, stopped at a person or
-## a table in its way, and reported its next strides from there. Frame `delta` is wall time: the world's time scale is
-## never read (SD-E11, ARC-67).
+## THE GLIDE (step-11 §22 SD-E8, ARC-50). A correction puts the body at the server's place at once, so what it reports
+## next starts there. Only the drawing, the visible body and the cameras, stays behind and catches up over
+## GLIDE_SECONDS of wall time; after a correction over GLIDE_UP_TO it does not trail. It never reaches into anything
+## drawn (B-a, B-b of §22.4): it is cut where the way back from the body meets something. Before #984 the body itself
+## glided, stopped at a person or a table in its way, and reported its next strides from there. Frame `delta` is wall
+## time: the world's time scale is never read (SD-E11, ARC-67).
 const GLIDE_SECONDS := 0.12
 const GLIDE_UP_TO := 1.0
 

@@ -9669,6 +9669,10 @@ X12e-26 VERIFIED ON CI, NOT LOCALLY (the coordinator, 2026-10-17: local heavy jo
         through 12d's bodies; 12e changes no 2D, protocol, server or world file. The PR's `test` and
         `test-windows` hit the 1 h limit on every head: the base (16c @ 3632562) predates #224's
         sharding and 16c has not merged main
+X12e-27 (2026-12-27, #984) ONLY THE DRAWING GLIDES. SD-E8, X12e-10 and M-E13 say the glide moves the body, by
+        move_and_collide. No longer: a correction puts the body at the server's place at once, and the glide
+        moves only what is drawn, cut where a person or a thing stands. "The body" in B-a, B-b, B-f, C-3 and C-4 now
+        means the drawn body. See the amendment in ARC-50
 ```
 
 ## 22.16 Follow-up for a separate `bodies` PR (design note; not 12e)

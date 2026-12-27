@@ -132,10 +132,11 @@ func _seat() -> void:
 	await _begin(FROM)
 	_player.correct_to(TO)
 	await physics_frame
-	# as `SlicePlayerSeat` takes it
+	# as `SlicePlayerSeat` takes it, but without its own `end_glide`: being held must end the glide by itself
 	_player.held = true
 	_player.global_position = Vector3(1.0, 0.0, 1.0)
-	_player.end_glide()
+	for i in 2:
+		await physics_frame
 	_check(_flat(_drawn() - _player.global_position) < 0.001, "seat: drawn %.0f mm beside the seat"
 		% (_flat(_drawn() - _player.global_position) * 1000.0))
 	_check(not _player.gliding(), "seat: still gliding")
