@@ -191,7 +191,7 @@ def bought_row(event: str, at: int) -> dict[str, Any]:
 def heard_row(number: int) -> dict[str, Any]:
     """Something I learned from others, long ago, about what is not here."""
     subject = {"named": {"kind": "thing", "id": f"far-{number}"}}
-    words = {"text": f"I heard of far thing {number}.", "refs": []}
+    words: dict[str, Any] = {"text": f"I heard of far thing {number}.", "refs": []}
     row = bought_row(str(9_000 + number), 0) | {"source": "witnessed", "slot": "teller.seen"}
     return row | {"subject": subject, "wording": words}
 
