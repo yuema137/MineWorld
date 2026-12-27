@@ -12,7 +12,7 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `f050f2d5246999384eb38dea5a4b342175a2ca1949f0da7552a2613768447d9e` | 1 523 712 |
+| `market-town/world.sqlite` | `78c94ea1b80ddacd1f47e13ba74246a5db7f19cf5a85e2ae29699604392cac69` | 1 519 616 |
 | `social-cafe/world.sqlite` | `fa7dafa502ce616a1742123d771e704104bc75fb78cfa749a598fb8aa5a9a6b4` | 749 568 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
@@ -85,3 +85,10 @@ saves the visitor's last `person-entered-place` is `apartments` at 07:08:27. `cl
 files (`-- --ignored --test-threads=1`): 3 passed. Hashes above (previous `4e0cfd93…`, `380ca0d0…`). Hand edits: none.
 **No CI job runs the reader of these saves** (`client_3d_undrawn` is `#[ignore]`d): run it by hand whenever a system's
 version changes.
+
+**Market Town re-recorded 2026-12-24 by FN-1 (#915) on its merge with main `b86282874`.** Its save was refused: `needs` is v5
+(`ARC-401`). Social Café installs no `needs`, so its save stands. Build: the `mineworld` debug binary of
+`feat/fn1-felt-hunger` at `3754b229c`, macOS arm64. Same command as MT-2's, SIGINT after 80 s, exit 0; the checkpoint printed
+`0|0|0` and left `world.sqlite-wal` at 0 bytes, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. The
+visitor's last `person-entered-place` is `apartments` at 07:08:27. `client_3d_undrawn`, by hand on both saves: 3 passed. Hash
+above (previous `f050f2d5…`). Hand edits: none.
