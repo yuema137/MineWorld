@@ -7,18 +7,21 @@
 
 pub mod crowd;
 
+use std::collections::BTreeMap;
+
+use mineworld_authoring::{AuthoredSection, Seeding};
 use mineworld_contracts::Visibility;
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, EntityKey, EntityType,
-    EventEnvelope, LocalPosition, Location, Millimetres, Observation, PersonId, PlaceId, SystemId,
-    WorldTime,
+    EventEnvelope, LocalPosition, Location, Millimetres, Observation, PersonId, PlaceId, Rejection,
+    SystemId, Tag, Tags, WorldTime,
 };
 use mineworld_conversation::{ConversationSystem, Talk, Utterance};
 use mineworld_group_activity::{
     AcceptInvitation, ActivityKind, DeclineInvitation, GroupActivitySystem, Invite,
     LeaveGroupActivity,
 };
-use mineworld_kernel::{Emission, SystemIdentity, World};
+use mineworld_kernel::{Emission, KernelError, SystemIdentity, World};
 use mineworld_movement::MovementSystem;
 use mineworld_presence::{PerceptionProvider, PresenceSystem, arrival};
 use mineworld_relationships::{Acquaintances, RelationshipValues, RelationshipsSystem, knows};
@@ -45,6 +48,8 @@ pub struct Cafe {
     pub cafe: PlaceId,
     pub alice: EntityId,
     pub bob: EntityId,
+    /// Everybody else a test added, by key.
+    pub others: BTreeMap<String, EntityId>,
     clock: i64,
     next_action: u64,
 }
@@ -68,6 +73,22 @@ pub fn configured(section: &str, classes: &str) -> Emission {
     )
 }
 
+/// The genesis facts `holder`'s `knows:` section becomes.
+///
+/// # Errors
+///
+/// What the section's owner refused.
+pub fn seeded(world: &World, holder: &str, yaml: &str) -> Result<Vec<Emission>, Rejection> {
+    let authored = serde_saphyr::from_str(yaml).expect("the test's section decodes");
+    let read = world.read();
+    let keys: BTreeMap<EntityKey, EntityId> = read
+        .entities()
+        .map(|entity| (entity.key().clone(), entity.id()))
+        .collect();
+    let holder = keys[&EntityKey::new(holder).expect("key")];
+    RelationshipsSystem::seed(&Seeding::new(&read, &keys), holder, &authored)
+}
+
 impl Cafe {
     pub fn new(packs: Packs) -> Self {
         Self::with_section(packs, None)
@@ -80,6 +101,31 @@ impl Cafe {
     }
 
     fn with_section(packs: Packs, section: Option<Emission>) -> Self {
+        Self::begin(packs, section, &[], &[]).expect("begins")
+    }
+
+    /// A café that begins with `knows:` sections, each `(person key, the section's YAML)`, decoded and seeded
+    /// as the World Pack loader does and stated after the configuration. `others` are further people in the
+    /// café; everybody carries their own key as a tag, so a class can name one person.
+    ///
+    /// # Errors
+    ///
+    /// What genesis refused.
+    pub fn begin(
+        packs: Packs,
+        section: Option<Emission>,
+        others: &[&str],
+        knows: &[(&str, &str)],
+    ) -> Result<Self, KernelError> {
+        Self::begun(packs, section.into_iter().collect(), others, knows)
+    }
+
+    fn begun(
+        packs: Packs,
+        stated: Vec<Emission>,
+        others: &[&str],
+        knows: &[(&str, &str)],
+    ) -> Result<Self, KernelError> {
         let mut world = World::new();
         let mut providers: Vec<Box<dyn PerceptionProvider>> = Vec::new();
         world.install(PresenceSystem).expect("presence");
@@ -103,14 +149,24 @@ impl Cafe {
             .create_entity(EntityKey::new("cafe").expect("key"), EntityType::Place)
             .expect("created");
         let cafe = PlaceId::new(cafe, EntityType::Place).expect("a place");
-        let alice = world
-            .create_entity(EntityKey::new("alice").expect("key"), EntityType::Person)
-            .expect("created");
-        let bob = world
-            .create_entity(EntityKey::new("bob").expect("key"), EntityType::Person)
-            .expect("created");
+        let mut person = |key: &str| {
+            let tags = Tags::new([Tag::new(key).expect("a tag")]);
+            let key = EntityKey::new(key).expect("key");
+            world
+                .create_authored_entity(key, EntityType::Person, tags, None)
+                .expect("created")
+        };
+        let (alice, bob) = (person("alice"), person("bob"));
+        let others: BTreeMap<String, EntityId> = others
+            .iter()
+            .map(|key| ((*key).to_owned(), person(key)))
+            .collect();
         let mut facts = Vec::new();
-        for (person, x) in [(alice, 1_000), (bob, 2_000)] {
+        let spots = (3_000..).step_by(1_000);
+        let everybody = [(alice, 1_000), (bob, 2_000)]
+            .into_iter()
+            .chain(others.values().copied().zip(spots));
+        for (person, x) in everybody {
             let person = PersonId::new(person, EntityType::Person).expect("a person");
             let spot = Location::in_place(cafe).with_local(LocalPosition::on_ground(
                 Millimetres::new(x),
@@ -118,17 +174,30 @@ impl Cafe {
             ));
             facts.push(arrival(&world.read(), person, spot).expect("admitted"));
         }
-        facts.extend(section);
-        world.genesis(GENESIS, facts).expect("begins");
-        Self {
+        facts.extend(stated);
+        for (holder, yaml) in knows {
+            facts.extend(seeded(&world, holder, yaml).expect("seeds"));
+        }
+        world.genesis(GENESIS, facts)?;
+        Ok(Self {
             world,
             providers,
             cafe,
             alice,
             bob,
+            others,
             clock: GENESIS.seconds(),
             next_action: 1,
-        }
+        })
+    }
+
+    /// [`begin`](Self::begin) with genesis facts a test seeded itself, in a café that holds `carol` too.
+    ///
+    /// # Errors
+    ///
+    /// What genesis refused.
+    pub fn begin_with(packs: Packs, facts: Vec<Emission>) -> Result<Self, KernelError> {
+        Self::begun(packs, facts, &["carol"], &[])
     }
 
     /// The next instant: every request is a second after the last, so no request outruns a wake.

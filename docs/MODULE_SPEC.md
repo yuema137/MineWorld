@@ -1297,6 +1297,27 @@ home      home       people   { place: <place key> }: the person's home, their u
                               `not-a-place`). No home changes at runtime. Disclosed to the person
                               only; other packs read it through `home_of` and `residents_of`, which
                               make no liveness claim (`ARC-388`)
+knows     relationships people  [ { person: <person key>, level: close | friend | friendly | acquaintance } |
+                              { person: <person key>, familiarity: 0 … 1 000, regard: −1 000 … 1 000 }, … ]:
+                              whom this person already knows when the world begins, and how they regard
+                              them (`ARC-400`). Directed: it says nothing about how the other regards them;
+                              the other person's file says that, or nobody does. A `level` is the lowest
+                              values that read as it (900/600, 600/300, 300/100, 0/0); the authored numbers
+                              are a statement of this world, not a measured quantity. An entry carries a level
+                              or both numbers, never one number, both forms or neither; the same person twice,
+                              a bound exceeded and an unknown key are refused, with line and column. Refused by
+                              the loader: the section in any but a person file, a key that is undeclared or not
+                              a person, and the section in a world that does not enable `relationships`.
+                              Refused at genesis, naming the holder: oneself (`knows-oneself`), more people
+                              than the holder's `known_at_most` (`knows-too-many`, never evicted), and a pair
+                              the world's unconditional `acquaint` rules forbid (`acquaint-forbidden`). Each
+                              entry seeds `acquaintance-authored { person, counterpart, familiarity, regard }`,
+                              perceived by the holder alone and biographical; caused by anything but genesis it
+                              is refused (`authored-after-genesis`). It is prior history: no
+                              `became-acquainted`, no `relationship-changed`, `first_met` is null, and fading
+                              counts from the world's start. The holder's disclosed `acquaintances` entry
+                              carries `words`, the pack's sentence about the tie as it reads now, until and
+                              unless the tie is forgotten; an entry formed in the world has none
 body      bodies     places,  Two forms, one per kind of file; mixing them, or neither, is refused,
                      items    naming the keys, and a form on the other kind of file is refused
                               (`bodies-section-kind`). Unknown keys refused.

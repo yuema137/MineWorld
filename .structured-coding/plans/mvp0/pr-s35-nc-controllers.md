@@ -195,7 +195,7 @@ absent:** with no `Asleep` on anyone, the filtered list equals the base list, so
 
 | Id | Criterion | Worlds | When |
 | --- | --- | --- | --- |
-| **AC-Nc-1** (AC-S35-2 controller half) | With neither pack enabled, 30 days, seed 7: every world's `run` output identical to the base (wall line excluded), for an all-`rule` and an all-`motivated` decision list | Market Town, Social Café, Lakeside, Bodies Yard | milestone |
+| ~~**AC-Nc-1**~~ (AC-S35-2 controller half) | ~~With neither pack enabled, 30 days, seed 7: every world's `run` output identical to the base (wall line excluded), for an all-`rule` and an all-`motivated` decision list~~ **Deleted 2026-12-26 (ARC-83):** its test compared with a base that later, intended changes left behind. | Market Town, Social Café, Lakeside, Bodies Yard | milestone |
 | **AC-Nc-2** | Unit: on synthetic observations, each band fires at its boundary (hunger 599 → no eat, 600 → eat; tiredness 599/600 inside and outside the night window; the bedtime offset; `for` from each of its three limits) and takes no draw when `Needs` is absent (draw-recording double) | — | PR |
 | **AC-Nc-3** (AC-S35-9) | With both packs enabled in test copies, `rule`, 30 days × seeds {1, 7, 42}: LE's AC-LE2-1 still holds at 100 % (Market Town 180 of 180) | Market Town copy, `commute-town` copy | milestone |
 | **AC-Nc-4** | Smoke, 3 days, seed 7, both packs, all `rule`: every seated person has at least one `fell-asleep` between 22:00 and 02:00 and one food `items-consumed` per day | Market Town copy, `commute-town` copy | PR (fast, ~5 s) |

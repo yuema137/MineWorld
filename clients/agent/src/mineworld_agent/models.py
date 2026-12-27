@@ -502,8 +502,11 @@ class AcquaintanceLine(AgentModel):
     regard: int
     exchanges: int
     activities_shared: int
-    first_met: int
+    first_met: int | None
+    """When we first met; `null` when I knew them before the world began."""
     last_contact: int
+    words: WorldText | None = Field(default=None, exclude_if=lambda value: value is None)
+    """How I stand with somebody I knew before the world began, in the world's own words, as it reads now."""
 
 
 class InvitationLine(AgentModel):
