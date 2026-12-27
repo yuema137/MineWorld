@@ -15,6 +15,7 @@ from test_memory_render import _economy  # pyright: ignore[reportPrivateUsage]
 
 from mineworld_cognition.controller.recollection import (
     HEADER,
+    KEY,
     RESERVED,
     SECTION_BYTES,
     with_recollection,
@@ -22,10 +23,17 @@ from mineworld_cognition.controller.recollection import (
 )
 from mineworld_cognition.memory.ingest import ingest
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.provenance import Reason
 from mineworld_cognition.memory.records import Citation, StoreIdentity
 from mineworld_cognition.memory.render import render
 from mineworld_cognition.memory.retrieve import SECTION_BYTES as MEMORY_BYTES
-from mineworld_cognition.memory.retrieve import MemorySection, RecallQuery, retrieve
+from mineworld_cognition.memory.retrieve import (
+    GaveWay,
+    MemorySection,
+    RecallQuery,
+    SectionHeading,
+    retrieve,
+)
 from mineworld_cognition.memory.scopes.interface import SectionLine
 
 ANN = EntityId("11")
@@ -403,6 +411,30 @@ def test_what_gave_way_is_in_the_log_and_puts_the_page_back(names: NameBook) -> 
     logged = MemorySection.model_validate_json(page.model_dump_json())
     assert without_recollection(logged) == memory
     assert not any(line.text in page.render() for line in gone), "logged, never shown"
+
+
+def test_a_reason_returns_to_the_line_of_my_act_and_to_no_other_of_the_same_fact() -> None:
+    """Two rows and three lines that left rest on one fact, my purchase. Mutants: the last row decides, though it has no
+    reason; a line of "People I know" gets one, or a line about somebody else's act."""
+    why = Reason(why="to have for lunch")
+
+    def line(level: str, text: str, *, mine: bool, reason: Reason | None = None) -> SectionLine:
+        cite = Citation.of(EventId("95"))
+        return SectionLine(level=level, text=text, citation=cite, mine=mine, reason=reason)
+
+    person = line("L3", "The mart sold me bread.", mine=True)
+    act = line("L0", "I bought an item.", mine=True)
+    other = line("L0", "The mart sold an item.", mine=False)
+    page = MemorySection(
+        lines=(
+            line(KEY, "I bought bread.", mine=True, reason=why),
+            line(KEY, "The mart has less bread.", mine=False),
+        ),
+        sections=(SectionHeading(key=KEY, header=HEADER),),
+        gave_way=tuple(GaveWay(at=at, line=each) for at, each in enumerate((person, act, other))),
+    )
+    back = without_recollection(page).lines
+    assert back == (person, act.model_copy(update={"reason": why}), other)
 
 
 def test_a_page_that_lost_nothing_is_told_from_one_logged_before_the_record(
