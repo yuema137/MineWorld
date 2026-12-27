@@ -19,6 +19,10 @@
 ##                        solid or of the floor's edge.
 ##                      Every row printed with its place, face or node, distance.
 ##
+## A place drawn plainly (`SliceShells`: a pack without art for it, #985) has no scene colliders: only the disclosed
+## ones stop the body there. Its DRAWN walls and solids are measured instead, both ways, through a collider put on each
+## for the length of the check. A world drawn plainly names no door, so it is walked by its disclosed doorways.
+##
 ## The instrument masks the scene only: measuring against the disclosed
 ## colliders (`SliceClientBodies`) would pass by construction (M-E7). Expected
 ## values are the plan's literals and the disclosure's own numbers; the
@@ -105,6 +109,9 @@ func _walk_places(visit: Callable) -> bool:
 	if not route.is_empty():
 		await _route_geometry(link, route, visit)
 		return true
+	if SliceWorlds.current is SlicePlainDepiction:
+		await _plain_places(link, visit)
+		return true
 	await visit.call(link, link.here, "GE-1 café")
 	# out through the café's door onto the pavement, on foot
 	await _walk_to_x(_anchor_sill().x)
@@ -132,6 +139,30 @@ func _walk_places(visit: Callable) -> bool:
 		else:
 			_geo_fail("GE-3", "the server did not put the player in the store (%s)" % _where(link))
 	return true
+
+
+## The same three stops in a world drawn plainly: the place the seat is in, the place outside its first doorway, and
+## the first other place from there, each entered on foot through the disclosed doorway.
+func _plain_places(link: SliceLink, visit: Callable) -> void:
+	await visit.call(link, link.here, "GE-1 start")
+	var seen := [link.here]
+	for label in ["GE-2 outside", "GE-3 beyond"]:
+		var onward: Array = link.layout.passages.get(link.here, []).filter(func(p: Dictionary) -> bool:
+			return not p["to"] in seen)
+		if onward.is_empty():
+			_geo_fail(label, "%s has no doorway to a place not yet seen" % _where(link))
+			return
+		# round the furniture to the doorway, then through it
+		var shape: Variant = link.client.latest.component_value(link.here, "place-shape")
+		var inward := -SliceShells.outward(shape, onward[0]["here"]) * 1000.0
+		var at := _v2(onward[0]["here"]) + inward
+		await _route_to(link, {"x": int(at.x), "y": int(at.y)}, 30.0, true)
+		if not await _cross_doorway(link, onward[0]):
+			_geo_fail(label, "the server did not put the player in %s (%s)" % [onward[0]["to"], _where(link)])
+			return
+		seen.append(link.here)
+		await _hold(0.8)
+		await visit.call(link, link.here, label)
 
 
 ## How far the body may stand off the drawn ground, and how many samples AC-d-4 asks for (S33-d).
@@ -266,6 +297,9 @@ func _place_rows(link: SliceLink, place: String, label: String) -> void:
 		doors.append(_v2(p["here"]))
 	print("-- %s: place %s, floor %s..%s, %d solids, %d doorways" % [label, place, lo, hi, solids.size(),
 		doors.size()])
+	var shell := link.shells.nodes.get(place) as Node3D if link.layout.drawn_as.get(place, "") == SliceLayout.SHELL \
+		else null
+	var stand_ins: Node3D = await _drawn_colliders(shell) if shell != null else null
 	# DISCLOSED -> SCENE
 	_ramps.clear()
 	for cs in _scene_shapes(slice.world):
@@ -296,16 +330,55 @@ func _place_rows(link: SliceLink, place: String, label: String) -> void:
 			Vector2(-1, 0), top, exempt, false])
 		faces.append([nm + " east", Vector2(s["max"].x, s["min"].y), Vector2(s["max"].x, s["max"].y),
 			Vector2(1, 0), top, exempt, false])
-	faces.append(["floor edge south", Vector2(lo.x, lo.y), Vector2(hi.x, lo.y), Vector2(0, 1), BAND_HIGH * 1000.0, "", true])
-	faces.append(["floor edge north", Vector2(lo.x, hi.y), Vector2(hi.x, hi.y), Vector2(0, -1), BAND_HIGH * 1000.0, "", true])
-	faces.append(["floor edge west", Vector2(lo.x, lo.y), Vector2(lo.x, hi.y), Vector2(1, 0), BAND_HIGH * 1000.0, "", true])
-	faces.append(["floor edge east", Vector2(hi.x, lo.y), Vector2(hi.x, hi.y), Vector2(-1, 0), BAND_HIGH * 1000.0, "", true])
+	# a style may draw no walls: a street's edges are the fronts of its neighbours (`SliceShells.style_for`)
+	if shell != null and link.shells.style_for(tags)["wall"] == null:
+		print("%s  the pack draws no walls here: the floor's edges are not measured" % label.split(" ")[0])
+	else:
+		faces.append_array(_edges(lo, hi))
 	for f in faces:
 		_face_row(link, place, label, f, lo, hi, solids, doors)
 	# SCENE -> DISCLOSED
 	var base := link.to_scene(place, {"x": 0, "y": 0}).y
 	for cs in _scene_shapes(slice.world):
 		_collider_row(link, place, label, cs, base, lo, hi, solids)
+	if stand_ins != null:
+		stand_ins.free()
+
+
+## The floor's four edges as faces, seen from the floor.
+static func _edges(lo: Vector2, hi: Vector2) -> Array:
+	var faces := []
+	faces.append(["floor edge south", Vector2(lo.x, lo.y), Vector2(hi.x, lo.y), Vector2(0, 1), BAND_HIGH * 1000.0, "", true])
+	faces.append(["floor edge north", Vector2(lo.x, hi.y), Vector2(hi.x, hi.y), Vector2(0, -1), BAND_HIGH * 1000.0, "", true])
+	faces.append(["floor edge west", Vector2(lo.x, lo.y), Vector2(lo.x, hi.y), Vector2(1, 0), BAND_HIGH * 1000.0, "", true])
+	faces.append(["floor edge east", Vector2(hi.x, lo.y), Vector2(hi.x, hi.y), Vector2(-1, 0), BAND_HIGH * 1000.0, "", true])
+	return faces
+
+
+## A box collider on every drawn box of a shell, on the art's layer, under a node of the scene the caller frees.
+func _drawn_colliders(shell: Node3D) -> Node3D:
+	var root := Node3D.new()
+	root.name = "DrawnShellColliders"
+	slice.world.add_child(root)
+	for n in shell.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var body := StaticBody3D.new()
+		body.name = "drawn"
+		body.collision_layer = Build.LAYER_ART
+		body.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var bounds := mi.mesh.get_aabb()
+		box.size = bounds.size
+		cs.shape = box
+		body.add_child(cs)
+		root.add_child(body)
+		body.global_transform = mi.global_transform * Transform3D(Basis(), bounds.get_center())
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	return root
 
 
 func _face_row(link: SliceLink, place: String, label: String, f: Array, lo: Vector2, hi: Vector2,
