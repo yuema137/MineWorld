@@ -12,8 +12,8 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `78c94ea1b80ddacd1f47e13ba74246a5db7f19cf5a85e2ae29699604392cac69` | 1 519 616 |
-| `social-cafe/world.sqlite` | `fa7dafa502ce616a1742123d771e704104bc75fb78cfa749a598fb8aa5a9a6b4` | 749 568 |
+| `market-town/world.sqlite` | `3dc387254205399869b43e34837f9f23d5a01af349ba85f56cba6b7e0ae020dd` | 1 519 616 |
+| `social-cafe/world.sqlite` | `95b335354fcacbcb97f8c42f6ad7c6ee9cb00d622b376522d3cfcca14efbd7b4` | 749 568 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
 
@@ -92,3 +92,9 @@ version changes.
 `0|0|0` and left `world.sqlite-wal` at 0 bytes, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. The
 visitor's last `person-entered-place` is `apartments` at 07:08:27. `client_3d_undrawn`, by hand on both saves: 3 passed. Hash
 above (previous `f050f2d5…`). Hand edits: none.
+
+**Both re-recorded 2026-12-27 by RI-a (#979) on its merge with main `eaeb8ba07` (#915).** `relationships` is v4 (`ARC-400`), and both worlds
+install it. Build: the `mineworld` debug binary of `impl/ri-a-initial-acquaintance` at `aaf5920a7`, macOS arm64. Same command as MT-2's, SIGINT
+after 80 s, exit 0; for each the checkpoint printed `0|0|0` and left `world.sqlite-wal` at 0 bytes, and `world.sqlite` alone was copied.
+`integrity_check` on a second copy: ok. In both the visitor's last `person-entered-place` is `apartments` at 07:08:27. `client_3d_undrawn`, by
+hand on both saves: 3 passed. Hashes above (previous `78c94ea1…`, `fa7dafa5…`). Hand edits: none.

@@ -226,7 +226,7 @@ func _build_course() -> Dictionary:
 
 func _flat(z0: float, z1: float, top: float) -> void:
 	# a slab from 0.4 m under the lowest surface to `top`
-	Build.slab(_stage, 0.0, (z0 + z1) * 0.5, HALF_W * 2.0, z1 - z0, -0.4, top + 0.4, null, 0.0, true)
+	Build.slab(_stage, 0.0, (z0 + z1) * 0.5, HALF_W * 2.0, z1 - z0, -0.4, top + 0.4, null, 0.0, true, Build.LAYER_WORLD)
 
 
 func _ramp(z0: float, z1: float, y0: float, y1: float) -> void:
@@ -253,7 +253,7 @@ func _ramp(z0: float, z1: float, y0: float, y1: float) -> void:
 	sb.transform = mi.transform
 	_stage.add_child(sb)
 	# a slab under it, so nothing falls through at the ends
-	Build.slab(_stage, 0.0, (z0 + z1) * 0.5, HALF_W * 2.0, z1 - z0, -0.4, 0.4 + minf(y0, y1) - 0.01, null, 0.0, true)
+	Build.slab(_stage, 0.0, (z0 + z1) * 0.5, HALF_W * 2.0, z1 - z0, -0.4, 0.4 + minf(y0, y1) - 0.01, null, 0.0, true, Build.LAYER_WORLD)
 
 
 ## A smooth surface through a seeded height grid (bilinear between grid points), drawn and collided as one trimesh.
@@ -292,7 +292,7 @@ func _uneven(z0: float, z1: float) -> void:
 	cs.shape = shape
 	sb.add_child(cs)
 	_stage.add_child(sb)
-	Build.slab(_stage, 0.0, (z0 + z1) * 0.5, HALF_W * 2.0, z1 - z0, -0.4, 0.4 - BUMP_M - 0.02, null, 0.0, true)
+	Build.slab(_stage, 0.0, (z0 + z1) * 0.5, HALF_W * 2.0, z1 - z0, -0.4, 0.4 - BUMP_M - 0.02, null, 0.0, true, Build.LAYER_WORLD)
 
 
 ## The judge's own colliders: one trimesh per drawn mesh, on a layer nothing else masks (see the header).
@@ -592,9 +592,9 @@ func _check(name: String, ok: bool, detail: String) -> void:
 
 func _self_test(out: String) -> void:
 	# the floor: x -6..2, z -5..5, top at y = 0
-	Build.slab(_stage, -2.0, 0.0, 8.0, 10.0, -0.4, 0.4, null, 0.0, true)
+	Build.slab(_stage, -2.0, 0.0, 8.0, 10.0, -0.4, 0.4, null, 0.0, true, Build.LAYER_WORLD)
 	# a 0.14 m step (the slice street's kerb height) over x >= 2, its edge along x = 2, for the straddle
-	Build.slab(_stage, 4.0, 0.0, 4.0, 10.0, -0.4, 0.4 + _street().KERB_H, null, 0.0, true)
+	Build.slab(_stage, 4.0, 0.0, 4.0, 10.0, -0.4, 0.4 + _street().KERB_H, null, 0.0, true, Build.LAYER_WORLD)
 	_judge_layer(_stage)
 	var ref := {"id": "reference", "reference": true}
 	# 1. the per-side rule with both grounds 0 is the S26-c-ground rule, over a walk cycle
