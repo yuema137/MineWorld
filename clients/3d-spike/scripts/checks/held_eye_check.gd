@@ -14,6 +14,8 @@ extends SceneTree
 const FIGURE_HEIGHT_M := 1.72
 ## The window stools of Social Café (`bar_chair_round_01`), where the dip was found.
 const STOOL_M := 0.6893
+## The cast body whose head dips furthest on the way to the stool: half a correction is enough for the reference body.
+const DEEP_DIP := "vera-lindgren"
 const CHAIR_M := 0.45
 const DEPTH_M := 0.5
 const BELOW_M := 0.005
@@ -49,16 +51,23 @@ func _run() -> void:
 	shape.position = Vector3(0.0, -0.5, 0.0)
 	floor_body.add_child(shape)
 	stage.add_child(floor_body)
-	for row: Array in [["stool, in one frame", STOOL_M, false], ["chair, by the clips", CHAIR_M, true]]:
-		await _sit(stage, row[0], row[1], row[2])
+	var reference := {"kind": "reference"}
+	await _sit(stage, "stool, in one frame", reference, STOOL_M, false)
+	await _sit(stage, "chair, by the clips", reference, CHAIR_M, true)
+	var cast := SliceCast.load_pack(SlicePack.select().dir)
+	var deep := cast.body_for(DEEP_DIP) if cast != null else {}
+	if String(deep.get("kind", "")) == "cast":
+		await _sit(stage, "stool, in one frame, %s" % DEEP_DIP, deep, STOOL_M, false)
+	else:
+		print("SKIP %s: no buildable cast body in this checkout" % DEEP_DIP)
 	print("held_eye_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
-func _sit(stage: Node3D, case: String, surface: float, animate: bool) -> void:
+func _sit(stage: Node3D, case: String, spec: Dictionary, surface: float, animate: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("held-eye")
-	var n := NPC.make_body(rng, NPC.Pose.STAND, FIGURE_HEIGHT_M, {"kind": "reference"})
+	var n := NPC.make_body(rng, NPC.Pose.STAND, FIGURE_HEIGHT_M, spec)
 	stage.add_child(n)
 	var h: Human = n.body
 	for i in 10:
