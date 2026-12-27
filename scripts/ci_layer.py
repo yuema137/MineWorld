@@ -412,11 +412,9 @@ LAYERS.update({
          "--props-dump=artifacts/nightly/props/market-town"],
         ["uv", "run", "--locked", "python", "tools/character_pipeline/cast.py", "contact-scene",
          "artifacts/nightly/props"],
-        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
-        # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job). Last, even after
-        # the scratch check, while its B-a and C-2b fail (#984: a correction that something drawn stops): a failed probe
-        # stops the layer. Any other failing `B-` or `C-` line is new
+        # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job).
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--bodies"],
+        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # S33-i (AC-i-4, ARC-175): the scripted MCP agent walks Lakeside while a real 3D client watches from the
     # street. It needs Godot and the Python workspace and no bash launcher, so unlike `clients-probes` it runs
