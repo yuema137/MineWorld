@@ -1621,8 +1621,8 @@ scheduled:                         # optional, at most 64 (ARC-385): ballot-free
 
 Refused at load, naming the file, with the line and column the decoder stands at: an unknown key; a bound
 exceeded; a ballot on a provision `provisions` does not declare; a ballot whose change does not apply to its
-provision at that point of the schedule, read as though every earlier ballot on it passed (`enact` of one in
-force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
+provision at that point of the schedule, read as though every earlier ballot on it passed and every earlier
+`scheduled:` change on it came due (`enact` of one in force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
 genesis, by the domain-neutral `InvalidGenesisContent` (`ARC-370`, code `ballot-not-after-genesis`, naming the
 entry): a scheduled ballot that does not open after the world begins. It seeds `governance-configured`,
 SystemInternal. A `scheduled:` entry (`ARC-385`; *added 2026-12-09*, PR G20-B) is refused at load, by name, when

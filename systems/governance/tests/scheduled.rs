@@ -5,7 +5,7 @@ mod support;
 
 use mineworld_contracts::{EventEnvelope, Visibility, WorldTime};
 use mineworld_governance::{
-    BallotOpened, By, Change, NoChange, ProvisionEnacted, ProvisionRepealed,
+    BallotOpened, By, Change, Choice, NoChange, ProvisionEnacted, ProvisionRepealed,
     ScheduledChangePassedOver,
 };
 use mineworld_persistence::{
@@ -167,6 +167,111 @@ fn bad_scheduled_changes_are_refused_by_name() {
     assert!(
         early.contains("ballot-not-after-genesis") && early.contains("scheduled[0]"),
         "{early}"
+    );
+}
+
+/// Ballots and changes on one provision are read together: what a ballot may ask follows from the last of either
+/// before it. A mix that fits loads and runs; one that does not is refused.
+#[test]
+fn a_ballot_is_read_after_the_changes_before_it() {
+    let ballots = |first: &str, second: &str| {
+        format!(
+            "ballots:\n  - {{ provision: quiet, change: {first}, day: 0, at: \"01:00\" }}\n  \
+             - {{ provision: quiet, change: {second}, day: 0, at: \"03:00\" }}\n"
+        )
+    };
+    let change = |change: &str, at: &str| {
+        file(&format!(
+            "  - {{ provision: quiet, change: {change}, day: 0, at: \"{at}\" }}\n"
+        ))
+    };
+    let mut town = Town::begun(
+        "sched-mixed",
+        &(change("repeal", "02:00") + &ballots("enact", "enact")),
+    );
+    town.advance(HOUR);
+    let _ = town.vote("ada", Choice::Yes, HOUR);
+    town.advance(4 * HOUR);
+    let told: Vec<(i64, String)> = kinds(&town.facts);
+    assert_eq!(
+        told,
+        [
+            (HOUR + 900, "provision-enacted".to_owned()),
+            (2 * HOUR, "provision-repealed".to_owned()),
+        ]
+    );
+    assert_eq!(
+        of::<BallotOpened>(&town.facts).len(),
+        2,
+        "both ballots open"
+    );
+
+    for (name, text, state) in [
+        // Enacted by the first ballot and repealed by the change: a second repeal has nothing to end.
+        (
+            "sched-mixed-repeal",
+            change("repeal", "02:00") + &ballots("enact", "repeal"),
+            "not in force",
+        ),
+        // A change that makes no difference leaves it in force.
+        (
+            "sched-mixed-no-op",
+            change("enact", "02:00") + &ballots("enact", "enact"),
+            "in force",
+        ),
+        // The change comes after both ballots, so it does not count.
+        (
+            "sched-mixed-after",
+            change("repeal", "05:00") + &ballots("enact", "enact"),
+            "in force",
+        ),
+        // Before both: the first ballot is the later word.
+        (
+            "sched-mixed-before",
+            change("repeal", "00:30") + &ballots("enact", "enact"),
+            "in force",
+        ),
+    ] {
+        let said = refusal(&pack(name, &text));
+        assert!(
+            said.contains(&format!("which is {state} at that point of the schedule"))
+                && said.contains("ballots[1]"),
+            "{name}: {said}"
+        );
+    }
+}
+
+/// `scheduled:` holds at most 64 entries, on days 0 to 36 500.
+#[test]
+fn the_bounds_of_a_schedule_are_held() {
+    let days = |days: std::ops::Range<u32>| {
+        file(
+            &days
+                .map(|day| {
+                    format!(
+                        "  - {{ provision: quiet, change: enact, day: {day}, at: \"02:00\" }}\n"
+                    )
+                })
+                .collect::<String>(),
+        )
+    };
+    let loads = |name: &str, text: &str| {
+        WorldPack::read(pack(name, text).path())
+            .expect("reads")
+            .load(WorldTime::EPOCH)
+            .expect("loads");
+    };
+    loads("sched-most", &days(0..64));
+    let many = refusal(&pack("sched-many", &days(0..65)));
+    assert!(
+        many.contains("scheduled lists at most 64 entries, not 65"),
+        "{many}"
+    );
+    loads("sched-last-day", &days(36_500..36_501));
+    let late = refusal(&pack("sched-late-day", &days(36_501..36_502)));
+    assert!(
+        late.contains("scheduled[0].day is 0 … 36500, not 36501"),
+        "{late}"
     );
 }
 

@@ -227,18 +227,24 @@ What no longer fitted, and what was done:
   `scheduled-change-passed-over` is a new kind that a Person perceives, so it is worded, and the samples and
   `wordings.fingerprint` cover the three.
 - [x] **`motivation` answers Provisions too (since MT-1).** It reads only `provision`, so it needs no change.
-- [ ] **The fixture `pre-g20b-governed` is stale.** Six packs of that town have a new version since `94488cea5`
-  (bodies, conversation, economy, employment, group-activity, movement), so the save is expected to be refused for one
-  of them before `governance` is reached. `a_save_from_before_g20b_is_refused_by_name_and_left_as_it_was` is expected to fail
-  until the fixture is written again by a build of the commit just before this one.
-- [ ] §1 says that the provisions line announces the change. Since FR-1 (§6.3) a language-model seat reads no such
+- [x] **How §3.2 is shown.** The committed fixture `pre-g20b-governed` went stale twice, by new versions of other packs of
+  that town, and after this PR no build could write it again. It is removed. The test writes a save of
+  `tests/worlds/ballot-room` with this build and sets only `governance` back to version 1 in the manifest. What §3.2
+  claims is unchanged. (2026-12-27)
+- [x] §1 says that the provisions line announces the change. Since FR-1 (§6.3) a language-model seat reads no such
   line. What reaches a Person now: the worded fact at the instant, refusals and offers, and, where the employer has an
-  `announce_topic`, the staff notice, which employment posts for a scheduled change as for a ballot's. A test of that
-  notice for a scheduled change is to be added.
+  `announce_topic`, the staff notice, which employment posts for a scheduled change as for a ballot's. The test of that
+  notice for a scheduled change comes with G20-A2's staff notice (`ARC-386` note, 2026-12-26).
+- [x] **Told, or left out (`cognition`, since #960).** `scheduled-change-passed-over` is in `LEFT_OUT`
+  (`controller/told.py`): nothing changed, so it is no reason to think. `provision-enacted` and `-repealed` are told
+  whether a ballot or the schedule made them.
+- [x] **Ballots and changes on one provision** are read together at load (review of 2026-12-27). Before, a ballot after a
+  scheduled change was refused with a false reason.
 
 **ENGINEERING_RULES §23.** A scheduled change is a world rule (class (a)): it is declared by the author, applies to every
 Person and chooses for nobody. Its effect reaches everybody as a plain fact, with no reminder and no announcement before
 the instant. Anticipation is therefore not possible unless the author gives a notice of their own.
 
-Validation on this base: `cargo check -p mineworld-governance --tests` passes. No test has been run on it yet; the
-results of C1 to C3 above are from 2026-12-09.
+Validation since 2026-12-24: on `95a891434`, every test of `mineworld-governance`, `-employment` and
+`-installed-systems`, `provisions` of `-conversation`, `governance_vote` and `reference` of `-cli`, and clippy pass. The
+pull request states what ran on its later heads.
