@@ -13,7 +13,7 @@ extends SceneTree
 #
 # Seated as `wanderer` with `perceive_from(null)` and `reconnect = true`, it
 #   1  receives perceived frames from the world's first fact, ascending, never repeated;
-#   2  walks three strides to Alice (ac15's positions) and says a line to her; its observations reach
+#   2  walks to Alice (one `walk-to`, which the world walks, ARC-391) and says a line to her; its observations reach
 #      acted_through == the talk's action_id, and Alice's answer — a `spoke` this client did not
 #      cause — arrives in its own observation.events;
 #   3  drops its socket without leave; the module rejoins with its resume and its cursor, is welcomed
@@ -26,11 +26,6 @@ extends SceneTree
 const Client := preload("res://mineworld/world_client.gd")
 
 const BUDGET := 60.0
-## ac15's positions (`tools/cli/tests/ac15_one_alice.rs` `wanderer_to_alice`): since the café has bodies
-## (step-11 §19.6) the table north of the wanderer is a solid, so the walk goes round it — east under its
-## south-east corner, north past its east side, then next to Alice: three strides of at most 2 m, each
-## clear of the table.
-const STRIDES := [[7900, 3800], [7900, 5300], [7300, 6200]]
 
 var _world: Node
 var _address := "127.0.0.1:7878"
@@ -43,7 +38,11 @@ var _done := false
 var _welcomes := 0
 var _ids: Array = []
 var _repeated := 0
-var _step := 0
+## The walk to Alice: asked for, accepted, seen in this person's own `walking` record, and over.
+var _walk_token := ""
+var _walk_accepted := false
+var _walk_seen := false
+var _walked := false
 var _alice := ""
 var _talk_token := ""
 var _talk_action := ""
@@ -77,8 +76,8 @@ func _process(delta: float) -> bool:
 		if _after_resume > 5.0 and not _done:
 			_conclude()
 	if not _done and _elapsed > BUDGET:
-		_fail("the run finished within %d s" % int(BUDGET), "step %d, %d welcome(s)" % [
-			_step, _welcomes,
+		_fail("the run finished within %d s" % int(BUDGET), "walk accepted %s, seen %s, over %s, %d welcome(s)" % [
+			_walk_accepted, _walk_seen, _walked, _welcomes,
 		])
 		_finish()
 	return false
@@ -96,17 +95,25 @@ func _on_perceived(events: Array, through: String) -> void:
 		if _ids.size() > 0 and _id_before(id, String(_ids[-1])) or _ids.has(id):
 			_repeated += 1
 		_ids.append(id)
-	if _ids.size() > 0 and _welcomes == 1 and _step == 0:
+	if _ids.size() > 0 and _welcomes == 1 and not _walk_accepted:
 		_note("perceived %d facts so far, cursor %s" % [_ids.size(), through])
 
 
 func _on_observed(observation) -> void:
-	if _step == 0 and _alice == "":
+	if _alice == "":
 		var baristas: PackedStringArray = observation.tagged("barista")
 		if baristas.size() == 0:
 			return
 		_alice = baristas[0]
-		_stride(observation)
+		_walk_token = _world.submit("walk-to", null, {"to": {"person": {"entity": _alice, "entity_type": "person"}}})
+		return
+	if _walk_accepted and not _walked:
+		# over once my own `walking` record has come and gone
+		if not observation.own_component("walking").is_empty():
+			_walk_seen = true
+		elif _walk_seen:
+			_walked = true
+			_talk_token = _world.submit("talk", _alice, { "utterance": "hello from the far side" })
 		return
 	if _talk_action != "" and not _acted_seen and observation.acted_through() == _talk_action:
 		_acted_seen = true
@@ -122,28 +129,15 @@ func _on_observed(observation) -> void:
 		_world._socket.close()
 
 
-func _stride(observation) -> void:
-	var location: Dictionary = observation.self_location()
-	var point: Array = STRIDES[_step]
-	_world.submit("move", null, { "to": {
-		"place": location["place"],
-		"local": { "x": point[0], "y": point[1], "z": 0 },
-		"facing": null,
-	} })
-
-
 func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
 	_own_actions.append(action_id)
 	if token == _talk_token:
 		_talk_action = action_id
 		_expect("the talk was accepted", result.has("accepted"), true)
 		return
-	_expect("stride %d was accepted" % (_step + 1), result.has("accepted"), true)
-	_step += 1
-	if _step < STRIDES.size():
-		_stride(_world.latest)
-	else:
-		_talk_token = _world.submit("talk", _alice, { "utterance": "hello from the far side" })
+	if token == _walk_token:
+		_walk_accepted = result.has("accepted")
+		_expect("the walk to Alice was accepted", _walk_accepted, true)
 
 
 func _conclude() -> void:
