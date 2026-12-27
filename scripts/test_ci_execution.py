@@ -19,11 +19,33 @@ from unittest.mock import patch
 
 import ci_archive
 import ci_changes
+import ci_godot
 import ci_layer
 import ci_python_shard
 import ci_removability
 import ci_results
 import ci_shard
+
+
+def incomplete_shards(workflow: str) -> list[str]:
+    """The K/N sets that one workflow's text gives a layer on one platform, or a job's matrix, where not every K of one N
+    is there once. Read as text, without YAML; a matrix computed at run time (`fromJSON`) is not seen."""
+    sets: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    jobs = re.split(r"^  ([\w-]+):\n", workflow[workflow.index("\njobs:\n") + 7:], flags=re.MULTILINE)
+    for job, body in zip(jobs[1::2], jobs[2::2]):
+        platform = re.search(r"^    runs-on: (.*)$", body, re.MULTILINE)
+        layer = f"job {job}"  # until a step names its layer: a matrix comes before the steps
+        for line in body.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            if named := re.match(r"\s+layer: ([\w-]+)$", line):
+                layer = named[1]
+            for ks, n in re.findall(r"\b(\d+(?:,\d+)*)/(\d+)", line.partition("shard: ")[2]):
+                key = layer, platform[1] if platform else ""
+                sets.setdefault(key, []).extend((int(k), int(n)) for k in ks.split(","))
+    return [f"{layer} on {platform}: {', '.join(f'{k}/{n}' for k, n in sorted(found))}"
+            for (layer, platform), found in sets.items()
+            if sorted(found) != [(k, found[0][1]) for k in range(1, found[0][1] + 1)]]
 
 
 def fixture_readers(sources: dict[str, str], fixture: str) -> set[str]:
@@ -762,7 +784,13 @@ class ExecutionTests(unittest.TestCase):
         # check the cast out, cache first, before Godot runs. The --sit-points probes are the seat gate's alone
         # (option (b)): none stays in the nightly clients-probes.
         self.assertFalse([c for c in ci_layer.LAYERS["clients-probes"] if "--sit-points" in c])
-        for job in ("clients-linux", "clients-mac"):
+        # On Linux the weights decide which shard holds the sit tests, so every shard that does is held to it.
+        sharded = [job for job in ("clients-linux", "clients-linux-2", "clients-linux-3")
+                   if {"client_3d_sit_player", "client_sit_checks"} & set(ci_godot.tests_targets(
+                       "Linux", re.search(r"^          shard: (\d/\d)$", nightly[nightly.index(f"\n  {job}:\n"):],
+                                          re.MULTILINE).group(1), False)[0] or [])]
+        self.assertTrue(sharded)
+        for job in ("clients-linux", "clients-mac", *sharded):
             start = nightly.index(f"\n  {job}:\n")
             body = nightly[start : nightly.index("\n\n", start + 1)]
             step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n")
@@ -873,6 +901,19 @@ class ExecutionTests(unittest.TestCase):
             head = fast[: fast.index(step)]
             self.assertIn(gated, head[head.rindex("      - if:") :], step)
         self.assertEqual(fast.count(gated), 3, "exactly the three Godot steps")
+
+    def test_no_workflow_drops_a_shard(self):
+        """A layer split as K/N runs every K once per platform, so a dropped job or matrix entry cannot leave tests unrun
+        while every other job is green. The planted losses are made in the real workflows."""
+        folder = ci_layer.ROOT / ".github" / "workflows"
+        for path in sorted(folder.glob("*.yml")):
+            self.assertEqual(incomplete_shards(path.read_text(encoding="utf-8")), [], path.name)
+        for name, old, new in (("nightly.yml", "          layer: clients\n          shard: 2/2\n", "          layer: clients\n"),
+                               ("nightly.yml", "shard: 2/5", "shard: 1/5"), ("nightly.yml", "shard: 5/5", "shard: 5/6"),
+                               ("ci.yml", ', "8/8"]', "]"), ("ci.yml", 'layers: "core", shard: "4/4"', 'layers: "core"')):
+            text = (folder / name).read_text(encoding="utf-8")
+            self.assertIn(old, text)
+            self.assertEqual(len(incomplete_shards(text.replace(old, new, 1))), 1, (name, old))
 
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the
