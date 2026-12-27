@@ -13,7 +13,10 @@
 //!             invitation-declined      group-activity's: the inviter's regard for the decliner −30
 //!             group-activity-ended     group-activity's: per ordered pair of members, familiarity +50,
 //!                                      regard +20, an activity shared
-//! emits       became-acquainted        when an edge forms, once per formation
+//!             acquaintance-authored    its own, at genesis: a tie from before the world
+//! section     knows                    in a person file: whom its person already knows (ARC-400)
+//! emits       acquaintance-authored    per authored entry, at genesis, to its holder alone
+//!             became-acquainted        when an edge forms, once per formation
 //!             relationship-changed     when a level is crossed, up or down — not per value change
 //!             acquaintance-forgotten   when a new acquaintance takes a person past known_at_most and
 //!                                      the weakest tie is evicted, its edge removed
@@ -52,13 +55,18 @@ pub mod decay;
 pub mod event;
 pub mod interactions;
 pub mod level;
+pub mod section;
 pub mod system;
+mod wording;
 
 pub use component::{Acquaintance, Acquaintances, RelationshipValues};
 pub use decay::{CurveCatalog, CurveName, DecayCurve, register_curves, registered_curves};
-pub use event::{AcquaintanceForgotten, BecameAcquainted, RelationshipChanged};
+pub use event::{
+    AcquaintanceAuthored, AcquaintanceForgotten, BecameAcquainted, RelationshipChanged,
+};
 pub use level::{Level, level};
+pub use section::{AuthoredKnows, AuthoredTie};
 pub use system::{
     ACCEPTED_REGARD, ACTIVITY_FAMILIARITY, ACTIVITY_REGARD, BIOGRAPHICAL, DECLINED_REGARD,
-    RelationshipsSystem, SPOKE_FAMILIARITY, current, knows, knows_declaration,
+    RelationshipsSystem, SPOKE_FAMILIARITY, code, current, knows, knows_declaration,
 };

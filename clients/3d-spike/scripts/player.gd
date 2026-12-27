@@ -310,7 +310,7 @@ func _held_eye() -> float:
 		return NAN
 	if human.seat.measuring:
 		return rig.eye_height
-	return lerpf(EYE_HEIGHT, head_height(), human.seat.share)
+	return human.seat.held_eye(EYE_HEIGHT, head_height())
 
 
 ## One tick held by a seat: nothing moves; the first-person eye follows the body ([method _held_eye]); a movement key's

@@ -199,6 +199,22 @@ pub(crate) fn may_acquaint(
     })
 }
 
+/// Whether the world's **unconditional** rules let `person` have come to know `counterpart` before the
+/// world began (`ARC-400`): the base entries, no place filled, nothing in force. [`may_acquaint`] is not
+/// the question here, since it permits whatever has no place.
+pub(crate) fn may_have_acquainted(
+    world: &WorldRead<'_>,
+    person: PersonId,
+    counterpart: PersonId,
+) -> bool {
+    interactions::permits_unplaced::<RelationshipsSystem>(
+        world,
+        &ACQUAINT,
+        &directed(person, counterpart),
+    )
+    .is_ok()
+}
+
 /// The increments for `person`'s values about `counterpart`, at the causing fact's place: the world's,
 /// or the compiled defaults without a place.
 pub(crate) fn increments(
@@ -281,7 +297,7 @@ mod tests {
     /// compiled increment, or the names the section is stored under, is a version change.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(RelationshipsSystem::VERSION.get(), 3);
+        assert_eq!(RelationshipsSystem::VERSION.get(), 4);
         let defaults = RelationshipParameters::default();
         // FG-a's decay: nothing fades unless a world says so (QS24-7).
         assert_eq!(
