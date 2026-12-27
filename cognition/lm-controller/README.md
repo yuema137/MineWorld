@@ -95,6 +95,10 @@ judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 
 says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
 [`ARC-402`](../../docs/decisions/ARC-402.md).
 
+**Reasons.** With `[controller] keep_reasons = true` a person may say in an answer why they do something. Only they read
+it again, as their own words: when that walk ends, beside an item they still hold, and beside the memory of the act.
+Without a reason they read how they felt then. It works with and without `words_with_act`.
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 
@@ -119,8 +123,8 @@ which stores each perceived fact once for every seat that holds it; `[memory] sh
 per seat and changes nothing a seat remembers. A memory file from before schema 4
 is refused; delete it and the seat rebuilds its memory from the perceived stream. Facts become one-line
 records, then episodes, weekly chapters and what it knows of each person, every line citing the Event
-IDs it stands for. The memory part of a decision's context stays under 6 000 bytes however long the
-world has run, and is written with no model; optional prose through the `summarize` tier never changes
+IDs it stands for. The memory part of a decision's context stays under 6 000 bytes (a person's own
+reasons, off by default, add at most 640) however long the world has run, and is written with no model; optional prose through the `summarize` tier never changes
 a citation. Specification:
 [`pr-s10-p4-memory.md`](../../.structured-coding/plans/mvp0/pr-s10-p4-memory.md). A world chooses each
 seat's memory stack in `decisions.yaml` `memory: scopes`; the scopes and their parameters are in the

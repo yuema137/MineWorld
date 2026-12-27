@@ -456,6 +456,14 @@ class ControllerConfig(ConfigModel):
             " nothing; the prompt says what the seat holds either way."
         ),
     )
+    keep_reasons: bool = Field(
+        default=False,
+        description=(
+            "Whether the person may say why they do something, and is shown it again later (`ARC-402`): when that walk"
+            " ends, beside an item they still hold, and beside the memory of the act. It stays in the seat's own memory."
+            " `false`, the default, asks for no reason and keeps the request byte for byte."
+        ),
+    )
     notice_told: bool = Field(
         default=False,
         description=(
@@ -609,6 +617,9 @@ class ControllerOverrides(ConfigModel):
     )
     notice_received: bool | None = Field(
         default=None, description="Overrides `[controller]` notice_received for this seat."
+    )
+    keep_reasons: bool | None = Field(
+        default=None, description="Overrides `[controller]` keep_reasons for this seat."
     )
     notice_told: bool | None = Field(
         default=None, description="Overrides `[controller]` notice_told for this seat."
