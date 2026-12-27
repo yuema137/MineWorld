@@ -9,6 +9,8 @@ A System Pack for **Provisions**: rules a world may put in force or take out by 
   `yes × 1 000 ≥ pass_permille × (yes + no)`, and the provision is enacted or repealed.
 - An author can also change a provision at a set time without a vote (`scheduled:`). People perceive that it is in
   force or no longer in force, as after a ballot; nothing announces it before.
+- With `show_effects: true` on a provision, voters also read what the ballot would change, in the words of
+  the pack whose rule changes ([`ARC-412`](../../docs/decisions/ARC-412.md)). Off by default.
 - Votes are secret (`voted` reaches the voter only) and final. Tallies are public.
 
 The pack never changes another System's state. A pack whose behaviour a provision changes declares the
