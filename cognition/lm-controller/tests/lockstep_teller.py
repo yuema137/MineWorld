@@ -1,0 +1,70 @@
+"""The cognition process `test_inspect_recollected_run.py` hands to `mineworld run --cognition`: the shipped `--lockstep`
+entry with a scripted model that lives a day as `lockstep_daily.py` does, and tells people what "What I did and know"
+shows it.
+
+- Whoever may speak to somebody they are not talking with tells them of the newest price in the section. Alice says it
+  as it stands and quotes the line; Bob says a dollar more and quotes nothing.
+- Everything else is the daily model's: it eats, buys, works and sleeps, so the rows are of its own life.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+
+from lockstep_daily import daily
+from lockstep_polite import ME
+from milestone_d_cognition import talk_to
+
+from mineworld_cognition.__main__ import main
+from mineworld_cognition.backend.model import Completion, CompletionRequest, Usage
+from mineworld_cognition.backend.scripted import ScriptedBackend
+
+ALICE = "Alice Moreau"
+SECTION = "What I did and know:\n"
+PRICE = re.compile(
+    r"^Day \d+ \d\d:\d\d: I (?:saw|bought) (?P<what>.+?) for \$(?P<whole>\d+)\.(?P<cents>\d\d)\b"
+)
+
+
+def told(whole: str, cents: str, what: str) -> str:
+    return f"The {what} costs ${whole}.{cents}."
+
+
+def teller(request: CompletionRequest) -> Completion:
+    found = ME.search(request.messages[0].text)
+    user = request.messages[1].text if len(request.messages) > 1 else ""
+    section = user.split(SECTION, 1)[1].split("\n\n", 1)[0] if SECTION in user else ""
+    prices = [(line, match) for line in section.splitlines() if (match := PRICE.match(line))]
+    listener = next(
+        (who for who in talk_to(request) if f"end-conversation with {who}" not in user), None
+    )
+    if listener is None or not prices or found is None or "I am asleep since" in user:
+        return daily(request)
+    line, price = prices[0]
+    true = told(price["whole"], price["cents"], price["what"])
+    false = told(str(int(price["whole"]) + 1), price["cents"], price["what"])
+    alice = found.group(1) == ALICE
+    text = json.dumps(
+        {
+            "act": "say",
+            "to": listener,
+            "words": true if alice else false,
+            "offer": None,
+            "recalls": [
+                {"fact": f"{price['what']} ${price['whole']}.{price['cents']}", "quote": line}
+            ]
+            if alice
+            else [],
+        }
+    )
+    return Completion(
+        text=text,
+        finish="complete",
+        usage=Usage(input_tokens=0, output_tokens=len(text) // 4, estimated=True),
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:], scripted=ScriptedBackend(teller)))

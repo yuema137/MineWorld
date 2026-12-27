@@ -3,7 +3,8 @@
 Shared by the hosted `SeatRunner` and the lockstep `LockstepSeat` (`pr-ma-3-world-day-budgets.md` §4.4), so both
 hosts build the same consult from the same observation, trigger and memory: the seat's state lives in its host, the
 assembly here. Recall is made at the later of the observation's `at` and the trigger's `heard_at` (D-P6-41). A line
-spoken to me carries its conversation's extent as my memory holds it (pr-conversation-closings G3, `repeats`).
+spoken to me carries its conversation's extent as my memory holds it (pr-conversation-closings G3, `repeats`). What the
+world keeps of what the person perceived is added to the recalled memory as a section of its own (`recollection`).
 """
 
 from __future__ import annotations
@@ -22,12 +23,14 @@ from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Talking, Trigger, to_fill_text
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.reasons import ToldReasons
+from mineworld_cognition.controller.recollection import with_recollection
 from mineworld_cognition.controller.repeats import exchange
 from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
 from mineworld_cognition.controller.situation import Situation, anchors_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
-from mineworld_cognition.memory.retrieve import RecallQuery
+from mineworld_cognition.memory.retrieve import RecallQuery, with_reasons
 from mineworld_cognition.memory.scopes.host import ScopeDefect
 from mineworld_cognition.memory.scopes.stack import MemoryStack
 
@@ -56,10 +59,11 @@ def prepare(
     heard_at: int,
     holding: bool = False,
     unmet: tuple[str, ...] = (),
+    reasons: ToldReasons | None = None,
 ) -> Prepared:
     """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory.
     `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`).
-    `unmet`: as `ConsultInput.unmet`."""
+    `unmet` and `reasons`: as `ConsultInput`'s."""
     names = NameBook.load(store)
     trigger = with_talking(store, trigger)
     situation = Situation.of(observation, names, locale=controller.locale, holding=holding)
@@ -84,7 +88,12 @@ def prepare(
         ),
         controller.recall_episodes,
     )
-    memory = said_from.annotate(recalled.section)
+    memory = with_recollection(
+        said_from.annotate(recalled.section), observation, names, trigger.words
+    )
+    if reasons is not None:
+        # Last: every line has its place by now, so a reason costs neither a memory nor a row of the recollection.
+        memory = with_reasons(memory, store)
     fillables = fill.listed(observation, names, fill_config)
     return Prepared(
         consult=ConsultInput(
@@ -101,6 +110,7 @@ def prepare(
             words_with_act=controller.words_with_act,
             answer_tokens=controller.answer_tokens,
             unmet=unmet,
+            reasons=reasons,
         ),
         decision=DecisionInput(
             persona=persona,
@@ -117,6 +127,7 @@ def prepare(
             words_with_act=controller.words_with_act,
             answer_tokens=controller.answer_tokens,
             unmet=unmet,
+            reasons=reasons,
         ),
         world_at=world_at,
         defects=tuple(recalled.defects),

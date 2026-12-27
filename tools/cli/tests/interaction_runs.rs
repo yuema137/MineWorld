@@ -389,7 +389,10 @@ fn an_edited_section_or_referenced_class_is_drift_and_nothing_else_is() {
         &["classes", "packages", "conversation"],
         &[
             ("configure/classes.yaml", classes),
-            ("configure/packages.yaml", "allowed: [MIT]\n"),
+            (
+                "configure/packages.yaml",
+                "allowed: [MIT, LicenseRef-MITNC-1.0]\n",
+            ),
             (
                 "configure/conversation.yaml",
                 "parameters:\n  - { actor: regular, gap: 3600 }\n",
@@ -444,7 +447,7 @@ fn an_edited_section_or_referenced_class_is_drift_and_nothing_else_is() {
     .expect("writes");
     std::fs::write(
         world.join("configure/packages.yaml"),
-        "allowed: [MIT, ISC]\n",
+        "allowed: [MIT, LicenseRef-MITNC-1.0, ISC]\n",
     )
     .expect("writes");
     accepted("an unreferenced class and the policy edited");

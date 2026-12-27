@@ -16,6 +16,7 @@ from mineworld_sdk.wire.ids import JsonValue
 from pydantic import Field, ValidationError
 
 from mineworld_cognition.backend.model import CognitionModel, Completion
+from mineworld_cognition.memory.provenance import WHY_MAX_CHARS, Reason
 
 WORDS_MAX_CHARS = 480
 RECALLS_MAX = 8
@@ -73,6 +74,8 @@ class SocialChoice(CognitionModel):
     fill: dict[str, JsonValue] | None = None
     """`fill` (S31-d): `{"offer": "F1", <the filler's key>: <its fields>}`. Accepted only when a filler is
     listed (`parse_choice`); absent from an answer to a schema without fillers."""
+    why: str | None = None
+    """Why I do it, in my own words (`pr-da-words-and-act.md` D-DA-2). Accepted only where it is asked for."""
 
 
 SUPPORT = frozenset({"recalls"})
@@ -216,18 +219,48 @@ def with_fill(
     return _recalls_last({**schema, "required": [*required, "fill"], "properties": extended})
 
 
+WHY_SCHEMA: dict[str, JsonValue] = {"type": ["string", "null"], "maxLength": WHY_MAX_CHARS}
+
+
+def with_why(schema: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """`schema` with a required, nullable `why` after the act's own fields and before `recalls`."""
+    properties, required = schema["properties"], schema["required"]
+    assert isinstance(properties, dict) and isinstance(required, list)
+    return _recalls_last(
+        {
+            **schema,
+            "required": [*required, "why"],
+            "properties": {**properties, "why": WHY_SCHEMA},
+        }
+    )
+
+
+def take_why(answer: dict[str, JsonValue], *, asked: bool) -> tuple[dict[str, JsonValue], bool]:
+    """`answer` with a `why` that is usable or `None`: a reason of another shape, or a long one, never costs a person
+    their act. Second: whether there is a `why` that was not asked for, which is refused as any other key is."""
+    if "why" not in answer:
+        return answer, False
+    if not asked:
+        return {key: value for key, value in answer.items() if key != "why"}, True
+    why = answer["why"]
+    return {**answer, "why": Reason.clean(why) if isinstance(why, str) else None}, False
+
+
 TRUNCATED = ContentFailure(reason="truncated", detail="the answer hit the output limit")
 
 
-def parse_choice(completion: Completion, *, fillers: bool = False) -> SocialChoice | ContentFailure:
+def parse_choice(
+    completion: Completion, *, fillers: bool = False, reasons: bool = False
+) -> SocialChoice | ContentFailure:
     """Reads the answer. Truncation (but see `_cut`) and refusal come from the finish; otherwise the text must be one JSON
     object (after one optional enclosing code fence), and it must match the choice model strictly.
 
     Without a listed filler (`fillers` false) the `fill` act and key are refused exactly as before they
-    existed (I-d-8)."""
+    existed (I-d-8), and so is `why` where no reason is asked for (`reasons` false)."""
     loaded = read_object(completion)
     if isinstance(loaded, ContentFailure):
         return loaded
+    loaded, unasked = take_why(loaded, asked=reasons)
     extra = False
     if not fillers:
         # As before fillers: `act` is the first field, so its literal error is the first error; an extra `fill`
@@ -244,6 +277,8 @@ def parse_choice(completion: Completion, *, fillers: bool = False) -> SocialChoi
         return mismatch(completion, f"{where or 'answer'}: {first['type']}")
     if extra:
         return ContentFailure(reason="schema", detail="fill: extra_forbidden")
+    if unasked:
+        return mismatch(completion, "why: extra_forbidden")
     return choice
 
 

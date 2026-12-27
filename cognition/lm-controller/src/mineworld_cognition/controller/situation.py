@@ -25,18 +25,18 @@ agenda to me, and whether I am at its place. A world without the records renders
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple, cast
 
 from mineworld_sdk import door_names, ways
-from mineworld_sdk.wire.contract import Observation, PlaceId
+from mineworld_sdk.wire.contract import Observation, PlaceId, Wording
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
-from mineworld_cognition.memory.names import NameBook, tag_label
+from mineworld_cognition.memory.names import NameBook, place_kind
 from mineworld_cognition.memory.render import worded
 
 DISPLAY_NAME_COMPONENT = "display-name"
@@ -123,6 +123,14 @@ class Place(CognitionModel):
 
     label: str
     entity: EntityId
+    kind: str = Field(default="", exclude_if=lambda value: not value)
+    """What kind of place it is, by its tags (`public/shop/store`), when the label does not say it: every person knows
+    the kind of each place they can walk to, and a name alone does not tell it (`ARC-281`)."""
+
+    @property
+    def listed(self) -> str:
+        """How the list of places shows it: `Everyday Mart (public/shop/store)`."""
+        return f"{self.label} ({self.kind})" if self.kind else self.label
 
 
 class NextPart(CognitionModel):
@@ -203,6 +211,14 @@ class Situation(CognitionModel):
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
 
+    def place_called(self, answer: str | None) -> Place | None:
+        """The listed place an answer names: by its label, or as the list shows it, with its kind. A label goes first: it
+        may look like another place with its kind."""
+        for place in sorted(self.places, key=lambda each: each.label != answer):
+            if answer in (place.label, place.listed):
+                return place
+        return None
+
     @staticmethod
     def of(
         observation: Observation, names: NameBook, *, locale: str = "en", holding: bool = False
@@ -282,7 +298,7 @@ class Situation(CognitionModel):
             None if next_part is None else next_part.place,
             None if now_part is None or now_part.here else now_part.place,
         )
-        places = _places(known_ways, extras, names, home_id)
+        places = _places(known_ways, extras, names, home_id, _kinds(observation, known_ways))
         home = next((place for place in places if place.entity == home_id), None)
         return Situation(
             me=labels.get(observation.observer, names.person(observation.observer)),
@@ -306,7 +322,7 @@ class Situation(CognitionModel):
             sleep_offered=any(
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
-            governance=_governance(ballots),
+            governance=_governance(ballots, names),
             invited=_invited(observation, labels, names),
             speaking=speaking,
             talk_after=talk_after,
@@ -401,12 +417,15 @@ def _sleep_until_detail(action: ActionTypeId, payload: JsonValue) -> str | None:
     return f"until {clock(at)}" if isinstance(at, int) and not isinstance(at, bool) else None
 
 
-def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
+def _governance(ballots: list[dict[str, Any]], names: NameBook) -> tuple[str, ...]:
     """One line per open ballot of mine, as `governance` discloses them (ARC-380): what my `vote` offers ask.
 
     No provision line (FR-1 §6.3, Q-FR-5): a static `Provision … in force` shown to everybody from genesis was a rule
     shown to people who never perceived it. What a person knows of a provision is what they perceived — the
-    enactment, a posted notice, a worded deduction — and memory keeps it."""
+    enactment, a posted notice, a worded deduction — and memory keeps it.
+
+    Where the provision says `show_effects`, the lines its owners word follow the ballot's own, read with my names
+    like any other wording (`ARC-412`). They are information: nothing here says which vote is better."""
     lines: list[str] = []
     for ballot in ballots:
         closes = ballot.get("closes_at")
@@ -415,6 +434,10 @@ def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
         lines.append(
             f"Ballot {ballot.get('ballot')} open{until}: {ballot.get('change')}"
             f" {ballot.get('provision')}; {voted}"
+        )
+        lines.extend(
+            worded.read(Wording.model_validate(effect), names).text
+            for effect in ballot.get("effects", ())
         )
     return tuple(lines)
 
@@ -510,27 +533,41 @@ def _felt_text(entry: dict[str, Any], locale: str) -> Feeling | None:
     return None
 
 
-def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ...]:
-    """What I feel: every `felt` list of every record about me, in record order, in the owners' own words
-    for `locale` (PS-1 D-PS1-3) — so a new pack's felt states reach the prompt and the `feeling` trigger
-    with no change here. A record about anybody else is never read. With no `felt` anywhere (a world
-    recorded before PS-1), the `needs` record's `words` map as it was. Nothing is named or worded here."""
-    felt: list[Feeling] = []
+def _felt_entries(observation: Observation) -> list[dict[str, Any]]:
+    """Every entry of every `felt` list of every record about me, in record order."""
+    found: list[dict[str, Any]] = []
     for entity in observation.entities:
         if entity.id != observation.observer:
             continue
         for record in entity.components:
             payload = record.payload
             entries: object = payload.get("felt") if isinstance(payload, dict) else None
-            if not isinstance(entries, list):
-                continue
-            for entry in cast(list[object], entries):
-                if not isinstance(entry, dict):
-                    continue
-                if (feeling := _felt_text(cast(dict[str, Any], entry), locale)) is not None:
-                    felt.append(feeling)
+            for entry in cast(list[object], entries) if isinstance(entries, list) else []:
+                if isinstance(entry, dict):
+                    found.append(cast(dict[str, Any], entry))
+    return found
+
+
+def strong_feelings(observation: Observation, locale: str) -> tuple[str, ...]:
+    """My felt words that are past their state's first value (its band, as its owner counts them). A record without
+    bands (made before PS-1) says of no word which one is the first, so it gives none."""
+    felt = (
+        _felt_text(entry, locale)
+        for entry in _felt_entries(observation)
+        if (whole(entry.get("band")) or 0) > 0
+    )
+    return tuple(feeling.word for feeling in felt if feeling is not None)
+
+
+def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ...]:
+    """What I feel: every `felt` list of every record about me, in record order, in the owners' own words
+    for `locale` (PS-1 D-PS1-3) — so a new pack's felt states reach the prompt and the `feeling` trigger
+    with no change here. A record about anybody else is never read. With no `felt` anywhere (a world
+    recorded before PS-1), the `needs` record's `words` map as it was. Nothing is named or worded here."""
+    texts = (_felt_text(entry, locale) for entry in _felt_entries(observation))
+    felt = tuple(feeling for feeling in texts if feeling is not None)
     if felt:
-        return tuple(felt)
+        return felt
     needs = component(observation, NEEDS_COMPONENT)
     words = needs.get("words") if isinstance(needs, dict) else None
     if not isinstance(words, dict):
@@ -727,10 +764,12 @@ def _places(
     extras: tuple[EntityId | None, ...],
     names: NameBook,
     home: EntityId | None,
+    kinds: Mapping[EntityId, str],
 ) -> tuple[Place, ...]:
     """The places a `go` may name: `ways`, then those not among them of the next part, of the part in force when I
     am not there, and my home. My home is labelled first, so its label stays as it is and a place of the same name
-    takes the ` (n)` (D-LDL-1)."""
+    takes the ` (n)` (D-LDL-1). A place has its kind beside its name; one without a name is labelled by its kind
+    already, and of my home I know it."""
     entities = [way.place for way in known]
     for extra in (*extras, home):
         if extra is not None and extra not in entities:
@@ -747,7 +786,22 @@ def _places(
         name = names.place(entity)
         seen[name] = seen.get(name, 0) + 1
         labels[entity] = name if seen[name] == 1 else f"{name} ({seen[name]})"
-    return tuple(Place(label=labels[entity], entity=entity) for entity in entities)
+    return tuple(
+        Place(
+            label=labels[entity],
+            entity=entity,
+            kind="" if entity == home or kind == names.place(entity) else kind,
+        )
+        for entity in entities
+        for kind in (kinds.get(entity, ""),)
+    )
+
+
+def _kinds(observation: Observation, known: Sequence[ways.Way]) -> dict[EntityId, str]:
+    """What kind of place each place I perceive or can walk to is, by its tags. `ways` leaves out where I stand."""
+    seen = {each.id: each.tags for each in observation.entities if each.entity_type == PLACE}
+    seen |= {way.place: way.tags for way in known}
+    return {place: place_kind(tags) or "" for place, tags in seen.items()}
 
 
 def _plans(next_part: NextPart | None, places: tuple[Place, ...]) -> tuple[str, ...]:
@@ -824,7 +878,7 @@ def _units(observation: Observation) -> list[tuple[str, str, int]]:
 
 
 def _learn_tags(names: NameBook, place: EntityId, tags: Sequence[str]) -> None:
-    label = tag_label(tags)
+    label = place_kind(tags)
     if label is not None and names.name(place) is None:
         names.learn(place, label)
 

@@ -410,3 +410,26 @@ fn a_rule_naming_end_conversation_is_refused_at_load_with_or_without_a_provision
         assert!(refused.is_err(), "{rule}");
     }
 }
+
+/// PR BT-a (`ARC-412`): a provision only `conversation` is tied to. It has no words for the change yet, so a voter is told
+/// that there is one, not that no rule is tied to it, and not "also".
+#[test]
+fn a_ballot_only_conversation_answers_says_that_something_is_not_described() {
+    mineworld_governance::register_effects(vec![Box::new(ConversationSystem)]);
+    let shown = BALLOTS.replace("\"quorum\": 1", "\"quorum\": 1, \"show_effects\": true");
+    let mut town = town(QUIET, &shown, false).expect("begins");
+    let _ = town
+        .world
+        .advance_to(t(2 * HOUR + MINUTE))
+        .expect("advances");
+    let alice = town.people[0];
+    let ballots = GovernanceSystem
+        .discloses(&town.world.read(), alice, alice)
+        .into_iter()
+        .find(|record| record.component_type().as_str() == "ballots")
+        .expect("an open ballot");
+    assert_eq!(
+        ballots.payload()[0]["effects"],
+        serde_json::json!([{ "text": "It changes rules that are not described here.", "refs": [] }])
+    );
+}

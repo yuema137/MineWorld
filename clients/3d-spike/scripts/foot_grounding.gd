@@ -92,6 +92,9 @@ var seat_feet_on_floor := false
 ## not on the kerb, the step or the camera where a figure happens to be measured (PR S34-f §15 session 8: a look
 ## measured on a 0.14 m kerb read 138.7° hip flexion where the gate reads 116.5°, and was drawn `cut`).
 var reference_floor := false
+## The seconds between two drawn poses while a measurement steps the body by hand (`HumanSeat._each_step`); below 0, the
+## frame's own.
+var step_s := -1.0
 
 ## Per side: the ground under the foot in the floor node's frame (`y`, the hit point `p`, the normal `n`), whether a
 ## ray hit, whether the foot is planted, its IK influence, whether its ground is out of reach, and the last raise.
@@ -248,6 +251,11 @@ static func ray_points(pts: PackedVector3Array) -> PackedInt32Array:
 
 
 func _physics_process(_delta: float) -> void:
+	find_ground()
+
+
+## The ground under each foot, from the points of the pose last drawn.
+func find_ground() -> void:
 	if not enabled or contact == null or not contact.active:
 		return
 	var t := tunables()
@@ -342,7 +350,7 @@ func _update_planted(delta: float) -> void:
 func _on_settled() -> void:
 	if not enabled:
 		return
-	_update_planted(get_process_delta_time())
+	_update_planted(step_s if step_s > 0.0 else get_process_delta_time())
 	var t := tunables()
 	var to_world := human.global_transform
 	var up_w := (to_world.basis * Vector3.UP).normalized()

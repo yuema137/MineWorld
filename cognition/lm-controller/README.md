@@ -95,6 +95,10 @@ judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 
 says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
 [`ARC-402`](../../docs/decisions/ARC-402.md).
 
+**Reasons.** With `[controller] keep_reasons = true` a person may say in an answer why they do something. Only they read
+it again, as their own words: when that walk ends, beside an item they still hold, and beside the memory of the act.
+Without a reason they read how they felt then. It works with and without `words_with_act`.
+
 **Subscriptions** (`ARC-60`). API keys, above, are the recommended route for every hosted model. A
 subscription is your account with a vendor, and its terms decide what another program may do with it:
 
@@ -119,8 +123,8 @@ which stores each perceived fact once for every seat that holds it; `[memory] sh
 per seat and changes nothing a seat remembers. A memory file from before schema 4
 is refused; delete it and the seat rebuilds its memory from the perceived stream. Facts become one-line
 records, then episodes, weekly chapters and what it knows of each person, every line citing the Event
-IDs it stands for. The memory part of a decision's context stays under 6 000 bytes however long the
-world has run, and is written with no model; optional prose through the `summarize` tier never changes
+IDs it stands for. The memory part of a decision's context stays under 6 000 bytes (a person's own
+reasons, off by default, add at most 640) however long the world has run, and is written with no model; optional prose through the `summarize` tier never changes
 a citation. Specification:
 [`pr-s10-p4-memory.md`](../../.structured-coding/plans/mvp0/pr-s10-p4-memory.md). A world chooses each
 seat's memory stack in `decisions.yaml` `memory: scopes`; the scopes and their parameters are in the
@@ -133,7 +137,10 @@ what a consult would read and traces every line to its facts; `access`, `forgott
 person holds and why, what was forgotten and by which policy, and where the bytes are. It never writes the
 home. `export` and `import` move one seat between homes of the same world instance. `mineworld-memory claims`
 reads files only: from people's `mineworld perceived --json` streams and seats' decision logs it lists the prices,
-hours and names people said, who said each first, and which ones the world's own facts contradict. Specification:
+hours and names people said, who said each first, and which ones the world's own facts contradict.
+`mineworld-memory recollection` reads the same files of a world whose people have the `recollection` pack: how full
+"What I did and know" was at each decision, how often a held row found no room in it, and how often decisions cited a
+row (a lower bound: a use that was not cited is not seen). Specification:
 [`pr-s28e-memory-inspect.md`](../../.structured-coding/plans/mvp0/pr-s28e-memory-inspect.md).
 
 **Forgetting** (`memory/retention/`, `forgetting/`; `ARC-87`). Once per simulated day a pass lets a
