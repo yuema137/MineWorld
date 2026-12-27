@@ -120,7 +120,7 @@ fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<U
 ```
 
 - `action` is null for a use that is no act.
-- Presence declares `place-uses` (`owning::<PlaceUses>()`), as `movement` declares `ways`. Without that the filter below would drop the record.
+- Presence declares `place-uses` (`owning::<PlaceUses>()`), as `movement` declares `ways`. That says who owns the record. (Corrected on 2026-12-26: the filter below never looks at it, so nothing would drop an undeclared one.)
 - **A disabled pack disappears.** An own place, and a use without an action, pass the filter that `disclosed` uses today: the component's owner is enabled. A use with an action passes the filter of the offers: an enabled system provides it.
 - By `PlaceId`, then in the order of composition. At most 8 places and 4 uses each; what is over is left out; today's packs name at most four places. A place without a use is not listed.
 
@@ -190,7 +190,7 @@ In Market Town and in the generated town of 30, `schedule` adds this to nobody b
 | #937 rested sleep | Then sleep can also be refused because one is rested. `I can sleep there` speaks of the place; the offer there says whether now. Its refusal has to say `I am rested`, never `not here` |
 | #906 own alarm | Owns `(480 for a night)` and `I mean to be there` (Q-EM-3) |
 
-**What moves.** Slice a, off: nothing. Slice a, on, and slice b: the requests of model seats, so recorded cassettes and the request fixtures are made anew once, after #939, together. Slice b also adds a record to observations of people with a home in worlds with `sleep`: tests that compare whole observations, and an observation's size by about 150 bytes. No digest, save or fact moves. Results before and after are not pooled.
+**What moves.** Slice a, off: nothing. Slice a, on, and slice b: the requests of model seats, so recorded cassettes and the request fixtures are made anew once, after #939, together. Slice b also adds a record to observations of people with a home in worlds with `sleep`: tests that compare whole observations, and an observation's size by 172 to 275 bytes (estimated here as 150 until 2026-12-26). No digest, save or fact moves. Results before and after are not pooled.
 
 **When.** Every commit of slices a and b that changes the starting prompt lands before the first or after the last run of a paid comparison, never in between.
 
@@ -217,7 +217,7 @@ The first five change in slice a, the others do not. Counted over the 11,915 req
 | --- | --- | --- |
 | AC-1 | Off: request fixtures and cassettes unchanged. Off is the default, and one seat can have it alone. On: only the sentences of §4 and the list differ, in both forms of the answer; hosted, lockstep, asked again after a refusal, replayed from the log, read by the `claims` report. 21 planted defects | slice a: see the PR |
 | AC-2 | `sleep`'s `uses` equals its verdict on a request, for every person and place of Market Town, the generated town, and a town whose list forbids sleep in `residential` and permits it on a bench | slice b |
-| AC-3 | Alice at the park reads two entries: the café, `I work there`, and her home, `I can sleep there`. At home, the café alone; at the café, her home alone. A housemate and a bystander read nothing of hers. Wes reads The Flats. With `sleep`, `home` or `employment` left out of the world, their entries are gone; **with each of them disabled in a running world, too.** Planted defects: the filter of own places gone, the filter of uses gone, `place-uses` undeclared | slice b |
+| AC-3 | Alice at the park reads two entries: the café, `I work there`, and her home, `I can sleep there`. At home, the café alone; at the café, her home alone. A housemate and a bystander read nothing of hers. Wes reads The Flats. With `sleep`, `home` or `employment` left out of the world, their entries are gone; **with each of them disabled in a running world, too.** Planted defects: the filter of own places gone, the filter of uses gone. (`place-uses` undeclared was named here too; it changes nothing that is told, so no test can catch it. Corrected on 2026-12-26.) | slice b |
 | AC-4 | A test pack that answers `uses` with an invented action appears in the prompt with no edit in presence, `sleep` or cognition. No source of cognition holds `sleep there` or `work there` | slice b |
 | AC-5 | **Replay on the final text** (a-1 to a-5, b-4, the brackets of #939) of the same 239 night and 148 midday prompts, and Wes's: about 1,060 calls to the same model, about US$0.26, hard stop US$0.50. Pass at night: at least 10 points above "as stored", interval above 0. Pass at midday: **the upper end of the interval below 5 points.** **"I work there":** setting out for the workplace at night rises by less than 5 points, upper end; at midday it is reported. **If any mark fails,** slice b's text goes back to review and is not put into the starting prompt | needs a paid grant; after slice b's text is fixed |
 | AC-6 | **Midday, free.** From the next smoke run's log: the share of thoughts between 11:00 and 14:00, rested, not spoken to, away from home, that set out for home, against the seven stored sessions. Before and after, not the effect of this change alone: the smoke run also has #871, #901, #910 and more | reading only |
