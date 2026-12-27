@@ -68,6 +68,7 @@ reason CC-d #862 (ARC-393): behaviour: a line takes speaking time and its speake
 reason RP-a #845 (ARC-391): behaviour: walking speed is a world rule, so every arrival has a new time; every table and most summary lines moved
 reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the start now names each system's internal kinds of fact
 reason MT-2 #871: summary: new `occasions` lines count when a person is asked; the sealed blocks moved too, as group-activity is version 4
+reason not traced: from the record before it to the one of main eaeb8ba0, the changes of relationship (relationship-changed) fall by 13 % over 1000 days and by 2 % over 300; the 1000-day values were not compared change by change
 reason RI-a #979 (ARC-400): sealed blocks only: relationships is version 4 (a person file may say whom its person already knows; no bundled person file does), re-recorded from one long record of main (Linux/x86_64, run 52094904544)
 summary-300 376 e5a21cee0a029684a8fa07184e3d3ee89a93fde912a488b276c4f2f463ad5184
 summary-1000 1100 19306287542418e57805b365c627bc047781aaa45305a6776dd9de1e7807c9cf
