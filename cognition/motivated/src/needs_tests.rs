@@ -467,3 +467,26 @@ fn without_needs_a_food_offer_is_offered_by_the_shopping_hour() {
         );
     }
 }
+
+/// `ARC-401`: over a record of a `meal-swells` world, recorded from the real packs, `motivated` scores eating
+/// by the level (950), not by what the person feels of it (650): it is a declared baseline.
+#[test]
+fn eating_is_scored_by_the_level_of_a_record_with_a_felt_hunger() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/observations/needs/felt-hunger.json"
+    );
+    let text = std::fs::read_to_string(path).expect("the recording is committed");
+    let eat = |text: &str| {
+        let observation: Observation<Value> = serde_json::from_str(text).expect("an observation");
+        score_of(&scored(&observation), |choice| {
+            matches!(choice, Choice::Eat(_))
+        })
+    };
+    let recorded = eat(&text);
+    let without_a_feeling = text.replacen("\"felt_hunger\": 650,", "", 1);
+    let less_empty = text.replacen("\"hunger\": 950,", "\"hunger\": 650,", 1);
+    assert!(without_a_feeling != text && less_empty != text);
+    assert_eq!(recorded, eat(&without_a_feeling));
+    assert!(recorded > eat(&less_empty));
+}

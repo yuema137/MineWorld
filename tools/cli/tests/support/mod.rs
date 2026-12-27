@@ -567,6 +567,25 @@ impl Client {
         }
     }
 
+    /// The first observation computed after this connection's request `action` was dispatched
+    /// (`acted_through`, `PROTOCOL.md` §5.2). The next frame after a request's answer may be an older one: the
+    /// server queues observations while it carries the request to the world, and sends them after the answer.
+    pub async fn observation_after(&mut self, action: ActionId) -> WireObservation {
+        let deadline = Instant::now() + PATIENCE;
+        while Instant::now() < deadline {
+            if let ServerFrame::Observation {
+                acted_through: Some(through),
+                observation,
+                ..
+            } = self.frame().await
+                && through >= action
+            {
+                return observation;
+            }
+        }
+        panic!("no observation computed after {action:?} arrived within {PATIENCE:?}");
+    }
+
     /// Submits one request and returns the identity the server allocated and what the world answered.
     ///
     /// The token is this client's own and is checked on the way back, because pairing an answer with
