@@ -596,7 +596,9 @@ its shadow casting and frame-cost category), `light` (a glTF light; the recipe a
 `KHR_lights_punctual` lacks), `node` (an empty node standing for anything glTF has no form for: a Label3D
 sign, a body and its collision shapes, a reflection probe). A `node` recipe with a `library` key stands for a
 whole library scene of the client, such as a Poly Haven prop, which the client instances with its imported
-LODs; its `surfaces` list `[node path, surface, material name]` for each re-tinted surface. A plain group is
+LODs; its `surfaces` list `[node path, surface, material name]` for each re-tinted surface. A recipe with a
+`groups` list puts its node in those groups of the client: a drawn step's body is in `build_steps`, which is how
+the geometry probe tells floor that is walked onto from a wall. A plain group is
 `g_<n>`. The client re-binds every named object from its recipe, so nothing is lost and nothing is guessed;
 an unnamed or unknown object is drawn as glTF gives it. Recipes are named by content, so assets of several
 sources share one file, and a re-export writes the same bytes.

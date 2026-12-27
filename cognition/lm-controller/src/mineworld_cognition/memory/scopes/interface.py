@@ -28,6 +28,7 @@ from pydantic import Field, model_validator
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.memory.anchors import Anchor, AnchorKind
+from mineworld_cognition.memory.provenance import Reason
 from mineworld_cognition.memory.records import Citation, NonNegative, Salience
 
 ScopeId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,47}$")]
@@ -88,6 +89,10 @@ class SectionLine(CognitionModel):
     """For a line of mine: the recall tokens the consult that said it cited (`controller.provenance`, §11.20), which
     a quote of this line is traced through. Empty, and left out of a logged line, otherwise."""
 
+    reason: Reason | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For the memory of an act of mine: why I did it (`memory.provenance`), shown in brackets after the text. It is my
+    own word, so a quote of it supports nothing. Left out of a logged line when there is none."""
+
     @model_validator(mode="after")
     def _cites_a_fact(self) -> SectionLine:
         """Only a "People I know" line may cite nothing: a tie the world discloses, with no fact perceived yet."""
@@ -95,8 +100,12 @@ class SectionLine(CognitionModel):
             raise ValueError(f"a {self.level} line cites at least one fact")
         return self
 
+    @property
+    def shown(self) -> str:
+        return self.text if self.reason is None else f"{self.text} ({self.reason.beside()})"
+
     def render(self) -> str:
-        return f"{self.text} {self.citation.token()}".rstrip()
+        return f"{self.shown} {self.citation.token()}".rstrip()
 
 
 class ScopeParameters(CognitionModel):

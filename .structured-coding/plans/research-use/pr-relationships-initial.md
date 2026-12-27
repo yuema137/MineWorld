@@ -392,6 +392,7 @@ Bounded discoveries, none of which changes a frozen name, field, audience or val
 | DS-RI-2 | `permits_unplaced` has no test in the SDK's own crate | An SDK test has no installed pack with a list to ask. Its behaviours (nothing configured, forbidden, and the other direction permitted) are tested through its only caller, as `parameters_unplaced`'s are; M-16 is caught there |
 | DS-RI-3 | The decision log gains nothing (C3 item 5) | It already records the observation the ties are read from and the memory lines as told |
 | DS-RI-4 | The agent client had kept no name of a person who left | The seat's lexicon keeps the last display name it saw, so the words name an absent spouse; a person never seen named reads "someone" |
+| DS-RI-6 | #960 lets a worded fact told to a person raise a thought, and a tie's genesis fact is at the instant of the first observation | It is in `told.LEFT_OUT`: it is how the world began, so it raises no thought |
 | DS-RI-5 | M-20 (words built from the counterpart's entry) cannot be planted as one edit | The wording function is given one person's values and has no access to the other's; T-14 tests the two sides against different values |
 
 | Open | What |

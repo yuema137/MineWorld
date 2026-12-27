@@ -198,7 +198,7 @@
                 1000
               ]
             ],
-            "description": "Hunger (needs' published value: the unitless level, or 1 000 × (1 − N/C)) to the food urge: anchored on needs' word thresholds (400 peckish → 200, 600 hungry → 500, 900 famished → 900)."
+            "description": "Felt hunger (needs' published value: the level, or under `meal-swells` what is felt of it) to the food urge: anchored on needs' word thresholds (400 peckish → 200, 600 hungry → 500, 900 famished → 900)."
           },
           "food_thresholds": {
             "$ref": "#/$defs/Thresholds",
@@ -488,7 +488,7 @@
                       1000
                     ]
                   ],
-                  "description": "Hunger (needs' published value: the unitless level, or 1 000 × (1 − N/C)) to the food urge: anchored on needs' word thresholds (400 peckish → 200, 600 hungry → 500, 900 famished → 900)."
+                  "description": "Felt hunger (needs' published value: the level, or under `meal-swells` what is felt of it) to the food urge: anchored on needs' word thresholds (400 peckish → 200, 600 hungry → 500, 900 famished → 900)."
                 },
                 "food_thresholds": {
                   "$ref": "#/$defs/Thresholds",
