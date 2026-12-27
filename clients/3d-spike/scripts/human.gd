@@ -108,6 +108,8 @@ var _feet: FootGrounding
 ## figure), when [member ArmClearance.enabled] is off, or when its table was refused.
 var _arms: ArmClearance
 var _speed := 0.0
+## Where the locomotion blend stands now, between the clips' speeds ([method set_gait]).
+var _blend := 0.0
 ## The seat logic ([HumanSeat]), made with the body.
 var seat := HumanSeat.new(self)
 ## What decides this body's geometry: the scene and, for the stock bodies, the slot and the optional garments
@@ -792,7 +794,10 @@ func clip_weights() -> Dictionary:
 ## `time_scale` is how many world seconds pass in a wall second. Which gait it is, a walk or a jog, is the
 ## world's pace (`speed_mps / time_scale`): at 12x a person walking 1.34 m a world second is a time-lapse of a
 ## walk, the walk clip played faster, never a jog (operator, 2026-12-22; `ARC-391`).
-func set_gait(speed_mps: float, time_scale := 1.0) -> void:
+##
+## `follow` is the share of the way from the walk clip to the jog clip, or back, that is taken now: a caller that steps
+## the body every frame passes less than 1, so the one blends into the other and never switches in one frame (#1016).
+func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0) -> void:
 	if _tree == null:
 		return
 	var s := maxf(scale.y, 0.01)
@@ -812,6 +817,10 @@ func set_gait(speed_mps: float, time_scale := 1.0) -> void:
 	if want > _walk_mps:
 		var jog := want / maxf(time_scale, 1.0) >= (_walk_mps + _jog_mps) * 0.5
 		blend = _jog_mps if jog else _walk_mps
+	if follow < 1.0 and maxf(_blend, blend) > _walk_mps:
+		blend = lerpf(maxf(_blend, _walk_mps), blend, follow)
+	_blend = blend
+	if want > _walk_mps or blend > _walk_mps:
 		rate = want / blend
 	_tree.set("parameters/move/Locomotion/blend_position", blend)
 	_tree.set("parameters/move/Rate/scale", rate)

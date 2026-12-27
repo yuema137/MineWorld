@@ -276,7 +276,7 @@ func _physics_process(delta: float) -> void:
 	_press_through(wish, target_speed * delta)
 	_glide_step(delta)
 
-	_speed_smooth = lerpf(_speed_smooth, Vector3(velocity.x, 0, velocity.z).length(), delta * 8.0)
+	_speed_smooth = lerpf(_speed_smooth, Vector3(velocity.x, 0, velocity.z).length(), delta * NPC.GAIT_PER_S)
 
 	# Head bob, kept small on purpose. Enough to say "you are walking", not
 	# enough to read as a camera effect. First person only: a bobbing
