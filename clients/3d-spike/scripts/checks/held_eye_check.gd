@@ -2,13 +2,13 @@ extends SceneTree
 
 ## The first-person eye does not sink below its seated height on the way to a seat, or back (#981).
 ##
-##   godot --headless --path clients/3d-spike --script res://scripts/checks/held_eye_check.gd
+##   godot --headless --path clients/3d-spike --fixed-fps 240 --script res://scripts/checks/held_eye_check.gd
 ##
 ## The reference body is seated on a stool in one frame (a `cut` seat: the pose cross-fades, no clip plays) and on a
 ## chair by the recorded clips, and stands up from the chair. At every skeleton update, after every modifier, the eye is
 ## `HumanSeat.held_eye` of the drawn `Head` bone, as `Player` takes it. While the body is on its way (`share` below 1) the
-## eye stays between its seated and its standing height, with the limits below. Every drawn frame is read, so a slow
-## machine, which draws two or three frames of the cross-fade, cannot see more than this check does.
+## eye stays between its seated and its standing height, with the limits below. Every drawn frame is read, 240 a
+## second of the engine's time, so a slow machine sees as much of the 0.2 s cross-fade as a fast one.
 ## With the eye taken from the head as drawn, the stool fails: 12 mm on this body, 43 mm on Vera Lindgren's.
 
 const FIGURE_HEIGHT_M := 1.72
