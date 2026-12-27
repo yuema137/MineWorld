@@ -313,10 +313,12 @@ func _held_eye() -> float:
 	return human.seat.held_eye(EYE_HEIGHT, head_height())
 
 
-## One tick held by a seat: nothing moves; the first-person eye follows the body ([method _held_eye]); a movement key's
-## first frame is reported.
+## One tick held by a seat: nothing moves and no correction is drawn any more; the first-person eye follows the body
+## ([method _held_eye]); a movement key's first frame is reported.
 func _held_step(delta: float) -> void:
 	velocity = Vector3.ZERO
+	if gliding():
+		end_glide()
 	var driving := look_enabled or scripted_look
 	var wish := driving and (Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO
 		or Input.is_action_pressed("jump"))
@@ -437,17 +439,8 @@ func _press_through(wish: Vector3, step: float) -> void:
 func intended_point() -> Vector3:
 	if press_dir == Vector3.ZERO or pressed_travel <= 0.0:
 		return global_position
-	var shape := CapsuleShape3D.new()
-	shape.radius = CAPSULE_RADIUS
-	shape.height = CAPSULE_HEIGHT
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = shape
-	q.transform = Transform3D(Basis(), global_position + Vector3(0, CAPSULE_HEIGHT * 0.5 + 0.05, 0))
-	q.motion = press_dir * pressed_travel
-	q.collision_mask = PRESS_CAST_MASK | (ART_LAYER if art_blocks else 0)
-	var safe := get_world_3d().direct_space_state.cast_motion(q)
-	var frac: float = safe[0] if safe.size() > 0 else 1.0
-	return global_position + press_dir * pressed_travel * frac
+	var wished := press_dir * pressed_travel
+	return global_position + wished * _clear_share(wished, PRESS_CAST_MASK | (ART_LAYER if art_blocks else 0))
 
 
 ## The link reported: the wished travel starts again.
@@ -455,32 +448,37 @@ func reported() -> void:
 	pressed_travel = 0.0
 
 
-## THE GLIDE (step-11 §22 SD-E8, ARC-50). A correction up to GLIDE_UP_TO is
-## drawn over GLIDE_SECONDS of wall time; a larger one snaps. The body is moved
-## kinematically, on top of whatever the input does this frame, toward a point
-## the server already holds free -- input stays live, and nothing here asks the
-## server anything. Frame `delta` is wall time: the world's time scale is never
-## read (SD-E11, ARC-67).
+## THE GLIDE (step-11 §22 SD-E8, ARC-50). A correction puts the body at the server's place at once, so what it reports
+## next starts there. Only the drawing, the visible body and the cameras, stays behind and catches up over
+## GLIDE_SECONDS of wall time; after a correction over GLIDE_UP_TO it does not trail. It never reaches into anything
+## drawn (B-a, B-b of §22.4): it is cut where the way back from the body meets something. Before #984 the body itself
+## glided, stopped at a person or a table in its way, and reported its next strides from there. Frame `delta` is wall
+## time: the world's time scale is never read (SD-E11, ARC-67).
 const GLIDE_SECONDS := 0.12
 const GLIDE_UP_TO := 1.0
 
-var _glide_left := Vector3.ZERO
+## From the body to where it is drawn, and the wall seconds until it is drawn where it is.
+var _trail := Vector3.ZERO
 var _glide_time := 0.0
 
 
-## Move the body to `target` (only x and z; the floor keeps its height): glided
-## when the move is at most GLIDE_UP_TO, snapped otherwise. True if it snapped.
+## Move the body to `target` (only x and z; the floor keeps its height). True if the drawing went with it at once.
 func correct_to(target: Vector3) -> bool:
-	var off := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
+	var from := drawn_at()
+	var far := Vector2(target.x - global_position.x, target.z - global_position.z).length() > GLIDE_UP_TO
 	velocity = Vector3(0.0, velocity.y, 0.0)
-	if off.length() > GLIDE_UP_TO:
-		global_position = Vector3(target.x, maxf(global_position.y, target.y), target.z)
-		_glide_left = Vector3.ZERO
-		_glide_time = 0.0
+	global_position = Vector3(target.x, maxf(global_position.y, target.y) if far else global_position.y, target.z)
+	if far:
+		end_glide()
 		return true
-	_glide_left = off
 	_glide_time = GLIDE_SECONDS
+	_draw_behind(from - global_position)
 	return false
+
+
+## Where the body is drawn: at the body, except while a correction is being drawn.
+func drawn_at() -> Vector3:
+	return global_position + _trail
 
 
 ## Whether a correction is still being drawn.
@@ -488,35 +486,50 @@ func gliding() -> bool:
 	return _glide_time > 0.0
 
 
+## The body is drawn where it is, from now on: it was put somewhere, or a seat takes it.
+func end_glide() -> void:
+	_glide_time = 0.0
+	_draw_behind(Vector3.ZERO)
+
+
 func _glide_step(delta: float) -> void:
 	if _glide_time <= 0.0:
 		return
-	var frac := minf(delta / _glide_time, 1.0)
-	# moved like any motion of the body, so it stops at what is drawn in its way --
-	# a pushed box still drawn on its way out, say -- instead of passing through it;
-	# what it could not move this frame is carried to the next (step-11 §22.15
-	# X12e-24: added on top of the input's own slide, the glide pushed the body
-	# 6.6 mm into a box)
-	_glide_left -= _glide_move(_glide_left * frac)
-	_glide_time -= delta
-	if _glide_time <= 0.0:
-		_glide_move(_glide_left)
-		_glide_left = Vector3.ZERO
-		_glide_time = 0.0
+	var left := 1.0 - minf(delta / _glide_time, 1.0)
+	_glide_time = maxf(_glide_time - delta, 0.0)
+	_draw_behind(_trail * left)
 
 
-## Moves the body by `step` unless something drawn is in the way; returns how far it moved.
-func _glide_move(step: Vector3) -> Vector3:
-	if step.length() < 0.00001:
-		return Vector3.ZERO
-	var hit := move_and_collide(step)
-	return step if hit == null else step - hit.get_remainder()
+## Draws the visible body and the cameras `trail` away from the body, or as far that way as nothing drawn is met.
+func _draw_behind(trail: Vector3) -> void:
+	_trail = trail * _clear_share(trail, collision_mask & ~Build.LAYER_WALK_AID)
+	var local := global_transform.basis.inverse() * _trail
+	body.position = local
+	rig.position = local
+
+
+## The share of `motion` that the body's capsule can go from where it is before it meets something on `mask`.
+func _clear_share(motion: Vector3, mask: int) -> float:
+	if motion.length() < 0.00001:
+		return 1.0
+	var shape := CapsuleShape3D.new()
+	shape.radius = CAPSULE_RADIUS
+	shape.height = CAPSULE_HEIGHT
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, CAPSULE_HEIGHT * 0.5 + 0.05, 0))
+	q.motion = motion
+	q.collision_mask = mask
+	q.exclude = [get_rid()]
+	var safe := get_world_3d().direct_space_state.cast_motion(q)
+	return float(safe[0]) if safe.size() > 0 else 1.0
 
 
 ## Used by the screenshot runner to place the player deterministically.
 func place(pos: Vector3, yaw_deg: float, pitch_deg: float) -> void:
 	global_position = pos
 	rotation = Vector3(0, deg_to_rad(yaw_deg), 0)
+	end_glide()
 	rig.pitch = deg_to_rad(pitch_deg)
 	rig.bob = Vector2.ZERO
 	rig.snap()
