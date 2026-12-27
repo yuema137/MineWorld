@@ -7,7 +7,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::PerceptionProvider;
+use mineworld_presence::{OwnPlace, PerceptionProvider};
 use mineworld_sdk::SystemPack;
 use serde_json::Value;
 
@@ -165,5 +165,17 @@ impl PerceptionProvider for ScheduleSystem {
                 )]
             })
             .unwrap_or_default()
+    }
+
+    /// The places of the person's day as it is disclosed: the part in force and the next one.
+    fn own_places(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnPlace> {
+        let Some(agenda) = world.component::<Agenda>(person) else {
+            return Vec::new();
+        };
+        let disclosed = DisclosedAgenda::of(agenda, world.component::<Routine>(person));
+        core::iter::once(disclosed.agenda.place())
+            .chain(disclosed.next.map(|next| next.place))
+            .map(OwnPlace::by::<Agenda>)
+            .collect()
     }
 }
