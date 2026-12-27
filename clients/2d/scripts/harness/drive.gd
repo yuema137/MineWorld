@@ -347,6 +347,11 @@ func _strides(n: int) -> void:
 	_report_self()
 
 
+## The longest frame, in seconds, that the client may draw short of its speed. It is written here and not read from
+## `walker.gd`: a client with a wrong limit would otherwise choose which of its own frames are judged.
+const LONGEST_FRAME_S := 1.0 / 30.0
+
+
 ## Follows the walk under way to its end, sampling the drawn body every frame against the wall clock, and
 ## prints `EVIDENCE {"drawn_walk": …}`: the drawn speed, which is the metres of the frames the body moved over
 ## their wall seconds, beside the speed the world disclosed and the time scale (`pr-research-parity.md` §4.6:
@@ -354,8 +359,8 @@ func _strides(n: int) -> void:
 ##
 ## `process_frame` comes before the nodes' `_process`, so the step seen here was drawn in the frame before, and for the
 ## time that had passed when that frame began: `took` of the round before, not of this one. Pairing it with this round
-## is what made an even walk look uneven on an uneven runner. The walker walks at most
-## `MAX_STEP_S` in one frame, so a longer frame is drawn slower on purpose: those are left out and counted (`stalls`).
+## is what made an even walk look uneven on an uneven runner. A frame longer than `LONGEST_FRAME_S` is drawn slower on
+## purpose: those are left out and counted (`stalls`), and `client_2d.rs` fails when they are the larger part.
 func _drawn_walk() -> void:
 	var speeds: Array[float] = []
 	var metres := 0.0
@@ -374,7 +379,7 @@ func _drawn_walk() -> void:
 		# A frame whose step ended on the position the world gave (`move_toward` arrived) is short of a
 		# whole frame of walking, and a jump is no walk: neither is a sample.
 		if moved > 1e-6 and moved < 1.0 and before > 0.0 and here.distance_to(app.walker._goal) > 1e-4:
-			if before <= app.walker.MAX_STEP_S:
+			if before <= LONGEST_FRAME_S:
 				speeds.append(moved / before)
 				metres += moved
 				seconds += before

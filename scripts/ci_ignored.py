@@ -45,10 +45,10 @@ KNOWN_FAILING: dict[str, tuple[str, str]] = {
         ("#920", r"no stopped-short by an object in bucket \d+ over the seeds$"),
 }
 """Tests that fail on main, `{test: (its issue, what its output says when it fails for that reason)}`, the second a
-pattern searched in each line. A line that begins with `FAIL ` and does not match it is another failure. The nightly runs them without counting these failures, and its report
-names each issue every night, so a known cause does not hide the next failure and is not forgotten either. Anything else
-fails the step: a crash, a time-out or another assertion is a new failure, and one that passes belongs in ci_layer.py's
-ACCEPTANCE."""
+pattern searched in each line. A line that begins with `FAIL ` and does not match it is another failure. The
+nightly runs them without counting these failures, and its report names each issue every night, so a known cause does not
+hide the next failure and is not forgotten either. Anything else fails the step: a crash, a time-out or another assertion
+is a new failure, and one that passes belongs in ci_layer.py's ACCEPTANCE."""
 BY_HAND_SAVES = "compares or reads long saves made by hand, named by environment variables"
 RECORDS = "writes fixtures or prints numbers for a person to read; it checks nothing"
 NOT_RUN: dict[str, str] = {

@@ -136,8 +136,9 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
                "client_advance"]
 # Godot test files that only the nightly's three Linux `clients` shards run (#913: no job ran them until 2026-12-24). Not
 # per pull request, where jobs are the bottleneck; not on macOS, whose `clients` job has no minutes left; and not yet on
-# Windows, whose `clients` split of 2026-12-24 has not been timed. A pull request that changes one of them says so in its plan (ci_impact.py) and runs it by hand. That every
-# ignored test is in a job or on a list of reasons is ci_ignored.py's check, run by this file's self-test.
+# Windows, whose `clients` split of 2026-12-24 has not been timed. A pull request that changes one of them says
+# so in its plan (ci_impact.py) and runs it by hand. That every ignored test is in a job or on a list of reasons is
+# ci_ignored.py's check, run by this file's self-test.
 GODOT_NIGHTLY = ["client_2d_bodies", "client_2d_many", "client_2d_occupancy", "client_2d_station", "client_3d_market",
                  "client_3d_undrawn", "client_trade", "drawn_speed_3d", "label_declutter", "label_declutter_2d",
                  "layout_coverage"]

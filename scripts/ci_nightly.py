@@ -96,7 +96,8 @@ WEEKLY_RELEASE_RUN_NAME = "Weekly memory scale (release gate)"
 # The 100-person gate's entry was removed when the operator ruled it weekly (2026-11-30).
 KNOWN_REDS: dict[str, str] = {}
 # The same for one test: `{target::test: its issue and what is known}`. Its job stays FAIL, and every other failure of
-# that job is named beside it. Remove an entry with the pull request that repairs it.
+# that job is named beside it. Only the test's name is compared, not the cause of its failure. Remove an entry with the
+# pull request that repairs it; the report says when its issue is closed (closed_known_reds).
 KNOWN_RED_TESTS: dict[str, str] = {
     "client_3d_sit_player::both_clients_ask_for_the_same_seat":
         "#981, the first-person view dips about 4 cm while sitting down on a stool",
@@ -400,6 +401,22 @@ def known_red(row: Row) -> Row:
         row.detail = [f"{line} (known: {issue})" if line.startswith("failed test ") and line.endswith(f" {test}")
                       else line for line in row.detail]
     return row
+
+
+def closed_known_reds(repo: str) -> list[str]:
+    """What the report says about KNOWN_RED_TESTS whose issue is no longer open, or could not be read."""
+    lines = []
+    for test, why in KNOWN_RED_TESTS.items():
+        issue = why.partition(",")[0]
+        try:
+            state = json.loads(gh("issue", "view", issue.lstrip("#"), "-R", repo, "--json", "state"))["state"]
+        except (Unmet, ValueError, KeyError) as error:
+            lines.append(f"- `{test}`: the state of {issue} could not be read ({error})")
+            continue
+        if state != "OPEN":
+            lines.append(f"- `{test}`: {issue} is closed. Remove the entry from KNOWN_RED_TESTS; if the test still "
+                         "fails, it is a new failure")
+    return ["", "### Known reds to look at", *lines, ""] if lines else []
 
 
 def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path,
@@ -829,6 +846,7 @@ def night_body(env: dict[str, str], needs: dict[str, dict[str, object]], gate_re
     body = render_report(rows, env, main_line, flake_section(artifacts, main_samples),
                          drift_section(repo, ref, sha, run_id, artifacts), benchmark_section(artifacts),
                          trend_section(repo, ref, run_id), is_red)
+    body += "\n".join(closed_known_reds(repo))
     if gate_result != "success":
         body = f"**The gate did not succeed ({gate_result}); nothing is known about tonight.**\n\n" + body
     return body, 1 if is_red else 0
@@ -957,7 +975,7 @@ def real_green_night_with_cache_warm(result: str) -> tuple[int, bool]:
     (#722 review: cache-warm runs only when the gate ran): its exit code, and whether the text notes it. The jobs'
     rows and the network sections are stubbed; the verdict and the note are the code under test."""
     names = ("classify_jobs", "walls", "main_push_run", "drift_section", "trend_section", "flake_section",
-             "benchmark_section")
+             "benchmark_section", "closed_known_reds")
     saved = ({name: globals()[name] for name in names}, dict(os.environ))
     globals().update({
         "classify_jobs": lambda needs, groups, artifacts, *rest: [Row(job, group, "PASS") for job, group in JOBS],
@@ -965,6 +983,7 @@ def real_green_night_with_cache_warm(result: str) -> tuple[int, bool]:
         "main_push_run": lambda repo, sha: ("main push run: stub", {}),
         "drift_section": lambda *arguments: [],
         "trend_section": lambda *arguments: [],
+        "closed_known_reds": lambda repo: [],
         "flake_section": lambda *arguments: [],
         "benchmark_section": lambda *arguments: [],
     })
@@ -1008,6 +1027,54 @@ def said_on_weekly(comments: list[str], body: str, marker: str) -> bool:
         return already_said("o/r", marker)
     finally:
         globals()["gh"] = saved
+
+
+def known_red_state(answer: str | None) -> str:
+    """closed_known_reds with one entry over a stubbed `gh` that answers `answer`, or fails."""
+    saved, entries = globals()["gh"], dict(KNOWN_RED_TESTS)
+
+    def answering(*arguments: str) -> str:
+        if answer is None:
+            raise Unmet("gh issue view: HTTP 502")
+        return json.dumps({"state": answer})
+
+    globals()["gh"] = answering
+    KNOWN_RED_TESTS.clear()
+    KNOWN_RED_TESTS["t::a"] = "#7, a self-test explanation"
+    try:
+        return "\n".join(closed_known_reds("o/r"))
+    finally:
+        globals()["gh"] = saved
+        KNOWN_RED_TESTS.clear()
+        KNOWN_RED_TESTS.update(entries)
+
+
+def known_red_test_cases() -> list[tuple[str, bool]]:
+    """KNOWN_RED_TESTS turns no row green. One entry of its own, so the cases hold when the list is empty."""
+    entries, test, other = dict(KNOWN_RED_TESTS), "t::a", "failed test nightly-1: client_2d::walks"
+    KNOWN_RED_TESTS.clear()
+    KNOWN_RED_TESTS[test] = "#7, a self-test explanation"
+    try:
+        row = known_red(Row("clients-mac", "clients", "FAIL", [f"failed test nightly-1: {test}", other]))
+        alone = known_red(Row("clients-mac", "clients", "FAIL", [f"failed test nightly-1: {test}"]))
+        text = "\n".join(render_rows(NIGHTLY, [row], {}, True, ""))
+        passed = "\n".join(render_rows(NIGHTLY, [Row("a", "b", "PASS", [])], {}, False, ""))
+    finally:
+        KNOWN_RED_TESTS.clear()
+        KNOWN_RED_TESTS.update(entries)
+    return [
+        ("a known red test is marked, stays red, and hides no other failure",
+         row.detail == [f"failed test nightly-1: {test} (known: #7)", other]
+         and row.verdict == "FAIL" and red([row], "success")),
+        ("a job whose only failure is a known red test stays FAIL and the night red",
+         alone.detail == [f"failed test nightly-1: {test} (known: #7)"]
+         and alone.verdict == "FAIL" and red([alone], "success")),
+        ("the summary lists the known red test", f"- `{test}`: #7" in text),
+        ("a known red test that passes is not listed", "### Known reds" not in passed),
+        ("the report says when a known red's issue is closed", "#7 is closed" in known_red_state("CLOSED")),
+        ("an open issue needs no word", known_red_state("OPEN") == ""),
+        ("an issue that cannot be read is said, and stops nothing", "could not be read" in known_red_state(None)),
+    ]
 
 
 def self_test() -> int:
@@ -1360,16 +1427,7 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
             re.match(r"#\d+, ", why) and f"fn {test.partition('::')[2]}(" in (
                 ROOT / "tools" / "cli" / "tests" / f"{test.partition('::')[0]}.rs").read_text(encoding="utf-8")
             for test, why in KNOWN_RED_TESTS.items())))
-        for test in list(KNOWN_RED_TESTS)[:1]:
-            other = "failed test nightly-1: client_2d::walks"
-            row = known_red(Row("clients-mac", "clients", "FAIL", [f"failed test nightly-1: {test}", other]))
-            text = "\n".join(render_rows(NIGHTLY, [row], {}, True, ""))
-            cases += [("a known red test is marked, stays red, and hides no other failure",
-                       row.detail[0].endswith(")") and "(known: #" in row.detail[0] and row.detail[1] == other
-                       and row.verdict == "FAIL" and red([row], "success")),
-                      ("the summary lists the known red test", f"- `{test}`: #" in text),
-                      ("a known red test that passes is not listed",
-                       "### Known reds" not in "\n".join(render_rows(NIGHTLY, [Row("a", "b", "PASS", [])], {}, False, "")))]
+        cases += known_red_test_cases()
         saved = dict(KNOWN_REDS)
         KNOWN_REDS.clear()
         KNOWN_REDS["memory-scale-12-linux"] = "a self-test explanation"
