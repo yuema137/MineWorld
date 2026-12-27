@@ -1065,9 +1065,12 @@ version = "0.1.0"
 dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-decision",
+ "mineworld-drive",
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-kernel",
+ "mineworld-motivation",
  "mineworld-movement",
  "mineworld-needs",
  "mineworld-needs-facts",
