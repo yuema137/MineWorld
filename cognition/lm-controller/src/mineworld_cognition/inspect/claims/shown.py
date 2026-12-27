@@ -68,7 +68,7 @@ class Sources:
             if status not in self._values:
                 self._values[status] = values_of(text)
             spoken = status != "shown"
-            if any(_same(value, other, spoken) for other in self._values[status]):
+            if any(same(value, other, spoken) for other in self._values[status]):
                 return status
         return "unshown"
 
@@ -79,7 +79,7 @@ def _reasons(given: DecisionInput) -> list[str]:
     return beside if given.reasons is None else [*beside, given.reasons.words()]
 
 
-def _same(said: Value, held: Value, spoken: bool) -> bool:
+def same(said: Value, held: Value, spoken: bool) -> bool:
     """A person may say a value as a bare number ("nine" for a price or an hour). What the world shows never does: it
     writes "$9.00" and "09:00", and its bare numbers count other things ("9. buy", "9 mine")."""
     if said.kind == held.kind:

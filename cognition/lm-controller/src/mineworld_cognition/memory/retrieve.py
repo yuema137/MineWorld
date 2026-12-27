@@ -27,9 +27,10 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
 from mineworld_sdk.wire.ids import EventId
+from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.chapters import chapters
@@ -109,6 +110,18 @@ REASONS_BYTES = 640
 budgets, so that a reason never costs a memory. An exception to ARC-59's bound (`ARC-402`, item 9)."""
 
 
+class GaveWay(CognitionModel):
+    """A line left off the page for a section that stated it better or needed its room."""
+
+    at: Annotated[int, Field(ge=0)]
+    """Its place among the lines of the page it was left off."""
+    line: SectionLine
+
+
+def _not_recorded(value: tuple[GaveWay, ...] | None) -> bool:
+    return value is None
+
+
 class MemorySection(CognitionModel):
     lines: tuple[SectionLine, ...]
     speaker: str | None = None
@@ -116,6 +129,11 @@ class MemorySection(CognitionModel):
     sections: tuple[SectionHeading, ...] = ()
     """The stack's other sections, in render order, after the person scope's five (F-S28c-2). Empty under the
     default stack, so a logged section parses and renders as before."""
+    gave_way: tuple[GaveWay, ...] | None = Field(default=None, exclude_if=_not_recorded)
+    """What `controller.recollection` left off, in order: never rendered, never citable. It is here for the decision log,
+    so that the page can be put back as it was without the section (`without_recollection`). Empty when the section took
+    nothing away. `None`, and left out of the log, when the page has no such section, or was logged before this record
+    existed and cannot say."""
 
     def render(self, *, for_model: bool = False) -> str:
         """One header per non-empty section, one line per entry: the person scope's five in `BUDGETS`'

@@ -56,11 +56,14 @@ from test_speaking_hold import _settle  # pyright: ignore[reportPrivateUsage]
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
 from mineworld_cognition.controller import recollection
 from mineworld_cognition.controller.choice import SocialChoice, parse_choice
-from mineworld_cognition.controller.log import read_decisions, replay_log
+from mineworld_cognition.controller.log import DecisionRecord, read_decisions, replay_log
 from mineworld_cognition.controller.parts_choice import PartsChoice, parse_parts
 from mineworld_cognition.controller.reason_keeper import ReasonKeeper, ReasonsState
 from mineworld_cognition.controller.reasons import HOLDING_BYTES, Got, Sending, ToldReasons
 from mineworld_cognition.inspect.claims.shown import Sources
+from mineworld_cognition.inspect.recollected import (
+    _pages,  # pyright: ignore[reportPrivateUsage]
+)
 from mineworld_cognition.memory import MemoryHome, StoreIdentity, ingest
 from mineworld_cognition.memory.provenance import (
     LINE_REASON_BYTES,
@@ -340,6 +343,42 @@ def test_reasons_come_after_the_recollection_and_cost_it_nothing(
     beside = [line.text for line in rows(reasoned) if line.reason is not None]
     assert beside == [line.text for line in rows(reasoned) if line.mine] and len(beside) == 5
     assert size(plain) <= page < size(reasoned) <= page + REASONS_BYTES
+
+
+def test_a_report_on_the_recollection_is_the_same_with_reasons_and_without(tmp_path: Path) -> None:
+    """`mineworld-memory recollection` compares runs: the bytes of the section, the rows without room and the page as it
+    was before the section must not depend on whether reasons were kept. The reason itself comes back with its line."""
+
+    def life(name: str, why: str | None) -> list[DecisionRecord]:
+        model = Model(ONE_ACT, *[answer(ONE_ACT, "buy", why)] * 5)
+        frames = [
+            step(
+                30 * n,
+                bob_says(str(100 * n - 50), 30 * n),
+                known=[heard_row(m) for m in range(14)]
+                + [bought_row(str(100 * m), 30 * m) for m in range(1, n)],
+            )
+            for n in range(1, 6)
+        ]
+        _serve(tmp_path / name, ONE_ACT, model, *frames)
+        return read_decisions(_log(tmp_path / name))
+
+    def report(decisions: list[DecisionRecord]) -> list[object]:
+        return [
+            (page.bytes, page.out, page.squeezed, [each.line for each in page.shown])
+            for page in _pages(decisions)
+        ]
+
+    reasoned, plain = life("with", "to have for lunch with Bob"), life("without", None)
+    assert report(reasoned) == report(plain)
+    assert any(page.out for page in _pages(plain)), "the section was full"
+    before = [
+        recollection.without_recollection(record.input.memory).lines
+        for record in (reasoned[-1], plain[-1])
+    ]
+    assert [line.text for line in before[0]] == [line.text for line in before[1]]
+    bought = [line for line in before[0] if "I bought" in line.text]
+    assert len(bought) == 4 and all(line.reason is not None for line in bought)
 
 
 def test_reasons_beside_memories_stop_at_their_own_bound() -> None:
