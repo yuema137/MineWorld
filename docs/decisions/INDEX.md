@@ -221,6 +221,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-396](ARC-396.md) | The owning pack words its facts, offers and refusals for each observer; readers substitute references |
 | [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
 | [ARC-398](ARC-398.md) | A Person is consulted on E-4's three occasions; owners publish their next time-driven change on a host-only channel; `drive` decides from banded state with no clock |
+| [ARC-401](ARC-401.md) | Hunger is felt around a person's own meal times and eases between them; the times are learned from their meals |
 | [ARC-402](ARC-402.md) | One decision may hold words and an act; each half is judged, sent and settled alone |
 | [ARC-404](ARC-404.md) | What a person says is recorded, not refused, when nothing supports it |
 | [ARC-405](ARC-405.md) | What a Person perceived is state of the Person: `recollection` keeps it, and the pack that owns a fact says what it teaches |
