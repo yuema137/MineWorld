@@ -114,19 +114,21 @@ pub(crate) fn licence_policy(
 #[schemars(
     description = "The licences the packs this world uses may carry. A pack whose licence \
                    expression cannot be satisfied with these identifiers alone is refused by name.",
-    example = serde_json::json!({ "allowed": ["MIT", "Apache-2.0", "CC-BY-4.0"] })
+    example = serde_json::json!({ "allowed": ["LicenseRef-MITNC-1.0", "MIT", "CC-BY-4.0"] })
 )]
 pub(crate) struct StatedPolicy {
-    /// The SPDX licence identifiers a pack may carry, replacing the default set: MIT, Apache-2.0,
-    /// BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0 and Unlicense.
+    /// The licence identifiers a pack may carry, replacing the default set: MIT, Apache-2.0,
+    /// BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0, Unlicense and LicenseRef-MITNC-1.0. The packs that come
+    /// with MineWorld carry the last one, so a world that uses them names it.
     allowed: Vec<Identifier>,
 }
 
-/// One SPDX licence identifier, checked by `LicencePolicy` itself as it decodes.
+/// One licence identifier, checked by `LicencePolicy` itself as it decodes.
 #[derive(serde::Deserialize, schemars::JsonSchema)]
 #[serde(try_from = "String")]
 #[schemars(
-    description = "One SPDX licence identifier, such as MIT, checked against the SPDX licence list."
+    description = "One licence identifier: one of the SPDX licence list, such as MIT, or \
+                   LicenseRef-MITNC-1.0, MineWorld's own licence."
 )]
 struct Identifier(String);
 
