@@ -703,6 +703,20 @@ invitation, and the test `nobody_asks_or_is_asked_asleep`.
 | --- | --- | --- |
 | Q-LTs-8 | Do host and guest both see that an invitation to stay stands, and until when? As for ordinary invitations, the host may still ask again. | Yes |
 
+### 10a.10 Only once #980 is merged: the invited guest reads where they can sleep
+#980 (`ARC-417`) tells a person, wherever they are, what they can do at places that are theirs: "The Flats (my home; I
+can sleep there)". A guest who is away reads nothing of the kind about the host's home, because no pack names it as
+theirs. `sleep` owns the invitation, so it answers `own_places` with the place of each entry that stands
+(`OwnPlace::by::<StayInvitations>`). Its `uses` then says the same "I can sleep there" as anywhere, by `may_sleep_at`,
+the rule that judges the request. The sentence names neither the host nor the end; both are in the guest's record
+(§10a.2). It goes at `until`, which is already the guest's occasion (§10a.5). Nobody else is told. Tests, in a town with
+`own_home_only`: a guest in the street reads it a second before `until` and not at it; a stranger never does. Mutant: an
+ended entry still named. Without #980 this section is void, and the rest of r4 does not need it.
+
+Whichever of #977 and #980 lands second replaces `allowed(...)` in `sleep`'s `uses` with `may_sleep_at(...).is_ok()`, with
+or without r4, and adds a town with `own_home_only` to #980's agreement test. In such a town somebody without a home, as
+Wes is, no longer reads that he can sleep at The Flats: there he cannot.
+
 ---
 
 ## 11. Ledger (live)
