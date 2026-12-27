@@ -26,7 +26,9 @@
 //! owns        one `provisions` Process    the configuration and what is in force, from facts
 //!             one `ballot` Process        per open ballot: tallies and who voted; due at closes_at
 //! discloses   provisions                  to every Person: each provision's id, title, in force
-//!             ballots                     to an eligible Person: open ballots, closes_at, whether I voted
+//!             ballots                     to an eligible Person: open ballots, closes_at, whether I voted;
+//!                                         with `show_effects`, what each would change (ARC-412)
+//! catalog     ProvisionEffects            the packs that word what a provision changes (ARC-62)
 //! teaches     my-vote, ballot-result, provision-in-force   what a Person remembers of these facts (ARC-405)
 //! ```
 //!
@@ -40,6 +42,7 @@
 pub mod action;
 pub mod component;
 pub mod configuration;
+pub mod effects;
 pub mod event;
 pub mod ids;
 pub mod lesson;
@@ -55,6 +58,7 @@ pub use component::{Ballots, Provisions, ShownBallot, ShownProvision};
 pub use configuration::{
     GovernanceConfiguration, Provision, Scheduled, ScheduledChange, Selection,
 };
+pub use effects::{Effects, ProvisionEffects, register_effects, registered_effects};
 pub use event::{
     BallotClosed, BallotOpened, BallotPassedOver, By, GovernanceConfigured, NoChange, PassOver,
     ProvisionChanged, ProvisionEnacted, ProvisionRepealed, ScheduledChangePassedOver, Voted,

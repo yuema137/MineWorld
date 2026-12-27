@@ -183,17 +183,16 @@ Two places conflicted, both because two sides added lines: employment's paramete
 What no longer fits:
 
 - [x] **Employment is at version 4** (`ARC-396`), not 3. The ruling was that A2 bumps nothing, and it still does not.
-- [ ] **Both earlier-build fixtures are stale.** `announce_topic` is written into every configured payload since FR-1,
-  and economy, employment, movement, needs and sleep have new versions. So `a_world_that_does_not_set_it_seeds_the_base_builds_bytes`
-  and `an_earlier_commute_town_save_resumes_and_replays` are expected to fail until `pre-a2-commute-town` and
-  `pre-g20b-governed` are written again by a build of the commits just before A2 and G20-B.
+- [x] **Both earlier-build fixtures were stale**, and are written again by a build of main `c6f63234a` (2026-12-26).
+  `announce_topic` is written into every configured payload since FR-1,
+  and economy, employment, movement, needs and sleep have new versions. Before that, `a_world_that_does_not_set_it_seeds_the_base_builds_bytes`
+  and `an_earlier_commute_town_save_resumes_and_replays` could not pass.
 - [ ] **ENGINEERING_RULES §23.** Nobody is told in words that output changed. `items-produced` reaches only the holder,
   an organization, and the staff notice (`src/terms.rs`) compares only the terms of lateness. A Person reads that the
   provision is in force, by its title, and can notice emptier shelves. Decided 2026-12-24: the staff
   notice will say what the rule is, never what to do, in a small PR of its own after BT-a. This PR stays a draft
   until that sentence exists, so that no run uses a silent rule.
-- [ ] **PR BT-a** (`ARC-412`, in work) names every parameter in one place, so this one must be placed there when
-  both are on main; until a clause words it, it belongs under what the ballot does not describe.
+- [x] **PR BT-a** (`ARC-412`) names every parameter in one place. A change of output stands under what the ballot does
+  not describe, for every job that makes goods, a manager's too (`Bound::output_changes`).
 
-Validation on this base: see the pull request. No test has been run on it yet; the results of C1 to C3 above are from
-2026-12-09.
+Validation on this base: see the pull request. The results of C1 to C3 above are from 2026-12-09.
