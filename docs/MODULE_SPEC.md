@@ -3615,7 +3615,8 @@ and a policy cannot bypass them.
    "canonical dump" in this rule means that dump, and the physical share of a shared record is never charged.
 8. **Context bound.** A retrieval for a model call is at most 6 000 bytes, per section, as P4 D-P4-9 defines
    it. This bound is not changed by any policy, nor by the store's bound. Retrieval reads no row a policy
-   may have removed.
+   may have removed. With `[controller] keep_reasons` on (off by default), the person's own reasons beside the
+   memories chosen this way take up to 640 bytes more (`ARC-402`, item 9).
 9. **Pass log.** Each pass records the event key of its triggering fact (the newest ingested, the log's
    key), its day, its cause (`day` or `size`), its policy, outcome, the counts kept, merged, dropped and
    forced, the dump size before and after, the number of forgotten ranges, the decisions an assisted pass

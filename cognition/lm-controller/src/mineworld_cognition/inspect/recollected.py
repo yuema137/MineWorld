@@ -386,7 +386,12 @@ def _page(record: DecisionRecord, names: NameBook) -> Page:
     rows = rows_of(observation)
     kinds = kinds_of(rows, observation, names)
     left = held(rows, names, kinds)
-    lines = [line for line in record.input.memory.lines if line.level == KEY]
+    # A reason beside a row has room of its own (`REASONS_BYTES`): it is no part of the row, nor of the section's bytes.
+    lines = [
+        line.model_copy(update={"reason": None})
+        for line in record.input.memory.lines
+        if line.level == KEY
+    ]
     shown: list[Shown] = []
     for line in lines:
         # Two rows may rest on one fact: the text tells them apart, unless a name was learned elsewhere.
