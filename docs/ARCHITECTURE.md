@@ -420,7 +420,8 @@ scopes); this section states the architecture they rest on.
   host's `absorb` is the only caller of a pass.
 - **Coverage.** At every pass, every perceived id is represented by exactly one surviving top-level unit
   (a chapter, an episode of a week without a chapter, the open episode's record) or by the forgotten set,
-  and no remembered line's citation intersects the forgotten set. A pass is one transaction; a breach of
+  and no line of the memory home cites an id in the home's forgotten set. A row of the person's recollection
+  (`CORE_CONCEPTS.md` §4.6, `ARC-405`) is not a line of the home and keeps its own citations. A pass is one transaction; a breach of
   this invariant rolls it back. A pass never moves the store's perceived cursor, which stays the seat's
   only cursor authority (`pr-s10-p3b-perceived.md` D-P3b-2): a fact the store has since merged or
   forgotten, re-delivered at or below that cursor, is skipped.
@@ -470,7 +471,7 @@ scopes); this section states the architecture they rest on.
   day (default 4, at most 24), inside the controller's wall-time and token budgets (ARC-57). A call is
   gated before it is made. A size pass never calls a model: an assisted seat's size passes are decided by
   its no-model fallback alone, so early passes add no calls (`pr-fg-b2-size-trigger.md` §4.9).
-- **Forgetting is not deletion of truth.** A dropped item's citations join the seat's forgotten set, a
+- **Forgetting is not deletion of truth.** A dropped item's citations join the home's forgotten set for that seat, a
   sorted, bounded list of Event ID ranges. The world log is not in this store and is never forgotten
   (`CORE_CONCEPTS.md` §5.3). Compaction and archive of the log are a separate concern of persistence.
 - **Save growth is a nightly gate, not a runtime refusal.** The log is never truncated, so the per-day
