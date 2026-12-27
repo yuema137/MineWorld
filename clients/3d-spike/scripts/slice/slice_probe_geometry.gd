@@ -22,6 +22,8 @@
 ## A place drawn plainly (`SliceShells`: a pack without art for it, #985) has no scene colliders: only the disclosed
 ## ones stop the body there. Its DRAWN walls and solids are measured instead, both ways, through a collider put on each
 ## for the length of the check. A world drawn plainly names no door, so it is walked by its disclosed doorways.
+## It is expected only with `--expect-plain`: a pack that lost its depiction file is drawn plainly without a word, and
+## its grey boxes would pass for its art.
 ##
 ## The instrument masks the scene only: measuring against the disclosed
 ## colliders (`SliceClientBodies`) would pass by construction (M-E7). Expected
@@ -34,6 +36,8 @@ class_name SliceProbeGeometry
 extends SliceProbeTown
 
 const GEOMETRY_MODES := ["geometry"]
+## Says that this run's pack draws the world without art (the greybox).
+const EXPECT_PLAIN := "--expect-plain"
 ## The scene the instrument measures: the ground and the art (16f-b, `ARC-52`). Art no longer stops
 ## the body where a place discloses its walls, so this probe is what holds art to the disclosure.
 const SCENE_MASK := Build.LAYER_WORLD | Build.LAYER_ART
@@ -103,13 +107,18 @@ func _walk_places(visit: Callable) -> bool:
 		return false
 	await _hold(0.8)
 	var lay := link.layout
+	var plain := SliceWorlds.current is SlicePlainDepiction
+	if plain != (EXPECT_PLAIN in OS.get_cmdline_user_args()):
+		_geo_fail("GE-0", "the world is drawn plainly, and its pack should have a depiction of it" if plain
+			else "%s was asked for, and the world is drawn from %s" % [EXPECT_PLAIN, SliceWorlds.current])
+		return true
 	# a depiction that names a probe route is walked by it instead (S33-d C11)
 	var route: Array = SliceWorlds.current.viewpoints().get("probe_route", []) \
 		if SliceWorlds.current != null else []
 	if not route.is_empty():
 		await _route_geometry(link, route, visit)
 		return true
-	if SliceWorlds.current is SlicePlainDepiction:
+	if plain:
 		await _plain_places(link, visit)
 		return true
 	await visit.call(link, link.here, "GE-1 café")
