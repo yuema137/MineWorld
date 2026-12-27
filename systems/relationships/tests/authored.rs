@@ -28,7 +28,8 @@ use mineworld_kernel::{
     WorldView,
 };
 use mineworld_relationships::{
-    AcquaintanceAuthored, Acquaintances, AuthoredKnows, Level, RelationshipsSystem, code,
+    AcquaintanceAuthored, AcquaintanceForgotten, Acquaintances, AuthoredKnows, Level,
+    RelationshipsSystem, code,
 };
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions::Section;
@@ -304,20 +305,20 @@ fn a_tie_from_before_the_world_is_forgotten_at_the_cap_and_forms_afresh() {
         words(&cafe, alice, weakest),
         "I already knew {0} when day 1 began. I feel friendly towards {0}."
     );
-    let forgotten = |facts: &[EventEnvelope]| -> Vec<Value> {
+    let forgotten = |facts: &[EventEnvelope]| -> Vec<EntityId> {
         of_type(facts, "acquaintance-forgotten")
             .iter()
             .map(|fact| {
-                let payload: Value =
-                    serde_json::from_slice(fact.payload().payload()).expect("JSON");
-                assert_eq!(payload["person"], alice.raw(), "only she is at her cap");
-                payload["counterpart"].clone()
+                let lost: AcquaintanceForgotten =
+                    serde_json::from_slice(fact.payload().payload()).expect("decodes");
+                assert_eq!(lost.person().entity_id(), alice, "only she is at her cap");
+                lost.counterpart().entity_id()
             })
             .collect()
     };
 
     let (_, met_bob) = cafe.talk(alice, bob);
-    assert_eq!(forgotten(&met_bob), [weakest.raw()]);
+    assert_eq!(forgotten(&met_bob), [weakest]);
     assert_eq!(cafe.values(alice, weakest), None);
     assert!(!cafe.edges().contains(&(alice, weakest)));
 
@@ -327,7 +328,7 @@ fn a_tie_from_before_the_world_is_forgotten_at_the_cap_and_forms_afresh() {
         formed.iter().any(|fact| fact.subjects() == [alice]),
         "{met_again:?}"
     );
-    assert_eq!(forgotten(&met_again), [bob.raw()], "now he is the weakest");
+    assert_eq!(forgotten(&met_again), [bob], "now he is the weakest");
     let entry = disclosed(&cafe, alice, weakest);
     assert_eq!(entry["values"]["first_met"], cafe.now().seconds());
     assert!(entry.get("words").is_none(), "{entry}");
