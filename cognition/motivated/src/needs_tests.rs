@@ -4,8 +4,8 @@
 
 use mineworld_contracts::{
     Action, ActionTypeId, Affordance, ComponentRecord, EntityId, EntityType, LocalPosition,
-    Location, Millimetres, Observation, PerceivedEntity, PersonId, PlaceId, SimDuration,
-    SpatialRequirement, Tag, Tags, WorldTime,
+    Location, Millimetres, Observation, PerceivedEntity, PersonId, PlaceId, Rejection,
+    RejectionCode, SimDuration, SpatialRequirement, Tag, Tags, WorldTime,
 };
 use mineworld_conversation::{Talk, talk_requirement};
 use mineworld_decision::ModelParameters;
@@ -492,6 +492,8 @@ struct Errand {
     agenda: Option<u64>,
     /// Whether food for me is sold where I stand.
     sells: bool,
+    /// With `sells`, the code the offer here is refused with, if it is.
+    refused: Option<&'static str>,
     /// A punctual next part of my day at this place, an hour from now (with `agenda`).
     next: Option<u64>,
 }
@@ -507,6 +509,7 @@ impl Errand {
             job: None,
             agenda: None,
             sells: false,
+            refused: None,
             next: None,
         }
     }
@@ -594,7 +597,7 @@ impl Errand {
             .offering(self.offers())
     }
 
-    /// `walk-to`, and a complete `buy` of the loaf where I stand when `sells`.
+    /// `walk-to`, and a complete `buy` of the loaf where I stand when `sells`, available or `refused`.
     fn offers(&self) -> Vec<Affordance<Value>> {
         let mut offers = vec![Affordance::available(
             mineworld_movement::WalkTo::ACTION_TYPE,
@@ -602,17 +605,23 @@ impl Errand {
             mineworld_movement::move_offer_requirement(),
         )];
         if self.sells {
-            offers.push(
-                Affordance::available(
-                    ActionTypeId::from_static("buy"),
+            let buy = ActionTypeId::from_static("buy");
+            let offer = match self.refused {
+                None => Affordance::available(buy, None, SpatialRequirement::NONE),
+                Some(code) => Affordance::unavailable(
+                    buy,
                     None,
                     SpatialRequirement::NONE,
-                )
-                .with_payload(
-                    json!({ "item": { "entity": LOAF.to_string(), "entity_type": "item" },
-                                      "price": 95 }),
+                    Rejection::System {
+                        code: RejectionCode::new(code).expect("a code"),
+                        detail: None,
+                    },
                 ),
-            );
+            };
+            offers.push(offer.with_payload(
+                json!({ "item": { "entity": LOAF.to_string(), "entity_type": "item" },
+                                      "price": 95 }),
+            ));
         }
         offers
     }
@@ -669,6 +678,27 @@ fn a_hungry_person_two_doorways_from_a_cafe_sets_out_and_a_sated_one_does_not() 
         .unwrap_or(0);
     assert!(score_of(&sated, |choice| matches!(choice, Choice::Errand(_))) < best_other);
     assert_eq!(errands(&Errand::hungry(lunch, 100).build()), 0, "sated");
+}
+
+/// Food for me sold where I stand: no errand to another shop, however hungry. The same when I am refused it
+/// for want of money or a free hand, which a walk would not mend (F-Nh-3); sold out here, I do go.
+#[test]
+fn food_sold_where_i_stand_leaves_no_errand_unless_it_is_sold_out() {
+    let goes = |sells, refused| {
+        let here = Errand {
+            sells,
+            refused,
+            ..Errand::hungry(12 * 3_600, 900)
+        };
+        scored(&here.build())
+            .iter()
+            .any(|entry| matches!(entry.choice, Choice::Errand(_)))
+    };
+    assert!(goes(false, None), "nothing sold here");
+    assert!(goes(true, Some("out-of-stock")), "sold out here");
+    assert!(!goes(true, None), "sold here");
+    assert!(!goes(true, Some("insufficient-funds")), "too poor");
+    assert!(!goes(true, Some("cannot-carry")), "hands full");
 }
 
 /// Holding a loaf, I eat it rather than walk for another: no errand is offered.

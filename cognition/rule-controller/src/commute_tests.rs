@@ -7,6 +7,7 @@ use mineworld_contracts::{
     WorldTime,
 };
 use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
+use mineworld_decision::{Draw, chance_ppm};
 use mineworld_movement::{
     Destination, WALKING_SPEED, WalkTo, Walking, WalkingSpeed, Way, Ways, move_offer_requirement,
 };
@@ -14,7 +15,9 @@ use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
 
 use crate::PacedRuleController;
+use crate::agenda::FOLLOWS_AGENDA;
 use crate::commute::{Commute, Mode, Precedence, estimate, holds, strides};
+use crate::initiative::JOINT_DRAW;
 
 #[test]
 fn arrived_early_i_wait_but_hours_before_the_part_in_force_has_its_day() {
@@ -541,5 +544,30 @@ fn an_unreached_obligation_in_force_outranks_a_later_part() {
     assert!(
         !heads.is_empty() && heads.iter().all(|to| *to == place(41)),
         "{heads:?}"
+    );
+}
+
+/// §2.1 rule 1 at a door: heading for a door on the way to my agenda's place goes to the shift I have not
+/// reached, as the agenda band does. Only the seeds past the agenda band are read, because that band
+/// would hide a door that leads home (it goes to the shift on nine consults in ten).
+#[test]
+fn a_door_leads_to_an_unreached_obligation_and_not_to_the_agenda() {
+    let view = View {
+        here: 30,
+        needs: true,
+        job: Some((41, "03:00", "12:00")),
+        ..View::at_home(FROM - 2 * 3_600)
+    };
+    let observation = view.build();
+    let agenda_band = chance_ppm(FOLLOWS_AGENDA, seconds(PACE));
+    let doors: Vec<PlaceId> = (0..4_096)
+        .filter(|seed| Draw::new(*seed, &observation).ppm(JOINT_DRAW) >= agenda_band)
+        .filter_map(|seed| controller(seed, Commute::default()).decide(&observation))
+        .filter_map(|request| walks_into(&request))
+        .filter(|to| *to != place(30))
+        .collect();
+    assert!(
+        !doors.is_empty() && doors.iter().all(|to| *to == place(41)),
+        "{doors:?}"
     );
 }

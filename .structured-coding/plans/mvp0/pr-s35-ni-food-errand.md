@@ -658,6 +658,9 @@ against the three-margin `2·lead(here→to) + lead_here`:
 - [x] Unit tests and clippy on `dbbd3bed6`: `mineworld-rule-controller` 128 passed, `mineworld-motivated` 81 passed, clippy clean.
 - [ ] Planted mutants: 18 of 20 caught. **Survived:** `rule`'s door path ignores the obligation; `motivated`'s errand though food is
   sold here. Each needs a test.
+- [ ] Tests for the two survivors are written, **NOT RUN** (not compiled either; they go into the next build):
+  `commute_tests::a_door_leads_to_an_unreached_obligation_and_not_to_the_agenda` and
+  `needs_tests::food_sold_where_i_stand_leaves_no_errand_unless_it_is_sold_out`. Both mutants are to be planted again with them.
 - [ ] NOT RUN: the `rule` towns, `cargo check --workspace --all-targets`, goldens.
 - [x] Generated reference: `fetch_from`.
 
