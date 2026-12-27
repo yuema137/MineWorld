@@ -1,7 +1,8 @@
 """The facts and records that the tests of words-and-act and of `received` write by hand have the shape the world sends.
 
 `fixtures/recorded_records.json` holds one record of each kind from a run of Market Town on the real server
-(`test_words_and_act_run.py`, seed 7). A record written by hand may leave a field out. It may not have one that the
+(`test_words_and_act_run.py`, seed 7); the walk, the needs (their derived numbers left out) and the sleeper are of two
+others. A record written by hand may leave a field out. It may not have one that the
 recorded record lacks, nor one of another type: a reader that was tested only on such a record reads nothing in a real
 world.
 """
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+import reasons_town
 from test_lockstep_seat import step
 from test_notice_received import (
     BREAD,
@@ -59,6 +61,11 @@ def unlike(made: Any, real: Any, where: str = "") -> list[str]:  # noqa: ANN401
         _comes_in("2", 30),
         _handed("2", BREAD, "5", 30),
         *_bought(2, BREAD, 30),
+        reasons_town.bob_says("2", 30),
+        reasons_town.walk_started("2", 30),
+        reasons_town.walk_replaced("2", 30),
+        reasons_town.sold("2", 30),
+        reasons_town.handed("2", 30),
     ],
     ids=lambda fact: fact["event_type"],
 )
@@ -68,7 +75,9 @@ def test_a_fact_written_by_hand_has_the_recorded_shape(fact: dict[str, Any]) -> 
 
 def test_a_component_written_by_hand_has_the_recorded_shape() -> None:
     here = _seen(step(30), {BREAD: 1, SOUP: 2})["observation"]["entities"]
-    records = [record for entity in (*here, _bob(40)) for record in entity["components"]]
+    walks = reasons_town.seen(30, walking=True, asleep=True, bread=1, felt=reasons_town.FELT)
+    entities = (*here, _bob(40), *walks["entities"])
+    records = [record for entity in entities for record in entity["components"]]
     assert {record["component_type"] for record in records} == set(COMPONENTS)
     for record in records:
         assert unlike(record["payload"], COMPONENTS[record["component_type"]]) == [], record

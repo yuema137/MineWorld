@@ -216,6 +216,103 @@
         "emitted_by": "economy",
         "controller_decision": "2"
       }
+    },
+    {
+      "id": "261",
+      "at": 25201,
+      "event_type": "walk-started",
+      "subjects": [
+        "11"
+      ],
+      "participants": [
+        "11"
+      ],
+      "place": {
+        "entity": "2",
+        "entity_type": "place"
+      },
+      "caused_by": {
+        "action": "1"
+      },
+      "payload": {
+        "event_type": "walk-started",
+        "schema_version": 1,
+        "payload": {
+          "person": {
+            "entity": "11",
+            "entity_type": "person"
+          },
+          "destination": {
+            "place": {
+              "place": {
+                "entity": "1",
+                "entity_type": "place"
+              },
+              "local": null,
+              "facing": null
+            }
+          }
+        }
+      },
+      "visibility": {
+        "place": {
+          "entity": "2",
+          "entity_type": "place"
+        }
+      },
+      "provenance": {
+        "emitted_by": "movement",
+        "controller_decision": "1"
+      }
+    },
+    {
+      "id": "23201",
+      "at": 955031,
+      "event_type": "walk-ended",
+      "subjects": [
+        "21"
+      ],
+      "participants": [
+        "21"
+      ],
+      "place": {
+        "entity": "3",
+        "entity_type": "place"
+      },
+      "caused_by": {
+        "event": "23200"
+      },
+      "payload": {
+        "event_type": "walk-ended",
+        "schema_version": 2,
+        "payload": {
+          "person": {
+            "entity": "21",
+            "entity_type": "person"
+          },
+          "destination": {
+            "place": {
+              "place": {
+                "entity": "3",
+                "entity_type": "place"
+              },
+              "local": null,
+              "facing": null
+            }
+          },
+          "outcome": "arrived"
+        }
+      },
+      "visibility": {
+        "place": {
+          "entity": "3",
+          "entity_type": "place"
+        }
+      },
+      "provenance": {
+        "emitted_by": "movement",
+        "controller_decision": null
+      }
     }
   ],
   "components": [
@@ -285,6 +382,83 @@
       "schema_version": 1,
       "payload": {
         "until": 57631
+      }
+    },
+    {
+      "entity": "21",
+      "component_type": "needs",
+      "schema_version": 3,
+      "payload": {
+        "asleep": false,
+        "felt": [
+          {
+            "band": 0,
+            "bands": 4,
+            "state": "hunger",
+            "texts": {
+              "en": {
+                "state": "Hunger",
+                "word": "fine"
+              },
+              "zh_Hans": {
+                "state": "饥饿",
+                "word": "还好"
+              }
+            },
+            "word": "ok"
+          },
+          {
+            "band": 1,
+            "bands": 5,
+            "state": "sleepiness",
+            "texts": {
+              "en": {
+                "state": "Sleepiness",
+                "word": "drowsy"
+              },
+              "zh_Hans": {
+                "state": "困意",
+                "word": "有点困"
+              }
+            },
+            "word": "drowsy"
+          }
+        ],
+        "hunger": 252,
+        "hunger_model": "food-energy"
+      }
+    },
+    {
+      "entity": "21",
+      "component_type": "walking",
+      "schema_version": 2,
+      "payload": {
+        "destination": {
+          "place": {
+            "place": {
+              "entity": "8",
+              "entity_type": "place"
+            },
+            "local": null,
+            "facing": null
+          }
+        },
+        "next": [
+          {
+            "x": 2628,
+            "y": 2194,
+            "z": 0
+          }
+        ]
+      }
+    },
+    {
+      "entity": "12",
+      "component_type": "asleep",
+      "schema_version": 1,
+      "payload": {
+        "asleep": true,
+        "since": 88310
       }
     }
   ]
