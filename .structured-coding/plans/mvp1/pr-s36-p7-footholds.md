@@ -1,6 +1,6 @@
 # PR S36-P7: feet and edges (presentation only)
 
-**Lifecycle:** `DRAFT`, revision 2 (2026-12-27, after the red team's review of revision 1). No implementation before a
+**Lifecycle:** `DRAFT`, revision 3 (2026-12-27; the red team found revision 2 ready, with four edits, E1 to E4). No implementation before a
 `DESIGN FROZEN` header from the operator and a filled execution contract (§12).
 
 **Issue:** #1002, option 3. **Builds on:** `pr-s36-p4-foot-grounding.md`, `pr-s36-p4b-colliders-jog.md`, `DEP-144`.
@@ -45,17 +45,20 @@ Seeds 2 and 3 give 87 and 89 at kerbs, 229 and 228 on stairs. There are 10,790 p
   apart and are not this PR's subject (§5.7).
 - **A planted foot slides on plain floor:** 16 mm per step in the median person's median, 41 mm at worst.
 
-**High Street, the running client, 300 s** (after #1019):
+**High Street, the running client, 300 s** (one run, with #1019 as it stands after its second review):
 
 | What | Foot-frames or frames |
 | --- | --- |
-| Swinging foot more than 20 mm in the ground, beside or across a step | 311 |
+| Swinging foot more than 20 mm in the ground, beside or across a step | 206 |
 | The same on level ground with no step near | 0 |
-| Planted foot with a step under the sole, person walking | 413 of 7,398 |
-| **The hips fall or rise by the whole height of a kerb or door step (112 to 143 mm) in one frame**, while the body's own height does not change | **11** |
+| Planted foot with a step under the sole, person walking | 440 of 8,086 (Erin 272, Hana 98, Carol 70) |
+| **The hips fall or rise by the whole height of a kerb or door step (110 to 144 mm) in one frame**, while the body's own height does not change | **9** |
 
-The last row is a fault that revision 1 did not name. It happens where people cross a kerb or a door step, always while no
-foot counts as planted. A frame was 7 ms long in this run.
+The last row is a fault that revision 1 did not name. It happens where people cross a kerb or a door step, six times
+while no foot counts as planted, and three times while a person sets off or stops. A frame was 7 ms long in this run.
+Revision 2 gave 311, 413 and 11. The 311 came from another run than the other two, and all three from a version of #1019
+in which people who had stopped at a step kept a foot in it. Two runs of the same code gave
+231 and 206 in the first row, so a small difference between runs means nothing.
 
 ## 3. Scope
 
@@ -80,13 +83,12 @@ foot counts as planted. A frame was 7 ms long in this run.
 | Candidate | Repairs the swinging foot | Repairs the landing | Verdict |
 | --- | --- | --- | --- |
 | **A. Only lead the swinging foot over edges**, with the leg solver we have | Yes | No: Vera still hangs from the kerb | **First delivery** (commits 1 and 2). Worth merging alone. |
-| **B. A, and choose the landing place** (Johansen 2009, chapter 7) | Yes | Kerbs: yes. Stairs: about two thirds | **Second delivery** (commits 3 to 5), if A's result justifies it. |
+| **B. A, and choose the landing place** (Johansen 2009, chapter 7) | Yes | Kerbs: yes. Stairs: about two thirds | **Second delivery** (commits 3 to 5), if the operator wants it after the clips of A. |
 | Option 4 of #1002: a rule for how much of the sole must be supported | No | No: the foot goes through the edge instead of floating over it | Rejected |
 | Option 5: motion matching (`GuilhermeGSousa/godot-motion-matching`, MIT) | Only as far as a recording fits | Its description names no footholds | Rejected here. It is a native extension for three platforms and needs recordings. It can be judged again with the stair clips. |
 
-**A against B in numbers.** After #1019, High Street has 311 swinging foot-frames in or beside an edge in 300 s.
-It also has 413 planted foot-frames with
-a step under the sole, and 11 sudden falls or rises of the hips. A repairs the first and the last; only B repairs the
+**A against B in numbers.** High Street has 206 swinging foot-frames in or beside an edge in 300 s. It also has
+440 planted foot-frames with a step under the sole, and 9 sudden falls or rises of the hips. A repairs the first and the last; only B repairs the
 second. A needs to know the landing place only roughly, to end its curve there. B adds the search, the change of the step and the
 hips, and carries most of the risk (§11).
 
@@ -157,9 +159,18 @@ So his rule alone is not enough, and the search is used. It has these parts, in 
    1999, read from the abstract: least movement, less than half a foot.)
 2. **Within reach:** a longer step counts only if the leg reaches it with the hips at the clip's height. The room at
    landing is 35 to 143 mm, by person.
-3. **At a kerb or a single door step, if nothing is found,** a shorter step without the half-shoe limit. It always
-   exists. In the count it was needed for 14 % of the crossings and shortened the step by up to 220 mm.
+3. **At a kerb or a single door step, if nothing is found,** a shorter step without the half-shoe limit. **For an edge
+   crossed at a right angle** it always exists. In the count it was needed for 14 % of the crossings and shortened the
+   step by up to 220 mm.
 4. **On stairs, if nothing is found,** the foot lands where the clip puts it, as today, and the frame is counted.
+
+**Slanting crossings are not in this count, and they are common.** On High Street most of the planted feet over an edge
+are Erin's (272 of 440), who walks at about 15 to 20 degrees to the kerb line. At that angle a shorter step can need more than half a
+metre along the walking direction, so part 3 does not help. A place to the side usually exists, up to about 90 mm away.
+That is an estimate with a typical shoe, and nobody has checked it against the other leg. **Commit 3 therefore begins
+with a count, before anything is built:** the same steps laid over a kerb at slants from 10 to 90 degrees, with the
+sideways search and with the other leg in the way. If the count leaves crossings without a place, work stops and the
+operator hears it (AC-4, AC-5).
 
 **What stairs will look like.** For about two of three landings that cross an edge, a place exists. For the third there
 is none, and 7 of the 22 shoes are longer than the tread. People really let the heel or the toe hang over on stairs, so
@@ -188,7 +199,9 @@ Today the hips settle on the lower of the two grounds, also when that is the gro
 swings out over the road, the hips drop with it in one frame.
 
 - **Delivery A:** the ground under a swinging foot no longer counts for the hips. They follow the standing foot's ground
-  and move to the next footprint's ground over the step.
+  and move to the next footprint's ground over the step. **When no foot counts as standing,** as in six of the
+  nine cases of §2, they keep to the ground of the foot that stood last, until the next foot lands.
+  The other three happen while a person sets off or stops and both feet are held (#1019): the same rule applies.
 - **Delivery B:** the hips' height keeps each leg as bent as in the clip, and never higher than the lower leg reaches
   (Johansen §7.4.2).
 
@@ -259,8 +272,9 @@ Work can stop after commit 2. That is delivery A, a merge of its own.
    sole; swinging feet in the ground, by stretch; the hips' move in a frame. Foot-frames given up as out of reach are
    counted, not hidden.
 2. **The swinging foot and the hips under it** (§5.1, §5.2, §5.4, §5.6 A, §5.9). Cost. Clips for the operator.
-   **Stop and decide:** is B still worth it?
-3. **The landing place** for the walk at kerbs and door steps (§5.3, §5.5).
+   **Stop: the operator sees the clips and decides on B.**
+3. **First the count of slanting crossings (§5.3); it can stop the work. Then the landing place** for the walk at kerbs
+   and door steps (§5.3, §5.5).
 4. **Stairs**, where a place exists.
 5. **The hips from both legs, stops and turns** (§5.6 B, §5.8). Cost again. Clips again.
 
@@ -275,9 +289,15 @@ Work can stop after commit 2. That is delivery A, a merge of its own.
 
 **Delivery B**
 
-- **AC-4.** Planted foot-frames of walking people in which a step crosses the sole: **0 at kerbs** (92 today). On stairs
-  at most the share of §5.3 that has no place, listed one by one.
-- **AC-5.** "No place found": **0 at kerbs and door steps**. On stairs at most 34 % of the landings that cross an edge.
+- **AC-4.** At kerbs and door steps, on the course (seeds 1 to 3) **and at High Street's**, two counts of planted
+  foot-frames of walking people are **both 0**: a step crosses the sole (440 on High Street and 92 on the course
+  today), and today's check, which measures how far the foot hangs from the ground. The first alone misses Vera's frame
+  110: her toes have just left the kerb, no step crosses the sole any more, and the foot hangs 103 mm up. **"No errors" in
+  §13, question 2, means these two counts.** If 0 does not hold on High Street, work stops and the operator hears it.
+- **AC-5.** Landings, not frames. "No place found": **0 at kerbs and door steps**, on the course and on High Street. On
+  stairs, of the landings that cross an edge, at most 34 % find no place, listed one by one; every other landing on
+  stairs has the whole sole on one stair. Foot-frames given up as out of reach (`max_step_m`): not more than today (15 in
+  seed 1).
 - **AC-6.** Vera's kerb: in none of the frames 106 to 110 does her foot hang beside it. A picture, not only a number.
 - **AC-7.** The player goes up and down a kerb and three stairs, turns there and stops there. The same checks.
 
@@ -294,8 +314,8 @@ Work can stop after commit 2. That is delivery A, a merge of its own.
 - **A shorter step** of up to 220 mm at about one crossing landing in seven may look like a stutter. The clips decide.
 - **Shifting one step** moves the time in which the body stands over it. At 1.34 m/s, 133 mm (19 of 20 shifts are
   smaller) are a tenth of a second.
-- **The count in §5.3 is on paper:** one dimension, straight edges crossed at a right angle, each step alone. Corners and
-  slanting approaches are not in it.
+- **The count in §5.3 is on paper:** one dimension, straight edges crossed at a right angle, each step alone. Slanting
+  crossings are counted at the start of commit 3. Corners are in neither count.
 - **Stairs** can still look hurried. Only clips or a slower pace repair that, and the pace belongs to the server.
 
 ## 12. Execution contract
@@ -304,16 +324,37 @@ Filled at the freeze.
 
 ## 13. Questions for the operator
 
-**Q-P7-1. Should people's feet go over kerbs and door steps, and not through them?** Today feet swing through kerbs, and
-a foot can stand on a kerb by its toes with the rest in the air. We would lift the foot over the edge first. In a second
-part we would make a step a little shorter or longer. Where a person is, and how fast they walk, does not change. **Stairs
-improve only in part:** for about one step in three at a stair's edge there is no good place, and people will still look
-hurried there. **Bumpy ground and running stay as today,** except that a running foot also goes over an edge.
+**Q-P7-1. Should people's feet go over kerbs and door steps, and not through them?**
+Today a foot swings through the kerb, and sometimes a person stands on it by the toes with the rest of the foot in the
+air. We would build this in two parts:
+
+1. The foot is lifted over the edge, and the body no longer drops suddenly there.
+2. The step is made a little shorter or longer, so that the whole foot lands on one side.
+
+After part 1 you see clips, and we decide with you whether part 2 is worth it. Where people are and how fast they walk
+does not change.
+
+*Price:*
+
+- Two rounds of work, and some computing time for each picture. How much is not known yet. If it breaks your 16.7 ms
+  limit, we stop and tell you.
+- In part 2, about one in seven of the steps that would land on a kerb's edge gets clearly shorter, by up to 22 cm. That
+  may look like a small stutter.
+- Stairs get better only in part: for about one in three steps that land on a stair's edge there is no good place, and
+  people still look hurried.
+- Bumpy ground, and people who stand still across an edge, stay as today. Running feet are lifted over edges but may
+  still land on them.
+
 *Recommended: yes, before we look for recorded stair walks.*
 
-**Q-P7-2. May the feet check stop a change earlier than you decided in October?** You decided: only after we have
-recorded stair walks. We propose earlier for **level ground and kerbs**, as soon as they have no errors. Stairs and bumpy
-ground are still only recorded. *Recommended: yes.*
+**Q-P7-2. May bad feet stop a change from being merged earlier than you decided in October?**
+You decided: only after we have recorded stair walks. We propose earlier, for level ground and kerbs only, each as soon
+as it has no errors. Kerbs will get there only with part 2. Stairs and bumpy ground are still only recorded.
+
+*Price:* a change that makes feet worse there has to wait until it is repaired. If you say no, such a change can be
+merged and we only see it in the report.
+
+*Recommended: yes.*
 
 **Decided by us, not questions:** the swinging foot is judged, with the limit the planted foot already has; the cost is
 measured as in §6.
