@@ -43,4 +43,4 @@ section per active PR; a finished PR's section is replaced, not appended.
 
 - **Primary design:** `pr-relationships-initial.md` (DESIGN FROZEN r3); progress and open items in its §9.1.
 - **Branch:** `impl/ri-a-initial-acquaintance`.
-- **Next:** review; then OI-RI-1 (the two saves, once). RI-b, the content, belongs to Step LT's generator.
+- **Next:** review; then the small follow-up of OI-RI-2 (the biography names with whom). RI-b, the content, belongs to Step LT's generator.

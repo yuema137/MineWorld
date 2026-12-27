@@ -397,7 +397,7 @@ Bounded discoveries, none of which changes a frozen name, field, audience or val
 
 | Open | What |
 | --- | --- |
-| OI-RI-1 | Both saves under `tools/cli/tests/fixtures/visitor-in-flats/` hold `relationships` 3 and are refused by name. Recorded again once, after FN-1's recording of the Market Town save; no CI list runs their reader |
+| OI-RI-1 | **Closed 2026-12-27.** Both saves under `tools/cli/tests/fixtures/visitor-in-flats/` recorded once on the merge with FN-1; `client_3d_undrawn` passes on them |
 | OI-RI-2 | `mineworld biography` lists a fact's subjects and participants, and the holder is the only one of both (I-RI-5), so the opening entry shows that there was a tie and not with whom. The command reads the whole history as the host, so a name can come from the payload without touching the audience, but the command decodes no pack's payload itself (`ARC-31`). Proposed follow-up: the owning pack names a fact's further counterparts for this command |
 | OI-RI-3 | The nightly's long-run digests (`scripts/baselines.txt`) hold the composition, so `sealed-300s` moves in every world that installs `relationships`. They were last recorded before several merged version changes; recorded once at the next re-record, not here |
 
