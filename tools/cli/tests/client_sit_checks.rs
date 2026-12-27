@@ -156,6 +156,19 @@ fn the_held_eye_does_not_sink_below_its_seated_height() {
     );
 }
 
+/// #1012: a solid the world discloses stops the player's body however low it is, walking and jogging; the camera still
+/// meets it at its own height only.
+#[test]
+#[ignore = "starts Godot"]
+fn a_low_solid_stops_the_body() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/low_solid_check.gd",
+        "low_solid_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5 (ARC-393): the 2D bubble lasts its line's speaking time at the clock's scale, within a frame at
 /// scales 1 and 12 (M-6(c)), and a line typed while talk is offered `busy` is held and sent only when talk is
 /// re-offered (`clients/2d/scripts/harness/speech_check.gd`). Kept here, beside the other headless client checks,
