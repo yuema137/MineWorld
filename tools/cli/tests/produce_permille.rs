@@ -48,62 +48,56 @@ fn seeded(path: &Path) -> Vec<u8> {
     configured(loaded.genesis())
 }
 
-/// The configured payload in a committed fixture, read from a copy: opening a save may rewrite its file.
-fn saved(fixture: &str) -> Vec<u8> {
-    let copy = fresh(&format!("a2-read-{fixture}"));
-    std::fs::create_dir_all(&copy).expect("writable");
-    std::fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures")
-            .join(fixture)
-            .join("world.sqlite"),
-        copy.join("world.sqlite"),
-    )
-    .expect("copied");
-    configured(&social::facts_of(&Tables::read(&copy)))
+/// The payload the last build without `produce_permille` seeded, as it wrote it (`fixtures/pre-a2-employment/SOURCE.md`).
+fn earlier(world: &str) -> Vec<u8> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/pre-a2-employment")
+        .join(format!("{world}.json"));
+    std::fs::read(path).expect("committed")
 }
 
 /// §3.1: the configured payload of Commute Town and of the `governed()` variant is byte-identical to the base
-/// build's (both earlier-build fixtures), with no `produce_permille` in it.
+/// build's, with no `produce_permille` in it.
 #[test]
 fn a_world_that_does_not_set_it_seeds_the_base_builds_bytes() {
     let commute = seeded(Path::new(COMMUTE));
-    assert_eq!(commute, saved("pre-a2-commute-town"));
+    assert_eq!(commute, earlier("commute-town"));
     let governed = variants::governed(GOVERNANCE, EMPLOYMENT, ["governance", "employment"]);
     let variant = seeded(&governed.path);
-    assert_eq!(variant, saved("pre-g20b-governed"));
+    assert_eq!(variant, earlier("governed"));
     for payload in [&commute, &variant] {
         assert!(!String::from_utf8_lossy(payload).contains("produce_permille"));
     }
 }
 
-/// §3.1: a Commute Town save written by the base build resumes and replays under this build.
+/// §3.1: a save that holds the base build's configured bytes resumes and replays under this build. The world has only
+/// what `employment` needs. The save is written by this build and its bytes are compared, so a new version of another
+/// pack cannot make it stale.
 #[test]
-fn an_earlier_commute_town_save_resumes_and_replays() {
-    let save = fresh("pre-a2-resume");
-    std::fs::create_dir_all(&save).expect("writable");
-    std::fs::copy(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/pre-a2-commute-town/world.sqlite"
-        ),
-        save.join("world.sqlite"),
-    )
-    .expect("copied");
+fn a_save_that_holds_the_earlier_bytes_resumes_and_replays() {
+    let world = variants::working_day();
+    let save = fresh("a2-earlier-bytes");
     let path = save.to_str().expect("a path");
-    let ran = mineworld(&[
-        "run",
-        COMMUTE,
-        "--headless",
-        "--seed",
-        "1",
-        "--days",
-        "1",
-        "--save",
-        path,
-    ]);
-    assert!(ran.status.success(), "resumes: {}", headless::stderr(&ran));
-    let replayed = mineworld(&["replay", COMMUTE, "--save", path]);
+    let day = |what: &str| {
+        let ran = mineworld(&[
+            "run",
+            world.path(),
+            "--headless",
+            "--seed",
+            "1",
+            "--days",
+            "1",
+            "--save",
+            path,
+        ]);
+        assert!(ran.status.success(), "{what}: {}", headless::stderr(&ran));
+        social::facts_of(&Tables::read(&save))
+    };
+    let first = day("begins");
+    assert_eq!(configured(&first), earlier("commute-town"));
+    let second = day("resumes");
+    assert!(second.len() > first.len(), "the second day is lived");
+    let replayed = mineworld(&["replay", world.path(), "--save", path]);
     assert!(
         replayed.status.success(),
         "replays: {}",

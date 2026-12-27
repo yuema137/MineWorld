@@ -182,7 +182,8 @@ pub trait Parameters:
 /// struct's encoding only when they differ from their default, and read back as their default when absent. A
 /// field added after a pack's configured fact is in saves goes here, so every configured payload that does not
 /// set it keeps its bytes. Every other field is written in full, as always; the schema, the bound check and the
-/// partial twin are the same for both kinds.
+/// partial twin are the same for both kinds. In a block with this group, every absent field is read as its default,
+/// an older one too: the pack's version, not the decoder, is what refuses a payload that lacks a field.
 #[macro_export]
 macro_rules! parameters {
     (
