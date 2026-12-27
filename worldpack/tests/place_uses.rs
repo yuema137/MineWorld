@@ -27,6 +27,10 @@ fn key(value: &str) -> EntityKey {
 }
 
 fn market_town() -> WorldPack {
+    read(&Path::new(REPOSITORY).join("worlds/market-town"))
+}
+
+fn read(world: &Path) -> WorldPack {
     let roots = PackRoots::new(
         vec![
             PathBuf::from(REPOSITORY).join("entities"),
@@ -35,8 +39,7 @@ fn market_town() -> WorldPack {
         None,
     )
     .expect("the repository's pack roots exist");
-    let root = Path::new(REPOSITORY).join("worlds/market-town");
-    WorldPack::read_with(&root, &roots).expect("Market Town reads")
+    WorldPack::read_with(world, &roots).expect("the world reads")
 }
 
 /// A hamlet with a flat (`residential`) and a park, and Ann, whose home is the flat and whose evening is
@@ -104,13 +107,14 @@ const TURNED: &str = "rules:\n  - { action: sleep, place: dwelling, effect: forb
 
 /// A world begun with some of its people put elsewhere than their files say.
 struct Begun {
+    at: WorldTime,
     world: World,
     providers: Vec<Box<dyn PerceptionProvider>>,
     ids: std::collections::BTreeMap<EntityKey, EntityId>,
 }
 
 impl Begun {
-    fn new(pack: &WorldPack, moved: &[(&EntityKey, &EntityKey)]) -> Self {
+    fn new(pack: &WorldPack, at: WorldTime, moved: &[(&EntityKey, &EntityKey)]) -> Self {
         let mut assembled = pack.assemble().expect("assembles");
         for (person, place) in moved {
             let person =
@@ -121,21 +125,26 @@ impl Begun {
         }
         assembled
             .world
-            .genesis(WorldTime::EPOCH, assembled.facts)
+            .genesis(at, assembled.facts)
             .expect("begins");
         Self {
+            at,
             world: assembled.world,
             providers: assembled.providers,
             ids: assembled.ids,
         }
     }
 
-    /// `at` puts each named person at the named place first.
-    fn with(pack: &WorldPack, at: &[(&str, &str)]) -> Self {
+    /// Begun at midnight; `places` puts each named person at the named place first.
+    fn with(pack: &WorldPack, places: &[(&str, &str)]) -> Self {
+        Self::at_hour(0, pack, places)
+    }
+
+    fn at_hour(hour: i64, pack: &WorldPack, places: &[(&str, &str)]) -> Self {
         let keys: Vec<(EntityKey, EntityKey)> =
-            at.iter().map(|(who, to)| (key(who), key(to))).collect();
+            places.iter().map(|(who, to)| (key(who), key(to))).collect();
         let moved: Vec<(&EntityKey, &EntityKey)> = keys.iter().map(|(a, b)| (a, b)).collect();
-        Self::new(pack, &moved)
+        Self::new(pack, WorldTime::from_seconds(hour * 3_600), &moved)
     }
 
     fn disable(mut self, system: &'static str) -> Self {
@@ -154,7 +163,7 @@ impl Begun {
         let seen = observe(
             &self.world,
             self.ids[&key(observer)],
-            WorldTime::EPOCH,
+            self.at,
             &self.providers(),
         );
         let Some(entity) = seen.entity(self.ids[&key(subject)]) else {
@@ -181,7 +190,7 @@ impl Begun {
         told
     }
 
-    /// `alice` of what she is told about herself.
+    /// What `person` is told about themself.
     fn own(&self, person: &str) -> Vec<(String, Vec<String>)> {
         self.told(person, person)
     }
@@ -194,19 +203,25 @@ fn told(expected: &[(&str, &str)]) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
-/// For every person and place of `pack`: (place, person, whether `sleep` says one can sleep there, whether
-/// a request made there is not refused for the place). The whole town is put into one place at a time.
+/// For every person and place of `pack`: (place, person, whether `sleep` says one can sleep there while the
+/// person is somewhere else, whether a request made there is not refused for the place). The whole town is
+/// put into another place to ask, and into the place itself to be judged.
 fn said_and_judged(pack: &WorldPack) -> Vec<(String, String, bool, bool)> {
     let mut rows = Vec::new();
     for at in pack.places().keys() {
-        let moved: Vec<(&EntityKey, &EntityKey)> =
-            pack.people().keys().map(|person| (person, at)).collect();
-        let mut begun = Begun::new(pack, &moved);
+        let elsewhere = pack.places().keys().find(|each| *each != at);
+        let elsewhere = elsewhere.expect("a second place");
+        let all_at = |place| -> Begun {
+            let moved: Vec<_> = pack.people().keys().map(|person| (person, place)).collect();
+            Begun::new(pack, WorldTime::EPOCH, &moved)
+        };
+        let (away, mut begun) = (all_at(elsewhere), all_at(at));
         let place = PlaceId::new(begun.ids[at], EntityType::Place).expect("a place");
         for (index, person) in pack.people().keys().enumerate() {
             let actor = begun.ids[person];
-            let read = begun.world.read();
-            let said = begun
+            assert_eq!(away.ids[person], actor, "one pack allocates one way");
+            let read = away.world.read();
+            let said = away
                 .providers
                 .iter()
                 .flat_map(|provider| provider.uses(&read, actor, place))
@@ -256,6 +271,21 @@ fn agreed(pack: &WorldPack) -> std::collections::BTreeSet<String> {
 #[test]
 fn what_is_said_about_sleeping_is_what_a_request_is_told() {
     assert_eq!(agreed(&market_town()), ["apartments".to_owned()].into());
+}
+
+/// The same in a town that tools/worldgen made: `tests/test_town_real.py` there generates it and runs this.
+#[test]
+#[ignore = "opt-in: needs a generated town (MINEWORLD_GENERATED_TOWN)"]
+fn it_is_so_in_a_generated_town() {
+    let town = std::env::var_os("MINEWORLD_GENERATED_TOWN").expect("the town's directory");
+    let pack = read(Path::new(&town));
+    let homes = agreed(&pack);
+    println!(
+        "{} people, {} places",
+        pack.people().len(),
+        pack.places().len()
+    );
+    assert!(homes.len() > 1, "a town of several homes: {homes:?}");
 }
 
 #[test]
@@ -309,6 +339,15 @@ fn somebody_without_a_home_is_told_of_the_place_of_their_night() {
     // The world begins at midnight here, in the part of his day that ends at The Flats.
     let begun = Begun::with(&market_town(), &[("wanderer", "park")]);
     assert_eq!(begun.own("wanderer"), told(&[("apartments", SLEEP)]));
+}
+
+/// The next part of the day is one's own place too: at 18:00 nothing else names The Flats for Wes, whose
+/// part in force is the park until 21:00.
+#[test]
+fn the_place_of_the_next_part_of_the_day_is_told() {
+    let begun = Begun::at_hour(18, &market_town(), &[("wanderer", "cafe")]);
+    assert_eq!(begun.own("wanderer"), told(&[("apartments", SLEEP)]));
+    assert_eq!(begun.disable("schedule").own("wanderer"), []);
 }
 
 /// Disabled in a running world, each pack takes its sentence with it. Her day names both places, so

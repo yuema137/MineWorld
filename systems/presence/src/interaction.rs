@@ -58,7 +58,7 @@ use crate::uses::{OwnPlace, Use};
 
 /// What a System Pack says about itself, so that perception can put it in an observation.
 ///
-/// Four questions, all of which only the owning pack can answer, and neither of which this crate
+/// Four questions, all of which only the owning pack can answer, and none of which this crate
 /// could answer without learning what another pack's vocabulary means:
 ///
 /// ```text

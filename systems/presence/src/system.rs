@@ -105,8 +105,8 @@ impl System for PresenceSystem {
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
         tables.component::<Presence>()?;
-        // Declared only so that perception keeps the record: no row is ever written, it is joined when it
-        // is disclosed (`src/uses.rs`).
+        // Declared to say whose record it is. No row is ever written: it is joined when it is disclosed
+        // (`src/uses.rs`).
         tables.component::<PlaceUses>()?;
         tables.relation(present_in_declaration())
     }

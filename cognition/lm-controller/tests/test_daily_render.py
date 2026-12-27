@@ -105,9 +105,10 @@ def _observation(
     home_in_ways: bool = False,
     flats_named: str | None = None,
     extra_places: list[dict[str, Any]] | None = None,
+    extra_ways: list[dict[str, Any]] | None = None,
     affordances: list[dict[str, Any]] | None = None,
 ) -> Observation:
-    ways = [_way(CAFE), _way(PARK), *([_way(FLATS)] if home_in_ways else [])]
+    ways = [_way(CAFE), _way(PARK), *([_way(FLATS)] if home_in_ways else []), *(extra_ways or [])]
     mine: list[dict[str, Any]] = [_record("ways", ways)]
     if home is not None:
         mine.append(_record("home", home, home_schema))
@@ -510,6 +511,21 @@ def test_an_answer_may_name_my_place_with_or_without_the_brackets(
     situation = _mine(said, where=PARK, named="The Flats")
     assert _go(answer, situation) == Go(kind="go", place=place, recalls=())
     assert isinstance(_go("I can juggle there", situation), ContentFailure)
+
+
+def test_a_bare_name_is_the_place_that_is_called_so_before_it_is_my_home() -> None:
+    other = EntityId("5000000077")
+    situation = _situation(
+        _observation(
+            home=MY_HOME,
+            home_in_ways=True,
+            flats_named="The Flats",
+            extra_places=[_entity(other, "place", "The Flats", [])],
+            extra_ways=[_way(other)],
+        )
+    )
+    assert _go("The Flats", situation) == Go(kind="go", place=other, recalls=())
+    assert _go("The Flats (my home)", situation) == Go(kind="go", place=FLATS, recalls=())
 
 
 def test_the_brackets_of_my_place_are_not_something_to_say_and_the_words_are() -> None:
