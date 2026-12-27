@@ -64,5 +64,9 @@ original seat would. Now a seat's future depends only on its dump. Episodes, pla
 unchanged; the `consolidate` arm's 12 parity views in `tests/golden/s28b_parity.json` moved and were re-captured
 (`tests/golden/SOURCE.md`).
 
+**Note, 2026-12-26 (operator ruling; `ARC-402`, item 9).** With `[controller] keep_reasons` on, a person's own reasons
+stand beside the acts among the chosen memories and have a bound of their own, 640 bytes together, over and above the
+6 000, so that a reason never pushes out a memory. With the switch off, the default, the bound is as it was.
+
 **Revisit** if a world's perceived history makes the 6 000-byte section too small for a useful decision
 context (a retune is a new record), if forgetting is added (MVP-1), or if embedding retrieval is adopted.

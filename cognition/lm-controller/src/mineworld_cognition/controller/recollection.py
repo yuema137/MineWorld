@@ -194,8 +194,12 @@ def without_recollection(memory: MemorySection) -> MemorySection:
     if memory.gave_way is None:
         raise ValueError("this page was logged before what gave way to its section was recorded")
     lines = [line for line in memory.lines if line.level != KEY]
+    beside = {line.citation: line.reason for line in memory.lines if line.level == KEY}
     for each in memory.gave_way:
-        lines.insert(each.at, each.line)
+        # The reason of my act moved to the row that replaced its line (`with_reasons`), and comes back with it.
+        lines.insert(
+            each.at, each.line.model_copy(update={"reason": beside.get(each.line.citation)})
+        )
     return memory.model_copy(update={"lines": tuple(lines), "sections": sections, "gave_way": None})
 
 
