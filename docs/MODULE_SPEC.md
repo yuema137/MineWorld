@@ -3310,19 +3310,17 @@ models:
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
 - **What feeds.** `eat`, `drink` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
-- **`make-room`** (#962): when the Person can carry no more, wherever they are, they put down one thing that does not
-  nourish them, submitted as `put-down`: of the kind they hold most of, ties as below, so a
-  spare one goes before the only one. The world marks no thing as a present or as needed for work, so among kinds
+- **`make-room`** (#962): when the Person can carry no more and some shop they know of is open, wherever they are, they
+  put down one thing that does not nourish them, submitted as `put-down`: of the kind they hold most of, ties as below,
+  so a spare one goes before the only one. The world marks no thing as a present or as needed for work, so among kinds
   held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses nothing.
-- **What refuses me here would refuse me there** (#962). A Person whose hands are full knows it anywhere: in a list that
-  holds `buy`, no `walk-to` is tried, so that want leads nowhere and the others act. An empty purse (`insufficient-funds`)
-  shows only at a shop, where the prices are: a `walk-to` in the same list whose filters the present place matches is then
-  not tried. So somebody too poor for the food here does not learn that another shop is cheaper, and waits here while
-  hunger leads. A shop's own reason (sold out) does not hold them: with two open shops both sold out they still walk back
-  and forth, until a Person remembers what they found there (G-MT2-5). `run`'s `walks` line shows it.
+- **Full hands go with me** (#962). No shop can sell anything to a Person whose hands are full, and they know it anywhere:
+  in a list that holds `buy`, no `walk-to` is tried, so that want leads nowhere and the others act. Nothing else that a shop
+  refuses is held against the next one: shelves and prices differ. So a Person for whom every shop is sold out, or too
+  dear, walks from one to the next until they can remember what they found (G-MT2-5). `run`'s `walks` line shows it.
 - **Where a stronger motive's walk leads, a weaker one does not walk away** (#962). At a place that a `walk-to` entry's
   filters match, and with no other place of the kind to try, no later `walk-to` of that list or of a motive ordered after it
-  is tried: outside, the stronger motive would turn the Person round at once. What needs no walk is still done, and a
+  is tried: the stronger motive would bring the Person back. What needs no walk is still done, and a
   motive ordered before it leads them away, as does the shop's closing. So a hungry Person waits in the only open shop,
   sold out or not, and may invite whoever is there.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody

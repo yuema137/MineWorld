@@ -137,6 +137,7 @@ mod refused_for_my_own_reasons {
     fn with_full_hands_i_put_down_what_does_not_feed_me() {
         let full = hungry_in_a_shop()
             .item_refused("buy", SOUP, "cannot-carry")
+            .holding(&[(TEA, 6)])
             .item_offer("put-down", TEA)
             .item_offer("put-down", SOUP);
         assert_eq!(full.item(), Some(TEA));
@@ -202,7 +203,7 @@ mod refused_for_my_own_reasons {
             )
         };
         for spare in [FLOWERS, PEN, SCARF] {
-            let held = [FLOWERS, PEN, SCARF].map(|item| (item, 1 + u32::from(item == spare)));
+            let held = [FLOWERS, PEN, SCARF].map(|item| (item, if item == spare { 4 } else { 1 }));
             assert_eq!(full(&held).item(), Some(spare));
         }
         // More loaves than flowers: the food stays.
@@ -219,21 +220,40 @@ mod refused_for_my_own_reasons {
         assert_eq!(full.item_offer("eat", SOUP).chosen(), did("eat", None));
     }
 
+    /// Prices and shelves differ from shop to shop, so only my own full hands hold for the next one too.
     #[test]
-    fn what_refuses_me_here_would_refuse_me_there() {
-        for code in ["cannot-carry", "insufficient-funds"] {
-            let refused = hungry_in_a_shop().item_refused("buy", SOUP, code);
-            assert_eq!(refused.chosen(), None, "{code}");
-        }
-        // The shop's reasons are not mine; nor does a refused cup of tea say anything about food.
-        let other = [(SOUP, "out-of-stock"), (TEA, "cannot-carry")];
+    fn what_this_shop_refuses_me_the_next_one_may_sell() {
+        let other = [
+            (SOUP, "insufficient-funds"),
+            (SOUP, "out-of-stock"),
+            (TEA, "cannot-carry"),
+        ];
         for (item, code) in other {
             let shop = hungry_in_a_shop().item_refused("buy", item, code);
             assert_eq!(shop.chosen(), did("walk-to", Some(CAFE)), "{code}");
         }
+        let full = hungry_in_a_shop()
+            .item_refused("buy", SOUP, "cannot-carry")
+            .holding(&[(FLOWERS, 6)]);
+        assert_eq!(full.chosen(), None);
     }
 
-    /// The same person at the shop, whatever its reason, and lonely: outside, hunger would turn them round at once.
+    /// At night no shop could sell me anything: I keep my things.
+    #[test]
+    fn with_every_shop_closed_nothing_is_put_down() {
+        let at_home = |open: bool| {
+            Scene::at(HOME)
+                .urge("food", 2)
+                .holding(&[(FLOWERS, 6)])
+                .item_offer("put-down", FLOWERS)
+                .shop(STORE, open, &[SOUP])
+                .door(STORE, &["grocery"])
+        };
+        assert_eq!(at_home(false).chosen(), None);
+        assert_eq!(at_home(true).chosen(), did("put-down", None));
+    }
+
+    /// The same person at the shop, whatever its reason, and lonely: outside, hunger would bring them back.
     #[test]
     fn a_weaker_motive_does_not_walk_me_away_from_where_a_stronger_one_brings_me() {
         let only_shop = || {
@@ -274,7 +294,8 @@ mod refused_for_my_own_reasons {
         let lonely = Scene::at(STORE)
             .in_a("grocery")
             .urge("company", 1)
-            .item_refused("buy", SOUP, "insufficient-funds")
+            .item_refused("buy", SOUP, "cannot-carry")
+            .holding(&[(FLOWERS, 6)])
             .door(support::PARK, &["park"]);
         assert_eq!(
             lonely.chosen_with(&strolling, support::SEED),

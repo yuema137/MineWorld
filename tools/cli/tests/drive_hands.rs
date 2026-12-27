@@ -1,8 +1,8 @@
-//! #962: a hungry person on `drive` whom a shop refuses for a reason of their own, through the real binary.
+//! #962: a hungry person on `drive` whom the first shop does not serve, through the real binary.
 //!
 //! ```text
 //! Erin   her hands are full of things that do not feed her: she puts one down, buys and eats
-//! Grace  she has one cent: no shop's food is within her means, and she does not walk from one to the next
+//! Grace  she has one dollar: too little for the café's food, enough for the store's apple, which she finds and eats
 //! ```
 //!
 //! Before the repair Erin walked between two open shops 2,782 times in two days and bought nothing.
@@ -56,8 +56,9 @@ fn rewrite(pack: &str, person: &str, lines: &[(&str, &str)]) {
     std::fs::write(&file, text).expect("writable");
 }
 
-/// Two days of Market Town with Erin's hands full and Grace poor, both on `drive` with the list `decisions`: the facts,
-/// once neither of the two has walked without end.
+/// Two days of Market Town with Erin's hands full and one dollar in Grace's purse, both on `drive` with the list
+/// `decisions`: the facts, once Erin has not walked without end. Nothing is asked of Grace's walks: with her dollar spent
+/// every shop is too dear, and she goes from one to the next until people remember what they found (G-MT2-5).
 fn town(name: &str, decisions: &str) -> Vec<EventEnvelope> {
     let pack = MarketCopy::with_motivation(&format!("{name}-pack"));
     rewrite(
@@ -73,7 +74,7 @@ fn town(name: &str, decisions: &str) -> Vec<EventEnvelope> {
         "grace",
         &[
             ("holdings:", "holdings: { notebook: 1 }"),
-            ("economy:", "economy: { wallet: 1 }"),
+            ("economy:", "economy: { wallet: 100 }"),
         ],
     );
     let list = Path::new(pack.path()).with_file_name("drive-hands.yaml");
@@ -101,9 +102,23 @@ fn town(name: &str, decisions: &str) -> Vec<EventEnvelope> {
         rate.trim().parse().expect("a number")
     };
     println!("{}", walks[0]);
-    for person in ["erin", "grace"] {
-        assert!(a_day(person) < WALKS_A_DAY, "{person}: {}", walks[0]);
-    }
+    assert!(a_day("erin") < WALKS_A_DAY, "{}", walks[0]);
+    // The rates are walks a day, whatever the run's length: over two days, twice their sum is what was asked for.
+    let rates = walks[0].split(": ").nth(1).expect("the rates").split(", ");
+    let sum: f64 = rates
+        .map(|each| each.split(' ').nth(1).expect("a rate"))
+        .map(|rate| rate.parse::<f64>().expect("a number"))
+        .sum();
+    let made: f64 = headless::lines(&printed, "requests")
+        .iter()
+        .filter_map(|line| line.strip_prefix("requests   walk-to accepted "))
+        .map(|count| count.parse::<f64>().expect("a count"))
+        .sum();
+    assert!(
+        made > 0.0 && (sum * 2.0 - made).abs() < 0.01,
+        "{}: {made} walks",
+        walks[0]
+    );
 
     social::facts_of(&Tables::read(&save))
 }
@@ -117,7 +132,7 @@ fn hands_that_stay_full_do_not_send_me_in_and_out_of_the_shop() {
 }
 
 #[test]
-fn a_refusal_i_carry_with_me_does_not_send_me_from_shop_to_shop() {
+fn full_hands_are_emptied_and_a_small_purse_finds_the_cheap_shop() {
     let facts = town("drive-hands", DECISIONS);
     let person = |name: &str| {
         facts
@@ -143,10 +158,14 @@ fn a_refusal_i_carry_with_me_does_not_send_me_from_shop_to_shop() {
     let (erin, grace) = (person("Erin"), person("Grace"));
     let bought = of("sold", &erin, "buyer");
     let ate = of("meal-ended", &erin, "person");
-    println!(
-        "Erin bought {bought} and ate {ate}; Grace bought {}",
-        of("sold", &grace, "buyer")
+    let (apples, meals) = (
+        of("sold", &grace, "buyer"),
+        of("meal-ended", &grace, "person"),
     );
+    println!("Erin bought {bought} and ate {ate}; Grace bought {apples} and ate {meals}");
     assert!(bought > 0 && ate > 0, "she bought {bought} and ate {ate}");
-    assert_eq!(of("sold", &grace, "buyer"), 0, "one cent buys nothing");
+    assert!(
+        apples > 0 && meals > 0,
+        "a dollar is enough at the store: {apples}, {meals}"
+    );
 }

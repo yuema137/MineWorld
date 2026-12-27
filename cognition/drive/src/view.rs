@@ -79,33 +79,9 @@ pub struct View {
     pub nourishing: BTreeSet<ItemId>,
     /// How many of each kind I hold.
     pub held: BTreeMap<ItemId, u32>,
-    /// Why food is refused me, or would be, for a reason of my own: I meet it at any shop. That my hands are full I
-    /// know wherever I am. That I am too poor I see at the shop, where the prices are.
-    pub barred: BTreeSet<Bar>,
-}
-
-/// A reason a purchase is refused me that I carry with me from shop to shop.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Bar {
-    /// I can carry no more.
-    HandsFull,
-    /// I have not the money.
-    TooPoor,
-}
-
-impl Bar {
-    /// The bar an unavailable `buy` states, by inventory's and economy's refusal codes (`ARC-35`: no market
-    /// crate is named here).
-    fn of(offer: &Affordance<Value>) -> Option<Self> {
-        let Rejection::System { code, .. } = offer.unavailable_reason()? else {
-            return None;
-        };
-        match code.as_str() {
-            "cannot-carry" => Some(Self::HandsFull),
-            "insufficient-funds" => Some(Self::TooPoor),
-            _ => None,
-        }
-    }
+    /// Whether I can carry no more. No shop could sell me anything, and I know it wherever I am. What a shop or its
+    /// prices refuse me is not kept: the next one may differ.
+    pub hands_full: bool,
 }
 
 /// The part of the `motives` record this reads: the band, never the intensity.
@@ -274,14 +250,7 @@ impl View {
                         .collect()
                 })
                 .unwrap_or_default(),
-            barred: observation
-                .affordances()
-                .iter()
-                .filter(|offer| offer.action_type().as_str() == "buy")
-                .filter(|offer| item_named(offer).is_some_and(|item| nourishing.contains(&item)))
-                .filter_map(Bar::of)
-                .chain(hands_full.then_some(Bar::HandsFull))
-                .collect(),
+            hands_full,
             nourishing,
         }
     }
