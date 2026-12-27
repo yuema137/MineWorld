@@ -61,7 +61,7 @@ use std::time::Instant;
 use correction::evidence::{
     calls_of, checked_citations, cited_validly, dir_size, facts, isolated, machine_checks,
     newest_action, no_trigger_replayed, others_acted, others_between, over_reasked, per_turn,
-    store_resumed, write_evidence,
+    sources_check, store_resumed, write_evidence,
 };
 use correction::people::{
     Agent, Held, Player, feed, hold, hold_when_free, leave, own_component, whereabouts,
@@ -619,6 +619,55 @@ async fn she_answers_with_the_corrected_place_after_a_restart() {
         run.directory.path(),
         run.lines.code
     );
+}
+
+/// (e) on logged shapes (no process), as §6 was amended on 2026-12-24: an answer that quotes nothing fails it by the
+/// rules that ask for quotes, and only reports it by the rules that do not; a source that was not shown fails both.
+#[test]
+fn quoting_is_a_condition_only_for_rules_that_ask_for_it() {
+    let consult = |open: bool, shown: &[u64], quoted: bool| {
+        let lines: Vec<Value> = shown
+            .iter()
+            .map(|id| {
+                let id = id.to_string();
+                json!({ "level": "L1", "citation": { "ranges": [{ "first": id, "last": id }] } })
+            })
+            .collect();
+        let recalls = if quoted {
+            json!(["[#5]", "[#7]"])
+        } else {
+            json!([])
+        };
+        let checked = if quoted {
+            json!([{ "resolved": "[#5]", "outcome": "resolved" },
+                   { "resolved": "[#7]", "outcome": "resolved" }])
+        } else {
+            json!([])
+        };
+        let mut input = json!({ "memory": { "lines": lines } });
+        if open {
+            input["open_choice"] = json!(true);
+        }
+        json!({ "input": input, "record": { "proposal": { "recalls": recalls, "quoted": checked } } })
+    };
+    for (open, shown, quoted, holds) in [
+        (false, &[5, 7][..], true, true),
+        (false, &[5, 7], false, false),
+        (true, &[5, 7], true, true),
+        (true, &[5, 7], false, true),
+        (true, &[5], false, false),
+        (false, &[5], true, false),
+    ] {
+        let (name, held, detail) = sources_check(&consult(open, shown, quoted), 5, 7);
+        assert_eq!(held, holds, "open {open}, shown {shown:?}: {detail}");
+        let cited = if quoted {
+            "cited 2 of 2"
+        } else {
+            "cited 0 of 2"
+        };
+        assert!(detail.contains(cited), "{detail}");
+        assert_eq!(name.contains("cited"), !open, "{name}");
+    }
 }
 
 /// B2's evidence readers on logged shapes (no process): (e) counts only checked recalls, never `no_value`; a re-ask is
