@@ -21,7 +21,7 @@ mod headless;
 mod market;
 mod social;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use mineworld_contracts::EventEnvelope;
@@ -290,14 +290,7 @@ fn motivated_residents_do_not_haunt_closed_shops() {
 fn drive_residents_never_walk_into_a_closed_shop_nor_ask_it_to_sell() {
     let pack = MarketCopy::with_motivation("shop-hours-drive-pack");
     let decisions = Path::new(pack.path()).with_file_name("drive.yaml");
-    // The defaults, with this town's word for a food shop beside the usual two.
-    std::fs::write(
-        &decisions,
-        "models:\n  drive:\n    parameters:\n      choice:\n        serves:\n          food: [eat, drink, \
-         { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery, store] } }]\n\
-         default: drive\n",
-    )
-    .expect("writable");
+    std::fs::write(&decisions, "models:\n  drive: {}\ndefault: drive\n").expect("writable");
     let save = fresh("shop-hours-drive");
     let printed = run_with(Path::new(pack.path()), 2, &save, decisions.to_str());
     let facts = social::facts_of(&Tables::read(&save));
@@ -325,6 +318,9 @@ fn drive_residents_never_walk_into_a_closed_shop_nor_ask_it_to_sell() {
         let sold = sales.iter().any(|(at, _)| (*at < genesis + DAY) == day);
         assert!(sold, "nothing sold on one of the days: {sales:?}");
     }
+    // The default list knows both places that sell food here: the café and the store.
+    let sellers: BTreeSet<u64> = sales.iter().map(|(_, place)| *place).collect();
+    assert!(sellers.len() > 1, "sold at {sellers:?} alone");
 }
 
 /// N1-I7 where residents actually meet a closure: a copy of Market Town whose café closes for lunch

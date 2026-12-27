@@ -28,7 +28,7 @@ const DECISIONS: &str = "models:
     parameters:
       choice:
         serves:
-          food: [eat, drink, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery, store] } }]
+          food: [eat, drink, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, shop] } }]
 default: rule
 assign:
   - { seat: erin, model: drive }

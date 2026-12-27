@@ -3359,7 +3359,7 @@ models:
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
-          food:     [eat, drink, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          food:     [eat, drink, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, shop] } }]
           sleep:    [sleep-until, { walk-to: { home: own, stay: true } }]
       consult: { lattice: off }
 ```
@@ -3387,9 +3387,10 @@ models:
   filters match, and with no other place of the kind to try, no later `walk-to` of that list or of a motive ordered after it
   is tried: the stronger motive would bring the Person back. What needs no walk is still done, and a
   motive ordered before it leads them away, as does the shop's closing. So a hungry Person waits in the only
-  open shop that their list names, sold out or not, and may invite whoever is there. In Market Town the default list names
-  the café alone: the store is tagged `store` and `shop`. The rule holds for every list: a Person at home who wants to be
-  alone more than to eat stays there until hunger is as strong.
+  open shop that their list names, sold out or not, and may invite whoever is there. The default list names a
+  café and `shop`, the word for a place that sells (`shop_tags` of `rule`): in Market Town the café and the store. The
+  rule holds for every list: a Person at home who wants to be alone more than to eat stays there until hunger is as
+  strong.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
   has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list

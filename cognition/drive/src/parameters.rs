@@ -140,7 +140,8 @@ impl Default for Choice {
                     Entry::Buy,
                     Entry::MakeRoom,
                     Entry::WalkTo(WalkTo {
-                        tags: tags(&["cafe", "grocery"]),
+                        // The words a town uses: a café, and `shop` for a place that sells (`MODULE_SPEC.md`, `shop_tags`).
+                        tags: tags(&["cafe", "shop"]),
                         shop: Some(Open::Open),
                         ..WalkTo::default()
                     }),

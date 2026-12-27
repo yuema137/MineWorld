@@ -10,7 +10,7 @@ fn a_hungry_person_walks_to_an_open_shop_and_never_to_a_closed_one() {
         Scene::at(STREET)
             .urge("food", 2)
             .door(CAFE, &["cafe"])
-            .door(STORE, &["grocery"])
+            .door(STORE, &["shop"])
             .door(PARK, &["park"])
             .shop(CAFE, cafe, &[SOUP])
             .shop(STORE, store, &[SOUP])
@@ -35,7 +35,7 @@ fn a_sold_out_shop_is_found_out_by_going_there() {
     // Inside, nothing is offered: on to the next open shop, never to the one they stand in.
     let inside = Scene::at(CAFE)
         .urge("food", 2)
-        .door(STORE, &["grocery"])
+        .door(STORE, &["shop"])
         .shop(CAFE, true, &[])
         .shop(STORE, true, &[SOUP]);
     assert_eq!(inside.chosen(), did("walk-to", Some(STORE)));
@@ -57,7 +57,7 @@ fn somebody_sleepy_at_home_stays_there_though_no_sleep_is_offered() {
     assert_eq!(groggy(0).chosen(), did("walk-to", Some(PARK)));
     let hungry = groggy(1)
         .urge("food", 2)
-        .door(STORE, &["grocery"])
+        .door(STORE, &["shop"])
         .shop(STORE, true, &[]);
     assert_eq!(hungry.chosen(), did("walk-to", Some(STORE)));
 }
@@ -70,7 +70,7 @@ fn whoever_stays_still_does_what_a_weaker_need_asks_if_they_need_not_leave() {
         .urge("sleep", 3)
         .urge("food", 2)
         .refused("sleep-until", None)
-        .door(STORE, &["grocery"])
+        .door(STORE, &["shop"])
         .shop(STORE, true, &[SOUP]);
     assert_eq!(sleepier.chosen(), None);
     assert_eq!(sleepier.item_offer("eat", SOUP).chosen(), did("eat", None));
@@ -117,7 +117,7 @@ mod company {
             .in_a("cafe")
             .urge("company", 1)
             .door(PARK, &["park"])
-            .way(STORE, &["grocery"])
+            .way(STORE, &["shop"])
             .shop(CAFE, open, &[])
     }
 
