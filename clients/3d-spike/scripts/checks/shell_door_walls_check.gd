@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## Each world of WORLDS is drawn from its depiction, and its street's recorded observation
 ## (`tests/fixtures/observations/layout/`) binds its closed doors to the places behind them (`SliceShellDoors`).
-## At every such door, every STEP_M along the façade up to REACH_M to each side, two queries go straight at the
+## At every such door, every STEP_M along the façade up to BESIDE_M to each side, two queries go straight at the
 ## façade: the pointing ray (`SliceTargeting.RAY_MASK`) at each height of HEIGHTS, and the camera's sphere
 ## (`CameraRig.PROBE_RADIUS`, `Build.CAMERA_MASK`) at the middle one. They are taken before the door is opened,
 ## once it is a passage, once the shell behind it is drawn too, and after `forget`:
@@ -31,7 +31,7 @@ extends SceneTree
 const WORLDS := ["social-cafe", "market-town"]
 const RECORDED := "res://../../tests/fixtures/observations/layout/%s.json"
 const STEP_M := 0.1
-const REACH_M := 6.0
+const BESIDE_M := 6.0
 const HEIGHTS := [0.6, 1.2, 1.7]
 ## Where a query starts, in front of the façade, and how far it goes.
 const FROM_M := 1.5
@@ -159,7 +159,7 @@ func _stops(door: Array) -> Dictionary:
 	var normal := _outward(door)
 	var along := Vector3(normal.z, 0.0, -normal.x)
 	var space := root.get_world_3d().direct_space_state
-	for i in range(-roundi(REACH_M / STEP_M), roundi(REACH_M / STEP_M) + 1):
+	for i in range(-roundi(BESIDE_M / STEP_M), roundi(BESIDE_M / STEP_M) + 1):
 		var at := i * STEP_M
 		for h in HEIGHTS:
 			var from: Vector3 = (door[0] as Vector3) + along * at + normal * FROM_M + Vector3(0.0, h, 0.0)
