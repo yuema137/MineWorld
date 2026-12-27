@@ -196,6 +196,12 @@ def heard_row(number: int) -> dict[str, Any]:
     return row | {"subject": subject, "wording": words}
 
 
+def notice(event: str, at: int, words: str) -> dict[str, Any]:
+    """A notice Alice may read, in the words of the pack that states it."""
+    worded: dict[str, Any] = {"text": f"The mart posted: «{words}»", "refs": [], "rule": None}
+    return fact(event, "notice-published", {}, at) | {"wording": worded}
+
+
 def step(at: int, *facts: dict[str, Any], **what: Any) -> dict[str, Any]:  # noqa: ANN401
     return {
         "t": "step",
@@ -232,8 +238,8 @@ class Town(FakeRun):
     refuses: str | None = None
     first = 1
 
-    def __init__(self, frames: list[dict[str, Any]], *, accept: bool = False) -> None:
-        super().__init__(frames, accept=accept)
+    def __init__(self, frames: list[dict[str, Any]], **given: Any) -> None:  # noqa: ANN401
+        super().__init__(frames, **given)
         self._at = 0
         self._walking = False
         self._number = self.first - 1
@@ -327,13 +333,19 @@ class Hosted:
         return [frame for frame in self.link.sent if frame["t"] == "submit"]
 
     async def accept(
-        self, at: int, *, facts_first: bool = False, number: int | None = None
+        self,
+        at: int,
+        *,
+        facts_first: bool = False,
+        number: int | None = None,
+        causes: list[dict[str, Any]] | None = None,
     ) -> None:
+        """`causes`: the facts it led to, when they are others than `caused` says."""
         submit = self.requested()[self._answered]
         self._answered += 1
         self._number = self._number + 1 if number is None else number
         kind = submit["request"]["action_type"]
-        facts = caused(kind, at, self._number, walking=self._walking)
+        facts = causes or caused(kind, at, self._number, walking=self._walking)
         result = {"accepted": {"events": [each["id"] for each in facts]}}
         self._acted = str(self._number)
         answer = {"t": "result", "token": submit["token"], "result": result}

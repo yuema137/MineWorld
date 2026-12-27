@@ -41,6 +41,7 @@ from reasons_town import (
     bought_row,
     handed,
     heard_row,
+    notice,
     resumed,
     seen,
     sold,
@@ -642,6 +643,31 @@ def test_hosted_an_act_whose_thought_is_interrupted_keeps_its_reason(tmp_path: P
 
     run(hosted.lives(then, **ON))
     assert model.happened[-1] == CAME
+
+
+@both_forms
+@pytest.mark.parametrize("facts_first", [False, True], ids=["answer first", "facts first"])
+def test_hosted_what_came_of_an_interrupted_thought_is_my_own_act_and_no_news(
+    tmp_path: Path, form: str, facts_first: bool
+) -> None:
+    """With `notice_told` too: Bob speaks again while the world still considers my request, and the thought is given up.
+    What the request led to is told to me by nobody. A notice of somebody else's is."""
+    model = Model(form, answer(form, "walk", TO_EAT))
+    hosted = Hosted(tmp_path, model, seen(20))
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        assert len(hosted.requested()) == 1
+        await hosted.hears(bob_says("4", 31))
+        await hosted.accept(32, facts_first=facts_first, causes=[notice("100", 32, "My own.")])
+        await hosted.sees(seen(40))
+        await hosted.hears(notice("200", 50, "Not mine."))
+        await hosted.sees(seen(60))
+
+    run(hosted.lives(then, **_hosted(form), notice_told=True))
+    assert not any("My own." in words for words in model.happened)
+    assert ["Not mine." in words for words in model.happened].count(True) == 1
+    assert "Not mine." in model.happened[-1]
 
 
 def test_hosted_what_an_answered_prompt_told_is_not_told_again_while_the_world_considers(

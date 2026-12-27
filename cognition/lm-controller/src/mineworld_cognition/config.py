@@ -464,6 +464,15 @@ class ControllerConfig(ConfigModel):
             " `false`, the default, asks for no reason and keeps the request byte for byte."
         ),
     )
+    notice_told: bool = Field(
+        default=False,
+        description=(
+            "Whether a fact told to the seat asks the model to think (the `told` trigger): a notice, a ballot, a rule"
+            " that changed, a wage or a fine, in the words of the pack that states it, and on waking for what came while"
+            " asleep. It joins a thought that waits already. `false`, the default, tells nothing; memory holds the fact"
+            " either way."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -611,6 +620,9 @@ class ControllerOverrides(ConfigModel):
     )
     keep_reasons: bool | None = Field(
         default=None, description="Overrides `[controller]` keep_reasons for this seat."
+    )
+    notice_told: bool | None = Field(
+        default=None, description="Overrides `[controller]` notice_told for this seat."
     )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."
