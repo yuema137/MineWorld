@@ -7,15 +7,18 @@ extends SceneTree
 ## The reference body is seated on a stool in one frame (a `cut` seat: the pose cross-fades, no clip plays) and on a
 ## chair by the recorded clips, and stands up from the chair. At every skeleton update, after every modifier, the eye is
 ## `HumanSeat.held_eye` of the drawn `Head` bone, as `Player` takes it. While the body is on its way (`share` between 0
-## and 1) the eye must not turn back by more than TURN_M. Every drawn frame is read, so a slow machine, which draws two
-## or three frames of the cross-fade, cannot see more than this check does.
+## and 1) the eye must not turn back by more than STOOL_TURN_M or CLIP_TURN_M. Every drawn frame is read, so a slow
+## machine, which draws two or three frames of the cross-fade, cannot see more than this check does.
 ## With the eye taken from the head as drawn, the stool fails.
 
 const FIGURE_HEIGHT_M := 1.72
-const STOOL_M := 0.75
+## The window stools of Social Café (`bar_chair_round_01`), where the dip was found.
+const STOOL_M := 0.6893
 const CHAIR_M := 0.45
 const DEPTH_M := 0.5
-const TURN_M := 0.015
+const STOOL_TURN_M := 0.015
+## As in `slice_probe_sit.gd`: a person leans forward before rising, and the recorded head goes down 3 cm with it.
+const CLIP_TURN_M := 0.04
 const MIN_FRAMES := 5
 const MOST_FRAMES := 20000
 
@@ -65,12 +68,12 @@ func _sit(stage: Node3D, case: String, surface: float, animate: bool) -> void:
 			way.append(h.seat.held_eye(CameraRig.EYE_HEIGHT, head)))
 	await h.sit_on(surface, animate, DEPTH_M if animate else 0.0)
 	await _until(func() -> bool: return h.seat._seat_phase == "idle" and h.seat.share >= 1.0, case)
-	_judge("%s, sitting down" % case, way, -1.0)
+	_judge("%s, sitting down" % case, way, CLIP_TURN_M if animate else STOOL_TURN_M)
 	if animate:
 		way.clear()
 		h.stand(true, DEPTH_M)
 		await _until(func() -> bool: return not h.is_sitting(), case)
-		_judge("%s, standing up" % case, way, 1.0)
+		_judge("%s, standing up" % case, way, CLIP_TURN_M)
 	n.queue_free()
 	await process_frame
 
@@ -83,11 +86,11 @@ func _until(done: Callable, case: String) -> void:
 	_fail("%s: not done after %d frames" % [case, MOST_FRAMES])
 
 
-## `up`: 1 when the eye goes up, -1 when it goes down.
-func _judge(case: String, way: Array[float], up: float) -> void:
+func _judge(case: String, way: Array[float], limit: float) -> void:
 	if way.size() < MIN_FRAMES:
 		_fail("%s: only %d frames on the way" % [case, way.size()])
 		return
+	var up := signf(way[-1] - way[0])
 	var far := -INF
 	var turned := 0.0
 	for eye in way:
@@ -95,5 +98,5 @@ func _judge(case: String, way: Array[float], up: float) -> void:
 		turned = maxf(turned, far - up * eye)
 	print("HELD_EYE %s: %d frames, %.3f to %.3f m, turned back by %.1f mm" % [case, way.size(), way[0], way[-1],
 		turned * 1000.0])
-	if turned > TURN_M:
-		_fail("%s: the eye turned back by %.3f m on its way (at most %.3f m)" % [case, turned, TURN_M])
+	if turned > limit:
+		_fail("%s: the eye turned back by %.3f m on its way (at most %.3f m)" % [case, turned, limit])

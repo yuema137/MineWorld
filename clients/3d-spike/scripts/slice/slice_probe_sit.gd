@@ -40,7 +40,7 @@ const COPY_WAIT_S := 90.0
 ## When the second E comes, seconds after the player is seated: in the sets' poses, the grounded seat, and the clips.
 const AGAIN_S := [0.1, 0.3, 1.5, 4.0]
 ## What the eye may do on its way from standing to seated ([method _eye_path]): leave it by, or rise again by, EYE_OFF_M
-## (a one-frame seat's cross-fade dips by 2.5 cm, a seated body breathes over 1.5 cm); and move faster than
+## (a person leans 3 cm forward and down before rising, a seated body breathes over 1.5 cm); and move faster than
 ## EYE_M_S, twice what the recorded clip does, by no more than EYE_OFF_M either. On a seat taken in one frame (`CUT`) no
 ## clip plays: there it may cover the way at twice the even speed of the cross-fade (`Human.SEAT_XFADE_S`).
 const EYE_OFF_M := 0.04
