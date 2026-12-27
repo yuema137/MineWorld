@@ -79,7 +79,8 @@ class SectionLine(CognitionModel):
 
     reason: Reason | None = Field(default=None, exclude_if=lambda value: value is None)
     """For the memory of an act of mine: why I did it (`memory.provenance`), shown in brackets after the text. It is my
-    own word, so a quote of it supports nothing. Left out of a logged line when there is none."""
+    own word, so a quote of it supports nothing. The line need not be `mine`: a gift is about both sides. Left out of a
+    logged line when there is none."""
 
     @property
     def shown(self) -> str:
