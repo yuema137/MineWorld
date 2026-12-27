@@ -151,6 +151,30 @@ def test_a_line_that_says_anything_more_stays(second: PerceivedEvent, why: str) 
     assert lines(remembered([BOUGHT, second])) == ["sold", second.event_type], why
 
 
+def test_a_second_purchase_in_one_act_is_never_hidden() -> None:
+    """Nor is its payment, though the first one's was."""
+    again = BOUGHT.model_copy(update={"id": EventId("13")})
+    paid = PAID.model_copy(update={"id": EventId("14")})
+    assert lines(remembered([BOUGHT, PAID, HANDED, again, paid])) == [
+        "sold",
+        "sold",
+        "money-transferred",
+    ]
+
+
+def test_a_repeat_is_known_after_another_new_line_of_the_act() -> None:
+    tip = told(11, "tipped", "I added {0}.", [TIP])
+    assert lines(remembered([BOUGHT, tip, HANDED])) == ["sold", "tipped"]
+
+
+def test_a_repeat_is_worth_what_an_ambient_record_is() -> None:
+    worth = {
+        str(row["event_id"]): row["importance"]
+        for row in rows(remembered([BOUGHT, PAID]).dump(), "l0")
+    }
+    assert worth["11"] == 50 and int(str(worth["10"])) > 50
+
+
 def test_a_fuller_sentence_after_a_shorter_one_leaves_both() -> None:
     first = PAID.model_copy(update={"id": EventId("9")})
     assert lines(remembered([first, BOUGHT])) == ["money-transferred", "sold"]
