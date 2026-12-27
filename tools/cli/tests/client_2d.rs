@@ -753,8 +753,9 @@ async fn an_unavailable_walk_is_still_asked_for() {
 
 /// `pr-research-parity.md` §4.6, D-RP-7 (M-a6): the client draws a walk at the speed the world walks
 /// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %, measured against the wall
-/// clock over the frames the drawn body moved. A client that drew every walk at one constant speed
-/// fails at one scale or the other.
+/// clock over the frames the drawn body moved. A frame over 1/30 s is left out; when those are more than
+/// the frames measured, the test fails, because the rest would not speak for the walk. A client that
+/// drew every walk at one constant speed fails at one scale or the other.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
 async fn a_walk_is_drawn_at_the_worlds_speed_times_the_scale() {
@@ -779,11 +780,15 @@ async fn a_walk_is_drawn_at_the_worlds_speed_times_the_scale() {
             (world - godot2d::STUB_SPEED_MM_S as f64 / 1000.0).abs() < 1e-9,
             "{scale}x: read the disclosed speed: {drawn}"
         );
-        let want = world * f64::from(scale);
-        let median = drawn["median_m_s"].as_f64().expect("a speed");
         assert!(
-            drawn["frames"].as_u64() >= Some(10) && (median - want).abs() <= 0.05 * want,
-            "{scale}x: drawn at {median:.3} m/s, the world's {want:.3} m/s ± 5 %: {drawn}"
+            drawn["stalls"].as_u64().expect("stalls") <= drawn["frames"].as_u64().expect("frames"),
+            "{scale}x: this machine was too slow to measure the walk: most frames took over 1/30 s: {drawn}"
+        );
+        let want = world * f64::from(scale);
+        let speed = drawn["speed_m_s"].as_f64().expect("a speed");
+        assert!(
+            drawn["frames"].as_u64() >= Some(10) && (speed - want).abs() <= 0.05 * want,
+            "{scale}x: drawn at {speed:.3} m/s, the world's {want:.3} m/s ± 5 %: {drawn}"
         );
         let strides = log.lock().expect("log").strides.len();
         assert_eq!(strides, 15, "{scale}x: 19 m at 1.34 m a stride");
