@@ -223,11 +223,12 @@ impl Agent {
 /// Feeds the held person from what she carries, through meals the world offers her, until none is offered (at most
 /// four): a person held still from genesis to the gate's opening is otherwise famished there, and her rule
 /// fallback eating during the conversation changes a need word and asks a `feeling` consult the §6 scenario never
-/// meant (red-team #565). Returns the action types eaten or drunk.
+/// meant (red-team #565). Each meal is chosen from an observation that has seen the one before: an older frame still
+/// offers what was just used up. Returns the action types eaten or drunk.
 pub async fn feed(held: &mut Held) -> Vec<String> {
     let mut meals = Vec::new();
+    let mut observation = held.client.observation().await;
     for _ in 0..4 {
-        let observation = held.client.observation().await;
         let Some(meal) = observation
             .affordances()
             .iter()
@@ -248,7 +249,8 @@ pub async fn feed(held: &mut Held) -> Vec<String> {
             "payload": { "action_type": kind, "payload": meal.payload() },
             "actor_location": null,
         });
-        held.client.submit_accepted(request).await;
+        let (eaten, _) = held.client.submit_accepted(request).await;
+        observation = held.client.observation_after(eaten).await;
         meals.push(kind);
     }
     meals
