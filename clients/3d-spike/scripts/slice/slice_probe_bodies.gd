@@ -88,11 +88,11 @@ func _physics_process(delta: float) -> void:
 	var link: SliceLink = slice.link if slice != null else null
 	if link == null or player == null:
 		return
-	_track.append([Time.get_ticks_usec() / 1e6, player.global_position, player.velocity, player.gliding()])
+	_track.append([Time.get_ticks_usec() / 1e6, player.drawn_at(), player.velocity, player.gliding()])
 	if _phase == "":
 		return
 	for id in link.figures:
-		var d := _flat_len((link.figures[id] as Node3D).global_position - player.global_position)
+		var d := _flat_len((link.figures[id] as Node3D).global_position - player.drawn_at())
 		var key := "%s/%s" % [_phase, id]
 		_min_sep[key] = minf(float(_min_sep.get(key, INF)), d)
 	if _phase == "c" and link.objects != null:
@@ -102,7 +102,7 @@ func _physics_process(delta: float) -> void:
 			var b: Node3D = link.objects.nodes[id]
 			# the box's half extents as disclosed, never read from the collider under test
 			var half := _disclosed_half(link, id)
-			var rel := player.global_position - b.global_position
+			var rel := player.drawn_at() - b.global_position
 			var dx := maxf(absf(rel.x) - half.x, 0.0)
 			var dz := maxf(absf(rel.z) - half.z, 0.0)
 			var o := CAPSULE_R - Vector2(dx, dz).length()

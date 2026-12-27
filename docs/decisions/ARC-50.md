@@ -45,10 +45,12 @@ adopted and built).
    correction has been answered and one further observation has arrived; it then applies the rule once
    more and resumes. A stride sent from the wrong position can still be accepted after the correction;
    without the suspension it would drag the body back, correction after correction.
-4. **Drawing.** A correction up to 1 m glides over 120 ms of wall time — the order of the 100 ms entity
-   interpolation of Valve's Source networking — moved kinematically toward a point the server already
-   holds free, with input live; a larger one snaps. Every duration is wall time: the world's time scale
-   is never read (`ARC-67`).
+4. **Drawing.** The body stands at the server's position at once. After a correction up to 1 m the
+   drawing, the visible body and the cameras, catches up over 120 ms of wall time — the order of the
+   100 ms entity interpolation of Valve's Source networking — with input live; after a larger one it
+   snaps. The drawing never reaches into a drawn thing or person: where one stands between, it starts on
+   the near side of it. Every duration is wall time: the world's time scale is never read (`ARC-67`).
+   *(Amended 2026-12-27, #984; see the note below.)*
 5. **Nothing else moves the body to a server position** (I-S14-4). The first view of a world places the
    body where the observation says; after that only this rule does.
 6. **Press-through.** A body stopped locally at a person never asks the server to nudge them. When the
@@ -65,6 +67,20 @@ form is used whenever `acted_through` names a recorded request. A pre-correction
 accepts after a correction moves the server's body, not the drawn one; the next report brings the two
 together again (step-11 §22.15). The person capsule is a client constant equal to the only value the
 server can have until a world can configure it (step-11 QE-7, R-S15-3).
+
+**Amendment, 2026-12-27 (#984): only the drawing glides.** Until then the body itself glided. It stopped at
+a person or a table on its way, the rest of the way was dropped, and its next strides were reported from
+where it had stopped, so the server corrected it again. Two repairs were tried in the running client:
+
+```text
+(a) the body glides on through what is in its way     drawn 0.32 m from a person's centre (0.50 m touches): refused by
+                                                      12e's ruling 3
+(b) the body goes at once, only the drawing glides    chosen
+```
+
+(b) is how other predicting clients do it. The simulated body takes the server's state and only what is drawn is
+smoothed: G. Fiedler, "State Synchronization"; the graphical object of FishNet and the smoothing of netfox stand
+apart from the body for the same reason.
 
 **Revisit** when a world can configure a person's shape (IL-c), or if the correction count on the
 accepted routes (`--world --link`, a free walk) is ever non-zero.

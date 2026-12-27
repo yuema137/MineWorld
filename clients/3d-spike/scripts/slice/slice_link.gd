@@ -429,6 +429,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		if typeof(me) == TYPE_DICTIONARY and player != null:
 			player.global_position = to_scene(place, me) + Vector3(0, 0.02, 0)
 			player.velocity = Vector3.ZERO
+			player.end_glide()
 			_last_pos = player.global_position
 			# The facing it stands in is the baseline too: a body placed and never turned has
 			# nothing to report. Left at 0, any placed yaw over REPORT_TURN sent one spurious
@@ -979,7 +980,7 @@ func shown() -> Dictionary:
 	var people := []
 	if client != null and player != null:
 		people.append({"id": client.observer, "label": display_label(client.observer),
-			"at": player.global_position})
+			"at": player.drawn_at()})
 	for id in figures:
 		people.append({"id": id, "label": display_label(id),
 			"at": (figures[id] as Node3D).global_position})
