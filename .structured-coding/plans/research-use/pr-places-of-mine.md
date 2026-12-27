@@ -1,6 +1,23 @@
 # PR PM: what I can do at places that are mine, and a prompt that leaves the choice open
 
-**Lifecycle:** `DRAFT` (r3, 2026-12-24, after two red-team reviews; what they changed is in §12). Not frozen. Slice a has code behind a switch that is off (branch `feat/open-choice`, not merged). Slice b has none.
+## DESIGN FROZEN
+
+**Design revision:** r3 (2026-12-24), as two red-team reviews left it (§12). Scope, invariants, contracts and acceptance are frozen; progress and evidence stay writable.
+
+**Approved by / evidence:** the operator, 2026-12-26, relayed by the coordinator: yes to every question of §11, all as recommended.
+
+| Question | Ruling, 2026-12-26 |
+| --- | --- |
+| Q1 (17a) | Both faults are repaired in every run from now on |
+| Q2 (17b) | Each pack may say what a person can do at the places that are their own, also when they are elsewhere |
+| Q3 (17c) | Wes reads that he can sleep at The Flats |
+| Q4 (17d) | `go` joins the acts that the rules name, in the same change |
+| Q5 (17e) | The replay of the final wording is granted, at most US$0.50. Its marks were fixed before the first call (§9, AC-5). Slice b was to be built only if it passes. **It failed one mark** (§9.1) |
+| Q6 (17f) | The dialogue test reports how often memories are quoted and no longer fails because of it. Its results before and after cannot be compared |
+
+**Timing:** everything that changes the prompt lands before the paid comparison, in one step.
+
+**State:** slice a has code behind a switch that is off (#953). The replay failed one of its three marks by 0.06 points (§9.1), and the question is with the operator. Until the answer, slice b is written as a draft with the wording unchanged, and neither this document nor #953 nor slice b is merged.
 **Audit base:** `origin/main @ 77d9ea4c7`. Open work read at: #871, #939, #912, #935, #937, #906.
 **A public contract changes (slice b):** `mineworld_presence::PerceptionProvider`, which every System Pack implements, gains two methods with empty defaults, and presence discloses one new record. No pack must change. The kernel, `contracts/`, the wire frames, the protocol version and saves do not change.
 **Relates to:** `ARC-34`, `ARC-281`, `ARC-363`, `ARC-396`, `ARC-402`; #945; [`audit-emergence.md`](audit-emergence.md) Q-EM-3, Q-EM-5; [`mt-conversation.md`](mt-conversation.md) Q-MC-5 and §7; [`pr-lm-daily-life.md`](pr-lm-daily-life.md) D-LDL-1. Slice b needs an ARC record; its number is taken when the code starts.
@@ -77,7 +94,7 @@ The knowledge has two owners: one pack knows that a place is mine, another what 
   - `you may answer them or do nothing. Conversations end; you need not reply to every line.` becomes `the acts listed are open to you.`
   - The form of a recall stays, and so do the two lines on whose words may be quoted.
 - **a-5.** The two-part form (`ARC-402`) shares the list and these rules, so a-2 and a-4 hold there. Its own `when it says nobody, "talk" is "none"` stays: it closes only the half that needs a listener.
-- **The dialogue-memory rubric** (`../mvp0/pr-playable-dialogue-memory.md` §6) is amended in the same PR, as both rulings ask. One half of one condition changes: in (e), "cited by valid recalls" becomes a reported number, and "are in the shown context" stays. (a) to (d) and (f) stay, since the player asks for the place and the code and a right answer is no order of ours. A gate run with `open_choice` is not comparable with one without it. The rubric is frozen, so the amendment waits for the operator (Q6), and C1 does not merge before the answer.
+- **The dialogue-memory rubric** (`../mvp0/pr-playable-dialogue-memory.md` §6) is amended in the same PR, as both rulings ask. One half of one condition changes: in (e), "cited by valid recalls" becomes a reported number, and "are in the shown context" stays. (a) to (d) and (f) stay, since the player asks for the place and the code and a right answer is no order of ours. A gate run with `open_choice` is not comparable with one without it. The rubric was frozen; the operator approved the amendment on 2026-12-26 (Q6).
 
 Of MC-3 there remain, and are not done here: the recall rule and `Choose only among …` worded as form, the `about` key, and its lint over the prompt.
 
@@ -207,6 +224,22 @@ The first five change in slice a, the others do not. Counted over the 11,915 req
 | AC-7 | **Sleep in the first 24 hours** in the next smoke run, against 67 of 115 in the stored sessions. Before and after, as AC-6 | reported, no pass mark: 24 of 63 never went in the replay |
 | AC-8 | **Answers and quotes, before and after, free.** Not the effect of a-4 alone, as AC-6. From the next smoke run's log: the share of lines spoken to a person that they answer, and the share of answers that quote a memory, against the seven stored sessions | reported, no pass mark; a fall is a result about the model (Q-EM-5) |
 
+### 9.1 AC-5: the replay, 2026-12-26
+
+**Result: FAIL, on one of three marks.** 1,303 of 1,303 answers, US$0.345 ([plan, fixed before the first call](evidence/places-of-mine/replay-final-plan.md), [table](evidence/places-of-mine/replay-final-table.txt), [the midday mark computed exactly](evidence/places-of-mine/replay-final-midday.txt)). Points are the final text minus the stored prompt, with a 95 % interval over people.
+
+| Mark | Result | |
+| --- | --- | --- |
+| Night, sets out for home: at least +10, interval above 0 | 2.8 % → 28.2 %, +25.4 [19.7, 31.2] | PASS |
+| Midday, sets out for home: upper end below 5 | +1.9 [0.0, **5.06**] | **FAIL** |
+| Night, sets out for work: upper end below 5 | 0.0 [0.0, 0.0], 25 people | PASS |
+| The stored prompt asked again, within 5 points | +1.6 [-0.4, 3.7] | valid |
+
+- **Why the script first said PASS.** It drew 10,000 random samples of the 79 people and printed 4.7 for this mark and 5.1 for the same numbers in the table above it. Only 3 of the 79 people differ at midday, so the upper end can only be 4.75 or 5.06, and the draw decides which: 5.06 in 47 of 60 seeds. Computed exactly it is 5.06.
+- **What the midday result rests on:** three people, one of them with a single prompt. It neither shows a push towards home at midday nor excludes one of 5 points.
+- **For later marks:** the bound is computed exactly, or the number of draws and the seed are fixed beforehand.
+- Reported without a mark: at night "nothing" falls by 43.8 points and speaking rises by 16.2. Setting out for work at midday: +0.6 [-1.6, 3.2]. Wes sets out for The Flats in 6.7 % of answers [0.0, 16.7], before in none.
+
 ## 10. Commits
 
 | | Implementation | Validation | Review |
@@ -218,6 +251,8 @@ The first five change in slice a, the others do not. Counted over the 11,915 req
 | C5 | [ ] the switch and the old sentence leave | [ ] fixtures made anew | [ ] |
 
 ## 11. Questions
+
+**All answered yes on 2026-12-26, as recommended;** the rulings stand at the top.
 
 **Notice.** On 2026-12-13 you decided that the order "your answer must take up what they told you before" goes. It was never done; it is done with this change. People may then quote their memories less often; we report how much.
 
