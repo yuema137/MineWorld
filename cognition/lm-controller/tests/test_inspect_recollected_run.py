@@ -357,6 +357,9 @@ def test_a_section_that_was_never_full_is_said_to_be_so(session: Session, tmp_pa
         said = _run(lived.streams.values(), [log for logs in lived.logs.values() for log in logs])
         assert said.returncode == 0, said.stderr
         assert ("NEVER FULL: every row held found room" in said.stdout) is never_full
+    # Before a person holds anything there is no section, and nothing to say of its room.
+    before = _rewritten(session, lambda raw: [next(each for each in raw if not _rows(each))])
+    assert not any(row.shown for row in before.fullness) and "NEVER FULL" not in before.text()
     fullness = _of(quiet, *quiet.logs).fullness
     assert any(row.shown for row in fullness) and not any(row.no_room for row in fullness)
 
@@ -390,6 +393,7 @@ def test_a_row_that_would_have_fitted_is_not_one_without_room(session: Session) 
     [each] = squeezed(session.raw("bob"))
     assert sum(slot.held for slot in report.left_out) == len(_rows(each)) == len(_section(each)) + 1
     assert not any(slot.left_out for slot in report.left_out)
+    assert "NEVER FULL" not in report.text(), "the section had room, the memory part had none"
 
 
 def test_a_row_about_a_thing_the_log_cannot_name_is_said_to_be_unnamed(session: Session) -> None:

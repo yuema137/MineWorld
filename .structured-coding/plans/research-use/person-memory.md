@@ -506,7 +506,7 @@ Measured basis: 75 calls per LM person and world day in Market Town, 50 in Larkf
 | 30 | 250,000 | 900,000 | US$0.09 | 580 KB | 3.6 MB |
 | 100 | 820,000 | 3,000,000 | US$0.30 | 1.9 MB | 12 MB |
 
-The ceiling is far away in small towns: in the recorded sessions people learned a median of 3 prices (at most 10) and did 4 such own acts a day. Snapshot growth and the time per fact at 100 people are **not measured** (MA-2a T-11). MA-4 will cost model calls; it is budgeted per world day (MA-3) in its own design.
+The ceiling is far away in small towns: in the recorded sessions people learned a median of 3 prices (at most 10) and did 4 such own acts a day. At 100 people the pack adds 0.051 MiB a day to the save, all of it in the snapshots; the time per fact is **not measured** yet (T-11, §11). MA-4 will cost model calls; it is budgeted per world day (MA-3) in its own design.
 
 ## 9. Rulings (operator, 2026-12-23)
 
