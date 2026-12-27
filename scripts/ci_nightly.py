@@ -98,10 +98,7 @@ KNOWN_REDS: dict[str, str] = {}
 # The same for one test: `{target::test: its issue and what is known}`. Its job stays FAIL, and every other failure of
 # that job is named beside it. Only the test's name is compared, not the cause of its failure. Remove an entry with the
 # pull request that repairs it; the report says when its issue is closed (closed_known_reds).
-KNOWN_RED_TESTS: dict[str, str] = {
-    "client_3d_sit_player::both_clients_ask_for_the_same_seat":
-        "#981, the first-person view dips about 4 cm while sitting down on a stool",
-}
+KNOWN_RED_TESTS: dict[str, str] = {}
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
 

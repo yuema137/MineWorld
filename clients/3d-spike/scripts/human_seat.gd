@@ -67,6 +67,8 @@ static var _seat_cache := {}
 var waits_for_copy := true
 ## How far the drawn body is from standing (0) to seated (1), by its hips ([method _fit_seat]).
 var share := 0.0
+## How far the drawn body is still to be raised (metres) before it is at its seated height ([method _fit_seat]).
+var still_to_rise := 0.0
 ## Whether the seat being sat on was `cut` for this body ([method seat_cut]): then it is also left in one frame.
 var _seat_was_cut := false
 
@@ -710,6 +712,7 @@ func _ground_feet(seated: bool) -> void:
 func _leave_seat() -> void:
 	_sitting = false
 	share = 0.0
+	still_to_rise = 0.0
 	_seat_phase = ""
 	_seat_depth = 0.0
 	if h._feet:
@@ -796,6 +799,7 @@ func _measure_seat_grounded(surface_y: float, over: float) -> float:
 func _fit_seat() -> void:
 	if h._inst == null or h.skeleton == null or h._tree == null or _seat_phase in ["", "measure"]:
 		share = 0.0
+		still_to_rise = 0.0
 		if h._feet:
 			h._feet.seat_share = 0.0
 			h._feet.seat_advance_weight = 0.0
@@ -865,6 +869,15 @@ func _fit_seat() -> void:
 			pos.x = here.x * h_rest
 			pos.z = -here.y * h_rest * k
 	h._inst.position = pos
+	still_to_rise = (y_seat - pos.y) * h.scale.y
+
+
+## The height of a held first-person eye: from `standing` to the drawn `head` by [member share], and back.
+## The body is raised onto the seat on the way, so a head taken as drawn is low twice: on a stool the eye sank 4 cm below
+## its seated height and came back up (#981). What is still to be raised is added, by the share again: added whole, it
+## lifts a head that is still standing, and the eye rose up to 2.3 cm above its standing height.
+func held_eye(standing: float, head: float) -> float:
+	return lerpf(standing, head + still_to_rise * share, share)
 
 
 ## The sidecar path at `t` seconds, linearly between its samples: (lateral, Blender-forward) in rest hips heights.

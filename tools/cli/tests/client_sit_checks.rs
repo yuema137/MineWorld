@@ -26,6 +26,11 @@ const THREE_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/3d-spi
 
 /// Imports `project`, runs `script` in it headless and asserts the run printed `pass_line`.
 fn run(project: &str, script: &str, pass_line: &str) {
+    run_with(&[], project, script, pass_line);
+}
+
+/// [`run`], with options for the engine itself.
+fn run_with(engine: &[&str], project: &str, script: &str, pass_line: &str) {
     let binary = godot2d::godot();
     let imported = Command::new(&binary)
         .args(["--headless", "--path", project, "--import"])
@@ -33,7 +38,9 @@ fn run(project: &str, script: &str, pass_line: &str) {
         .expect("godot runs");
     assert!(imported.status.success(), "{project} imports");
     let done = Command::new(&binary)
-        .args(["--headless", "--path", project, "--script", script])
+        .args(["--headless", "--path", project])
+        .args(engine)
+        .args(["--script", script])
         .output()
         .expect("godot runs");
     let out = format!(
@@ -132,6 +139,20 @@ fn a_seated_person_leaving_stands_up_before_walking() {
         THREE_D,
         "res://scripts/checks/leave_rising_check.gd",
         "leave_rising_check: PASS",
+    );
+}
+
+/// #981: the held first-person eye does not sink below its seated height and come back up while the body is raised onto
+/// a stool in one frame, nor on a chair, sitting down or standing up.
+#[test]
+#[ignore = "starts Godot"]
+fn the_held_eye_does_not_sink_below_its_seated_height() {
+    // a drawn frame every 1/240 s whatever the machine's speed: the way onto the stool takes 0.2 s
+    run_with(
+        &["--fixed-fps", "240"],
+        THREE_D,
+        "res://scripts/checks/held_eye_check.gd",
+        "held_eye_check: PASS",
     );
 }
 
