@@ -17,9 +17,9 @@ as an Entity Pack: a set of ready-made things, such as kinds of goods, that any 
 
 ```console
 $ mineworld packs list
-system-pack        mineworld-presence          0.1.0   MIT  Yue Ma  bundled  system presence
-system-pack        mineworld-movement          0.1.0   MIT  Yue Ma  bundled  system movement
-system-pack        mineworld-conversation      0.1.0   MIT  Yue Ma  bundled  system conversation
+system-pack        mineworld-presence          0.1.0   LicenseRef-MITNC-1.0  Yue Ma  bundled  system presence
+system-pack        mineworld-movement          0.1.0   LicenseRef-MITNC-1.0  Yue Ma  bundled  system movement
+system-pack        mineworld-conversation      0.1.0   LicenseRef-MITNC-1.0  Yue Ma  bundled  system conversation
 ...
 [..] packs
 ```
