@@ -375,6 +375,11 @@ foot locking (a horizontal pin), which this design does not include. Q-S36-P4-5.
   inside `clients-probes` and left no log. Locally the whole set (self-test, three seeds, the street, two `--no-ik`
   runs, 22 bodies each) takes under three minutes. The nightly keeps three feet commands; if the limit recurs, the
   layer needs its time budget checked (the coordinator's call).
+- **2026-12-27 (#1002): the course measures three things better; no bound changed.** (a) The ground reaches 1.5 m before
+  the first stretch, so a body no longer starts over nothing. (b) A foot is named by the stretch it is over itself, and a
+  planted run goes on where two stretches meet. (c) Where a step crosses the shoe, the shoe is also measured at the
+  step's edge (`tools/foot_sole.gd`, 0.007 mm from Godot's own skinned mesh on two bodies). Seed 1: 126 failing
+  foot-frames become 109. 8 came from the missing ground, 18 are cleared at an edge, 9 new ones are found there.
 - **F-P4-impl-10. The straddle placement** comes from each body's own support points (the widest gap across the edge
   within 45° of side by side, the lower foot 3 cm clear of the edge); no per-body number.
 - **F-P4-impl-11. GDScript tests.** The client has no GDScript test runner (`ci_godot.py tests` runs Rust tests that
