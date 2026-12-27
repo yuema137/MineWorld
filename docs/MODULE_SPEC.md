@@ -4591,7 +4591,7 @@ this invocation recorded); a summary of consults (lattice and step), requests by
 event type, accepted movement requests (`move` — a `move` or a `walk-to`) and `talk` per seat in each 30-day bucket, faults, and the history
 fingerprint, which always covers the world's whole history; when a seat's model is consulted on what its Person perceives (`drive`), or runs outside the process, `walks`,
 the walks each Person set out on in a day of this invocation, the most first (thousands mean somebody walks between two
-places that do not serve them, #962), and one `occasions` line per such seat; and last, on its own line beginning `wall`, the elapsed real time. Everything
+places that do not serve them, #962); one `occasions` line for every seat that anything drives, `rule` seats too; and last, on its own line beginning `wall`, the elapsed real time. Everything
 before the `wall` line is a function of the pack, the seed, the age and the code. The fingerprint
 (`FNV-1a 64` over every fact's stored encoding in `EventId` order, printed with the number of facts
 it covers) is for a person comparing two runs by eye; it is not a proof of equality.
