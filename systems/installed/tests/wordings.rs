@@ -109,6 +109,12 @@ fn judge_samples() -> Judged {
             }
         }
     }
+    // What lateness costs, as notices and ballots say it: no fact of employment's, so no sample above holds it.
+    for (name, wording) in mineworld_employment::terms_wordings() {
+        judged
+            .lines
+            .push(line("employment", &format!("terms {name}"), &wording));
+    }
     judged.lines.sort();
     judged
 }

@@ -3,7 +3,8 @@
 //! depiction loader with its exact legacy corpus and format-2 validation (`sit_pose_check.gd`,
 //! S34-B), and the 2D seated sprite (`clients/2d/scripts/harness/seated_sprite_check.gd`, SD-e-4); and
 //! the 3D client's seat measurement, equal wherever a body is measured
-//! (`clients/3d-spike/scripts/checks/seat_measure_check.gd`, PR S34-f §15 session 8).
+//! (`clients/3d-spike/scripts/checks/seat_measure_check.gd`, PR S34-f §15 session 8). Other headless client
+//! checks live here too, so that they need no test target of their own.
 //!
 //! A check passes only when Godot exits cleanly AND prints its PASS line, and no script error was
 //! printed: a parse error can end a script run with exit code 0.
@@ -157,5 +158,18 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
         THREE_D,
         "res://scripts/checks/caption_check.gd",
         "caption_check: PASS",
+    );
+}
+
+/// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
+/// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
+/// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_wall_beside_an_opened_house_door_stays_solid() {
+    run(
+        THREE_D,
+        "res://scripts/checks/shell_door_walls_check.gd",
+        "shell_door_walls_check: PASS",
     );
 }
