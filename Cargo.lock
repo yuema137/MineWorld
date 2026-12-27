@@ -1320,6 +1320,7 @@ dependencies = [
  "mineworld-sleep",
  "mineworld-test-support",
  "mineworld-weather",
+ "serde_json",
 ]
 
 [[package]]
