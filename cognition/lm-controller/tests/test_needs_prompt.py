@@ -144,6 +144,19 @@ def test_a_schema_3_record_reads_its_reserve_as_schema_2() -> None:
     assert "My food energy: 1500 of 2000 kcal; I use 2000 kcal a day." in text
 
 
+def test_a_felt_hunger_record_is_told_in_the_feeling_s_word() -> None:
+    """ARC-401: the level (950) would be `famished`; the world says the person feels `hungry`. No number of the
+    feeling reaches the prompt."""
+    raw = recorded("felt-hunger")
+    record = component(raw, raw["observer"], "needs")
+    assert (record["hunger"], record["felt_hunger"]) == (950, 650)
+    text = user_text(raw)
+    assert "How I feel: Hunger: hungry; Tiredness: exhausted" in text
+    assert "My food energy: 100 of 2000 kcal; I use 2000 kcal a day." in text
+    assert "famished" not in text
+    assert "650" not in text
+
+
 def _opened(raw: dict[str, Any], opened: Any) -> dict[str, Any]:  # noqa: ANN401 (a pack's raw JSON)
     """The recording with an `opened-units` record (ARC-375) beside my holdings."""
     edited = json.loads(json.dumps(raw))

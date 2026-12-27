@@ -2,3 +2,4 @@ ROWS market-town-night en ["home at 1, day 1  00:00–day 1  07:00","Next: coffe
 ROWS commute-late en ["home at 3, day 1  12:00–day 2  07:30","Next: work at 1, day 2  07:30 — be on time","Hunger: famished","Tiredness: exhausted"]
 ROWS commute-sleeper en ["home at 3, day 1  00:00–day 1  07:30","Next: work at 1, day 1  07:30 — be on time","hunger: ok","tiredness: tired"]
 ROWS market-town-food-energy en ["work at 2, day 1  05:30–day 1  14:00","Next: walk at 3, day 1  14:00","hunger: ok — 1346 / 2000 kcal (2000 kcal a day)","tiredness: tired"]
+ROWS felt-hunger en ["Hunger: hungry — 100 / 2000 kcal (2000 kcal a day)","Tiredness: exhausted"]

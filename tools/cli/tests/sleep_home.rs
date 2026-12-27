@@ -384,7 +384,10 @@ fn a_save_from_before_own_home_only_is_refused_by_name() {
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/pre-own-home/world.sqlite"
     );
-    const WORLD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/overcome-town");
+    const WORLD: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/pre-own-home/one-home"
+    );
     let save = fresh("sleep-home-old-save");
     std::fs::create_dir_all(&save).expect("writable");
     std::fs::copy(OLD, save.join("world.sqlite")).expect("copied");

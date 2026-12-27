@@ -153,6 +153,13 @@ func _recorded() -> void:
 		{"need": "hunger", "word": "ok", "level": -1, "reserve": {"available_kcal": 1346,
 			"capacity_kcal": 2000, "use_kcal_per_world_day": 2000, "bar": 673, "maximum": 1000}},
 		{"need": "tiredness", "word": "tired", "level": 812}])
+	# ARC-401: the level (950) would be `famished`; the word and `felt` are the feeling's, and `felt_hunger` is
+	# a number of the record that is no row of its own.
+	var swell := _fixture(directory, "felt-hunger")
+	_claim("felt hunger: one hunger row, in the feeling's word, with the reserve",
+		Needs.feeling_rows(swell).map(func(r: Dictionary) -> Array:
+			return [r["need"], r["word"], r["level"], r.get("reserve", {}).get("available_kcal")]),
+		[["hunger", "hungry", -1, 100], ["tiredness", "exhausted", 1000, null]])
 
 
 func _fixture(directory: String, name: String) -> Observation:
