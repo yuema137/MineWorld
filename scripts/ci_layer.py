@@ -380,9 +380,7 @@ LAYERS.update({
         # and its refusal path: a wrong invite exits 3 with a JOIN_REFUSED line and no invite in the output
         ["python3", "scripts/ci_join_refusal.py"],
         # S33-i's agent + 3D observer pair is its own layer, `agent-observer`, so that Windows runs it too.
-        # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job)
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--geometry"],
-        ["python3", "scripts/ci_godot.py", "slice", "--world", "--bodies"],
         # S14 16f-b (ARC-52): a world with no depiction, drawn plainly from the server's walls and walked
         # through its doorways; the art held to the disclosure with the greybox pack too
         ["python3", "scripts/ci_godot.py", "slice", "--world=bodies-yard", "--link"],
@@ -407,7 +405,7 @@ LAYERS.update({
          "--scene", "street", "--record-only"],
         # S36-P5: every drawn prop of both towns' café, street and store, dumped by the slice, then judged
         # against the disclosed solids and its drawn support (`cast.py contact-scene`, PIPELINE.md §18).
-        # Last, so a scene failure never hides the probes above; the dumps are uploaded with the night.
+        # Late, so a scene failure hides none of the probes above; the dumps are uploaded with the night.
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--props",
          "--props-dump=artifacts/nightly/props/social-cafe"],
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--props",
@@ -415,6 +413,10 @@ LAYERS.update({
         ["uv", "run", "--locked", "python", "tools/character_pipeline/cast.py", "contact-scene",
          "artifacts/nightly/props"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
+        # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job). Last, even after
+        # the scratch check, while its B-a and C-2b fail (#984: a correction that something drawn stops): a failed probe
+        # stops the layer. Any other failing `B-` or `C-` line is new
+        ["python3", "scripts/ci_godot.py", "slice", "--world", "--bodies"],
     ],
     # S33-i (AC-i-4, ARC-175): the scripted MCP agent walks Lakeside while a real 3D client watches from the
     # street. It needs Godot and the Python workspace and no bash launcher, so unlike `clients-probes` it runs

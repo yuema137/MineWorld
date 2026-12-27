@@ -621,6 +621,7 @@ const FOOT_SINK := 0.005
 
 ## A piece too low to stop a body (a gutter course, a painted bar) is ground: a foot stands on it only when it is on the
 ## ground's layer. One drawn on the art's layer, above the ground beside it, is a floor the feet go through (#996).
+## It sees only pieces with a collider: a rug drawn without one is not judged here (#1009).
 func _low_row(link: SliceLink, place: String, label: String, cs: CollisionShape3D, aabb: AABB,
 		lo: Vector2, hi: Vector2, solids: Array) -> void:
 	if (cs.get_parent() as StaticBody3D).collision_layer & Build.LAYER_WORLD != 0:

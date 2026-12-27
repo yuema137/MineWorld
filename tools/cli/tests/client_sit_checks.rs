@@ -7,7 +7,8 @@
 //! checks live here too, so that they need no test target of their own.
 //!
 //! A check passes only when Godot exits cleanly AND prints its PASS line, and no script error was
-//! printed: a parse error can end a script run with exit code 0.
+//! printed: a parse error can end a script run with exit code 0. A check that needs a cast body prints `SKIP` in a
+//! checkout without the cast's LFS files; where [`CAST_FETCHED`] is set, that is a failure.
 //!
 //! ```text
 //! cargo test -p mineworld-cli --test client_sit_checks -- --ignored --test-threads=1
@@ -23,6 +24,9 @@ use std::process::Command;
 const SHARED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/shared");
 const TWO_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/2d");
 const THREE_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/3d-spike");
+
+/// Set by `.github/actions/cast-lfs` in every job that has checked the cast's files out.
+const CAST_FETCHED: &str = "MINEWORLD_CAST_FETCHED";
 
 /// Imports `project`, runs `script` in it headless and asserts the run printed `pass_line`.
 fn run(project: &str, script: &str, pass_line: &str) {
@@ -57,6 +61,13 @@ fn run_with(engine: &[&str], project: &str, script: &str, pass_line: &str) {
         "{script} printed a script error"
     );
     assert!(!out.contains("[FAIL]"), "{script} reported a failed case");
+    if std::env::var_os(CAST_FETCHED).is_some() {
+        let skipped: Vec<&str> = out.lines().filter(|l| l.starts_with("SKIP ")).collect();
+        assert!(
+            skipped.is_empty(),
+            "{script} skipped a case in a job that has the cast's files: {skipped:?}"
+        );
+    }
     assert!(
         out.lines().any(|l| l.starts_with(pass_line)),
         "{script} printed no `{pass_line}` line"
