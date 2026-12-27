@@ -62,6 +62,26 @@ import ci_shard  # noqa: E402  (beside this script; the shards of `core`, ARC-11
 
 # The declared checks of `.structured-coding/standards.md`, split by layer (ARC-48). Order matters
 # only for speed of the verdict: the cheapest checks first.
+ACCEPTANCE: dict[str, list[str]] = {
+    "needs_town": ["needs_writes_nothing_while_hunger_rises_for_a_month", "the_towns_sleep_at_night_and_eat_at_meal_times",
+                   "with_full_hands_people_put_something_down_and_still_eat", "the_same_seed_is_the_same_town_after_a_kill"],
+    "needs_controllers": ["with_needs_and_sleep_every_shift_is_still_present",
+                          "with_motivated_seats_every_shift_is_still_present"],
+    "punctuality": ["thirty_days_three_seeds_three_worlds_every_punctual_part_on_time",
+                    "motivated_seats_are_on_time_at_least_nine_hundred_per_mille",
+                    "at_the_boundary_the_same_people_are_late"],
+    "hosted_punctuality": ["hosted_punctuality_with_needs_and_sleep_on_two_worlds"],
+    "posture_life": ["posture_life_long"],
+    "station_visit": ["the_station_resumes_identically"],
+    # #863's test: it passes since #845 or a later change, though its `ignore` reason still says that it fails
+    "shop_hours": ["residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it"],
+    "food_liquidity": ["three_hundred_days_keep_every_rule_seat_solvent_fed_and_stocked"],
+    "needs_lazy": ["needs_states_only_its_genesis_facts_over_thirty_days"],
+    "integrity": ["sleep_integrity_holds_over_thirty_days"],
+}
+"""The `acceptance` layer's tests, `{test target: its ignored tests}`: long runs that assert something. By name, because
+their files also hold recorders and known failures, which ci_ignored.py lists with their reasons."""
+
 LAYERS: dict[str, list[list[str]]] = {
     "core-archive": [["python3", "scripts/ci_archive.py", "build"]],
     "fast": [
@@ -256,6 +276,19 @@ LAYERS.update({
         ["python3", "scripts/check_optional_packs.py", "without"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
+    # The 30-day and longer runs that `core` has no time for (#913; until 2026-12-24 a person had to remember them).
+    # The release build, as their files say. Nextest: every test runs whatever failed before it, its own time is
+    # printed as it ends, and the one that keeps a wall-clock budget runs alone (.config/nextest.toml).
+    "acceptance": [
+        ["cargo", "nextest", "run", "--profile", "ci", "--cargo-profile", "release", "--locked", "--run-ignored", "only",
+         "-p", "mineworld-cli", "-p", "mineworld-consumption", "-p", "mineworld-sleep",
+         *[part for target in ACCEPTANCE for part in ("--test", target)],
+         "--", "--exact", *[name for names in ACCEPTANCE.values() for name in names]],
+        # Tests that fail on main, each with its issue: named in the night's report, and not counted while each fails as
+        # its issue says.
+        ["python3", "scripts/ci_ignored.py", "known-failing"],
+        ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
+    ],
     # The unchanged default suite sampled twice more on this commit (flakes); every sample runs.
     "core-repeat": [
         ["cargo", "test", "--workspace", "--no-run"],
@@ -402,7 +435,7 @@ LAYERS.update({
 # through `test` (#763 review N1).
 NIGHTLY_LAYERS = {
     "parity-long", "stability", "stability-replay", "stability-slow", "farfield", "core-repeat", "clients", "clients-probes", "agent-observer", "farfield-3d",
-    "memory-scale-12", "memory-scale-100", "speech", "optional",
+    "memory-scale-12", "memory-scale-100", "speech", "optional", "acceptance",
 }
 
 # The Python workspace (sdk/python; DECISIONS.md DEP-26, ARC-48's note of 2026-10-08). Its tests never
@@ -727,8 +760,8 @@ def result(layer: str, line: str) -> None:
 # Layers that may run as shards (ARC-110): `core`'s cargo commands become shard K's, and the scratch check
 # still closes the layer, so each shard leaves nothing behind. `core-repeat` shards the same partition
 # (ARC-149): shard K builds its targets, then samples its tests twice through ci_repeat.py.
-# `clients` shards its Godot test targets by ci_godot.py's GODOT_WEIGHTS (the nightly's Linux jobs, which
-# outran 75 minutes unsharded beside the probes); its build, coverage and scratch checks run in every shard.
+# `clients` shards its Godot test targets by ci_godot.py's GODOT_WEIGHTS (the nightly's Linux and Windows jobs, which
+# outran 75 and 100 minutes unsharded); its build, coverage and scratch checks run in every shard.
 # `removability-3d` and `removability-lm` pass the shard to ci_removability.py, which runs `core`'s partition of
 # the workspace's tests in its copy (#610). `python` shards its area commands and lm-controller's test files by
 # ci_python_shard.py's weights (#611: one Windows job outran 75 minutes).
