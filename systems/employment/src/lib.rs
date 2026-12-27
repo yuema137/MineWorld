@@ -27,6 +27,7 @@
 //! hears       person-entered-place presence's: arriving at or leaving the workplace mid-shift
 //!             governance's         governance-configured, provision-enacted, provision-repealed:
 //!                                  published types only, no system dependency (ARC-380)
+//! answers     ProvisionEffects     what a ballot would change about lateness, for governance to show (ARC-412)
 //! discloses   Employment           to the employee only; a manager's carries `late_staff`
 //! depends on  inventory, presence
 //! ```
@@ -38,7 +39,9 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod clause;
 mod codec;
+mod effects;
 mod lateness;
 mod section;
 mod terms;
@@ -61,6 +64,7 @@ pub use component::{
     DisclosedEmployment, Employment, Job, LATE_KEPT, LateStaff, Level, OnShift, OpenLateness,
     Produces,
 };
+pub use effects::terms_wordings;
 pub use error::EmploymentError;
 pub use event::{Hired, LateForShift, ShiftEnded, ShiftStarted, WageDeductionDue, WageDue};
 pub use interactions::{EmploymentParameters, EmploymentPartial};
