@@ -57,12 +57,14 @@ var skeleton: Skeleton3D
 var contact: GroundContact
 ## Off while seated (`Human.sit`).
 var enabled := true
-## The body's speed over the ground, m/s (`Human.set_gait`).
-var body_speed := 0.0:
+## The body's speed over the ground, m/s (`Human.set_gait`): 0 from the frame it stops, whatever its legs still do.
+var body_speed := 0.0
+## The speed the legs play, m/s (`Human.set_gait`). It follows `body_speed` at a start and a stop (`NPC.follow`).
+var gait_speed := 0.0:
 	set(v):
-		if absf(v - body_speed) > 1e-4:
+		if absf(v - gait_speed) > 1e-4:
 			_switched = true
-		body_speed = v
+		gait_speed = v
 ## How many times faster than a real walk the gait is played (`Human.set_gait`; 1 at a time scale of 1). The two
 ## tunables that are rates (`influence_per_s`, `max_leg_deg_per_s`) are a real walk's, so they grow with it.
 var time_lapse := 1.0:
@@ -331,11 +333,15 @@ func find_ground() -> void:
 ## Planted and influence, once per drawn frame (the animation advances once per frame, not once per physics tick,
 ## so a foot's speed is measured between frames). G-8's rule as S36-P2 reads it: the foot's **contact point** (its
 ## lowest support point, the same vertex compared across frames) drifts by at most `planted_drift_share` of the
-## body's speed; standing, both feet are planted. (The `Foot` bone is not the contact: in stance the ankle rolls
-## over the foot at 0.6-0.7 of the gait speed.)
+## body's speed; standing, both feet are planted. While the legs play another speed than the body's by more than that
+## share (it sets off or stops), a standing foot slides by the difference and no drift tells it from a swinging one:
+## both are then planted, so neither is left in a step (#1016). (The `Foot` bone is not the contact: in stance the
+## ankle rolls over the foot at 0.6-0.7 of the gait speed.)
 func _update_planted(delta: float) -> void:
 	var t := tunables()
 	var to_world := human.global_transform
+	var share := float(t["planted_drift_share"])
+	var held := body_speed < STANDING_MPS or absf(gait_speed - body_speed) > share * body_speed
 	for side: String in SIDES:
 		var f: Dictionary = feet[side]
 		var pts: PackedVector3Array = contact.last_points[side]
@@ -350,7 +356,7 @@ func _update_planted(delta: float) -> void:
 		if prev.size() == world.size() and not world.is_empty() and delta > 0.0:
 			speed = (world[low] - prev[low]).length() / delta
 		f["prev"] = world
-		f["planted"] = body_speed < STANDING_MPS or speed <= t["planted_drift_share"] * body_speed
+		f["planted"] = held or speed <= share * body_speed
 		var want := 1.0 if near and f["planted"] and not f["unreached"] else 0.0
 		f["influence"] = move_toward(f["influence"], want, t["influence_per_s"] * time_lapse * delta)
 		(_ik[side] as SkeletonModifier3D).influence = f["influence"]
@@ -518,7 +524,7 @@ func _apply_tilt() -> void:
 			continue
 		var left_under := _need(drawn[side], Basis(), Vector3.ZERO, f["planes"], f["reach"])
 		# only for a body standing still: in motion last frame's residual belongs to another pose
-		if body_speed >= STANDING_MPS or not pose_still:
+		if maxf(body_speed, gait_speed) >= STANDING_MPS or not pose_still:
 			f["bias"] = 0.0
 		elif left_under > -INF and (f["planted"] or left_under > 0.0):
 			f["bias"] = clampf(float(f.get("bias", 0.0)) + left_under, -BIAS_MAX_M, BIAS_MAX_M)

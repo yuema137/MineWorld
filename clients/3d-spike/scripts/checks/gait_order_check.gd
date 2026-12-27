@@ -5,11 +5,16 @@ extends SceneTree
 ##
 ##   godot --headless --fixed-fps 144 --path clients/3d-spike --script res://scripts/checks/gait_order_check.gd
 ##
-## Defect it guards: the limit on how fast a leg turns starts anew when the gait changes, so that it never holds the
-## switch of clip. The client's figures change the gait after the animation of that frame has run. The limit then started
-## anew one frame too early, held the old pose, and the feet were drawn 37 to 73 mm in the floor for about 8 frames.
-## The other half: a figure's speed jumps from nothing to a walk in one frame. The legs follow it (`NPC.follow`), so no
-## joint may turn in a frame of a start or a stop by much more than it does in the walk itself.
+## Defect it was written for: the limit on how fast a leg turns starts anew when the gait changes. The client's figures
+## change the gait after the animation of that frame has run, so the limit started anew one frame too early, held the old
+## pose, and the feet were drawn 37 to 73 mm in the floor for about 8 frames. `gait_limit_check.gd` now guards that alone.
+## What this one guards beside it is the client's own drawing of a start and a stop:
+## 1. A figure's speed jumps from nothing to a walk in one frame. The legs follow it (`NPC.follow`), so no joint may turn
+##    in a frame of a start or a stop by much more than it does in the walk itself.
+## 2. A person who has stopped, or sets off, has no foot in a step, although the legs' speed is behind the body's: the
+##    grounding goes by the body's own speed (`_step_case`).
+## 3. A jog that comes to a stop blends through the walk: its clips never switch in one frame (`_jog_case`).
+## 4. A walk that ended on a seat does not go on when the person stands up (`_sit_case`).
 ##
 ## `SliceFigures` itself draws a person as the client does: a position a world second further on every STRIDE_S, which it
 ## reaches a little early, so it stands for a moment and walks on. Once it stands behind the person in the tree, as in the
@@ -22,6 +27,12 @@ extends SceneTree
 const STRIDE_M := 1.34
 const STRIDE_S := 1.03
 const STRIDES := 8
+## The step a person stops at: a door step's height, how many tries, how much further its edge is each time, and how long
+## they stand there.
+const STEP_M := 0.12
+const STEPS := 6
+const STEP_EVERY_M := 0.04
+const STAND_S := 1.0
 
 var _fails := 0
 var _least := INF
@@ -29,6 +40,12 @@ var _stops := 0
 ## The most a leg or arm joint turns in a second, degrees: while the person sets off, stops and walks on, and in the walk.
 var _turn := 0.0
 var _last := {}
+## Where the step begins (INF while nothing is measured), how often a foot's point was over it, and for how many seconds on
+## end each foot is in it, and was at most.
+var _edge := INF
+var _over := 0
+var _in_step := {}
+var _longest := 0.0
 const JOINTS := ["LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg", "LeftUpperArm", "LeftLowerArm",
 	"RightUpperArm", "RightLowerArm"]
 
@@ -54,6 +71,9 @@ func _run() -> void:
 	for l: Array in looks:
 		for behind: bool in [true, false]:
 			await _case(l[0], l[1], l[2], behind, sink)
+		await _step_case(l[0], l[1], l[2], sink)
+		await _jog_case(l[0], l[1], l[2])
+		await _sit_case(l[0], l[1], l[2])
 	print("gait_order_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -100,10 +120,128 @@ func _case(label: String, cast: SliceCast, look: String, behind: bool, sink: flo
 	await process_frame
 
 
-## One observation: the person at `z`, walking there at the world's pace.
-func _see(figures: SliceFigures, look: String, z: float) -> void:
+## A person walks up to a step and stops before it, one foot over it or not: the step's edge is another STEP_EVERY_M from
+## where they stand each time, so the walk is caught in other phases too. The legs still move for a moment, so a foot may
+## come over the edge while the person stands; it may be in the step only for the time the grounding takes to find the
+## ground (once a physics tick) and to hold a foot (`influence_per_s`). The same while the person sets off again and the
+## legs are still far behind (`GAIT_PER_S`); a foot that swings through an edge at a full walk is not asked about here.
+func _step_case(label: String, cast: SliceCast, look: String, sink: float) -> void:
+	var held_s := 1.0 / float(FootGrounding.tunables()["influence_per_s"]) + 1.0 / Engine.physics_ticks_per_second
+	_longest = 0.0
+	_over = 0
+	for k in STEPS:
+		var stage := Node3D.new()
+		var figures := _stage(stage, cast)
+		var stop := STRIDE_M * (1.0 + 0.1 * k)
+		var edge := stop + STEP_EVERY_M * k
+		Build.box(stage, Vector3(0.0, -0.05, 0.0), Vector3(8.0, 0.1, 12.0), StandardMaterial3D.new(), 0.0, true, Build.LAYER_WORLD)
+		Build.box(stage, Vector3(0.0, STEP_M * 0.5, edge + 1.0), Vector3(4.0, STEP_M, 2.0), StandardMaterial3D.new(), 0.0, true, Build.LAYER_WORLD)
+		_see(figures, look, 0.0)
+		for i in 30:
+			await process_frame
+		var n: NPC = figures.nodes["7"]
+		_see(figures, look, stop)
+		_edge = INF
+		_in_step = {"left": 0.0, "right": 0.0}
+		n.body.skeleton.skeleton_updated.connect(_measure_step.bind(n.body, sink))
+		var still := 0.0
+		var z := -1.0
+		while still < STAND_S:
+			await process_frame
+			still = still + root.get_process_delta_time() if n.global_position.z == z and z > 0.0 else 0.0
+			z = n.global_position.z
+			_edge = edge if still > 0.0 else INF
+		_see(figures, look, stop + STRIDE_M)
+		var off := 0.0
+		while off < 1.0 / NPC.GAIT_PER_S:
+			await process_frame
+			off += root.get_process_delta_time()
+		figures.queue_free()
+		stage.queue_free()
+		await process_frame
+	print("%s at a step, stopping and setting off: a foot was in it for at most %.0f ms, %.0f are allowed" % [label, _longest * 1000.0,
+		held_s * 1000.0])
+	_check(_over > 0, "%s: no foot stood over the step, so nothing was tried" % label)
+	_check(_longest <= held_s, "%s at a step, stopping or setting off: a foot stays in it for %.0f ms" % [label, _longest * 1000.0])
+
+
+## How long each drawn foot is in the step (from `_edge` on), by more than `sink` both ways.
+func _measure_step(h: Human, sink: float) -> void:
+	var drawn := h._ground.points_by_side()
+	for side: String in FootGrounding.SIDES:
+		var deep := false
+		for p: Vector3 in drawn[side]:
+			var at := h._ground.floor_node.global_transform * p
+			if at.z > _edge + sink:
+				_over += 1
+				deep = deep or STEP_M - at.y > sink
+		_in_step[side] = float(_in_step[side]) + root.get_process_delta_time() if deep else 0.0
+		_longest = maxf(_longest, _in_step[side])
+
+
+## A person jogs and stops. The place between the clips (idle, walk, jog) moves in a frame by no more than the share of a
+## whole jog that `NPC.follow` takes.
+func _jog_case(label: String, cast: SliceCast, look: String) -> void:
+	var stage := Node3D.new()
+	var figures := _stage(stage, cast)
+	_see(figures, look, 0.0)
+	for i in 30:
+		await process_frame
+	var n: NPC = figures.nodes["7"]
+	var jog := maxf(n.body._jog_mps, Player.JOG_SPEED / n.body.scale.y)
+	var top := 0.0
+	var most := 0.0
+	var last := 0.0
+	for k in 3:
+		_see(figures, look, Player.JOG_SPEED * mini(k + 1, 2), Player.JOG_SPEED)
+		var t := 0.0
+		while t < 1.0:
+			await process_frame
+			var dt := root.get_process_delta_time()
+			t += dt
+			var blend: float = n.body._tree.get("parameters/move/Locomotion/blend_position")
+			top = maxf(top, blend)
+			most = maxf(most, absf(blend - last) / (jog * NPC.GAIT_PER_S * dt))
+			last = blend
+	print("%s, jogging and stopping: the clips change by %.2f of what a frame may" % [label, most])
+	_check(top > (n.body._walk_mps + n.body._jog_mps) * 0.5 and last < 0.1, "%s: no jog and stop was drawn" % label)
+	_check(most <= 1.01, "%s, jogging and stopping: the clips switch in one frame (%.2f of what it may)" % [label, most])
+	figures.queue_free()
+	stage.queue_free()
+	await process_frame
+
+
+## A person sits down while the legs still play the rest of a walk, and stands up again: standing, not walking on the spot.
+func _sit_case(label: String, cast: SliceCast, look: String) -> void:
+	var stage := Node3D.new()
+	var figures := _stage(stage, cast)
+	_see(figures, look, 0.0)
+	await process_frame
+	var n: NPC = figures.nodes["7"]
+	n.step(root.get_process_delta_time(), STRIDE_M)
+	n.body.sit(0.45)
+	n.body.stand()
+	var blend: float = n.body._tree.get("parameters/move/Locomotion/blend_position")
+	_check(blend == 0.0, "%s: stands up from a seat with the legs of a walk (%.2f)" % [label, blend])
+	figures.queue_free()
+	stage.queue_free()
+	await process_frame
+
+
+## The client's order: the figures stand behind the people in the tree.
+func _stage(stage: Node3D, cast: SliceCast) -> SliceFigures:
+	var figures := SliceFigures.new()
+	figures.world_root = stage
+	figures.cast = cast
+	root.add_child(stage)
+	root.add_child(figures)
+	return figures
+
+
+## One observation: the person at `z`, walking there at the world's pace, or at `speed`.
+func _see(figures: SliceFigures, look: String, z: float, speed := STRIDE_M) -> void:
 	figures.observe({"7": {"at": Vector3(0.0, 0.0, z), "yaw": 0.0, "label": "", "look": look, "name": "",
-		"drawn_speed": STRIDE_M if z > 0.0 else 0.0}})
+		"drawn_speed": speed if z > 0.0 else 0.0}})
 
 
 func _measure(h: Human) -> void:

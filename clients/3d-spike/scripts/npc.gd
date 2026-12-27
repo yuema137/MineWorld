@@ -178,14 +178,15 @@ static func _settle(n: NPC, rng: RandomNumberGenerator, p_pose: Pose, seat_y: fl
 ## contract from the mannequin version: the caller still owns the movement and
 ## this only decides what the legs do about it.
 ## `time_scale`: the world seconds in a wall second, by which the legs tell a time-lapse walk from a jog.
-func step(delta: float, speed_mps: float, time_scale := 1.0) -> void:
-	body.set_gait(speed_mps, time_scale, _share(delta, time_scale))
+## `ground_mps`: the body's own speed where `speed_mps` is a smoothed one that only follows it (`Human.set_gait`).
+func step(delta: float, speed_mps: float, time_scale := 1.0, ground_mps := -1.0) -> void:
+	body.set_gait(speed_mps, time_scale, _share(delta, time_scale), ground_mps)
 
 
 ## [method step] for a body whose speed can jump in one frame (a figure that sets off or stops): the legs follow it as the
 ## player's do, so standing blends into walking and never switches in one frame.
 func follow(delta: float, speed_mps: float, time_scale := 1.0) -> void:
-	step(delta, lerpf(body._speed, speed_mps, _share(delta, time_scale)), time_scale)
+	step(delta, lerpf(body._speed, speed_mps, _share(delta, time_scale)), time_scale, speed_mps)
 
 
 ## The share of a change of gait taken in this frame. A time-lapse plays it as many times faster, like the walk itself.

@@ -797,7 +797,9 @@ func clip_weights() -> Dictionary:
 ##
 ## `follow` is the share of the way from the walk clip to the jog clip, or back, that is taken now: a caller that steps
 ## the body every frame passes less than 1, so the one blends into the other and never switches in one frame (#1016).
-func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0) -> void:
+##
+## `ground_mps` is the body's own speed over the ground, where the legs' `speed_mps` only follows it; below 0 they are one.
+func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := -1.0) -> void:
 	if _tree == null:
 		return
 	var s := maxf(scale.y, 0.01)
@@ -819,8 +821,11 @@ func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0) -> void:
 		blend = _jog_mps if jog else _walk_mps
 	if follow < 1.0 and maxf(_blend, blend) > _walk_mps:
 		blend = lerpf(maxf(_blend, _walk_mps), blend, follow)
+	# out of a jog the blend is behind the speed: below the walk it goes on down by that share of the walk a frame
+	if follow < 1.0:
+		blend = maxf(blend, minf(_blend, _walk_mps) - follow * _walk_mps)
 	_blend = blend
-	if want > _walk_mps or blend > _walk_mps:
+	if want > _walk_mps or blend > want:
 		rate = want / blend
 	_tree.set("parameters/move/Locomotion/blend_position", blend)
 	_tree.set("parameters/move/Rate/scale", rate)
@@ -832,7 +837,8 @@ func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0) -> void:
 		# standing and walking, a foot is always on the floor: hold it there; a jog leaves the floor on purpose
 		_ground.pin = 1.0 - smoothstep(_walk_mps, _jog_mps, blend)
 	if _feet:
-		_feet.body_speed = maxf(speed_mps, 0.0)
+		_feet.gait_speed = maxf(speed_mps, 0.0)
+		_feet.body_speed = maxf(speed_mps, 0.0) if ground_mps < 0.0 else ground_mps
 		_feet.time_lapse = lapse
 	if _posture:
 		_posture.tweak_weight = clampf(blend / _walk_mps, 0.0, 1.0)
