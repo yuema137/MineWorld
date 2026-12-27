@@ -48,23 +48,28 @@
 //! [`PerceptionProvider::discloses`] and [`observe`](crate::observe).
 
 use mineworld_contracts::{
-    Action, ActionCategory, ActionTypeId, ComponentRecord, EntityId, Rejection, SpatialRequirement,
+    Action, ActionCategory, ActionTypeId, ComponentRecord, EntityId, PlaceId, Rejection,
+    SpatialRequirement,
 };
 use mineworld_kernel::WorldRead;
 use serde_json::Value;
 
+use crate::uses::{OwnPlace, Use};
+
 /// What a System Pack says about itself, so that perception can put it in an observation.
 ///
-/// Two questions, both of which only the owning pack can answer, and neither of which this crate
+/// Four questions, all of which only the owning pack can answer, and neither of which this crate
 /// could answer without learning what another pack's vocabulary means:
 ///
 /// ```text
 /// offers      which of my actions may this observer attempt against that target
 /// discloses   which of my components may this observer know about that subject
+/// own_places  which places do I know to be this person's own
+/// uses        what can this person do at that place
 /// ```
 ///
-/// Both have a default returning nothing, because most packs answer one of them and a pack that
-/// answers neither is still a legitimate pack — it simply contributes nothing to an observation.
+/// Each has a default returning nothing, because most packs answer one or two of them and a pack that
+/// answers none is still a legitimate pack — it simply contributes nothing to an observation.
 /// Defaulting to *nothing* rather than to *everything* is the same safe direction
 /// [`Observation::new`](mineworld_contracts::Observation::new) takes.
 ///
@@ -124,6 +129,26 @@ pub trait PerceptionProvider {
         subject: EntityId,
     ) -> Vec<ComponentRecord<Value>> {
         let _ = (world, observer, subject);
+        Vec::new()
+    }
+
+    /// The places this pack knows to be `person`'s own, each with the component that says so
+    /// (`DECISIONS.md` `ARC-417`).
+    ///
+    /// What the pack says it says to `person` alone. A pack that knows only what may be done somewhere,
+    /// and not whose the place is, answers [`uses`](Self::uses) instead.
+    fn own_places(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnPlace> {
+        let _ = (world, person);
+        Vec::new()
+    }
+
+    /// What `person` can do at `place` by this pack, wherever they are now, in the pack's own words.
+    ///
+    /// Asked only about places that some pack calls the person's own, so that the answer never tells
+    /// them of anybody else's. It must agree with what the pack answers to a request made there, as far
+    /// as the place decides: the person's own state (tired, busy) belongs to the offer, not here.
+    fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<Use> {
+        let _ = (world, person, place);
         Vec::new()
     }
 }

@@ -295,6 +295,29 @@ A pack must also implement `mineworld_presence::PerceptionProvider`, because eve
 answers for its own actions in an observation (`systems/presence/src/interaction.rs`). The provider's
 default methods offer nothing and disclose nothing, so a pack with no actions writes an empty `impl`.
 
+Two of its methods speak of places a person is not in (`ARC-417`). Both are empty by default:
+
+```text
+own_places(person)        the places this pack knows to be the person's own, each with the component that
+                          says so: OwnPlace::by::<Home>(place)
+uses(person, place)       what the person can do at that place by this pack, as whole sentences in the first
+                          person: Use::act::<Sleep>("I can sleep there"), vouched for by an action the pack
+                          provides, or Use::state::<Employment>("I work there"), by a component it owns,
+                          for what is no act
+```
+
+`uses` agrees with what the pack answers to a request made at that place, as far as the place decides; a test of the
+pack holds the two together. It is asked only of places that some pack calls the person's own. Presence joins the
+answers into `place-uses` (`systems/presence/src/uses.rs`), told to that person about themself and never stored:
+
+```text
+[ { "place": PlaceId, "uses": [ { "action": ActionTypeId | null, "words": text } ] } ]
+```
+
+Ascending by place, uses in the order of composition; at most 8 places, 4 uses each, 80 bytes and one line a sentence,
+and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
+already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
+
 **The installed set.** `systems/installed/` (crate `mineworld-installed-systems`) is the build's list
 of System Packs, and the only one. Installing a pack is exactly:
 

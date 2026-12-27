@@ -1339,6 +1339,12 @@ in it to widen. Asking it about an entity it does not list answers *nothing*, an
 second call that would answer more. A Controller that was not shown something cannot distinguish
 that from the thing not existing, and that asymmetry is the feature (INV-13).
 
+**What a person can do elsewhere** (`ARC-417`). An Affordance speaks of what can be attempted from where the observer
+stands. About the places that are the observer's own (their home, their workplace, the places of their day) the Observation
+also carries, among the observer's own components, what they can do there, in the words of the Systems that provide it.
+It is knowledge, not an Affordance: nothing can be submitted from it, and the act is judged when it is attempted. It names
+nobody else's places and is disclosed to nobody else.
+
 ## 15.2 Affordance: the world's answer about what can be attempted
 
 A Controller or a client still has to know what it may try. A 3D client shows a prompt over the
