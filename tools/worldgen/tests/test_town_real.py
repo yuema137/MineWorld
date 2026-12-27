@@ -242,8 +242,10 @@ def test_what_its_people_are_told_about_sleeping_is_what_a_request_is_told(
     binary: Path, tmp_path: Path
 ) -> None:
     """`ARC-417`, AC-2: for every resident and every place of a generated town of 30, the sentence `I can sleep there`
-    agrees with the world's verdict on a request made there. The comparison is worldpack's own test, given this town."""
-    pack = _write(binary, tmp_path, 30, "ibc")
+    agrees with the world's verdict on a request made there. The comparison is worldpack's own test, given this town.
+    It asks with everybody in one place at a time, which no room's limit allows, so the town is without `bodies`."""
+    pack = _write(binary, tmp_path, 30)
+    _without_bodies(pack)
     done = subprocess.run(
         [
             "cargo",
