@@ -209,15 +209,15 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let saved = save.map(Fingerprint::of_save).transpose()?;
     let history = saved.as_ref().unwrap_or(&tally.history);
     tally.report(&seats, days, history, begun.how.starts_with("resumed"));
-    let occasions: Vec<(usize, String)> = begun.occasions.lines(pace).collect();
-    // Whoever is asked at every change can walk without end between two places that do not serve them (#962).
-    if !occasions.is_empty() {
+    // Whoever is asked at every change can walk without end between two places that do not serve them (#962). Seats
+    // asked only on their lattice and when addressed, as `rule` is, are asked too seldom for that: no line for them.
+    if begun.occasions.watching() {
         println!(
             "walks      {}",
             tally.walks(&seats, schedule.end - schedule.start.0)
         );
     }
-    for (k, line) in occasions {
+    for (k, line) in begun.occasions.lines(pace) {
         println!("occasions  {}: {line}", seats[k]);
     }
     for line in attributes_sources::report_lines(&attributes_sources::sampled(&pack)?) {
