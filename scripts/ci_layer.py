@@ -387,7 +387,7 @@ LAYERS.update({
         # through its doorways; the art held to the disclosure with the greybox pack too
         ["python3", "scripts/ci_godot.py", "slice", "--world=bodies-yard", "--link"],
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--geometry",
-         "--presentation=presentation/mineworld-greybox/3D"],
+         "--presentation=presentation/mineworld-greybox/3D", "--expect-plain"],
         ["bash", "clients/protocol/run.sh", "evidence"],
         ["bash", "clients/protocol/run.sh", "affordances"],
         ["bash", "clients/protocol/run.sh", "reconnect"],
