@@ -229,7 +229,8 @@ def test_a_remembered_staff_notice_keeps_its_cap() -> None:
         notice,
         {
             "text": 'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
-            "started late by more than {2} costs {0} for each started minute, at most {1} a shift.",
+            "started more than {2} late costs {0} for each started minute after that, or for every minute of a missed "
+            "shift, at most {1} a shift.",
             "refs": [
                 {"amount": {"value": 5, "unit": "money"}},
                 {"amount": {"value": 300, "unit": "money"}},
@@ -244,7 +245,8 @@ def test_a_remembered_staff_notice_keeps_its_cap() -> None:
         text = retrieve(store, RecallQuery(at=49_201)).render()
     expected = (
         'Day 1 09:30: Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
-        "started late by more than 5 minutes costs $0.05 for each started minute, at most $3.00 a shift."
+        "started more than 5 minutes late costs $0.05 for each started minute after that, or for every minute of a "
+        "missed shift, at most $3.00 a shift."
     )
     lines = [re.sub(r" \[#[0-9,#]+\]$", "", line) for line in text.splitlines()]
     assert expected in lines, text
