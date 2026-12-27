@@ -569,7 +569,10 @@ func _collider_row(link: SliceLink, place: String, label: String, cs: CollisionS
 	var aabb := _shape_aabb(cs)
 	if aabb.size == Vector3.ZERO:
 		return
-	if aabb.end.y <= base + BAND_LOW or aabb.position.y >= base + BAND_HIGH:
+	if aabb.end.y <= base + BAND_LOW:
+		_low_row(link, place, label, cs, aabb, lo, hi, solids)
+		return
+	if aabb.position.y >= base + BAND_HIGH:
 		return
 	# the AABB's corners in the place frame, clipped to the floor
 	var c0 := _v2(link.to_world(place, aabb.position))
@@ -610,6 +613,34 @@ func _collider_row(link: SliceLink, place: String, label: String, cs: CollisionS
 	_row(label, "scene->disclosed", String(cs.get_parent().get_path()).replace("/root/", ""), worst, "",
 		"%d samples%s; worst at (%d, %d)" % [samples, "" if exact else ", AABB (%s)" % cs.shape.get_class(),
 		worst_p.x, worst_p.y])
+
+
+## How far a foot may go into a drawn low piece, metres (`floor.sink.foot`, `mwcast`'s tolerances).
+const FOOT_SINK := 0.005
+
+
+## A piece too low to stop a body (a gutter course, a painted bar) is ground: a foot stands on it only when it is on the
+## ground's layer. One drawn on the art's layer, above the ground beside it, is a floor the feet go through (#996).
+func _low_row(link: SliceLink, place: String, label: String, cs: CollisionShape3D, aabb: AABB,
+		lo: Vector2, hi: Vector2, solids: Array) -> void:
+	if (cs.get_parent() as StaticBody3D).collision_layer & Build.LAYER_WORLD != 0:
+		return
+	var space := player.get_world_3d().direct_space_state
+	var c := aabb.get_center()
+	var worst := 0.0
+	for along in [0.1, 0.3, 0.5, 0.7, 0.9]:
+		for p: Vector3 in [Vector3(lerpf(aabb.position.x, aabb.end.x, along), aabb.end.y, c.z),
+				Vector3(c.x, aabb.end.y, lerpf(aabb.position.z, aabb.end.z, along))]:
+			if not _inside(cs, cs.global_transform.affine_inverse() * p) \
+					or not _walkable(_v2(link.to_world(place, p)), lo, hi, solids):
+				continue
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * BAND_LOW,
+				p - Vector3.UP * BAND_LOW, Build.LAYER_WORLD))
+			if not hit.is_empty():
+				worst = maxf(worst, p.y - (hit["position"] as Vector3).y)
+	if worst > FOOT_SINK:
+		_geo_fail(label, "feet go %.0f mm into %s: it is drawn as ground and is not on the ground's layer"
+			% [worst * 1000.0, String(cs.get_parent().get_path()).replace("/root/", "")])
 
 
 ## Distance (mm) from a floor point to the nearest disclosed solid footprint
