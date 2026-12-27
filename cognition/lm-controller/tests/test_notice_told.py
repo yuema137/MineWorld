@@ -71,11 +71,42 @@ TOLD_KINDS = {
 }
 
 
+def _kinds(fingerprint: str) -> set[str]:
+    """The kinds of fact in the wording fingerprint. `wordings.rs` writes a fact as `pack kind perspective`, a tab and
+    its text. A phrase that a pack lends to other texts (what a ballot or a notice says a rule costs) has a longer
+    name and no perspective: nobody perceives it as a fact."""
+    kinds: set[str] = set()
+    for line in fingerprint.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        name = line.split("\t")[0].split()
+        if len(name) == 3:
+            assert name[2] in {"actor", "other"}, f"a perspective this test does not know: {line}"
+            kinds.add(name[1])
+        else:
+            assert len(name) > 3 and name[-1] not in {"actor", "other"}, (
+                f"neither a fact nor a phrase: {line}"
+            )
+    return kinds
+
+
+def test_a_phrase_in_the_fingerprint_is_no_kind_of_fact() -> None:
+    fact = "employment hired actor\tI was hired.\nemployment hired other\t{0} was hired.\n"
+    phrase = "employment terms ballot fine 1 stands\tNow, a late shift costs {0}.\n"
+    assert _kinds("# a comment\n" + fact + phrase) == {"hired"}
+    for unknown in (
+        "employment hired witness\tx",
+        "employment hired\tx",
+        "employment hired late actor\tx",
+    ):
+        with pytest.raises(AssertionError):
+            _kinds(unknown)
+
+
 def test_every_worded_kind_is_told_or_left_out_on_purpose() -> None:
     """A PR that words another kind meets this test. It adds the kind to `LEFT_OUT`, not to `TOLD_KINDS`: a wording alone
     must not make people think more often. It is told once the thoughts it raises in a stored run have been counted."""
-    lines = WORDINGS.read_text(encoding="utf-8").splitlines()
-    worded = {line.split()[1] for line in lines if line and not line.startswith("#")}
+    worded = _kinds(WORDINGS.read_text(encoding="utf-8"))
     told = {kind for kinds in TOLD_KINDS.values() for kind in kinds}
     assert told.isdisjoint(LEFT_OUT)
     assert worded == told | set(LEFT_OUT)
