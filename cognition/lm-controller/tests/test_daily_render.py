@@ -7,6 +7,7 @@ home The Flats among or outside `ways`), never built by the module under test. E
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -308,7 +309,7 @@ def test_a_named_home_among_ways_is_labelled_once_with_its_name() -> None:
     assert "My home: The Flats (my home)." in user
     assert "Places I can walk to: The Daily Bean, the Park, The Flats (my home)\n" in user
     assert _go("The Flats (my home)", situation) == Go(kind="go", place=FLATS, recalls=())
-    assert isinstance(_go("The Flats", situation), ContentFailure)
+    assert _go("The Flats", situation) == Go(kind="go", place=FLATS, recalls=())
 
 
 def test_a_place_perceived_as_literally_my_home_is_made_unique_and_the_home_keeps_its_label() -> (
@@ -429,3 +430,102 @@ def _schema_acts(situation: Situation) -> list[str]:
     )
     schema: Any = request.output_schema
     return list(schema["properties"]["act"]["enum"])
+
+
+# ── ARC-417: what I can do at the places that are mine ────────────────────────────────────────────────
+
+
+def _mine(
+    uses: dict[EntityId, list[str]], where: EntityId = CAFE, named: str | None = None
+) -> Situation:
+    """My home, The Flats, and the café and the park, with what the world says I can do there."""
+    record = [
+        {
+            "place": {"entity": place, "entity_type": "place"},
+            "uses": [{"action": None, "words": words} for words in said],
+        }
+        for place, said in uses.items()
+    ]
+    raw = _observation(home=MY_HOME, home_in_ways=True, where=where, flats_named=named).model_dump(
+        mode="json"
+    )
+    raw["entities"][0]["components"].append(_record("place-uses", record))
+    return _situation(Observation.model_validate(raw))
+
+
+def _places(situation: Situation) -> str:
+    return next(
+        line.removeprefix("Places I can walk to: ")
+        for line in _user(situation).splitlines()
+        if line.startswith("Places I can walk to: ")
+    )
+
+
+def test_a_place_that_is_mine_says_what_i_can_do_there_in_the_packs_words() -> None:
+    """After what #939 puts in the brackets, and alone where it puts nothing. No word of it is known here."""
+    said = {CAFE: ["I mend shoes there", "I can hum there"], FLATS: ["I can juggle there"]}
+    situation = _mine(said, named="The Flats")
+    assert _places(situation) == (
+        "The Daily Bean (I mend shoes there; I can hum there), the Park,"
+        " The Flats (my home; I can juggle there)"
+    )
+    assert _places(_mine({FLATS: ["I can juggle there"]})).endswith(
+        "the Park, my home (I can juggle there)"
+    )
+
+
+def test_the_uses_stand_behind_the_kind() -> None:
+    raw = _observation(home=MY_HOME).model_dump(mode="json")
+    raw["entities"][0]["components"] = [
+        _record("ways", [{**_way(EntityId("51")), "tags": SHOP}]),
+        _record(
+            "place-uses",
+            [
+                {
+                    "place": {"entity": "51", "entity_type": "place"},
+                    "uses": [{"action": None, "words": "I can hum there"}],
+                }
+            ],
+        ),
+    ]
+    raw["entities"].append(_entity(EntityId("51"), "place", "Everyday Mart", []))
+    situation = _situation(Observation.model_validate(raw))
+    assert _places(situation) == "Everyday Mart (public/shop/store; I can hum there)"
+
+
+@pytest.mark.parametrize(
+    ("answer", "place"),
+    [
+        ("The Flats", FLATS),
+        ("The Flats (my home)", FLATS),
+        ("The Flats (my home; I can juggle there)", FLATS),
+        ("The Daily Bean", CAFE),
+        ("The Daily Bean (I mend shoes there)", CAFE),
+    ],
+)
+def test_an_answer_may_name_my_place_with_or_without_the_brackets(
+    answer: str, place: EntityId
+) -> None:
+    said = {CAFE: ["I mend shoes there"], FLATS: ["I can juggle there"]}
+    situation = _mine(said, where=PARK, named="The Flats")
+    assert _go(answer, situation) == Go(kind="go", place=place, recalls=())
+    assert isinstance(_go("I can juggle there", situation), ContentFailure)
+
+
+def test_the_brackets_of_my_place_are_not_something_to_say_and_the_words_are() -> None:
+    situation = _mine({FLATS: ["I can juggle there"]}, named="The Flats")
+    beside = "(my home; I can juggle there)"
+    assert identifier_in(f"Come to The Flats {beside}.", situation) == beside
+    assert identifier_in("Come to The Flats. I can juggle there.", situation) is None
+
+
+def test_the_controller_knows_no_use_of_any_place() -> None:
+    """The words are the packs': a use written here would be a rule of one world in every world."""
+    source = Path(__file__).parents[1] / "src"
+    written = [
+        path.name
+        for path in sorted(source.rglob("*.py"))
+        for words in ("sleep there", "work there")
+        if words in path.read_text(encoding="utf-8")
+    ]
+    assert written == []
