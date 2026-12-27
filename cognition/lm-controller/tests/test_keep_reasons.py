@@ -86,6 +86,7 @@ ARRIVED = "I have arrived at High Street."
 CAME = f"{ARRIVED} I came to get something to eat."
 BYE = {"t": "bye"}
 FIXTURES = Path(__file__).parent / "fixtures"
+SWITCHES_OFF = FIXTURES / "switches_off_interrupted.json"
 both_forms = pytest.mark.parametrize("form", [ONE_ACT, TWO_PARTS])
 
 
@@ -646,13 +647,15 @@ def test_hosted_an_act_whose_thought_is_interrupted_keeps_its_reason(tmp_path: P
 
 
 @both_forms
+@pytest.mark.parametrize("reasons", [False, True], ids=["no reasons", "reasons"])
 @pytest.mark.parametrize("facts_first", [False, True], ids=["answer first", "facts first"])
 def test_hosted_what_came_of_an_interrupted_thought_is_my_own_act_and_no_news(
-    tmp_path: Path, form: str, facts_first: bool
+    tmp_path: Path, form: str, facts_first: bool, reasons: bool
 ) -> None:
-    """With `notice_told` too: Bob speaks again while the world still considers my request, and the thought is given up.
-    What the request led to is told to me by nobody. A notice of somebody else's is."""
-    model = Model(form, answer(form, "walk", TO_EAT))
+    """With `notice_told`, whether reasons are kept or not: Bob speaks again while the world still considers my request,
+    and the thought is given up (a thought of two parts goes on). What the request led to is no news to me, and I notice
+    where the walk ends. A notice of somebody else's is news."""
+    model = Model(form, answer(form, "walk", TO_EAT, asked=reasons), asked=reasons)
     hosted = Hosted(tmp_path, model, seen(20))
 
     async def then() -> None:
@@ -664,10 +667,60 @@ def test_hosted_what_came_of_an_interrupted_thought_is_my_own_act_and_no_news(
         await hosted.hears(notice("200", 50, "Not mine."))
         await hosted.sees(seen(60))
 
-    run(hosted.lives(then, **_hosted(form), notice_told=True))
+    switches = _hosted(form) | {"keep_reasons": reasons, "notice_told": True}
+    run(hosted.lives(then, **switches))
     assert not any("My own." in words for words in model.happened)
+    assert model.happened[-2].startswith("I stopped walking at Bakery.")
     assert ["Not mine." in words for words in model.happened].count(True) == 1
     assert "Not mine." in model.happened[-1]
+
+
+def test_hosted_an_error_in_a_request_that_outlived_its_thought_is_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With `notice_told` alone: nobody waits for that request any more, and its error still ends the seat."""
+    model = Model(ONE_ACT, answer(ONE_ACT, "walk", asked=False), asked=False)
+    hosted = Hosted(tmp_path, model, seen(20))
+
+    async def then() -> None:
+        def broken(*_: object) -> None:
+            raise RuntimeError("a defect")
+
+        await hosted.hears(bob_says("2", 30))
+        await hosted.hears(bob_says("4", 31))
+        monkeypatch.setattr(hosted.runner, "_considered", broken)
+        await hosted.accept(32)
+        await hosted.sees(seen(40))
+        assert hosted.task.done() and "a defect" in repr(hosted.task.exception())
+
+    run(hosted.lives(then, notice_told=True, think_every_minutes=0))
+
+
+@both_forms
+def test_hosted_an_interrupted_thought_with_both_switches_off_is_as_it_was(
+    tmp_path: Path, form: str
+) -> None:
+    """Every request to the model, every frame sent to the server and the log, byte for byte as recorded from the code
+    before either switch reached this path (main at 38e7d13c5)."""
+    model = Model(form, answer(form, "walk", asked=False), asked=False)
+    hosted = Hosted(tmp_path, model, seen(20))
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        await hosted.hears(bob_says("4", 31))
+        await hosted.accept(32, causes=[notice("100", 32, "My own.")])
+        await hosted.sees(seen(40))
+        await hosted.hears(notice("200", 50, "Not mine."))
+        await hosted.sees(seen(60))
+
+    run(hosted.lives(then, **_hosted(form) | {"keep_reasons": False}))
+    lived = {
+        "requests": [request.model_dump(mode="json") for request in model.requests],
+        "sent": hosted.link.sent,
+        "log": _log(tmp_path).read_text(encoding="utf-8").splitlines(),
+    }
+    recorded = json.loads(SWITCHES_OFF.read_text(encoding="utf-8"))
+    assert json.dumps(lived, sort_keys=True) == json.dumps(recorded[form], sort_keys=True)
 
 
 def test_hosted_what_an_answered_prompt_told_is_not_told_again_while_the_world_considers(

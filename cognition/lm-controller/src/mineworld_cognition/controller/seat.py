@@ -271,7 +271,7 @@ class SeatRunner:
         self._received: Received | None = None
         self._reasons: ReasonKeeper | None = None
         self._working: set[asyncio.Task[Any]] = set()
-        """With `keep_reasons`: requests whose answer is awaited whatever becomes of their consult, and writes."""
+        """Requests whose answer is awaited whatever becomes of their consult (`_send_for`), and writes of reasons."""
         self._work_failed: BaseException | None = None
         self._told: Told | None = None
         self._unmet: tuple[str, ...] = ()
@@ -621,7 +621,7 @@ class SeatRunner:
         if self._reasons is not None and self._store is not None:
             situation = self._newest_state().situation
             self._reasons.observed(observation, situation, walks=self._reflects_last())
-            self._keep_reasons()
+        self._keep_reasons()
 
     def _resume_walk(self) -> None:
         """A walk my reason was kept for goes on after a restart, and I notice where it ends."""
@@ -664,23 +664,28 @@ class SeatRunner:
             await asyncio.wait(self._working, timeout=left)
 
     async def _send_for(
-        self, seat: ResumingSeat, sending: Sending, told: ToldReasons, request: ActionRequest
+        self,
+        seat: ResumingSeat,
+        why: tuple[Sending, ToldReasons] | None,
+        request: ActionRequest,
     ) -> Answered | RefusedRequest:
-        """One request, and its reason kept when the world accepts it. The answer is waited for even when the consult is
-        abandoned meanwhile: the world has the request, and what it does is still this person's act."""
+        """One request, and its reason (`why`, with `keep_reasons`) kept when the world accepts it. The answer is waited for
+        even when the consult is abandoned meanwhile: the world has the request, and what it does is still this person's
+        act. `notice_told` needs that as much, or my own act would be news to me."""
         number: int | None = self._consult_count + 1
 
         async def sent() -> Answered | RefusedRequest:
             answer = await seat.submit(request)
             if isinstance(answer, Answered):
                 self._considered(seat, request, answer)
-                if self._reasons is not None and isinstance(answer.result, Accepted):
+                if isinstance(answer.result, Accepted):
                     if request.action_type == daily.WALK_TO:
                         self._daily = daily.armed(self._daily, request)
-                    events, now = answer.result.accepted.events, self._observation()
-                    locale = self._controller.locale
-                    self._reasons.accepted(sending, events, told, now, locale, number)
-                    self._keep_reasons()
+                    if self._reasons is not None and why is not None:
+                        events, now = answer.result.accepted.events, self._observation()
+                        locale = self._controller.locale
+                        self._reasons.accepted(why[0], events, why[1], now, locale, number)
+                        self._keep_reasons()
             return answer
 
         try:
@@ -959,6 +964,8 @@ class SeatRunner:
         said: list[EventId] = []
         held_s = 0.0
         send: Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]] | None = None
+        if self._told is not None:
+            send = partial(self._send_for, seat, None)
 
         def read() -> None:
             """A model has answered this prompt. Said at once: newer words can abandon the consult while a line is held or
@@ -971,7 +978,7 @@ class SeatRunner:
             nonlocal send
             assert told is not None, "a consult without reasons says of none"
             read()
-            send = partial(self._send_for, seat, this, told)
+            send = partial(self._send_for, seat, (this, told))
 
         async def hold(proposal: Proposal) -> float | None:
             nonlocal held_s

@@ -32,8 +32,10 @@ FELT: dict[str, int] = {"famished": 3}
 """Hunger at its last value: the pack's word and its band."""
 
 
-def answer(form: str, act: str = "nothing", why: object = None, **fields: object) -> str:
-    """One answer of `form`; `act` is `walk`, `buy`, `say` or `nothing`."""
+def answer(
+    form: str, act: str = "nothing", why: object = None, *, asked: bool = True, **fields: object
+) -> str:
+    """One answer of `form`; `act` is `walk`, `buy`, `say` or `nothing`. `asked`: the form asks for a reason."""
     offers = {"walk": 2, "buy": 1}
     body: dict[str, object] = {"act": "attempt" if act in offers else act, "offer": offers.get(act)}
     speaks = act == "say"
@@ -41,7 +43,8 @@ def answer(form: str, act: str = "nothing", why: object = None, **fields: object
         body["act"] = "nothing" if speaks else body["act"]
         body["talk"] = "say" if speaks else "none"
     body |= {"to": "Bob" if speaks else None, "words": "Good morning." if speaks else ""}
-    return json.dumps(body | {"why": why} | fields | {"recalls": fields.get("recalls", [])})
+    body |= {"why": why} if asked else {}
+    return json.dumps(body | fields | {"recalls": fields.get("recalls", [])})
 
 
 def fact(event: str, kind: str, payload: dict[str, Any], at: int) -> dict[str, Any]:
@@ -272,9 +275,9 @@ class Town(FakeRun):
 class Model:
     """Each answer in turn, then nothing at all to do. `None` stands for a model that is down."""
 
-    def __init__(self, form: str, *texts: str | None) -> None:
+    def __init__(self, form: str, *texts: str | None, asked: bool = True) -> None:
         self._texts = list(texts)
-        self._nothing = answer(form)
+        self._nothing = answer(form, asked=asked)
         self.requests: list[CompletionRequest] = []
 
     async def complete(self, request: CompletionRequest) -> Completion | BackendFailure:
