@@ -78,7 +78,8 @@ fn a_save_that_holds_the_earlier_bytes_resumes_and_replays() {
     let world = variants::working_day();
     let save = fresh("a2-earlier-bytes");
     let path = save.to_str().expect("a path");
-    let day = |what: &str| {
+    // `--days` counts from the world's beginning, not from where the save stands.
+    let lived = |what: &str, days: &str| {
         let ran = mineworld(&[
             "run",
             world.path(),
@@ -86,16 +87,16 @@ fn a_save_that_holds_the_earlier_bytes_resumes_and_replays() {
             "--seed",
             "1",
             "--days",
-            "1",
+            days,
             "--save",
             path,
         ]);
         assert!(ran.status.success(), "{what}: {}", headless::stderr(&ran));
         social::facts_of(&Tables::read(&save))
     };
-    let first = day("begins");
+    let first = lived("begins", "1");
     assert_eq!(configured(&first), earlier("commute-town"));
-    let second = day("resumes");
+    let second = lived("resumes", "2");
     assert!(second.len() > first.len(), "the second day is lived");
     let replayed = mineworld(&["replay", world.path(), "--save", path]);
     assert!(
