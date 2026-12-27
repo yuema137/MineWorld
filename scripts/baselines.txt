@@ -18,12 +18,19 @@ reason G20-A1 (ARC-384; operator ruling 2026-12-09, Q-A1-1 (d)): conversation is
 reason F-Ni-4 #733 bodies v12 (ARC-330 note F-Ni-4: R2 makes room for an idle person hemmed in by idle people): summary-1000 and sealed-300s move (the genesis composition carries bodies v12, and a chained give-way first happens after day 300); summary-300, summary-300s, facts-300s and journal-300s unchanged; re-recorded from a local long record of b6f549d9 (the tree of 5928f140, fix/giveway-sleeper merged with main cf9beafd; Darwin/arm64) by ci_parity baseline write
 reason merge of main (#733 bodies v12) into G20-A1 #796 (2026-12-10): re-recorded once (Darwin/arm64, long profile); every key equals main's #733 record except sealed-300s, which both changes move (conversation v6 declares governance's facts at genesis; bodies v12 changes the sealed bodies state), so it is the combination
 reason CC-a #815 (pr-conversation-closings.md, ARC-390, 2026-12-11, after HOME-b #818): conversation is at SystemVersion 7 and conversation-ended gains its how (schema 2); the length backstop is off in every reference world and rule never draws the farewell (DECIDED_BY_NAME), so no decision moves. Against main 3066650a's own long record (which passes main's baselines): every summary line of summary-30s, summary-300, summary-300s and summary-1000 is identical except the history fingerprint, the fact counts and every table's row count are equal, journal-300s does not move, and the facts, sealed and snapshot bytes and the manifests move with the payloads and the composition (V4). Every key re-recorded from a local long record of 5a3b7b55d (CC-a merged with main 3066650a; Darwin/arm64, 2 491 s, heavy-job slot) by ci_parity baseline write
-summary-300 336 e72fa8431e193e0f4642e429dc5b69075656c52fda10fb0f0efae5e756128f87
-summary-1000 1060 094feb915562b205672598896042e9d595601a217ffc0a869ac375d8c7cf2196
-summary-300s 335 71d7df85402ed53259c7bf7316353dfbf806fc20d007950b166d6f319a90ece5
-facts-300s 11174 ed9c7b1fdd58316a234b7e4d3f788bf6592332cff8dfce597112d32eae4a9a8b
-journal-300s 5959 d69795badd08c16d73f636dbb77cb21040f92aaad0024e36094d9a19cc02f6d3
-sealed-300s 156 009717f208ba72727e2539ec2137561d630d62885f3c0798c8fc124f5fc3eeaf
+reason re-record of 2026-12-27: every key from one long record of main eaeb8ba0 (Linux/x86_64, run 52074942094). The causes since the last record, each found by comparing 30-day saves commit by commit:
+reason RP-b1 #852 (ARC-392): behaviour: people take the initiative at a rate in world time, and a reply is considered one second after an addressed line; every table and most summary lines moved
+reason LT-a #851: contents only: movement is version 4, with an event at schema 2, and bodies is version 13; the fact counts and all summary lines but the fingerprint are equal
+reason CC-d #862 (ARC-393): behaviour: a line takes speaking time and its speaker holds the floor; every table and most summary lines moved
+reason RP-a #845 (ARC-391): behaviour: walking speed is a world rule, so every arrival has a new time; every table and most summary lines moved
+reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the start now names each system's internal kinds of fact
+reason MT-2 #871: summary: new `occasions` lines count when a person is asked; no fact, journal row or sealed block moved
+summary-300 347 20c9361031169319c52bfbb8cb4074146ddbf1b955af62ea1263ceca052a5d80
+summary-1000 1071 870041b5ed2185a5cf90ba81e60bb217ab76b0da5745719001675cc8b33afe43
+summary-300s 346 f77b64706db72a454fbeec140b5d814910a28a6bc9789f6615b326d8f5a0d2cd
+facts-300s 11955 17f7816986172648775985b8572f2838a27b14ad78122a31d9e557b17ae76774
+journal-300s 7499 a30eb31bea828a08084afd32e410b290cf081e92a3f88416e4954c5149ceb09c
+sealed-300s 219 e4af3f6dc3ad21f5e7c8b8e51e1273edf8aaf40dc6028f234885e1aa96fc328d
 [world lakeside]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -54,12 +61,19 @@ reason F-Ni-4 #733 bodies v12 (ARC-330 note F-Ni-4): every key moves; the summar
 reason merge of main (#733 bodies v12) into G20-A1 #796 (2026-12-10): re-recorded once (Darwin/arm64, long profile); every key equals main's #733 record except sealed-300s, which both changes move (conversation v6 declares governance's facts at genesis; bodies v12 changes the sealed bodies state), so it is the combination
 reason HOME-b (ARC-388; mvp1/pr-home-b-worlds, the operator's Q5 2026-12-09): lakeside enables home v1 and six people at the cottages and four at the boathouse have a home: section, so genesis gains 10 system-internal housed facts and the composition gains home v1; every later event id shifts; no later fact's type or payload moved (I-H6: 30-day seed-7 before/after logs equal fact by fact with event ids normalized in envelopes and payloads, pr-home-pack.md §18); each summary gains exactly one line, 'facts housed 10', and its day lines' cumulative fact counts rise by 10; every key re-recorded from a local long record of ce24dc4d9 (HOME-b merged with main 4ec7cddc5 after G20-A1 #796; Darwin/arm64, 1 766 s, heavy-job slot) by ci_parity baseline write; against HOME-b's record on 672c2003c only sealed-300s differs (#796's conversation v6 composition), and against main's keys every difference is HOME-b's (main's own 300- and 1000-day summaries, digest-equal to main's keys, differ from this record only by the housed line, day counts +10 and the history line)
 reason CC-a #815 (pr-conversation-closings.md, ARC-390, 2026-12-11, after HOME-b #818): conversation is at SystemVersion 7 and conversation-ended gains its how (schema 2); the length backstop is off in every reference world and rule never draws the farewell (DECIDED_BY_NAME), so no decision moves. Against main 3066650a's own long record (which passes main's baselines): every summary line of summary-30s, summary-300, summary-300s and summary-1000 is identical except the history fingerprint, the fact counts and every table's row count are equal, journal-300s does not move, and the facts, sealed and snapshot bytes and the manifests move with the payloads and the composition (V4). Every key re-recorded from a local long record of 5a3b7b55d (CC-a merged with main 3066650a; Darwin/arm64, 2 491 s, heavy-job slot) by ci_parity baseline write
-summary-300 367 e1e614b53bccf2d0f5bf351bb6869e349dabf2fed19e7dc02434024a05f27daa
-summary-1000 1091 b8012a4346d4f3704b0d189776cf395f3bc96b673a50bcdffbcaa4940479514c
-summary-300s 366 35166b6494a7f7d42f55e92a37e50102bcbf5bdf8bae5d35f5fec5720d68752f
-facts-300s 12271 87ccd3a515de7419f39f5d536990320d0dc004b37235c50f9844d34f6f49297f
-journal-300s 8078 cc4c9c7cc0ce434038ba2d732c15ba44f5a4604b1e9dd01958cd5a21f2c2d5ce
-sealed-300s 159 d1e16a98c1754c687b1dbb7d3bbf2cc0dbcdfec66d6964a646b8221074fa3f08
+reason re-record of 2026-12-27: every key from one long record of main eaeb8ba0 (Linux/x86_64, run 52074942094). The causes since the last record, each found by comparing 30-day saves commit by commit:
+reason RP-b1 #852 (ARC-392): behaviour: people take the initiative at a rate in world time, and a reply is considered one second after an addressed line; every table and most summary lines moved
+reason LT-a #851: contents only: movement is version 4, with an event at schema 2, and bodies is version 13; the fact counts and all summary lines but the fingerprint are equal
+reason CC-d #862 (ARC-393): behaviour: a line takes speaking time and its speaker holds the floor; every table and most summary lines moved
+reason RP-a #845 (ARC-391): behaviour: walking speed is a world rule, so every arrival has a new time; every table and most summary lines moved
+reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the start now names each system's internal kinds of fact
+reason MT-2 #871: summary: new `occasions` lines count when a person is asked; the sealed blocks moved too, as group-activity is version 4
+summary-300 376 e5a21cee0a029684a8fa07184e3d3ee89a93fde912a488b276c4f2f463ad5184
+summary-1000 1100 19306287542418e57805b365c627bc047781aaa45305a6776dd9de1e7807c9cf
+summary-300s 375 a31bccbb3cf180f7eea5b47733848f3d4f692ff0b2ca4b4db0931f39b0d52bfa
+facts-300s 10492 351806597763fa9141e328bbfdd9eed3b00ef8722e7480657c14139e085710a7
+journal-300s 5990 aa64c4e62dcc3f2fafddf00af1d88584946f0d177cdbd8f9013d9bf076f4f2be
+sealed-300s 150 49562c532cae8352815c6acaeb4f76b0d551debb61dde54601f8ba4764d7080a
 [world market-town]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -99,12 +113,22 @@ reason F-Ni-4 #733 bodies v12 (ARC-330 note F-Ni-4): every key moves; day 1 equa
 reason merge of main (#733 bodies v12) into G20-A1 #796 (2026-12-10): re-recorded once (Darwin/arm64, long profile); every key equals main's #733 record except sealed-300s, which both changes move (conversation v6 declares governance's facts at genesis; bodies v12 changes the sealed bodies state), so it is the combination
 reason HOME-b (ARC-388; mvp1/pr-home-b-worlds, the operator's Q5 2026-12-09): market-town enables home v1 and the ten residents and the visitor at The Flats have a home: section, so genesis gains 11 system-internal housed facts and the composition gains home v1; every later event id shifts; no later fact's type or payload moved (I-H6: 30-day seed-7 before/after logs equal fact by fact with event ids normalized in envelopes and payloads, pr-home-pack.md §18); each summary gains exactly one line, 'facts housed 11', and its day lines' cumulative fact counts rise by 11; every key re-recorded from a local long record of ce24dc4d9 (HOME-b merged with main 4ec7cddc5 after G20-A1 #796; Darwin/arm64, 1 766 s, heavy-job slot) by ci_parity baseline write; against HOME-b's record on 672c2003c only sealed-300s differs (#796's conversation v6 composition), and against main's keys every difference is HOME-b's (main's own 300- and 1000-day summaries, digest-equal to main's keys, differ from this record only by the housed line, day counts +11 and the history line)
 reason CC-a #815 (pr-conversation-closings.md, ARC-390, 2026-12-11, after HOME-b #818): conversation is at SystemVersion 7 and conversation-ended gains its how (schema 2); the length backstop is off in every reference world and rule never draws the farewell (DECIDED_BY_NAME), so no decision moves. Against main 3066650a's own long record (which passes main's baselines): every summary line of summary-30s, summary-300, summary-300s and summary-1000 is identical except the history fingerprint, the fact counts and every table's row count are equal, journal-300s does not move, and the facts, sealed and snapshot bytes and the manifests move with the payloads and the composition (V4). Every key re-recorded from a local long record of 5a3b7b55d (CC-a merged with main 3066650a; Darwin/arm64, 2 491 s, heavy-job slot) by ci_parity baseline write
-summary-300 405 272e90e483186a9fd9d2a17cf61b0de807f6ae34d268797283317483dbc47982
-summary-1000 1130 fbbc8e29cedaa5253622ff3730193f47fb0f0db364561f45577cb97015f6b642
-summary-300s 404 ce2d1119a008bcfadce6d0fab634179e3fedbaf7e284a35c92920fd3ce278053
-facts-300s 9147 08451090ef0ab168682f7d2deb72d1d294e6b5170c6e4e0e309b56a80eec43f6
-journal-300s 6830 42554923cdf071dcf15ad582873bc258ab42073a7f8554a4ba703069d87b9435
-sealed-300s 198 f7b38274352d962ae254afb111980c779877aba702e1e9c419b1d7864ed7aadf
+reason re-record of 2026-12-27: every key from one long record of main eaeb8ba0 (Linux/x86_64, run 52074942094). The causes since the last record, each found by comparing 30-day saves commit by commit:
+reason MSG-a #816 (ARC-389): sealed blocks only: economy is version 6; no summary line, live fact or journal row moved
+reason RP-b1 #852 (ARC-392): behaviour: people take the initiative at a rate in world time, and a reply is considered one second after an addressed line; every table and most summary lines moved
+reason PS-1 #848 (G-26): contents only: needs is version 4 and sleep version 3, so the history fingerprint and the sealed blocks moved; the fact counts are equal
+reason LT-a #851: contents only: movement is version 4, with an event at schema 2, and bodies is version 13; the fact counts and all summary lines but the fingerprint are equal
+reason CC-d #862 (ARC-393): behaviour: a line takes speaking time and its speaker holds the floor; every table and most summary lines moved
+reason RP-a #845 (ARC-391): behaviour: walking speed is a world rule, so every arrival has a new time; every table and most summary lines moved
+reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the start now names each system's internal kinds of fact
+reason MT-2 #871: summary: new `occasions` lines count when a person is asked; the sealed blocks moved too, as group-activity is version 4
+reason FN-1 #915 (ARC-401): contents only: the fact `needs-interactions-configured` is schema 5 (it gained fields; the new hunger is off), so the fingerprint and the sealed blocks moved
+summary-300 416 5000835392cc5a9db6a64dfd6086eb8f366c2cde79d31ec21a998e1be706926f
+summary-1000 1140 3bd669f8d93cbdb3f5b70ff24db544db251f161230199914de2d297b4cee7f15
+summary-300s 415 ee585cde6bf890df2d3d4cca4a123b75f4f1f40d9fe2cbc6da460ee3a4256923
+facts-300s 13435 b06a13b1611e38a4376bf2662f9c93dd4a90f89d01341258bd61b7f332bc8d74
+journal-300s 4791 f9044242264a5f62e832da03098bdcbb82d2b95aaeeb6c49b293dc96f2e25228
+sealed-300s 102 0bab852118a86178340e6024d7eb9f6893a2722ee455eb75b85433513e061775
 [world social-cafe]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -133,9 +157,16 @@ reason F-Ni-4 #733 bodies v12 (ARC-330 note F-Ni-4): every key moves; days 1-11 
 reason merge of main (#733 bodies v12) into G20-A1 #796 (2026-12-10): re-recorded once (Darwin/arm64, long profile); every key equals main's #733 record except sealed-300s, which both changes move (conversation v6 declares governance's facts at genesis; bodies v12 changes the sealed bodies state), so it is the combination
 reason HOME-b (ARC-388; mvp1/pr-home-b-worlds, the operator's Q5 2026-12-09): social-cafe enables home v1 and the ten residents and the visitor at The Flats have a home: section, so genesis gains 11 system-internal housed facts and the composition gains home v1; every later event id shifts; no later fact's type or payload moved (I-H6: 30-day seed-7 before/after logs equal fact by fact with event ids normalized in envelopes and payloads, pr-home-pack.md §18); each summary gains exactly one line, 'facts housed 11', and its day lines' cumulative fact counts rise by 11; every key re-recorded from a local long record of ce24dc4d9 (HOME-b merged with main 4ec7cddc5 after G20-A1 #796; Darwin/arm64, 1 766 s, heavy-job slot) by ci_parity baseline write; against HOME-b's record on 672c2003c only sealed-300s differs (#796's conversation v6 composition), and against main's keys every difference is HOME-b's (main's own 300- and 1000-day summaries, digest-equal to main's keys, differ from this record only by the housed line, day counts +11 and the history line)
 reason CC-a #815 (pr-conversation-closings.md, ARC-390, 2026-12-11, after HOME-b #818): conversation is at SystemVersion 7 and conversation-ended gains its how (schema 2); the length backstop is off in every reference world and rule never draws the farewell (DECIDED_BY_NAME), so no decision moves. Against main 3066650a's own long record (which passes main's baselines): every summary line of summary-30s, summary-300, summary-300s and summary-1000 is identical except the history fingerprint, the fact counts and every table's row count are equal, journal-300s does not move, and the facts, sealed and snapshot bytes and the manifests move with the payloads and the composition (V4). Every key re-recorded from a local long record of 5a3b7b55d (CC-a merged with main 3066650a; Darwin/arm64, 2 491 s, heavy-job slot) by ci_parity baseline write
-summary-300 364 f89f2bf5abf68d3ebda08c2ceaeb55b7632bde854ce18619300fcba9b7b410f5
-summary-1000 1088 16dcbb1f530b6a92c558d6756a98a9d1ab2cbf4a4aba10f2982fcf97992f38e1
-summary-300s 363 b164b49dbb42a75c78f648dbe3789dc4c29cc976f816f37c53b4ecebd73b9ef0
-facts-300s 8296 1d30cb35d8ed576ce6212c5f15e074e2c94ee5d76612ab34864b726999608f21
-journal-300s 5542 d789afcacb1640a7a507669389673fdc205c22867ae35d6a43cf01ceea5978c2
-sealed-300s 203 1f072063702ec6246c3a66006ba74e91eae4b5a14359497fc43cf7f18fc14da2
+reason re-record of 2026-12-27: every key from one long record of main eaeb8ba0 (Linux/x86_64, run 52074942094). The causes since the last record, each found by comparing 30-day saves commit by commit:
+reason RP-b1 #852 (ARC-392): behaviour: people take the initiative at a rate in world time, and a reply is considered one second after an addressed line; every table and most summary lines moved
+reason LT-a #851: contents only: movement is version 4, with an event at schema 2, and bodies is version 13; the fact counts and all summary lines but the fingerprint are equal
+reason CC-d #862 (ARC-393): behaviour: a line takes speaking time and its speaker holds the floor; every table and most summary lines moved
+reason RP-a #845 (ARC-391): behaviour: walking speed is a world rule, so every arrival has a new time; every table and most summary lines moved
+reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the start now names each system's internal kinds of fact
+reason MT-2 #871: summary: new `occasions` lines count when a person is asked; the sealed blocks moved too, as group-activity is version 4
+summary-300 374 b6344c2548998e534219842ebcc6397cc163e9c0aa778d045799c44d0cc15f28
+summary-1000 1098 69e09ffe2ebad018df5cad01e028014edac44f7bfd75a4c179c4b6d5df3e57e0
+summary-300s 373 dc216ccbb69a724352913a368815ec83446481b5905329fc4a788f8994f9c4ae
+facts-300s 13596 ef781d5c8d84900ef686b88f21aeee89c052df468c5bedc8fac5bbc2f28f62ea
+journal-300s 6689 5f45a8337448538af910238cd33429ab6f41f9489ad2838de69fad03b7f2f198
+sealed-300s 166 296996b6efcf5884191786a5c3f84eedfc33daf04127f5854d290b1c10c153b1
