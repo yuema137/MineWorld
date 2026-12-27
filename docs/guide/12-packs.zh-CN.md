@@ -18,9 +18,9 @@ pack 是一份能安装、能分享的东西。每个 System Pack 都是一个 p
 
 ```console
 $ mineworld packs list
-system-pack        mineworld-presence          0.1.0   MIT  Yue Ma  bundled  system presence
-system-pack        mineworld-movement          0.1.0   MIT  Yue Ma  bundled  system movement
-system-pack        mineworld-conversation      0.1.0   MIT  Yue Ma  bundled  system conversation
+system-pack        mineworld-presence          0.1.0   LicenseRef-MITNC-1.0  Yue Ma  bundled  system presence
+system-pack        mineworld-movement          0.1.0   LicenseRef-MITNC-1.0  Yue Ma  bundled  system movement
+system-pack        mineworld-conversation      0.1.0   LicenseRef-MITNC-1.0  Yue Ma  bundled  system conversation
 ...
 [..] packs
 ```

@@ -74,7 +74,7 @@ The licences the packs this world uses may carry. A pack whose licence expressio
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `allowed` | list of [Identifier](#configure-packages-identifier) | yes | — | — | The SPDX licence identifiers a pack may carry, replacing the default set: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0 and Unlicense. |
+| `allowed` | list of [Identifier](#configure-packages-identifier) | yes | — | — | The licence identifiers a pack may carry, replacing the default set: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0, Unlicense and LicenseRef-MITNC-1.0. The packs that come with MineWorld carry the last one, so a world that uses them names it. |
 
 Any other key is refused with `unknown field`, naming the key.
 
@@ -82,8 +82,8 @@ Example:
 
 ```yaml
 allowed:
+  - LicenseRef-MITNC-1.0
   - MIT
-  - Apache-2.0
   - CC-BY-4.0
 ```
 
@@ -93,7 +93,7 @@ allowed:
 
 #### `Identifier`
 
-One SPDX licence identifier, such as MIT, checked against the SPDX licence list.
+One licence identifier: one of the SPDX licence list, such as MIT, or LicenseRef-MITNC-1.0, MineWorld's own licence.
 
 **Type:** text.
 
