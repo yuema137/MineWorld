@@ -304,6 +304,10 @@ puts the shared clause into the notice and corrects all three errors of §2:
 
 The date at which this must land is in §7.
 
+**Ruled by the operator, 2026-12-26: "nothing is deducted for lateness"** is what §3.3 says where there is no fine. The frozen
+text said "lateness costs no money". That was untrue: whoever comes late still loses the pay of the minutes they missed. The
+lines of §3.4 say "what is deducted for lateness" in place of "the cost of lateness" for the same reason.
+
 ## 9. Execution record: BT-a (2026-12-24)
 
 | Commit of §7 | Implementation | Validation | Logic review |
@@ -323,8 +327,9 @@ binary resumed it to day 4. All 14,821 facts, the journal and the snapshots equa
 **Decisions.** `rule`, `motivated` and `drive` people live the same two days with the switch on and off; only
 `governance-configured` differs (`tools/cli/tests/governance_vote.rs`). `drive` (MT-2) landed first, so this PR checks it.
 
-**Mutants.** 26 planted one at a time, each restored: 26 caught. In the first round one that grouped everybody at a workplace
+**Mutants.** 28 planted one at a time, each restored: 28 caught. In the first round one that grouped everybody at a workplace
 survived, because no test had colleagues on different terms;
 `colleagues_on_different_terms_are_different_groups` was added and catches it. The 26th keeps the lines
 of the first reading. Two rows of §6 have their test but no planted mutant: the grace taken off a missed shift in the rule itself,
-and a Controller that reads `effects`.
+and a Controller that reads `effects`. The last two take every change for an enactment, in the record a voter reads and in its
+lines. Review found that no test held the first; `a_repeal_says_the_fine_stands_now` now does.
