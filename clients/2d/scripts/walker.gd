@@ -62,6 +62,8 @@ const UNSEEN_PATIENCE_MS := 5000
 ## of drawn walking, when that is longer — is jumped to, not walked to: the world put the body there some
 ## other way.
 const JUMP_M := 3.0
+## The most time one frame walks, in seconds: a longer frame draws the body a short way on, not a leap.
+const MAX_STEP_S := 1.0 / 30.0
 
 var town
 var intents: Node
@@ -289,7 +291,7 @@ func _end_walk(completed: bool) -> void:
 func _process(delta: float) -> void:
 	if not placed:
 		return
-	var dt := minf(delta, 1.0 / 30.0)
+	var dt := minf(delta, MAX_STEP_S)
 	var keys := _keys()
 	if keys != Vector2.ZERO:
 		if not _keys_held:

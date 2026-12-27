@@ -95,6 +95,12 @@ WEEKLY_RELEASE_RUN_NAME = "Weekly memory scale (release gate)"
 # when its ruling lands.
 # The 100-person gate's entry was removed when the operator ruled it weekly (2026-11-30).
 KNOWN_REDS: dict[str, str] = {}
+# The same for one test: `{target::test: its issue and what is known}`. Its job stays FAIL, and every other failure of
+# that job is named beside it. Remove an entry with the pull request that repairs it.
+KNOWN_RED_TESTS: dict[str, str] = {
+    "client_3d_sit_player::both_clients_ask_for_the_same_seat":
+        "#981, the first-person view dips about 4 cm while sitting down on a stool",
+}
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
 
@@ -378,11 +384,21 @@ def read_verdict(path: Path) -> tuple[str, list[str]] | None:
     return (found if found in VERDICTS else "INCONCLUSIVE"), detail
 
 
+def known_tests(row: Row) -> list[str]:
+    """The KNOWN_RED_TESTS that failed in this job."""
+    failed = {line.rpartition(" ")[2] for line in row.detail if line.startswith("failed test ")}
+    return [test for test in KNOWN_RED_TESTS if test in failed]
+
+
 def known_red(row: Row) -> Row:
     """A row of KNOWN_REDS that is not green carries its explanation first. It stays red: an explained red is
     still not a pass, and only the ruling it waits for removes it from KNOWN_REDS."""
     if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped"):
         row.detail = [f"known red: {KNOWN_REDS[row.job]}", *row.detail]
+    for test in known_tests(row):
+        issue = KNOWN_RED_TESTS[test].partition(",")[0]
+        row.detail = [f"{line} (known: {issue})" if line.startswith("failed test ") and line.endswith(f" {test}")
+                      else line for line in row.detail]
     return row
 
 
@@ -596,6 +612,8 @@ def render_rows(suite: Suite, rows: list[Row], env: dict[str, str], is_red: bool
         out.append(f"| {row.job} | {row.verdict} | {row.wall} | {detail} |")
     known = [f"- **{row.job}** ({row.verdict}): {KNOWN_REDS[row.job]}" for row in rows
              if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped")]
+    known += [f"- `{test}`: {why}" for test, why in KNOWN_RED_TESTS.items()
+              if any(f" {test} (known: " in line for row in rows for line in row.detail)]
     if known:
         out += ["", "### Known reds (explained, awaiting a ruling; still red)", *known]
     return out
@@ -1338,6 +1356,20 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
                  "stability-mac": {"result": "success"}, "stability-windows": {"result": "failure"}}
         rows = {row.job: row for row in classify_jobs(needs, ["stability"], artifacts)}
         cases.append(("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}))
+        cases.append(("every known red test exists and names its issue", all(
+            re.match(r"#\d+, ", why) and f"fn {test.partition('::')[2]}(" in (
+                ROOT / "tools" / "cli" / "tests" / f"{test.partition('::')[0]}.rs").read_text(encoding="utf-8")
+            for test, why in KNOWN_RED_TESTS.items())))
+        for test in list(KNOWN_RED_TESTS)[:1]:
+            other = "failed test nightly-1: client_2d::walks"
+            row = known_red(Row("clients-mac", "clients", "FAIL", [f"failed test nightly-1: {test}", other]))
+            text = "\n".join(render_rows(NIGHTLY, [row], {}, True, ""))
+            cases += [("a known red test is marked, stays red, and hides no other failure",
+                       row.detail[0].endswith(")") and "(known: #" in row.detail[0] and row.detail[1] == other
+                       and row.verdict == "FAIL" and red([row], "success")),
+                      ("the summary lists the known red test", f"- `{test}`: #" in text),
+                      ("a known red test that passes is not listed",
+                       "### Known reds" not in "\n".join(render_rows(NIGHTLY, [Row("a", "b", "PASS", [])], {}, False, "")))]
         saved = dict(KNOWN_REDS)
         KNOWN_REDS.clear()
         KNOWN_REDS["memory-scale-12-linux"] = "a self-test explanation"

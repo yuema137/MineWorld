@@ -753,8 +753,8 @@ async fn an_unavailable_walk_is_still_asked_for() {
 
 /// `pr-research-parity.md` §4.6, D-RP-7 (M-a6): the client draws a walk at the speed the world walks
 /// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %, measured against the wall
-/// clock over all the frames the drawn body moved. A client that drew every walk at one constant speed
-/// fails at one scale or the other.
+/// clock over the frames the drawn body moved, a stalled frame left out. A client that drew every
+/// walk at one constant speed fails at one scale or the other.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
 async fn a_walk_is_drawn_at_the_worlds_speed_times_the_scale() {
