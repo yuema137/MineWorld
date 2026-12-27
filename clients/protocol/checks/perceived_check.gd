@@ -13,11 +13,12 @@ extends SceneTree
 #
 # Seated as `wanderer` with `perceive_from(null)` and `reconnect = true`, it
 #   1  receives perceived frames from the world's first fact, ascending, never repeated;
-#   2  walks three strides to Alice (ac15's positions) and says a line to her; its observations reach
+#   2  walks to Alice (one `walk-to`, which the world walks, ARC-391) and says a line to her; its observations reach
 #      acted_through == the talk's action_id, and Alice's answer — a `spoke` this client did not
 #      cause — arrives in its own observation.events;
 #   3  drops its socket without leave; the module rejoins with its resume and its cursor, is welcomed
-#      "held", and the stream continues with no repeated id;
+#      "held", says a second line, and perceives it: the stream continues after the cursor it had when it
+#      dropped, with no repeated id;
 #   4  prints every perceived id and the last cursor, which run.sh compares with the server's own
 #      `mineworld perceived --json` once the server has stopped (no gap, no duplicate).
 #
@@ -26,11 +27,10 @@ extends SceneTree
 const Client := preload("res://mineworld/world_client.gd")
 
 const BUDGET := 60.0
-## ac15's positions (`tools/cli/tests/ac15_one_alice.rs` `wanderer_to_alice`): since the café has bodies
-## (step-11 §19.6) the table north of the wanderer is a solid, so the walk goes round it — east under its
-## south-east corner, north past its east side, then next to Alice: three strides of at most 2 m, each
-## clear of the table.
-const STRIDES := [[7900, 3800], [7900, 5300], [7300, 6200]]
+## How long the second line may take to be accepted and perceived after the resume, and how often it is said again while
+## it is refused (another person is still speaking, ARC-393).
+const AFTER_RESUME := 20.0
+const SAY_AGAIN := 1.0
 
 var _world: Node
 var _address := "127.0.0.1:7878"
@@ -43,7 +43,11 @@ var _done := false
 var _welcomes := 0
 var _ids: Array = []
 var _repeated := 0
-var _step := 0
+## The walk to Alice: asked for, accepted, seen in this person's own `walking` record, and over.
+var _walk_token := ""
+var _walk_accepted := false
+var _walk_seen := false
+var _walked := false
 var _alice := ""
 var _talk_token := ""
 var _talk_action := ""
@@ -52,6 +56,12 @@ var _acted_seen := false
 var _heard := ""
 var _dropped := false
 var _after_resume := 0.0
+## The cursor at the drop, the second line, and every `spoke` perceived after that cursor (action id -> fact id).
+var _cursor_at_drop := ""
+var _second_token := ""
+var _second_action := ""
+var _second_said := -INF
+var _spoken_after := {}
 
 
 func _initialize() -> void:
@@ -74,11 +84,14 @@ func _process(delta: float) -> bool:
 	_elapsed += delta
 	if _welcomes >= 2:
 		_after_resume += delta
-		if _after_resume > 5.0 and not _done:
+		if _second_token == "" and _second_action == "" and _after_resume - _second_said >= SAY_AGAIN:
+			_second_said = _after_resume
+			_second_token = _world.submit("talk", _alice, { "utterance": "hello again" })
+		if not _done and (_spoken_after.has(_second_action) or _after_resume > AFTER_RESUME):
 			_conclude()
 	if not _done and _elapsed > BUDGET:
-		_fail("the run finished within %d s" % int(BUDGET), "step %d, %d welcome(s)" % [
-			_step, _welcomes,
+		_fail("the run finished within %d s" % int(BUDGET), "walk accepted %s, seen %s, over %s, %d welcome(s)" % [
+			_walk_accepted, _walk_seen, _walked, _welcomes,
 		])
 		_finish()
 	return false
@@ -96,17 +109,27 @@ func _on_perceived(events: Array, through: String) -> void:
 		if _ids.size() > 0 and _id_before(id, String(_ids[-1])) or _ids.has(id):
 			_repeated += 1
 		_ids.append(id)
-	if _ids.size() > 0 and _welcomes == 1 and _step == 0:
+		if _dropped and String(event.get("event_type", "")) == "spoke" and _id_before(_cursor_at_drop, id):
+			_spoken_after[String(event.get("provenance", {}).get("controller_decision"))] = id
+	if _ids.size() > 0 and _welcomes == 1 and not _walk_accepted:
 		_note("perceived %d facts so far, cursor %s" % [_ids.size(), through])
 
 
 func _on_observed(observation) -> void:
-	if _step == 0 and _alice == "":
+	if _alice == "":
 		var baristas: PackedStringArray = observation.tagged("barista")
 		if baristas.size() == 0:
 			return
 		_alice = baristas[0]
-		_stride(observation)
+		_walk_token = _world.submit("walk-to", null, {"to": {"person": {"entity": _alice, "entity_type": "person"}}})
+		return
+	if _walk_accepted and not _walked:
+		# over once my own `walking` record has come and gone
+		if not observation.own_component("walking").is_empty():
+			_walk_seen = true
+		elif _walk_seen:
+			_walked = true
+			_talk_token = _world.submit("talk", _alice, { "utterance": "hello from the far side" })
 		return
 	if _talk_action != "" and not _acted_seen and observation.acted_through() == _talk_action:
 		_acted_seen = true
@@ -118,18 +141,9 @@ func _on_observed(observation) -> void:
 			_note("heard spoke #%s in its own observation.events" % _heard)
 	if _acted_seen and _heard != "" and not _dropped:
 		_dropped = true
-		_note("dropping the socket without leave")
+		_cursor_at_drop = String(_world.perceived_cursor)
+		_note("dropping the socket without leave at cursor %s" % _cursor_at_drop)
 		_world._socket.close()
-
-
-func _stride(observation) -> void:
-	var location: Dictionary = observation.self_location()
-	var point: Array = STRIDES[_step]
-	_world.submit("move", null, { "to": {
-		"place": location["place"],
-		"local": { "x": point[0], "y": point[1], "z": 0 },
-		"facing": null,
-	} })
 
 
 func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
@@ -138,18 +152,25 @@ func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
 		_talk_action = action_id
 		_expect("the talk was accepted", result.has("accepted"), true)
 		return
-	_expect("stride %d was accepted" % (_step + 1), result.has("accepted"), true)
-	_step += 1
-	if _step < STRIDES.size():
-		_stride(_world.latest)
-	else:
-		_talk_token = _world.submit("talk", _alice, { "utterance": "hello from the far side" })
+	if token == _second_token:
+		_second_token = ""
+		if result.has("accepted"):
+			_second_action = action_id
+		else:
+			_note("the second line was refused, said again: %s" % JSON.stringify(result))
+		return
+	if token == _walk_token:
+		_walk_accepted = result.has("accepted")
+		_expect("the walk to Alice was accepted", _walk_accepted, true)
 
 
 func _conclude() -> void:
 	_expect("the talk's action_id reached acted_through", _acted_seen, true)
 	_expect("a spoke this client did not cause was in its observation.events", _heard != "", true)
 	_expect("perceived facts arrived", _ids.size() > 0, true)
+	_note("after cursor %s: my second line is action %s, perceived as fact %s" % [_cursor_at_drop, _second_action,
+		_spoken_after.get(_second_action, "none")])
+	_expect("the second line was perceived after the resume", _spoken_after.has(_second_action), true)
 	_expect("no perceived id repeated or out of order", _repeated, 0)
 	print("[check] ids %s" % ",".join(_ids))
 	print("[check] cursor %s" % String(_world.perceived_cursor))

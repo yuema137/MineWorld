@@ -347,12 +347,26 @@ func _strides(n: int) -> void:
 	_report_self()
 
 
+## The longest frame, in seconds, that the client may draw short of its speed. It is written here and not read from
+## `walker.gd`: a client with a wrong limit would otherwise choose which of its own frames are judged.
+const LONGEST_FRAME_S := 1.0 / 30.0
+
+
 ## Follows the walk under way to its end, sampling the drawn body every frame against the wall clock, and
-## prints `EVIDENCE {"drawn_walk": …}`: the median drawn speed over the frames the body moved, in metres
-## per wall second, beside the speed the world disclosed and the time scale (`pr-research-parity.md`
-## §4.6: drawn speed = disclosed speed × time scale; `client_2d.rs` holds it to ±5 %).
+## prints `EVIDENCE {"drawn_walk": …}`: the drawn speed, which is the metres of the frames the body moved over
+## their wall seconds, beside the speed the world disclosed and the time scale (`pr-research-parity.md` §4.6:
+## drawn speed = disclosed speed × time scale; `client_2d.rs` holds it to ±5 %).
+##
+## `process_frame` comes before the nodes' `_process`, so the step seen here was drawn in the frame before, and for the
+## time that had passed when that frame began: `took` of the round before, not of this one. Pairing it with this round
+## is what made an even walk look uneven on an uneven runner. A frame longer than `LONGEST_FRAME_S` is drawn slower on
+## purpose: those are left out and counted (`stalls`), and `client_2d.rs` fails when they are the larger part.
 func _drawn_walk() -> void:
 	var speeds: Array[float] = []
+	var metres := 0.0
+	var seconds := 0.0
+	var stalls := 0
+	var before := 0.0
 	var world_speed := 0.0
 	var last: Vector2 = app.walker.body_plan
 	var last_us := Time.get_ticks_usec()
@@ -364,15 +378,22 @@ func _drawn_walk() -> void:
 		var moved := here.distance_to(last)
 		# A frame whose step ended on the position the world gave (`move_toward` arrived) is short of a
 		# whole frame of walking, and a jump is no walk: neither is a sample.
-		if moved > 1e-6 and moved < 1.0 and now_us > last_us and here.distance_to(app.walker._goal) > 1e-4:
-			speeds.append(moved / (float(now_us - last_us) / 1e6))
+		if moved > 1e-6 and moved < 1.0 and before > 0.0 and here.distance_to(app.walker._goal) > 1e-4:
+			if before <= LONGEST_FRAME_S:
+				speeds.append(moved / before)
+				metres += moved
+				seconds += before
+			else:
+				stalls += 1
 		if app.walker._pacing:
 			world_speed = app.walker.world_speed()
 		last = here
+		before = float(now_us - last_us) / 1e6
 		last_us = now_us
 	speeds.sort()
 	var median: float = speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
-	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"median_m_s": median, "frames": speeds.size(),
+	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"speed_m_s": metres / maxf(seconds, 1e-6),
+		"seconds": seconds, "median_m_s": median, "frames": speeds.size(), "stalls": stalls,
 		"world_speed_m_s": world_speed, "time_scale": app.walker.time_scale}}))
 
 
