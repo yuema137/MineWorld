@@ -135,6 +135,18 @@ fn a_seated_person_leaving_stands_up_before_walking() {
     );
 }
 
+/// #981: the held first-person eye does not dip below its seated height and come back up while the body is raised onto
+/// a stool in one frame, nor turn back on a chair, sitting down or standing up.
+#[test]
+#[ignore = "starts Godot"]
+fn the_held_eye_does_not_turn_back_on_its_way_to_the_seat() {
+    run(
+        THREE_D,
+        "res://scripts/checks/held_eye_check.gd",
+        "held_eye_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5 (ARC-393): the 2D bubble lasts its line's speaking time at the clock's scale, within a frame at
 /// scales 1 and 12 (M-6(c)), and a line typed while talk is offered `busy` is held and sent only when talk is
 /// re-offered (`clients/2d/scripts/harness/speech_check.gd`). Kept here, beside the other headless client checks,
