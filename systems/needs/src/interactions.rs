@@ -18,6 +18,15 @@
 //!              hunger_asleep_per_hour    0 … 500,    30   rise asleep
 //!              tiredness_per_hour       10 … 500,    60   rise awake (and asleep without `sleeping`)
 //!              rest_per_hour            10 … 1 000, 125   fall asleep at level 300; in proportion to the level (Q-Nc3-5)
+//!              hunger_feeling           level | meal-swells, level   what is felt of the level (ARC-401);
+//!                                       base only, like the seven below; food-energy only
+//!              hunger_ebb_permille      0 … 1 000 less the `hungry` threshold (400 by default), 300
+//!              swell_minutes            10 … 360,   120      a swell's rise and its fall, each
+//!              meal_learning_permille   0 … 1 000,  140      how far one meal moves a habit
+//!              meal_match_minutes       15 … 360,    90      how near a meal is to a usual time
+//!              meal_counts_from_kcal    1 … 100 000, 200     a smaller meal makes no habit
+//!              energy_feeling           off | on, off        declared, read by nothing yet (FN-3)
+//!              energy_low_from          1 … 1 000,  600      declared, read by nothing yet (FN-3)
 //!              thresholds   three integers in 1 … 1 000, strictly increasing; [400, 600, 900]
 //!              restore      { hunger: [eating], tiredness: [sleeping] }, each restorer at most once
 //!              The rates may be scoped by actor (the person); thresholds and restore are base only.
@@ -41,6 +50,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::codec;
 use crate::event::NeedsAssigned;
+use crate::feeling::{
+    EitherEnergyFeeling, EitherHungerFeeling, EnergyFeeling, HungerFeeling, ebb_limit,
+};
 use crate::level::{Curve, MAX, Rates};
 use crate::section::EATING;
 use crate::system::NeedsSystem;
@@ -384,6 +396,33 @@ mineworld_sdk::parameters! {
         /// Minutes after an overcome sleep ended early before the person can be overcome again: 15.
         /// Base only.
         overcome_refractory_minutes: u16 = 15, 1 ..= 1_440;
+        /// What a person feels of their hunger: `level` (the level itself, today's behaviour) or
+        /// `meal-swells` (the level, eased between the times of day they usually eat, which they learn from
+        /// their own meals). Base only; only in `food-energy`.
+        hunger_feeling: HungerFeeling = HungerFeeling::Level, EitherHungerFeeling;
+        /// How much of the level is not felt far from every usual meal time, per mille at a full habit: 300
+        /// (authored; no source gives the size). At most 1 000 less the `hungry` threshold, 400 by default,
+        /// so that a starving person always feels at least `hungry`. Base only; only in `food-energy`.
+        hunger_ebb_permille: u16 = 300, 0 ..= 1_000;
+        /// How long hunger takes to swell toward a usual meal time, and as long again to ease after it, in
+        /// minutes: 120 (authored). Base only; only in `food-energy`.
+        swell_minutes: u16 = 120, 10 ..= 360;
+        /// How far one meal moves a usual time and its strength, and how much of its strength one missed
+        /// meal takes, per mille: 140, about two weeks to a strong habit (authored). Below 50 no habit
+        /// forms. Base only; only in `food-energy`.
+        meal_learning_permille: u16 = 140, 0 ..= 1_000;
+        /// How near a meal must be to a usual time to count for it, in minutes: 90 (authored). Base only;
+        /// only in `food-energy`.
+        meal_match_minutes: u16 = 90, 15 ..= 360;
+        /// The food energy from which a meal makes a habit, kcal: 200, so a snack does not (authored). Base
+        /// only; only in `food-energy`.
+        meal_counts_from_kcal: u32 = 200, 1 ..= 100_000;
+        /// Whether a person feels low on energy after missed meals. Not read yet: `on` changes nothing until
+        /// the energy word is built. Base only; only in `food-energy`.
+        energy_feeling: EnergyFeeling = EnergyFeeling::Off, EitherEnergyFeeling;
+        /// The hunger level from which energy is felt as low: 600, about 14.4 h after a full reserve
+        /// (authored). Not read yet. Base only; only in `food-energy`.
+        energy_low_from: u16 = 600, 1 ..= 1_000;
     }
 }
 
@@ -409,9 +448,10 @@ impl InteractionSection for NeedsSystem {
         biography_configurable: false,
     }];
     const PARAMETER_ROLES: &'static [Role] = PERSON;
-    /// 3 since `meal_kcal` (`ARC-375`); 4 since `tiredness_model` and its parameters (PS-1).
-    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(4);
-    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(4);
+    /// 3 since `meal_kcal` (`ARC-375`); 4 since `tiredness_model` and its parameters (PS-1); 5 since
+    /// `hunger_feeling` and its parameters (`ARC-401`).
+    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(5);
+    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(5);
     const FIELD_ROLES: &'static [(&'static str, &'static [Role])] = &[
         ("hunger_model", BASE),
         ("energy_kcal_per_day", PERSON),
@@ -429,6 +469,14 @@ impl InteractionSection for NeedsSystem {
         ("overcome_from_kss_tenths", BASE),
         ("overcome_wake_tiredness", BASE),
         ("overcome_refractory_minutes", BASE),
+        ("hunger_feeling", BASE),
+        ("hunger_ebb_permille", BASE),
+        ("swell_minutes", BASE),
+        ("meal_learning_permille", BASE),
+        ("meal_match_minutes", BASE),
+        ("meal_counts_from_kcal", BASE),
+        ("energy_feeling", BASE),
+        ("energy_low_from", BASE),
     ];
 
     /// `eating` in the base restore requires `consumption`; `sleeping`, `sleep`. With nothing written
@@ -452,13 +500,15 @@ impl InteractionSection for NeedsSystem {
     }
 
     /// Each model's parameters are exclusive of the other's (`ARC-370`), for hunger and for tiredness
-    /// alike, wherever written, even shadowed; see [`hunger_fields`] and [`tiredness_fields`].
+    /// alike, wherever written, even shadowed; see [`hunger_fields`] and [`tiredness_fields`]. Then the ebb's
+    /// limit, which moves with the thresholds; see [`ebb_limit`].
     fn validate_authored(
         section: &Section<Self>,
         resolved: &Resolved<Self>,
     ) -> Result<(), ConfigurationRefusal> {
         hunger_fields(section, resolved.base.parameters.hunger_model)?;
-        tiredness_fields(section, resolved.base.parameters.tiredness_model)
+        tiredness_fields(section, resolved.base.parameters.tiredness_model)?;
+        ebb_limit(section, &resolved.base.parameters)
     }
 
     fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
@@ -527,7 +577,21 @@ fn tiredness_fields(
     }
 }
 
-/// In `unitless`, `energy_kcal_per_day` and `meal_kcal` (`ARC-375`) are refused wherever written; in
+/// The parameters only a food-energy world has (`ARC-370`, `ARC-375`, `ARC-401`).
+const FOOD_ENERGY_ONLY: &[&str] = &[
+    "energy_kcal_per_day",
+    "meal_kcal",
+    "hunger_feeling",
+    "hunger_ebb_permille",
+    "swell_minutes",
+    "meal_learning_permille",
+    "meal_match_minutes",
+    "meal_counts_from_kcal",
+    "energy_feeling",
+    "energy_low_from",
+];
+
+/// In `unitless`, [`FOOD_ENERGY_ONLY`] are refused wherever written; in
 /// `food-energy`, `hunger_per_hour` and `hunger_asleep_per_hour` are, even shadowed, and a base entry must
 /// set `energy_kcal_per_day`.
 fn hunger_fields(
@@ -548,7 +612,7 @@ fn hunger_fields(
         };
         match model {
             HungerModel::Unitless => {
-                for field in ["energy_kcal_per_day", "meal_kcal"] {
+                for field in FOOD_ENERGY_ONLY {
                     if let Some(refusal) = conflict(field) {
                         return Err(refusal);
                     }
@@ -627,7 +691,7 @@ mod tests {
     /// The section's defaults are fixed before any run (`ARC-23`, I-Nb-8) and pinned to the version.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(NeedsSystem::VERSION.get(), 4);
+        assert_eq!(NeedsSystem::VERSION.get(), 5);
         let defaults = NeedsParameters::default();
         assert_eq!(
             (
@@ -648,5 +712,21 @@ mod tests {
         );
         assert_eq!(defaults.thresholds, Thresholds([400, 600, 900]));
         assert!(defaults.restore.eating() && defaults.restore.sleeping());
+        // Off by default (`ARC-401`).
+        assert_eq!(
+            (defaults.hunger_feeling, defaults.energy_feeling),
+            (HungerFeeling::Level, EnergyFeeling::Off)
+        );
+        assert_eq!(
+            (
+                defaults.hunger_ebb_permille,
+                defaults.swell_minutes,
+                defaults.meal_learning_permille,
+                defaults.meal_match_minutes,
+                defaults.meal_counts_from_kcal,
+                defaults.energy_low_from,
+            ),
+            (300, 120, 140, 90, 200, 600)
+        );
     }
 }

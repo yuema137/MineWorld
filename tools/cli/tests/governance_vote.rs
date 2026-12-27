@@ -636,37 +636,51 @@ fn a_scheduled_change_is_answered_and_survives_a_restart_at_its_instant() {
     }
 }
 
-/// G20-B §3.2 (Q-B-1): a governed save written by the build before G20-B (governance v1; the fixture's
-/// `SOURCE.md`) is refused by `run` and by `replay` naming `governance`, saved 1 and running 2; every row stays as
-/// it was; `inspect` still reads it.
+/// G20-B §3.2 (Q-B-1): a save whose `governance` is version 1, as every build before G20-B wrote it, is refused by
+/// `run` and by `replay` naming `governance`, saved 1 and running 2; every row stays as it was; `inspect` still reads
+/// it. The save is this build's with that one number set back, so no other pack's next version can be named first.
 #[test]
 fn a_save_from_before_g20b_is_refused_by_name_and_left_as_it_was() {
-    let world = variants::governed(GOVERNANCE, EMPLOYMENT, ["governance", "employment"]);
+    const BALLOT_ROOM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/ballot-room");
     let save = fresh("gov-pre-g20b");
-    std::fs::create_dir_all(&save).expect("writable");
-    std::fs::copy(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/pre-g20b-governed/world.sqlite"
-        ),
-        save.join("world.sqlite"),
-    )
-    .expect("copied");
-    let before = Tables::read(&save);
     let path = save.to_str().expect("a printable path");
-    let ran = mineworld(&[
-        "run",
-        world.path(),
-        "--headless",
-        "--seed",
-        "1",
-        "--days",
-        "1",
-        "--save",
-        path,
-    ]);
-    let replayed = mineworld(&["replay", world.path(), "--save", path]);
-    for (what, output) in [("run", &ran), ("replay", &replayed)] {
+    let run = || {
+        mineworld(&[
+            "run",
+            BALLOT_ROOM,
+            "--headless",
+            "--seed",
+            "1",
+            "--days",
+            "1",
+            "--save",
+            path,
+        ])
+    };
+    let written = run();
+    assert!(written.status.success(), "{}", headless::stderr(&written));
+    {
+        let file = mineworld_persistence::SqliteBackend::file(&save);
+        let connection = rusqlite::Connection::open(file).expect("the save opens");
+        let body: Vec<u8> = connection
+            .query_row("SELECT body FROM manifest", [], |row| row.get(0))
+            .expect("a manifest");
+        let body = String::from_utf8(body).expect("JSON");
+        let (now, then) = (
+            r#""system":"governance","version":2"#,
+            r#""system":"governance","version":1"#,
+        );
+        assert_eq!(body.matches(now).count(), 1, "{body}");
+        connection
+            .execute(
+                "UPDATE manifest SET body = ?1",
+                [body.replace(now, then).into_bytes()],
+            )
+            .expect("set back");
+    }
+    let before = Tables::read(&save);
+    let replayed = mineworld(&["replay", BALLOT_ROOM, "--save", path]);
+    for (what, output) in [("run", &run()), ("replay", &replayed)] {
         let said = headless::stderr(output);
         assert!(!output.status.success(), "{what} refuses");
         assert!(
@@ -676,7 +690,9 @@ fn a_save_from_before_g20b_is_refused_by_name_and_left_as_it_was() {
             "{what}: {said}"
         );
     }
-    Tables::read(&save).assert_same_history(&before, "the refused save is left as it was");
+    let after = Tables::read(&save);
+    after.assert_same_history(&before, "the refused save is left as it was");
+    assert_eq!(after.manifest, before.manifest, "its manifest too");
     let inspected = mineworld(&["inspect", path, "--last", "1"]);
     assert!(
         inspected.status.success(),

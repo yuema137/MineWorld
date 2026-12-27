@@ -183,10 +183,12 @@ Two places conflicted, both because two sides added lines: employment's paramete
 What no longer fits:
 
 - [x] **Employment is at version 4** (`ARC-396`), not 3. The ruling was that A2 bumps nothing, and it still does not.
-- [x] **Both earlier-build fixtures were stale**, and are written again by a build of main `c6f63234a` (2026-12-26).
+- [x] **Both earlier-build fixtures were stale**, twice, by new versions of other packs. They are removed (2026-12-27). Kept
+  instead are the two configured payloads as main `c6f63234a` wrote them (`fixtures/pre-a2-employment`), which is what
+  §3.1 compares. That an earlier save resumes is shown with a save of this build, in a world with only what `employment`
+  needs, after checking that it holds those bytes. How §3.1 is shown changes, not what it claims.
   `announce_topic` is written into every configured payload since FR-1,
-  and economy, employment, movement, needs and sleep have new versions. Before that, `a_world_that_does_not_set_it_seeds_the_base_builds_bytes`
-  and `an_earlier_commute_town_save_resumes_and_replays` could not pass.
+  so the bytes of the first recording (`94488cea5`) no longer fit either.
 - [x] **ENGINEERING_RULES §23.** Nobody was told in words that output changed. `items-produced` reaches only the holder,
   an organization, and the staff notice (`src/terms.rs`) compared only the terms of lateness. A Person reads that the
   provision is in force, by its title, and can notice emptier shelves. Decided 2026-12-24: the staff

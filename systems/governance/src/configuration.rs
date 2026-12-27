@@ -321,8 +321,8 @@ impl TryFrom<RawConfiguration> for GovernanceConfiguration {
             ballots: Vec::new(),
             changes: Vec::new(),
         };
-        let ballots = schedule(&configuration, raw.ballots)?;
-        let changes = scheduled_changes(&configuration, &ballots, raw.scheduled)?;
+        let changes = scheduled_changes(&configuration, raw.scheduled)?;
+        let ballots = schedule(&configuration, raw.ballots, &changes)?;
         Ok(Self {
             ballots,
             changes,
@@ -332,12 +332,13 @@ impl TryFrom<RawConfiguration> for GovernanceConfiguration {
 }
 
 /// The scheduled ballots, by opening instant then file order, each refused when its provision is not
-/// declared, its day is out of bound, its change does not apply to the provision at that point of the
-/// schedule — read as though every earlier ballot on it passed — or its window overlaps the previous
-/// ballot's on the same provision.
+/// declared, its day is out of bound, its window overlaps the previous ballot's on the same provision or
+/// holds one of `changes` on it, or its change does not apply to the provision at that point of the
+/// schedule — read as though every earlier ballot on it passed and every earlier one of `changes` came due.
 fn schedule(
     configuration: &GovernanceConfiguration,
     written: Vec<RawBallot>,
+    changes: &[ScheduledChange],
 ) -> Result<Vec<Scheduled>, String> {
     let mut ballots = Vec::with_capacity(written.len());
     for (entry, ballot) in written.into_iter().enumerate() {
@@ -382,6 +383,25 @@ fn schedule(
                 previous.entry, ballot.entry, ballot.provision, provision.voting_minutes
             ));
         }
+        if let Some(change) = changes.iter().find(|change| {
+            change.provision == ballot.provision
+                && ballot.opens_at <= change.at
+                && change.at.seconds() <= ballot.opens_at.seconds() + provision.voting_seconds()
+        }) {
+            return Err(format!(
+                "scheduled[{}] changes '{}' within ballots[{}]'s window, from its opening to its \
+                 closing: the change would race the ballot's result",
+                change.entry, change.provision, ballot.entry
+            ));
+        }
+        // The latest change since the previous ballot decides; none since it leaves what that ballot did.
+        if let Some(change) = changes.iter().rev().find(|change| {
+            change.provision == ballot.provision
+                && change.at < ballot.opens_at
+                && previous.is_none_or(|previous| previous.opens_at < change.at)
+        }) {
+            *in_force = change.change == Change::Enact;
+        }
         if ballot.change != Change::applying_to(*in_force) {
             let state = if *in_force {
                 "in force"
@@ -405,22 +425,21 @@ fn schedule(
 }
 
 /// The scheduled ballot-free changes, by instant then file order (`ARC-385`), each refused when its provision
-/// is not declared, its day is out of bound, another change names the same provision at the same instant, or
-/// its instant falls within a scheduled ballot's window on the same provision, from opening to closing
-/// inclusive. Whether it makes a difference is known only when it comes due.
+/// is not declared, its day is out of bound, or another change names the same provision at the same instant.
+/// Whether it falls within a ballot's window is [`schedule`]'s check; whether it makes a difference is known
+/// only when it comes due.
 fn scheduled_changes(
     configuration: &GovernanceConfiguration,
-    ballots: &[Scheduled],
     written: Vec<RawChange>,
 ) -> Result<Vec<ScheduledChange>, String> {
     let mut changes: Vec<ScheduledChange> = Vec::with_capacity(written.len());
     for (entry, change) in written.into_iter().enumerate() {
-        let Some(provision) = configuration.provision(&change.provision) else {
+        if configuration.provision(&change.provision).is_none() {
             return Err(format!(
                 "scheduled[{entry}] is on '{}', which provisions does not declare",
                 change.provision
             ));
-        };
+        }
         if change.day > DAY_MAX {
             return Err(format!(
                 "scheduled[{entry}].day is 0 … {DAY_MAX}, not {}",
@@ -435,17 +454,6 @@ fn scheduled_changes(
             return Err(format!(
                 "scheduled[{}] and scheduled[{entry}] both change '{}' at the same instant",
                 twin.entry, change.provision
-            ));
-        }
-        if let Some(ballot) = ballots.iter().find(|ballot| {
-            ballot.provision == change.provision
-                && ballot.opens_at <= at
-                && at.seconds() <= ballot.opens_at.seconds() + provision.voting_seconds()
-        }) {
-            return Err(format!(
-                "scheduled[{entry}] changes '{}' within ballots[{}]'s window, from its opening to its \
-                 closing: the change would race the ballot's result",
-                change.provision, ballot.entry
             ));
         }
         changes.push(ScheduledChange {
