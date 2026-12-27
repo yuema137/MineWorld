@@ -769,6 +769,7 @@ async fn the_3d_line_sends_what_was_typed_and_typing_does_not_play() {
         json!(alice),
         "the body was turned away from Alice before Enter: {turned}"
     );
+    assert_eq!(turned["held"], false, "nobody was speaking: {turned}");
     let answers: Vec<Value> = sent
         .iter()
         .map(|(r, _)| result_of(&lines_3d, &r["token"]))
@@ -797,7 +798,7 @@ async fn the_3d_line_sends_what_was_typed_and_typing_does_not_play() {
         );
         let toast = toast_before(&lines_3d, &sent[i].0["token"]);
         assert!(
-            toast["text"].as_str().is_some_and(|t| !t.is_empty()),
+            toast["key"] == "link.cant" && toast["text"].as_str().is_some_and(|t| !t.is_empty()),
             "the refusal is shown: {toast}"
         );
     }
