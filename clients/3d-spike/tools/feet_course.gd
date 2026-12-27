@@ -706,8 +706,8 @@ func _self_test(out: String) -> void:
 	_check("straddle-step", absf(float(res[upper])) < 0.001 and absf(float(res[1 - upper])) < 0.005,
 		"upper foot %.2f mm, lower foot %.2f mm above its ground (feet at x %s)" % [float(res[upper]) * 1000.0, float(res[1 - upper]) * 1000.0, xs])
 	# 4. the shoe at a step's edge: the ungrounded body stands level at the step's height with the edge (x = 2) under
-	# its left foot. No part of a sole is under its lowest point, and the edge lies under the sole's middle, not beside
-	# it: the town figure's arch is 11.4 mm up there (measured 2026-12-27)
+	# its left foot. The edge lies under the sole's middle, where the town figure's arch is 11.4 mm above the foot's
+	# lowest point (measured 2026-12-27, the same on macOS and Linux); a millimetre either way is allowed
 	await _stand_at(a, Vector3(0.0, 0.0, 1.0), 0.0, 1, "")
 	var middle := 0.0
 	for p: Vector3 in (hs[a][2]["left"] as PackedVector3Array):
@@ -719,7 +719,7 @@ func _self_test(out: String) -> void:
 		await _frames_n(2)
 		var over := sole.over_step("left", _ground_at.bind(JUDGE_LAYER, 0.4, 0.4))
 		read.append(float(over.get("m", INF)) - float(hs[a][0]) - up)
-	_check("edge-of-a-step", sole.measured() and read.all(func(m: float) -> bool: return m > -0.0005 and m < 0.015),
+	_check("edge-of-a-step", sole.measured() and read.all(func(m: float) -> bool: return absf(m - 0.0114) < 0.001),
 		"the sole at the edge is %s m above the foot's lowest point, at the step's height and 30 mm over it" % [read])
 	# 5. cost: 20 grounded bodies against 20 without, ms per frame per body
 	a.queue_free()

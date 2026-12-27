@@ -41,6 +41,8 @@ PROBE = "res://tools/feet_course.gd"
 # (pr-s36-p2-gait-contact.md bounded correction 2), so a foot passing the drift rule for a frame in
 # mid-swing is not judged as planted.
 MIN_RUN = 3
+# The probe rounds both readings to 0.01 mm.
+ROUNDING_MM = 0.011
 IMPORT_TIMEOUT_S = 3600
 PROBE_TIMEOUT_S = 1800
 
@@ -216,6 +218,11 @@ def _judge_foot(
         return
     extent.add(height)
     points = _number(foot, "points_mm", where) if "points_mm" in foot else height
+    if height > points + ROUNDING_MM:
+        raise FeetError(
+            f"{where}: 'height_mm' {height} is more than 'points_mm' {points}: "
+            "a step's edge may only lower a reading, or it could hide a sunken foot"
+        )
     fails = not -verdict.sink_bound_mm <= height <= verdict.float_bound_mm
     if fails and -verdict.sink_bound_mm <= points <= verdict.float_bound_mm:
         verdict.edge_added += 1

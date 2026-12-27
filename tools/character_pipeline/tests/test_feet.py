@@ -87,6 +87,13 @@ def test_what_the_measurement_at_a_steps_edge_changes_is_counted() -> None:
     assert "failing foot-frames by stretch: stairs 6" in added.split()
 
 
+def test_an_edge_reading_that_raises_a_foot_is_refused() -> None:
+    """The edge may only lower a reading: raised, it would clear a foot that is in the ground."""
+    sunken = _frame(1, "stairs", (4.0, True), (0.0, True), points_mm=-30.0)
+    with pytest.raises(FeetError, match="may only lower"):
+        judge(_report(sunken), Tolerances.load())
+
+
 def test_the_bounds_come_from_the_tolerance_file(tmp_path: Path) -> None:
     pack = tmp_path / "pack.json"
     pack.write_text(
