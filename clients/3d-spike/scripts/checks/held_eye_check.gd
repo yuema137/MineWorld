@@ -1,24 +1,27 @@
 extends SceneTree
 
-## The first-person eye goes straight from its standing height to its seated height, and back (#981).
+## The first-person eye does not sink below its seated height on the way to a seat, or back (#981).
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/held_eye_check.gd
 ##
 ## The reference body is seated on a stool in one frame (a `cut` seat: the pose cross-fades, no clip plays) and on a
 ## chair by the recorded clips, and stands up from the chair. At every skeleton update, after every modifier, the eye is
-## `HumanSeat.held_eye` of the drawn `Head` bone, as `Player` takes it. While the body is on its way (`share` between 0
-## and 1) the eye must not turn back by more than STOOL_TURN_M or CLIP_TURN_M. Every drawn frame is read, so a slow
+## `HumanSeat.held_eye` of the drawn `Head` bone, as `Player` takes it. While the body is on its way (`share` below 1) the
+## eye stays between its seated and its standing height, with the limits below. Every drawn frame is read, so a slow
 ## machine, which draws two or three frames of the cross-fade, cannot see more than this check does.
-## With the eye taken from the head as drawn, the stool fails.
+## With the eye taken from the head as drawn, the stool fails: 12 mm on this body, 43 mm on Vera Lindgren's.
 
 const FIGURE_HEIGHT_M := 1.72
 ## The window stools of Social Café (`bar_chair_round_01`), where the dip was found.
 const STOOL_M := 0.6893
 const CHAIR_M := 0.45
 const DEPTH_M := 0.5
-const STOOL_TURN_M := 0.015
-## As in `slice_probe_sit.gd`: a person leans forward before rising, and the recorded head goes down 3 cm with it.
-const CLIP_TURN_M := 0.04
+const BELOW_M := 0.005
+## A person leans forward before rising, and the recorded head goes down 3 cm with it (`EYE_OFF_M`, `slice_probe_sit.gd`).
+const BELOW_RISING_M := 0.04
+const ABOVE_M := 0.02
+## How long the seated eye is read: short of a breath, which moves it by 1.5 cm.
+const SEATED_S := 0.3
 const MIN_FRAMES := 5
 const MOST_FRAMES := 20000
 
@@ -62,18 +65,24 @@ func _sit(stage: Node3D, case: String, surface: float, animate: bool) -> void:
 		await process_frame
 	var bone := h.skeleton.find_bone("Head")
 	var way: Array[float] = []
+	var seated: Array[float] = []
 	h.skeleton.skeleton_updated.connect(func() -> void:
-		if not h.seat.measuring and h.seat.share > 0.0 and h.seat.share < 1.0:
+		if h.is_sitting() and not h.seat.measuring:
 			var head := (h.skeleton.global_transform * h.skeleton.get_bone_global_pose(bone)).origin.y - n.global_position.y
-			way.append(h.seat.held_eye(CameraRig.EYE_HEIGHT, head)))
+			(way if h.seat.share < 1.0 else seated).append(h.seat.held_eye(CameraRig.EYE_HEIGHT, head)))
 	await h.sit_on(surface, animate, DEPTH_M if animate else 0.0)
 	await _until(func() -> bool: return h.seat._seat_phase == "idle" and h.seat.share >= 1.0, case)
-	_judge("%s, sitting down" % case, way, CLIP_TURN_M if animate else STOOL_TURN_M)
-	if animate:
-		way.clear()
-		h.stand(true, DEPTH_M)
-		await _until(func() -> bool: return not h.is_sitting(), case)
-		_judge("%s, standing up" % case, way, CLIP_TURN_M)
+	await create_timer(SEATED_S).timeout
+	if not seated.is_empty():
+		var low: float = seated.min()
+		_judge("%s, sitting down" % case, way, low, BELOW_M)
+		if animate:
+			way.clear()
+			h.stand(true, DEPTH_M)
+			await _until(func() -> bool: return not h.is_sitting(), case)
+			_judge("%s, standing up" % case, way, low, BELOW_RISING_M)
+	else:
+		_fail("%s: never drawn seated" % case)
 	n.queue_free()
 	await process_frame
 
@@ -86,17 +95,15 @@ func _until(done: Callable, case: String) -> void:
 	_fail("%s: not done after %d frames" % [case, MOST_FRAMES])
 
 
-func _judge(case: String, way: Array[float], limit: float) -> void:
+## The eye's `way` against its `seated` height and its standing one.
+func _judge(case: String, way: Array[float], seated: float, below: float) -> void:
 	if way.size() < MIN_FRAMES:
 		_fail("%s: only %d frames on the way" % [case, way.size()])
 		return
-	var up := signf(way[-1] - way[0])
-	var far := -INF
-	var turned := 0.0
-	for eye in way:
-		far = maxf(far, up * eye)
-		turned = maxf(turned, far - up * eye)
-	print("HELD_EYE %s: %d frames, %.3f to %.3f m, turned back by %.1f mm" % [case, way.size(), way[0], way[-1],
-		turned * 1000.0])
-	if turned > limit:
-		_fail("%s: the eye turned back by %.3f m on its way (at most %.3f m)" % [case, turned, limit])
+	var low: float = way.min()
+	var high: float = way.max()
+	print("HELD_EYE %s: %d frames from %.3f to %.3f m, seated at %.3f m" % [case, way.size(), low, high, seated])
+	if low < minf(seated, CameraRig.EYE_HEIGHT) - below:
+		_fail("%s: the eye sinks to %.3f m, seated it is at %.3f m" % [case, low, seated])
+	if high > maxf(seated, CameraRig.EYE_HEIGHT) + ABOVE_M:
+		_fail("%s: the eye rises to %.3f m, standing it is at %.3f m" % [case, high, CameraRig.EYE_HEIGHT])

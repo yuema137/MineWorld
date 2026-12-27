@@ -135,11 +135,11 @@ fn a_seated_person_leaving_stands_up_before_walking() {
     );
 }
 
-/// #981: the held first-person eye does not dip below its seated height and come back up while the body is raised onto
-/// a stool in one frame, nor turn back on a chair, sitting down or standing up.
+/// #981: the held first-person eye does not sink below its seated height and come back up while the body is raised onto
+/// a stool in one frame, nor on a chair, sitting down or standing up.
 #[test]
 #[ignore = "starts Godot"]
-fn the_held_eye_does_not_turn_back_on_its_way_to_the_seat() {
+fn the_held_eye_does_not_sink_below_its_seated_height() {
     run(
         THREE_D,
         "res://scripts/checks/held_eye_check.gd",
