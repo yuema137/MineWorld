@@ -27,7 +27,7 @@ from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.recollection import with_recollection
 from mineworld_cognition.controller.repeats import exchange
 from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
-from mineworld_cognition.controller.situation import Situation, anchors_of
+from mineworld_cognition.controller.situation import Situation, anchors_of, ties_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.retrieve import RecallQuery, with_reasons
@@ -85,6 +85,7 @@ def prepare(
             speaker=trigger.speaker,
             heard=trigger.event if trigger.kind == "spoken_to" else None,
             anchors=anchors_of(observation),
+            ties=ties_of(observation),
         ),
         controller.recall_episodes,
     )
