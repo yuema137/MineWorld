@@ -349,6 +349,12 @@
           "title": "Notice Received",
           "type": "boolean"
         },
+        "notice_told": {
+          "default": false,
+          "description": "Whether a fact told to the seat asks the model to think (the `told` trigger): a notice, a ballot, a rule that changed, a wage or a fine, in the words of the pack that states it, and on waking for what came while asleep. It joins a thought that waits already. `false`, the default, tells nothing; memory holds the fact either way.",
+          "title": "Notice Told",
+          "type": "boolean"
+        },
         "reask_minutes": {
           "default": 15,
           "description": "World minutes between two `upcoming` asks while the seat has not set out, arrived, or seen the part begin, from 5 to 120.",
@@ -565,6 +571,19 @@
           "default": null,
           "description": "Overrides `[controller]` notice_received for this seat.",
           "title": "Notice Received"
+        },
+        "notice_told": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` notice_told for this seat.",
+          "title": "Notice Told"
         },
         "reask_minutes": {
           "anyOf": [

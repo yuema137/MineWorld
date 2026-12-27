@@ -55,17 +55,20 @@ DailyKind = Literal["rhythm", "reached", "agenda"]
 """My own activity ending, my own agenda part beginning, and the interim rhythm (pr-lm-daily-life r5), raised by
 `controller.daily`."""
 DAILY_KINDS: frozenset[str] = frozenset(("rhythm", "reached", "agenda"))
-WORDED_KINDS = DAILY_KINDS | {"complaint", "feeling", "due", "received"}
+WORDED_KINDS = DAILY_KINDS | {"complaint", "feeling", "due", "received", "told"}
 """The kinds whose `words` are the line the seat is told."""
 
 
 class Trigger(CognitionModel):
     event: EventId
     kind: (
-        Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due", "received"]
+        Literal[
+            "spoken_to", "arrived", "upcoming", "complaint", "feeling", "due", "received", "told"
+        ]
         | DailyKind
     )
-    """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `received`: I got an item (`received`). `due`
+    """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `received`: I got an item (`received`).
+    `told`: a notice, a ballot, a wage or another fact told to me (`told`). `due`
     (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line. The rhythm's
     kinds (`reached`, `agenda`, `rhythm`) carry their perceived line in `words` too."""
     speaker: EntityId | None
