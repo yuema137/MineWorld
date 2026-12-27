@@ -13,6 +13,7 @@
 //! T-8   told to the holder alone, in the fact and in their record
 //! T-13  the words follow the tie: after a declined invitation, and after a fade
 //! T-14  each side is worded from its own values, and nobody says "we"
+//! T-17  at the cap an authored tie is forgotten like any other, and forms afresh when the two meet again
 //! ```
 
 mod support;
@@ -278,6 +279,59 @@ fn more_ties_than_a_person_keeps_are_refused_and_never_evicted() {
         detail,
         "'bob' is one more than the 5 people they keep (`known_at_most`)"
     );
+}
+
+/// I-RI-3: Alice keeps five people and begins with five, `c2` the weakest. Meeting Bob makes six, so `c2` is
+/// forgotten; meeting `c2` again is a first meeting, and the tie from before the world is gone with its words.
+#[test]
+fn a_tie_from_before_the_world_is_forgotten_at_the_cap_and_forms_afresh() {
+    let mut cafe = Cafe::begin(
+        ALL,
+        Some(configured(
+            r#"{ "parameters": [ { "known_at_most": 5 } ] }"#,
+            "[]",
+        )),
+        &["c1", "c2", "c3", "c4", "c5"],
+        &[(
+            "alice",
+            "[{ person: c1, level: friend }, { person: c2, level: friendly }, { person: c3, level: friend }, \
+             { person: c4, level: friend }, { person: c5, level: close }]",
+        )],
+    )
+    .expect("begins");
+    let (alice, bob, weakest) = (cafe.alice, cafe.bob, cafe.others["c2"]);
+    assert_eq!(
+        words(&cafe, alice, weakest),
+        "I already knew {0} when day 1 began. I feel friendly towards {0}."
+    );
+    let forgotten = |facts: &[EventEnvelope]| -> Vec<Value> {
+        of_type(facts, "acquaintance-forgotten")
+            .iter()
+            .map(|fact| {
+                let payload: Value =
+                    serde_json::from_slice(fact.payload().payload()).expect("JSON");
+                assert_eq!(payload["person"], alice.raw(), "only she is at her cap");
+                payload["counterpart"].clone()
+            })
+            .collect()
+    };
+
+    let (_, met_bob) = cafe.talk(alice, bob);
+    assert_eq!(forgotten(&met_bob), [weakest.raw()]);
+    assert_eq!(cafe.values(alice, weakest), None);
+    assert!(!cafe.edges().contains(&(alice, weakest)));
+
+    let (_, met_again) = cafe.talk(alice, weakest);
+    let formed = of_type(&met_again, "became-acquainted");
+    assert!(
+        formed.iter().any(|fact| fact.subjects() == [alice]),
+        "{met_again:?}"
+    );
+    assert_eq!(forgotten(&met_again), [bob.raw()], "now he is the weakest");
+    let entry = disclosed(&cafe, alice, weakest);
+    assert_eq!(entry["values"]["first_met"], cafe.now().seconds());
+    assert!(entry.get("words").is_none(), "{entry}");
+    assert!(cafe.edges().contains(&(alice, weakest)));
 }
 
 const NOT_BOB: &str = r#"{ "rules": [ { "action": "acquaint", "actor": "she", "target": "he", "effect": "forbid" } ] }"#;

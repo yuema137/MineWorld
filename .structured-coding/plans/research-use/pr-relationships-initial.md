@@ -240,6 +240,7 @@ every remote branch and every local worktree: #871 holds `ARC-398` and #870 `ARC
 | T-14 | One-way and asymmetric entries: Maria's words follow only Maria's values. No sentence contains "we" | M-20 words built from the counterpart's entry |
 | T-16 | 15 authored ties, and a person met in the world who is present: that person has a line | M-22 ties always first |
 | T-15 | A world without `knows:`: every recorded prompt fixture is byte-identical | M-21 `words` sent for ties formed in the world |
+| T-17 | At `known_at_most: 5`, a person who begins with five ties meets a sixth: the weakest is forgotten with its edge and words; met again, it forms afresh (I-RI-3). Added after review | M-23 a tie from before the world is never evicted |
 | T-11 | Real binary: `validate` → create → perceived by each seat → talk → persist → kill → restart → the same acquaintances; `mineworld biography` begins with the tie | M-15 the fact not persisted, or not biographical |
 
 ## 7. PR and commit plan
@@ -371,7 +372,7 @@ biography resolves names when it is written (T-11). G-RI-2: every pair of a type
 
 | Commit | Implementation | Validation | Review | Evidence |
 | --- | --- | --- | --- | --- |
-| C1 | [x] | [x] | [x] | `systems/relationships/tests/authored.rs`, 16 tests; mutants M-1 … M-10, M-16 caught |
+| C1 | [x] | [x] | [x] | `systems/relationships/tests/authored.rs`, 17 tests; mutants M-1 … M-10, M-16, M-23 caught |
 | C2 | [x] | [x] | [x] | the same file (T-8, T-13, T-14); `clients/agent/tests/test_info.py` (T-10); M-11, M-12, M-14, M-19, M-21 caught |
 | C3 | [x] | [x] | [x] | `cognition/lm-controller/tests/test_standing_ties.py`, 10 tests (T-12, T-15, T-16); M-17, M-18, M-21, M-22 caught |
 | C4 | [x] | [x] | [x] | `tools/cli/tests/knows.rs` (T-11); T-9 measured 2026-12-26, below; M-13 and M-15 caught by `genesis_states_one_fact_per_entry_and_nothing_else` |
