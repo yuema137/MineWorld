@@ -18,7 +18,10 @@ fn package_records_the_crate_it_is_written_in() {
         identity.version.to_string(),
         mineworld_packages::FRAMEWORK_VERSION
     );
-    assert_eq!(identity.license.as_str(), "MIT");
+    assert_eq!(
+        identity.license.as_str(),
+        mineworld_packages::MINEWORLD_LICENCE
+    );
     assert_eq!(identity.authors, ["Yue Ma"]);
     assert!(
         OURS.bundled(),

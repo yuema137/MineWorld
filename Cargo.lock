@@ -1037,6 +1037,7 @@ dependencies = [
  "mineworld-persistence",
  "mineworld-posture",
  "mineworld-presence",
+ "mineworld-recollection",
  "mineworld-relationships",
  "mineworld-rule-controller",
  "mineworld-schedule",
@@ -1312,6 +1313,7 @@ dependencies = [
  "mineworld-posture",
  "mineworld-presence",
  "mineworld-price-survey",
+ "mineworld-recollection",
  "mineworld-relationships",
  "mineworld-schedule",
  "mineworld-sdk",
@@ -1664,6 +1666,27 @@ dependencies = [
  "schemars",
  "serde",
  "serde-saphyr",
+ "serde_json",
+]
+
+[[package]]
+name = "mineworld-recollection"
+version = "0.1.0"
+dependencies = [
+ "mineworld-consumption",
+ "mineworld-contracts",
+ "mineworld-economy",
+ "mineworld-governance",
+ "mineworld-kernel",
+ "mineworld-movement",
+ "mineworld-persistence",
+ "mineworld-presence",
+ "mineworld-sdk",
+ "mineworld-sleep",
+ "mineworld-test-support",
+ "mineworld-worldpack",
+ "schemars",
+ "serde",
  "serde_json",
 ]
 

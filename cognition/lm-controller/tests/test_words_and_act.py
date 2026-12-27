@@ -146,7 +146,7 @@ def _situation() -> Situation:
             offer(SLEEP_UNTIL, "sleep-until"),
             offer(FAREWELL, "end-conversation"),
         ),
-        places=(Place(label="Park", entity=PARK),),
+        places=(Place(label="Park", entity=PARK, kind="outdoor/public"),),
         sleep_offered=True,
         end_with=("Bob",),
     )
@@ -737,6 +737,14 @@ def test_the_walk_goes_once_when_the_deadline_passes_at_the_words(walk: dict[str
         ),
         (
             World([answer(HELLO, GO), lambda: Refused(OVER)], {"walk-to": ["unavailable"]}),
+            ('Day 1 01:08: What I chose to do ("walk to Park") did not happen: unavailable.',),
+        ),
+        # Answered as the list shows the place, and told by its name.
+        (
+            World(
+                [answer(HELLO, GO | {"place": "Park (outdoor/public)"}), lambda: Refused(OVER)],
+                {"walk-to": ["unavailable"]},
+            ),
             ('Day 1 01:08: What I chose to do ("walk to Park") did not happen: unavailable.',),
         ),
         # Refused, and then given up by the person themselves: they know, and chose.
