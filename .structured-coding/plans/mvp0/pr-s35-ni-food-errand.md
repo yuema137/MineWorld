@@ -655,7 +655,25 @@ against the three-margin `2·lead(here→to) + lead_here`:
   there.
   - Cy went to the bakery at 20:45 on day 20, stood there until 08:15, went home at 08:30, fell asleep at 08:45 and slept through 09:00.
   - Nights with no sleep in Commute Town, days 1 to 28: 5, 3 and 1 of 112 at seeds 1, 7 and 42; main 0, 0 and 0. Market Town: none.
-- [ ] Unit tests: `mineworld-motivated` 80 passed, 1 failed; `mineworld-rule-controller`'s tests did not compile (`Way` has `tags` since
-  #871). Both repaired after the run and **not run since**. Clippy passed for `mineworld-motivated`, on the code before the repair.
-- [ ] NOT RUN: the planted mutants, the `rule` towns, `cargo check --workspace --all-targets`, goldens.
+- [x] Unit tests and clippy on `dbbd3bed6`: `mineworld-rule-controller` 128 passed, `mineworld-motivated` 81 passed, clippy clean.
+- [ ] Planted mutants: 18 of 20 caught. **Survived:** `rule`'s door path ignores the obligation; `motivated`'s errand though food is
+  sold here. Each needs a test.
+- [ ] NOT RUN: the `rule` towns, `cargo check --workspace --all-targets`, goldens.
 - [x] Generated reference: `fetch_from`.
+
+**F-Ni-5, three cures measured (2026-12-27; a local prototype on `dbbd3bed6`, not committed).** All `motivated`, 30 days, seeds 1 / 7 / 42.
+*Whole*: the need keeps the agenda away only while the score that `eat` and `errand` share reaches the band of `stay`. *By degree*:
+the agenda's score is lowered by the weight food has now. *Bedtime*: the need gives way once sleep is an hour off (`homeward`).
+
+| | main | frozen | whole | by degree | bedtime |
+| --- | --- | --- | --- | --- | --- |
+| Nights without sleep, Commute Town | 0 / 0 / 0 | 5 / 3 / 1 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Late shifts, Commute Town | 0 / 0 / 0 | 0 / 0 / 1 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Longest famished, Commute Town (h) | not run | 17.6 / 11.8 / 13.6 | 8.1 / 8.3 / 9.7 | 9.0 / 8.9 / 11.3 | 8.1 / 8.3 / 9.7 |
+| Longest famished, Market Town (h) | not run | 15.7 / 13.9 / 11.2 | 11.5 / 14.9 / 13.1 | 16.3 / 17.7 / 13.8 | 11.4 / 9.7 / 14.1 |
+| Walks per person per day, Commute Town | 33.6 / 33.8 / 33.6 | 27.0 / 27.6 / 27.4 | 31.2 / 31.2 / 31.6 | 32.6 / 32.8 / 32.6 | 27.5 / 27.4 / 27.4 |
+| Walks per person per day, Market Town | 11.1 / 10.9 / 10.9 | 12.4 / 13.0 / 12.7 | 13.3 / 13.0 / 13.8 | 14.8 / 14.4 / 14.2 | 12.3 / 12.7 / 12.5 |
+| Sleep per day, Market Town (h; bound 9.5, #730) | not run | 9.68 / 9.71 / 9.71 | 9.73 / 9.78 / 9.75 | 9.76 / 9.76 / 9.76 | 9.75 / 9.75 / 9.74 |
+
+In Market Town no version loses a night or is late, and everyone eats on 30 of 30 days (main: one person never eats).
+`hungry_motivated_residents_buy_and_eat_at_mealtimes` (#600) passes with each cure.
