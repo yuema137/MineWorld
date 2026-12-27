@@ -51,6 +51,8 @@
 //!             currency             to every living Person, about itself (ARC-111)
 //!             asks                 a person seller's asks, available or not, to whoever perceives it
 //!             the shop's listing   to whoever perceives its place: operator, prices, stock
+//! teaches     price-at, i-bought, i-was-paid   what a person learns from perceiving a sale, a new price,
+//!                                  a payment to them (ARC-405, `src/lesson.rs`)
 //! depends on  inventory, presence
 //! ```
 //!
@@ -82,6 +84,7 @@ pub mod currency;
 pub mod event;
 pub mod haggle;
 pub mod hours;
+pub mod lesson;
 pub mod money;
 pub mod occasion;
 pub mod postage;
