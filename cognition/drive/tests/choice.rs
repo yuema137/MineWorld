@@ -126,7 +126,7 @@ mod refused_for_my_own_reasons {
     /// Hungry in an open shop, with another one a door away.
     fn hungry_in_a_shop() -> Scene {
         Scene::at(STORE)
-            .in_a("grocery")
+            .in_a("shop")
             .urge("food", 2)
             .shop(STORE, true, &[SOUP])
             .shop(CAFE, true, &[SOUP])
@@ -155,7 +155,7 @@ mod refused_for_my_own_reasons {
     #[test]
     fn hands_that_stay_full_leave_my_day_to_my_other_wants() {
         let no_room = parameters(
-            r#"{"choice": {"serves": {"food": ["eat", {"buy": {"nourishes": true}}, {"walk-to": {"shop": "open", "tags": ["cafe", "grocery"]}}]}}}"#,
+            r#"{"choice": {"serves": {"food": ["eat", {"buy": {"nourishes": true}}, {"walk-to": {"shop": "open", "tags": ["cafe", "shop"]}}]}}}"#,
         )
         .expect("accepted");
         let full = |scene: Scene| {
@@ -169,7 +169,7 @@ mod refused_for_my_own_reasons {
             Scene::at(support::STREET)
                 .urge("food", 2)
                 .shop(STORE, true, &[SOUP])
-                .door(STORE, &["grocery"]),
+                .door(STORE, &["shop"]),
         );
         for scene in [outside, in_the_shop] {
             let (act, to) = scene
@@ -184,7 +184,7 @@ mod refused_for_my_own_reasons {
             .urge("company", 1)
             .holding(&[(FLOWERS, 5)])
             .shop(STORE, true, &[SOUP])
-            .door(STORE, &["grocery"])
+            .door(STORE, &["shop"])
             .door(support::PARK, &["park"]);
         assert_eq!(
             free.chosen_with(&no_room, support::SEED),
@@ -247,7 +247,7 @@ mod refused_for_my_own_reasons {
                 .holding(&[(FLOWERS, 6)])
                 .item_offer("put-down", FLOWERS)
                 .shop(STORE, open, &[SOUP])
-                .door(STORE, &["grocery"])
+                .door(STORE, &["shop"])
         };
         assert_eq!(at_home(false).chosen(), None);
         assert_eq!(at_home(true).chosen(), did("put-down", None));
@@ -258,7 +258,7 @@ mod refused_for_my_own_reasons {
     fn a_weaker_motive_does_not_walk_me_away_from_where_a_stronger_one_brings_me() {
         let only_shop = || {
             Scene::at(STORE)
-                .in_a("grocery")
+                .in_a("shop")
                 .urge("food", 2)
                 .shop(STORE, true, &[SOUP])
                 .door(support::PARK, &["park"])
@@ -276,7 +276,7 @@ mod refused_for_my_own_reasons {
         // The shop closes: it is no longer where hunger leads.
         let closed = lonely(
             Scene::at(STORE)
-                .in_a("grocery")
+                .in_a("shop")
                 .urge("food", 2)
                 .shop(STORE, false, &[SOUP])
                 .door(support::PARK, &["park"]),
@@ -288,11 +288,11 @@ mod refused_for_my_own_reasons {
     #[test]
     fn it_keeps_me_from_no_walk_in_another_list() {
         let strolling = parameters(
-            r#"{"choice": {"serves": {"company": [{"walk-to": {"tags": ["grocery", "park"]}}]}}}"#,
+            r#"{"choice": {"serves": {"company": [{"walk-to": {"tags": ["shop", "park"]}}]}}}"#,
         )
         .expect("accepted");
         let lonely = Scene::at(STORE)
-            .in_a("grocery")
+            .in_a("shop")
             .urge("company", 1)
             .item_refused("buy", SOUP, "cannot-carry")
             .holding(&[(FLOWERS, 6)])
@@ -388,7 +388,7 @@ mod declining {
         let hungry = invited()
             .urge("company", 1)
             .urge("food", 2)
-            .door(STORE, &["grocery"])
+            .door(STORE, &["shop"])
             .shop(STORE, true, &[]);
         let on_the_way = hungry.clone().walking(STORE);
         assert_eq!(
@@ -411,7 +411,7 @@ mod declining {
         assert_eq!(together.chosen(), did("move", None));
         let fetching = together
             .urge("food", 2)
-            .door(STORE, &["grocery"])
+            .door(STORE, &["shop"])
             .shop(STORE, true, &[]);
         let mut fetching = fetching;
         fetching
@@ -539,7 +539,7 @@ fn ties_are_broken_by_person_and_seed_and_never_by_the_instant() {
         let mut scene = Scene::at(support::STREET)
             .urge("food", 2)
             .door(CAFE, &["cafe"])
-            .door(STORE, &["grocery"]);
+            .door(STORE, &["shop"]);
         scene.at = at;
         scene
     };
