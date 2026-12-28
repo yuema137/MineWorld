@@ -229,6 +229,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
 | [ARC-412](ARC-412.md) | The pack whose rule changes words what a ballot would do; one clause says what lateness costs |
 | [ARC-415](ARC-415.md) | A fact told to me in its owner's words makes me think, once, and only as news |
+| [ARC-418](ARC-418.md) | A perceived fact tells its observer, and nobody else, that it came of their own request |
 
 ## DEP — Dependencies, and building our own instead
 
