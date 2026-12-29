@@ -18,8 +18,8 @@ extends SceneTree
 ##    with it: for short, wide and many status lines, for a line that grows, and for short and long panels. The
 ##    panels are arranged as the slice arranges them (`SliceMain.arrange`), and once placed they stay put.
 ##
-## 3. The message at the bottom centre (#1082): with menus and shop open, with the typed line open, and with both at
-##    once, all of it can be read. It is the message that gives way, and it stands at its old place when nothing is there.
+## 3. The message at the bottom centre (#1082): with menus and shop open, with the typed line open, with both at
+##    once and with people speaking, all of it can be read. It is the message that gives way, and it stands at its old place when nothing is there.
 ##
 ## Prints `[FAIL] …` lines and `hud_panels_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -40,6 +40,10 @@ const LINES := {
 			+ "sleeves, looking tired and in a hurry",
 		"Thu 8 Oct 2026, 7:00 AM", "Money: $25,000.00"],
 }
+
+## Wider than a line may be: a name of 60 letters in an act.
+const LONG := "Offer Bartholomew Featherstonehaugh-Cholmondeley of Lower Slaughter a cup of coffee (not now: too far away)  ·  needs 1.5 m"
+const NOTICE := "Fresh tulips today, until they are gone. Ask for Hana at the flower stall beside the fountain, and bring something to carry them home in."
 
 var _fails := 0
 var _hud: ControlsHud
@@ -69,6 +73,7 @@ func _run() -> void:
 			_hud.add_child(_hud._toast)
 			await _each_panel("%s status lines, %d needs" % [lines, needs])
 			_hud.free()
+	await _scrolling()
 	_same_look()
 	print("hud_panels_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
@@ -103,8 +108,10 @@ func _each_panel(where: String) -> void:
 		board.publishing = [{"title": "news.street  ·  you may publish here", "lines": ["You have not posted here yet"],
 			"available": false, "buttons": [{"label": "Post a notice"}]}]
 		board.rows = _notices(rows)
+		board.rows.append({"title": "news.street", "lines": [NOTICE], "available": true, "buttons": []})
 		board._draw(link.client.latest)
 		await _judge("%s: the board with %d notices" % [where, rows], [board._box])
+		_set_in("a long notice on the board", board._column, NOTICE)
 		var looking: Label = _hud.get_child(4)
 		var before := looking.text
 		looking.text = LINES["wide"][2]
@@ -146,6 +153,187 @@ func _each_panel(where: String) -> void:
 	await _message(where, link, trade)
 	link.client.free()
 	link.free()
+
+
+## More entries than the view is high, and longer than a line may be (#1088): the panels keep their places, every
+## entry can be scrolled into sight, the arrow keys and the wheel scroll, and a new answer of the world leaves the
+## player where they were in the list.
+func _scrolling() -> void:
+	_hud = ControlsHud.new()
+	root.add_child(_hud)
+	_status(LINES["wide"], 7)
+	var link := FakeLink.new()
+	link.client = MineWorldClient.new()
+	link.client.latest = _seen()
+	link.client.observer = ME
+	link.things = SliceThings.new(link)
+	var trade := MineWorldTrade.new({}, func(id: String) -> String: return id, func(code: Variant) -> String: return str(code))
+	for about: String in [ME, GRACE]:
+		var menu := SliceOfferMenu.new()
+		menu.link = link
+		menu.things = link.things
+		var shop := SliceTradePanel.new()
+		shop.link = link
+		shop.menu = menu
+		shop.trade = trade
+		var board := SliceBoardPanel.new()
+		board.link = link
+		board.trade = trade
+		var inspect := SliceInspectPanel.new()
+		for panel: Node in [menu, shop, board, inspect]:
+			root.add_child(panel)
+		SliceMain.arrange(menu, shop, board, inspect)
+		_fill(menu, shop, about, 40)
+		for i in [1, 39]:
+			menu.entries[i]["label"] = LONG
+		menu.panels[0]["rows"].append(LONG)
+		for i in 60:
+			menu.panels[0]["rows"].append("Tulips × %d" % i)
+		menu._keys.opened()
+		menu._draw()
+		menu._draw_panels()
+		shop.close()
+		var what := "a long menu of %s" % link.shown_text(about)
+		var boxes := [menu._box, menu._have, inspect._box]
+		await _judge(what, boxes)
+		await _reached(what, menu._scroll)
+		if about == ME:
+			await _reached("what you have, a long list", menu._have_scroll)
+			_set_in("a long name you carry", menu._have_list, LONG)
+		await _keeps_place(what, menu)
+		var said := PackedStringArray()
+		for i in 60:
+			said.append(LONG)
+		menu.close()
+		inspect.present("Grace Liu", said)
+		await _judge("a long inspect panel", boxes)
+		await _reached("a long inspect panel", inspect._scroll)
+		await _wheels("a long inspect panel", inspect)
+		await _still(what, boxes)
+		await _opens_on_a_late_entry(what, menu)
+		await _long_shop(about, menu, shop, boxes)
+		for panel: Node in [inspect, board, shop, menu]:
+			panel.free()
+	link.client.free()
+	link.free()
+	_hud.free()
+
+
+## The first entry that can be chosen is the 25th of 40: the menu opens with it in sight, because Enter does it.
+func _opens_on_a_late_entry(what: String, menu: SliceOfferMenu) -> void:
+	menu.subject = menu.link.client.observer
+	menu.entries = []
+	for i in 40:
+		menu.entries.append({"index": i, "label": "Give something", "enabled": i >= 24, "available": true,
+			"action_type": "act-%d" % i, "target": null, "about": "", "kind": "complete", "affordance": {}})
+	menu._box.visible = true
+	menu._keys.opened()
+	menu._scroll.scroll_vertical = 0
+	menu._draw()
+	for i in 6:
+		await process_frame
+	var focused := root.gui_get_focus_owner()
+	if focused == null or focused.get_parent() != menu._list or focused.get_index() != 24 \
+			or not menu._scroll.get_global_rect().grow(1.0).encloses(focused.get_global_rect()):
+		_fail("%s: it opens with %s chosen, out of sight; the list stands at %d"
+			% [what, focused, menu._scroll.scroll_vertical])
+	else:
+		print("[PASS] %s: it opens with its 25th entry chosen and in sight" % what)
+
+
+## A shop with 40 kinds of goods beside a short menu: every row can be reached, also when it is drawn anew.
+func _long_shop(about: String, menu: SliceOfferMenu, shop: SliceTradePanel, boxes: Array) -> void:
+	var what := "a shop with 40 rows, menu of %s" % menu.link.shown_text(about)
+	_fill(menu, shop, about, 4)
+	for i in 36:
+		shop.rows.append(shop.rows[i % 4].duplicate())
+	shop.rows[39]["text"] = LONG
+	shop._draw(menu.link.client.latest)
+	await _judge(what, boxes + [shop._box])
+	await _reached(what, shop._scroll)
+	shop._scroll.scroll_vertical = 200
+	await process_frame
+	shop._draw(menu.link.client.latest)
+	for i in 4:
+		await process_frame
+	if shop._scroll.scroll_vertical != 200:
+		_fail("%s: drawn anew, the list moves from 200 to %d" % [what, shop._scroll.scroll_vertical])
+
+
+func _reached(what: String, scroll: MineWorldFittedScroll) -> void:
+	var sight: Dictionary = await scroll.scrolled_into_sight()
+	if scroll.cut_off() <= 0.0 or sight["reached"] != sight["lines"]:
+		_fail("%s: %s can be scrolled into sight, %d pixels do not fit" % [what, sight, scroll.cut_off()])
+	else:
+		print("[PASS] %s: all %d lines can be reached" % [what, sight["lines"]])
+
+
+## Every row of the wrapped line `text` starts at the same place, further in than the heading.
+func _set_in(what: String, list: Container, text: String) -> void:
+	for line: Node in list.get_children():
+		if line is Label and line.text == text and not line.is_queued_for_deletion():
+			var starts := MineWorldIndent.row_starts(line)
+			if starts.size() < 2 or starts[0] < 8.0 or starts.count(starts[0]) != starts.size():
+				_fail("%s: its rows start at %s" % [what, starts])
+			else:
+				print("[PASS] %s: its %d rows start at %.0f" % [what, starts.size(), starts[0]])
+			return
+	_fail("%s is not drawn" % what)
+
+
+## While a player looks around the mouse has no place on the screen: the wheel scrolls the inspect panel all the same.
+func _wheels(what: String, inspect: SliceInspectPanel) -> void:
+	inspect.mouse_looks = func() -> bool: return true
+	var at := []
+	for button: MouseButton in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = true
+		Input.parse_input_event(event)
+		await process_frame
+		at.append(inspect._scroll.scroll_vertical)
+	var notch := SliceInspectPanel.WHEEL_PX
+	if at != [notch, 2 * notch, notch]:
+		_fail("%s: two notches of the wheel down and one up scroll to %s" % [what, at])
+	else:
+		print("[PASS] %s: the wheel scrolls it" % what)
+
+
+func _keeps_place(what: String, menu: SliceOfferMenu) -> void:
+	var fails := _fails
+	for i in 30:
+		await _key(KEY_DOWN)
+	var focused := root.gui_get_focus_owner()
+	if focused == null or focused.get_parent() != menu._list or focused.get_index() < 25 \
+			or not menu._scroll.get_global_rect().grow(1.0).encloses(focused.get_global_rect()):
+		_fail("%s: after 30 presses of the arrow key the focus is on %s, out of sight" % [what, focused])
+		return
+	var index := focused.get_index()
+	# Where the arrow keys led, and with the wheel turned back to the top, where the focus is out of sight.
+	for wheeled in [0, -2000]:
+		menu._scroll.scroll_vertical += wheeled
+		await process_frame
+		var before := menu._scroll.scroll_vertical
+		menu.entries[0]["label"] += "."
+		menu._draw()
+		for i in 4:
+			await process_frame
+		focused = root.gui_get_focus_owner()
+		if focused == null or focused.get_index() != index or menu._scroll.scroll_vertical != before:
+			_fail("%s: a new answer moves the focus from %d to %s and the list from %d to %d" % [what, index,
+				focused, before, menu._scroll.scroll_vertical])
+	if fails == _fails:
+		print("[PASS] %s: the arrow keys scroll, and a new answer leaves the list where it was" % what)
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
 
 
 ## Panels open at the same time: N, B or Tab, and the inspect key do not shut each other out.
@@ -202,14 +390,28 @@ func _message(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
 	for part: Node in [menu, shop, board, talk]:
 		root.add_child(part)
 	SliceHudPanel.give_way(menu.boxes() + shop.boxes() + board.boxes())
-	var over := [menu._box, menu._have, shop._box, board._box, talk.line._box]
+	var quiet := func() -> void:
+		_hud._captions.clear()
+		_hud._show_captions()
+	# The first caption makes the label.
+	_hud.caption(LINES["wide"][3])
+	quiet.call()
+	var over := [menu._box, menu._have, shop._box, board._box, talk.line._box, _hud._caption]
 	for said: String in ["You bought Bread", "Not bought: they are too far away from you now",
 			"Not posted: the notice is longer than this world allows, and you have posted three today"]:
-		for open: String in ["", "the menu of Grace, 8 entries", "my menu, 8 entries", "my menu, 14 entries", "a long board"]:
+		for open: String in ["", "the menu of Grace, 8 entries", "my menu, 8 entries", "my menu, 14 entries", "a long board",
+				"three speech captions"]:
 			for typing in [false, true]:
 				_hud.toast(said)
+				if said == "You bought Bread":
+					# It is being read already when the panel opens over it.
+					for i in 5:
+						await process_frame
 				if open.contains("menu"):
 					_fill(menu, shop, GRACE if open.contains("Grace") else ME, 14 if open.contains("14") else 8)
+				if open.contains("captions"):
+					for i in 3:
+						_hud.caption(LINES["wide"][3], 60.0)
 				board._box.visible = open.contains("board")
 				board.rows = _notices(80)
 				board._draw(link.client.latest)
@@ -220,12 +422,21 @@ func _message(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
 				for i in 6:
 					await process_frame
 				_message_reads(what, message, over)
+				if open == "" and typing:
+					# Read on where it stands: the line closes, and only something in that very place moves it.
+					var stood := message.position
+					talk.line.cancel()
+					for i in 3:
+						await process_frame
+					if message.position != stood:
+						_fail("%s: it jumps when the line closes: %s, then %s" % [what, stood, message.position])
 				if open == "" and not typing and absf(message.get_global_rect().end.y - (VIEW.y - 120.0)) > 1.0:
 					_fail("%s: it left its place: %s" % [what, message.get_global_rect()])
 				talk.line.cancel()
 				menu.close()
 				shop.close()
 				board._box.visible = false
+				quiet.call()
 	for part: Node in [talk, board, shop, menu]:
 		part.free()
 
@@ -302,7 +513,8 @@ func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int
 	menu.entries = []
 	for i in rows:
 		menu.entries.append({"index": i, "label": "Give something (not now: too far away)  ·  needs 1.5 m",
-			"enabled": i % 3 != 2, "available": i % 3 == 0})
+			"enabled": i % 3 != 2, "available": i % 3 == 0, "action_type": "act-%d" % i, "target": null, "about": "",
+			"kind": "complete", "affordance": {}})
 	menu.panels = [{"title": "What you have", "rows": ["Bread × 3", "Coffee × 1 (2 of 4 portions left)", "Tulips × 12"]}]
 	menu._box.visible = true
 	menu._have.visible = menu._self
