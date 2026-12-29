@@ -421,6 +421,19 @@ fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
     );
 }
 
+/// #1170: a resident who has got up, or sets off from standing, turns as fast as a person does, never in one frame
+/// (`clients/3d-spike/scripts/checks/figure_turns_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_resident_turns_as_fast_as_a_person() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/figure_turns_check.gd",
+        "figure_turns_check: PASS",
+    );
+}
+
 /// #1149: on a slope a drawn rail falls with the ground, and so does what the camera meets of it
 /// (`clients/3d-spike/scripts/checks/rail_slope_check.gd`).
 #[test]
