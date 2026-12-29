@@ -4113,7 +4113,8 @@ A 3D pack that casts characters may also carry `characters/casting.yaml`. Per ca
 - the quality-tier control and band;
 - the licence policy.
 
-The rules are in `.structured-coding/plans/mvp0/step-26-cast.md` §7.4b.2 (`ARC-134`, which S26-src2 writes into `DECISIONS.md`).
+The rules are in `.structured-coding/plans/mvp0/step-26-cast.md` §7.4b.2 (`ARC-134`, which also says how much
+of this is built).
 
 The population profile and its seed are not in it. They are the world's own data, read through the
 `attributes` pack (step 30).

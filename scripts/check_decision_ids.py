@@ -47,29 +47,10 @@ HEADING = re.compile(r"^## ((?:ARC|DEP)-\d+)\b(.*)$")
 CITED = re.compile(r"\b(ARC|DEP)-(\d+(?:/\d+)*)\b")
 PLANS = ".structured-coding/"
 AWAITED: dict[str, tuple[str, ...]] = {
-    # The cast's client manifest (S26-c1) and the casting convention (S26): built, but the records were never written.
-    "ARC-93": (
-        "clients/3d-spike/ASSETS.md",
-        "clients/3d-spike/PRESENTATION.md",
-        "docs/decisions/DEP-141.md",
-        "docs/decisions/DEP-146.md",
-    ),
-    "ARC-95": (
-        "docs/MODULE_SPEC.md",
-        "docs/decisions/ARC-120.md",
-        "docs/decisions/ARC-123.md",
-        "docs/decisions/DEP-68.md",
-        "presentation/mineworld-default/3D/characters/cast/CASTING.md",
-        "presentation/mineworld-default/3D/characters/cast/CASTING_NOTES.md",
-    ),
-    # Character sources and the casting config (step-26 §§5.6, 7.4b.2): S26-src and S26-src2 write them.
-    "ARC-130": ("docs/MODULE_SPEC.md",),
-    "ARC-134": ("docs/MODULE_SPEC.md",),
-    # Reserved for people who enter and leave a running world (A-1).
+    # Reserved for people who enter and leave a running world (A-1); its record comes with that work (#687).
     "ARC-381": ("docs/decisions/ARC-382.md",),
-    # The body's skin weights (S26-b2) and the wardrobe's runtime in the engine (S32-c).
+    # The body's skin weights: the comparison it was reserved for was never made (DEP-55's note).
     "DEP-53": ("docs/decisions/DEP-55.md", "docs/decisions/DEP-72.md", "docs/decisions/DEP-73.md"),
-    "DEP-75": ("docs/decisions/DEP-74.md",),
 }
 """The ids cited before their record exists, and where. Not a place for a new citation: write the record first."""
 

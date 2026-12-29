@@ -108,7 +108,7 @@ reads it.
   captures.
 - A look key and a character id are each 1–48 bytes of `a`–`z`, `0`–`9` and `-`. A character id names
   the directory `characters/cast/<id>/` in this pack (its `character.yaml`, provenance, brief and
-  approved references; `ARC-93` once S26-c1 records it) and the client resource directory of §1.
+  approved references; `ARC-93`) and the client resource directory of §1.
 - A key the client does not know is ignored with a warning, so a newer pack degrades rather than fails.
   The default pack is held to no unknown key by `scripts/check_cast.py`.
 
