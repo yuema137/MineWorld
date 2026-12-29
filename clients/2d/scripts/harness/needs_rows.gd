@@ -5,8 +5,8 @@ extends SceneTree
 ##
 ##   ROWS <fixture> <locale> <json rows>
 ##
-## A person compares these lines with `tests/fixtures/observations/needs/rows.<locale>.txt`, which was
-## written by hand from the fixtures. The 3D probe prints the same lines for the same fixtures.
+## `tools/cli/tests/needs_rows_parity.rs` compares these lines with
+## `tests/fixtures/observations/needs/rows.<locale>.txt`, which was written by hand from the fixtures.
 ##
 ##   godot --headless --path clients/2d --script res://scripts/harness/needs_rows.gd -- --fixtures=<dir> --names=<a>,<b>
 ##
