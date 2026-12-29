@@ -47,6 +47,8 @@ const STANDING_MPS := 0.05
 const POLE_FORWARD_M := 0.05
 ## The most the next frame's raise carries of what the IK left under (or over) the ground.
 const BIAS_MAX_M := 0.05
+## Rounding: ground this little above a foot is the ground it is on.
+const AHEAD_MIN_M := 0.001
 
 static var _tunables: Dictionary = {}
 
@@ -264,6 +266,7 @@ func find_ground() -> void:
 		f["y"] = 0.0
 		f["n"] = Vector3.UP
 		var hits := {}
+		var ahead := {}
 		var pts: PackedVector3Array = contact.last_points[side]
 		var drawn: PackedVector3Array = contact.last_points_world[side]
 		if reference_floor and drawn.size() == pts.size():
@@ -296,17 +299,55 @@ func find_ground() -> void:
 				hits[i] = [hit["position"], hit["normal"]]
 				n_sum += n
 				top = maxf(top, p.y)
+			if seat_share <= 0.0:
+				ahead = _ground_ahead(side, pts, drawn, space, up)
 			if not hits.is_empty():
 				f["hit"] = true
 				f["y"] = top
 				f["n"] = n_sum.normalized()
 		f["hits"] = hits
+		f["ahead"] = ahead
 	var gl: float = feet["left"]["y"]
 	var gr: float = feet["right"]["y"]
 	feet["left"]["unreached"] = gl - gr > t["max_step_m"]
 	feet["right"]["unreached"] = gr - gl > t["max_step_m"]
 	contact.ground_left = gl
 	contact.ground_right = gr
+
+
+## The ground where each ray point will be when the leg could be raised for it: `look_s` further on its own way along the
+## floor. A foot that goes over a step's edge is so raised before it is in the step, as a person lifts it (#1020).
+func _ground_ahead(side: String, pts: PackedVector3Array, drawn: PackedVector3Array, space: PhysicsDirectSpaceState3D,
+		up: Vector3) -> Dictionary:
+	var t := tunables()
+	var look_s: float = 1.0 / (t["influence_per_s"] * time_lapse) + 1.0 / Engine.physics_ticks_per_second
+	var going: PackedVector3Array = feet[side].get("going", PackedVector3Array())
+	var out := {}
+	if going.size() != drawn.size():
+		return out
+	for i in ray_points(pts):
+		var way := going[i] * look_s
+		way -= up * way.dot(up)
+		var q := PhysicsRayQueryParameters3D.create(drawn[i] + way + up * t["ray_up_m"],
+			drawn[i] + way - up * t["ray_down_m"], Build.LAYER_WORLD)
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty() and up.angle_to(hit["normal"]) <= deg_to_rad(t["max_foot_tilt_deg"]):
+			out[i] = hit["position"]
+	return out
+
+
+## How far the foot must rise to clear the ground it is coming to ([method _ground_ahead]), at the height it has now.
+## 0 when it clears it, or when that ground is higher than a step.
+func _need_ahead(side: String) -> float:
+	var pts: PackedVector3Array = contact.last_points_world[side]
+	var to_floor := human.global_transform.affine_inverse()
+	var ahead: Dictionary = feet[side].get("ahead", {})
+	var need := 0.0
+	for i: int in ahead:
+		var ground := to_floor * (ahead[i] as Vector3)
+		if ground.y - float(feet["right" if side == "left" else "left"]["y"]) <= tunables()["max_step_m"]:
+			need = maxf(need, ground.y - (to_floor * pts[i]).y)
+	return need
 
 
 ## Planted and influence, once per drawn frame (the animation advances once per frame, not once per physics tick,
@@ -334,9 +375,16 @@ func _update_planted(delta: float) -> void:
 				low = i
 		if prev.size() == world.size() and not world.is_empty() and delta > 0.0:
 			speed = (world[low] - prev[low]).length() / delta
+		var going := PackedVector3Array()
+		if prev.size() == world.size() and delta > 0.0:
+			for i in world.size():
+				going.append((world[i] - prev[i]) / delta)
+		f["going"] = going
 		f["prev"] = world
 		f["planted"] = held or speed <= share * body_speed
-		var want := 1.0 if near and f["planted"] and not f["unreached"] else 0.0
+		f["need_ahead"] = _need_ahead(side) if near else 0.0
+		var meets: bool = f["need_ahead"] > AHEAD_MIN_M
+		var want := 1.0 if near and (f["planted"] or meets) and not f["unreached"] else 0.0
 		f["influence"] = move_toward(f["influence"], want, t["influence_per_s"] * time_lapse * delta)
 		(_ik[side] as SkeletonModifier3D).influence = f["influence"]
 
@@ -392,7 +440,7 @@ func _on_settled() -> void:
 			# a foot that is leaving the ground (no longer planted) is never pulled back down while its influence
 			# ramps out; it is only kept out of the ground
 			if not f["planted"]:
-				raise = maxf(raise, 0.0)
+				raise = maxf(raise, f["need_ahead"])
 			# a foot higher than a swing foot's lowest clearance is swinging, whatever its drift says: never lowered more.
 			# Not for a body seated and still (the seated loop: the seat fit wholly in, no transition playing) on a set
 			# whose take rests the feet on the floor: its planted feet are not swinging, and the fit keeps them on the
