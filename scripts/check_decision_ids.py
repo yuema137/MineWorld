@@ -178,8 +178,7 @@ def self_test() -> int:
             problem.startswith("docs/planted.md:1: ARC-9999 is cited")
             for problem in check({"docs/planted.md": "ARC-9999"})[0]
         ),
-        "the ids that await a record are these": set(AWAITED)
-        == {"ARC-93", "ARC-95", "ARC-130", "ARC-134", "ARC-381", "DEP-53", "DEP-75"},
+        "the ids that await a record are these": set(AWAITED) == {"ARC-381", "DEP-53"},
     }
     for name, holds in whole.items():
         if not holds:
