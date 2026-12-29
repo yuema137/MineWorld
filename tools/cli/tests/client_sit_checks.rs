@@ -433,6 +433,17 @@ fn a_rail_on_a_slope_falls_with_the_ground() {
     );
 }
 
+/// #1181: every seat the client draws lies where it was measured, whatever else its scripts, models and bindings change.
+#[test]
+#[ignore = "starts Godot"]
+fn every_seat_is_drawn_where_it_was_measured() {
+    run(
+        THREE_D,
+        "res://scripts/checks/seats_drawn_check.gd",
+        "seats_drawn_check: PASS",
+    );
+}
+
 /// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
 /// boulder of Lakeside stands on the ground drawn under it
 /// (`clients/3d-spike/scripts/checks/things_on_ground_check.gd`).
