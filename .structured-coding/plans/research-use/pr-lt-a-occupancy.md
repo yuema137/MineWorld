@@ -1019,12 +1019,15 @@ MERGE AUTHORITY:         never without explicit authorization
   the keys are held). **DEV-a-2** — it had no issue; opened #857 (3D client: hold the body at a doorway until the
   crossing is accepted). **RP-a interaction** — recorded in this design's §10 and in `pr-research-parity.md` §9:
   whichever of RP-a and LT-a lands second moves `turned_away`, M-a1, M-a2 and M-a6 into `clock.rs`.
-- 2026-12-28, **N1 done** (#858): the 2D client's held keys ask for a refused crossing once; again after a release, or
-  after the body went away from that doorway and back. `client_2d_occupancy` (macOS, by hand): PASS, one request and
-  one toast over the 20 s hold (before: about 200), and two requests for a new press with a walk away and back. The
-  drawn body is never past the doorway's own point (`beyond_door_m` ≤ 0), which takes the place of the footprint
-  measure left INCONCLUSIVE in C4: in this fixture the shop's footprint covers the street in front of its door, so the
-  body holds about 1.8 m short of it. The reason of the refusal is not looked at, and no rule is in the client.
+- 2026-12-28, **N1 done** (#858): the 2D client's held keys no longer ask for a refused crossing at every answer. They
+  repeat it every 5 s of wall time, so the player is shown the answer again and walks in once there is room; at once after
+  a release, or after the body went away from that doorway and back. `clients/shared/doors/refused_doors.gd` holds that
+  memory for both clients; it is input repeat and never looks at the reason. Review #1029: F1 (the fault stayed at x8 and
+  faster), F2 (stuck without knowing why), F3 (a dropped connection), F6 (released and pressed before the answer) are
+  repaired; F4: the body also waits on this side while the first crossing is being answered. `client_2d_occupancy` measures
+  that the drawn body never passes the doorway's own point (`beyond_door_m` ≤ 0), in place of the footprint measure
+  left INCONCLUSIVE in C4: in this fixture the shop's footprint covers the street in front of its door, so the body holds
+  about 1.8 m short of it.
 
 - 2026-12-14, **DEV-a-9 implementation — people passing through may cross (§3.3a, `ARC-394` note).**
   `systems/bodies/src/occupancy.rs`: `admits` reads the walker's route from movement's `Walking::legs` (by type, as

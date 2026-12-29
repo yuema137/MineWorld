@@ -60,8 +60,8 @@ func step(s: Dictionary) -> Variant:
 ## are reported as said, so a test can find the server's reason worded from the shared catalog. Nothing
 ## here decides anything: the keys are the player's, every answer is the server's (§3.6, N1).
 ##
-## With `away_and_back` > 0 the held keys then lead away from the doorway for that many seconds and back for as
-## long again and a half, with no frame without a key. `beyond_door_m` is the farthest the drawn body came past the
+## With `away_and_back` > 0 the held keys then lead away from the doorway for that many seconds and back for a
+## little longer, with no frame without a key. `beyond_door_m` is the farthest the drawn body came past the
 ## doorway's own point, on the way in. `crossings_asked` counts the crossings the walker asked for.
 func _hold_into_doorway(tag: String, seconds: float, away_and_back: float) -> String:
 	var here: String = app.walker.body_place
@@ -90,7 +90,7 @@ func _hold_into_doorway(tag: String, seconds: float, away_and_back: float) -> St
 	var legs: Array = []   # [when it starts, the way]: the held keys change without a release
 	if away_and_back > 0.0:
 		legs = [[drive._now() + seconds, -toward], [drive._now() + seconds + away_and_back, toward]]
-		seconds += away_and_back * 2.5
+		seconds += away_and_back * 2.2
 	var frames := 0
 	var elsewhere := 0
 	var closest_other := INF

@@ -17,8 +17,8 @@ extends Node
 ## an eighth of a second of travel when that is longer, at most STRIDE_M (`PROTOCOL.md` §6.2) — or
 ## REPORT_TURN_DEG, never running more than a stride ahead of the last accepted position. A `move` of the
 ## player's own ends any walk on the server, so the keys end the followed walk here too. On key release the
-## body reports once. A doorway crossing the world refuses is asked for once per press: the body holds at the
-## door until the keys are released or have taken it away and back (#858).
+## body reports once. A doorway crossing the world refuses is not asked for again at every answer: held keys
+## repeat it every few seconds (`MineWorldRefusedDoors`, #858), and the body is drawn on this side meanwhile.
 ##
 ## Positions are plan metres (`projection.gd`); requests are built in the place's own millimetres by
 ## `town.local_in` and sent by `intents.gd`, the only script that submits.
@@ -56,8 +56,8 @@ const DOOR_PICK_M := 0.8
 ## is DOOR_REARM_M from where it last crossed, so arriving through one does not bounce back.
 const DOOR_STEP_M := 0.6
 const DOOR_REARM_M := 1.0
-## Input that passes this close to a doorway leads into it: a body at a doorway the world refused is held only
-## against such input (`body.default_radius`, 250 mm), so it can still walk by.
+## Input that passes this close to a doorway leads into it: at a doorway the body waits at or was refused, it is
+## held only against such input (`body.default_radius`, 250 mm), so it can still walk by.
 const DOOR_WAY_IN_M := 0.25
 ## A walk whose observations stop reflecting its `walk-to` is not followed blind: after this many wall
 ## milliseconds without one, the walk ends here.
@@ -110,10 +110,8 @@ var _stale_until_ms := 0
 ## Whether walking onto a doorway with the keys steps through it (see DOOR_REARM_M).
 var _doors_armed := true
 var _crossed_at := Vector2.ZERO
-## The doorway the world refused while the keys were held, `{to, here, reach}` ({} for none): the place it leads
-## to, its point, and how far from it the body has to go before it is asked for again. The keys' release forgets
-## it too, so a held key asks once and a new press asks anew (#858). The reason is never looked at.
-var _refused_door: Dictionary = {}
+## The doorways the world refused to the keys held now, and when each is asked for again.
+var _refused := MineWorldRefusedDoors.new()
 ## How many crossings the keys asked for (reported by the drive).
 var crossings_asked := 0
 var _keys_held := false
@@ -235,6 +233,7 @@ func abandon() -> String:
 	_pacing = false
 	_token = ""
 	_step = {}
+	_refused.forget()
 	_reconcile_next = true
 	return unanswered
 
@@ -265,6 +264,7 @@ func resolved(token: String, result: Dictionary, action_id: String = "") -> void
 				body_place = accepted_place
 				if step.get("crossing", false):
 					_doors_armed = false
+					_refused.forget()
 					_crossed_at = accepted_plan
 			else:
 				_refused_stride(step)
@@ -282,13 +282,12 @@ func refused(token: String) -> void:
 			_refused_stride(step)
 
 
-## A key-driven `move` was refused: the next observation puts the body where the world says, and a crossing
-## is not asked for again while the same keys are held at that doorway.
+## A key-driven `move` was refused: the next observation puts the body where the world says (the last accepted
+## position). A crossing refused to keys that were released since says nothing about the keys held now.
 func _refused_stride(step: Dictionary) -> void:
 	_reconcile_next = true
-	if step.get("crossing", false) and _keys_held:
-		var here: Vector2 = step["door"]
-		_refused_door = {"to": step["place"], "here": here, "reach": body_plan.distance_to(here) + DOOR_REARM_M}
+	if step.get("crossing", false) and not step.get("released", false):
+		_refused.refused(step["place"], step["door"], [body_plan, accepted_plan], Time.get_ticks_msec())
 
 
 func _refused_walk() -> void:
@@ -321,7 +320,9 @@ func _process(delta: float) -> void:
 		return
 	if _keys_held:
 		_keys_held = false
-		_refused_door = {}
+		_refused.forget()
+		if not _step.is_empty():
+			_step["released"] = true
 		_report_on_release = true
 	if _report_on_release and _token == "":
 		# Keys released: report where the body stopped, if it moved since the last accepted position.
@@ -411,25 +412,13 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	var next := body_plan + direction * drawn_speed() * dt
 	if not _doors_armed and body_plan.distance_to(_crossed_at) > DOOR_REARM_M:
 		_doors_armed = true
-	if not _refused_door.is_empty() and body_plan.distance_to(_refused_door["here"]) > float(_refused_door["reach"]):
-		_refused_door = {}
-	if _leads_into_refused(next, direction):
-		next = body_plan
+	_refused.moved(body_plan)
 	if _doors_armed and _token == "":
-		# Walking onto a disclosed doorway: ask for the crossing to its `there` (F-10).
-		var door := _doorway_near(next, DOOR_STEP_M)
-		if not door.is_empty() and not _is_refused(door):
+		var door := _doorway_ahead(next)
+		if not door.is_empty() and _refused.may_ask(door["to"], Time.get_ticks_msec()):
 			_ask_crossing(door)
 			return
-	if next.distance_to(accepted_plan) <= STRIDE_M:
-		var into: String = town.place_at(next, body_place)
-		var through: Dictionary = town.passage(body_place, into) if into != body_place else {}
-		if not through.is_empty() and _token == "" and _doors_armed and not _is_refused(through):
-			# Stepping into another place: ask for the crossing through its disclosed doorway.
-			var door: Vector2 = town.to_plan(body_place, {"x": through["here"].x, "y": through["here"].y})
-			if body_plan.distance_to(door) <= STRIDE_M:
-				_ask_crossing(through)
-				return
+	if not _holds_at_a_door(next, direction) and next.distance_to(accepted_plan) <= STRIDE_M:
 		body_plan = next
 		_goal = next
 	if _token == "":
@@ -440,24 +429,43 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 			_send_move({"place": body_place, "plan": body_plan, "crossing": false})
 
 
+## The disclosed doorway a step to `next` leads through, or {}: one the body walks onto (F-10), else the doorway,
+## less than a stride away, of the place the step enters.
+func _doorway_ahead(next: Vector2) -> Dictionary:
+	var near := _doorway_near(next, DOOR_STEP_M)
+	if not near.is_empty() or next.distance_to(accepted_plan) > STRIDE_M:
+		return near
+	var into: String = town.place_at(next, body_place)
+	var through: Dictionary = town.passage(body_place, into) if into != body_place else {}
+	if through.is_empty() or body_plan.distance_to(_point_of(through)) > STRIDE_M:
+		return {}
+	return through
+
+
+## Where the doorway `door` of the body's place is, plan metres.
+func _point_of(door: Dictionary) -> Vector2:
+	return town.to_plan(body_place, {"x": door["here"].x, "y": door["here"].y})
+
+
 ## Asks to step through the disclosed doorway `door` of the body's place, to its `there`.
 func _ask_crossing(door: Dictionary) -> void:
 	crossings_asked += 1
 	_send_move({"place": door["to"], "plan": town.to_plan(door["to"], {"x": door["there"].x, "y": door["there"].y}),
-		"crossing": true, "door": town.to_plan(body_place, {"x": door["here"].x, "y": door["here"].y})})
+		"crossing": true, "door": _point_of(door)})
 
 
-func _is_refused(door: Dictionary) -> bool:
-	return not _refused_door.is_empty() and door["to"] == _refused_door["to"]
-
-
-## Whether walking on to `next` would draw the body through the doorway the world refused.
-func _leads_into_refused(next: Vector2, direction: Vector2) -> bool:
-	if _refused_door.is_empty():
-		return false
-	var to_door: Vector2 = _refused_door["here"] - body_plan
-	return to_door.dot(direction) > 0.0 and (absf(to_door.cross(direction)) < DOOR_WAY_IN_M
-		or town.place_at(next, body_place) == _refused_door["to"])
+## Whether walking on to `next` would draw the body through a doorway that is not open to it: one whose crossing is
+## asked for and not answered yet, or one the world refused.
+func _holds_at_a_door(next: Vector2, direction: Vector2) -> bool:
+	var closed := _refused.points()
+	if _step.get("crossing", false):
+		closed[_step["place"]] = _step["door"]
+	for to in closed:
+		var to_door: Vector2 = closed[to] - body_plan
+		if to_door.dot(direction) > 0.0 and (town.place_at(next, body_place) == to and to_door.length() <= STRIDE_M
+				or next.distance_to(closed[to]) <= DOOR_STEP_M and absf(to_door.cross(direction)) < DOOR_WAY_IN_M):
+			return true
+	return false
 
 
 func _keys() -> Vector2:
