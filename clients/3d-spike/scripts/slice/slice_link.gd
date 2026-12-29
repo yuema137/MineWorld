@@ -249,7 +249,6 @@ func _say_of_the_end(log_line: String, key: String, args: Dictionary, log_detail
 
 func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
 	_ended = null
-	_told.clear()
 	# A new world instance: what was learned of the last one, and drawn from it, is dropped.
 	instance = String(world.get("instance", ""))
 	if _instance != "" and instance != _instance:
