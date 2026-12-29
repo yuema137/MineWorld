@@ -8,7 +8,7 @@
 ##
 ##     kind bound              -> the bound model, centred on `at`, yaw = front - facing; with
 ##                                `repeat: true` copied along its solids' longer side to fill it
-##     kind bound to a `form`  -> a generic form (`table`, `hull`, `stone`) built over its own solids in the
+##     kind bound to a `form`  -> a generic form (`table`, `hull`, `stone`, `pump`) built over its own solids in the
 ##                                binding's material, for a piece the model library has no model of
 ##     a `.`-prefix bound      -> that binding (`chair.painted` -> `chair`)
 ##     nothing bound           -> a plain box over each of its solids, and an `unbound` row in the
@@ -233,9 +233,8 @@ func build(node: Node3D, place: String, shape: Dictionary, frame: Vector3,
 
 
 ## The height (scene y) furnishing `key` of `shape` stands at, the place's frame origin at `frame`: the
-## lowest terrain `depiction` draws under its middle and its solids' corners, so that on a slope no side of
-## it hangs in the air. The place's floor where no terrain is drawn. It is the terrain in a room too: in a
-## world with terrain whose rooms' floors lie off it, this must learn the room's floor first (none does).
+## lowest ground `depiction` draws under its middle and its solids' corners (terrain, a deck, a platform or a
+## room's floor), so that on a slope no side of it hangs in the air. The place's floor where no terrain is drawn.
 static func foot_of(frame: Vector3, shape: Dictionary, key: String, depiction: SliceDepiction) -> float:
 	if depiction == null or is_nan(depiction.terrain_under(frame.x, frame.z)):
 		return frame.y
@@ -300,6 +299,8 @@ func _repeat(node: Node3D, m: Node3D, b: Dictionary, own: Array, origin: Vector3
 ##          the cradle's two chocks `cradle_m` tall under it
 ##   stone  a boulder that fills the solid from side to side and up to its height, `sunk_m` deep in the
 ##          ground; each has a shape of its own, by its place
+##   pump   an iron hand pump on a base of `material` that covers the solid's footprint, as high as the solid, its
+##          spout on the side it faces
 ## Returns the node the piece hangs under.
 func _form(node: Node3D, form: String, b: Dictionary, own: Array, origin: Vector3, yaw: float) -> Node3D:
 	var piece := Node3D.new()
@@ -323,6 +324,8 @@ func _form(node: Node3D, form: String, b: Dictionary, own: Array, origin: Vector
 				_hull(piece, c, box[1], box[2], h, float(b.get("cradle_m", 0.3)), yaw, mat)
 			"stone":
 				_stone(piece, c, Vector3(box[1], h, box[2]), float(b.get("sunk_m", 0.1)), mat)
+			"pump":
+				_pump(piece, c, Vector3(box[1], h, box[2]), yaw, mat)
 			_:
 				Build.box(piece, c + Vector3(0, h * 0.5, 0), Vector3(box[1], h, box[2]), mat)
 	return piece
@@ -338,6 +341,23 @@ static func _stone(g: Node3D, c: Vector3, size: Vector3, sunk: float, mat: Mater
 	stone.transform = Transform3D(Basis.from_scale(fit), c + Vector3.UP * (size.y - sunk) * 0.5 - drawn.get_center() * fit)
 	g.add_child(stone)
 	Build.camera_hull(g, AABB(c - Vector3(size.x, 0.0, size.z) * 0.5, size))
+
+
+## A hand pump inside the box of `size` standing on `c`: the base, the barrel with its cap, the spout toward `yaw`'s
+## forward and the handle behind it.
+static func _pump(g: Node3D, c: Vector3, size: Vector3, yaw: float, base: Material) -> void:
+	var iron := SlicePalette.iron()
+	var fwd := Vector3(sin(yaw), 0, cos(yaw))
+	var half := minf(size.x, size.z) * 0.5
+	var head := size.y * 0.8
+	Build.box(g, c + Vector3.UP * size.y * 0.05, Vector3(size.x, size.y * 0.1, size.z), base)
+	Build.cyl(g, c, half * 0.2, half * 0.24, head, iron)
+	Build.cyl(g, c + Vector3.UP * head, half * 0.3, half * 0.3, size.y * 0.05, iron)
+	Build.cyl(g, c + Vector3.UP * (head + size.y * 0.05), 0.012, half * 0.24, size.y * 0.15, iron)
+	Build.box(g, c + fwd * half * 0.5 + Vector3.UP * size.y * 0.62, Vector3(0.05, 0.05, half * 0.8), iron, yaw)
+	Build.box(g, c + fwd * half * 0.82 + Vector3.UP * size.y * 0.58, Vector3(0.05, size.y * 0.09, 0.05), iron, yaw)
+	Build.box(g, c - fwd * half * 0.5 + Vector3.UP * size.y * 0.86, Vector3(0.03, 0.03, half * 0.9), iron, yaw)
+	Build.box(g, c - fwd * half * 0.9 + Vector3.UP * size.y * 0.67, Vector3(0.03, size.y * 0.4, 0.03), iron, yaw)
 
 
 ## A hull over a footprint of `w` x `d` (scene x, z), `h` tall, standing on a cradle `cradle` tall; the

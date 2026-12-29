@@ -2,6 +2,9 @@
   "about": "Independent pre-authoring S34-B geometry/engine measurements at 4ce72437; no expected target is derived from depiction displacement. Central drawing anchors only; S34-f owns body/foot/arm clearance. Original measurement reports reviewed PASS; operator approved 2026-11-22. Triangle coordinates are source mesh metres normalized to whole-mesh XZ center/lowest Y; engine import differs <0.066 mm. Legacy executable outputs captured before code change.",
   "repins": {
     "method": "A pin is re-recorded only when the source changed without moving a seat surface. For each stale path: (1) show the old pin is the file before the change (`git show <rev>:<path> | shasum -a 256` equals the old value); (2) show the change (`git diff <rev> <merge> -- <path>`) touches nothing the measurement reads; (3) put the new `shasum -a 256 <path>`; (4) run `sit_pose_check` (client_sit_checks). Otherwise re-measure.",
+    "2026-12-29 (#1181)": [
+      "The hashes of the drawing scripts, furnishings.yaml, contact.json, sit_zones.json and the places were taken out: what they decide about a seat is measured under `drawn`. Only the hashes of the three measured chair models stay. Four were stale: furnishings.gd and props.gd (#1155), furnishings.yaml (#1153, #1155), pieces.gd (#1166); each old hash equals its file before that change. All 47 seats measured before (232679b12) and after (ae81da691) the three changes are the same: height to 0.1 mm, reach to 5 mm."
+    ],
     "2026-12-08 (#781, PR #783)": [
       "worlds/lakeside/places/{bakery,pier,square,station,station-platform}.yaml: old pins 9f53a5a9e6d5.., fc286e82a03a.., 1ea5fc6270f5.., 75d80cb81c30.., 3d06017bacaf.. equal each file at 842f699d4^ (before #601); #601 (842f699d4) changed only `name:` (a string to {default, forms.zh_Hans})",
       "clients/3d-spike/scripts/slice/furnishings.gd: old pin 1eacc2bfd585.. equals the file at ec19501e3 (#608's branch before its client-rules fix); #608 (da08e17f5) changed only the sit-points read, obs.component_value(here, \"sit-points\") to MineWorldSitRule.disclosed_of(obs), the same value"
@@ -11,20 +14,9 @@
     ],
     "2026-12-29 (#1058, PR #1115)": [
       "clients/3d-spike/assets/characters/sit_zones.json: old pin d0806c50735c.. equals the file at 848323f2b (main before #1115); `cast.py sit-gates --zones --write` over every body with the new seated loop of sit_stool_lib.glb changed measured reaches by at most 3.4 mm (leg_played_lateral_by_forward_m band 0.65, 0.2550 -> 0.2584 m); trunk_back_by_height_m behind the back slats (0.055-0.385 m) by at most 0.8 mm; no seat height, seat depth or drawing anchor is read from them"
-    ],
-    "2026-12-29 (#1186)": [
-      "clients/3d-spike/assets/characters/sit_zones.json: old pin 1a2c7a91d468.. equals the file at 318239c92 (before this recording); `cast.py sit-gates --zones --write` over every body, seated with the skin under its hips on the seat and no longer on the hem of its clothes, moved measured reaches by at most 20.8 mm (seat 0.45 m, leg_lateral_by_forward_m band 0.15, 0.2370 -> 0.2162 m) and trunk_back_by_height_m by at most 12.1 mm; no seat height, seat depth or drawing anchor is read from them"
     ]
   },
   "source_sha256": {
-    "worlds/social-cafe/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
-    "worlds/market-town/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
-    "clients/3d-spike/assets/models/contact.json": "732ff8dfca0d3538007a57917cf2e5e486208688875d8b34543a2977085c0645",
-    "clients/3d-spike/scripts/slice/dressing.gd": "d287550e7693ba914c96fa31797917e4283343a3a47c269a85a0670e17d36a3b",
-    "clients/3d-spike/scripts/slice/settle.gd": "b1bceda65064507458c8689d9f4f96c63bbc5479030f9d696461eadb3c606f59",
-    "clients/3d-spike/scripts/slice/furnishings.gd": "f82fa7897b1c7a5493cffc4b37b8f5c95aac8c28a683260c3ee153b31324ee32",
-    "clients/3d-spike/scripts/props.gd": "24475bd23bd785e16b044c051a233b148ac1a503c9ea158642677cca6d8f451d",
-    "presentation/mineworld-default/3D/furniture/furnishings.yaml": "6c5de9bf7ca7f5e5b339ebbd5580e494849c4e36c89e0c684b5bebbe9576af39",
     "clients/3d-spike/assets/models/dining_chair_02/dining_chair_02.gltf": "88352a44a17319846f61fe03ce75c79fb1849aa508b6a262366c149c1bbd06b8",
     "clients/3d-spike/assets/models/dining_chair_02/dining_chair_02.bin": "c7f1ef858f73815176d2ab304472a69ccf6097e971e5258eb924a75f841d4af5",
     "clients/3d-spike/assets/models/dining_chair_02/dining_chair_02.gltf.import": "72bb69c01010b64ce2b7af5fc5344786217b7edcc416a008ab5611f2e596ea64",
@@ -33,15 +25,58 @@
     "clients/3d-spike/assets/models/painted_wooden_chair_01/painted_wooden_chair_01.gltf.import": "8debb124ff632dcd0fd5feda84807045172d6fc28650a98d4c19ef8a202ce3fb",
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.gltf": "6a8f92123245268cbb69fc96f305ee710b32a7a06761b143d3049eaabfcbdd32",
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.bin": "2bda85d89beb91097998b25293f10e72686b972aecffd2c14d1b5412cc1da276",
-    "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.gltf.import": "ecd308a8c9e903333c53cbd700e76f6f37a9f8afd9c128440533ba2d377bf7bb",
-    "clients/3d-spike/scripts/station/pieces.gd": "4e007dc2a57e31c140899887f3dc0b3f0f00042145699a637c485575ccaa6a98",
-    "clients/3d-spike/assets/characters/sit_zones.json": "c2969854cd2ee4ce3b04d0cb71d9c9d318e0f96fbf1e2dcf1112ca1dd02c10db",
-    "worlds/lakeside/places/bakery.yaml": "69036c748da6fbc9f28b99a687b0b42e0b7ea4a86df6162853128b435a5edaba",
-    "worlds/lakeside/places/pier.yaml": "14ef6a326833a1066a1a676dc777c34c86e2b2c36752f4f8c1da8aa5eb98106d",
-    "worlds/lakeside/places/square.yaml": "09d56de2b7e0abbeba6c3a0047ac1008980d0d449d2a1d77f8fa7b6ce0ef73f2",
-    "worlds/lakeside/places/station.yaml": "d7703eb87d5d807bc85b70b6a0b90ab108f8d3b53fb600162c29f6378fcbe519",
-    "worlds/lakeside/places/station-platform.yaml": "c0b4e7f85ceca889ddc51eb0325dd044fa033486681e335c411d0e150905ea45"
+    "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.gltf.import": "ecd308a8c9e903333c53cbd700e76f6f37a9f8afd9c128440533ba2d377bf7bb"
   },
+  "drawn_about": "One row per seat, as the 3D client drew it at 232679b12, before #1153, #1155 and #1166: at_mm is where the hips are drawn (place-local, east and north), height_mm the surface over what the furnishing stands on, west to north how far the surface reaches from there (mm, at most 595). `seats_drawn_check` measures them again. A row is recorded anew only when a seat is meant to move: run the check with `-- --record` and take the rows that changed.",
+  "drawn": [
+    {"world": "social-cafe", "point": "window-stools.1", "prop": "stool.1", "at_mm": [3160.0, 1666.9], "height_mm": 689.3, "west": 240, "east": 240, "south": 220, "north": 235},
+    {"world": "social-cafe", "point": "window-stools.2", "prop": "stool.2", "at_mm": [4759.3, 1666.8], "height_mm": 689.3, "west": 235, "east": 240, "south": 220, "north": 235},
+    {"world": "social-cafe", "point": "window-stools.3", "prop": "stool.3", "at_mm": [6358.6, 1666.7], "height_mm": 689.3, "west": 235, "east": 240, "south": 220, "north": 235},
+    {"world": "social-cafe", "point": "table-1.1", "prop": "table.east.chair-w", "at_mm": [4300.1, 3073.5], "height_mm": 453.2, "west": 195, "east": 185, "south": 200, "north": 205},
+    {"world": "social-cafe", "point": "table-1.2", "prop": "table.east.chair-e", "at_mm": [5439.9, 3226.5], "height_mm": 453.2, "west": 185, "east": 195, "south": 205, "north": 200},
+    {"world": "social-cafe", "point": "table-2.1", "prop": "table.north.chair-w", "at_mm": [6498.0, 4450.5], "height_mm": 447.0, "west": 255, "east": 220, "south": 205, "north": 200},
+    {"world": "social-cafe", "point": "table-2.2", "prop": "table.north.chair-e", "at_mm": [7742.0, 4649.5], "height_mm": 447.0, "west": 220, "east": 255, "south": 200, "north": 205},
+    {"world": "social-cafe", "point": "table-3.1", "prop": "table.back.chair-w", "at_mm": [1700.8, 8466.5], "height_mm": 453.2, "west": 190, "east": 185, "south": 195, "north": 200},
+    {"world": "social-cafe", "point": "table-3.2", "prop": "table.back.chair-e", "at_mm": [2839.2, 8633.5], "height_mm": 453.2, "west": 185, "east": 190, "south": 200, "north": 195},
+    {"world": "market-town", "point": "window-stools.1", "prop": "stool.1", "at_mm": [3160.0, 1666.9], "height_mm": 689.3, "west": 240, "east": 240, "south": 220, "north": 235},
+    {"world": "market-town", "point": "window-stools.2", "prop": "stool.2", "at_mm": [4759.3, 1666.8], "height_mm": 689.3, "west": 235, "east": 240, "south": 220, "north": 235},
+    {"world": "market-town", "point": "window-stools.3", "prop": "stool.3", "at_mm": [6358.6, 1666.7], "height_mm": 689.3, "west": 235, "east": 240, "south": 220, "north": 235},
+    {"world": "market-town", "point": "table-1.1", "prop": "table.east.chair-w", "at_mm": [4300.1, 3073.5], "height_mm": 453.2, "west": 195, "east": 185, "south": 200, "north": 205},
+    {"world": "market-town", "point": "table-1.2", "prop": "table.east.chair-e", "at_mm": [5439.9, 3226.5], "height_mm": 453.2, "west": 185, "east": 195, "south": 205, "north": 200},
+    {"world": "market-town", "point": "table-2.1", "prop": "table.north.chair-w", "at_mm": [6498.0, 4450.5], "height_mm": 447.0, "west": 255, "east": 220, "south": 205, "north": 200},
+    {"world": "market-town", "point": "table-2.2", "prop": "table.north.chair-e", "at_mm": [7742.0, 4649.5], "height_mm": 447.0, "west": 220, "east": 255, "south": 200, "north": 205},
+    {"world": "market-town", "point": "table-3.1", "prop": "table.back.chair-w", "at_mm": [1700.8, 8466.5], "height_mm": 453.2, "west": 190, "east": 185, "south": 195, "north": 200},
+    {"world": "market-town", "point": "table-3.2", "prop": "table.back.chair-e", "at_mm": [2839.2, 8633.5], "height_mm": 453.2, "west": 185, "east": 190, "south": 200, "north": 195},
+    {"world": "lakeside", "point": "pier-bench.1", "prop": "bench.head", "at_mm": [800.0, 560.0], "height_mm": 450.0, "west": 350, "east": 595, "south": 260, "north": 190},
+    {"world": "lakeside", "point": "pier-bench.2", "prop": "bench.head", "at_mm": [1400.0, 560.0], "height_mm": 450.0, "west": 595, "east": 595, "south": 260, "north": 190},
+    {"world": "lakeside", "point": "pier-bench.3", "prop": "bench.head", "at_mm": [2000.0, 560.0], "height_mm": 450.0, "west": 595, "east": 595, "south": 260, "north": 190},
+    {"world": "lakeside", "point": "pier-bench.4", "prop": "bench.head", "at_mm": [2600.0, 560.0], "height_mm": 450.0, "west": 595, "east": 595, "south": 260, "north": 190},
+    {"world": "lakeside", "point": "pier-bench.5", "prop": "bench.head", "at_mm": [3200.0, 560.0], "height_mm": 450.0, "west": 595, "east": 345, "south": 260, "north": 190},
+    {"world": "lakeside", "point": "tree-bench-north.1", "prop": "bench.west", "at_mm": [11400.0, 9860.0], "height_mm": 450.0, "west": 495, "east": 595, "south": 255, "north": 135},
+    {"world": "lakeside", "point": "tree-bench-north.2", "prop": "bench.west", "at_mm": [12000.0, 9860.0], "height_mm": 450.0, "west": 595, "east": 495, "south": 255, "north": 135},
+    {"world": "lakeside", "point": "tree-bench-east.1", "prop": "bench.east", "at_mm": [12860.0, 8400.0], "height_mm": 450.0, "west": 255, "east": 135, "south": 295, "north": 595},
+    {"world": "lakeside", "point": "tree-bench-east.2", "prop": "bench.east", "at_mm": [12860.0, 9000.0], "height_mm": 450.0, "west": 255, "east": 135, "south": 595, "north": 595},
+    {"world": "lakeside", "point": "tree-bench-east.3", "prop": "bench.east", "at_mm": [12860.0, 9600.0], "height_mm": 450.0, "west": 255, "east": 135, "south": 595, "north": 295},
+    {"world": "lakeside", "point": "long-table.1", "prop": "long-table.chair-1", "at_mm": [1090.0, 1800.0], "height_mm": 453.7, "west": 225, "east": 150, "south": 195, "north": 195},
+    {"world": "lakeside", "point": "long-table.2", "prop": "long-table.chair-2", "at_mm": [1090.0, 2400.0], "height_mm": 453.7, "west": 225, "east": 150, "south": 195, "north": 195},
+    {"world": "lakeside", "point": "long-table.3", "prop": "long-table.chair-3", "at_mm": [1090.0, 3000.0], "height_mm": 453.7, "west": 225, "east": 150, "south": 195, "north": 195},
+    {"world": "lakeside", "point": "long-table.4", "prop": "long-table.chair-4", "at_mm": [1090.0, 3600.0], "height_mm": 453.7, "west": 225, "east": 150, "south": 195, "north": 195},
+    {"world": "lakeside", "point": "long-table.5", "prop": "long-table.chair-5", "at_mm": [1090.0, 4200.0], "height_mm": 453.7, "west": 225, "east": 150, "south": 195, "north": 195},
+    {"world": "lakeside", "point": "wall-bench.1", "prop": "bench.south", "at_mm": [1900.0, 260.0], "height_mm": 447.5, "west": 370, "east": 595, "south": 100, "north": 20},
+    {"world": "lakeside", "point": "wall-bench.2", "prop": "bench.south", "at_mm": [2500.0, 260.0], "height_mm": 447.5, "west": 595, "east": 595, "south": 100, "north": 20},
+    {"world": "lakeside", "point": "wall-bench.3", "prop": "bench.south", "at_mm": [3100.0, 260.0], "height_mm": 447.5, "west": 595, "east": 595, "south": 100, "north": 20},
+    {"world": "lakeside", "point": "wall-bench.4", "prop": "bench.south", "at_mm": [3700.0, 260.0], "height_mm": 447.5, "west": 595, "east": 595, "south": 100, "north": 20},
+    {"world": "lakeside", "point": "wall-bench.5", "prop": "bench.south", "at_mm": [4300.0, 260.0], "height_mm": 447.5, "west": 595, "east": 595, "south": 100, "north": 20},
+    {"world": "lakeside", "point": "wall-bench.6", "prop": "bench.south", "at_mm": [4900.0, 260.0], "height_mm": 447.5, "west": 595, "east": 595, "south": 100, "north": 20},
+    {"world": "lakeside", "point": "wall-bench.7", "prop": "bench.south", "at_mm": [5500.0, 260.0], "height_mm": 447.5, "west": 595, "east": 595, "south": 100, "north": 20},
+    {"world": "lakeside", "point": "wall-bench.8", "prop": "bench.south", "at_mm": [6100.0, 260.0], "height_mm": 447.5, "west": 595, "east": 370, "south": 100, "north": 20},
+    {"world": "lakeside", "point": "platform-bench-s.1", "prop": "bench.south", "at_mm": [-3690.0, -5600.0], "height_mm": 447.5, "west": 100, "east": 20, "south": 365, "north": 595},
+    {"world": "lakeside", "point": "platform-bench-s.2", "prop": "bench.south", "at_mm": [-3690.0, -5000.0], "height_mm": 447.5, "west": 100, "east": 20, "south": 595, "north": 595},
+    {"world": "lakeside", "point": "platform-bench-s.3", "prop": "bench.south", "at_mm": [-3690.0, -4400.0], "height_mm": 447.5, "west": 100, "east": 20, "south": 595, "north": 365},
+    {"world": "lakeside", "point": "platform-bench-n.1", "prop": "bench.north", "at_mm": [-3690.0, 4400.0], "height_mm": 447.5, "west": 100, "east": 20, "south": 370, "north": 595},
+    {"world": "lakeside", "point": "platform-bench-n.2", "prop": "bench.north", "at_mm": [-3690.0, 5000.0], "height_mm": 447.5, "west": 100, "east": 20, "south": 595, "north": 595},
+    {"world": "lakeside", "point": "platform-bench-n.3", "prop": "bench.north", "at_mm": [-3690.0, 5600.0], "height_mm": 447.5, "west": 100, "east": 20, "south": 595, "north": 370}
+  ],
   "measurement_artifacts_sha256": {
     "engine.gd": "733c6ec1161f53462469b63d50d32e7721f8060e10c66a10c97d6f64754853fb",
     "stage-engine.py": "1700c82f29944c494df5e80cd5a51fdfb627a72f251c9d3b0920e1e4ecf9ca38",
