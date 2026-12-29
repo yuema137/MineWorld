@@ -582,6 +582,17 @@ not the one with either the fewest dependencies or the most dependencies.
 
 ---
 
+## 18. Final Principle
+
+MineWorld should build what is unique to MineWorld and reuse what the ecosystem already does well.
+
+> **Reuse mature infrastructure when it fits.  
+> Wrap it when isolation matters.  
+> Extend it when extension remains clean.  
+> Build our own only when MineWorld genuinely requires something different.**
+
+---
+
 ## 19. Reference audits
 
 *Added 2026-09-27, generalizing §8 from a warning into a practice.*
@@ -637,12 +648,3 @@ Audited so far:
     PA-10/PA-11 feed S10 P6's design.
 
 Worth auditing next: AgentSociety, SimWorld.
-
-## 18. Final Principle
-
-MineWorld should build what is unique to MineWorld and reuse what the ecosystem already does well.
-
-> **Reuse mature infrastructure when it fits.  
-> Wrap it when isolation matters.  
-> Extend it when extension remains clean.  
-> Build our own only when MineWorld genuinely requires something different.**

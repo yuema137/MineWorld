@@ -7,6 +7,8 @@ use std::ops::Range;
 
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 
+use super::successor::{ELISION, pinned, successors};
+
 /// The environment variable that turns write mode on, when it is `1`.
 pub const WRITE_VAR: &str = "MINEWORLD_WRITE_GUIDE";
 
@@ -33,19 +35,31 @@ impl Mode {
 /// the command printed, so that as many as possible still match: a `[..]` line that matches its printed line is
 /// kept as written, a `...` is kept and stands for the printed lines between the lines that still match, an
 /// expected line that no longer matches is replaced by the printed line in its place, and a printed line nothing
-/// matches is written literally. snapbox's own overwrite stops keeping wildcards at the first line that differs,
+/// matches is written literally. In a block with a `...`, a line's place need not say which printed line it stood
+/// for: there it is replaced only by the printed line of its own kind (`successor.rs`), or, with no `...` between
+/// it and the block's start or end, by the line in that place. When neither exists the block is not recorded: the
+/// error names the line, for a person. snapbox's own overwrite stops keeping wildcards at the first line that differs,
 /// which would turn a `[..]` timing below a changed line into a literal one; the alignment keeps it. Should the
-/// alignment ever not match the output, snapbox's own record is used.
-pub fn recorded(expected: &str, actual: &str) -> String {
+/// alignment of a block without `...` ever not match the output, snapbox's own record is used.
+pub fn recorded(expected: &str, actual: &str) -> Result<String, String> {
     let actual = snapbox::filter::normalize_paths(&snapbox::filter::normalize_lines(actual));
     let wanted: Vec<&str> = expected.lines().collect();
     let printed: Vec<&str> = actual.lines().collect();
-    let lines = align(&wanted, &printed);
+    let elided = wanted.contains(&ELISION);
+    let (lines, dropped) = align(&wanted, &printed, elided);
+    if elided && !dropped.is_empty() {
+        return Err(format!(
+            "in a block with `...`, no printed line clearly stands for\n{}\nso write mode leaves the block for a person",
+            dropped.join("\n")
+        ));
+    }
     let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
     if super::command::matches(&text, &actual).is_ok() {
-        text
+        Ok(text)
+    } else if elided {
+        Err("the aligned lines do not match the output, so write mode leaves the block for a person".to_owned())
     } else {
-        super::command::snapbox_recorded(expected, &actual)
+        Ok(super::command::snapbox_recorded(expected, &actual))
     }
 }
 
@@ -56,7 +70,7 @@ enum Step {
     Keep,
     /// A `...` stands for the printed line.
     Elide,
-    /// The expected line no longer matches: the printed line takes its place.
+    /// The expected line no longer matches: the printed line that may stand for it takes its place.
     Replace,
     /// A printed line nothing stands for: written literally.
     Insert,
@@ -64,19 +78,34 @@ enum Step {
     Drop,
 }
 
-/// The recorded lines of `wanted` aligned with `printed`: the alignment with the most kept lines (each worth 3),
-/// then the most replaced ones (each 1), so a changed line is written where its old one stood.
-fn align<'a>(wanted: &[&'a str], printed: &[&'a str]) -> Vec<&'a str> {
+/// The recorded lines of `wanted` aligned with `printed`, and the expected lines no printed line was found for. The
+/// alignment is the one with the most kept lines (each worth 3), then the most replaced ones (each 1, or 2 by a
+/// line of the same kind in a block that is `elided`), so a changed line is written where its old one stood.
+fn align<'a>(
+    wanted: &[&'a str],
+    printed: &[&'a str],
+    elided: bool,
+) -> (Vec<&'a str>, Vec<&'a str>) {
     let (n, m) = (wanted.len(), printed.len());
     let line_matches = |i: usize, j: usize| {
         super::command::matches(&format!("{}\n", wanted[i]), &format!("{}\n", printed[j])).is_ok()
+    };
+    let of_kind = successors(wanted, printed);
+    let replacement = |i: usize, j: usize| {
+        if !elided {
+            Some(1)
+        } else if of_kind[i] == Some(j) {
+            Some(2)
+        } else {
+            pinned(wanted, printed, i, j).then_some(1)
+        }
     };
     let mut best = vec![vec![0_u32; m + 1]; n + 1];
     let mut step = vec![vec![Step::Drop; m + 1]; n + 1];
     for i in (0..=n).rev() {
         for j in (0..=m).rev() {
             let mut options: Vec<(u32, Step)> = Vec::new();
-            if i < n && wanted[i] == "..." {
+            if i < n && wanted[i] == ELISION {
                 if j < m {
                     options.push((best[i][j + 1], Step::Elide));
                 }
@@ -86,7 +115,9 @@ fn align<'a>(wanted: &[&'a str], printed: &[&'a str]) -> Vec<&'a str> {
                     if line_matches(i, j) {
                         options.push((3 + best[i + 1][j + 1], Step::Keep));
                     }
-                    options.push((1 + best[i + 1][j + 1], Step::Replace));
+                    if let Some(worth) = replacement(i, j) {
+                        options.push((worth + best[i + 1][j + 1], Step::Replace));
+                    }
                 }
                 if j < m {
                     options.push((best[i][j + 1], Step::Insert));
@@ -104,7 +135,7 @@ fn align<'a>(wanted: &[&'a str], printed: &[&'a str]) -> Vec<&'a str> {
             }
         }
     }
-    let (mut i, mut j, mut out) = (0, 0, Vec::new());
+    let (mut i, mut j, mut out, mut dropped) = (0, 0, Vec::new(), Vec::new());
     while i < n || j < m {
         match step[i][j] {
             Step::Keep => {
@@ -113,8 +144,8 @@ fn align<'a>(wanted: &[&'a str], printed: &[&'a str]) -> Vec<&'a str> {
                 j += 1;
             }
             Step::Elide => {
-                if out.last() != Some(&"...") {
-                    out.push("...");
+                if out.last() != Some(&ELISION) {
+                    out.push(ELISION);
                 }
                 j += 1;
             }
@@ -128,14 +159,16 @@ fn align<'a>(wanted: &[&'a str], printed: &[&'a str]) -> Vec<&'a str> {
                 j += 1;
             }
             Step::Drop => {
-                if wanted[i] == "..." && out.last() != Some(&"...") {
-                    out.push("...");
+                if wanted[i] != ELISION {
+                    dropped.push(wanted[i]);
+                } else if out.last() != Some(&ELISION) {
+                    out.push(ELISION);
                 }
                 i += 1;
             }
         }
     }
-    out
+    (out, dropped)
 }
 
 /// A console block's new content, named by the line of its opening fence, as the page reader numbers it.

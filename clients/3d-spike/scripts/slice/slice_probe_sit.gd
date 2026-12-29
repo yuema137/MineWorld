@@ -242,10 +242,21 @@ const VIEW_M_S := 2.0 * Player.WALK_SPEED
 ## How far from the sit point the body may be as it is let go: it is put exactly there.
 const STOOD_OFF_M := 0.01
 
-## The first-person camera in each frame of the near case's sit: [milliseconds, yaw in degrees, x, z].
+## The first-person camera in each frame of the near case's sit: [seconds, yaw in degrees, x, z]. The seconds are the
+## engine's, added up: the ticks that moved the body since the last look, or the longer of the two frames that moved the
+## view (see `_eyes`), whichever is more. By the clock a step of the right speed can read as a jump on an uneven machine (#1023).
 var _views: Array[Vector4] = []
-## The first-person eye as drawn in each frame of the near case's sit: [milliseconds, metres above the player].
-var _eyes: Array[Vector2] = []
+var _ticks := 0
+## The first-person eye as drawn in each frame of the near case's sit: [milliseconds, metres above the player, seconds the
+## engine gave the frame that moved most of it]. That is the engine's time for the frame before the last one, not the time
+## since the last look. What `process_frame` sees was drawn in the last frame, but there `HumanSeat._fit_seat` runs before
+## the animation: the body's height and `share` follow the pose of the frame before, two readings back (#1035). Only the
+## `Head` bone, about a quarter of the eye's way, follows the last frame. That quarter is not in the time given here and
+## has to fit in EYE_OFF_M: at most 2.5 cm in 1 634 frames recorded on a hosted Mac. On an uneven machine these times
+## differ by 0.1 s, and against the wrong one a step of the clip's own speed read as a jump (#1023).
+var _eyes: Array[Vector3] = []
+## The engine's time for the last frame (x) and for the one before it (y).
+var _frames_s := Vector2.ZERO
 ## Meanwhile, from when the body has reached the seat: the frames in which the body was measured, and the seconds until it had
 ## visibly begun to go down (-1: not yet).
 var _measured_frames := 0
@@ -254,10 +265,16 @@ var _down_after_s := -1.0
 
 
 func _watch_eye() -> void:
-	_eyes.append(Vector2(Time.get_ticks_msec(), player.rig.first_person.global_position.y - player.global_position.y))
+	var ticks := Engine.get_physics_frames()
+	var gone := 0.0
+	if not _views.is_empty():
+		gone = maxf(float(ticks - _ticks) / Engine.physics_ticks_per_second, maxf(_frames_s.x, _frames_s.y))
+	_ticks = ticks
 	var camera := player.rig.first_person
-	_views.append(Vector4(Time.get_ticks_msec(), rad_to_deg(player.global_rotation.y), camera.global_position.x,
-		camera.global_position.z))
+	_views.append(Vector4((_views[-1].x if not _views.is_empty() else 0.0) + gone, rad_to_deg(player.global_rotation.y),
+		camera.global_position.x, camera.global_position.z))
+	_eyes.append(Vector3(Time.get_ticks_msec(), camera.global_position.y - player.global_position.y, _frames_s.y))
+	_frames_s = Vector2(get_process_delta_time(), _frames_s.x)
 	if slice.link.player_seat.phase != "seated":
 		return
 	var seat: HumanSeat = player.body.body.seat
@@ -271,6 +288,7 @@ func _watch(on: bool) -> void:
 	if on:
 		_eyes.clear()
 		_views.clear()
+		_frames_s = Vector2.ZERO
 		_measured_frames = 0
 		_held_s = 0.0
 		_down_after_s = -1.0
@@ -288,13 +306,13 @@ func _view_path(case: String, seat: Dictionary, cut: bool) -> void:
 	var gone := 0.0
 	var last := _views[0]
 	for v in _views:
-		var secs := (v.x - last.x) / 1000.0 + 1.0 / Engine.physics_ticks_per_second
+		var secs := v.x - last.x + 1.0 / Engine.physics_ticks_per_second
 		var turn := absf(rad_to_deg(angle_difference(deg_to_rad(last.y), deg_to_rad(v.y))))
 		var step := Vector2(v.z - last.z, v.w - last.w).length()
 		turned += turn
 		gone += step
 		if not _sit_check(turn <= Player.TURN_DEG_PER_S * secs + 0.1 and step <= speed * secs + 0.001, case,
-				"the view jumped %d ms after E: %.1f deg and %.3f m in %d ms" % [v.x - _views[0].x, turn, step, v.x - last.x]):
+				"the view jumped %.2f s after E: %.1f deg and %.3f m in %.3f s" % [v.x, turn, step, v.x - last.x]):
 			return
 		last = v
 	print("VIEW-PATH %s: %d frames, turned %.0f deg, went %.2f m" % [case, _views.size(), turned, gone])
@@ -314,8 +332,8 @@ func _eye_path(case: String, standing: float, seated: float, cut: bool) -> void:
 			why = "is off the way"
 		elif way * (e.y - far) < -EYE_OFF_M:
 			why = "turned back from %.3f m on the way" % far
-		elif absf(e.y - last.y) > EYE_OFF_M + speed * (e.x - last.x) / 1000.0:
-			why = "jumped from %.3f m in %d ms on the way" % [last.y, e.x - last.x]
+		elif absf(e.y - last.y) > EYE_OFF_M + speed * e.z:
+			why = "jumped from %.3f m in a frame of %d ms on the way" % [last.y, roundi(e.z * 1000.0)]
 		if not _sit_check(why == "", case, "the eye at %.3f m, %d ms after E, %s from %.3f m to %.3f m" % [e.y,
 				e.x - _eyes[0].x, why, standing, seated]):
 			return

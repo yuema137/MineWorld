@@ -12,7 +12,7 @@ extends SceneTree
 ## 1. A figure's speed jumps from nothing to a walk in one frame. The legs follow it (`NPC.follow`), so no joint may turn
 ##    in a frame of a start or a stop by much more than it does in the walk itself.
 ## 2. A person who has stopped, or sets off, has no foot in a step, although the legs' speed is behind the body's: the
-##    grounding goes by the body's own speed (`_step_case`).
+##    grounding goes by the body's own speed (`_step_case`). So does the player's own body (`_player_case`, #1020).
 ## 3. A jog that comes to a stop blends through the walk: its clips never switch in one frame (`_jog_case`).
 ## 4. A walk that ended on a seat does not go on when the person stands up (`_sit_case`).
 ##
@@ -33,6 +33,10 @@ const STEP_M := 0.12
 const STEPS := 6
 const STEP_EVERY_M := 0.04
 const STAND_S := 1.0
+## The player's body is this far from the step it stops at: its own radius, and a little, so that it does not climb it.
+const CAPSULE_M := 0.26
+## A player's walk is caught this many times, 0.05 s apart: over a whole stride.
+const PLAYER_TRIES := 20
 
 var _fails := 0
 var _least := INF
@@ -74,6 +78,7 @@ func _run() -> void:
 		await _step_case(l[0], l[1], l[2], sink)
 		await _jog_case(l[0], l[1], l[2])
 		await _sit_case(l[0], l[1], l[2])
+	await _player_case(sink)
 	print("gait_order_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -163,6 +168,58 @@ func _step_case(label: String, cast: SliceCast, look: String, sink: float) -> vo
 		held_s * 1000.0])
 	_check(_over > 0, "%s: no foot stood over the step, so nothing was tried" % label)
 	_check(_longest <= held_s, "%s at a step, stopping or setting off: a foot stays in it for %.0f ms" % [label, _longest * 1000.0])
+
+
+## The player's own body does the same: it walks by its key, lets go, and stands before a step it does not reach. Each try
+## is walked twice, first without the step, to know where the body comes to stand.
+func _player_case(sink: float) -> void:
+	var held_s := 1.0 / float(FootGrounding.tunables()["influence_per_s"]) + 1.0 / Engine.physics_ticks_per_second
+	_longest = 0.0
+	_over = 0
+	for k in PLAYER_TRIES:
+		var stood := await _walk_and_stand(0.9 + 0.05 * k, INF, sink)
+		var again := await _walk_and_stand(0.9 + 0.05 * k, stood + CAPSULE_M, sink)
+		_check(absf(again - stood) < 0.02, "the player: stood %.2f m further on with the step there" % (again - stood))
+	print("the player at a step, stopping: a foot was in it for at most %.0f ms, %.0f are allowed" % [_longest * 1000.0,
+		held_s * 1000.0])
+	_check(_over > 0, "the player: no foot stood over the step, so nothing was tried")
+	_check(_longest <= held_s, "the player at a step, stopping: a foot stays in it for %.0f ms" % (_longest * 1000.0))
+
+
+## Walks the player's body for `secs`, lets the key go, and gives where it stands; a step begins at `edge`.
+func _walk_and_stand(secs: float, edge: float, sink: float) -> float:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	Build.box(stage, Vector3(0.0, -0.05, 0.0), Vector3(8.0, 0.1, 12.0), StandardMaterial3D.new(), 0.0, true, Build.LAYER_WORLD)
+	if edge != INF:
+		Build.box(stage, Vector3(0.0, STEP_M * 0.5, edge + 1.0), Vector3(4.0, STEP_M, 2.0), StandardMaterial3D.new(), 0.0, true,
+			Build.LAYER_WORLD)
+	var player := Player.new()
+	player.look_enabled = false
+	player.scripted_look = true
+	stage.add_child(player)
+	player.set_camera(CameraRig.Mode.THIRD_REAR)
+	player.rotation.y = PI
+	for i in 30:
+		await physics_frame
+	_edge = INF
+	_in_step = {"left": 0.0, "right": 0.0}
+	player.body.body.skeleton.skeleton_updated.connect(_measure_step.bind(player.body.body, sink))
+	Input.action_press("move_forward")
+	for i in roundi(secs * Engine.physics_ticks_per_second):
+		await physics_frame
+	Input.action_release("move_forward")
+	var t := 0.0
+	while t < STAND_S:
+		await process_frame
+		t += root.get_process_delta_time()
+		if Vector2(player.velocity.x, player.velocity.z).length() < FootGrounding.STANDING_MPS:
+			_edge = edge
+	var stood := player.global_position.z
+	_edge = INF
+	stage.queue_free()
+	await process_frame
+	return stood
 
 
 ## How long each drawn foot is in the step (from `_edge` on), by more than `sink` both ways.

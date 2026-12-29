@@ -227,6 +227,8 @@ func _wire(link: SliceLink, menu: SliceOfferMenu) -> void:
 		slice.board_panel.shown.connect(func(rows: Array, badge: int) -> void:
 			print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 				return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
+				"publishing": slice.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
+				return {"topic": r["topic"], "lines": Array(r["lines"])}),
 				"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -300,6 +302,7 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("board"):
 		await _press(KEY_N)
 		await _hold(0.3)
+		_print_board_box()
 		return ""
 	if step.has("hud"):
 		var shown: Dictionary = slice.price_boards.report() if slice.price_boards != null else {}
@@ -317,6 +320,14 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 			print("frame    %s" % ProjectSettings.globalize_path(file))
 		return ""
 	return "unknown step %s" % JSON.stringify(step)
+
+
+## Reports where the open board is drawn and how large the view is.
+func _print_board_box() -> void:
+	if slice.board_panel.is_open():
+		var box: Rect2 = slice.board_panel.box_rect()
+		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x,
+			"view": get_viewport().get_visible_rect().size.x}))
 
 
 ## The trade steps (S31-e §5.12), 13b's format: the panel opens with B or Tab; a press goes through
