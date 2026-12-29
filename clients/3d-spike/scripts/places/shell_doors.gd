@@ -106,10 +106,10 @@ func _hide_leaf(art: Array, box: AABB) -> int:
 	return hidden
 
 
-## The art drawn in `room` is cut out of its meshes. Only the depiction's own art is looked at, as in `_hide_leaf`;
-## what only touches the room's sides stays. Undone by `forget`.
+## The art drawn in `room` (`cleared`) is cut out of its meshes. Only the depiction's own art is looked at, as in `_hide_leaf`;
+## undone by `forget`.
 func _clear_room(art: Array, room: AABB) -> void:
-	var hole := room.grow(-INSET)
+	var hole := cleared(room)
 	for top in art:
 		if not is_instance_valid(top):
 			continue
@@ -121,6 +121,15 @@ func _clear_room(art: Array, room: AABB) -> void:
 				if not cut_meshes.has(n):
 					cut_meshes[n] = n.mesh
 				_give(n, rest)
+
+
+## What is cut for `room`: to the sides a little past its edge, since a frontage's mass may begin exactly there and then
+## its face closes the doorway; the ground under it stays.
+static func cleared(room: AABB) -> AABB:
+	var box := room.grow(INSET)
+	box.position.y += INSET * 2.0
+	box.size.y -= INSET * 3.0
+	return box
 
 
 ## Another mesh for `n`, whose materials stay its own.

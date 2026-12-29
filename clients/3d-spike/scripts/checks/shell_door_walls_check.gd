@@ -115,7 +115,7 @@ func _check_world(world: String) -> void:
 		_compare("%s, place %s, its room drawn" % [world, place], layout.door_of(place), before[place],
 			FROM_M + float(layout.door_of(place)[4]))
 	_check_rooms("%s, the rooms drawn" % world, closed, layout, shells, drawn)
-	_check_brick(world, closed, shells, art)
+	_check_brick(world, closed, layout, shells, art)
 	# no frame between: the room's part of each wall is cut again with the passage
 	opener.forget()
 	opener.observe(layout, shells, drawn)
@@ -161,9 +161,9 @@ func _faces(depiction: SliceDataDepiction) -> Dictionary:
 
 
 ## No face of the house's art is drawn in the room, and what stands outside every room is all still there.
-func _check_brick(world: String, closed: Array, shells: SliceShells, art: Dictionary) -> void:
+func _check_brick(world: String, closed: Array, layout: SliceLayout, shells: SliceShells, art: Dictionary) -> void:
 	for place in closed:
-		var room := shells.interior(place).grow(-SliceShellDoors.INSET - SAME_M)
+		var room := SliceShellDoors.cleared(shells.interior(place)).grow(-SAME_M)
 		var standing := {}
 		for n: MeshInstance3D in art:
 			if n.mesh == null or not n.is_visible_in_tree() or not room.intersects(n.global_transform * n.get_aabb()):
@@ -173,7 +173,24 @@ func _check_brick(world: String, closed: Array, shells: SliceShells, art: Dictio
 					standing[n.name] = standing.get(n.name, 0) + 1
 		_check(standing.is_empty(), "%s, place %s: nothing of the house is drawn in the room" % [world, place],
 			"%d pieces are, faces of each: %s" % [standing.size(), str(standing).left(200)])
-	var rooms: Array = closed.map(func(p: String) -> AABB: return shells.interior(p).grow(-SliceShellDoors.INSET))
+		# the way in, as wide as a body, from the sill to a step into the room, over the door step and under the lintel
+		var door := layout.door_of(place)
+		var sill: Vector3 = door[0]
+		var inside: Vector3 = SliceLayout.in_point(door)
+		var way := AABB(sill, Vector3.ZERO).expand(inside + (inside - sill))
+		way = AABB(way.position + Vector3(-0.25, 0.45, -0.25), Vector3(way.size.x + 0.5, 1.3, way.size.z + 0.5))
+		var across := {}
+		for n: MeshInstance3D in art:
+			if n.mesh == null or not n.is_visible_in_tree() or not way.intersects(n.global_transform * n.get_aabb()):
+				continue
+			var area := 0.0
+			for face in _triangles(n):
+				area += _area(_within(face, way))
+			if area > 0.01:
+				across[n.name] = snappedf(area, 0.01)
+		_check(across.is_empty(), "%s, place %s: nothing of the house is drawn across its doorway" % [world, place],
+			"%s (m2)" % across)
+	var rooms: Array = closed.map(func(p: String) -> AABB: return SliceShellDoors.cleared(shells.interior(p)))
 	var outside := func(face: Array) -> float:
 		return _area(PackedVector3Array(face)) - rooms.reduce(func(sum: float, room: AABB) -> float: return sum + _area(_within(face, room)), 0.0)
 	var wrong := []
