@@ -243,6 +243,19 @@ fn the_players_way_to_a_seat_and_back() {
     );
 }
 
+/// #1070: a movement key held while the player gets up: no frame puts the player back, near a server and far from it, on a
+/// seat left by the recorded clip and on seats left in one frame.
+#[test]
+#[ignore = "starts Godot"]
+fn getting_up_with_a_key_held_never_goes_back() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/stand_up_check.gd",
+        "stand_up_check: PASS",
+    );
+}
+
 /// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
 #[test]
 #[ignore = "starts Godot"]

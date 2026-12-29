@@ -440,15 +440,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 	if _reconcile:
 		_reconcile = false
 		if typeof(me) == TYPE_DICTIONARY and player != null:
-			player.global_position = to_scene(place, me) + Vector3(0, 0.02, 0)
-			player.velocity = Vector3.ZERO
-			player.end_glide()
-			_last_pos = player.global_position
-			# The facing it stands in is the baseline too: a body placed and never turned has
-			# nothing to report. Left at 0, any placed yaw over REPORT_TURN sent one spurious
-			# `move` whenever a physics frame ran before the first deliberate report.
-			_last_yaw = player.rotation.y
-			correction.adopted(_mm(me), place)
+			_put_body(place, me)
 			_say("placed where the world says you are", "link.placed", {}, false,
 				"%s %s" % [place, JSON.stringify(me)])
 	elif typeof(me) == TYPE_DICTIONARY and player != null and not player_seat.holds():
@@ -813,10 +805,29 @@ func press_e() -> void:
 		ask_words_facing()
 
 
-## Draw the body where the world holds it on the next observation, and take that as correction's baseline (as on
-## the first view): after standing up, the drawn body and the server's `at` differ on purpose (SD-34f-5).
+## Put the body where the world holds it, and take that as correction's baseline: on the first view, and after standing
+## up, when the drawn body and the server's `at` differ on purpose (SD-34f-5).
+func _put_body(place: String, local: Variant) -> void:
+	player.global_position = to_scene(place, local) + Vector3(0, 0.02, 0)
+	player.velocity = Vector3.ZERO
+	player.end_glide()
+	_last_pos = player.global_position
+	# The facing it stands in is the baseline too: a body placed and never turned has nothing to report. Left at 0,
+	# any placed yaw over REPORT_TURN sent one spurious `move` whenever a physics frame ran before the first
+	# deliberate report.
+	_last_yaw = player.rotation.y
+	correction.adopted(_mm(local), place)
+
+
+## Draw the body where the newest observation holds it, now: the next one may be a tenth of a second off, and by then a
+## player with a key held has walked on and would be put back (#1070). Only where the newest shows no place this scene
+## draws does the body wait for one that does.
 func adopt_server_position() -> void:
-	_reconcile = true
+	var held: Variant = client.latest.self_location().get("local")
+	if client.latest.place() == here and layout.is_drawn(here) and typeof(held) == TYPE_DICTIONARY:
+		_put_body(here, held)
+	else:
+		_reconcile = true
 
 
 ## The drawn body stays where it is, although the world holds it elsewhere on purpose: correction starts again from the
