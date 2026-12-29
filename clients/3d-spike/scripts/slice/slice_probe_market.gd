@@ -313,7 +313,9 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 		return await _inspect(String(step["inspect"]), link)
 	if step.has("hud"):
 		var shown: Dictionary = slice.price_boards.report() if slice.price_boards != null else {}
-		print("HUD ", JSON.stringify({"money": slice._hud_money.text if slice._hud_money != null else "",
+		print("HUD ", JSON.stringify({"place": slice._hud_place.text if slice._hud_place != null else "",
+			"looking": slice._hud_looking.text if slice._hud_looking != null else "",
+			"money": slice._hud_money.text if slice._hud_money != null else "",
 			"badge": slice._hud_badge.text if slice._hud_badge != null else "", "tags": shown.get("tags", []),
 			"boards": shown.get("boards", []), "t_ms": Time.get_ticks_msec()}))
 		return ""

@@ -868,6 +868,10 @@ msgstr ""
 msgid "action.walk-to"
 msgstr ""
 
+#. Walk to a place
+msgid "action.walk-to.unnamed"
+msgstr ""
+
 #. You set off towards {target}
 msgid "action.walk-to.done"
 msgstr ""
@@ -1048,6 +1052,10 @@ msgstr ""
 msgid "action.list-for-sale"
 msgstr ""
 
+#. Put something up for sale
+msgid "action.list-for-sale.unnamed"
+msgstr ""
+
 #. You put it up for sale
 msgid "action.list-for-sale.done"
 msgstr ""
@@ -1056,12 +1064,20 @@ msgstr ""
 msgid "action.set-price"
 msgstr ""
 
+#. Change a price
+msgid "action.set-price.unnamed"
+msgstr ""
+
 #. You changed the price
 msgid "action.set-price.done"
 msgstr ""
 
 #. Stop selling {item}
 msgid "action.withdraw"
+msgstr ""
+
+#. Stop selling something
+msgid "action.withdraw.unnamed"
 msgstr ""
 
 #. You stopped selling it

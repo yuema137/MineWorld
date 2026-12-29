@@ -224,6 +224,7 @@ func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
 	# A new world instance: what was learned of the last one, and drawn from it, is dropped.
 	instance = String(world.get("instance", ""))
 	if _instance != "" and instance != _instance:
+		place_names.reset()
 		layout.forget()
 		shells.forget()
 		shell_doors.forget()
@@ -302,6 +303,15 @@ func shown_text(id: String) -> String:
 	return MineWorldText.text(said.key) if said is MineWorldText.Ref else String(said)
 
 
+## The names of places the world disclosed, now or before.
+var place_names := MineWorldPlaceNames.new()
+
+
+## A place as the player reads it: its name, else its tags, else "" (`MineWorldPlaceNames.words`).
+func place_words(id: String) -> String:
+	return place_names.words(client.latest if client != null else null, id, layout.tags.get(id, []))
+
+
 ## A server's code as the player reads it: `reason.<code>` (S20 §3.6), as a
 ## catalog reference, or the readable form when the code is not one a catalog
 ## could hold.
@@ -372,6 +382,7 @@ func _scaled(scale: int) -> void:
 
 
 func _on_observed(obs: MineWorldObservation) -> void:
+	place_names.learn(obs)
 	observed.emit(obs)
 	if player != null:
 		var gait: Dictionary = obs.own_component("gait")

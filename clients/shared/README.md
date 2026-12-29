@@ -19,7 +19,7 @@ checked on their own.
 - `station/` — what a station's departures board, ticket window and kiosk show, from what the world
   disclosed and nothing else (`docs/decisions/ARC-108.md`). A client takes it as `res://mineworld_station`.
 - `hud/` — the one-line text box both clients open when the player types something to say: talk in 2D
-  and 3D, invite in 2D. Chinese is typed through your system's input method. A client takes it as
+  and 3D, invite in 2D; and what a place is called (`place_names.gd`). Chinese is typed through your system's input method. A client takes it as
   `res://mineworld_hud`.
 - `sitting/` — who is drawn seated where: the one sit decision both clients make, from what the world
   disclosed, plus the shared pelvis pose and one-shot walk-then-sit chain. Clients supply action

@@ -98,8 +98,9 @@ HUD shows what you have, sellers wear a price tag, and a shop's board hangs over
 
 People, boxes and balls have bodies: you stop at someone's shoulder, and keep pushing to nudge them
 aside. Look at a person and press **R** to shove; at a box or ball, **F** to kick, **G G** to throw,
-or **G**, aim, **G** to throw it there (**Esc** cancels the aim). The `looking at` line shows what the
-world offers; the keys send whatever you press, and the world answers.
+or **G**, aim, **G** to throw it there (**Esc** cancels the aim). The `looking at` line shows what
+you can do with these keys and what the world says to it; everything else is in the menus. The keys send
+whatever you press, and the world answers.
 
 Scripted checks, each against its own local server: `--world --link`, `--world --target`,
 `--world --layout` (every doorway on a drawn door), `--world --street` (people walk, into doors),

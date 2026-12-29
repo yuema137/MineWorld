@@ -25,6 +25,8 @@ extends CanvasLayer
 const CONTROLS_MENU := "hint.controls_menu"
 const CONTROLS_MOUSE := "hint.controls"
 const TOAST_HOLD := 1.6
+## How far above the lower edge a toast ends, in pixels.
+const TOAST_CLEAR := 280
 const TOAST_FADE := 0.6
 
 ## Display names' keys, by CameraRig.MODE_NAMES. Wording is presentation.
@@ -76,20 +78,26 @@ func _build(player: Player) -> void:
 	_mode = _line("", Vector2(18, 38), 15)
 	add_child(_mode)
 	_render()
+	_build_toast()
+	player.camera_mode_changed.connect(_on_mode)
 
+
+func _build_toast() -> void:
 	_toast = Label.new()
 	_toast.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.offset_top = -170
-	_toast.offset_bottom = -120
+	# Above the typed line's box (`MineWorldLineInput`), which opens where the answer to the last line may still show.
+	# A long one wraps, and grows upwards.
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast.offset_top = -TOAST_CLEAR - 50
+	_toast.offset_bottom = -TOAST_CLEAR
 	_toast.offset_left = -400
 	_toast.offset_right = 400
 	_style(_toast, 30)
 	_toast.modulate.a = 0.0
 	add_child(_toast)
-
-	player.camera_mode_changed.connect(_on_mode)
 
 
 ## One more status line under the camera line, for a scene's own state (the

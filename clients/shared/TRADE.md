@@ -304,8 +304,8 @@ A client composes a text notice from its notice board, never from the menu, wher
   and the client holds its walk keys between `opened` and `closed`. The same holds for the talk line.
 - **The kept text.** A typed text is kept per topic until the world accepts a notice with it, so after a refusal or
   an Esc at either question the next press opens the line with it. A press while the line asks for that text changes
-  nothing. `reset()` drops the texts for another
-  world.
+  nothing. A text accepted while the line was open again with it is not kept once more. `reset()`, for another
+  world, closes the line when the form's question stands in it and drops the texts.
 
 ## 6. The scan that holds the boundary
 

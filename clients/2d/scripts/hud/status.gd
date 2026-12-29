@@ -69,6 +69,8 @@ func _show_money(observation: MineWorldObservation) -> void:
 
 ## The notice board, whose badge this line shows; set by the composition root.
 var board
+## The client's `readers.gd`, which words a place; set by `app.gd`.
+var readers
 var badge_text := ""
 var _badge: Label
 
@@ -119,10 +121,8 @@ func show_state(observation: MineWorldObservation, link: Node, revision: Variant
 	if observation != null:
 		var me := observation.observer()
 		var name := observation.display_name(me)
-		var place := observation.entity(observation.place())
-		var tags: Array = place.get("tags", [])
 		_who.text = Words.text("ui.status.who", {"name": name if name != "" else me,
-			"place": ", ".join(PackedStringArray(tags)) if not tags.is_empty() else observation.place()})
+			"place": readers.place(observation.place())})
 		var clock := clock_line if clock_line != "" else Words.day_time(observation.at())
 		if paused:
 			clock = clock + "  " + Words.text("hud.paused")

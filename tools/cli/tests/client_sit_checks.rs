@@ -282,6 +282,18 @@ fn the_3d_panels_can_be_read_and_cover_no_status_line() {
     );
 }
 
+/// #1082: the status line repeats no word, no act is worded with a gap, a place has the world's name and a toast
+/// stands clear of the typed line (`clients/3d-spike/scripts/checks/hud_words_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_words_name_things_and_leave_no_gap() {
+    run(
+        THREE_D,
+        "res://scripts/checks/hud_words_check.gd",
+        "hud_words_check: PASS",
+    );
+}
+
 /// #1021: under real key events both questions of a notice take typing, one Esc closes the typed line, and what
 /// was typed is kept (`clients/shared/checks/typed_line_check.gd`).
 #[test]
