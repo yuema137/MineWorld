@@ -582,7 +582,8 @@ fn posted() -> String {
     "Lost: one blue umbrella. ".repeat(11)
 }
 
-const ONE_MORE: &str = "Found: the umbrella.";
+/// Typed on real keys: it holds walk keys (a, s, d) and letters that open menus (e, n, i).
+const ONE_MORE: &str = "found an umbrella inside";
 
 /// Hana, who has posted three of her four notices, writes from the board: too long, too short a time, a good
 /// one, and one too many. Each refusal is the server's, in its own words, and leaves her text to edit. Vera,
@@ -601,7 +602,7 @@ fn writing() -> Value {
         write(Some(&too_long()), "60"),
         write(Some(&posted()), "5"),
         write(None, "60"),
-        write(Some(ONE_MORE), "60"),
+        { "board": "write", "topic": "news.street", "text": ONE_MORE, "minutes": "60", "keys": true },
         write(None, "60"),
         { "board": "open" },
         { "open": "self" },
@@ -652,6 +653,11 @@ fn wrote(client: &str, lines: &[String]) {
             "{client}: step {step} is sent"
         );
     }
+    assert_eq!(
+        tagged(lines, "TYPED "),
+        [json!({ "text": ONE_MORE, "minutes": "60", "moved_mm": 0, "open": false })],
+        "{client}: both questions take the keyboard, and typing walks nobody"
+    );
     let said: Vec<String> = tagged(lines, "TOAST ")
         .iter()
         .filter_map(|t| t["text"].as_str().map(str::to_owned))

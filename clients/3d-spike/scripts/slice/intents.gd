@@ -107,17 +107,15 @@ static func posts(action: String) -> bool:
 
 
 ## Composes a text notice from the board's `input` `{topic, text, minutes}`: the topic as the record names it
-## and the text as typed. The minutes as typed; a line that is not a whole number is 0 and the server refuses
-## it by its bound. Sent whatever the observation says. Returns the token, or "" for another type.
+## and the text as typed. The minutes as typed, in seconds (`MineWorldNoticeForm.seconds`). Sent whatever the observation says. Returns the token, or "" for another type.
 func compose_notice(client: MineWorldClient, affordance: Dictionary, input: Dictionary,
 		actor_location: Dictionary) -> String:
 	var action := String(affordance.get("action_type", ""))
 	if not posts(action):
 		return ""
-	var minutes := String(input.get("minutes", ""))
 	var tok := client.submit(action, affordance.get("target"), {"topic": input.get("topic"),
 		"body": {"text": input.get("text", "")},
-		"valid_for": (minutes.to_int() if minutes.is_valid_int() else 0) * 60}, actor_location)
+		"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}, actor_location)
 	if tok != "":
 		_pending[tok] = {"action": action, "target": "", "about": ""}
 	return tok

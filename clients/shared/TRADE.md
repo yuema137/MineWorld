@@ -297,10 +297,14 @@ A client composes a text notice from its notice board, never from the menu, wher
 - **The questions.** Each board panel's `press(row, button)` goes to `MineWorldNoticeForm.write`, which opens the
   client's `MineWorldLineInput` for the text and then for the minutes.
 - **The request.** `intents.gd` alone builds `{ topic, body: { text }, valid_for }`: the text as typed, `valid_for`
-  the minutes times 60, and 0 for a line that is not a whole number. Nothing is measured, counted or compared with a
+  the minutes times 60 (`MineWorldNoticeForm.seconds`), and 0 for a line that is not a whole number or that a u32
+  cannot carry. Nothing is measured, counted or compared with a
   bound; the server's refusal is shown like every other.
-- **The kept text.** An entered text is kept per topic until the world accepts a notice with it, so after a refusal
-  or an Esc at the second question the next press opens the line with it. `reset()` drops the texts for another
+- **The keyboard.** While the line is open every key goes to it: it goes on editing after Enter, one Esc closes it,
+  and the client holds its walk keys between `opened` and `closed`. The same holds for the talk line.
+- **The kept text.** A typed text is kept per topic until the world accepts a notice with it, so after a refusal or
+  an Esc at either question the next press opens the line with it. A press while the line asks for that text changes
+  nothing. `reset()` drops the texts for another
   world.
 
 ## 6. The scan that holds the boundary

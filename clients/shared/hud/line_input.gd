@@ -21,6 +21,8 @@ extends CanvasLayer
 ## between the two (the 3D client's input gate, D-3DS-5).
 signal opened
 signal closed
+## The line no longer asks what it asked — sent, cancelled or replaced by another question — and held `text`.
+signal left(text: String)
 
 var _theme: Theme = null
 var _box: PanelContainer
@@ -75,7 +77,10 @@ func _ready() -> void:
 	lines.add_child(_prompt)
 	_line = LineEdit.new()
 	_line.name = "Line"
+	# A question may follow the last one (a notice asks two): the line goes on taking the keys.
+	_line.keep_editing_on_text_submit = true
 	_line.text_submitted.connect(_on_submitted)
+	_line.gui_input.connect(_on_line_input)
 	lines.add_child(_line)
 	_suggestions = HBoxContainer.new()
 	lines.add_child(_suggestions)
@@ -97,6 +102,8 @@ func _ready() -> void:
 ## the player typed before, to edit.
 func ask(prompt: String, suggestions: PackedStringArray, on_done: Callable, initial: String = "") -> void:
 	var was_open := is_open()
+	if was_open:
+		left.emit(_line.text)
 	_on_done = on_done
 	_prompt.text = prompt
 	_line.text = initial
@@ -136,6 +143,7 @@ func cancel() -> void:
 	_box.visible = false
 	_on_done = Callable()
 	if was_open:
+		left.emit(_line.text)
 		closed.emit()
 
 
@@ -146,6 +154,14 @@ func _on_submitted(said: String) -> void:
 	cancel()
 	if done.is_valid():
 		done.call(said)
+
+
+## Esc while typing: taken before the `LineEdit`, which would only stop editing and leave the line open, with the
+## next letters going to the game. An input method's own Esc, while a candidate is composed, is left to it.
+func _on_line_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and not _line.has_ime_text():
+		_line.accept_event()
+		cancel()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
