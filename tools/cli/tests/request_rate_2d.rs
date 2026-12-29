@@ -84,6 +84,10 @@ async fn run(
     (answers, requests, lines)
 }
 
+fn was_accepted(answer: &Value) -> bool {
+    answer["result"].get("accepted").is_some()
+}
+
 /// Prints the per-second answer counts of one run and their p50, p99 and max; returns the p99.
 fn report(what: &str, answers: &[(u64, Value)]) -> u64 {
     let seconds = (answers.last().expect("one").0 / 1000 + 1) as usize;
@@ -93,10 +97,7 @@ fn report(what: &str, answers: &[(u64, Value)]) -> u64 {
     }
     let mut sorted = counts.clone();
     sorted.sort_unstable();
-    let accepted = answers
-        .iter()
-        .filter(|(_, r)| r["result"].get("accepted").is_some())
-        .count();
+    let accepted = answers.iter().filter(|(_, r)| was_accepted(r)).count();
     println!(
         "MEASURED {what}: answers {} (accepted {accepted}) over {seconds} wall s; per-second counts \
          {counts:?}",
@@ -127,7 +128,8 @@ async fn the_2d_walker_submits_a_few_requests_a_second() {
             .all(|request| request["action_type"] == "walk-to"),
         "the click path asks only walk-to: {requests:?}"
     );
-    assert!(answers.len() >= 3, "three legs: {answers:?}");
+    let accepted = answers.iter().filter(|(_, r)| was_accepted(r)).count();
+    assert!(accepted >= 3, "three legs: {answers:?}");
     report("walking", &answers);
 
     if std::env::var("MINEWORLD_WRITE_TRACE").as_deref() == Ok("1") {
@@ -173,24 +175,21 @@ async fn the_2d_walker_with_the_keys_submits_a_few_requests_a_second() {
             keys["time_scale"], scale,
             "the client draws at the host's scale"
         );
-        let limited: Vec<&Value> = answers
+        let refused: Vec<&Value> = answers
             .iter()
             .map(|(_, r)| r)
-            .filter(|r| r["refused"] == "rate_limited")
+            .filter(|r| r.get("refused").is_some())
             .collect();
         assert!(
-            limited.is_empty(),
-            "{scale}x: no rate_limited under 10/80: {limited:?}"
+            refused.is_empty(),
+            "{scale}x: nothing refused under 10/80: {refused:?}"
         );
         // Every key `move` lies within STRIDE_M (1.9 m) of the one before it: the run-ahead clamp, under
         // the server's MAX_STRIDE of 2 m (`PROTOCOL.md` §6.2). One the world refused (at the street's end) is no
         // place the body was at: the next one starts where the world has it, so that pair is not measured.
         let moves: Vec<(String, i64, i64, bool)> = answers
             .iter()
-            .filter_map(|(_, r)| {
-                let accepted = r["result"].get("accepted").is_some();
-                Some((requests.get(r["token"].as_str()?)?, accepted))
-            })
+            .filter_map(|(_, r)| Some((requests.get(r["token"].as_str()?)?, was_accepted(r))))
             .filter(|(request, _)| request["action_type"] == "move")
             .map(|(request, accepted)| {
                 let to = &request["payload"]["payload"]["to"];
