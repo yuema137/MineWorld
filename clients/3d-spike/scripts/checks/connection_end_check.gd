@@ -12,7 +12,7 @@ extends SceneTree
 ## 1. with nothing under way it is the plain line; 2. with one request, with two, and with a typed line waiting it says each
 ## of them once; 3. a request already told of when a reconnect began is not told of again; 4. the request whose own sending
 ## finds the connection dead is told of too; 5. an open typing field is closed, and words typed in it for somebody, or
-## entered without a connection, are said to be unsent; 6. a line of talk already sent is told of like any other request, and
+## entered without a connection, are said to be unsent; a notice half typed is not, its form keeps it; 6. a line of talk already sent is told of like any other request, and
 ## its words are not repeated; 7. however long the status line gets, all of it is in the view, and no status line lies on another;
 ## 8. whatever is asked for without a connection, from a menu, the typing field (typed with real key events), a panel, a key
 ## or a seat, is said to be unsent, each time, after the end and while a reconnect runs (#1142): a second invitation too, in other
@@ -21,7 +21,7 @@ extends SceneTree
 ## Prints `[FAIL] …` lines and `connection_end_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## How many things the check judges: a script error that ends a part early must not read as a pass.
-const JUDGED := 288
+const JUDGED := 306
 const WHY := "The world has gone home."
 const SHOVE := {"action": SliceIntents.SHOVE, "target": "16", "about": ""}
 const STAND := {"action": SliceIntents.STAND, "target": "", "about": ""}
@@ -59,6 +59,8 @@ func _run() -> void:
 		for again in [false, true]:
 			await _asked_without(language, again)
 		await _a_new_connection(language)
+		for before in ["nothing", "talk", "another act"]:
+			await _end_while_a_notice_is_typed(language, before)
 		await _fits(language)
 	_check(_judged == JUDGED, "%d of %d things were judged" % [_judged, JUDGED])
 	print("connection_end_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -131,6 +133,28 @@ func _end_while_typing(language: String, what: String, typed: String, other: boo
 		talk.line.type_and_send("hello")
 		due.append(unsent)
 		_judge(what + ", then words entered", made["said"], due)
+	(made["stage"] as Node).queue_free()
+	await process_frame
+
+
+## The connection ends while the notice board asks through the same field, which was used for `before` first.
+func _end_while_a_notice_is_typed(language: String, before: String) -> void:
+	var made := _start()
+	var link: SliceLink = made["link"]
+	var talk: SliceTalkLine = made["typing"]
+	if before == "talk":
+		talk.open_for("16")
+	elif before != "nothing":
+		talk.ask_for({"action_type": _typed_act(), "target": "16"})
+	talk.line._line.text = "tea"
+	talk.cancel()
+	var form := MineWorldNoticeForm.new(talk.line, func(_offered: Dictionary, _input: Dictionary) -> String: return "")
+	form.write({"fill": {"topic": "1"}, "minutes": [1, 60], "affordance": {"action_type": _panel_act(SliceIntents.BOARD_INPUTS, "topic")}})
+	_check(talk.is_open(), "%s: the notice board does not ask through the field" % language)
+	talk.line._line.text = "For sale: a bike"
+	link.client.disconnect_from_world(WHY)
+	_judge("%s, a notice half typed, before it %s" % [language, before], made["said"],
+		[MineWorldText.text("link.disconnected", {"reason": WHY})])
 	(made["stage"] as Node).queue_free()
 	await process_frame
 

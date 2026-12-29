@@ -30,6 +30,8 @@ var target := ""
 var last_token := ""
 ## The act that what is typed will fill in; empty when it will be said to `target`.
 var _filling := {}
+## Whether the open question is one of this node's. The notice board asks through the same line, and keeps its own text.
+var _asking := false
 ## Lines typed while the world says the floor is held (PR CC-d).
 var held := MineWorldHeldLine.new(SliceIntents.TALK)
 
@@ -44,6 +46,7 @@ func _ready() -> void:
 	add_child(line)
 	line.box().add_to_group(SliceHudPanel.OVER)
 	line.opened.connect(func() -> void: opened.emit())
+	line.left.connect(func(_text: String) -> void: _asking = false)
 	line.closed.connect(func() -> void:
 		target = ""
 		closed.emit())
@@ -63,6 +66,7 @@ func open_for(who: String) -> void:
 	_filling = {}
 	line.ask(MineWorldText.text("ui.talk.prompt", {"target": link.shown_label(who)}), PackedStringArray(),
 		_send.bind(who))
+	_asking = true
 
 
 ## Opens the line for an act chosen in a menu other than talk: its prompt and suggestions are `SliceIntents.INPUTS`'.
@@ -79,6 +83,7 @@ func ask_for(affordance: Dictionary) -> void:
 		func(said: String) -> void:
 			last_token = link.intents.compose(link.client, affordance, said, link.actor_location()))
 	target = "" if who == null else String(who)
+	_asking = true
 
 
 func is_open() -> bool:
@@ -114,7 +119,7 @@ func _forget() -> void:
 
 ## There is nobody left to send the open line to.
 func _close_at_the_end() -> void:
-	var typed := is_open() and line.typed().strip_edges() != ""
+	var typed := _asking and line.typed().strip_edges() != ""
 	var who := target
 	line.cancel()
 	if typed and _filling.is_empty():
