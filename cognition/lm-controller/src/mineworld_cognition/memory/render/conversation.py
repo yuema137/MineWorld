@@ -138,12 +138,12 @@ def _closing(
     names: NameBook,
 ) -> str:
     """How it ended, as the fact states it and nothing more (pr-conversation-closings C2): a farewell, by the one
-    who took leave, `; I said goodbye` or `; Bob said goodbye`, so that a reason beside the line is read as the reason
-    for leaving (#1005); a length closing, `; we talked until we had to stop`; a silence or a line begun anew adds
-    nothing to the extent line."""
+    who took leave, `; I took leave` or `; Bob took leave`, so that a reason beside the line is read as the reason for
+    leaving (#1005). Not "said goodbye": one may leave without a word, and the fact does not tell. A length closing,
+    `; we talked until we had to stop`; a silence or a line begun anew adds nothing to the extent line."""
     if isinstance(how, TookLeave):
         by = how.farewell.by.entity
-        return f"; {'I' if by == me else names.person(by)} said goodbye"
+        return f"; {'I' if by == me else names.person(by)} took leave"
     if how == "length":
         we = "we" if me in (speaker, listener) else "they"
         return f"; {we} talked until {we} had to stop"

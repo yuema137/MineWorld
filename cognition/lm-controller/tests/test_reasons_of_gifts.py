@@ -267,7 +267,7 @@ def test_an_act_with_a_record_of_my_own_keeps_its_reason_there() -> None:
 
 
 @pytest.mark.parametrize("i_began", [True, False])
-def test_beside_an_ended_talk_it_stands_right_behind_my_goodbye(i_began: bool) -> None:
+def test_beside_an_ended_talk_it_stands_right_behind_my_leave(i_began: bool) -> None:
     """It is why I took leave, not why we talked (#1005)."""
     pair = (EntityId(OBSERVER), EntityId(BOB)) if i_began else (EntityId(BOB), EntityId(OBSERVER))
     ended = conversation_ended(
@@ -280,7 +280,7 @@ def test_beside_an_ended_talk_it_stands_right_behind_my_goodbye(i_began: bool) -
         gist = next(str(row["gist"]) for row in rows(store.dump(), "l0"))
         page = with_reasons(MemorySection(lines=(_line("L0", gist, "100"),)), store)
     (line,) = page.lines
-    assert line.shown.endswith("; I said goodbye (to get home before dark)")
+    assert line.shown.endswith("; I took leave (to get home before dark)")
 
 
 def test_a_reason_never_goes_to_a_fact_that_is_not_shown_nor_to_a_later_one() -> None:

@@ -113,8 +113,8 @@ def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
         ]
     )
     extent = "Day 1, 12:00\N{EN DASH}12:05 (4 exchanges)"
-    assert gists["20"] == f"I talked with Bob Achterberg, {extent}; I said goodbye"
-    assert gists["21"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg said goodbye"
+    assert gists["20"] == f"I talked with Bob Achterberg, {extent}; I took leave"
+    assert gists["21"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg took leave"
     assert gists["22"] == (
         "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:52 (106 exchanges);"
         " we talked until we had to stop"
@@ -123,7 +123,7 @@ def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
     assert gists["24"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:00 (1 exchange)"
     assert gists["25"] == (
         "Bob Achterberg talked with Carol Mensah, Day 1, 12:00\N{EN DASH}12:05 (2 exchanges);"
-        " Carol Mensah said goodbye"
+        " Carol Mensah took leave"
     )
     assert gists["26"].endswith("; they talked until they had to stop")
     assert report.decode_fallbacks == 0
