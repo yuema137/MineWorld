@@ -44,6 +44,7 @@ func _ready() -> void:
 		target = ""
 		closed.emit())
 	link.wants_words.connect(open_for)
+	link.wants_line.connect(ask_for)
 	link.observed.connect(_release)
 	if link.client != null:
 		link.client.reconnecting.connect(func(_attempt: int) -> void: _forget())
@@ -54,6 +55,21 @@ func open_for(who: String) -> void:
 	target = who
 	line.ask(MineWorldText.text("ui.talk.prompt", {"target": link.shown_label(who)}), PackedStringArray(),
 		_send.bind(who))
+
+
+## Opens the line for an act chosen in a menu other than talk: its prompt and suggestions are `SliceIntents.INPUTS`'.
+## The affordance is pinned as talk's person is, and what is typed is sent as typed.
+func ask_for(affordance: Dictionary) -> void:
+	var input: Dictionary = SliceIntents.INPUTS[String(affordance["action_type"])]
+	var who: Variant = affordance.get("target")
+	var suggestions := PackedStringArray()
+	for key: String in input["suggest"]:
+		for one in MineWorldText.text(key).split(","):
+			suggestions.append(one.strip_edges())
+	line.ask(MineWorldText.text(input["prompt"], {} if who == null else {"target": link.shown_label(who)}), suggestions,
+		func(said: String) -> void:
+			last_token = link.intents.compose(link.client, affordance, said, link.actor_location()))
+	target = "" if who == null else String(who)
 
 
 func is_open() -> bool:

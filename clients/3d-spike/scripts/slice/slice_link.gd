@@ -66,6 +66,8 @@ signal observed(obs: MineWorldObservation)
 ## The player asked to say something to `target` (E facing them, or "talk" in their menu): the
 ## words are typed in the talk line (`SliceTalkLine`, PR 16g1), which sends them with `talk_to`.
 signal wants_words(target: String)
+## The player chose an act in a menu that needs a typed line: `affordance`, as offered (#1082).
+signal wants_line(affordance: Dictionary)
 
 ## The kinds of answer a result can be, by their catalog keys (S20).
 const RESULT_KINDS := {

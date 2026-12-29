@@ -195,8 +195,11 @@ func choose(index: int) -> String:
 		"complete":
 			return link.intents.submit_offered(link.client, affordance, link.actor_location())
 		"composed":
-			# The words are the player's: the talk line opens for this person, and sends what is typed.
-			link.wants_words.emit(target)
+			# The words are the player's: the typed line opens, for this person when it is talk, and sends them.
+			if entry["action_type"] == SliceIntents.TALK:
+				link.wants_words.emit(target)
+			else:
+				link.wants_line.emit(affordance)
 	return ""
 
 
@@ -217,6 +220,8 @@ func _build(offered: Array) -> Array:
 			kind = "trade"
 		elif SliceIntents.posts(type):
 			kind = "board"
+		elif SliceIntents.filled_by_world(type):
+			kind = "refused"
 		var entry := _entry(affordance, kind)
 		entry["index"] = built.size()
 		built.append(entry)

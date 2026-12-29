@@ -89,7 +89,8 @@ The board, the menus, the shop panel and the inspect panel are all `SliceHudPane
 panel open beside it. `scripts/checks/hud_panels_check.gd` computes both; a new panel uses the same class.
 
 A menu shows exactly what the world offers, greyed with the world's reason when it says no. You can still
-choose a greyed entry: the world answers.
+choose an entry the world refuses now: the world answers. An invitation and how long to sleep are typed in the
+same line as talk. Entries this client cannot send, or that are done elsewhere, say so and cannot be chosen.
 
 Where people trade, a panel opens beside the menu: on `Tab`, what that person sells, with *Buy*; on `B`,
 what the shop here sells and your stall, where you put what you carry up for sale, change a price (type it

@@ -233,6 +233,8 @@ func _offer_entries(offered: Array, is_object: bool) -> Array:
 			kind = "trade"
 		elif intents.posts(type):
 			kind = "board"
+		elif intents.filled_by_world(type):
+			kind = "refused"
 		built.append(_entry(affordance, kind, Words.action(type, _names(affordance))))
 		if is_object and kind == "complete" and aims:
 			built.append(_entry(affordance, "aim", Words.text("ui.throw-at", _names(affordance))))
@@ -261,7 +263,7 @@ func _entry(affordance: Dictionary, kind: String, label: String) -> Dictionary:
 	return {"action_type": String(affordance.get("action_type", "")), "kind": kind,
 		"target": null if target == null else String(target), "about": _about(affordance),
 		"complete": MineWorldObservation.is_complete(affordance), "available": available,
-		"reason": reason, "label": shown, "enabled": not kind in ["unsupported", "point", "trade", "board"],
+		"reason": reason, "label": shown, "enabled": not kind in ["unsupported", "point", "trade", "board", "refused"],
 		"affordance": affordance}
 
 
