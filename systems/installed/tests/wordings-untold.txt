@@ -4,7 +4,6 @@
 appearance	appeared	how somebody looks; read off the person
 attributes	traits-stated	how somebody is, from the start
 bodies	body-formed	the building of the world
-bodies	gave-way	a step aside for somebody passing
 bodies	object-placed	where a thing lies when it is made
 bodies	place-shaped	the building of the world
 calendar	day-began	midnight; the date is read as it is

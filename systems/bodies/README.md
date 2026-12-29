@@ -15,6 +15,7 @@ emits       place-shaped, body-formed, object-placed, object-moved, person-shove
 resolves    arrivals          into a shaped place: walls stop, people are nudged, objects pushed
             doorways          walks end clear of them; idle people give way to walkers (ARC-330)
             walkers           a later walk gives way to an earlier one; waiting is not stalling (ARC-333)
+words       object-moved, person-shoved and gave-way, for each person who perceives them (ARC-396)
 depends on  presence          (and reads mineworld_item::is_declared, nothing else)
 ```
 
