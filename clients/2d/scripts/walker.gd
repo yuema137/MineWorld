@@ -497,10 +497,12 @@ func _keys() -> Vector2:
 	return Vector2(held.call("move_right") - held.call("move_left"), held.call("move_down") - held.call("move_up"))
 
 
-## A press of the mouse on the world gives the arrow keys back: a button that was pressed before, the notice board's for
-## one, would keep the focus, and with it the arrows, as long as it is there.
+## A press of the left button on the world gives the arrow keys back: a button that was pressed before, the notice board's for
+## one, would keep the focus, and with it the arrows, as long as it is there. The other buttons and the wheel leave an
+## open menu open, so they leave it the arrows too.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and get_viewport().gui_get_focus_owner() is BaseButton:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed \
+			and get_viewport().gui_get_focus_owner() is BaseButton:
 		get_viewport().gui_release_focus()
 
 
