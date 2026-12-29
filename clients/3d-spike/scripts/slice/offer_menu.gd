@@ -331,7 +331,7 @@ func _draw_panels() -> void:
 	for p in panels:
 		_add_wrapped(_label(p["title"], TITLE_PX))
 		for row in p["rows"]:
-			_add_wrapped(_label("    " + row, ENTRY_PX))
+			_add_wrapped(MineWorldIndent.indented(_label(row, ENTRY_PX)))
 
 
 func _add_wrapped(line: Label) -> void:
