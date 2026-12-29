@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["ff86d20671523f9c9f52f9d002d5c0baa30fd5a6", "90df7b3c12e5b214b200558096d26356c95e0929"]
+        what: ["a2b96a6b9f7d9e9b918aadd4c141b78fd29da344", "6201c44b51ff915f99634a73b7f77b7011f5a5fa"]
         shard: ["1/3", "2/3", "3/3"]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
