@@ -154,11 +154,22 @@ RENDERERS: dict[str, Renderer] = _registry()
 """Event type → renderer. A pack's renderer is registered here; any other type renders generically."""
 
 
-STANDING: frozenset[str] = frozenset({"acquaintance-authored"})
-"""Facts that state how things already stood when the world began, whose owner also discloses that state to me
-(`ARC-400`). Held and citable, but `ambient`: the state is read where it stands, as it is now, and a line fixed at
-genesis would soon contradict it, or name "someone" whose name came later."""
+STANDING: frozenset[str] = frozenset({"acquaintance-authored", "named"})
+"""Facts that, at genesis, state how things already stood, and whose state I read elsewhere as it is now (`ARC-400`):
+a tie, and a name somebody already had. A line fixed at genesis would soon contradict a tie, or name "someone" whose
+name came later. A name is still taught to the `NameBook`."""
 STANDING_IMPORTANCE = 50
+
+
+def _stood_already(fact: PerceivedEvent) -> bool:
+    """Whether a fact says only how the world stood when it began: nobody's day, so `ambient`, held and citable.
+
+    `STANDING`, and any fact of the beginning that neither its pack nor a renderer has words for: a street given its
+    shape, a shop its stock. A pack with something to tell from the beginning words the fact (`ARC-396`)."""
+    if fact.caused_by != "world_genesis":
+        return False
+    unworded = fact.wording is None and fact.event_type not in RENDERERS
+    return unworded or fact.event_type in STANDING
 
 
 def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
@@ -170,9 +181,9 @@ def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         from mineworld_cognition.memory.render.worded import render_worded
 
         rendered = render_worded(fact, me, names)
-        if fact.event_type in STANDING:
-            rendered = replace(rendered, salience="ambient", importance=STANDING_IMPORTANCE)
     else:
         rendered = RENDERERS.get(fact.event_type, generic)(fact, me, names)
+    if _stood_already(fact):
+        rendered = replace(rendered, salience="ambient", importance=STANDING_IMPORTANCE)
     anchors = tuple(anchor for anchor in payload_anchors(fact) if anchor.entity != me)
     return replace(rendered, anchors=anchors)
