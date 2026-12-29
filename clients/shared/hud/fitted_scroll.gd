@@ -19,12 +19,13 @@ func _init(a_content: Control) -> void:
 
 func _ready() -> void:
 	# Deferred: a wrapped label knows its height only once it has its width.
-	content.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
-	get_viewport().size_changed.connect(_fit, CONNECT_DEFERRED)
-	visibility_changed.connect(_fit, CONNECT_DEFERRED)
+	content.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
+	get_viewport().size_changed.connect(fit, CONNECT_DEFERRED)
+	visibility_changed.connect(fit, CONNECT_DEFERRED)
 
 
-func _fit() -> void:
+## Called by itself when the content or the view changes; a client that moves the panel calls it too.
+func fit() -> void:
 	if not is_visible_in_tree():
 		return
 	var room := get_viewport().get_visible_rect().size.y - global_position.y - BELOW_PX

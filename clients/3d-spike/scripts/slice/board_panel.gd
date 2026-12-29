@@ -17,12 +17,12 @@ signal closed
 ## The board's rows changed, for the probe.
 signal shown(rows: Array, badge: int)
 
-const PANEL_BG := Color(0, 0, 0, 0.45)
 const ROW_PX := 15
 const TITLE_PX := 18
-const UNAVAILABLE_ALPHA := 0.55
 ## How wide a line may be before it wraps: a notice and the list of my posts can both be long.
 const LINE_WIDTH := 480.0
+## The board scrolls, so it may be this low where the room is short.
+const LEAST_HEIGHT := 240.0
 
 var link: SliceLink
 var trade: MineWorldTrade
@@ -34,7 +34,7 @@ var publishing: Array = []
 var _seen := {}
 var _instance := ""
 var _signature := ""
-var _box: PanelContainer
+var _box: SliceHudPanel
 var _column: VBoxContainer
 ## Holds the lines: a board taller than the view scrolls (#1048).
 var scroll: MineWorldFittedScroll
@@ -42,17 +42,14 @@ var scroll: MineWorldFittedScroll
 
 func _ready() -> void:
 	layer = 21
-	_box = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(12)
-	_box.add_theme_stylebox_override("panel", style)
-	_box.position = Vector2(24, 160)
+	# At the right: the status lines are at the left (#1074).
+	_box = SliceHudPanel.new(func(box: Vector2, view: Vector2) -> Vector2: return Vector2(view.x - box.x, 0.0))
+	_box.least_height = LEAST_HEIGHT
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 4)
 	scroll = MineWorldFittedScroll.new(_column)
 	_box.add_child(scroll)
+	_box.moved.connect(scroll.fit)
 	add_child(_box)
 	_box.visible = false
 
@@ -149,7 +146,7 @@ func _draw(obs: MineWorldObservation) -> void:
 			button.add_theme_font_size_override("font_size", ROW_PX)
 			# The server's verdict, shown: dimmed, never hidden and never disabled.
 			if publishing[r]["available"] == false:
-				button.modulate = Color(1, 1, 1, UNAVAILABLE_ALPHA)
+				button.modulate = Color(1, 1, 1, SliceHudPanel.UNAVAILABLE_ALPHA)
 			button.pressed.connect(press.bind(r, b))
 			_column.add_child(button)
 	if not MineWorldTrade.has_board(obs) or rows.is_empty():

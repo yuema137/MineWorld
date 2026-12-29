@@ -255,6 +255,8 @@ func _line(txt: String, pos: Vector2, size: int) -> Label:
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.text = txt
 	l.position = pos
+	# No panel covers a status line (#1074).
+	l.add_to_group(SliceHudPanel.STATUS)
 	_style(l, size)
 	return l
 
