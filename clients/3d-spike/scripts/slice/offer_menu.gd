@@ -60,6 +60,9 @@ var _panel_signature := ""
 var _box: SliceHudPanel
 var _title: Label
 var _list: VBoxContainer
+## Hold the entries and what you have: a menu taller than the view scrolls (#1088).
+var _scroll: MineWorldFittedScroll
+var _have_scroll: MineWorldFittedScroll
 var _keys: MineWorldMenuKeys
 var _have: SliceHudPanel
 var _have_list: VBoxContainer
@@ -76,13 +79,17 @@ func _ready() -> void:
 	column.add_child(_title)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 0)
-	column.add_child(_list)
+	_scroll = MineWorldFittedScroll.new(_list)
+	column.add_child(_scroll)
+	_box.scrolls(_scroll)
 	_keys = MineWorldMenuKeys.new(_list)
 	add_child(_box)
 	_have = SliceHudPanel.new(func(_size: Vector2, _view: Vector2) -> Vector2: return _right_of(_box))
 	_have_list = VBoxContainer.new()
 	_have_list.add_theme_constant_override("separation", 2)
-	_have.add_child(_have_list)
+	_have_scroll = MineWorldFittedScroll.new(_have_list)
+	_have.add_child(_have_scroll)
+	_have.scrolls(_have_scroll)
 	add_child(_have)
 	_box.visible = false
 	_have.visible = false
@@ -123,6 +130,7 @@ func open(id: String) -> void:
 	_box.visible = true
 	_have.visible = _self
 	_keys.opened()
+	_scroll.scroll_vertical = 0
 	refresh(link.client.latest)
 	if is_open() and not was_open:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -281,6 +289,7 @@ static func about_of(affordance: Dictionary) -> String:
 
 func _draw() -> void:
 	_title.text = MineWorldText.text("ui.self") if _self else link.shown_text(subject)
+	var reading := _scroll.scroll_vertical
 	_keys.redraw()
 	for child in _list.get_children():
 		_list.remove_child(child)
@@ -306,8 +315,13 @@ func _draw() -> void:
 		var index: int = entry["index"]
 		button.pressed.connect(func() -> void: choose(index))
 		_list.add_child(button)
+		SliceHudPanel.wrap(button)
 		_keys.drew(button, entry)
 	_keys.drawn()
+	# After the focus, which scrolls to its line: the world's next answer must not take the player's place in the list.
+	# While the menu opens the focus leads: Enter must not do an act that is out of sight.
+	if not _keys.is_opening():
+		_scroll.set_deferred(&"scroll_vertical", reading)
 
 
 func _draw_panels() -> void:
@@ -315,9 +329,14 @@ func _draw_panels() -> void:
 		_have_list.remove_child(child)
 		child.queue_free()
 	for p in panels:
-		_have_list.add_child(_label(p["title"], TITLE_PX))
+		_add_wrapped(_label(p["title"], TITLE_PX))
 		for row in p["rows"]:
-			_have_list.add_child(_label("    " + row, ENTRY_PX))
+			_add_wrapped(_label("    " + row, ENTRY_PX))
+
+
+func _add_wrapped(line: Label) -> void:
+	_have_list.add_child(line)
+	SliceHudPanel.wrap(line)
 
 
 func _label(text: String, size: int) -> Label:
