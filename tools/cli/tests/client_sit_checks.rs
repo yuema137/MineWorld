@@ -286,6 +286,18 @@ fn a_held_key_waits_before_a_refused_doorway_in_2d() {
     );
 }
 
+/// #719: a renderer that names a decoration its pack has no picture for: the 2D town is drawn without it, again after the
+/// layout changes, and it is said once (`clients/2d/scripts/harness/missing_dressing_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_missing_decoration_is_left_out_and_said_once_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/missing_dressing_check.gd",
+        "missing_dressing_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5: the 3D caption of a heard line lasts its speaking time at the clock's scale, and the talk line
 /// holds a line while talk is offered `busy` (`clients/3d-spike/scripts/checks/caption_check.gd`).
 #[test]
