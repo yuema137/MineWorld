@@ -301,7 +301,7 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("trade"):
 		return await _trade(i, step, link, menu)
 	if step.has("board"):
-		if String(step["board"]) == "write":
+		if String(step["board"]) in ["write", "draft"]:
 			return await _write(i, step, link)
 		await _press(KEY_N)
 		await _hold(0.3)
@@ -401,6 +401,9 @@ func _write(i: int, step: Dictionary, link: SliceLink) -> String:
 		return "the board asks for no text on %s" % step["topic"]
 	print("NOTICE ", JSON.stringify({"opened_with": line.typed(), "t_ms": Time.get_ticks_msec()}))
 	var sent_before := _requests.size()
+	if String(step["board"]) == "draft":
+		line._line.text = String(step["text"])
+		return ""
 	line.type_and_send(String(step.get("text", line.typed())))
 	line.type_and_send(String(step["minutes"]))
 	if _requests.size() == sent_before:

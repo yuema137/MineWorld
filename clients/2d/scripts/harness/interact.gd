@@ -47,6 +47,7 @@ extends Node
 ## {"board": "open"}                              press N
 ## {"board": "write", "topic": t, "text": "<typed>", "minutes": "<typed>"}   post from the open board; without
 ##                                                "text" the text the line opened with is sent (#1021)
+## {"board": "draft", "topic": t, "text": "<typed>"}   leaves the text in the open line, not entered
 ## {"hud": true}                                  report the money line, the badge, the tags and the boards
 ## ```
 ##
@@ -226,7 +227,7 @@ func _step(i: int, step: Dictionary) -> String:
 	if step.has("trade"):
 		return await _trade(i, step)
 	if step.has("board"):
-		if String(step["board"]) == "write":
+		if String(step["board"]) in ["write", "draft"]:
 			return await _write(i, step)
 		app.board_panel.toggle()
 		app.status.show_state(app.latest, app.link, app.link.client.revision)
@@ -365,6 +366,9 @@ func _write(i: int, step: Dictionary) -> String:
 		return "the board asks for no text on %s" % step["topic"]
 	print("NOTICE ", JSON.stringify({"opened_with": app.talk_line.typed(), "t_ms": Time.get_ticks_msec()}))
 	var sent_before: int = _requests.size()
+	if String(step["board"]) == "draft":
+		app.talk_line._line.text = String(step["text"])
+		return ""
 	app.talk_line.type_and_send(String(step.get("text", app.talk_line.typed())))
 	app.talk_line.type_and_send(String(step["minutes"]))
 	if not await drive._until(func() -> bool: return app.intents.pending.is_empty(), STEP_LIMIT_S):
