@@ -1,11 +1,13 @@
 # PR S36-P8: recorded motion for stairs and kerbs (presentation only)
 
-**Lifecycle:** `DRAFT`, revision 1 (2026-12-29). A plan and a comparison of sources; nothing is implemented. No implementation before a
-`DESIGN FROZEN` header from the operator and a filled execution contract.
+**Lifecycle:** `DRAFT`, revision 2 (2026-12-29, after the red team's review of 6fbde3036). A plan and a comparison of sources; nothing is
+implemented. **Put off until a world has a stair that is walked on** (§10). No implementation before a `DESIGN FROZEN` header from the
+operator and a filled execution contract.
 
 **Issue:** #1002, its "first step" and its last option. **Comes after:** #1135 (leg limit, a foot rises for a step) and #1017
-(`pr-s36-p7-footholds.md`, where a foot lands), both open. **Ruling it answers to:** Q-S36-P4-3 (2026-10-20): the foot course stays
-record-only until a follow-up brings stair and kerb step clips, and that follow-up makes the course a gate.
+(`pr-s36-p7-footholds.md`, where a foot lands), both open. **Ruling it stands under:** Q-S36-P4-3 (2026-10-20): the foot course
+stays record-only until a follow-up gates it, and that follow-up is "stair/kerb step clips, **or a placement that steps the body**"
+(`pr-s36-p4-foot-grounding.md` §10). #1017 is such a placement.
 
 ---
 
@@ -44,12 +46,15 @@ The course with seed 1, 22 bodies, on #1135 at `74d456938` (the list is ac4ee's,
 | Ramps | 9 | not separated here |
 | Flat | 2 | not separated here |
 
-**Two numbers that are easy to mix up.** A "failing foot-frame" is one foot that is wrong in one picture.
+**What these numbers count.** `cast.py feet` judges a foot only while it counts as standing. A "failing foot-frame" is one such foot,
+wrong in one picture.
 
-- **28** are on the stairs. This is the number of the question in §10, which is about stairs only.
-- **44** are on stairs and kerbs together (28 + 14 + 2). This is the most that clips for stairs *and* kerbs could change.
-
-Both are out of about 28,800 pictures of the whole course, and the 28 are part of the 44.
+- **28** are on the stairs, **44** on stairs and kerbs together (28 + 14 + 2). The 44 are the most that clips for stairs *and* kerbs
+  could change among the judged faults.
+- **They do not say how the stairs look.** The course has 1,921 pictures of somebody on the stairs. **In 758 of them (39 %) a part of a
+  foot is more than 5 cm inside a step;** on `main` in 866 (45 %). It happens to all 22 people, for up to 17 pictures in a row (0.57 s).
+  Most of these feet are swinging, so the course does not judge them (#1164). Counted by the red team from the course's records, straight
+  down under each point of the sole; a toe that pokes through the front of a step is counted too.
 
 - A clip for steps could change at most the 44 frames at stairs and kerbs. **How many of them come from the flat clip is not known.**
   Others come from the grounding's own rules, and from the body rising by a whole step in one picture (#1164). The course can draw
@@ -107,7 +112,7 @@ Not measured: joint ranges, whether the clips pass our joint-limit gates, and wh
 
 | | What people see | Cost | Verdict |
 | --- | --- | --- | --- |
-| **A. No clips now;** #1135 and #1017 repair kerbs and door steps; stair clips with the first world that has a stair | Kerbs and door steps get better. The course's stairs stay as they are, and nobody sees those | None beyond #1017 | **Recommended** |
+| **A. No clips now;** #1135 and #1017 repair kerbs and door steps; stair clips with the first world that has a stair | Kerbs and door steps get better. The course's stairs get better in part, by #1017 (a good place for about two of three landings that cross an edge). Nobody meets them in a world | None beyond #1017 | **Recommended** |
 | B. Stair clips from CMU now, client only | On the course, legs that climb three and a half stairs a second, or feet that slide | One new record, a conversion, a rule for when the clip plays | Refused: the pace is wrong, and there is no place to see it |
 | C. A kerb clip from the takes' first and last steps | A slow, high step played three to five times faster, at every kerb | As B | Refused: it lifts the foot higher than the kerb, and the pace is wrong |
 | D. The people slow down on stairs (server), and clips from CMU or Georgia Tech | A person who climbs as people do | A world rule, a stair as a drawn thing with its height and depth, and the clips | **The way to do stairs,** once a world wants one |
@@ -136,23 +141,23 @@ This is a list of what its own plan must settle, not a design.
 4. The course's kerb and stair stretches become a gate, if they have no failing frame (Q-S36-P4-3, or Q-P7-2 if it is answered first).
 5. Clips for the operator, before and after.
 
-## 9. What this changes in earlier rulings
+## 9. What this means for the gate
 
-Q-S36-P4-3 ties the gate to "stair and kerb step clips". With A there are no such clips for now, so without a new answer the course
-would stay without a gate for good. #1017 asks for the same change for level ground and kerbs (its Q-P7-2: each a gate as soon as it has
-no errors). This plan adds nothing for kerbs and asks only about the stairs.
+- **No ruling changes.** Q-S36-P4-3 names two ways to the gate, clips or a placement that steps the body. #1017 is the second. When a
+  stretch becomes a gate is asked there (its Q-P7-2).
+- **After #1135 the nightly guards the course already:** `feet_record.json` holds each body's number of failing foot-frames, and the
+  nightly fails when one rises, and when one falls until the file says so. It holds the judged faults only, not the 758 pictures of §3.
 
-## 10. Question for the operator
+## 10. Decision
 
-**Q-P8-1. Shall we leave recorded stair walks until a world has a stair to walk on?**
-Today no world has one; stairs are only on our test course. People there climb three and a half stairs a second, so a recording of a
-real person does not fit. Kerbs and door steps are repaired separately (#1135, #1017).
+**Put off until a world has a stair that is walked on** (coordinator, 2026-12-29; no question to the operator, because no ruling changes).
 
-*Price:* on the test course, a foot on the **stairs** is wrong 28 times in about 28,800 pictures (the 16 more at kerbs are not part of this
-question), and that stretch does not stop a merge. If you
-want a stair in a world later, people must also learn to walk slower on it.
+*Price:* on the test course, in 39 % of the pictures on the stairs a part of a foot is more than 5 cm inside a step. #1017 makes that
+better in part. No shipped world shows it.
 
-*Recommended: yes, leave it.*
+**When it comes back.** The nearest moment is Q-LH-3 of `pr-lakeside-homes.md` (#1174): rooms above Lakeside's boathouse, for four
+people, and in the town's Flats, for eleven. Both houses have a stair that leads nowhere today. If those rooms are reached by a stair that
+is drawn and walked on, then the stair, a slower walk on it and the clips belong into that one design (§7).
 
 ## 11. Ledger
 
@@ -161,4 +166,4 @@ want a stair in a world later, people must also learn to walk slower on it.
 | Sources compared, licences read | Done for CMU, ACCAD, 100STYLE. Camargo: licence read, contents from its description. Gait120: the article only. KIT: not reached |
 | CMU takes measured | Done, §5 |
 | The 44 frames by cause | Not done, §8 commit 1 |
-| Review | Not yet |
+| Review | Red team on 6fbde3036: the recommendation and the measurements hold; the price and the quoted ruling were wrong, corrected in revision 2 |
