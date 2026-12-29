@@ -240,14 +240,14 @@ impl PacedSeat {
     }
 
     /// Bound at `at` in a world that began at `genesis`; `joined`: a connection has driven the seat since the server
-    /// started. Past the beginning and with nobody joined, the server resumed the world at `at`. What came due up to
-    /// there was considered before the stop, so the first consult's window begins at `at` and not a whole period back:
-    /// a line answered in the first life is not answered again in the second (issue #889). A line still being said at
-    /// `at` ends after it and stays answerable. The window is never longer than one period, also before the seat's
-    /// first lattice instant.
+    /// started. Past the beginning and with nobody joined, the server resumed the world at `at`. The first consult's
+    /// window then begins at `at` and not a whole period back: a line answered in the first life is not answered again in
+    /// the second (issue #889). A line still being said at `at` ends after it and stays answerable. A line that ended by
+    /// `at` and had not been considered is lost, at a normal stop too: the stop runs no last tick. Before the seat's
+    /// first lattice instant the window may be longer than a period; it holds only time that nobody has considered.
     pub fn bound(mut self, genesis: WorldTime, at: WorldTime, joined: bool) -> Self {
         if at > genesis && !joined {
-            self.last_decided = Some(at.seconds().max(self.first - self.pace));
+            self.last_decided = Some(at.seconds());
         }
         self
     }
@@ -632,8 +632,8 @@ mod tests {
     }
 
     /// Issue #889. Seat 2's lattice is 1 002, 1 007, … A new world's first window is one period, as ever. In a world
-    /// resumed at 1 009 it begins there, and later windows are what they are without the stop. Resumed in the first
-    /// seconds of a world, before the seat's first instant, it is one period at most.
+    /// resumed at 1 009 it begins there, and later windows are what they are without the stop. The same holds in the first
+    /// seconds of a world, before the seat's first instant, also for a reply consult that comes before that instant.
     #[test]
     fn a_resumed_seats_first_window_begins_where_the_world_stood() {
         let bound = |k, at, joined| {
@@ -662,9 +662,19 @@ mod tests {
         );
         assert_eq!(
             windows(&mut resumed(9, 1_001), 1_001, 2),
-            [(1_009, 5), (1_014, 5)],
-            "never more than a period"
+            [(1_009, 8), (1_014, 5)],
+            "before its first instant: all the time since the resume"
         );
+        let mut early = resumed(9, 1_001);
+        let reply = alone(1_003, false);
+        assert_eq!(
+            early.asked(1_003, &reply).elapsed.seconds(),
+            2,
+            "a reply consult before that instant looks back to the resume, never ahead of itself"
+        );
+        early.replying();
+        early.decide(&reply);
+        assert_eq!(windows(&mut early, 1_003, 2), [(1_009, 6), (1_014, 5)]);
     }
 
     /// AC-TWc-12 (F-TWc-2, SD-TWc-5): a paced seat at 12× is rescaled to 24× and then to 6× between its lattice
