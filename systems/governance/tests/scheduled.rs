@@ -206,6 +206,21 @@ fn a_ballot_is_read_after_the_changes_before_it() {
         "both ballots open"
     );
 
+    // Before the first ballot there is no earlier one to start from: the latest change alone decides.
+    let first = |change: &str| {
+        format!("ballots:\n  - {{ provision: quiet, change: {change}, day: 0, at: \"01:00\" }}\n")
+    };
+    let enacted = change("enact", "00:20");
+    let ended = "  - { provision: quiet, change: repeal, day: 0, at: \"00:40\" }\n";
+    for (name, text) in [
+        ("sched-first-repeal", enacted.clone() + &first("repeal")),
+        ("sched-first-enact", enacted + ended + &first("enact")),
+    ] {
+        let mut town = Town::begun(name, &text);
+        town.advance(HOUR);
+        assert_eq!(of::<BallotOpened>(&town.facts).len(), 1, "{name}: it opens");
+    }
+
     for (name, text, state) in [
         // Enacted by the first ballot and repealed by the change: a second repeal has nothing to end.
         (
