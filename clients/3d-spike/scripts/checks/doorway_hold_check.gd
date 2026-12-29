@@ -20,30 +20,30 @@ func _run() -> void:
 	root.add_child(_player)
 	await process_frame
 	_player.set_physics_process(false)
-	_step(NEAR, "street")
-	_check(_step(FAR, "shop") and _hold.asks("shop"), "a step out waits and is asked for")
-	_hold.asked("a", "shop", _player)
+	_step(NEAR, "this")
+	_check(_step(FAR, "other") and _hold.asks("other"), "a step out waits and is asked for")
+	_hold.asked("a", "other", _player)
 	_hold.hold(_player)
 	_check(_player.global_position.is_equal_approx(NEAR), "the step is taken back")
-	_check(_step(FAR, "shop") and not _hold.asks("shop"), "one request at a time")
+	_check(_step(FAR, "other") and not _hold.asks("other"), "one request at a time")
 	# The world has the body 3 m back from the doorway: standing there again is not having left it.
 	_hold.answered("a", false, _player, NEAR + Vector3(0.0, 0.0, 3.0))
-	_step(NEAR + Vector3(0.0, 0.0, 3.0), "street")
-	_step(FAR, "shop")
-	_check(not _hold.asks("shop"), "put back where the world has it, the held key does not ask at once")
-	_step(NEAR, "street", false)
-	_step(FAR, "shop")
-	_check(_hold.asks("shop"), "a new press asks at once")
-	_hold.asked("b", "shop", _player)
-	_step(NEAR, "street", false)
+	_step(NEAR + Vector3(0.0, 0.0, 3.0), "this")
+	_step(FAR, "other")
+	_check(not _hold.asks("other"), "put back where the world has it, the held key does not ask at once")
+	_step(NEAR, "this", false)
+	_step(FAR, "other")
+	_check(_hold.asks("other"), "a new press asks at once")
+	_hold.asked("b", "other", _player)
+	_step(NEAR, "this", false)
 	_hold.answered("b", false, _player, NEAR)
-	_step(FAR, "shop")
-	_check(_hold.asks("shop"), "a refusal of the press before does not count against this one")
-	_hold.asked("c", "shop", _player)
+	_step(FAR, "other")
+	_check(_hold.asks("other"), "a refusal of the press before does not count against this one")
+	_hold.asked("c", "other", _player)
 	_hold.hold(_player)
 	_hold.answered("c", true, _player, NEAR)
 	_check(_player.global_position.is_equal_approx(FAR), "let across, the body stands where it had stepped")
-	_check(not _step(FAR, "shop"), "and waits no more")
+	_check(not _step(FAR, "other"), "and waits no more")
 	_player.queue_free()
 	await process_frame
 	print("doorway_hold_check: ", "PASS" if _fails == 0 else "FAIL")
@@ -53,7 +53,7 @@ func _run() -> void:
 func _step(to: Vector3, place: String, wishes := true) -> bool:
 	_player.global_position = to
 	_player.wishes_to_move = wishes
-	return _hold.waits(_player, "street", place)
+	return _hold.waits(_player, "this", place)
 
 
 func _check(ok: bool, what: String) -> void:
