@@ -35,8 +35,8 @@ PROBE = "res://tools/sit_gates.gd"
 IMPORT_TIMEOUT_S = 3600
 PROBE_TIMEOUT_S = 3600
 CLIPS = ("SitDown", "SitIdle", "StandUp")
-# The recorded libraries the bodies are measured on. A block names their hashes, so a clip built anew cannot keep the
-# numbers of the one before it (#1058; `check_cast.py` CC-14).
+# The recorded libraries the bodies are measured on. A block names their hashes, so a clip built
+# anew cannot keep the numbers of the one before it (#1058; `check_cast.py` CC-14).
 CLIP_FILES = ("sit_chair_lib.glb", "sit_stool_lib.glb")
 SIDES = ("left", "right")
 
