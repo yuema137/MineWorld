@@ -66,6 +66,8 @@ async fn walk_to(address: SocketAddr, seat: &str, place: &str, at: (i32, i32)) {
         "{seat} sets out: {walked:?}"
     );
     client.walk_ended(me).await;
+    // Left, not dropped: the seat can be taken again at once.
+    client.leave().await;
 }
 
 /// The slice's probe on sue plays `steps`; its door-hold reports and every line it printed.
