@@ -162,7 +162,7 @@ func _button(row: Dictionary, said: Dictionary) -> Button:
 func _draw_row(row: Dictionary) -> void:
 	_column.add_child(_label(row["title"], 13, Color("6b4e2e")))
 	for line in row["lines"]:
-		_column.add_child(_label("    " + line, 13, Color("3b2c1e")))
+		_column.add_child(MineWorldMenuLines.indented(_label(line, 13, Color("3b2c1e"))))
 
 
 static func _label(said: String, size: int, colour: Color) -> Label:

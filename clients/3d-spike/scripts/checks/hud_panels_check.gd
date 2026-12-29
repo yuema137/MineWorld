@@ -196,6 +196,7 @@ func _scrolling() -> void:
 		await _reached(what, menu._scroll)
 		if about == ME:
 			await _reached("what you have, a long list", menu._have_scroll)
+			_set_in(menu)
 		await _keeps_place(what, menu)
 		var said := PackedStringArray()
 		for i in 60:
@@ -262,6 +263,23 @@ func _reached(what: String, scroll: MineWorldFittedScroll) -> void:
 		_fail("%s: %s can be scrolled into sight, %d pixels do not fit" % [what, sight, scroll.cut_off()])
 	else:
 		print("[PASS] %s: all %d lines can be reached" % [what, sight["lines"]])
+
+
+## The second row of a long name under "Carrying" starts below the first, further in than the heading.
+func _set_in(menu: SliceOfferMenu) -> void:
+	for line: Label in menu._have_list.get_children():
+		if line.text != LONG:
+			continue
+		var first := line.get_character_bounds(0)
+		for i in LONG.length():
+			var at := line.get_character_bounds(i)
+			if at.position.y > first.position.y and at.size.x > 0.0:
+				if first.position.x < 8.0 or absf(at.position.x - first.position.x) > 1.0:
+					_fail("a long name you carry: its first row starts at %.0f, the second at %.0f" % [first.position.x, at.position.x])
+				else:
+					print("[PASS] a long name you carry: both rows start at %.0f" % first.position.x)
+				return
+	_fail("no long name you carry has two rows")
 
 
 ## While a player looks around the mouse has no place on the screen: the wheel scrolls the inspect panel all the same.
