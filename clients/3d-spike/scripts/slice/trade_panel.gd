@@ -31,6 +31,8 @@ var _signature := ""
 var _box: SliceHudPanel
 var _column: VBoxContainer
 var _field: LineEdit
+## The question the price field was drawn for.
+var _field_for := {}
 
 
 func _ready() -> void:
@@ -174,6 +176,8 @@ func submit_price(said: String) -> void:
 
 
 func _draw(obs: MineWorldObservation) -> void:
+	# Another row changed while the price is typed: what stands in the field stays.
+	var typed := _field.text if _field != null and is_same(_field_for, _waiting) else ""
 	for child in _column.get_children():
 		_column.remove_child(child)
 		child.queue_free()
@@ -186,7 +190,7 @@ func _draw(obs: MineWorldObservation) -> void:
 	if _waiting.get("need", "") == "item":
 		_draw_picker(obs)
 	elif _waiting.get("need", "") == "amount":
-		_draw_field(obs)
+		_draw_field(obs, typed)
 	else:
 		_draw_rows(shelf)
 
@@ -214,7 +218,7 @@ func _draw_picker(obs: MineWorldObservation) -> void:
 	_column.add_child(_button(MineWorldText.text("trade.cancel"), func() -> void: cancel_input()))
 
 
-func _draw_field(obs: MineWorldObservation) -> void:
+func _draw_field(obs: MineWorldObservation, typed: String) -> void:
 	var currency := MineWorldMoney.currency_of(obs)
 	var row: Dictionary = _waiting["row"]
 	var values: Dictionary = _waiting["values"]
@@ -229,10 +233,13 @@ func _draw_field(obs: MineWorldObservation) -> void:
 	_field.custom_minimum_size = Vector2(220, 0)
 	if row["amount"] != null:
 		_field.placeholder_text = MineWorldMoney.format(row["amount"], currency)
+	_field.text = typed
+	_field.caret_column = typed.length()
+	_field_for = _waiting
 	_field.text_submitted.connect(submit_price)
 	_column.add_child(_field)
 	_column.add_child(_button(MineWorldText.text("trade.cancel"), func() -> void: cancel_input()))
-	_field.grab_focus.call_deferred()
+	MineWorldLateFocus.give(_field)
 
 
 ## Beside the menu's boxes.

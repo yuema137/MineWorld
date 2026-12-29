@@ -1088,6 +1088,12 @@ msgstr "{employer}：你上班迟到了 {minutes} 分钟。这是{level}（近�
 msgid "ui.notice.missed-shift"
 msgstr "{employer}：你缺勤了一个班次。这是{level}（近期第 {count} 次）。"
 
+msgid "ui.invite.prompt"
+msgstr "邀请{target}去（一项活动，用你自己的话）："
+
+msgid "suggest.invite-kind"
+msgstr "咖啡, 聊天, 散步"
+
 msgid "ui.prompt.sleep"
 msgstr "睡多少分钟？"
 

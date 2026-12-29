@@ -18,8 +18,8 @@ extends SceneTree
 ##    with it: for short, wide and many status lines, for a line that grows, and for short and long panels. The
 ##    panels are arranged as the slice arranges them (`SliceMain.arrange`), and once placed they stay put.
 ##
-## 3. The message at the bottom centre (#1082): with menus and shop open, with the typed line open, and with both at
-##    once, all of it can be read. It is the message that gives way, and it stands at its old place when nothing is there.
+## 3. The message at the bottom centre (#1082): with menus and shop open, with the typed line open, with both at
+##    once and with people speaking, all of it can be read. It is the message that gives way, and it stands at its old place when nothing is there.
 ##
 ## Prints `[FAIL] …` lines and `hud_panels_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -202,14 +202,28 @@ func _message(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
 	for part: Node in [menu, shop, board, talk]:
 		root.add_child(part)
 	SliceHudPanel.give_way(menu.boxes() + shop.boxes() + board.boxes())
-	var over := [menu._box, menu._have, shop._box, board._box, talk.line._box]
+	var quiet := func() -> void:
+		_hud._captions.clear()
+		_hud._show_captions()
+	# The first caption makes the label.
+	_hud.caption(LINES["wide"][3])
+	quiet.call()
+	var over := [menu._box, menu._have, shop._box, board._box, talk.line._box, _hud._caption]
 	for said: String in ["You bought Bread", "Not bought: they are too far away from you now",
 			"Not posted: the notice is longer than this world allows, and you have posted three today"]:
-		for open: String in ["", "the menu of Grace, 8 entries", "my menu, 8 entries", "my menu, 14 entries", "a long board"]:
+		for open: String in ["", "the menu of Grace, 8 entries", "my menu, 8 entries", "my menu, 14 entries", "a long board",
+				"three speech captions"]:
 			for typing in [false, true]:
 				_hud.toast(said)
+				if said == "You bought Bread":
+					# It is being read already when the panel opens over it.
+					for i in 5:
+						await process_frame
 				if open.contains("menu"):
 					_fill(menu, shop, GRACE if open.contains("Grace") else ME, 14 if open.contains("14") else 8)
+				if open.contains("captions"):
+					for i in 3:
+						_hud.caption(LINES["wide"][3], 60.0)
 				board._box.visible = open.contains("board")
 				board.rows = _notices(80)
 				board._draw(link.client.latest)
@@ -220,12 +234,21 @@ func _message(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
 				for i in 6:
 					await process_frame
 				_message_reads(what, message, over)
+				if open == "" and typing:
+					# Read on where it stands: the line closes, and only something in that very place moves it.
+					var stood := message.position
+					talk.line.cancel()
+					for i in 3:
+						await process_frame
+					if message.position != stood:
+						_fail("%s: it jumps when the line closes: %s, then %s" % [what, stood, message.position])
 				if open == "" and not typing and absf(message.get_global_rect().end.y - (VIEW.y - 120.0)) > 1.0:
 					_fail("%s: it left its place: %s" % [what, message.get_global_rect()])
 				talk.line.cancel()
 				menu.close()
 				shop.close()
 				board._box.visible = false
+				quiet.call()
 	for part: Node in [talk, board, shop, menu]:
 		part.free()
 
@@ -302,7 +325,8 @@ func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int
 	menu.entries = []
 	for i in rows:
 		menu.entries.append({"index": i, "label": "Give something (not now: too far away)  ·  needs 1.5 m",
-			"enabled": i % 3 != 2, "available": i % 3 == 0})
+			"enabled": i % 3 != 2, "available": i % 3 == 0, "action_type": "act-%d" % i, "target": null, "about": "",
+			"kind": "complete", "affordance": {}})
 	menu.panels = [{"title": "What you have", "rows": ["Bread × 3", "Coffee × 1 (2 of 4 portions left)", "Tulips × 12"]}]
 	menu._box.visible = true
 	menu._have.visible = menu._self
