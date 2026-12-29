@@ -676,6 +676,21 @@ msgstr "This client cannot write this kind of notice yet"
 msgid "board.badge"
 msgstr "{count} new"
 
+msgid "board.follow.title"
+msgstr "Topics you can follow"
+
+msgid "board.follow.yes"
+msgstr "{topic}  ·  you follow this"
+
+msgid "board.follow.no"
+msgstr "{topic}  ·  you do not follow this"
+
+msgid "board.follow"
+msgstr "Follow"
+
+msgid "board.unfollow"
+msgstr "Stop following"
+
 # Menu entries, one per action type a System Pack declares. {target}: the person the action is
 # directed at; {item}: the thing its payload names.
 msgid "action.move"

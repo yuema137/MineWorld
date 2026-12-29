@@ -1006,6 +1006,6 @@ func _talk_line() -> void:
 		if _holds == 0 and player.look_enabled:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 	board_panel.form = MineWorldNoticeForm.new(talk_line.line, func(offered: Dictionary, input: Dictionary) -> String:
-		return link.intents.compose_notice(link.client, offered, input, link.actor_location()))
+		return link.intents.compose_board(link.client, offered, input, link.actor_location()))
 	link.client.resolved.connect(func(token: String, _id: String, result: Variant) -> void:
 		board_panel.form.answered(token, result))

@@ -860,6 +860,26 @@ msgstr ""
 msgid "board.badge"
 msgstr ""
 
+#. Topics you can follow
+msgid "board.follow.title"
+msgstr ""
+
+#. {topic}  ·  you follow this
+msgid "board.follow.yes"
+msgstr ""
+
+#. {topic}  ·  you do not follow this
+msgid "board.follow.no"
+msgstr ""
+
+#. Follow
+msgid "board.follow"
+msgstr ""
+
+#. Stop following
+msgid "board.unfollow"
+msgstr ""
+
 #. Walk
 msgid "action.move"
 msgstr ""

@@ -757,6 +757,107 @@ async fn a_publisher_writes_a_notice_from_the_3d_board() {
     world.kill();
 }
 
+// ── #1045: somebody who follows nothing sees which topics exist, and follows one ─────────────────────
+
+/// Clicks on the open board: follow `news.street`, then stop.
+fn following() -> Value {
+    json!([
+        { "sleep": 1 },
+        { "board": "open" },
+        { "board": "follow", "topic": "news.street" },
+        { "board": "follow", "topic": "news.street" }
+    ])
+}
+
+/// The visitor follows nothing; three notices already stand on `news.street`.
+async fn follower_of_nothing(name: &str) -> (Variant, SaveDir, World) {
+    let variant = Variant::crown(name);
+    edit(
+        &variant.dir.join("people/visitor.yaml"),
+        "[news.street, prices.street]",
+        "[]",
+    );
+    let save = SaveDir::new(name);
+    let world = three_posts(&variant, &save).await;
+    (variant, save, world)
+}
+
+/// What `following` must have done, read from the client's reports.
+fn followed(client: &str, lines: &[String]) {
+    let boards = tagged(lines, "BOARD ");
+    let seen = |board: &Value| {
+        let topics: Vec<(String, bool, usize)> = board["following"]
+            .as_array()
+            .expect("the topics")
+            .iter()
+            .map(|t| {
+                (
+                    t["topic"].as_str().expect("a topic").to_owned(),
+                    t["followed"].as_bool().expect("a bool"),
+                    t["buttons"].as_array().expect("buttons").len(),
+                )
+            })
+            .collect();
+        (topics, board["notices"].as_array().expect("notices").len())
+    };
+    let state = |news: bool, notices: usize| {
+        (
+            vec![
+                ("news.street".to_owned(), news, 1),
+                ("prices.street".to_owned(), false, 1),
+            ],
+            notices,
+        )
+    };
+    let mut told: Vec<_> = boards.iter().map(seen).collect();
+    told.dedup();
+    assert_eq!(
+        told,
+        [state(false, 0), state(true, 3), state(false, 0)],
+        "{client}: both topics are named at first, then her notices are there, then gone"
+    );
+    let asked: Vec<Value> = godot3d::interactions(lines)
+        .iter()
+        .map(|(line, _)| line["request"]["payload"].clone())
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            json!({ "action_type": "subscribe", "payload": { "topic": "news.street" } }),
+            json!({ "action_type": "unsubscribe", "payload": { "topic": "news.street" } }),
+        ],
+        "{client}: a request holds only the topic"
+    );
+    for step in 2..=3 {
+        assert_eq!(step_done(lines, step)["sent"], 1, "{client}: step {step}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_topic_is_followed_and_left_from_the_2d_board() {
+    let (_variant, _save, mut world) = follower_of_nothing("trade-1045-2d").await;
+    let steps = following();
+    let (status, lines) = play(world.address, "visitor", "trade-1045-2d", &steps, &[]).await;
+    assert!(status.success(), "the drive ends cleanly");
+    followed("2D", &lines);
+    world.kill();
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_topic_is_followed_and_left_from_the_3d_board() {
+    let (_variant, _save, mut world) = follower_of_nothing("trade-1045-3d").await;
+    let steps = following();
+    let (status, lines) = godot3d::play(world.address, "visitor", "trade-1045-3d", &steps, &[]);
+    assert!(
+        status.success() && godot3d::passed(&lines),
+        "the probe passes"
+    );
+    followed("3D", &lines);
+    world.kill();
+}
+
 /// The open board lies inside the view, however long it is, and each of its lines and buttons can be reached.
 /// Returns whether it had to scroll.
 fn board_fits(client: &str, lines: &[String]) -> bool {

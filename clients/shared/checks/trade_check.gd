@@ -19,6 +19,8 @@ const INPUTS := {
 	"act-decline": {"ask": [], "row": ["incoming"], "label": "trade.decline"},
 	"act-unoffer": {"ask": [], "row": ["outgoing"], "label": "trade.withdraw-offer"},
 	"act-post": {"ask": ["text", "minutes"], "row": ["topic"], "label": "board.empty"},
+	"act-follow": {"ask": [], "row": ["unfollowed"], "label": "board.follow"},
+	"act-leave": {"ask": [], "row": ["followed"], "label": "board.unfollow"},
 }
 const NAMES := {"41": "Flowers", "42": "Scarf", "43": "Bread", "7": "Grace", "8": "Hana"}
 
@@ -76,6 +78,7 @@ func _init() -> void:
 	_shelf(trade)
 	_board(trade)
 	_publishing(trade)
+	_following(trade)
 	_writing(trade)
 	_kept_text()
 	_answers()
@@ -192,6 +195,28 @@ func _publishing(trade: MineWorldTrade) -> void:
 			"You have not posted here yet"]), "no posts yet", str(rows[1]["lines"]))
 	seen.records = {}
 	_check(trade.publishing_rows(seen, clock).is_empty(), "no topics record, nothing said")
+
+
+## #1045: every topic the world tells of, whether I follow it, and the one button that changes it.
+func _following(trade: MineWorldTrade) -> void:
+	var seen := Seen.new()
+	_check(trade.following_rows(seen).is_empty(), "no topics record, no topics")
+	seen.records = {"1": {"topics": {"topics": [
+		{"topic": "news.street", "body": "text", "subscribed": false, "may_publish": false},
+		{"topic": "prices.street", "body": "prices", "subscribed": true, "may_publish": true}]}}}
+	_check(trade.following_rows(seen).all(func(r: Dictionary) -> bool: return r["buttons"].is_empty()), "no offer, no button")
+	var follow := {"action_type": "act-follow", "target": null, "available": true}
+	var leave := {"action_type": "act-leave", "target": null, "available": false, "unavailable_reason": "asleep"}
+	seen.offers = [follow, leave]
+	var rows := trade.following_rows(seen)
+	_check(rows.map(func(r: Dictionary) -> String: return r["title"]) == ["news.street  ·  you do not follow this",
+		"prices.street  ·  you follow this"], "all topics, in the record's order", str(rows))
+	_check(rows.map(func(r: Dictionary) -> int: return r["buttons"].size()) == [1, 1], "one button each", str(rows))
+	var button: Dictionary = rows[0]["buttons"][0]
+	_check(button["affordance"] == follow and button["fill"] == {"topic": "news.street"} and button["label"] == "Follow",
+		"the button carries the offer and the topic", str(button))
+	_check(rows[1]["available"] == false and String(rows[1]["buttons"][0]["label"]).contains("refused"),
+		"an unavailable offer keeps its button, with the reason", str(rows[1]))
 
 
 ## #1021: the button to write a notice, on a text topic I may publish on, while the world makes the offer.
