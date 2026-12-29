@@ -43,6 +43,12 @@ one. Lakeside's cottages (place 3) are drawn as a yard, not by `SliceShells`; th
   walls end at 2.7 m (2.84 m). Through those 0.3 m one sees into the house: from the east of house 3 at 2.8 m, and from high
   behind it; not from the street (review of #1147). Walls of 3.0 m (C-1) close it. A place without a ceiling, such as the park
   behind house 3, needs the taller walls just the same, and its cut stays at their top.
+- **C-6 The park runs under a house (Q-CEIL-2).** 39 % of the park lies under house 3's art. With #1147 the park is free of brick, but
+  from behind, the house's back wall ends 3 m above the ground, and from inside the park one looks up into a hollow house. Before
+  #1147 the wall stood there, and people walked through it. Recommended: where the art stands over a place without a ceiling, the
+  cut is closed from below at the walls' height, over the house's own footprint. The house then stands over an open passage instead
+  of a hole. Not recommended: leaving the brick in the park (people walk through it again), or moving the park (a change to the
+  world, and to every record made in it).
 
 ## 4. Camera
 
@@ -56,7 +62,8 @@ stays visible at every angle. At 2.7 m it would be 0.83 m.
 The slab throws the sun's shadow, so the sun no longer falls on the floor from above, only through the door. Godot's sky ambient
 still reaches the room, so it is not black, but flat and bluish. The authored rooms have an interior probe with a warm ambient.
 **Q-CEIL-1:** the same probe in these rooms (one per room, `SliceMain.INTERIOR_AMBIENT`), or the sky ambient only?
-Recommended: decide on the picture (§7).
+Recommended: the probe. In the pictures of the trial (sky ambient only) both rooms are readable, but blue and dark, darkest at the
+ceiling; that is the look of a shed, not of a home or an office.
 
 ## 6. Cost
 
@@ -71,10 +78,15 @@ One box and one collider per room; a probe, if chosen, is rendered once. Not mea
   stays under the slab and the body stays visible.
 - `shell_door_walls_check` expects the slab's colliders and the higher cut.
 - Around every cut room, seen from outside at 2.8 m and from above, no line of sight enters between the drawn wall and the house.
-- Pictures in the running game, before and after, from inside, from the street and from above. **Pending: a prototype is queued on a
-  runner.** This page is not ready to freeze before they are here.
+- From below and from behind, no line of sight enters the house over the park (C-6).
+- Pictures in the running game, before and after, from inside, from the street, from behind and from above.
+
+**The trial, 2026-12-29** (running game, macOS, on #1147 with walls at 3.0 m and a slab, no probe; not committed): rooms 1 and 9 are
+closed, the slot between wall and house is gone, and from the street, from behind and from above the houses look as they do without
+the slab. The camera's own height and the slab's collider were not tried out by hand. The park still shows the slot, because the
+trial cut the house up to the slab's top there too; C-5 keeps that cut at the walls' top.
 
 ## 8. Not known
 
 - Whether a thrown thing's arc passes 3.0 m inside a room: the world decides the arc, and it knows no ceiling.
-- How the rooms look with the sky ambient only (§5).
+- How the rooms look with the probe (§5), and the park with the house closed from below (C-6): neither was drawn yet.
