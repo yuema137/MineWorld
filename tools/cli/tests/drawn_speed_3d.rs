@@ -91,9 +91,13 @@ fn long_street(name: &str, ben_in_the_way: bool) -> (headless::Scratch, String) 
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test drawn_speed_3d -- --ignored"]
 async fn the_keys_reports_are_let_on_in_a_fast_world() {
-    for (name, ben_in_the_way) in [("3d-long-street", false), ("3d-long-street-ben", true)] {
+    for (name, scale, ben_in_the_way) in [
+        ("3d-long-street", "12", false),
+        ("3d-long-street-ben", "12", true),
+        ("3d-long-street-ben-8", "8", true),
+    ] {
         let (_scratch, town) = long_street(name, ben_in_the_way);
-        let world = World::start(&["server", &town, "--time-scale", "12"], None).await;
+        let world = World::start(&["server", &town, "--time-scale", scale], None).await;
         let address = world.address;
         let steps = json!([{ "walk_near": godot2d::worlds::ids(&town)["gus"] }]);
         let (status, lines) = tokio::task::spawn_blocking(move || {
