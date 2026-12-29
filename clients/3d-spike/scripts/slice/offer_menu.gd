@@ -15,8 +15,6 @@
 ## unavailable   greyed but still choosable, with the server's reason and declared range, unevaluated
 ## ```
 ##
-## Entries that cannot be done now and read the same are drawn once (`MineWorldMenuLines`); `entries` keeps them all.
-##
 ## Verdicts are read only where entries are built, never where one is chosen: choosing an entry the
 ## server marked unavailable sends it, and the answer is the server's (`ADOPTION.md` §3.3). The menu is
 ## rebuilt from every observation while it is open, each entry carries the affordance it was built
@@ -298,7 +296,7 @@ func _draw() -> void:
 		child.queue_free()
 	if entries.is_empty():
 		_list.add_child(_label(MineWorldText.text("ui.menu.empty"), ENTRY_PX))
-	for entry in MineWorldMenuLines.drawn(entries):
+	for entry in entries:
 		var button := Button.new()
 		button.text = entry["label"]
 		button.flat = true
@@ -333,7 +331,7 @@ func _draw_panels() -> void:
 	for p in panels:
 		_add_wrapped(_label(p["title"], TITLE_PX))
 		for row in p["rows"]:
-			_add_wrapped(MineWorldMenuLines.indented(_label(row, ENTRY_PX)))
+			_add_wrapped(MineWorldIndent.indented(_label(row, ENTRY_PX)))
 
 
 func _add_wrapped(line: Label) -> void:

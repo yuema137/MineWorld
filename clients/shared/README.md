@@ -19,7 +19,7 @@ checked on their own.
 - `station/` — what a station's departures board, ticket window and kiosk show, from what the world
   disclosed and nothing else (`docs/decisions/ARC-108.md`). A client takes it as `res://mineworld_station`.
 - `hud/` — the one-line text box both clients open when the player types something to say: talk in 2D
-  and 3D, invite in 2D; what a place is called (`place_names.gd`); the focus for a control just built (`late_focus.gd`); which entry of a menu has the focus (`menu_keys.gd`); which entries it draws (`menu_lines.gd`); and what an entry about a ballot says (`ballot_words.gd`). Chinese is typed through your system's input method. A client takes it as
+  and 3D, invite in 2D; what a place is called (`place_names.gd`); the focus for a control just built (`late_focus.gd`); which entry of a menu has the focus (`menu_keys.gd`); how a line below a heading is set in (`indent.gd`); and what an entry about a ballot says (`ballot_words.gd`). Chinese is typed through your system's input method. A client takes it as
   `res://mineworld_hud`.
 - `doors/` — a doorway the world refused, and when a key that is still held asks for it again. Why the world
   refused is never looked at. A client takes it as `res://mineworld_doors`.

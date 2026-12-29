@@ -43,6 +43,7 @@ const LINES := {
 
 ## Wider than a line may be: a name of 60 letters in an act.
 const LONG := "Offer Bartholomew Featherstonehaugh-Cholmondeley of Lower Slaughter a cup of coffee (not now: too far away)  ·  needs 1.5 m"
+const NOTICE := "Fresh tulips today, until they are gone. Ask for Hana at the flower stall beside the fountain, and bring something to carry them home in."
 
 var _fails := 0
 var _hud: ControlsHud
@@ -107,8 +108,10 @@ func _each_panel(where: String) -> void:
 		board.publishing = [{"title": "news.street  ·  you may publish here", "lines": ["You have not posted here yet"],
 			"available": false, "buttons": [{"label": "Post a notice"}]}]
 		board.rows = _notices(rows)
+		board.rows.append({"title": "news.street", "lines": [NOTICE], "available": true, "buttons": []})
 		board._draw(link.client.latest)
 		await _judge("%s: the board with %d notices" % [where, rows], [board._box])
+		_set_in("a long notice on the board", board._column, NOTICE)
 		var looking: Label = _hud.get_child(4)
 		var before := looking.text
 		looking.text = LINES["wide"][2]
@@ -182,7 +185,7 @@ func _scrolling() -> void:
 		SliceMain.arrange(menu, shop, board, inspect)
 		_fill(menu, shop, about, 40)
 		for i in [1, 39]:
-			menu.entries[i]["label"] = "%d. %s" % [i, LONG]
+			menu.entries[i]["label"] = LONG
 		menu.panels[0]["rows"].append(LONG)
 		for i in 60:
 			menu.panels[0]["rows"].append("Tulips × %d" % i)
@@ -196,7 +199,7 @@ func _scrolling() -> void:
 		await _reached(what, menu._scroll)
 		if about == ME:
 			await _reached("what you have, a long list", menu._have_scroll)
-			_set_in(menu)
+			_set_in("a long name you carry", menu._have_list, LONG)
 		await _keeps_place(what, menu)
 		var said := PackedStringArray()
 		for i in 60:
@@ -221,7 +224,7 @@ func _opens_on_a_late_entry(what: String, menu: SliceOfferMenu) -> void:
 	menu.subject = menu.link.client.observer
 	menu.entries = []
 	for i in 40:
-		menu.entries.append({"index": i, "label": "Give something, %d" % i, "enabled": i >= 24, "available": true,
+		menu.entries.append({"index": i, "label": "Give something", "enabled": i >= 24, "available": true,
 			"action_type": "act-%d" % i, "target": null, "about": "", "kind": "complete", "affordance": {}})
 	menu._box.visible = true
 	menu._keys.opened()
@@ -265,21 +268,17 @@ func _reached(what: String, scroll: MineWorldFittedScroll) -> void:
 		print("[PASS] %s: all %d lines can be reached" % [what, sight["lines"]])
 
 
-## The second row of a long name under "Carrying" starts below the first, further in than the heading.
-func _set_in(menu: SliceOfferMenu) -> void:
-	for line: Label in menu._have_list.get_children():
-		if line.text != LONG:
-			continue
-		var first := line.get_character_bounds(0)
-		for i in LONG.length():
-			var at := line.get_character_bounds(i)
-			if at.position.y > first.position.y and at.size.x > 0.0:
-				if first.position.x < 8.0 or absf(at.position.x - first.position.x) > 1.0:
-					_fail("a long name you carry: its first row starts at %.0f, the second at %.0f" % [first.position.x, at.position.x])
-				else:
-					print("[PASS] a long name you carry: both rows start at %.0f" % first.position.x)
-				return
-	_fail("no long name you carry has two rows")
+## Every row of the wrapped line `text` starts at the same place, further in than the heading.
+func _set_in(what: String, list: Container, text: String) -> void:
+	for line: Node in list.get_children():
+		if line is Label and line.text == text and not line.is_queued_for_deletion():
+			var starts := MineWorldIndent.row_starts(line)
+			if starts.size() < 2 or starts[0] < 8.0 or starts.count(starts[0]) != starts.size():
+				_fail("%s: its rows start at %s" % [what, starts])
+			else:
+				print("[PASS] %s: its %d rows start at %.0f" % [what, starts.size(), starts[0]])
+			return
+	_fail("%s is not drawn" % what)
 
 
 ## While a player looks around the mouse has no place on the screen: the wheel scrolls the inspect panel all the same.
@@ -513,7 +512,7 @@ func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int
 	menu._self = about == ME
 	menu.entries = []
 	for i in rows:
-		menu.entries.append({"index": i, "label": "Give something %d (not now: too far away)  ·  needs 1.5 m" % i,
+		menu.entries.append({"index": i, "label": "Give something (not now: too far away)  ·  needs 1.5 m",
 			"enabled": i % 3 != 2, "available": i % 3 == 0, "action_type": "act-%d" % i, "target": null, "about": "",
 			"kind": "complete", "affordance": {}})
 	menu.panels = [{"title": "What you have", "rows": ["Bread × 3", "Coffee × 1 (2 of 4 portions left)", "Tulips × 12"]}]
