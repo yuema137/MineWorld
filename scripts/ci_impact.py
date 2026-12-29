@@ -565,7 +565,8 @@ def fast_covered(path: str) -> bool:
 
 def ignored_coverage() -> dict[str, str]:
     """Test targets whose tests run only with `--ignored`, and where a pull request runs them: `godot` (the
-    Godot client tests, ci_godot.GODOT_TESTS), a Python area (the `python` layer's ignored commands), or
+    Godot client tests, ci_godot.GODOT_TESTS), a Python area (the `python` layer's ignored commands, and its test
+    files that start one, ci_ignored.ELSEWHERE), or
     `nightly` (any other layer's; no per-PR job runs them). `late` is nightly too, but for a list that a full run does
     not have either (ci_godot.GODOT_NIGHTLY, ci_layer.ACCEPTANCE), so a changed file of it does not make the run full: a
     full run would cost every job and still not run it. Read from the layers, not restated."""
@@ -578,6 +579,9 @@ def ignored_coverage() -> dict[str, str]:
     for area, command in ci_layer.PYTHON_AREA_COMMANDS:
         if target(command):
             coverage.setdefault(target(command), area)
+        # A test that a Python file of the area starts (#1037).
+        coverage |= {ci_ignored.parts(test)[1]: area for test, file in ci_ignored.ELSEWHERE.items()
+                     if ci_ignored.runs_file(command, file)}
     for commands in ci_layer.LAYERS.values():
         for command in commands:
             if target(command):
