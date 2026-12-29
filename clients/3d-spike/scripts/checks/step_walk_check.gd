@@ -10,8 +10,8 @@ extends SceneTree
 ## one walks the town figure over STEPS steps each way, each at another phase of the stride, and measures both:
 ## 1. for how long a foot is in the ground, per step;
 ## 2. for how long both feet are off it, per step, and how many separate hops that is;
-## 3. after the body was put beside a step, whether both feet are drawn off the ground (`_put_case`): the leap is not a
-##    step of the feet;
+## 3. after the body was put beside a step, whether both feet are drawn off the ground when those of a person who walked
+##    there are not (`_put_case`): the leap is not a step of the feet;
 ## 4. for how long both feet are off a slope, up and backward down (`_ramp_case`): a slope is not a step.
 ## Prints one line per case and `step_walk_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -43,6 +43,8 @@ var _sink := 0.0
 var _slope := 0.0
 ## What was drawn last ([method _look]). Read when the skeleton is done with a frame: before and after, it holds the clip's pose.
 var _seen := {}
+## The same for each body.
+var _by := {}
 
 
 func _init() -> void:
@@ -55,19 +57,24 @@ func _run() -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	_build(stage)
-	var h := Human.build(Human.CANONICAL_HEIGHT, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE,
-		Color.WHITE, Color.WHITE, Human.Body.REFERENCE)
-	h.blink_hold = 0.0
-	stage.add_child(h)
-	h.skeleton.skeleton_updated.connect(_look.bind(h))
+	var h := _person(stage)
 	for back: bool in [false, true]:
 		await _walk_case(h, back)
-	await _put_case(h)
+	await _put_case(stage)
 	for deg: float in RAMPS_DEG:
 		await _ramp_case(stage, h, deg)
 	print("step_walk_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	stage.queue_free()
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
+
+
+func _person(stage: Node3D) -> Human:
+	var h := Human.build(Human.CANONICAL_HEIGHT, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE,
+		Color.WHITE, Color.WHITE, Human.Body.REFERENCE)
+	h.blink_hold = 0.0
+	stage.add_child(h)
+	h.skeleton.skeleton_updated.connect(_look.bind(h))
+	return h
 
 
 ## A floor that goes up at every even edge and down at every odd one.
@@ -142,35 +149,34 @@ func _near(z: float) -> String:
 	return ""
 
 
-## Puts the body somewhere else, beside a step, while it stands and while it walks.
-func _put_case(h: Human) -> void:
-	var pace := PACE_MPS
-	h.rotation.y = 0.0
+## Puts a body somewhere else, beside a step, while it stands and while it walks. Next to it another one of the same gait
+## walks to the same place: a foot it lifts there it lifts for the step, not because it was put.
+func _put_case(stage: Node3D) -> void:
+	var put := _person(stage)
+	var came := _person(stage)
+	var dt := root.get_process_delta_time()
 	for walks: bool in [false, true]:
 		var lifted := 0
 		var most := 0.0
 		for k in PUTS:
-			var z := _edges[0] - 1.5
-			h.set_gait(pace)
-			for i in 40 + 2 * k:
-				z += pace * root.get_process_delta_time() * 0.02
-				h.global_position = Vector3(0.0, 0.0, z)
+			var target := _edges[2] - 0.35 + 0.02 * k
+			var before := 40 + 2 * k
+			_gait(put, came, PACE_MPS)
+			for i in before:
+				put.global_position = Vector3(-1.0, 0.0, _edges[0] - 1.5 + PACE_MPS * dt * 0.02 * i)
+				came.global_position = Vector3(1.0, 0.0, target - PACE_MPS * dt * (before - i))
 				await process_frame
-			h.set_gait(pace if walks else 0.0)
-			h.global_position = Vector3(0.0, 0.0, _edges[2] - 0.35 + 0.02 * k)
+			_gait(put, came, PACE_MPS if walks else 0.0)
 			var high := 0.0
 			for i in 6:
-				await process_frame
 				# a walking body goes on: the gait follows the body's own speed (`NPC.follow`, `Player`), so a body that
 				# stands or is blocked fades out of its walk within a few frames, which `gait_order_check.gd` asks about
-				# It is asked until it goes up the step: what happens there is `_walk_case`'s, however it came there.
-				if walks:
-					var at := h.global_position.z + pace * root.get_process_delta_time()
-					if at >= _edges[2]:
-						break
-					h.global_position = Vector3(0.0, _ground(at), at)
-				var seen := _seen
-				high = maxf(high, float(seen["low"]) if seen["off"] else 0.0)
+				var at := target + (PACE_MPS * dt * i if walks else 0.0)
+				put.global_position = Vector3(-1.0, _ground(at), at)
+				came.global_position = Vector3(1.0, _ground(at), at)
+				await process_frame
+				if _by[put]["off"] and not _by[came]["off"]:
+					high = maxf(high, float(_by[put]["low"]))
 			lifted += int(high > 0.0)
 			if high > 0.0:
 				print("  put %.0f mm before the step: both feet %.0f mm up" % [350.0 - 20.0 * k, high * 1000.0])
@@ -178,6 +184,13 @@ func _put_case(h: Human) -> void:
 		print("PUT beside a step, %s: both feet off the ground in %d of %d, at most %.0f mm" % [
 			"walking" if walks else "standing", lifted, PUTS, most * 1000.0])
 		_check(lifted == 0, "put beside a step, %s: both feet are drawn off the ground" % ("walking" if walks else "standing"))
+	put.queue_free()
+	came.queue_free()
+
+
+func _gait(a: Human, b: Human, speed: float) -> void:
+	a.set_gait(speed)
+	b.set_gait(speed)
 
 
 ## Walks up a ramp, and backward down it.
@@ -233,7 +246,8 @@ func _look(h: Human) -> void:
 			sunk = sunk or (at.y - minf(_ground(at.z - _sink), _ground(at.z + _sink)) < -_sink)
 		low = minf(low, over)
 		stands = stands or absf(over) <= OFF_M
-	_seen = {"in": sunk, "off": low > OFF_M, "low": low, "none": not stands}
+	_by[h] = {"in": sunk, "off": low > OFF_M, "low": low, "none": not stands}
+	_seen = _by[h]
 
 
 func _frames(n: int) -> void:
