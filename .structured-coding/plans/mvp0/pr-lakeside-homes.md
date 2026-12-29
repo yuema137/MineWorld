@@ -88,7 +88,9 @@ one entrance hall of 8 by 6 m with a stair that leads nowhere. They have a roof,
 - A save made before the change resumes, runs a day and shows no error in 2D and 3D; the walls of the yard still stop the
   body at the three doors.
 - `things_on_ground_check.gd` passes: the rooms' floors are ground, and the slope under the cottages does not come up through them.
-  How far the ground falls under each cottage is being measured.
+  With each floor at the lowest corner of its cottage, the highest ground inside the room would stand 0.26 m over the floor in west-south,
+  0.46 m in west-north and 0.31 m in north-west after its move (0.21 m where it stands today). So the terrain is made level under the
+  three rooms in `depictions/lakeside.yaml`, as it is under the square.
 - Geometry and props probes on Lakeside: all rooms reached on foot through their doors, nobody and nothing in a wall.
 - Pictures in 3D from the yard, from inside each room, by day and at 19:00; in 2D of the yard and of one room.
 
