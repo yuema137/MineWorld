@@ -403,6 +403,7 @@ second of travel)`, at most 1.9 m apart, and at least a tenth of a second apart 
 this module has it as `MineWorldKeyReports`, with the fastest speed whose strides can be reported so).
 A stride refused `rate_limited` is no answer about the place: leave the body where you draw it, say
 nothing, and report where it is once `retry_after_ms` (`MineWorldClient.retry_after_ms`) has passed.
+Ask for a `walk-to` refused so again after the same time: only the newest one, and none once a key was pressed.
 Draw the record if you like (a route line, a heading); never compute one.
 
 ## 5. The shape of a client, as this module expects it

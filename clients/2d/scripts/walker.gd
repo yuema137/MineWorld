@@ -226,7 +226,7 @@ func is_walking() -> bool:
 ## Stops following the walk after the request in flight, if any. The world is not asked to undo anything:
 ## its walk goes on; a `move` (the keys, or `stop` in the menu) is what ends it there.
 func stop() -> void:
-	_wanted = {}
+	_forget_walk()
 	_end_walk(true)
 
 
@@ -275,27 +275,37 @@ func resolved(token: String, result: Dictionary, action_id: String = "") -> void
 				_refused_stride(step)
 
 
-## The frame was refused (not a request at all): the walk ends the same way. Whether it was a stride that is only held
-## back: the request budget says when to ask again (`retry_after_ms`), and nothing about where the body may be.
+## The walk asked for is not wanted any more: neither one still to be sent nor one that the budget refuses.
+func _forget_walk() -> void:
+	_wanted = {}
+	_step.erase("destination")
+
+
+## The frame was refused (not a request at all): the walk ends the same way. Whether it is only held back: the request
+## budget says when to ask again (`retry_after_ms`), and nothing about where the body may be or go.
 func refused(token: String, code: String, retry_after_ms: int) -> bool:
 	if token == "" or token != _token:
 		return false
 	_token = ""
 	var step := _step
 	_step = {}
-	if String(step.get("kind", "")) == "walk":
-		_refused_walk()
-	elif code == "rate_limited":
-		_hold_back(retry_after_ms)
+	var walk := String(step.get("kind", "")) == "walk"
+	if code == "rate_limited":
+		_held_back_until_ms = Time.get_ticks_msec() + retry_after_ms
+		if not walk:
+			_hold_back()
+		elif _wanted.is_empty():
+			_wanted = step.get("destination", {})  # asked for again, unless a newer one is wanted or a key ended it
 		return true
+	if walk:
+		_refused_walk()
 	else:
 		_refused_stride(step)
 	return false
 
 
 ## The body stays where it is drawn, and where it is then is reported once the budget admits it.
-func _hold_back(retry_after_ms: int) -> void:
-	_held_back_until_ms = Time.get_ticks_msec() + retry_after_ms
+func _hold_back() -> void:
 	_goal = body_plan
 	if not _keys_held:
 		_report_on_release = true
@@ -303,7 +313,12 @@ func _hold_back(retry_after_ms: int) -> void:
 
 ## Whether a `move` may be sent now: none is unanswered, and neither the shared cadence nor the budget holds it back.
 func _may_report() -> bool:
-	return _token == "" and _since_report >= MineWorldKeyReports.GAP_S and Time.get_ticks_msec() >= _held_back_until_ms
+	return _token == "" and _since_report >= MineWorldKeyReports.GAP_S and not _is_held_back()
+
+
+## Whether the request budget has said to wait and that time is not over.
+func _is_held_back() -> bool:
+	return Time.get_ticks_msec() < _held_back_until_ms
 
 
 ## A key-driven `move` was refused: the next observation puts the body where the world says (the last accepted
@@ -338,7 +353,7 @@ func _process(delta: float) -> void:
 		if not _keys_held:
 			keys_pressed.emit()
 		# A move of my own ends the walk on the server; the keys stop following it here.
-		_wanted = {}
+		_forget_walk()
 		_end_walk(true)
 		_keys_held = true
 		_walk_keys(keys, dt)
@@ -358,9 +373,10 @@ func _process(delta: float) -> void:
 	# a walk starts from where the world has me: what is still to be reported goes first
 	if _token == "" and not _report_on_release:
 		if not _wanted.is_empty():
-			var destination := _wanted
-			_wanted = {}
-			_send({"kind": "walk"}, intents.walk_to(destination))
+			if not _is_held_back():
+				var destination := _wanted
+				_wanted = {}
+				_send({"kind": "walk", "destination": destination}, intents.walk_to(destination))
 		elif _pacing:
 			_follow()
 	var next := body_plan.move_toward(_goal, drawn_speed() * dt)
