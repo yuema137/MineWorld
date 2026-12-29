@@ -167,3 +167,25 @@ def test_hosted_the_next_walk_to_the_same_place_is_not_told_with_the_last_ones_e
         f"{STUCK}. I am at Bakery.{WHY}",
         "I have arrived at High Street. I came to get something to eat.",
     ]
+
+
+def test_hosted_an_end_heard_before_the_walks_own_answer_is_that_walks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = Model(ONE_ACT, answer(ONE_ACT, "walk", TO_EAT))
+    hosted = Hosted(tmp_path, model, seen(20))
+    hears = hosted.hears
+
+    async def and_its_end(*facts: dict[str, Any]) -> None:
+        await hears(*facts, _ended("150", 59, "stalled"))
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        with monkeypatch.context() as early:
+            early.setattr(hosted, "hears", and_its_end)
+            await hosted.accept(31, facts_first=True)
+        await hosted.sees(seen(40, walking=True))
+        await hosted.sees(seen(60))
+
+    run(hosted.lives(then, **ON))
+    assert model.happened[1] == f"{STUCK}. I am at Bakery.{WHY}"
