@@ -1,0 +1,15 @@
+                                                               prompts  people   chosen
+all prompts, awake                                              11872   115   
+somebody to talk to                                             10270   105   say 59%, nothing 19%, - 10%, end 5%, attempt 3%
+not just been spoken to                                          6020   115   
+'Nobody walks you anywhere' and the go line                     11872   115   
+just been spoken to                                              5852   102   say 79%, - 10%, end 8%, attempt 2%, nothing 0%
+the 'end' line                                                   6336   102   
+nobody to talk to                                                1602   114   nothing 53%, go 25%, sleep 13%, attempt 5%, - 4%
+  of them with something on offer here                            990   107   
+  of them with places to walk to                                 1602   114   
+  of them with somebody here all the same                         776   106   
+'480 for a night'                                                1445   100   nothing 38%, sleep 24%, say 18%, go 9%, - 6%
+asleep: no choice asked in the same way                           146    42   
+  of them with sleep on offer                                     632    74   nothing 49%, sleep 32%, go 13%, - 4%, attempt 3%
+no offers at all ('Use attempt only…' has nothing to name)       1096    61   

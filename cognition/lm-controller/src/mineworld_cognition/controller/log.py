@@ -13,6 +13,7 @@ from the log. A cassette miss raises (`CassetteMiss`): it is never an outcome (R
 from __future__ import annotations
 
 import json
+import operator
 import os
 from collections.abc import Iterable
 from pathlib import Path
@@ -45,6 +46,7 @@ from mineworld_cognition.controller.parts import decide
 from mineworld_cognition.controller.parts_choice import asks_words, unused_fields
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import MAX_OUTPUT_TOKENS, Trigger, shown_situation
+from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
@@ -81,6 +83,9 @@ class DecisionInput(CognitionModel):
     """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
     shuffle_people`, G-13); the order shown follows from it, the seat, the trigger and `situation.at`
     (`prompt.shown_situation`). Left out when false, so a log without the switch reads as before."""
+    open_choice: bool = Field(default=False, exclude_if=lambda value: not value)
+    """Whether the rules left the choice to the person (`[controller] open_choice`). `situation`
+    holds the places as the prompt listed them. Left out when false."""
     speech_rule: str | None = Field(default=None, exclude_if=lambda value: value is None)
     """The rule the words were judged by (`said.SPEECH_RULE`); absent from a log written before it had a name."""
     name_check: bool = Field(default=False, exclude_if=lambda value: not value)
@@ -97,6 +102,9 @@ class DecisionInput(CognitionModel):
     """The most tokens of one answer. Left out at the default."""
     unmet: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """What the prompt said of the last decision's halves that did not happen."""
+    reasons: ToldReasons | None = Field(default=None, exclude_if=lambda value: value is None)
+    """With `[controller] keep_reasons`: the person's own reasons that the prompt said, `{}` when there were none. The
+    `why` they answered with stands in the attempt's text. Left out without the switch."""
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -194,6 +202,11 @@ class Counters(CognitionModel):
     """Calls that reached a backend; a budget refusal and a `queue_timeout` (no slot in time) are not counted."""
     scope_defects: int = Field(ge=0, default=0)
     """Memory scopes withheld from a consult (pr-s28c §5.8): counted by the runner, as `handbacks` is."""
+    told: dict[str, dict[str, int]] = Field(
+        default_factory=dict[str, dict[str, int]], exclude_if=operator.not_
+    )
+    """With `[controller] notice_told`, by kind of fact: how many were `told` to a model that answered, how many times one
+    `raised` a thought or `joined` another, and how many still wait (`waits`, `told.Told`). Left out when there is nothing."""
 
 
 class ScopeDefectRecord(CognitionModel):
@@ -291,7 +304,7 @@ LogLine = Annotated[
 
 def counters_from(records: Iterable[DecisionRecord]) -> Counters:
     """Counts recomputed from the consult records alone (AP6-13 checks the status line against this)."""
-    counts = {name: 0 for name in Counters.model_fields if name != "kind"}
+    counts = {name: 0 for name in Counters.model_fields if name not in ("kind", "told")}
     for item in records:
         result = item.record
         counts["consults"] += 1
@@ -513,11 +526,13 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
             trigger=inputs.trigger,
             attributes=inputs.attributes,
             shuffle_people=inputs.shuffle_people,
+            open_choice=inputs.open_choice,
             name_check=inputs.name_check,
             locale=inputs.locale,
             words_with_act=inputs.words_with_act,
             answer_tokens=inputs.answer_tokens,
             unmet=inputs.unmet,
+            reasons=inputs.reasons,
         ),
         deps,
     )

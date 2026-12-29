@@ -46,3 +46,17 @@ requirements do, and that policy replaces the default for the world: in resoluti
 packs validate <world dir>`. `packs validate <pack dir>` keeps the default. The policy is not world
 state: it is never seeded and never drift-checked, and is read again at every read, including every
 resume.
+
+**Note, 2026-12-25 — the default also allows the project's own licence.** *Proposed; it holds once the operator has
+approved it.* The project's own work, the bundled System Packs included, moved from MIT to MITNC-1.0 (#970), written
+`LicenseRef-MITNC-1.0` because it is not on the SPDX list. The default did not allow it, so no world with a bundled pack
+could start.
+
+- `LicencePolicy::default()` now lists `LicenseRef-MITNC-1.0` beside the eight. It is not permissive in the sense of
+  point 1: it excludes a named party. It is here because the framework cannot refuse its own packs.
+- It is the one `LicenseRef` a policy can name. Any other is refused, in a policy and in a pack, since the name alone does
+  not say what it stands for.
+- A world that states its own `allowed` list replaces the default, so it must name `LicenseRef-MITNC-1.0` as soon as it
+  uses a bundled pack. A list written before this note must be extended.
+- `deny.toml` and `packaging/about.toml` follow. `cargo about` finds no licence text in the project's own crates, warns, and
+  leaves them out of a bundle's third-party notices. They are not third parties, and the bundle ships `LICENSE` beside them.

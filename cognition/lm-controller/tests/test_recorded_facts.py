@@ -39,8 +39,10 @@ FACTS = {
     for name, each in RECORDED.items()
 }
 """By their names: the kind, or a name of `SECOND`."""
-NOT_A_FACT = frozenset({"day-began"})
-"""Kinds the source names without reading a payload: a new day only makes a seller's notice due."""
+NOT_A_FACT = frozenset({"day-began", "shift-started", "acquaintance-authored"})
+"""Kinds the source names without reading a payload: a new day only makes a seller's notice due, `told.LEFT_OUT` names
+the start of a shift and a tie from before the world to leave them out, and the tie's kind also keeps it out of the recent
+events."""
 
 
 def _me(name: str) -> EntityId:

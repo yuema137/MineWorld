@@ -10,6 +10,10 @@
 //! In the food-energy model `hunger` is the normalized deficit of the reserve, each kind's `hunger` its
 //! motivation score, and `food_energy` carries the kcal a reader shows — computed here, never by a
 //! reader.
+//!
+//! The hunger word and the `felt` entry read the felt hunger (`src/felt_hunger.rs`); `hunger` stays the
+//! level. Under `hunger_feeling: meal-swells` the record adds `felt_hunger`; under `level` the two are one
+//! number and the record is unchanged (`ARC-401`). A usual meal time, or a swell to come, is told to nobody.
 
 use mineworld_contracts::{ComponentRecord, EntityId, EntityType, ItemId};
 use mineworld_inventory::Holdings;
@@ -19,10 +23,13 @@ use serde_json::Value;
 
 use crate::codec;
 use crate::component::{Hunger, Needs, Nourishment};
+use crate::feeling::HungerFeeling;
 use crate::felt::{Felt, felt};
+use crate::felt_hunger::felt_hunger;
 use crate::food_energy::{BAR_MAXIMUM, Reading, Serving, UNIT};
-use crate::interactions::TirednessModel;
-use crate::interactions::{HungerModel, NeedsParameters, Restore, parameters, rates};
+use crate::interactions::{
+    HungerModel, NeedsParameters, Restore, TirednessModel, parameters, rates,
+};
 use crate::level::{HungerWord, Mode, TirednessWord, band};
 use crate::portion::portions;
 use crate::three_process::{self, SleepinessWord};
@@ -36,6 +43,9 @@ const RESERVE_REPLACES: &str = "hunger";
 struct Disclosed {
     hunger_model: HungerModel,
     hunger: u16,
+    /// How much of it I feel, under `meal-swells` only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    felt_hunger: Option<u16>,
     tiredness: u16,
     words: Words,
     asleep: bool,
@@ -139,18 +149,33 @@ pub(crate) fn disclosed(
     let daily = found.energy_kcal_per_day;
     // `None` only for an instant before the stored reserve, which a world whose time only moves forward
     // never asks for: withheld, never shown as a saturated value.
-    let Some((hunger, tiredness)) = needs.current(world.at(), &rates(&found), daily) else {
+    let levels = needs.current(world.at(), &rates(&found), daily);
+    let (Some((hunger, tiredness)), Some(felt)) = (levels, felt_hunger(needs, world.at(), &found))
+    else {
         return Vec::new();
+    };
+    let now = Now {
+        hunger,
+        felt_hunger: felt,
+        tiredness,
     };
     let reading = match needs.hunger() {
         Hunger::FoodEnergy(reserve) => reserve.reading(world.at(), daily),
         Hunger::Unitless(_) => None,
     };
-    let record = view(world, subject, needs, (hunger, tiredness), reading, &found);
+    let record = view(world, subject, needs, now, reading, &found);
     vec![ComponentRecord::new::<Needs>(
         subject,
         codec::to_value(&record),
     )]
+}
+
+/// A person's numbers at the observation's instant.
+#[derive(Clone, Copy)]
+struct Now {
+    hunger: u16,
+    felt_hunger: u16,
+    tiredness: u16,
 }
 
 fn nourishing(
@@ -180,10 +205,15 @@ fn view(
     world: &WorldRead<'_>,
     subject: EntityId,
     needs: &Needs,
-    (hunger, tiredness): (u16, u16),
+    now: Now,
     reading: Option<Reading>,
     found: &NeedsParameters,
 ) -> Disclosed {
+    let Now {
+        hunger,
+        felt_hunger,
+        tiredness,
+    } = now;
     let thresholds = found.thresholds.0;
     let capacity = found.energy_kcal_per_day;
     let unitless = matches!(needs.hunger(), Hunger::Unitless(_));
@@ -216,9 +246,10 @@ fn view(
             HungerModel::FoodEnergy
         },
         hunger,
+        felt_hunger: (found.hunger_feeling == HungerFeeling::MealSwells).then_some(felt_hunger),
         tiredness,
         words: Words {
-            hunger: HungerWord::of(hunger, thresholds),
+            hunger: HungerWord::of(felt_hunger, thresholds),
             tiredness: linear.then(|| TirednessWord::of(tiredness, thresholds)),
             sleepiness: sleepiness.as_ref().map(|felt| felt.word),
         },
@@ -231,7 +262,7 @@ fn view(
         },
         tiredness_model: (!linear).then_some(found.tiredness_model),
         felt: [
-            felt("hunger", band(hunger, thresholds)),
+            felt("hunger", band(felt_hunger, thresholds)),
             if linear {
                 felt("tiredness", band(tiredness, thresholds))
             } else {

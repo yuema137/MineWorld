@@ -7,6 +7,8 @@ A System Pack for **Provisions**: rules a world may put in force or take out by 
   proposer is offered `propose` when no ballot is open.
 - At `closes_at` the ballot closes: fewer votes than the quorum changes nothing; otherwise it passes when
   `yes × 1 000 ≥ pass_permille × (yes + no)`, and the provision is enacted or repealed.
+- With `show_effects: true` on a provision, voters also read what the ballot would change, in the words of
+  the pack whose rule changes ([`ARC-412`](../../docs/decisions/ARC-412.md)). Off by default.
 - Votes are secret (`voted` reaches the voter only) and final. Tallies are public.
 
 The pack never changes another System's state. A pack whose behaviour a provision changes declares the

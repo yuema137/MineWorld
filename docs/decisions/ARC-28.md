@@ -72,3 +72,6 @@ current familiarity and states `acquaintance-forgotten`. Item 4's "`became-acqua
 direction" becomes **once per formation**: a counterpart evicted by the cap and met again forms a new
 entry and is stated again. The defaults (`none`, 150) leave every reference world's facts unchanged, so a
 world that configures nothing still saturates as described above. `relationships` is version 3.
+
+**Note, 2026-12-24 (`ARC-400`).** An acquaintance may now exist from genesis, stated by the holder's `knows:` section.
+Such an entry has no `first_met`, and no `became-acquainted` is stated for it.

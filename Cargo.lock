@@ -1065,9 +1065,12 @@ version = "0.1.0"
 dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-decision",
+ "mineworld-drive",
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-kernel",
+ "mineworld-motivation",
  "mineworld-movement",
  "mineworld-needs",
  "mineworld-needs-facts",
@@ -1320,6 +1323,7 @@ dependencies = [
  "mineworld-sleep",
  "mineworld-test-support",
  "mineworld-weather",
+ "serde_json",
 ]
 
 [[package]]
@@ -1694,6 +1698,7 @@ dependencies = [
 name = "mineworld-relationships"
 version = "0.1.0"
 dependencies = [
+ "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-group-activity",
@@ -1703,6 +1708,7 @@ dependencies = [
  "mineworld-sdk",
  "schemars",
  "serde",
+ "serde-saphyr",
  "serde_json",
 ]
 

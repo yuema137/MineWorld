@@ -5,11 +5,13 @@
 //! ```text
 //! cadence   three days, seeds 1 and 2, lattice off and every 60, 300 and 900 s: the stored facts are byte for
 //!           byte the same (I-MT2-4). The journal of requests is not compared: it is not claimed equal
+//! swells    the same where hunger comes back at a person's own meal times and falls between them (`ARC-401`, T-7)
 //! refused   no request a `drive` seat makes is refused (I-MT2-5)
 //! lives     each of the three eats at the café while it is open, never enters it closed, and sleeps at home
 //! resume    a run stopped at each midnight and resumed states the facts of the run that was not
 //! fallback  `drive` in the place of an out-of-process model that is not there: the same facts, the same occasions
-//! report    each seat's line names its model and lattice and counts its occasions by kind; no instant
+//! report    each seat's line names its model and lattice and counts its occasions by kind; no instant. The `walks`
+//!           line is printed only where a seat is asked at every change
 //! ```
 
 mod headless;
@@ -32,10 +34,14 @@ const DAY: i64 = 24 * HOUR;
 
 /// `run` to day `days`, with `extra` flags; what it printed.
 fn run(seed: &str, days: &str, save: &Path, extra: &[&str]) -> String {
+    run_in(PAIR, seed, days, save, extra)
+}
+
+fn run_in(world: &str, seed: &str, days: &str, save: &Path, extra: &[&str]) -> String {
     let save = save.to_str().expect("a printable path");
     let mut arguments = vec![
         "run",
-        PAIR,
+        world,
         "--packs",
         ENTITIES,
         "--headless",
@@ -97,6 +103,59 @@ fn how_often_a_drive_seat_is_asked_changes_no_fact() {
         }
         lives(&social::facts_of(&reference));
     }
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("a directory");
+    for entry in std::fs::read_dir(from).expect("reads") {
+        let entry = entry.expect("an entry");
+        if entry.path().is_dir() {
+            copy(&entry.path(), &to.join(entry.file_name()));
+        } else {
+            std::fs::copy(entry.path(), to.join(entry.file_name())).expect("copied");
+        }
+    }
+}
+
+/// `ARC-401` T-7: with `hunger_feeling: meal-swells` a food urge falls as well as rises with time alone, and still how
+/// often a seat is asked changes no fact. The largest ebb the words allow, and habits quick to form. The feeling
+/// does change the lives: these are not the facts of the town that feels its level.
+#[test]
+fn how_often_a_drive_seat_is_asked_changes_no_fact_when_hunger_comes_and_goes() {
+    let scratch = fresh("drive-swells");
+    let town = scratch.join("pair-town");
+    copy(Path::new(PAIR), &town);
+    let needs = town.join("configure/needs.yaml");
+    let text = std::fs::read_to_string(&needs).expect("reads");
+    let daily = "    energy_kcal_per_day: 2000\n";
+    assert_eq!(text.matches(daily).count(), 1);
+    let swells = "    hunger_feeling: meal-swells\n    hunger_ebb_permille: 400\n    meal_learning_permille: 500\n";
+    std::fs::write(&needs, text.replace(daily, &format!("{daily}{swells}"))).expect("writes");
+    let town = town.to_str().expect("a printable path");
+    let off = fresh("drive-swells-off");
+    let printed = run_in(town, "1", "3", &off, &["--lattice", "off"]);
+    assert_eq!(refusals(&printed), Vec::<&str>::new(), "{printed}");
+    let reference = Tables::read(&off);
+    for pace in ["60", "300", "900"] {
+        let save = fresh(&format!("drive-swells-{pace}"));
+        run_in(town, "1", "3", &save, &["--lattice", "on", "--pace", pace]);
+        same_facts(
+            &format!("swells, every {pace} s"),
+            &reference,
+            &Tables::read(&save),
+        );
+    }
+    lives(&social::facts_of(&reference));
+    let level = fresh("drive-swells-level");
+    run("1", "3", &level, &["--lattice", "off"]);
+    let sold = |tables: &Tables| -> Vec<i64> {
+        social::facts_of(tables)
+            .iter()
+            .filter(|fact| fact.event_type().as_str() == "sold")
+            .map(|fact| fact.at().seconds())
+            .collect()
+    };
+    assert_ne!(sold(&reference), sold(&Tables::read(&level)));
 }
 
 /// Eating, sleeping and gathering happen, where and when they should.
@@ -180,6 +239,29 @@ fn drive_as_a_fallback_is_asked_when_drive_itself_would_be() {
     assert_eq!(asked(&direct), asked(&replaced));
 }
 
+/// The `walks` line is for seats that are asked at every change (#962). A run on the rule controller alone prints none, so
+/// its summary, which the parity baselines hold, is what it was.
+#[test]
+fn a_run_on_the_rule_controller_alone_reports_no_walks() {
+    let lists = fresh("drive-rule-list");
+    std::fs::create_dir_all(&lists).expect("made");
+    let list = lists.join("decisions.yaml");
+    std::fs::write(&list, "default: rule\n").expect("writes");
+    let list = list.to_str().expect("a printable path");
+    let printed = run("1", "1", &fresh("drive-rule"), &["--decisions", list]);
+    let lines = headless::lines(&printed, "occasions");
+    assert_eq!(lines.len(), 3, "{printed}");
+    for line in lines {
+        assert!(line.contains(": rule lattice every "), "{line}");
+    }
+    assert!(
+        printed.contains("requests   walk-to accepted "),
+        "{printed}"
+    );
+    let walks = headless::lines(&printed, "walks");
+    assert!(walks.is_empty(), "{walks:?}");
+}
+
 /// T-20: what the report says of each seat is its model, its lattice and counts, in fixed words, so there is no
 /// place in it for an instant the channel named.
 #[test]
@@ -194,6 +276,34 @@ fn the_report_names_what_drives_each_seat_and_counts_its_occasions() {
         let printed = run("1", "1", &fresh("drive-report"), &flags);
         let lines = headless::lines(&printed, "occasions");
         assert_eq!(lines.len(), 3, "{printed}");
+        let walks = headless::lines(&printed, "walks");
+        let [walks] = walks.as_slice() else {
+            panic!("{printed}")
+        };
+        let rates: Vec<f64> = walks
+            .strip_prefix("walks      a day, the most first: ")
+            .unwrap_or_else(|| panic!("{walks}"))
+            .split(", ")
+            .map(|each| {
+                each.split(' ')
+                    .nth(1)
+                    .expect("a rate")
+                    .parse()
+                    .expect("a number")
+            })
+            .collect();
+        assert_eq!(rates.len(), 3, "{walks}");
+        assert!(rates.is_sorted_by(|a, b| a >= b), "{walks}");
+        // The run is one day long, so the rates add up to the requests.
+        let made: f64 = headless::lines(&printed, "requests")
+            .iter()
+            .filter_map(|line| line.strip_prefix("requests   walk-to accepted "))
+            .map(|count| count.parse::<f64>().expect("a count"))
+            .sum();
+        assert!(
+            made > 0.0 && (rates.iter().sum::<f64>() - made).abs() < 0.01,
+            "{walks}: {made}"
+        );
         for (line, seat) in lines.iter().zip(["bo", "ed", "ivy"]) {
             let counts = line
                 .strip_prefix(&format!("occasions  {seat}: drive lattice {lattice}: "))

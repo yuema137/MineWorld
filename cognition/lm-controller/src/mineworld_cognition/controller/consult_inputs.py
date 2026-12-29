@@ -23,13 +23,14 @@ from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Talking, Trigger, to_fill_text
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.recollection import with_recollection
 from mineworld_cognition.controller.repeats import exchange
 from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
-from mineworld_cognition.controller.situation import Situation, anchors_of
+from mineworld_cognition.controller.situation import Situation, anchors_of, ties_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
-from mineworld_cognition.memory.retrieve import RecallQuery
+from mineworld_cognition.memory.retrieve import RecallQuery, with_reasons
 from mineworld_cognition.memory.scopes.host import ScopeDefect
 from mineworld_cognition.memory.scopes.stack import MemoryStack
 
@@ -58,13 +59,20 @@ def prepare(
     heard_at: int,
     holding: bool = False,
     unmet: tuple[str, ...] = (),
+    reasons: ToldReasons | None = None,
 ) -> Prepared:
     """The consult on `trigger`, whose fact is at world time `heard_at`, from `observation` and the seat's memory.
     `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`).
-    `unmet`: as `ConsultInput.unmet`."""
+    `unmet` and `reasons`: as `ConsultInput`'s."""
     names = NameBook.load(store)
     trigger = with_talking(store, trigger)
-    situation = Situation.of(observation, names, locale=controller.locale, holding=holding)
+    situation = Situation.of(
+        observation,
+        names,
+        locale=controller.locale,
+        holding=holding,
+        elsewhere_only=controller.open_choice,
+    )
     persona, _absent = Persona.of(observation)
     # What the consult will do, not only what is configured: a language without a rule is logged as unchecked.
     names_checked = controller.name_check and checks_names(controller.locale)
@@ -83,12 +91,16 @@ def prepare(
             speaker=trigger.speaker,
             heard=trigger.event if trigger.kind == "spoken_to" else None,
             anchors=anchors_of(observation),
+            ties=ties_of(observation),
         ),
         controller.recall_episodes,
     )
     memory = with_recollection(
         said_from.annotate(recalled.section), observation, names, trigger.words
     )
+    if reasons is not None:
+        # Last: every line has its place by now, so a reason costs neither a memory nor a row of the recollection.
+        memory = with_reasons(memory, store)
     fillables = fill.listed(observation, names, fill_config)
     return Prepared(
         consult=ConsultInput(
@@ -101,10 +113,12 @@ def prepare(
             fillables=fillables,
             locale=controller.locale,
             shuffle_people=controller.shuffle_people,
+            open_choice=controller.open_choice,
             name_check=names_checked,
             words_with_act=controller.words_with_act,
             answer_tokens=controller.answer_tokens,
             unmet=unmet,
+            reasons=reasons,
         ),
         decision=DecisionInput(
             persona=persona,
@@ -114,6 +128,7 @@ def prepare(
             observation=observation,
             attributes=attributes,
             shuffle_people=controller.shuffle_people,
+            open_choice=controller.open_choice,
             speech_rule=SPEECH_RULE,
             name_check=names_checked,
             locale=controller.locale,
@@ -121,6 +136,7 @@ def prepare(
             words_with_act=controller.words_with_act,
             answer_tokens=controller.answer_tokens,
             unmet=unmet,
+            reasons=reasons,
         ),
         world_at=world_at,
         defects=tuple(recalled.defects),

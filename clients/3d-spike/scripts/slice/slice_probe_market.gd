@@ -29,7 +29,8 @@
 ## {"press_disabled": true}            O-6: press every entry the menu lists disabled
 ## {"say": "<text>", "to": "<id>"}     PR 16g1: aim at the person, press E, type the text into the talk
 ##   [, "turn_deg": d]                 line and press Enter; with turn_deg the body turns that far
-##                                     after E and before Enter (the line stays pinned, D-3DS-3)
+##                                     after E and before Enter (the line stays pinned, D-3DS-3); a
+##                                     line the client holds is waited for until it sends it (ARC-393)
 ## {"typing_gate": "<id>"}             AC-3DS-3: E opens the line; typing "wasd e" with W held walks
 ##                                     nowhere and sends nothing; Esc closes it sending nothing; E opens
 ##                                     it again; Esc
@@ -501,10 +502,10 @@ func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu
 			# and sent with Enter, as a player does.
 			if line == null or not await _until(func() -> bool: return line.is_open(), 5.0):
 				return "choosing %s opened no talk line" % JSON.stringify(selector)
-			line.line.type_and_send(input)
-			token = line.last_token
-			if token == "":
-				return "Enter in the talk line sent nothing"
+			var typed := await _type_line(line, line.target, input)
+			if typed["failure"] != "":
+				return typed["failure"]
+			token = typed["token"]
 		if token != "" and not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
 			return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
 		t0 = Time.get_ticks_msec()
@@ -612,16 +613,31 @@ func _say_step(i: int, step: Dictionary, link: SliceLink) -> String:
 		await _frames(3)
 	var facing_at_enter := link.facing_person()
 	var sent_before := _requests.size()
-	line.last_token = ""
-	line.line.type_and_send(String(step["say"]))
-	var token := line.last_token
-	if token == "":
-		return "Enter in the talk line sent nothing"
+	var typed := await _type_line(line, who, String(step["say"]))
+	if typed["failure"] != "":
+		return typed["failure"]
+	var token: String = typed["token"]
 	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
 		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
 	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before, "token": token,
-		"pinned": who, "facing_at_enter": facing_at_enter, "line_open": line.is_open()}))
+		"pinned": who, "facing_at_enter": facing_at_enter, "line_open": line.is_open(),
+		"held": typed["held"]}))
 	return ""
+
+
+## Types `said` into the open line and presses Enter: `{failure, token, held}`. While somebody is still
+## saying a line the client holds the typed one (`ARC-393`), so this waits until the client itself lets it
+## go, which it does at the world's word and at no time of the probe's. A line that is let go unsent is a
+## failure.
+func _type_line(line: SliceTalkLine, who: String, said: String) -> Dictionary:
+	line.last_token = ""
+	line.line.type_and_send(said)
+	var held := line.held.waiting(who)
+	if held and not await _until(func() -> bool: return not line.held.waiting(who), STEP_LIMIT_S):
+		return {"failure": "the client still holds the line for %s after %d s" % [who, STEP_LIMIT_S]}
+	if line.last_token == "":
+		return {"failure": "the held line was never sent" if held else "Enter in the talk line sent nothing"}
+	return {"failure": "", "token": line.last_token, "held": held}
 
 
 ## A key typed as a keyboard sends it: pressed with its character, through the engine's input.

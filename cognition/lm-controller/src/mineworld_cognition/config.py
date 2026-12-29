@@ -417,6 +417,15 @@ class ControllerConfig(ConfigModel):
             " `false` keeps the world's order. The draw is seeded, so a recording replays."
         ),
     )
+    open_choice: bool = Field(
+        default=False,
+        description=(
+            "Whether the rules say what exists and leave the choice to the person: with nobody to talk to they no longer"
+            " say to choose nothing, a line spoken to the seat leaves every act open, what it remembers need not come up"
+            " in its answer, `go` stands among the acts, and `Places I can walk to` leaves out the place it stands in"
+            " (#945). `false`, the default, keeps the request byte for byte."
+        ),
+    )
     name_check: bool = Field(
         default=True,
         description=(
@@ -454,6 +463,23 @@ class ControllerConfig(ConfigModel):
             "Whether getting an item asks the model to think (the `received` trigger, `ARC-402`): once for each gain in"
             " what the seat holds, however it came, and on waking for what came while asleep. `false`, the default, tells"
             " nothing; the prompt says what the seat holds either way."
+        ),
+    )
+    keep_reasons: bool = Field(
+        default=False,
+        description=(
+            "Whether the person may say why they do something, and is shown it again later (`ARC-402`): when that walk"
+            " ends, beside an item they still hold, and beside the memory of the act. It stays in the seat's own memory."
+            " `false`, the default, asks for no reason and keeps the request byte for byte."
+        ),
+    )
+    notice_told: bool = Field(
+        default=False,
+        description=(
+            "Whether a fact told to the seat asks the model to think (the `told` trigger): a notice, a ballot, a rule"
+            " that changed, a wage or a fine, in the words of the pack that states it, and on waking for what came while"
+            " asleep. It joins a thought that waits already. `false`, the default, tells nothing; memory holds the fact"
+            " either way."
         ),
     )
     feeling: bool = Field(
@@ -586,6 +612,9 @@ class ControllerOverrides(ConfigModel):
     shuffle_people: bool | None = Field(
         default=None, description="Overrides `[controller]` shuffle_people for this seat."
     )
+    open_choice: bool | None = Field(
+        default=None, description="Overrides `[controller]` open_choice for this seat."
+    )
     name_check: bool | None = Field(
         default=None, description="Overrides `[controller]` name_check for this seat."
     )
@@ -600,6 +629,12 @@ class ControllerOverrides(ConfigModel):
     )
     notice_received: bool | None = Field(
         default=None, description="Overrides `[controller]` notice_received for this seat."
+    )
+    keep_reasons: bool | None = Field(
+        default=None, description="Overrides `[controller]` keep_reasons for this seat."
+    )
+    notice_told: bool | None = Field(
+        default=None, description="Overrides `[controller]` notice_told for this seat."
     )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."

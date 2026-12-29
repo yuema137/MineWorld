@@ -26,21 +26,24 @@ agenda to me, and whether I am at its place. A world without the records renders
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from itertools import chain
 from typing import Any, NamedTuple, cast
 
-from mineworld_sdk import door_names, ways
-from mineworld_sdk.wire.contract import Observation, PlaceId
+from mineworld_sdk import door_names, place_uses, ways
+from mineworld_sdk.wire.contract import Observation, PlaceId, Wording
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
-from mineworld_cognition.memory.names import NameBook, place_kind
+from mineworld_cognition.memory.names import NameBook, one_line, place_kind
 from mineworld_cognition.memory.render import worded
+from mineworld_cognition.memory.scopes.interface import Tie
 
 DISPLAY_NAME_COMPONENT = "display-name"
 PASSAGES_COMPONENT = "passages"
+ACQUAINTANCES_COMPONENT = "acquaintances"
 PLACE = "place"
 AGENDA_COMPONENT = "agenda"
 HOME_COMPONENT = "home"
@@ -127,10 +130,25 @@ class Place(CognitionModel):
     """What kind of place it is, by its tags (`public/shop/store`), when the label does not say it: every person knows
     the kind of each place they can walk to, and a name alone does not tell it (`ARC-281`)."""
 
+    uses: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What I can do there, when the place is mine: the sentences of the packs that provide it (`ARC-417`)."""
+
+    @property
+    def name(self) -> str:
+        """The label without its own ` (my home)`: `The Flats`."""
+        return self.label.removesuffix(f" ({MY_HOME})")
+
+    @property
+    def beside(self) -> str:
+        """What the list shows in brackets behind the name: `my home` or the kind, then the uses. Empty when nothing."""
+        first = self.kind if self.name == self.label else MY_HOME
+        said = [each for each in (first, *self.uses) if each]
+        return f"({'; '.join(said)})" if said else ""
+
     @property
     def listed(self) -> str:
-        """How the list of places shows it: `Everyday Mart (public/shop/store)`."""
-        return f"{self.label} ({self.kind})" if self.kind else self.label
+        """How the list of places shows it: `The Daily Bean (cafe/public)`, and behind the kind what I can do there."""
+        return f"{self.name} {self.beside}".rstrip()
 
 
 class NextPart(CognitionModel):
@@ -212,22 +230,30 @@ class Situation(CognitionModel):
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
 
     def place_called(self, answer: str | None) -> Place | None:
-        """The listed place an answer names: by its label, or as the list shows it, with its kind. A label goes first: it
-        may look like another place with its kind."""
-        for place in sorted(self.places, key=lambda each: each.label != answer):
-            if answer in (place.label, place.listed):
-                return place
-        return None
+        """The listed place an answer names: by its label, as the list shows it, or by its name with everything in brackets
+        left out. In this order: a label may look like another place with its brackets."""
+        by_label = ((place.label, place) for place in self.places)
+        as_shown = ((place.listed, place) for place in self.places)
+        by_name = ((place.name, place) for place in self.places)
+        return next(
+            (place for shown, place in chain(by_label, as_shown, by_name) if shown == answer), None
+        )
 
     @staticmethod
     def of(
-        observation: Observation, names: NameBook, *, locale: str = "en", holding: bool = False
+        observation: Observation,
+        names: NameBook,
+        *,
+        locale: str = "en",
+        holding: bool = False,
+        elsewhere_only: bool = False,
     ) -> Situation:
         """`locale` is the seat's language for the people's descriptions (S30-k): the world's offered locale of
         it, else English. How long a way takes follows from the seat's disclosed walking speed (`ARC-391`).
         `holding` is whether the seat can hold a decided line until the floor is free (the hosted seat; a lockstep
         consult is made at one instant and cannot): then a person whose `talk` is refused only for a line in
-        flight is in `talk_after`."""
+        flight is in `talk_after`. `elsewhere_only` leaves the place I stand in out of `places`, as `ways` does: the
+        part of my day in force and my home are added to them, and I may be there already (#945)."""
         learn_from(observation, names)
         people = _people(observation)
         labels = _labels(people, names)
@@ -299,6 +325,7 @@ class Situation(CognitionModel):
             None if now_part is None or now_part.here else now_part.place,
         )
         places = _places(known_ways, extras, names, home_id, _kinds(observation, known_ways))
+        places = _with_uses(places, observation)
         home = next((place for place in places if place.entity == home_id), None)
         return Situation(
             me=labels.get(observation.observer, names.person(observation.observer)),
@@ -311,7 +338,9 @@ class Situation(CognitionModel):
             end_with=tuple(end_with),
             offers=offers,
             plans=_plans(next_part, places),
-            places=places,
+            places=tuple(p for p in places if p.entity != here_id.entity)
+            if elsewhere_only and here_id is not None
+            else places,
             next=next_part,
             walking=component(observation, WALKING_COMPONENT) is not None,
             feelings=_feelings(observation, locale),
@@ -322,7 +351,7 @@ class Situation(CognitionModel):
             sleep_offered=any(
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
-            governance=_governance(ballots),
+            governance=_governance(ballots, names),
             invited=_invited(observation, labels, names),
             speaking=speaking,
             talk_after=talk_after,
@@ -417,12 +446,15 @@ def _sleep_until_detail(action: ActionTypeId, payload: JsonValue) -> str | None:
     return f"until {clock(at)}" if isinstance(at, int) and not isinstance(at, bool) else None
 
 
-def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
+def _governance(ballots: list[dict[str, Any]], names: NameBook) -> tuple[str, ...]:
     """One line per open ballot of mine, as `governance` discloses them (ARC-380): what my `vote` offers ask.
 
     No provision line (FR-1 §6.3, Q-FR-5): a static `Provision … in force` shown to everybody from genesis was a rule
     shown to people who never perceived it. What a person knows of a provision is what they perceived — the
-    enactment, a posted notice, a worded deduction — and memory keeps it."""
+    enactment, a posted notice, a worded deduction — and memory keeps it.
+
+    Where the provision says `show_effects`, the lines its owners word follow the ballot's own, read with my names
+    like any other wording (`ARC-412`). They are information: nothing here says which vote is better."""
     lines: list[str] = []
     for ballot in ballots:
         closes = ballot.get("closes_at")
@@ -431,6 +463,10 @@ def _governance(ballots: list[dict[str, Any]]) -> tuple[str, ...]:
         lines.append(
             f"Ballot {ballot.get('ballot')} open{until}: {ballot.get('change')}"
             f" {ballot.get('provision')}; {voted}"
+        )
+        lines.extend(
+            worded.read(Wording.model_validate(effect), names).text
+            for effect in ballot.get("effects", ())
         )
     return tuple(lines)
 
@@ -526,27 +562,41 @@ def _felt_text(entry: dict[str, Any], locale: str) -> Feeling | None:
     return None
 
 
-def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ...]:
-    """What I feel: every `felt` list of every record about me, in record order, in the owners' own words
-    for `locale` (PS-1 D-PS1-3) — so a new pack's felt states reach the prompt and the `feeling` trigger
-    with no change here. A record about anybody else is never read. With no `felt` anywhere (a world
-    recorded before PS-1), the `needs` record's `words` map as it was. Nothing is named or worded here."""
-    felt: list[Feeling] = []
+def _felt_entries(observation: Observation) -> list[dict[str, Any]]:
+    """Every entry of every `felt` list of every record about me, in record order."""
+    found: list[dict[str, Any]] = []
     for entity in observation.entities:
         if entity.id != observation.observer:
             continue
         for record in entity.components:
             payload = record.payload
             entries: object = payload.get("felt") if isinstance(payload, dict) else None
-            if not isinstance(entries, list):
-                continue
-            for entry in cast(list[object], entries):
-                if not isinstance(entry, dict):
-                    continue
-                if (feeling := _felt_text(cast(dict[str, Any], entry), locale)) is not None:
-                    felt.append(feeling)
+            for entry in cast(list[object], entries) if isinstance(entries, list) else []:
+                if isinstance(entry, dict):
+                    found.append(cast(dict[str, Any], entry))
+    return found
+
+
+def strong_feelings(observation: Observation, locale: str) -> tuple[str, ...]:
+    """My felt words that are past their state's first value (its band, as its owner counts them). A record without
+    bands (made before PS-1) says of no word which one is the first, so it gives none."""
+    felt = (
+        _felt_text(entry, locale)
+        for entry in _felt_entries(observation)
+        if (whole(entry.get("band")) or 0) > 0
+    )
+    return tuple(feeling.word for feeling in felt if feeling is not None)
+
+
+def _feelings(observation: Observation, locale: str = "en") -> tuple[Feeling, ...]:
+    """What I feel: every `felt` list of every record about me, in record order, in the owners' own words
+    for `locale` (PS-1 D-PS1-3) — so a new pack's felt states reach the prompt and the `feeling` trigger
+    with no change here. A record about anybody else is never read. With no `felt` anywhere (a world
+    recorded before PS-1), the `needs` record's `words` map as it was. Nothing is named or worded here."""
+    texts = (_felt_text(entry, locale) for entry in _felt_entries(observation))
+    felt = tuple(feeling for feeling in texts if feeling is not None)
     if felt:
-        return tuple(felt)
+        return felt
     needs = component(observation, NEEDS_COMPONENT)
     words = needs.get("words") if isinstance(needs, dict) else None
     if not isinstance(words, dict):
@@ -776,6 +826,19 @@ def _places(
     )
 
 
+def _with_uses(places: tuple[Place, ...], observation: Observation) -> tuple[Place, ...]:
+    """Each place with what the world says I can do there, in its words and its order."""
+    uses: dict[EntityId, list[str]] = {}
+    for use in place_uses.of(observation):
+        uses.setdefault(use.place, []).append(one_line(use.words))
+    return tuple(
+        place.model_copy(update={"uses": tuple(uses[place.entity])})
+        if place.entity in uses
+        else place
+        for place in places
+    )
+
+
 def _kinds(observation: Observation, known: Sequence[ways.Way]) -> dict[EntityId, str]:
     """What kind of place each place I perceive or can walk to is, by its tags. `ways` leaves out where I stand."""
     seen = {each.id: each.tags for each in observation.entities if each.entity_type == PLACE}
@@ -919,6 +982,28 @@ def anchors_of(observation: Observation) -> tuple[Anchor, ...]:
         if kind in ANCHOR_KINDS and entity.id not in found:
             found[entity.id] = Anchor(entity.id, kind)
     return tuple(found.values())[:QUERY_ANCHORS]
+
+
+def ties_of(observation: Observation) -> tuple[Tie, ...]:
+    """My own ties that my `acquaintances` record puts in words (`ARC-400`), in the record's order: whom, and the
+    owner's words as they read now. Never another person's record. An entry without words, or one that does not read,
+    is left out."""
+    record = component(observation, ACQUAINTANCES_COMPONENT)
+    known = record.get("known") if isinstance(record, dict) else None
+    ties: list[Tie] = []
+    for entry in known if isinstance(known, list) else []:
+        if not isinstance(entry, dict) or entry.get("words") is None:
+            continue
+        counterpart = entry.get("counterpart")
+        whom = counterpart.get("entity") if isinstance(counterpart, dict) else None
+        if not isinstance(whom, str):
+            continue
+        try:
+            words = Wording.model_validate(entry["words"])
+        except ValidationError:
+            continue
+        ties.append(Tie(entity=EntityId(whom), words=words))
+    return tuple(ties)
 
 
 def _is_at(observation: Observation, entity: EntityId, place: PlaceId | None) -> bool:

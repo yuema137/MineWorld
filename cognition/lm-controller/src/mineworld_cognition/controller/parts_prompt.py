@@ -15,8 +15,10 @@ from mineworld_cognition.controller.parts_choice import acts, parts_schema
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import (
     ANSWER_RULES,
+    OPEN_ANSWER_RULES,
     REASK_PREVIOUS_BYTES,
     RECALL_RULE,
+    WHY,
     Trigger,
     amount_and_fill,
     answering,
@@ -26,11 +28,15 @@ from mineworld_cognition.controller.prompt import (
     told,
     who_i_am,
 )
+from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.memory.retrieve import MemorySection
 
 TOGETHER = "I can speak and do one thing at the same time."
 """The one line that says what is possible; the agent adapter's `say` tool carries it too."""
+
+WHY_NONE = '"why": null, '
+"""The example does nothing, so it has no reason."""
 
 
 class PartsNote(CognitionModel):
@@ -54,16 +60,25 @@ def parts_request(
     fillables: tuple[Fillable, ...],
     answer_tokens: int,
     unmet: tuple[str, ...],
+    reasons: ToldReasons | None = None,
+    open_choice: bool = False,
 ) -> CompletionRequest:
-    """The request for the halves that are open."""
-    schema = parts_schema(situation, fillables, words=words, act=act)
-    messages = [
-        Message(role="system", text=_rules(persona, attributes, situation, bool(fillables))),
-        Message(
-            role="user",
-            text=told(situation, memory, trigger, fillables, possible=(TOGETHER,), unmet=unmet),
-        ),
-    ]
+    """The request for the halves that are open. `open_choice` as `prompt.build_request`."""
+    asks = reasons is not None
+    schema = parts_schema(situation, fillables, words=words, act=act, reasons=asks)
+    rules = _rules(
+        persona, attributes, situation, bool(fillables), why=asks, open_choice=open_choice
+    )
+    lines = told(
+        situation,
+        memory,
+        trigger,
+        fillables,
+        possible=(TOGETHER,),
+        unmet=unmet,
+        reasons=reasons,
+    )
+    messages = [Message(role="system", text=rules), Message(role="user", text=lines)]
     for index, note in enumerate(notes):
         messages.append(Message(role="assistant", text=cut(note.previous, REASK_PREVIOUS_BYTES)))
         text = " ".join(note.happened)
@@ -76,7 +91,15 @@ def parts_request(
     return decision_request(seat, trigger, tuple(messages), schema, answer_tokens)
 
 
-def _rules(persona: Persona, attributes: SelfAttributes, situation: Situation, fill: bool) -> str:
+def _rules(
+    persona: Persona,
+    attributes: SelfAttributes,
+    situation: Situation,
+    fill: bool,
+    *,
+    why: bool,
+    open_choice: bool,
+) -> str:
     listed, nobody = reachable(situation)
     lines = who_i_am(persona, attributes, situation)
     if situation.places:
@@ -103,15 +126,16 @@ def _rules(persona: Persona, attributes: SelfAttributes, situation: Situation, f
             f'"talk" ({talks}) is what you say: with "to" (a name copied exactly from {listed}, or null) and'
             ' "words" (what you say, or "").',
             f'"act" ({", ".join(some)} or {last}) is what you do: "offer" is a number from the list, or null.',
+            *([f'"why" is {WHY}.'] if why else []),
             '"recalls" are the memories your words rely on, or [].',
             f'Use "say" only to speak to someone listed under {listed}; when {nobody}, "talk" is "none". '
-            + answering(situation)
+            + answering(situation, open_choice)
             + ' Use "attempt" only with a number listed under Offers.',
             RECALL_RULE,
             'For example: {"talk": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
-            ' "act": "nothing", "offer": null, "recalls": [<{"fact": "<a fact you state>", "quote": "<words'
-            ' copied from the line that states it>"} for each fact>]}',
-            *ANSWER_RULES,
+            f' "act": "nothing", "offer": null, {WHY_NONE if why else ""}"recalls": [<{{"fact": "<a fact you state>",'
+            ' "quote": "<words copied from the line that states it>"} for each fact>]}',
+            *(OPEN_ANSWER_RULES if open_choice else ANSWER_RULES),
         ]
     )
     return "\n".join(lines)

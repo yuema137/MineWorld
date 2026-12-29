@@ -295,6 +295,29 @@ A pack must also implement `mineworld_presence::PerceptionProvider`, because eve
 answers for its own actions in an observation (`systems/presence/src/interaction.rs`). The provider's
 default methods offer nothing and disclose nothing, so a pack with no actions writes an empty `impl`.
 
+Two of its methods speak of places a person is not in (`ARC-417`). Both are empty by default:
+
+```text
+own_places(person)        the places this pack knows to be the person's own, each with the component that
+                          says so: OwnPlace::by::<Home>(place)
+uses(person, place)       what the person can do at that place by this pack, as whole sentences in the first
+                          person: Use::act::<Sleep>("I can sleep there"), vouched for by an action the pack
+                          provides, or Use::state::<Employment>("I work there"), by a component it owns,
+                          for what is no act
+```
+
+`uses` agrees with what the pack answers to a request made at that place, as far as the place decides; a test of the
+pack holds the two together. It is asked only of places that some pack calls the person's own. Presence joins the
+answers into `place-uses` (`systems/presence/src/uses.rs`), told to that person about themself and never stored:
+
+```text
+[ { "place": PlaceId, "uses": [ { "action": ActionTypeId | null, "words": text } ] } ]
+```
+
+Ascending by place, uses in the order of composition; at most 8 places, 4 uses each, 80 bytes and one line a sentence,
+and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
+already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
+
 **The installed set.** `systems/installed/` (crate `mineworld-installed-systems`) is the build's list
 of System Packs, and the only one. Installing a pack is exactly:
 
@@ -1297,6 +1320,27 @@ home      home       people   { place: <place key> }: the person's home, their u
                               `not-a-place`). No home changes at runtime. Disclosed to the person
                               only; other packs read it through `home_of` and `residents_of`, which
                               make no liveness claim (`ARC-388`)
+knows     relationships people  [ { person: <person key>, level: close | friend | friendly | acquaintance } |
+                              { person: <person key>, familiarity: 0 … 1 000, regard: −1 000 … 1 000 }, … ]:
+                              whom this person already knows when the world begins, and how they regard
+                              them (`ARC-400`). Directed: it says nothing about how the other regards them;
+                              the other person's file says that, or nobody does. A `level` is the lowest
+                              values that read as it (900/600, 600/300, 300/100, 0/0); the authored numbers
+                              are a statement of this world, not a measured quantity. An entry carries a level
+                              or both numbers, never one number, both forms or neither; the same person twice,
+                              a bound exceeded and an unknown key are refused, with line and column. Refused by
+                              the loader: the section in any but a person file, a key that is undeclared or not
+                              a person, and the section in a world that does not enable `relationships`.
+                              Refused at genesis, naming the holder: oneself (`knows-oneself`), more people
+                              than the holder's `known_at_most` (`knows-too-many`, never evicted), and a pair
+                              the world's unconditional `acquaint` rules forbid (`acquaint-forbidden`). Each
+                              entry seeds `acquaintance-authored { person, counterpart, familiarity, regard }`,
+                              perceived by the holder alone and biographical; caused by anything but genesis it
+                              is refused (`authored-after-genesis`). It is prior history: no
+                              `became-acquainted`, no `relationship-changed`, `first_met` is null, and fading
+                              counts from the world's start. The holder's disclosed `acquaintances` entry
+                              carries `words`, the pack's sentence about the tie as it reads now, until and
+                              unless the tie is forgotten; an entry formed in the world has none
 body      bodies     places,  Two forms, one per kind of file; mixing them, or neither, is refused,
                      items    naming the keys, and a form on the other kind of file is refused
                               (`bodies-section-kind`). Unknown keys refused.
@@ -1516,7 +1560,8 @@ refused by name, in this order:
    allowed ones.
 
 The **licence policy**'s default allows `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`,
-`Zlib`, `CC0-1.0` and `Unlicense`. An expression is allowed when it can be satisfied with those
+`Zlib`, `CC0-1.0`, `Unlicense` and `LicenseRef-MITNC-1.0`, the bundled packs' own licence and the only
+`LicenseRef` a policy knows (`ARC-55` note, 2026-12-25). An expression is allowed when it can be satisfied with those
 identifiers alone, with no `WITH` addition and no `+`: `MIT OR GPL-3.0-only` is allowed, `MIT AND
 GPL-3.0-only` is not. The policy is a typed value, so a world will be able to narrow or extend it
 through the generic configuration seam (S17); until then every world uses the default.
@@ -1606,6 +1651,7 @@ provisions:                        # 1 … 64, by id: lowercase letters, digits 
   lateness-fines:
     title: Fines for lateness      # optional, 1 … 80 bytes; display only, no System reads it
     in_force: false                # optional, false: whether it is in force at genesis
+    show_effects: false            # optional, false: voters read what a ballot on it would change (`ARC-412`)
     electorate: { tag: resident }  # optional: the Persons carrying the tag; omitted = every Person
     proposers: { tag: resident }   # optional: who may `propose`; omitted = the electorate
     quorum: 3                      # votes cast a ballot needs to count, 1 … 10 000
@@ -1630,6 +1676,14 @@ SystemInternal. At run time the pack states:
 | `voted` | `ballot`, `voter`, `choice` | the voter only |
 | `ballot-closed` | `ballot`, `provision`, `change`, `yes`, `no`, `outcome` (`passed`, `failed`, `no-quorum`) | Public |
 | `provision-enacted`, `provision-repealed` | `provision`, `ballot`; caused by the `ballot-closed` that passed | Public |
+
+**`show_effects`** (`ARC-412`; *added 2026-12-24*, PR BT-a). While a ballot on such a provision is open, each entry of a
+voter's `ballots` record also holds `effects`: a list of wordings, the same for every eligible voter, computed when read and
+never saved. The packs whose sections name the provision with `while:` write them, through the `ProvisionEffects` catalog
+(`ARC-62`): `employment` says for each group of employees what lateness would cost if the ballot passes and what it costs now;
+`conversation` and `motivation` say only that something changes that is not described. Where a rule applies to a single
+employee, voters may recognise that person, so it is off unless the author says it. The catalog must be registered before the
+world is assembled, as every extension catalog is.
 
 The pack's actions, records and aggregation are `ARC-380`'s; every field is in the generated
 [`docs/reference/configure.md`](reference/configure.md).
@@ -2393,7 +2447,8 @@ parameters:
   entries are a list of their own, absent from the encoding when empty, so a section without `while` encodes as
   before. The lookup takes the set of conditions that hold; with an empty set it answers exactly what it answers
   without conditions.
-- *Owner duties.* An owner that opts in requires the system its conditions come from whenever its section names
+- *Owner duties.* An owner that opts in answers `governance`'s `ProvisionEffects` catalog, at least by saying that it
+  changes something not described (`ARC-412`; the installed set's test refuses one that does not); it requires the system its conditions come from whenever its section names
   a `while:` (refused by name otherwise), and refuses at genesis an id that system does not declare
   (`InvalidGenesisContent`, `ARC-370`), so a typo never makes an entry silently inert. `employment` is the first
   owner: its conditions are `governance`'s Provisions (`configure/governance.yaml`, §4.1), answered with its own
@@ -2863,6 +2918,48 @@ refused.
   **Saves.** `NeedsSystem` is version 4; the configured fact and `needs-interactions` are schema 4. Saves from
   earlier builds are refused as above.
 
+- **Hunger as it is felt** (*added 2026-12-23*, FN-1; `ARC-401`;
+  `.structured-coding/plans/research-use/pr-fn-felt-needs.md`). Food-energy only, off by default. More parameters, all
+  base only, each refused in `unitless` with `needs-model-parameter-conflict`:
+
+  | Field | Bound | Default | Meaning and source |
+  | --- | --- | --- | --- |
+  | `hunger_feeling` | `level` \| `meal-swells` | `level` | `level`: the word reads the hunger level, as before. `meal-swells`: it reads the felt hunger below |
+  | `hunger_ebb_permille` | 0 … 1 000 less the `hungry` threshold (400 by default) | 300 | how much of the level is not felt far from every usual meal time, at a full habit. Authored |
+  | `swell_minutes` | 10 … 360 | 120 | a swell's rise, and its fall, each. Authored |
+  | `meal_learning_permille` | 0 … 1 000 | 140 | how far one meal moves a usual time and its strength, and what one missed meal takes. Below 50 no habit forms. Authored |
+  | `meal_match_minutes` | 15 … 360 | 90 | how near a meal must be to a usual time to count for it, inclusive. Authored |
+  | `meal_counts_from_kcal` | 1 … 100 000 | 200 | a smaller meal makes no habit. Authored |
+  | `energy_feeling` | `off` \| `on` | `off` | **declared, read by nothing yet:** `on` changes nothing until the energy word is built (FN-3) |
+  | `energy_low_from` | 1 … 1 000 | 600 | declared, read by nothing yet |
+
+  An ebb above its limit is refused at load as `hunger-ebb-too-large`: a starving person would feel less than hungry
+  between their meal times. A default ebb above the limit of moved thresholds is refused only under `meal-swells`.
+
+  **The felt hunger.** `felt = level × (1 000 − relief) ÷ 1 000`, `relief = ebb × (habit − swell) ÷ 1 000`, integers,
+  each floored. `habit` is the greatest strength among the person's usual meal times, 0 without any; `swell` the greatest
+  `strength × (1 − distance ÷ swell_minutes)`, never below 0. Everything is read at `e + ⌊(t − e) ÷ 900 s⌋ × 900 s`,
+  `e` the person's last eating act with energy, of any size, or their arrival. So nobody feels hungrier than they are, a feeling
+  changes only at such an instant or when the person eats, and its next change can be named exactly. The level, the reserve
+  and everything the body does are unchanged.
+
+  **Usual meal times** (`systems/needs/src/usual_meals.rs`). Nobody starts with one, and no file can author one. A Person has
+  at most 8, each a second of the day and a strength 0 … 1 000. Eating acts within 60 min of a first act are one meal, which
+  happened at that first act and counts from the act that brings it to `meal_counts_from_kcal`; what was eaten counts in
+  full, whatever the reserve's cap discards. A meal within `meal_match_minutes` of a usual time (the nearest, on the 24 h
+  circle) moves it by `meal_learning_permille` of the distance and its strength by that share of the way to 1 000; a meal near none makes
+  a new one of strength `meal_learning_permille`, in place of the weakest when there are 8. A usual time whose window passed
+  without a meal loses that share of its strength, and is gone below 50. Misses are counted when the times are read and
+  written at the next meal: no fact, no Process, no timer.
+
+  **The record** under `meal-swells` adds `felt_hunger` beside `hunger` (still the level); `words.hunger` and the `felt` entry follow
+  the felt hunger. It is additive to schema 3, and a `level` record is unchanged. A usual meal time, or a swell to come, is
+  disclosed to nobody, the person included. `motivation`'s `food` urge reads the felt hunger through `needs`' own function;
+  a Controller that decides on the number `hunger` keeps reading the level.
+
+  **Saves.** `NeedsSystem` is version 5; the configured fact and `needs-interactions` are schema 5. `Needs` stores the usual
+  times only under `meal-swells` and keeps schema 3. Saves from earlier builds are refused as above.
+
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises
 parameters:
@@ -2907,7 +3004,8 @@ provision the section names (every balance folded, the in-force set changed in t
 Process, rates re-read). The pack states no fact while running, only `motivation-interactions-configured` at genesis.
 
 **Urges** on one 0 … 1 000 scale (Cabanac 1992): `company = max(0, b)`, `solitude = max(0, −b)` (owned); `food =
-food_curve(hunger)` with hunger from `needs`' own `Needs::current` (the unitless level, or `1 000·(1 − N/C)`), `sleep
+food_curve(hunger)` with the hunger the person feels, from `needs`' own `felt_hunger` (the level under `hunger_feeling:
+level`; under `meal-swells` the level less its relief, `ARC-401`), `sleep
 = sleep_curve(kss_tenths)` under `three-process` (awake only; read at the grid instant `⌊t/g⌋·g` from the epoch, or
 at needs' last fold if later) or `tiredness_curve(tiredness)` under `linear` (derived). `motivation` never recomputes
 hunger or KSS from `Needs` fields. Bands: thresholds per urge; words — `company`: `content`, `wanting-company`,
@@ -2932,7 +3030,8 @@ until then `inspect` prints the record as it stands).
 
 **`next_band_change(read, person, at) -> Option<WorldTime>`** (published, host-only, `ARC-397` item 5): the first
 instant after `at` at which any of the Person's bands changes absent new facts, or `None` within 48 h — bisection to
-the second for the owned balance, `food` and linear `sleep` (each monotone between facts), a scan of grid instants for
+the second for the owned balance and linear `sleep` (each monotone between facts); for `food`, `needs`' own
+`felt_hunger::next_change`, since a felt hunger may rise and fall between facts; a scan of grid instants for
 three-process `sleep` that skips ahead by the bound D-MT1-6 states (it changes no result). A Person without a
 `motives` component (no `arrived` yet) still has the derived motives (`food`, `sleep`) where `needs` holds their
 input; only the owned balance needs the component. Never in a record, Observation, render or label.
@@ -3283,7 +3382,7 @@ models:
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
-          food:     [eat, drink, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          food:     [eat, drink, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
           sleep:    [sleep-until, { walk-to: { home: own, stay: true } }]
       consult: { lattice: off }
 ```
@@ -3299,6 +3398,21 @@ models:
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
 - **What feeds.** `eat`, `drink` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **`make-room`** (#962): when the Person can carry no more and some shop they know of is open, wherever they are, they
+  put down one thing that does not nourish them, submitted as `put-down`: of the kind they hold most of, ties as below,
+  so a spare one goes before the only one. The world marks no thing as a present or as needed for work, so among kinds
+  held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses nothing.
+- **Full hands go with me** (#962). No shop can sell anything to a Person whose hands are full, and they know it anywhere:
+  in a list that holds `buy`, no `walk-to` is tried, so that want leads nowhere and the others act. Nothing else that a shop
+  refuses is held against the next one: shelves and prices differ. So a Person for whom every shop is sold out, or too
+  dear, walks from one to the next until they can remember what they found (G-MT2-5). `run`'s `walks` line shows it.
+- **Where a stronger motive's walk leads, a weaker one does not walk away** (#962). At a place that a `walk-to` entry's
+  filters match, and with no other place of the kind to try, no later `walk-to` of that list or of a motive ordered after it
+  is tried: the stronger motive would bring the Person back. What needs no walk is still done, and a
+  motive ordered before it leads them away, as does the shop's closing. So a hungry Person waits in the only
+  open shop that their list names, sold out or not, and may invite whoever is there. In Market Town the default list names
+  the café alone: the store is tagged `store` and `shop`. The rule holds for every list: a Person at home who wants to be
+  alone more than to eat stays there until hunger is as strong.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
   has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
@@ -3589,7 +3703,8 @@ and a policy cannot bypass them.
    "canonical dump" in this rule means that dump, and the physical share of a shared record is never charged.
 8. **Context bound.** A retrieval for a model call is at most 6 000 bytes, per section, as P4 D-P4-9 defines
    it. This bound is not changed by any policy, nor by the store's bound. Retrieval reads no row a policy
-   may have removed.
+   may have removed. With `[controller] keep_reasons` on (off by default), the person's own reasons beside the
+   memories chosen this way take up to 640 bytes more (`ARC-402`, item 9).
 9. **Pass log.** Each pass records the event key of its triggering fact (the newest ingested, the log's
    key), its day, its cause (`day` or `size`), its policy, outcome, the counts kept, merged, dropped and
    forced, the dump size before and after, the number of forgotten ranges, the decisions an assisted pass
@@ -4497,7 +4612,9 @@ no out-of-process model; its fallback leaves own-will acts alone)` clause per se
 one `day` line per completed simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
 this invocation recorded); a summary of consults (lattice and step), requests by action type and outcome, facts by
 event type, accepted movement requests (`move` — a `move` or a `walk-to`) and `talk` per seat in each 30-day bucket, faults, and the history
-fingerprint, which always covers the world's whole history; and last, on its own line beginning `wall`, the elapsed real time. Everything
+fingerprint, which always covers the world's whole history; when a seat's model is consulted on what its Person perceives (`drive`), or runs outside the process, `walks`,
+the walks each Person set out on in a day of this invocation, the most first (thousands mean somebody walks between two
+places that do not serve them, #962); one `occasions` line for every seat that anything drives, `rule` seats too; and last, on its own line beginning `wall`, the elapsed real time. Everything
 before the `wall` line is a function of the pack, the seed, the age and the code. The fingerprint
 (`FNV-1a 64` over every fact's stored encoding in `EventId` order, printed with the number of facts
 it covers) is for a person comparing two runs by eye; it is not a proof of equality.

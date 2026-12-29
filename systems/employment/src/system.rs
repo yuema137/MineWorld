@@ -3,15 +3,17 @@
 
 use mineworld_contracts::{
     ActionIntent, ComponentRecord, EntityId, EntityType, EntityTypeSet, Event, EventEnvelope,
-    EventTypeId, PersonId, Rejection, RejectionCode, RelationTypeDeclaration, RelationTypeId,
-    SystemId, Visibility, WorldTime,
+    EventTypeId, PersonId, PlaceId, Rejection, RejectionCode, RelationTypeDeclaration,
+    RelationTypeId, SystemId, Visibility, WorldTime,
 };
 use mineworld_inventory::{InventorySystem, ItemsProduced};
 use mineworld_kernel::{
     Declarations, Emission, KernelError, OwnWillActs, Process, ProcessStart, System,
     SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::{Offer, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem};
+use mineworld_presence::{
+    Offer, OwnPlace, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem, Use,
+};
 use mineworld_schedule::{DAY, TimeOfDay};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
@@ -543,4 +545,27 @@ impl PerceptionProvider for EmploymentSystem {
             })
             .unwrap_or_default()
     }
+
+    /// The workplace.
+    fn own_places(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnPlace> {
+        workplace(world, person)
+            .map(OwnPlace::by::<Employment>)
+            .into_iter()
+            .collect()
+    }
+
+    /// At the workplace: one works by being there, so it is no act.
+    fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<Use> {
+        (workplace(world, person) == Some(place))
+            .then(|| Use::state::<Employment>("I work there"))
+            .into_iter()
+            .collect()
+    }
+}
+
+/// Where `person` is employed to work, if anywhere.
+fn workplace(world: &WorldRead<'_>, person: EntityId) -> Option<PlaceId> {
+    world
+        .component::<Employment>(person)
+        .map(|employment| employment.job().workplace())
 }

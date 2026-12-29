@@ -19,6 +19,12 @@
 ##                        solid or of the floor's edge.
 ##                      Every row printed with its place, face or node, distance.
 ##
+## A place drawn plainly (`SliceShells`: a pack without art for it, #985) has no scene colliders: only the disclosed
+## ones stop the body there. Its DRAWN walls and solids are measured instead, both ways, through a collider put on each
+## for the length of the check. A world drawn plainly names no door, so it is walked by its disclosed doorways.
+## It is expected only with `--expect-plain`: a pack that lost its depiction file is drawn plainly without a word, and
+## its grey boxes would pass for its art.
+##
 ## The instrument masks the scene only: measuring against the disclosed
 ## colliders (`SliceClientBodies`) would pass by construction (M-E7). Expected
 ## values are the plan's literals and the disclosure's own numbers; the
@@ -30,6 +36,8 @@ class_name SliceProbeGeometry
 extends SliceProbeTown
 
 const GEOMETRY_MODES := ["geometry"]
+## Says that this run's pack draws the world without art (the greybox).
+const EXPECT_PLAIN := "--expect-plain"
 ## The scene the instrument measures: the ground and the art (16f-b, `ARC-52`). Art no longer stops
 ## the body where a place discloses its walls, so this probe is what holds art to the disclosure.
 const SCENE_MASK := Build.LAYER_WORLD | Build.LAYER_ART
@@ -99,11 +107,19 @@ func _walk_places(visit: Callable) -> bool:
 		return false
 	await _hold(0.8)
 	var lay := link.layout
+	var plain := SliceWorlds.current is SlicePlainDepiction
+	if plain != (EXPECT_PLAIN in OS.get_cmdline_user_args()):
+		_geo_fail("GE-0", "the world is drawn plainly, and its pack should have a depiction of it" if plain
+			else "%s was asked for, and the world is drawn from %s" % [EXPECT_PLAIN, SliceWorlds.current])
+		return true
 	# a depiction that names a probe route is walked by it instead (S33-d C11)
 	var route: Array = SliceWorlds.current.viewpoints().get("probe_route", []) \
 		if SliceWorlds.current != null else []
 	if not route.is_empty():
 		await _route_geometry(link, route, visit)
+		return true
+	if plain:
+		await _plain_places(link, visit)
 		return true
 	await visit.call(link, link.here, "GE-1 café")
 	# out through the café's door onto the pavement, on foot
@@ -132,6 +148,30 @@ func _walk_places(visit: Callable) -> bool:
 		else:
 			_geo_fail("GE-3", "the server did not put the player in the store (%s)" % _where(link))
 	return true
+
+
+## The same three stops in a world drawn plainly: the place the seat is in, the place outside its first doorway, and
+## the first other place from there, each entered on foot through the disclosed doorway.
+func _plain_places(link: SliceLink, visit: Callable) -> void:
+	await visit.call(link, link.here, "GE-1 start")
+	var seen := [link.here]
+	for label in ["GE-2 outside", "GE-3 beyond"]:
+		var onward: Array = link.layout.passages.get(link.here, []).filter(func(p: Dictionary) -> bool:
+			return not p["to"] in seen)
+		if onward.is_empty():
+			_geo_fail(label, "%s has no doorway to a place not yet seen" % _where(link))
+			return
+		# round the furniture to the doorway, then through it
+		var shape: Variant = link.client.latest.component_value(link.here, "place-shape")
+		var inward := -SliceShells.outward(shape, onward[0]["here"]) * 1000.0
+		var at := _v2(onward[0]["here"]) + inward
+		await _route_to(link, {"x": int(at.x), "y": int(at.y)}, 30.0, true)
+		if not await _cross_doorway(link, onward[0]):
+			_geo_fail(label, "the server did not put the player in %s (%s)" % [onward[0]["to"], _where(link)])
+			return
+		seen.append(link.here)
+		await _hold(0.8)
+		await visit.call(link, link.here, label)
 
 
 ## How far the body may stand off the drawn ground, and how many samples AC-d-4 asks for (S33-d).
@@ -266,6 +306,9 @@ func _place_rows(link: SliceLink, place: String, label: String) -> void:
 		doors.append(_v2(p["here"]))
 	print("-- %s: place %s, floor %s..%s, %d solids, %d doorways" % [label, place, lo, hi, solids.size(),
 		doors.size()])
+	var shell := link.shells.nodes.get(place) as Node3D if link.layout.drawn_as.get(place, "") == SliceLayout.SHELL \
+		else null
+	var stand_ins: Node3D = await _drawn_colliders(shell) if shell != null else null
 	# DISCLOSED -> SCENE
 	_ramps.clear()
 	for cs in _scene_shapes(slice.world):
@@ -296,16 +339,55 @@ func _place_rows(link: SliceLink, place: String, label: String) -> void:
 			Vector2(-1, 0), top, exempt, false])
 		faces.append([nm + " east", Vector2(s["max"].x, s["min"].y), Vector2(s["max"].x, s["max"].y),
 			Vector2(1, 0), top, exempt, false])
-	faces.append(["floor edge south", Vector2(lo.x, lo.y), Vector2(hi.x, lo.y), Vector2(0, 1), BAND_HIGH * 1000.0, "", true])
-	faces.append(["floor edge north", Vector2(lo.x, hi.y), Vector2(hi.x, hi.y), Vector2(0, -1), BAND_HIGH * 1000.0, "", true])
-	faces.append(["floor edge west", Vector2(lo.x, lo.y), Vector2(lo.x, hi.y), Vector2(1, 0), BAND_HIGH * 1000.0, "", true])
-	faces.append(["floor edge east", Vector2(hi.x, lo.y), Vector2(hi.x, hi.y), Vector2(-1, 0), BAND_HIGH * 1000.0, "", true])
+	# a style may draw no walls: a street's edges are the fronts of its neighbours (`SliceShells.style_for`)
+	if shell != null and link.shells.style_for(tags)["wall"] == null:
+		print("%s  the pack draws no walls here: the floor's edges are not measured" % label.split(" ")[0])
+	else:
+		faces.append_array(_edges(lo, hi))
 	for f in faces:
 		_face_row(link, place, label, f, lo, hi, solids, doors)
 	# SCENE -> DISCLOSED
 	var base := link.to_scene(place, {"x": 0, "y": 0}).y
 	for cs in _scene_shapes(slice.world):
 		_collider_row(link, place, label, cs, base, lo, hi, solids)
+	if stand_ins != null:
+		stand_ins.free()
+
+
+## The floor's four edges as faces, seen from the floor.
+static func _edges(lo: Vector2, hi: Vector2) -> Array:
+	var faces := []
+	faces.append(["floor edge south", Vector2(lo.x, lo.y), Vector2(hi.x, lo.y), Vector2(0, 1), BAND_HIGH * 1000.0, "", true])
+	faces.append(["floor edge north", Vector2(lo.x, hi.y), Vector2(hi.x, hi.y), Vector2(0, -1), BAND_HIGH * 1000.0, "", true])
+	faces.append(["floor edge west", Vector2(lo.x, lo.y), Vector2(lo.x, hi.y), Vector2(1, 0), BAND_HIGH * 1000.0, "", true])
+	faces.append(["floor edge east", Vector2(hi.x, lo.y), Vector2(hi.x, hi.y), Vector2(-1, 0), BAND_HIGH * 1000.0, "", true])
+	return faces
+
+
+## A box collider on every drawn box of a shell, on the art's layer, under a node of the scene the caller frees.
+func _drawn_colliders(shell: Node3D) -> Node3D:
+	var root := Node3D.new()
+	root.name = "DrawnShellColliders"
+	slice.world.add_child(root)
+	for n in shell.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var body := StaticBody3D.new()
+		body.name = "drawn"
+		body.collision_layer = Build.LAYER_ART
+		body.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var bounds := mi.mesh.get_aabb()
+		box.size = bounds.size
+		cs.shape = box
+		body.add_child(cs)
+		root.add_child(body)
+		body.global_transform = mi.global_transform * Transform3D(Basis(), bounds.get_center())
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	return root
 
 
 func _face_row(link: SliceLink, place: String, label: String, f: Array, lo: Vector2, hi: Vector2,
@@ -487,7 +569,10 @@ func _collider_row(link: SliceLink, place: String, label: String, cs: CollisionS
 	var aabb := _shape_aabb(cs)
 	if aabb.size == Vector3.ZERO:
 		return
-	if aabb.end.y <= base + BAND_LOW or aabb.position.y >= base + BAND_HIGH:
+	if aabb.end.y <= base + BAND_LOW:
+		_low_row(link, place, label, cs, aabb, lo, hi, solids)
+		return
+	if aabb.position.y >= base + BAND_HIGH:
 		return
 	# the AABB's corners in the place frame, clipped to the floor
 	var c0 := _v2(link.to_world(place, aabb.position))
@@ -528,6 +613,35 @@ func _collider_row(link: SliceLink, place: String, label: String, cs: CollisionS
 	_row(label, "scene->disclosed", String(cs.get_parent().get_path()).replace("/root/", ""), worst, "",
 		"%d samples%s; worst at (%d, %d)" % [samples, "" if exact else ", AABB (%s)" % cs.shape.get_class(),
 		worst_p.x, worst_p.y])
+
+
+## How far a foot may go into a drawn low piece, metres (`floor.sink.foot`, `mwcast`'s tolerances).
+const FOOT_SINK := 0.005
+
+
+## A piece too low to stop a body (a gutter course, a painted bar) is ground: a foot stands on it only when it is on the
+## ground's layer. One drawn on the art's layer, above the ground beside it, is a floor the feet go through (#996).
+## It sees only pieces with a collider: a rug drawn without one is not judged here (#1009).
+func _low_row(link: SliceLink, place: String, label: String, cs: CollisionShape3D, aabb: AABB,
+		lo: Vector2, hi: Vector2, solids: Array) -> void:
+	if (cs.get_parent() as StaticBody3D).collision_layer & Build.LAYER_WORLD != 0:
+		return
+	var space := player.get_world_3d().direct_space_state
+	var c := aabb.get_center()
+	var worst := 0.0
+	for along in [0.1, 0.3, 0.5, 0.7, 0.9]:
+		for p: Vector3 in [Vector3(lerpf(aabb.position.x, aabb.end.x, along), aabb.end.y, c.z),
+				Vector3(c.x, aabb.end.y, lerpf(aabb.position.z, aabb.end.z, along))]:
+			if not _inside(cs, cs.global_transform.affine_inverse() * p) \
+					or not _walkable(_v2(link.to_world(place, p)), lo, hi, solids):
+				continue
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * BAND_LOW,
+				p - Vector3.UP * BAND_LOW, Build.LAYER_WORLD))
+			if not hit.is_empty():
+				worst = maxf(worst, p.y - (hit["position"] as Vector3).y)
+	if worst > FOOT_SINK:
+		_geo_fail(label, "feet go %.0f mm into %s: it is drawn as ground and is not on the ground's layer"
+			% [worst * 1000.0, String(cs.get_parent().get_path()).replace("/root/", "")])
 
 
 ## Distance (mm) from a floor point to the nearest disclosed solid footprint

@@ -25,10 +25,12 @@ from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest, Message, Sampling
 from mineworld_cognition.controller.attributes import NO_ATTRIBUTES, SelfAttributes
-from mineworld_cognition.controller.choice import choice_schema, with_fill
+from mineworld_cognition.controller.choice import choice_schema, with_fill, with_why
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.persona import Persona
+from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.situation import Offer, Person, Situation, clock
+from mineworld_cognition.memory.provenance import WHY_MAX_CHARS
 from mineworld_cognition.memory.retrieve import MemorySection
 
 REASK_PREVIOUS_BYTES = 2048
@@ -55,17 +57,20 @@ DailyKind = Literal["rhythm", "reached", "agenda"]
 """My own activity ending, my own agenda part beginning, and the interim rhythm (pr-lm-daily-life r5), raised by
 `controller.daily`."""
 DAILY_KINDS: frozenset[str] = frozenset(("rhythm", "reached", "agenda"))
-WORDED_KINDS = DAILY_KINDS | {"complaint", "feeling", "due", "received"}
+WORDED_KINDS = DAILY_KINDS | {"complaint", "feeling", "due", "received", "told"}
 """The kinds whose `words` are the line the seat is told."""
 
 
 class Trigger(CognitionModel):
     event: EventId
     kind: (
-        Literal["spoken_to", "arrived", "upcoming", "complaint", "feeling", "due", "received"]
+        Literal[
+            "spoken_to", "arrived", "upcoming", "complaint", "feeling", "due", "received", "told"
+        ]
         | DailyKind
     )
-    """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `received`: I got an item (`received`). `due`
+    """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `received`: I got an item (`received`).
+    `told`: a notice, a ballot, a wage or another fact told to me (`told`). `due`
     (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line. The rhythm's
     kinds (`reached`, `agenda`, `rhythm`) carry their perceived line in `words` too."""
     speaker: EntityId | None
@@ -155,16 +160,24 @@ def build_request(
     attributes: SelfAttributes = NO_ATTRIBUTES,
     fillables: tuple[Fillable, ...] = (),
     answer_tokens: int = MAX_OUTPUT_TOKENS,
+    reasons: ToldReasons | None = None,
+    open_choice: bool = False,
 ) -> CompletionRequest:
     """The request for one attempt. `feedback` is empty for the first attempt; a re-ask adds the previous
     raw answer and the reason; a re-plan adds the refusal. The schema defaults to `choice_schema` of the
     situation. `attributes` adds who I am and how I speak (S30-f §5.6); empty, it adds nothing. `fillables`
     adds the `fill` act, its rule line, the `TO FILL` sections and the `fill` property (S31-d §5.8.3); empty, it
     adds nothing, so the request is byte for byte what it was before fillers (I-d-8). A consult with
-    `shuffle_people` (G-13) passes `shown_situation(…)` as `situation`."""
+    `shuffle_people` (G-13) passes `shown_situation(…)` as `situation`. `reasons` asks for `why` and says what the
+    person's own reasons were (D-DA-2); `None` adds nothing. `open_choice` says what exists and leaves the choice to the person
+    (`[controller] open_choice`); `False` keeps the request as it was."""
+    asks = reasons is not None
+    system = _system(
+        persona, attributes, situation, bool(fillables), why=asks, open_choice=open_choice
+    )
     messages = [
-        Message(role="system", text=_system(persona, attributes, situation, bool(fillables))),
-        Message(role="user", text=told(situation, memory, trigger, fillables)),
+        Message(role="system", text=system),
+        Message(role="user", text=told(situation, memory, trigger, fillables, reasons=reasons)),
     ]
     for note in feedback:
         if note.kind == "reask":
@@ -205,6 +218,8 @@ def build_request(
             schema,
             [(item.number, item.filler.key, item.filler.schema()) for item in fillables],
         )
+    if asks:
+        schema = with_why(schema)
     return decision_request(seat, trigger, tuple(messages), schema, answer_tokens)
 
 
@@ -228,8 +243,19 @@ def decision_request(
     )
 
 
+WHY = f"why I do this, in my own words, at most {WHY_MAX_CHARS} characters, or null"
+"""How both forms of the answer ask for a reason."""
+WHY_EXAMPLE = '"why": "<why I do this>", '
+
+
 def _system(
-    persona: Persona, attributes: SelfAttributes, situation: Situation, fill: bool = False
+    persona: Persona,
+    attributes: SelfAttributes,
+    situation: Situation,
+    fill: bool = False,
+    *,
+    why: bool = False,
+    open_choice: bool = False,
 ) -> str:
     lines = who_i_am(persona, attributes, situation)
     if situation.places:
@@ -254,19 +280,19 @@ def _system(
     lines.extend(
         [
             "Rules: answer with one JSON object and nothing else.",
-            f'The object has the keys "act" ({_acts(situation, fill)}), "to" (a name copied exactly'
+            f'The object has the keys "act" ({_acts(situation, fill, open_choice)}), "to" (a name copied exactly'
             f' from {listed}, or null), "words" (what you say, or ""), "offer" (a number from'
-            ' the list, or null), and "recalls" (the memories you rely on, or []).',
+            f' the list, or null), {f'"why" ({WHY}), ' if why else ""}and "recalls" (the memories you rely on, or []).',
             f'Use "say" only to speak to someone listed under {listed}; when {nobody},'
-            ' choose "nothing". '
-            + answering(situation)
+            + (" there is nobody you can speak to. " if open_choice else ' choose "nothing". ')
+            + answering(situation, open_choice)
             + ' Use "attempt" only with a number listed under'
             " Offers.",
             RECALL_RULE,
             'For example: {"act": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
-            ' "offer": null, "recalls": [<{"fact": "<a fact you state>", "quote": "<words copied from the line'
-            ' that states it>"} for each fact>]}',
-            *ANSWER_RULES,
+            f' "offer": null, {WHY_EXAMPLE if why else ""}"recalls": [<{{"fact": "<a fact you state>", "quote":'
+            ' "<words copied from the line that states it>"} for each fact>]}',
+            *(OPEN_ANSWER_RULES if open_choice else ANSWER_RULES),
         ]
     )
     return "\n".join(lines)
@@ -292,6 +318,9 @@ ANSWER_RULES = (
     " quote them in recalls.",
 )
 """The rules both forms of the answer share (`parts_prompt`)."""
+OPEN_ANSWER_RULES = (ANSWER_RULES[0], *ANSWER_RULES[3:])
+"""The same with `open_choice`: how a memory is quoted stays, and what to say from it is the person's own (audit
+`L-17`, `A-6`; Q-EM-5, Q-MC-5)."""
 
 
 def who_i_am(persona: Persona, attributes: SelfAttributes, situation: Situation) -> list[str]:
@@ -331,13 +360,17 @@ def told(
     *,
     possible: tuple[str, ...] = (),
     unmet: tuple[str, ...] = (),
+    reasons: ToldReasons | None = None,
 ) -> str:
     """What the person is told of where they are, what they remember and what just happened. `possible`: lines that say
-    what they can do here, after whom they can talk to. `unmet`: what of their last decision did not happen."""
+    what they can do here, after whom they can talk to. `unmet`: what of their last decision did not happen. `reasons`:
+    why they did what they did, as they said it then."""
     people = ", ".join(_present(person) for person in situation.present) or "nobody"
     talk = ", ".join(situation.talk_to) or "nobody"
     offers = "\n".join(_offer_line(offer) for offer in situation.offers) or "none"
     heard = _heard(trigger, situation)
+    if reasons is not None:
+        heard = reasons.happened(heard)
     return "\n".join(
         [
             "WHERE I AM",
@@ -347,6 +380,7 @@ def told(
             *_floor(situation),
             *possible,
             *_needs(situation),
+            *(() if reasons is None else reasons.holding()),
             *situation.governance,
             *situation.invited,
             "Offers:",
@@ -396,9 +430,12 @@ def reachable(situation: Situation) -> tuple[str, str]:
     return '"I can talk to"', "it says nobody"
 
 
-def answering(situation: Situation) -> str:
+def answering(situation: Situation, open_choice: bool = False) -> str:
     """G2 (pr-conversation-closings, Q-CC-6): the options a line spoken to me leaves, never an order to reply.
-    `end` is named only when conversation offers it."""
+    `end` is named only when conversation offers it. With `open_choice` every act stays open, and nothing leans
+    towards an answer or towards silence (audit `L-12`; `mt-conversation.md` §7)."""
+    if open_choice:
+        return "When someone has just spoken to you, the acts listed are open to you."
     options = (
         'answer them, end the conversation with "end", or do nothing'
         if situation.end_with
@@ -410,12 +447,14 @@ def answering(situation: Situation) -> str:
     )
 
 
-def _acts(situation: Situation, fill: bool = False) -> str:
+def _acts(situation: Situation, fill: bool = False, open_choice: bool = False) -> str:
     """The acts the rules name in words: `end` joins them only when conversation offers it (G1), `sleep` only when
-    sleep offers it (S35 N-e), `fill` only when a filler is listed (S31-d)."""
+    sleep offers it (S35 N-e), `fill` only when a filler is listed (S31-d). `go` was left out by mistake: with
+    `open_choice` it is named when there is a place to walk to, as in the schema."""
     acts = [
         "say",
         "attempt",
+        *(["go"] if open_choice and situation.places else []),
         *(["end"] if situation.end_with else []),
         *(["sleep"] if situation.sleep_offered else []),
         *(["fill"] if fill else []),
@@ -512,7 +551,7 @@ def _started(situation: Situation) -> str | None:
 def _my_day(situation: Situation) -> list[str]:
     """The `MY DAY` section: the time, the plan lines and the places a `go` may name. Nothing when the
     situation has none of them, so an older situation renders as it always did."""
-    if not situation.plans and not situation.places:
+    if not situation.plans and not situation.places and situation.home is None:
         return []
     lines = ["MY DAY", f"Now: {clock(situation.at)}", *_home_and_part(situation), *situation.plans]
     if situation.walking:

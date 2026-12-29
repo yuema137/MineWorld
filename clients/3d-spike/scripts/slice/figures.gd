@@ -266,14 +266,14 @@ func _walk(n: NPC, to: Vector3, speed: float, delta: float, rest_yaw: Variant) -
 		n.global_position = to
 		if rest_yaw != null:
 			n.rotation.y = lerp_angle(n.rotation.y, float(rest_yaw), minf(1.0, delta * 8.0))
-		n.step(delta, 0.0)
+		n.follow(delta, 0.0, float(maxi(1, time_scale)))
 		return true
 	var v := minf(maxf(Player.JOG_SPEED, speed), maxf(speed, dist / CATCH_UP))
 	var m := minf(v * delta, dist)
 	var p := n.global_position + d / dist * m
 	n.global_position = Vector3(p.x, to.y, p.z)
 	n.rotation.y = atan2(d.x, d.z)
-	n.step(delta, m / delta, float(maxi(1, time_scale)))
+	n.follow(delta, m / delta, float(maxi(1, time_scale)))
 	return m >= dist
 
 

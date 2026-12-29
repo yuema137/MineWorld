@@ -3,10 +3,12 @@
 //! depiction loader with its exact legacy corpus and format-2 validation (`sit_pose_check.gd`,
 //! S34-B), and the 2D seated sprite (`clients/2d/scripts/harness/seated_sprite_check.gd`, SD-e-4); and
 //! the 3D client's seat measurement, equal wherever a body is measured
-//! (`clients/3d-spike/scripts/checks/seat_measure_check.gd`, PR S34-f §15 session 8).
+//! (`clients/3d-spike/scripts/checks/seat_measure_check.gd`, PR S34-f §15 session 8). Other headless client
+//! checks live here too, so that they need no test target of their own.
 //!
 //! A check passes only when Godot exits cleanly AND prints its PASS line, and no script error was
-//! printed: a parse error can end a script run with exit code 0.
+//! printed: a parse error can end a script run with exit code 0. A check that needs a cast body prints `SKIP` in a
+//! checkout without the cast's LFS files; where [`CAST_FETCHED`] is set, that is a failure.
 //!
 //! ```text
 //! cargo test -p mineworld-cli --test client_sit_checks -- --ignored --test-threads=1
@@ -23,8 +25,16 @@ const SHARED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/shared"
 const TWO_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/2d");
 const THREE_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/3d-spike");
 
+/// Set by `.github/actions/cast-lfs` in every job that has checked the cast's files out.
+const CAST_FETCHED: &str = "MINEWORLD_CAST_FETCHED";
+
 /// Imports `project`, runs `script` in it headless and asserts the run printed `pass_line`.
 fn run(project: &str, script: &str, pass_line: &str) {
+    run_with(&[], project, script, pass_line);
+}
+
+/// [`run`], with options for the engine itself.
+fn run_with(engine: &[&str], project: &str, script: &str, pass_line: &str) {
     let binary = godot2d::godot();
     let imported = Command::new(&binary)
         .args(["--headless", "--path", project, "--import"])
@@ -32,7 +42,9 @@ fn run(project: &str, script: &str, pass_line: &str) {
         .expect("godot runs");
     assert!(imported.status.success(), "{project} imports");
     let done = Command::new(&binary)
-        .args(["--headless", "--path", project, "--script", script])
+        .args(["--headless", "--path", project])
+        .args(engine)
+        .args(["--script", script])
         .output()
         .expect("godot runs");
     let out = format!(
@@ -49,6 +61,13 @@ fn run(project: &str, script: &str, pass_line: &str) {
         "{script} printed a script error"
     );
     assert!(!out.contains("[FAIL]"), "{script} reported a failed case");
+    if std::env::var_os(CAST_FETCHED).is_some() {
+        let skipped: Vec<&str> = out.lines().filter(|l| l.starts_with("SKIP ")).collect();
+        assert!(
+            skipped.is_empty(),
+            "{script} skipped a case in a job that has the cast's files: {skipped:?}"
+        );
+    }
     assert!(
         out.lines().any(|l| l.starts_with(pass_line)),
         "{script} printed no `{pass_line}` line"
@@ -134,6 +153,72 @@ fn a_seated_person_leaving_stands_up_before_walking() {
     );
 }
 
+/// #981: the held first-person eye does not sink below its seated height and come back up while the body is raised onto
+/// a stool in one frame, nor on a chair, sitting down or standing up.
+#[test]
+#[ignore = "starts Godot"]
+fn the_held_eye_does_not_sink_below_its_seated_height() {
+    // a drawn frame every 1/240 s whatever the machine's speed: the way onto the stool takes 0.2 s
+    run_with(
+        &["--fixed-fps", "240"],
+        THREE_D,
+        "res://scripts/checks/held_eye_check.gd",
+        "held_eye_check: PASS",
+    );
+}
+
+/// #984 (ARC-50): a correction puts the player's body where the world holds it at once, also past a table or a person;
+/// only the drawing catches up, and it never reaches into either.
+#[test]
+#[ignore = "starts Godot"]
+fn a_correction_moves_the_body_at_once_and_draws_it_after() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/glide_check.gd",
+        "glide_check: PASS",
+    );
+}
+
+/// #1016: a person's feet stay out of a plain floor while they stop and walk on, whether the figures change the gait
+/// after the body's animation, as in the client, or before it.
+#[test]
+#[ignore = "starts Godot"]
+fn a_stopping_and_starting_person_keeps_their_feet_out_of_the_floor() {
+    run_with(
+        &["--fixed-fps", "144"],
+        THREE_D,
+        "res://scripts/checks/gait_order_check.gd",
+        "gait_order_check: PASS",
+    );
+}
+
+/// #1016: after a change of gait the leg and arm limits let the new clip's first pose through, and limit again from then
+/// on.
+#[test]
+#[ignore = "starts Godot"]
+fn a_change_of_gait_passes_the_limits_and_nothing_else_does() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/gait_limit_check.gd",
+        "gait_limit_check: PASS",
+    );
+}
+
+/// #1012: a low solid the world discloses stops the player's body, also from a step beside it, walking and jogging; the
+/// camera still meets it at its own height only.
+#[test]
+#[ignore = "starts Godot"]
+fn a_low_solid_stops_the_body() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/low_solid_check.gd",
+        "low_solid_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5 (ARC-393): the 2D bubble lasts its line's speaking time at the clock's scale, within a frame at
 /// scales 1 and 12 (M-6(c)), and a line typed while talk is offered `busy` is held and sent only when talk is
 /// re-offered (`clients/2d/scripts/harness/speech_check.gd`). Kept here, beside the other headless client checks,
@@ -157,5 +242,18 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
         THREE_D,
         "res://scripts/checks/caption_check.gd",
         "caption_check: PASS",
+    );
+}
+
+/// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
+/// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
+/// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_wall_beside_an_opened_house_door_stays_solid() {
+    run(
+        THREE_D,
+        "res://scripts/checks/shell_door_walls_check.gd",
+        "shell_door_walls_check: PASS",
     );
 }
