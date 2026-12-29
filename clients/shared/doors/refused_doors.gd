@@ -18,23 +18,23 @@ const AGAIN_MS := 5000
 ## How much farther from a refused doorway the body has to go before it is asked for as if for the first time.
 const REARM_M := 1.0
 
-## The place a refused doorway leads to -> `{at: Vector2, reach: float, again_ms: int}`.
+## The place a refused doorway leads to -> `{at: Vector2, leaves_at: float, again_ms: int}`.
 var _refused := {}
 
 
 ## The crossing to `place` through the doorway at `at` (metres on the floor) was refused at `now_ms`. `from` is
 ## everywhere the body stands or is about to be put: where it is drawn, and where the world has it.
 func refused(place: String, at: Vector2, from: Array[Vector2], now_ms: int) -> void:
-	var reach := 0.0
+	var farthest := 0.0
 	for point in from:
-		reach = maxf(reach, point.distance_to(at))
-	_refused[place] = {"at": at, "reach": reach + REARM_M, "again_ms": now_ms + AGAIN_MS}
+		farthest = maxf(farthest, point.distance_to(at))
+	_refused[place] = {"at": at, "leaves_at": farthest + REARM_M, "again_ms": now_ms + AGAIN_MS}
 
 
 ## The body stands at `body` now: the doorways it has left are forgotten.
 func moved(body: Vector2) -> void:
 	for place in _refused.keys():
-		if body.distance_to(_refused[place]["at"]) > float(_refused[place]["reach"]):
+		if body.distance_to(_refused[place]["at"]) > float(_refused[place]["leaves_at"]):
 			_refused.erase(place)
 
 

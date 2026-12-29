@@ -221,6 +221,19 @@ fn the_heads_lag_goes_by_the_games_time() {
     }
 }
 
+/// #930: the player's body walks to a seat and turns before it sits, stops when the player asks to stand, and is at the sit
+/// point in the moment it is let go.
+#[test]
+#[ignore = "starts Godot"]
+fn the_players_way_to_a_seat_and_back() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/seat_way_check.gd",
+        "seat_way_check: PASS",
+    );
+}
+
 /// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
 #[test]
 #[ignore = "starts Godot"]
@@ -308,5 +321,17 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
         THREE_D,
         "res://scripts/checks/shell_door_walls_check.gd",
         "shell_door_walls_check: PASS",
+    );
+}
+
+/// #1021: under real key events both questions of a notice take typing, one Esc closes the typed line, and what
+/// was typed is kept (`clients/shared/checks/typed_line_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_typed_line_takes_real_keys() {
+    run(
+        SHARED,
+        "res://checks/typed_line_check.gd",
+        "typed_line_check: PASS",
     );
 }

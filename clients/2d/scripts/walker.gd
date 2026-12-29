@@ -83,6 +83,9 @@ var facing := Vector2(0, 1)
 var placed := false
 ## World seconds per wall second, from the welcome and the `clock` frames (`ARC-69`): the app sets it.
 var time_scale := 1
+## A typed line is open: the letters typed are not steps. A walk already asked for goes on. Apart from the
+## settings menu's stop of the whole walker, so that closing one does not free the other.
+var typing := false
 
 ## The request in flight, if any (one at a time), and what it was: `{kind, place?, plan?, crossing?}`,
 ## kind "walk" (the walk asked for) or "stride" (a key-driven move).
@@ -415,8 +418,9 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 		# A move was refused: asking again before the world has shown where I am would be refused again, at every answer.
 		return
 	# A step that would lead more than a stride ahead of the last accepted position ends there. At a fast time scale
-	# one step is a good part of a stride: dropping it left the body short of the next report for good (#1050).
-	var next := accepted_plan + (body_plan + direction * drawn_speed() * dt - accepted_plan).limit_length(STRIDE_M)
+	# one step is a good part of a stride: dropping it left the body short of the next report for good (#1050). A
+	# millimetre short, so that rounding never puts it past the stride.
+	var next := accepted_plan + (body_plan + direction * drawn_speed() * dt - accepted_plan).limit_length(STRIDE_M - 0.001)
 	if not _doors_armed and body_plan.distance_to(_crossed_at) > DOOR_REARM_M:
 		_doors_armed = true
 	_refused.moved(body_plan)
@@ -485,6 +489,8 @@ func _holds_at_a_door(next: Vector2, direction: Vector2) -> bool:
 
 
 func _keys() -> Vector2:
+	if typing:
+		return Vector2.ZERO
 	return Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_down") - Input.get_action_strength("move_up"))

@@ -146,6 +146,7 @@ func _seat() -> void:
 	n.body.skeleton.skeleton_updated.connect(func() -> void:
 		var q := _head(n)
 		# from the frame in which the body leaves the seat: before it the clip alone moves the head
+		# (at 144 frames per second by 6.4 deg in one frame, #1058: whoever repairs that measures from `stand` on here)
 		if not n.body.is_sitting():
 			most["turn"] = maxf(most["turn"], rad_to_deg(q.angle_to(most["last"])))
 		most["last"] = q)

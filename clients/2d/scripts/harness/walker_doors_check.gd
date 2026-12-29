@@ -10,7 +10,7 @@ extends SceneTree
 const Town := preload("res://scripts/town.gd")
 const PlainProjection := preload("res://scripts/projection.gd")
 const DOOR := Vector2(3.0, -0.4)
-const REACH_M := 2.0
+const STANDIN_STRIDE_M := 2.0
 const HOLD_MS := 8000
 
 
@@ -71,7 +71,7 @@ class Case:
 			var request: Array = _waiting.pop_front()
 			var crossing: bool = request[2] != place
 			var why := ""
-			if at.distance_to(DOOR if crossing else request[3]) > REACH_M:
+			if at.distance_to(DOOR if crossing else request[3]) > STANDIN_STRIDE_M:
 				why = "too_far_away"
 			elif crossing and not room:
 				why = "full"

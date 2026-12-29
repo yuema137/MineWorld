@@ -652,6 +652,10 @@ msgstr ""
 msgid "ui.in-trade-panel"
 msgstr ""
 
+#. {label} — on the notice board
+msgid "ui.on-board"
+msgstr ""
+
 #. {item} × {count}
 msgid "ui.row.holding"
 msgstr ""
@@ -838,6 +842,18 @@ msgstr ""
 
 #. You have not posted here yet
 msgid "board.publish.none"
+msgstr ""
+
+#. Your notice on {topic}:
+msgid "board.publish.text"
+msgstr ""
+
+#. For how many minutes should it stand? ({least} to {most})
+msgid "board.publish.minutes"
+msgstr ""
+
+#. This client cannot write this kind of notice yet
+msgid "board.publish.not-here"
 msgstr ""
 
 #. {count} new
