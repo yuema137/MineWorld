@@ -345,8 +345,8 @@ record, as today.
     1.9 m and 8.5 requests per second: within `R`, and each request within `MAX_STRIDE`.
   - Corrected by #1050: the body moves in steps, 0.27 m each at 12×, so a report asked for at 1.9 m came at up to 2.1 m
     in 3D and was refused, and in 2D the run-ahead clamp dropped the step and the body stood still. The report now comes
-    one step short of 1.9 m, never two within a tenth of a second (one request of the budget), and the keys go no faster
-    than that allows: 1.9 m in a tenth of a second and one frame, 16.3 m/s at 60 frames a second (in 3D a
+    one step short of 1.9 m, never two within a tenth of a second while a key is held (one request of the
+    budget), and the keys go no faster than that allows: 1.9 m in a tenth of a second and one frame, 16.3 m/s at 60 frames a second (in 3D a
     ceiling of 19 m/s before, which asked 12 times a second with the run key at 8×; in 2D no ceiling). Both clients take
     it from `MineWorldKeyReports`.
   - **The ceiling this exposes:** with `MAX_STRIDE` 2 m per request and `R` 10 per second, no budgeted client can walk

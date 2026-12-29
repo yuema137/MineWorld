@@ -5,14 +5,17 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/2d --script res://scripts/harness/key_reports_check.gd
 ##
+## It counts wall seconds, as the server does: run it without `--fixed-fps`, under which it fails whatever the walker does.
+## `--max-fps` is fine.
+##
 ## The body has to walk on at the speed its strides can be reported at, and nothing it asks for may be refused on the way;
 ## nor may it ask too often at the wall where the street ends. (There the world stops the body short of what it accepted,
 ## so the client may be a stride ahead of it for a moment.)
 ##
 ## The cadence itself is held to the numbers `server/PROTOCOL.md` §6.2 names, written here again and never read from
 ## `MineWorldKeyReports`: at x1 a report every 0.5 m; at x8 one every eighth of a second; never two within a tenth of a second,
-## also when the keys change direction all the time; a held
-## key never leaves the body standing for a frame; and the body is as fast as those numbers let it be.
+## also when the keys change direction all the time; a held key never leaves the body
+## standing for a frame; and the body is as fast as those numbers let it be.
 
 const Town := preload("res://scripts/town.gd")
 const PlainProjection := preload("res://scripts/projection.gd")
