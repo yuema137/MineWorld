@@ -1,6 +1,6 @@
 # PR design: what a sleeping person perceives (G-29)
 
-**Lifecycle:** DRAFT. r4, 2026-12-29: brought up to date with `main`; the rule and the three questions of §8 are unchanged. Red-teamed at `78c14178a` and `47724d6b0`
+**Lifecycle:** DRAFT. r5, 2026-12-29: brought up to date with `main`; the rule and the three questions of §8 are unchanged. Red-teamed at `78c14178a` and `47724d6b0`
 (all corrections taken in). Not approved. Nothing is implemented.
 **Issue:** #904. **Audit row:** D-7 in `audit-emergence.md`. **Origin:** D-LDL-6 and §11 (G-29) of `pr-lm-daily-life.md`.
 **Audit base:** `origin/main @ c3ffca954`, read again at `3bec128b7`: `audience.rs` is unchanged. MA-2a (#912, `recollection`) and MT-2 (#871, `drive`)
@@ -48,7 +48,7 @@ sleeper's screen, acts offered to sleepers (#810), and dormant or destroyed pers
 | `spoke` is recorded before the `woke` it causes, so the listener is still asleep when the line is judged | same |
 | The LM controller drops `arrived` triggers while its newest Observation says I am asleep, and counts them (`asleep_dropped`). The facts are still stored in the seat's memory | `cognition/lm-controller/…/controller/seat.py`, `lockstep.py` |
 | Two later readers in the LM controller already wait for waking: what I hold is compared only between two moments awake (`received.py`), and what was told to me in my sleep is told when I wake, "with its time in front" (`told.py`) | `cognition/lm-controller/…/controller/` |
-| A letter never reaches a sleeper as a fact. `letter-delivered` is internal. At home and awake, the recipient sees the envelope: from whom, and when it was posted | `systems/messages/src/{event,component}.rs` |
+| A letter never reaches a sleeper as a fact. `letter-delivered` is internal. At home the recipient's Observation shows the envelope, asleep or awake (the limit of D6): from whom, and when it was posted, not when it was put there | `systems/messages/src/{event,component}.rs` |
 | ENGINEERING_RULES §23.2 (a) already names "a sleeping Person perceives nothing" as an example of a world rule. No pack implements it | `docs/ENGINEERING_RULES.md` |
 
 ### 2.2 How much reaches sleepers
@@ -160,6 +160,7 @@ pub enum SensesChange { Closed(EntityId), Opened(EntityId) }
 
 - `Whereabouts` keeps the set of (pack, person) that are closed, beside each person's place. It asks the catalog in
   `from_world` and in `apply`. `admits`, `perceived_by` and all their callers keep their signatures.
+- `senses_open(world, person)` answers the same question for a pack that addresses the surroundings to each person (§3.8, #1010).
 - Senses are open only when no pack closes them. Two packs that close the same person do not undo each other.
 - The catalog is registered once per process by the installed set, as one `extension` line beside `ArrivalResolver`. The
   offline readers load the pack too, so they have it.
@@ -280,18 +281,27 @@ The clients read these public or place facts, and lose them while the player sle
 | A letter | An envelope lies in my mailbox: from whom, and when it was posted, as on a postmark | When it was put there. **Already so today** |
 | A wage | The money is there, and that it was paid to me | The time it came |
 | A notice I subscribed to | It is on my board, with the time that is written on it | When it reached me |
+| My own letter could not be sent or delivered (`message-not-sent`, `message-undeliverable`) | That it failed, and why | When that was stated |
 | My lateness, or a deduction | That I was late, and what it cost me | When it was stated |
 | The words or the push that woke me | What, from whom and when: I woke at that moment | |
 | I was moved aside and slept on | Nothing in words (#1087 gives `gave-way` no line); I see where I lie | Who it was, and when |
 
-- **Rule:** what I learned between my `alarm-set` and my `woke` is told with "While I slept:" and no time of day. Facts of the same
-  second as my `woke` keep their time: I was awake to it. (Not "the fact that caused `woke`": after a shove that is an `arrived`, and the shove is another fact.)
-- It is read from my own facts alone, so it needs no list of kinds and no new field.
-- **Where:** the two places that write a time in front of what a person reads: `told.py` (today "Day 2 03:10: …") and the memory's lines. When the rows
-  of `recollection` get words, they follow the same rule.
+- **Rule:** what I learned between my `alarm-set` and my `woke` is told with "While I slept:" and no time of day. A sleep that has not ended counts
+  too: `upcoming` consults a sleeper, whose page has no `woke` yet. Three exceptions, because there the person does know the time:
+  1. **The second of my `woke`.** I was awake to it. (Not "the fact that caused `woke`": after a shove that is an `arrived`, and the shove is another fact.)
+  2. **What followed from my own request.** A person who gets up and walks off has `walk-started` one second before `woke`. "While I slept: I set out
+     walking" would be false.
+  3. **A line that says by itself when the thing happened.** `conversation-ended` is stated after a silence, so it can come after I fell asleep, but its line gives
+     the first and the last words. It gets neither the prefix nor the fact's instant in front.
+- It is read from my own facts alone, so it needs no list of kinds and no new field. It is decided **when a page is written**, not when a fact is stored:
+  whether a fact shares the second of `woke` is known only later.
+- **Where:** one function that says when something was, for every place that writes a time of a perceived fact in front of what a person reads: `told.py`; the memory's lines
+  (`memory/retrieve.py`, `memory/scopes/anchored.py`); the rows of `recollection` (`controller/recollection.py`); and the head of an episode
+  (`compress/summarize.py`), whose first and last times are taken from what was learned awake. An episode with nothing learned awake says "Day 2, while I slept".
 - **Not reached by it:** the fact on the wire keeps its instant, because the order of facts and every citation need it. So an outside agent can read the instant in its
   event feed, and a player who watches the night on the screen sees the message when it comes. The next step of D11 (asleep, one learns nothing at all) would end that too.
-- How often: 9 wages due, 10 payments and 3 latenesses in the 15 sessions; none in `da-arm2-s900`. It is rare, and wrong each time.
+- How often: 9 wages due, 10 payments and 3 latenesses in the 15 sessions; none in `da-arm2-s900`. It is rare, and wrong each time. In `da-arm2-s900`
+  37 facts named a sleeper before the second of waking. Only 5 have a line, 3 of exception 2 and 2 of exception 3, so there the rule must change nothing.
 
 ### 3.6 Learning of a public result after waking
 
@@ -332,8 +342,8 @@ would depend on which pack handles the fact first. It holds today: only `alarm-s
 | #1087 | the words for falling asleep and waking | "Alice fell asleep at The Flats." stays right and is then read only by people who were awake. "I woke …" is my own fact and is learned |
 | #1065 | a page may say "Talking to somebody asleep wakes them" | Stays true. The line that wakes is learned by the sleeper, because it is addressed to them (D2). "Good night" and falling asleep in one answer: the line comes before `alarm-set`, so its speaker learns it too |
 | #957 | a shove wakes, and the world records `acted` | `person-shoved` names the sleeper, so they learn it. The true reason in `woke`, and whether a sleeper may be shoved, stay with #957, which has no design yet |
-| #1010 | on entering an open shop a person perceives its shelves (`goods-seen`, to them alone) | A sleeper enters nothing, so they get none. Somebody asleep in a shop no longer learns its sales, so on waking they know the shelves as they last saw them |
-| #977 | a guest or resident sleeps at home; an ended invitation is an occasion for the guest, asleep too | It names the guest, so it is learned (D1), and is told on waking (D13). It raises `sleep` to version 4, see §4 |
+| #1010 | a person perceives the shelves of an open shop (`goods-seen`, to them alone) on entering, and each time the shelf changes while they are inside | **Somebody asleep in the shop does not learn that the shelf changes. On waking they see the shelf as it is then.** The rule of this design is the authority, and #1010 follows it when it is built. D1 alone does not hold the fact back, because it is addressed to each person: a fact about the surroundings. So a pack that addresses the surroundings to each person asks presence whether that person's senses are open, and states nothing if not; `goods-seen` is stated once more when they wake in an open shop |
+| #977 | people sleep at home or as an invited guest; the end of an invitation is an occasion for the guest, asleep too | That end states no fact (`ARC-416`), so D1 and D13 do not apply and nothing is told on waking. The occasion can consult a sleeping `drive` seat. The measure of D-7 counts language-model consults and is not touched. `invited-to-stay` goes to a guest who is awake |
 
 ### 3.9 Dormant and destroyed persons
 
@@ -347,11 +357,11 @@ can then close the person's senses through the same catalog.
 | Area | Change |
 | --- | --- |
 | Log | `alarm-set` gains one field when senses are closed. Facts that are built from what a person perceived disappear for sleepers: `price-noted`, and later `recollection-dropped` (D12). No other fact is added or removed |
-| Saves | The resolved `sleep` section gains a field, so its schema and `sleep`'s version each rise by one. #977 raises both too (version 3 to 4); if both land in the same sitting, one rise serves both. A world with `sleep` that was saved before is refused by name, as in `ARC-370`. Old saves can still be read offline, and give the same perceived facts as before, because the field is absent |
+| Saves | The resolved `sleep` section gains a field, so its schema and `sleep`'s version each rise by one **from the number this PR finds at its merge**. #977 raises both too (version 3 to 4), and #909 raises the version when `sleep` begins to restrain. One shared number would name two different layouts, and a separate one costs nothing in one sitting. A world with `sleep` that was saved before is refused by name, as in `ARC-370`. Old saves can still be read offline, and give the same perceived facts as before, because the field is absent |
 | Committed saves | `visitor-in-flats/market-town` is made again, once, by the last PR of the save window. `pre-fe-save` and `pre-n2-market-town` exist to be refused and stay |
 | Goldens | Fingerprints of histories in which somebody sleeps change once, and those of worlds with `price-survey` also because sales are no longer noted asleep. A golden of `mineworld perceived` changes only where somebody slept. Every changed line is explained in the PR by a held-back fact or by the new field |
 | Person memory (`recollection`, `ARC-405`) | It asks `admits` for each fact, so it needs no edit. A sleeper gets no `price-at` row from a sale beside them, and no `ballot-result` or `provision-in-force` row from a ballot that closes in the night. Their Observation still shows the rule in force. Forgetting happens at the first *perceived* taught fact of a day, so for a sleeper it moves to after waking |
-| Order of work (coordinator) | MA-2a and #871 are on main, so it can be built once it is approved. **It lands in the one save window**, after the last paid run of the present comparison, together with the other changes that refuse older saves (#977, #1063, #1010 and #957, as far as they are approved and built). Never between two arms. Rows are state computed from this rule, so a later change of the rule needs a new `sleep` version |
+| Order of work (coordinator) | MA-2a and #871 are on main, so it can be built once it is approved. **It lands in the one save window**, after the last paid run of the present comparison, together with the other changes that refuse older saves (#977, #909, #1063, #1010 and #957, as far as they are approved and built). Never between two arms. Rows are state computed from this rule, so a later change of the rule needs a new `sleep` version |
 | Experiments | Sessions before and after cannot be compared on who knew what. Reports state the switch |
 | Specifications | `ARC-408`; `ARC-43` gets a pointer; `CORE_CONCEPTS.md` (Visibility): one sentence that senses can be closed; `MODULE_SPEC.md` §8.1 and `server/PROTOCOL.md` §5.8: the table of §3.1; the reference of `sleep.yaml` |
 | Audit | Row D-7 asked for "consults while asleep = 0". It becomes: "Consults while asleep of any kind other than `complaint`, `spoken_to` and `upcoming` = 0, with the drop removed. Those three are counted and reported by kind." The row closes on that measure and stays linked to the next step of D11 |
@@ -383,7 +393,7 @@ One PR, four commits, in the order of work of §4:
 | T9 | `mineworld perceived` on a save made before this change prints what it printed before | an absent field read as closed |
 | T10 | Removability: a world without `sleep` runs and gives today's bytes | |
 | T11 | A process that never registers the catalog refuses a world with `sleep`, and names the reason | the check removed |
-| T13 | An employee is asleep when their wage is paid at 03:10, and wakes at 07:00. Their page says "While I slept:" before it, and nowhere 03:10. A line at 04:00 that woke somebody is told with 04:00. A letter delivered in the night is no fact to its recipient, and the envelope is there on waking | the time kept; the time also taken from the line that woke them |
+| T13 | An employee is asleep when their wage is paid at 03:10, and wakes at 07:00. Their page says "While I slept:" before it, and nowhere 03:10. A line at 04:00 that woke somebody is told with 04:00. A letter delivered in the night is no fact to its recipient, and the envelope is there on waking. The head of the episode does not say 03:10 either. "I set out walking", one second before `woke`, keeps its time. A talk that ended before the sleep, stated during it, shows the time of its last words and no prefix. A consult in mid-sleep reads the same words | the time kept; the time also taken from the line that woke them; each of the three exceptions removed; the head of the episode left out |
 | T12 | By hand, once in the 2D and once in the 3D client: sleep in a room where people talk, walk and move an object. The picture is as §3.5 says, and the line that wakes the player is shown | |
 
 **On the first session after the merge**, `mineworld perceived --person KEY --json` is exported for each person, and
@@ -438,6 +448,6 @@ readers known today are the `day-began` filler of D8 and the client readers list
 | --- | --- |
 | Red-team review at `78c14178a` | [x] L1 … L5 and three smaller points, all taken in. L3: the consults that remain are accepted by name (D11) |
 | Re-read at `47724d6b0` | [x] one correction (`upcoming`, D11), taken in; then ready for the operator's answers |
-| r4: `main` at `3bec128b7`, the newer session, D13 (what one knows in the morning), §3.8 (the neighbours), the save window | [ ] short look by the red team |
+| r4: `main` at `3bec128b7`, the newer session, D13 (what one knows in the morning), §3.8 (the neighbours), the save window | [x] red team: N1 to N4, all taken in (r5); no further look needed. #1010's shelves: decided by the coordinator, 2026-12-29 |
 | Operator rulings Q1 … Q3 | [ ] |
 | Implementation (§5) | [ ] |
