@@ -1,0 +1,10 @@
+# Cy has no home here.
+routine:
+  - { from: "18:00", place: ash-flat, label: visit }
+  - { from: "23:00", place: street, label: out }
+
+location:
+  place: ash-flat
+  position: { x: 3000, y: 1000 }
+
+needs: { tiredness: 40 }
