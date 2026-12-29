@@ -206,12 +206,35 @@ func _scrolling() -> void:
 		await _reached("a long inspect panel", inspect._scroll)
 		await _wheels("a long inspect panel", inspect)
 		await _still(what, boxes)
+		await _opens_on_a_late_entry(what, menu)
 		await _long_shop(about, menu, shop, boxes)
 		for panel: Node in [inspect, board, shop, menu]:
 			panel.free()
 	link.client.free()
 	link.free()
 	_hud.free()
+
+
+## The first entry that can be chosen is the 25th of 40: the menu opens with it in sight, because Enter does it.
+func _opens_on_a_late_entry(what: String, menu: SliceOfferMenu) -> void:
+	menu.subject = menu.link.client.observer
+	menu.entries = []
+	for i in 40:
+		menu.entries.append({"index": i, "label": "Give something", "enabled": i >= 24, "available": true,
+			"action_type": "act-%d" % i, "target": null, "about": "", "kind": "complete", "affordance": {}})
+	menu._box.visible = true
+	menu._keys.opened()
+	menu._scroll.scroll_vertical = 0
+	menu._draw()
+	for i in 6:
+		await process_frame
+	var focused := root.gui_get_focus_owner()
+	if focused == null or focused.get_parent() != menu._list or focused.get_index() != 24 \
+			or not menu._scroll.get_global_rect().grow(1.0).encloses(focused.get_global_rect()):
+		_fail("%s: it opens with %s chosen, out of sight; the list stands at %d"
+			% [what, focused, menu._scroll.scroll_vertical])
+	else:
+		print("[PASS] %s: it opens with its 25th entry chosen and in sight" % what)
 
 
 ## A shop with 40 kinds of goods beside a short menu: every row can be reached, also when it is drawn anew.

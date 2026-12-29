@@ -316,7 +316,9 @@ func _draw() -> void:
 		_keys.drew(button, entry)
 	_keys.drawn()
 	# After the focus, which scrolls to its line: the world's next answer must not take the player's place in the list.
-	_scroll.set_deferred(&"scroll_vertical", reading)
+	# While the menu opens the focus leads: Enter must not do an act that is out of sight.
+	if not _keys.is_opening():
+		_scroll.set_deferred(&"scroll_vertical", reading)
 
 
 func _draw_panels() -> void:
