@@ -9,8 +9,8 @@ extends SceneTree
 ## 2. **The length.** Beside a twin whose head does not lag, the head must follow the twin's with a time constant of TAU_S,
 ##    reckoned here from the frame's length. Run at two frame rates (`client_sit_checks`), this tells the frame's time from
 ##    a count of frames, and a lag from none.
-## 3. **A seat.** The lag is off while the body sits. When it stands up by the clip and walks off, the head goes on from
-##    the pose it is in: no frame turns it by more than TURN_DEG.
+## 3. **A seat.** The lag is off while the body sits. When it has stood up by the clip and walks off, the head goes
+##    on from the pose it is in: no frame turns it by more than TURN_DEG.
 
 const HOLD_MS := 40
 const FRAMES_S := 0.75
@@ -145,7 +145,9 @@ func _seat() -> void:
 	var most := {"turn": 0.0, "last": _head(n)}
 	n.body.skeleton.skeleton_updated.connect(func() -> void:
 		var q := _head(n)
-		most["turn"] = maxf(most["turn"], rad_to_deg(q.angle_to(most["last"])))
+		# from the frame in which the body leaves the seat: before it the clip alone moves the head
+		if not n.body.is_sitting():
+			most["turn"] = maxf(most["turn"], rad_to_deg(q.angle_to(most["last"])))
 		most["last"] = q)
 	await _until(func() -> bool: return not n.body.is_sitting())
 	for i in _frames():
