@@ -41,13 +41,14 @@ KNOWN_FAILING: dict[str, tuple[str, str]] = {
     "rhythm::motivated_keeps_the_atus_rhythm_and_the_agenda":
         ("#920", r'^failed acceptance criteria: \["AC-DLb-4"\]'),
     "fx24::agendas_stay_feasible_at_24_12_and_6_times": ("#920", r"^FX-24 fails at \["),
-    "punctuality::market_town_walks_seldom_stall": ("#920", r"^seed \d+: \d+ stalled$"),
+    "punctuality::market_town_walks_seldom_stall": ("#920", r"^seed 7: (?:9|1[0-2]) stalled$"),
     "station_visit::people_meet_at_the_station": ("#920", r"day \d+: someone speaks at the station$"),
     "bodies_yard::thirty_days_of_bodies_yard_at_seeds_7_8_and_9":
         ("#920", r"no stopped-short by an object in bucket \d+ over the seeds$"),
 }
 """Tests that fail on main, `{test: (its issue, what its output says when it fails for that reason)}`, the second a
 pattern searched in each line. A line that begins with `FAIL ` and does not match it is another failure. The
+runs are seeded: seed 7 stalls 9 times where 8 are allowed, so 13, or another seed, is another failure (#990). The
 nightly runs them without counting these failures, and its report names each issue every night, so a known cause does not
 hide the next failure and is not forgotten either. Anything else fails the step: a crash, a time-out or another assertion
 is a new failure, and one that passes belongs in ci_layer.py's ACCEPTANCE."""
@@ -87,7 +88,7 @@ ELSEWHERE: dict[str, str] = {
     "perceived::a_resume_of_a_long_save_does_not_stall_the_world": "scripts/ci_stability.py replay",
     "mineworld-worldpack/place_uses::it_is_so_in_a_generated_town": "tools/worldgen/tests/test_town_real.py",
 }
-IGNORED = re.compile(r"#\[\s*(?:ignore\b|cfg_attr\s*\([^\]]*\bignore\b)")
+IGNORED = re.compile(r"#\s*(?P<inner>!\s*)?\[\s*(?:ignore|(?P<cfg>cfg_attr))\b")
 # What `code_of` blanks: comments (a block comment's nesting is counted by hand), strings and character literals.
 LITERAL = re.compile(r"""//[^\n]*|(?P<block>/\*)|\b(?:br|cr|r)(?P<hashes>\#*)".*?"(?P=hashes)|"(?:\\.|[^"\\])*"
                      |'(?:\\[^\n][^'\n]*|[^'\\\n])'""", re.DOTALL | re.VERBOSE)
@@ -135,16 +136,19 @@ def around(code: str, position: int) -> tuple[list[str], bool]:
 
 def ignored_in(target: str, source: str) -> tuple[set[str], list[int]]:
     """`<target>::<modules::fn>` of every ignored test in one file's text, and the lines of the `#[ignore]`s whose own
-    `fn` cannot be read: the attributes after it are stepped over, and then its `fn` must come."""
+    `fn` cannot be read: the attributes after it are stepped over, and then its `fn` must come. An `#![ignore]` stands
+    inside its `fn`, so it cannot be read either."""
     code = code_of(source)
     tests, unread = set(), []
     for mark in IGNORED.finditer(code):
         at = end_of(code, mark.start() + 1)
+        if mark["cfg"] and not re.search(r"\bignore\b", code[mark.start():at]):
+            continue
         while more := re.compile(r"\s*#\s*(?=\[)").match(code, at):
             at = end_of(code, more.end())
         found = FUNCTION.match(code, at)
         modules, in_macro = around(code, mark.start())
-        if found and not in_macro:
+        if found and not in_macro and not mark["inner"]:
             tests.add("::".join([target, *modules, found[1]]))
         else:
             unread.append(code.count("\n", 0, mark.start()) + 1)
@@ -443,6 +447,16 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
          ignored_in("t", source) == ({"t::a", "t::c", "t::d", "t::e", "t::outer::inner::f", "t::outer::g"}, [])),
         ("an #[ignore] whose own fn cannot be read is an error, never the next fn", 
          ignored_in("t", macros) == (set(), [1, 4, 6])),
+        ("a cfg_attr is read to its own end, and one without ignore is not an ignored test",
+         ignored_in("t", "#[cfg_attr(windows, allow(x[0]), ignore)]\nfn a() {}\n#[cfg_attr(windows, allow(x))]\nfn b() {}\n"
+                         "#[ignore]\nfn c() {}\n") == ({"t::a", "t::c"}, [])),
+        ("an #![ignore] inside its fn is an error, never the fn after it",
+         ignored_in("t", "#[test]\nfn a() {\n    #![ignore]\n    fn helper() {}\n}\n") == (set(), [3])),
+        ("a known failure that got much worse is another failure",
+         [states([f"        FAIL [  9.0s] (1/1) {CLI}::punctuality market_town_walks_seldom_stall\n", f"    {said}\n"])
+          == {"punctuality::market_town_walks_seldom_stall": state} for said, state in (
+              ("seed 7: 9 stalled", AS_KNOWN), ("seed 7: 900 stalled", DIFFERENT), ("seed 1: 9 stalled", DIFFERENT))]
+         == [True] * 3),
         ("a command runs its own crate's test only",
          [run_by(["cargo", "test", *crate, "--test", "t", "--", "--ignored"], {"t::a", "other/t::a"})
           for crate in (["-p", CLI], ["-p", "other"], [])]
