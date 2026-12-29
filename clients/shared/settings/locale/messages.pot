@@ -1020,8 +1020,48 @@ msgstr ""
 msgid "action.vote"
 msgstr ""
 
+#. Vote yes
+msgid "action.vote.yes"
+msgstr ""
+
+#. Vote no
+msgid "action.vote.no"
+msgstr ""
+
+#. Vote yes: "{rule}" comes into force
+msgid "action.vote.yes.enact"
+msgstr ""
+
+#. Vote no: "{rule}" does not come into force
+msgid "action.vote.no.enact"
+msgstr ""
+
+#. Vote yes: "{rule}" is repealed
+msgid "action.vote.yes.repeal"
+msgstr ""
+
+#. Vote no: "{rule}" stays in force
+msgid "action.vote.no.repeal"
+msgstr ""
+
+#. You voted
+msgid "action.vote.done"
+msgstr ""
+
 #. Propose a vote
 msgid "action.propose"
+msgstr ""
+
+#. Propose a vote: "{rule}" comes into force
+msgid "action.propose.enact"
+msgstr ""
+
+#. Propose a vote: "{rule}" is repealed
+msgid "action.propose.repeal"
+msgstr ""
+
+#. You proposed a vote
+msgid "action.propose.done"
 msgstr ""
 
 #. Pick up {item}

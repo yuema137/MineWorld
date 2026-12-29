@@ -26,7 +26,8 @@ extends Node
 ##                                                observation offers that type against, waiting for one
 ##                                                (13f: a test chooses from disclosure)
 ## {"open": "last"}                               the person the latest `offered` open chose
-## {"choose": {selector}, "input": "<text>"}      selector: action_type, about, target, walk: true, aim: true
+## {"choose": {selector}, "input": "<text>"}      selector: action_type, about, target, payload (the fields it must
+##                                                hold), walk: true, aim: true
 ## {"open_object": "<object id>" | "nearest"}     click the drawn object; the menu must be about it (13d)
 ## {"click_floor": {"x": mm, "y": mm}}            a left click on the floor of the observer's place
 ## {"key": "esc"}                                 a key press, through the viewport
@@ -500,7 +501,10 @@ func _matches(entry: Dictionary, selector: Dictionary) -> bool:
 		return false
 	if selector.has("target") and entry["target"] != selector["target"]:
 		return false
-	return true
+	# Offers of one type may differ in their payload alone, as the choices of a ballot do.
+	var wanted: Dictionary = selector.get("payload", {})
+	return wanted.is_empty() or (entry["affordance"].get("payload") as Dictionary).merged(wanted, true) \
+		== entry["affordance"].get("payload")
 
 
 func _await(condition: Dictionary) -> String:
