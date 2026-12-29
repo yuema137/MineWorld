@@ -18,13 +18,14 @@ from test_conversation_guard import TALK_BOB, observation
 from test_words_and_act import NOTHING, QUIET, World, answer
 
 from mineworld_cognition.config import ControllerConfig
+from mineworld_cognition.controller.choice import SocialChoice
 from mineworld_cognition.controller.consult import ConsultInput
 from mineworld_cognition.controller.consult_inputs import prepare, with_name
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.situation import Person, Situation
-from mineworld_cognition.controller.validate import End, SocialChoice, validate
+from mineworld_cognition.controller.validate import End, validate
 from mineworld_cognition.memory.ingest import ingest
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.retrieve import MemorySection
