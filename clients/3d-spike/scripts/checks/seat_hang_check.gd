@@ -20,6 +20,8 @@ extends SceneTree
 ## How far in front of the hips joint the skin still counts as under it: half a thigh's thickness, no thigh's length.
 const UNDER_HIPS_M := 0.05
 const STANDING_M := 0.01
+## The most a hem hangs below the skin under the hips: 7 cm were measured. Half standing the thighs go 15 to 19 cm down.
+const HEM_M := 0.10
 const CAST_BODIES := ["nils-aaltonen", "hana-sato", "alba-ferreira"]
 
 var _fails := 0
@@ -95,10 +97,13 @@ func _seat(h: Human, what: String, height: float, bound: float) -> void:
 	await h.seat_settled_pose()
 	var under := SeatContact.lowest(h, UNDER_HIPS_M)
 	var over := under - height
-	_apart = maxf(_apart, under - SeatContact.lowest(h, SeatContact.AROUND_M))
+	var hangs := under - SeatContact.lowest(h, SeatContact.AROUND_M)
+	_apart = maxf(_apart, hangs)
 	var sole := await _sole(h)
-	print("SEAT %s: %s set, %.1f mm over the seat, soles %.3f m over the floor" % [
-		what, h.seat_set(), over * 1000.0, sole])
+	print("SEAT %s: %s set, %.1f mm over the seat, thighs or hem down to %.1f mm under the hips' skin, soles %.3f m over the floor" % [
+		what, h.seat_set(), over * 1000.0, hangs * 1000.0, sole])
+	if hangs > HEM_M:
+		_fail("%s: the thighs slope down to %.0f mm under the hips' skin, through the seat" % [what, hangs * 1000.0])
 	if absf(over) > bound:
 		_fail("%s: the skin under the hips is %.1f mm over the seat" % [what, over * 1000.0])
 	if h.seat.seat_unreached(height):
