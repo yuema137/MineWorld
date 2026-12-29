@@ -21,7 +21,12 @@ from mineworld_cognition.controller.consult import ConsultInput
 from mineworld_cognition.controller.log import DecisionInput
 from mineworld_cognition.controller.memory_view import recall_view
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Talking, Trigger, to_fill_text
+from mineworld_cognition.controller.prompt import (
+    Talking,
+    Trigger,
+    shown_situation,
+    to_fill_text,
+)
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.recollection import with_recollection
@@ -122,12 +127,14 @@ def prepare(
         ),
         decision=DecisionInput(
             persona=persona,
-            situation=situation,
+            situation=shown_situation(seat, trigger, situation)
+            if controller.shuffle_people
+            else situation,
             memory=memory,
             trigger=trigger.logged(situation),
             observation=observation,
             attributes=attributes,
-            shuffle_people=controller.shuffle_people,
+            as_shown=controller.shuffle_people,
             open_choice=controller.open_choice,
             speech_rule=SPEECH_RULE,
             name_check=names_checked,
