@@ -135,6 +135,8 @@ sleep fell-asleep actor	I could not stay awake and fell asleep at {0}.
 sleep fell-asleep actor	I fell asleep at {0}.
 sleep fell-asleep other	{0} could not stay awake and fell asleep at {1}.
 sleep fell-asleep other	{0} fell asleep at {1}.
+sleep invited-to-stay actor	I invited {0} to stay the night here, until {1}.
+sleep invited-to-stay other	{0} invited me to stay the night at {1}, until {2}.
 sleep woke actor	I got up after {0} of sleep.
 sleep woke actor	I woke after {0} of sleep.
 sleep woke actor	I woke after {0} of sleep.
