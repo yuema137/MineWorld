@@ -12,8 +12,9 @@ extends SceneTree
 ## once it is a passage, once the shell behind it is drawn too, and after `forget`:
 ##
 ## 1. Beside the passage (`SliceClientBodies.DOOR_GAP` wide) a query that the façade stopped before is stopped
-##    at the same place. Once the room is drawn, the solid mass that stood in it is gone (3D-UP R-1), so a
-##    query through a window, which only that mass stopped, is not compared then.
+##    at the same place. Once the room is drawn, the solid mass that stood in it is gone (3D-UP R-1): a query
+##    through a window, which only that mass stopped, must still be stopped, no deeper than the room's inner
+##    face (#976).
 ## 2. In the passage no art stops one on its way from the sill to the door's in-point; and once the room is
 ##    drawn, no art collider stands in the passage or in the room.
 ## 3. After `forget` every query is stopped where it was at first, and no box is left over.
@@ -52,6 +53,7 @@ func _init() -> void:
 func _run() -> void:
 	_check_rest_of()
 	_check_two_doors()
+	_check_two_doorways()
 	for world in WORLDS:
 		await _check_world(world)
 	print("shell_door_walls_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -179,8 +181,8 @@ func _stops(door: Array) -> Dictionary:
 	return out
 
 
-## The queries now against those `before`: all of them, or, with `facade_m`, those beside the passage that were
-## stopped nearer than that.
+## The queries now against those `before`: all of them, or, with `facade_m`, those beside the passage. One that
+## went as deep as `facade_m`, through a window, need only be stopped no deeper than before.
 func _compare(label: String, door: Array, before: Dictionary, facade_m := -1.0) -> void:
 	var now := _stops(door)
 	var half := SliceClientBodies.DOOR_GAP * 0.5
@@ -191,10 +193,10 @@ func _compare(label: String, door: Array, before: Dictionary, facade_m := -1.0) 
 	for query in now:
 		var width := CameraRig.PROBE_RADIUS if query[0] == "the camera" else 0.0
 		if facade_m < 0.0 or absf(query[1]) > half + width + SAME_M:
-			if facade_m >= 0.0 and before[query] >= facade_m - width - SAME_M:
-				continue
 			beside += 1
 			var same: bool = now[query] == before[query] or absf(now[query] - before[query]) <= SAME_M
+			if facade_m >= 0.0 and before[query] >= facade_m - width - SAME_M:
+				same = now[query] <= before[query] + SAME_M
 			if not same:
 				changed.append("%s %.1f m from the door, %.1f m up: stopped after %.2f m, before %.2f m"
 					% [query[0], query[1], query[2], now[query], before[query]])
@@ -259,6 +261,33 @@ func _check_two_doors() -> void:
 	var want := wall.get_volume() - doors[0].get_volume() - doors[1].get_volume()
 	_check(clear and absf(volume - want) < 1e-3, "two doors opened at once in one wall leave the rest of it, %.2f m3" % want,
 		"%.2f m3, the passages %s" % [volume, "open" if clear else "not open"])
+	stage.queue_free()
+
+
+## A drawn room of eight metres by six with its street door in the south and a second doorway in the east: colliders
+## stand for its walls, and both doorways are open.
+func _check_two_doorways() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var layout := SliceLayout.new()
+	layout.passages = {"room": [{"here": {"x": 2000, "y": 400}}, {"here": {"x": 7600, "y": 3000}}]}
+	var room := AABB(Vector3(0.0, 0.0, -6.0), Vector3(8.0, 3.0, 6.0))
+	var open: Array[AABB] = [AABB(Vector3(1.0, 0.0, -0.4), Vector3(2.0, 3.0, 0.9)), room,
+		AABB(Vector3(7.6, 0.0, -4.0), Vector3(0.9, 3.0, 2.0))]
+	var opener := SliceShellDoors.new()
+	opener._room_walls(stage, layout, SliceShells.new(), "room", open.slice(0, 2))
+	var volume := 0.0
+	var clear := true
+	for n in stage.find_children("*", "CollisionShape3D", true, false):
+		var cs := n as CollisionShape3D
+		var size := (cs.shape as BoxShape3D).size
+		volume += size.x * size.y * size.z
+		clear = clear and not SliceShellDoors.meets(cs.global_transform * AABB(-size * 0.5, size), open)
+	# the ring round the floor, less two doorways, all as high as the disclosed walls
+	var thick := SliceClientBodies.WALL_THICKNESS
+	var want := ((8.0 + 2.0 * thick) * (6.0 + 2.0 * thick) - 48.0 - 2.0 * SliceClientBodies.DOOR_GAP * thick) * 3.0
+	_check(clear and absf(volume - want) < 1e-3, "the walls of a drawn room stand, %.2f m3, and leave its two doorways open" % want,
+		"%.2f m3, the doorways %s" % [volume, "open" if clear else "not open"])
 	stage.queue_free()
 
 
