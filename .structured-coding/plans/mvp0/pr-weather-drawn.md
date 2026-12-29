@@ -159,8 +159,8 @@ clouds, fog and the word then still tell the weather.
 - **Q-WX-1** Clouds in 3D: photographed skies that stand still, so that the accepted golden hour stays as it is; or Sky3D with moving
   clouds, and a new look for the light? Recommended: the photographs, decided on the pictures of the trial.
 - **Q-WX-2** How thick is the fog, and may it hide the hills? With 800 m of sight it feels like fog in the street, but on three mornings
-  in ten the horizon is closed. With 4 km the street is hazy and the hills remain. Recommended: 4 km, since the record names no
-  thick fog and a far view belongs to every world; decided on the pictures.
+  in ten the horizon is closed. With 4 km the street is hazy and the hills remain. Recommended: 4 km, since the record does
+  not say how thick it was and a far view belongs to every world; decided on the pictures.
 
 Not asked: the word beside the clock (#1176, question 1); lightning, sound and wet ground come later (§4); whether the other worlds
 get weather is an issue of its own, since it changes their records.
