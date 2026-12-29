@@ -512,6 +512,9 @@ msgstr "I sell"
 msgid "ui.in-trade-panel"
 msgstr "{label} — in the panel beside"
 
+msgid "ui.on-board"
+msgstr "{label} — on the notice board"
+
 msgid "ui.row.holding"
 msgstr "{item} × {count}"
 
@@ -661,6 +664,15 @@ msgstr "Your last posts: {times}"
 msgid "board.publish.none"
 msgstr "You have not posted here yet"
 
+msgid "board.publish.text"
+msgstr "Your notice on {topic}:"
+
+msgid "board.publish.minutes"
+msgstr "For how many minutes should it stand? ({least} to {most})"
+
+msgid "board.publish.not-here"
+msgstr "This client cannot write this kind of notice yet"
+
 msgid "board.badge"
 msgstr "{count} new"
 
@@ -671,6 +683,9 @@ msgstr "Walk"
 
 msgid "action.walk-to"
 msgstr "Walk to {target}"
+
+msgid "action.walk-to.unnamed"
+msgstr "Walk to a place"
 
 msgid "action.walk-to.done"
 msgstr "You set off towards {target}"
@@ -808,17 +823,26 @@ msgstr "You looked over the prices"
 msgid "action.list-for-sale"
 msgstr "Put {item} up for sale"
 
+msgid "action.list-for-sale.unnamed"
+msgstr "Put something up for sale"
+
 msgid "action.list-for-sale.done"
 msgstr "You put it up for sale"
 
 msgid "action.set-price"
 msgstr "Change the price of {item}"
 
+msgid "action.set-price.unnamed"
+msgstr "Change a price"
+
 msgid "action.set-price.done"
 msgstr "You changed the price"
 
 msgid "action.withdraw"
 msgstr "Stop selling {item}"
+
+msgid "action.withdraw.unnamed"
+msgstr "Stop selling something"
 
 msgid "action.withdraw.done"
 msgstr "You stopped selling it"

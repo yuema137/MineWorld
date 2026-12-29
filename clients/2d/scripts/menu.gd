@@ -231,6 +231,8 @@ func _offer_entries(offered: Array, is_object: bool) -> Array:
 			kind = "point" if intents.input_for(type).has("point") else "composed"
 		elif intents.trades(type):
 			kind = "trade"
+		elif intents.posts(type):
+			kind = "board"
 		built.append(_entry(affordance, kind, Words.action(type, _names(affordance))))
 		if is_object and kind == "complete" and aims:
 			built.append(_entry(affordance, "aim", Words.text("ui.throw-at", _names(affordance))))
@@ -246,6 +248,8 @@ func _entry(affordance: Dictionary, kind: String, label: String) -> Dictionary:
 		shown = Words.text("ui.unsupported", {"label": label}) if kind == "unsupported" else label
 	elif kind == "trade":
 		shown = Words.text("ui.in-trade-panel", {"label": label})
+	elif kind == "board":
+		shown = Words.text("ui.on-board", {"label": label})
 	elif not available:
 		shown = Words.text("ui.unavailable", {"label": label, "reason": Words.reason(reason)})
 		var declared: Variant = affordance.get("requirement")
@@ -257,7 +261,7 @@ func _entry(affordance: Dictionary, kind: String, label: String) -> Dictionary:
 	return {"action_type": String(affordance.get("action_type", "")), "kind": kind,
 		"target": null if target == null else String(target), "about": _about(affordance),
 		"complete": MineWorldObservation.is_complete(affordance), "available": available,
-		"reason": reason, "label": shown, "enabled": kind != "unsupported" and kind != "point" and kind != "trade",
+		"reason": reason, "label": shown, "enabled": not kind in ["unsupported", "point", "trade", "board"],
 		"affordance": affordance}
 
 

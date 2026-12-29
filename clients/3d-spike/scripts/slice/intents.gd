@@ -89,10 +89,36 @@ const TRADE_INPUTS := {
 	"withdraw-proposal": {"ask": [], "row": ["outgoing"], "label": "trade.withdraw-offer"},
 }
 
+## What this client composes from the notice board (#1021, `clients/shared/TRADE.md` §5.7), as the shared trade
+## module reads it: a text notice on a topic I may publish on.
+const BOARD_INPUTS := {
+	"publish-notice": {"ask": ["text", "minutes"], "row": ["topic"]},
+}
+
 
 ## Whether `action` is composed from the trade panel beside the menus.
 static func trades(action: String) -> bool:
 	return TRADE_INPUTS.has(action)
+
+
+## Whether `action` is composed from the notice board (#1021).
+static func posts(action: String) -> bool:
+	return BOARD_INPUTS.has(action)
+
+
+## Composes a text notice from the board's `input` `{topic, text, minutes}`: the topic as the record names it
+## and the text as typed. The minutes as typed, in seconds (`MineWorldNoticeForm.seconds`). Sent whatever the observation says. Returns the token, or "" for another type.
+func compose_notice(client: MineWorldClient, affordance: Dictionary, input: Dictionary,
+		actor_location: Dictionary) -> String:
+	var action := String(affordance.get("action_type", ""))
+	if not posts(action):
+		return ""
+	var tok := client.submit(action, affordance.get("target"), {"topic": input.get("topic"),
+		"body": {"text": input.get("text", "")},
+		"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}, actor_location)
+	if tok != "":
+		_pending[tok] = {"action": action, "target": "", "about": ""}
+	return tok
 
 
 ## Composes a seller action from the trade panel's `input` `{item, price, shop}`: the item reference exactly

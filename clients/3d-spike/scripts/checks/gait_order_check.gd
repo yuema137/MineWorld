@@ -134,7 +134,6 @@ func _case(label: String, cast: SliceCast, look: String, behind: bool, sink: flo
 ## legs are still far behind (`GAIT_PER_S`); a foot that swings through an edge at a full walk is not asked about here.
 func _step_case(label: String, cast: SliceCast, look: String, sink: float, jog: bool) -> void:
 	var pace := "jogging" if jog else "walking"
-	var speed := Player.JOG_SPEED if jog else 0.0
 	var way := Player.JOG_SPEED if jog else STRIDE_M
 	var held_s := 1.0 / float(FootGrounding.tunables()["influence_per_s"]) + 1.0 / Engine.physics_ticks_per_second
 	_longest = 0.0
@@ -150,7 +149,7 @@ func _step_case(label: String, cast: SliceCast, look: String, sink: float, jog: 
 		for i in 30:
 			await process_frame
 		var n: NPC = figures.nodes["7"]
-		_see(figures, look, stop, speed)
+		_see(figures, look, stop, way)
 		_edge = INF
 		_in_step = {"left": 0.0, "right": 0.0}
 		n.body.skeleton.skeleton_updated.connect(_measure_step.bind(n.body, sink))
@@ -161,7 +160,7 @@ func _step_case(label: String, cast: SliceCast, look: String, sink: float, jog: 
 			still = still + root.get_process_delta_time() if n.global_position.z == z and z > 0.0 else 0.0
 			z = n.global_position.z
 			_edge = edge if still > 0.0 else INF
-		_see(figures, look, stop + way, speed)
+		_see(figures, look, stop + way, way)
 		var off := 0.0
 		while off < 1.0 / NPC.GAIT_PER_S:
 			await process_frame

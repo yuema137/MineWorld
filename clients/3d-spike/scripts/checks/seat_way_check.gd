@@ -9,6 +9,13 @@ extends SceneTree
 ## 2. **Getting up.** The body is at the sit point in the moment the seat lets it go. The observation that puts it there
 ##    comes later, by up to 0.1 s and more on a slow connection; until then the player would see it on the seat.
 ## 3. **A cancel.** Once the player has asked to stand, the body goes no further, and it is not moved when it is let go.
+<<<<<<< HEAD
+=======
+## 4. **A seat taken in one frame.** The hips are on it at once; the view goes there over the time of the pose's cross-fade.
+## 5. **A `stand` that comes to nothing** (#1071), refused by the server, refused by the world or lost with the connection: the
+##    player is told, on the way to the seat they go on, and the next press asks again. While one is under way, and once one
+##    was accepted, a press sends nothing.
+>>>>>>> origin/main
 ##
 ## Prints `[FAIL] …` lines and `seat_way_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -36,9 +43,26 @@ class Link extends SliceLink:
 		asked.append("keep")
 
 
+<<<<<<< HEAD
 ## The sit point and the seated hips, as at a chair 0.45 m high.
 const POINT := Vector3(0.5, 0.0, 0.3)
 const PELVIS := Vector3(0.5, 0.0, 0.79)
+=======
+## Sends nothing; writes down the token of every offer it was given.
+class Client extends MineWorldClient:
+	var sent := []
+
+	func submit_affordance(_affordance: Dictionary, _at: Variant = null) -> String:
+		sent.append("stand-%d" % sent.size())
+		return sent.back()
+
+
+## The sit point and the seated hips, as at a chair 0.45 m high.
+const POINT := Vector3(0.5, 0.0, 0.3)
+const PELVIS := Vector3(0.5, 0.0, 0.79)
+## A stool higher than the body's legs reach: it is sat on in one frame.
+const STOOL_M := 0.75
+>>>>>>> origin/main
 var fails := 0
 var stage: Node3D
 var player: SlicePlayer
@@ -93,6 +117,11 @@ func _approach() -> void:
 func _run() -> void:
 	await _way()
 	await _cancel()
+<<<<<<< HEAD
+=======
+	await _cut()
+	await _refused()
+>>>>>>> origin/main
 	print("seat_way_check: %s" % ("PASS" if fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if fails == 0 else 1)
 
@@ -140,7 +169,11 @@ func _cancel() -> void:
 	_approach()
 	for i in 12:
 		await physics_frame
+<<<<<<< HEAD
 	seat._stand_sent = true
+=======
+	seat._stand = "asked"
+>>>>>>> origin/main
 	var here := player.global_position
 	for i in 6:
 		await physics_frame
@@ -152,3 +185,92 @@ func _cancel() -> void:
 	stage.queue_free()
 	link.free()
 	await physics_frame
+<<<<<<< HEAD
+=======
+
+
+## 4.
+func _cut() -> void:
+	await _begin()
+	var human: Human = player.body.body
+	await human.premeasure([STOOL_M])
+	_approach()
+	seat._seat["height"] = STOOL_M
+	seat._cut = human.seat_cut(STOOL_M)
+	_check(seat._cut, "a seat %.2f m high is not taken in one frame" % STOOL_M)
+	var was := player.rig.first_person.global_position
+	var most := 0.0
+	var on_seat := 0
+	var ticks := 0
+	while Vector2(was.x - PELVIS.x, was.z - PELVIS.z).length() > 0.001 and ticks < 900:
+		await physics_frame
+		ticks += 1
+		var now := player.rig.first_person.global_position
+		if seat.phase == "seated":
+			on_seat += 1
+			most = maxf(most, Vector2(now.x - was.x, now.z - was.z).length())
+		was = now
+	var even := PELVIS.distance_to(POINT) / (Human.SEAT_XFADE_S * Engine.physics_ticks_per_second)
+	print("CUT %d ticks, %d of them on the seat, most %.1f mm a tick, %.1f mm at an even pace" % [ticks, on_seat, most * 1000, even * 1000])
+	_check(seat.phase == "seated" and ticks < 900, "the view never came to the seat")
+	_check(most < even * 1.1, "the view jumped %.0f mm to a seat taken in one frame" % (most * 1000))
+	stage.queue_free()
+	link.free()
+	await physics_frame
+
+
+## 5.
+func _refused() -> void:
+	await _begin()
+	var client := Client.new()
+	link.client = client
+	link.player_seat = seat
+	link.things = SliceThings.new(link)
+	var told := []
+	link.said.connect(func(key: String, _args: Dictionary, _notice: bool) -> void: told.append(key))
+	var here := {"place": {"entity": "1", "entity_type": "place"}, "local": {"x": 0, "y": 0, "z": 0}, "facing": null}
+	client.latest = MineWorldObservation.new({"observer": "9", "at": 100, "self_location": here, "relations": [], "events": [],
+		"entities": [{"id": "9", "entity_type": "person", "location": here, "tags": [], "components": []}],
+		"affordances": [{"action_type": SliceIntents.STAND, "target": null, "payload": {}, "available": true,
+			"unavailable_reason": null}]})
+	link.layout = SliceLayout.new()
+	link.here = "1"
+	_approach()
+	var ways := {
+		"refused by the server": [func(token: String) -> void: link._on_refused("rate_limited", token, ""), "ui.result.refused"],
+		"refused by the world": [func(token: String) -> void: link._on_resolved(token, "a", {"rejected": "busy"}), "ui.result.rejected"],
+		"nothing there can do it": [func(token: String) -> void: link._on_resolved(token, "a", {"unavailable": "busy"}), "ui.result.unavailable"],
+		"lost with the connection": [func(_token: String) -> void: link._forget_pending(), "ui.result.unknown"],
+	}
+	for way: String in ways:
+		client.sent.clear()
+		told.clear()
+		seat.move_wished()
+		seat.press_e({})
+		_check(client.sent.size() == 1, "%s: %d requests while one is under way" % [way, client.sent.size()])
+		var stopped := player.global_position
+		await physics_frame
+		_check(stopped.is_equal_approx(player.global_position), "%s: went on before the answer" % way)
+		(ways[way][0] as Callable).call(client.sent[0])
+		_check(told == [ways[way][1]], "%s: the player is told %s" % [way, told])
+		await physics_frame
+		await physics_frame
+		_check(not stopped.is_equal_approx(player.global_position), "%s: stays on the way to the seat" % way)
+		seat.move_wished()
+		_check(client.sent.size() == 2, "%s: the next press sends nothing" % way)
+		link._on_refused("rate_limited", client.sent.back(), "")
+	# a late answer to an older request changes nothing, and an accepted one is not asked again
+	client.sent.clear()
+	seat.press_e({})
+	link._on_refused("rate_limited", "stand-of-old", "")
+	seat.press_e({})
+	link._on_resolved(client.sent[0], "a", {"accepted": {}})
+	seat.press_e({})
+	_check(client.sent.size() == 1, "asked %d times although one was under way or accepted" % client.sent.size())
+	print("REFUSED %d ways" % ways.size())
+	seat.phase = ""
+	stage.queue_free()
+	link.free()
+	client.free()
+	await physics_frame
+>>>>>>> origin/main
