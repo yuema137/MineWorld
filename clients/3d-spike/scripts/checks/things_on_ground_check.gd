@@ -81,7 +81,8 @@ func _run() -> void:
 		_camera_boxes(seen, layout, place, furnishings.rows[place])
 		for s: Dictionary in _solids(seen, place):
 			if furnishings.rows[place].any(func(r: Dictionary) -> bool: return r["key"] == s["furnishing"] and r["kind"] == "boulder"):
-				_fills(layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()))
+				_fills(layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()),
+					float(furnishings.kinds["boulder"]["sunk_m"]))
 	_check(_boulders == 3, "the shore's three boulders were measured", str(_boulders))
 	var scattered := 0
 	for thing in drawn.find_child("Scatter", true, false).get_children():
@@ -129,8 +130,8 @@ func _solids(seen: Array[MineWorldObservation], place: String) -> Array:
 	return []
 
 
-## A stone is drawn as wide and as high as the solid that stops a body there.
-func _fills(layout: SliceLayout, place: String, solid: Dictionary, thing: Node3D) -> void:
+## A stone is drawn as wide and as high as the solid that stops a body there, and `sunk` further down.
+func _fills(layout: SliceLayout, place: String, solid: Dictionary, thing: Node3D, sunk: float) -> void:
 	var box := AABB()
 	for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
 		box = mesh.global_transform * mesh.get_aabb()
@@ -138,6 +139,8 @@ func _fills(layout: SliceLayout, place: String, solid: Dictionary, thing: Node3D
 	var off := maxf(maxf(absf(box.position.x - want.position.x), absf(box.end.x - want.end.x)),
 		maxf(absf(box.position.z - want.position.z), absf(box.end.z - want.end.z)))
 	_check(off <= AIR_M, "place %s, %s is as wide as its solid" % [place, solid["furnishing"]], "%.2f m off" % off)
+	var short := absf(box.size.y - float(solid["height"]) * 0.001 - sunk)
+	_check(short <= AIR_M, "place %s, %s is as high as its solid" % [place, solid["furnishing"]], "%.2f m off" % short)
 
 
 func _stands(what: String, thing: Node3D, sunk: float) -> void:
