@@ -757,6 +757,108 @@ async fn a_publisher_writes_a_notice_from_the_3d_board() {
     world.kill();
 }
 
+// ── #1045: somebody who follows nothing sees which topics exist, and follows one ─────────────────────
+
+/// Clicks on the open board: follow `news.street`, then stop.
+fn following() -> Value {
+    json!([
+        { "sleep": 1 },
+        { "board": "open" },
+        { "board": "follow", "topic": "news.street" },
+        { "board": "follow", "topic": "news.street" }
+    ])
+}
+
+/// The visitor follows nothing; Hana has posted three notices on `news.street`, of which a board shows her newest.
+async fn follower_of_nothing(name: &str) -> (Variant, SaveDir, World) {
+    let variant = Variant::crown(name);
+    edit(
+        &variant.dir.join("people/visitor.yaml"),
+        "[news.street, prices.street]",
+        "[]",
+    );
+    let save = SaveDir::new(name);
+    let world = three_posts(&variant, &save).await;
+    (variant, save, world)
+}
+
+/// What `following` must have done, read from the client's reports.
+fn followed(client: &str, lines: &[String]) {
+    let boards = tagged(lines, "BOARD ");
+    let seen = |board: &Value| {
+        let topics: Vec<(String, bool, usize)> = board["following"]
+            .as_array()
+            .expect("the topics")
+            .iter()
+            .map(|t| {
+                (
+                    t["topic"].as_str().expect("a topic").to_owned(),
+                    t["followed"].as_bool().expect("a bool"),
+                    t["buttons"].as_array().expect("buttons").len(),
+                )
+            })
+            .collect();
+        (topics, board["notices"].as_array().expect("notices").len())
+    };
+    let state = |news: bool, notices: usize| {
+        (
+            vec![
+                ("news.street".to_owned(), news, 1),
+                ("prices.street".to_owned(), false, 1),
+            ],
+            notices,
+        )
+    };
+    let mut told: Vec<_> = boards.iter().map(seen).collect();
+    told.dedup();
+    assert_eq!(
+        told,
+        [state(false, 0), state(true, 1), state(false, 0)],
+        "{client}: both topics are named at first, then her newest notice is there, then gone"
+    );
+    let asked: Vec<Value> = godot3d::interactions(lines)
+        .iter()
+        .map(|(line, _)| line["request"]["payload"].clone())
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            json!({ "action_type": "subscribe", "payload": { "topic": "news.street" } }),
+            json!({ "action_type": "unsubscribe", "payload": { "topic": "news.street" } }),
+        ],
+        "{client}: a request holds only the topic"
+    );
+    for step in 2..=3 {
+        assert_eq!(step_done(lines, step)["sent"], 1, "{client}: step {step}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_topic_is_followed_and_left_from_the_2d_board() {
+    let (_variant, _save, mut world) = follower_of_nothing("trade-1045-2d").await;
+    let steps = following();
+    let (status, lines) = play(world.address, "visitor", "trade-1045-2d-vera", &steps, &[]).await;
+    assert!(status.success(), "the drive ends cleanly");
+    followed("2D", &lines);
+    world.kill();
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_topic_is_followed_and_left_from_the_3d_board() {
+    let (_variant, _save, mut world) = follower_of_nothing("trade-1045-3d").await;
+    let steps = following();
+    let (status, lines) =
+        godot3d::play(world.address, "visitor", "trade-1045-3d-vera", &steps, &[]);
+    assert!(
+        status.success() && godot3d::passed(&lines),
+        "the probe passes"
+    );
+    followed("3D", &lines);
+    world.kill();
+}
+
 /// The open board lies inside the view, however long it is, and each of its lines and buttons can be reached.
 /// Returns whether it had to scroll.
 fn board_fits(client: &str, lines: &[String]) -> bool {
@@ -876,4 +978,122 @@ async fn a_world_without_economy_shows_no_trade() {
             .all(|t| t["rows"] == json!([])),
         "no trade rows"
     );
+}
+
+// ── a ballot: the entries say what is chosen ─────────────────────────────────────────────────────────
+
+/// Two rules anybody may ask a vote on: one not in force yet, and one in force that has no title.
+const RULES: &str = "provisions:
+  late-fines:
+    title: Fines for being late
+    electorate: { tag: commuter }
+    proposers: { tag: commuter }
+    quorum: 1
+    pass_permille: 501
+    voting_minutes: 480
+  quiet-hours:
+    in_force: true
+    electorate: { tag: commuter }
+    proposers: { tag: commuter }
+    quorum: 1
+    pass_permille: 501
+    voting_minutes: 480
+";
+
+/// Market Town with those rules. Hana is a commuter.
+fn with_rules(name: &str) -> Variant {
+    let variant = Variant::usd(name);
+    let world = variant.dir.join("world.yaml");
+    edit(&world, "  - home\n\n", "  - home\n  - governance\n\n");
+    edit(&world, "  - needs\n\n", "  - needs\n  - governance\n\n");
+    std::fs::write(variant.dir.join("configure/governance.yaml"), RULES).expect("written");
+    variant
+}
+
+/// Hana asks for a vote on both rules, then votes no on the first.
+fn voting() -> Value {
+    json!([
+        { "open": "self" },
+        { "choose": { "action_type": "propose", "payload": { "provision": "late-fines" } } },
+        { "open": "self" },
+        { "choose": { "action_type": "propose", "payload": { "provision": "quiet-hours" } } },
+        { "open": "self" },
+        { "choose": { "action_type": "vote", "payload": { "ballot": 1, "choice": "no" } } },
+        { "sleep": 1 }
+    ])
+}
+
+/// What `voting` must have shown and sent, read from the client's reports.
+fn voted(client: &str, lines: &[String]) {
+    let menus = tagged(lines, "MENU ");
+    let labels = |menu: &Value, action: &str| -> Vec<String> {
+        menu["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .filter(|entry| entry["action_type"] == action)
+            .map(|entry| entry["label"].as_str().expect("a label").to_owned())
+            .collect()
+    };
+    assert_eq!(
+        labels(&menus[0], "propose"),
+        [
+            "Propose a vote: \"Fines for being late\" should come into force",
+            "Propose a vote: \"quiet hours\" should be repealed",
+        ],
+        "{client}"
+    );
+    let both_open = menus
+        .iter()
+        .map(|menu| labels(menu, "vote"))
+        .find(|votes| votes.len() == 4)
+        .unwrap_or_else(|| panic!("{client}: no menu lists both ballots"));
+    assert_eq!(
+        both_open,
+        [
+            "Vote yes: \"Fines for being late\" should come into force",
+            "Vote no: \"Fines for being late\" should not come into force",
+            "Vote yes: \"quiet hours\" should be repealed",
+            "Vote no: \"quiet hours\" should stay in force",
+        ],
+        "{client}"
+    );
+    let sent = godot3d::interactions(lines);
+    let (vote, _) = sent.last().expect("a vote");
+    let asked = &vote["request"]["payload"]["payload"];
+    assert_eq!(
+        (asked["ballot"].as_f64(), &asked["choice"]),
+        (Some(1.0), &json!("no")),
+        "{client}: the entry that reads no sends no"
+    );
+    let answer = tagged(lines, "RESULT ")
+        .into_iter()
+        .find(|result| result["token"] == vote["token"])
+        .expect("the vote is answered");
+    assert!(
+        answer["result"].get("accepted").is_some(),
+        "{client}: the world takes the vote: {answer}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn yes_and_no_to_a_ballot_can_be_told_apart_in_2d_and_3d() {
+    let variant = with_rules("vote-words");
+    let steps = voting();
+    let save = SaveDir::new("vote-words-2d");
+    let mut world = World::start(&owned(&hosted(&variant.path(), &save)), None).await;
+    let (status, lines) = play(world.address, "hana", "vote-words-2d-hana", &steps, &[]).await;
+    world.kill();
+    assert!(status.success(), "the drive ends cleanly");
+    voted("2D", &lines);
+    let save = SaveDir::new("vote-words-3d");
+    let mut world = World::start(&owned(&hosted(&variant.path(), &save)), None).await;
+    let (status, lines) = godot3d::play(world.address, "hana", "vote-words-3d-hana", &steps, &[]);
+    world.kill();
+    assert!(
+        status.success() && godot3d::passed(&lines),
+        "the probe passes"
+    );
+    voted("3D", &lines);
 }

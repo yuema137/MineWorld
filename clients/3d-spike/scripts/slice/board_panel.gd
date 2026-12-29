@@ -31,6 +31,8 @@ var form: MineWorldNoticeForm
 var rows: Array = []
 ## What the world tells me of the topics I may publish on (`MineWorldTrade.publishing_rows`).
 var publishing: Array = []
+## Every topic the world tells me of (`MineWorldTrade.following_rows`).
+var following: Array = []
 var _seen := {}
 var _instance := ""
 var _signature := ""
@@ -117,16 +119,24 @@ func refresh(obs: MineWorldObservation) -> void:
 	rows = trade.board_rows(obs, MineWorldMoney.currency_of(obs),
 		func(at: int) -> String: return MineWorldClockFormat.day_time(at))
 	publishing = trade.publishing_rows(obs, func(at: int) -> String: return MineWorldClockFormat.day_time(at))
+	following = trade.following_rows(obs)
 	if is_open():
 		for row in rows:
 			_seen[row["id"]] = true
-	var signature := JSON.stringify([is_open(), rows, MineWorldTrade.report(publishing), badge()])
+	var signature := JSON.stringify([is_open(), rows, MineWorldTrade.report(publishing), MineWorldTrade.report(following), badge()])
 	if signature == _signature:
 		return
 	_signature = signature
 	_draw(obs)
 	shown.emit(rows, badge())
 
+
+## The button that follows `topic` or no longer does, while the board is open; null when the world offers neither.
+func follow_button(topic: String) -> Button:
+	for node in _column.get_children():
+		if node.has_meta("follows") and not node.is_queued_for_deletion() and node.get_meta("follows") == topic:
+			return node
+	return null
 
 
 ## The player pressed button `b` of publishing row `r` (a click, or the harness): the form asks for the rest.
@@ -146,18 +156,40 @@ func _draw(obs: MineWorldObservation) -> void:
 	for r in publishing.size():
 		_draw_row(publishing[r])
 		for b in publishing[r]["buttons"].size():
-			var button := Button.new()
-			button.text = publishing[r]["buttons"][b]["label"]
-			button.add_theme_font_size_override("font_size", ROW_PX)
-			# The server's verdict, shown: dimmed, never hidden and never disabled.
-			if publishing[r]["available"] == false:
-				button.modulate = Color(1, 1, 1, SliceHudPanel.UNAVAILABLE_ALPHA)
+			var button := _button(publishing[r], publishing[r]["buttons"][b])
 			button.pressed.connect(press.bind(r, b))
 			_column.add_child(button)
 	if not MineWorldTrade.has_board(obs) or rows.is_empty():
 		_column.add_child(_label(MineWorldText.text("board.empty"), ROW_PX))
 	for row in rows:
 		_draw_row(row)
+	_draw_following()
+
+
+## Every topic the world tells me of, whether I follow it, and a button to change that (#1045): below the notices,
+## so that a long list of topics hides none of them.
+func _draw_following() -> void:
+	if following.is_empty():
+		return
+	_column.add_child(_label(MineWorldText.text("board.follow.title"), ROW_PX))
+	for row: Dictionary in following:
+		_draw_row(row)
+		for b: Dictionary in row["buttons"]:
+			var button := _button(row, b)
+			button.set_meta("follows", row["topic"])
+			# Nothing to type: the request is the topic. A refusal is shown like every other.
+			button.pressed.connect(func() -> void: form.send.call(b["affordance"], b["fill"]))
+			_column.add_child(button)
+
+
+## The server's verdict, shown: dimmed, never hidden and never disabled.
+func _button(row: Dictionary, said: Dictionary) -> Button:
+	var button := Button.new()
+	button.text = said["label"]
+	button.add_theme_font_size_override("font_size", ROW_PX)
+	if row["available"] == false:
+		button.modulate = Color(1, 1, 1, SliceHudPanel.UNAVAILABLE_ALPHA)
+	return button
 
 
 func _draw_row(row: Dictionary) -> void:

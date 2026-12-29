@@ -14,11 +14,12 @@
 ## {"open": "self"}                    press B; the menu must be yours
 ## {"open": "<entity id>"}             aim at the person's head (stepping aside if someone is in the
 ##                                     way), press Tab; the menu must be theirs
-## {"choose": {selector}}              action_type, about, target -- or {"walk": true}: walk the body
+## {"choose": {selector}}              action_type, about, target, payload (the fields it must hold) -- or {"walk": true}: walk the body
 ##                                     straight toward the menu's person until 1.2 m short (13b's
 ##                                     APPROACH_M, a destination, not a range; D-16d-11)
 ## {"choose": {selector}, "input": "<text>"}  (PR 16e) a composed entry: the talk line it opens is
-##                                     typed into and sent with Enter (16g1's line)
+##                                     typed into and sent with Enter (16g1's line); with "keys": true
+##                                     on real keys, each `d` (a walk key) held for 1 s (#1082)
 ## {"walk_near": "<object or person id>"}     (PR 16e) walk the body until NEAR_M short of it
 ## {"open_object": "<object id>"}       (PR 16e) aim the reticle at the drawn object (it must meet it),
 ##                                     then press B: the slice has no menu of its own for an object,
@@ -233,6 +234,9 @@ func _wire(link: SliceLink, menu: SliceOfferMenu) -> void:
 				"publishing": slice.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
 				return {"topic": r["topic"], "lines": Array(r["lines"]),
 					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
+				"following": slice.board_panel.following.map(func(r: Dictionary) -> Dictionary:
+				return {"topic": r["topic"], "followed": r["followed"], "title": r["title"],
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 				"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -281,7 +285,8 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 				and not menu.entries.any(func(e: Dictionary) -> bool: return _matches(e, step["choose"])):
 			menu.close()
 			return ""
-		return await _choose(i, step["choose"], link, menu, String(step.get("input", "")))
+		return await _choose(i, step["choose"], link, menu, String(step.get("input", "")),
+			step.get("keys", false))
 	if step.has("await"):
 		return await _await_component(step["await"], link)
 	if step.has("advance"):
@@ -306,6 +311,8 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("board"):
 		if String(step["board"]) in ["write", "draft"]:
 			return await _write(i, step, link)
+		if String(step["board"]) == "follow":
+			return await _follow(i, step, link)
 		await _press(KEY_N)
 		await _hold(0.3)
 		await _print_board_box()
@@ -420,6 +427,25 @@ func _write(i: int, step: Dictionary, link: SliceLink) -> String:
 		line.type_and_send(String(step["minutes"]))
 	if _requests.size() == sent_before:
 		return "nothing was sent"
+	var token: String = _requests[_requests.size() - 1]["token"]
+	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
+		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
+	var seen := _observations
+	await _until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
+
+
+## Clicks the button of `step.topic` on the open board with the mouse, through the engine's input (#1045): the
+## same step as the 2D client's.
+func _follow(i: int, step: Dictionary, link: SliceLink) -> String:
+	var button := slice.board_panel.follow_button(String(step["topic"]))
+	if button == null:
+		return "the board has no button for %s" % step["topic"]
+	var sent_before := _requests.size()
+	await slice.board_panel.scroll.click(button)
+	if _requests.size() == sent_before:
+		return "the click sent nothing"
 	var token: String = _requests[_requests.size() - 1]["token"]
 	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
 		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
@@ -582,7 +608,8 @@ static func _flat_distance(a: Vector3, b: Vector3) -> float:
 ## Resolves a selector against the built entries by their data, presses that entry, and waits until
 ## the world has answered what it sent and the panels have had time to follow. After `open_object`,
 ## only the entries about that object are candidates. `input`: the words typed for a composed entry.
-func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu, input := "") -> String:
+func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu, input := "",
+		keys := false) -> String:
 	if not menu.is_open():
 		return "no menu is open"
 	var sent_before := _requests.size()
@@ -614,7 +641,7 @@ func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu
 			# and sent with Enter, as a player does.
 			if line == null or not await _until(func() -> bool: return line.is_open(), 5.0):
 				return "choosing %s opened no talk line" % JSON.stringify(selector)
-			var typed := await _type_line(line, line.target, input)
+			var typed := await _type_line(line, line.target, input, keys)
 			if typed["failure"] != "":
 				return typed["failure"]
 			token = typed["token"]
@@ -637,7 +664,10 @@ static func _matches(entry: Dictionary, selector: Dictionary) -> bool:
 		return false
 	if selector.has("target") and entry["target"] != selector["target"]:
 		return false
-	return true
+	# Offers of one type may differ in their payload alone, as the choices of a ballot do.
+	var wanted: Dictionary = selector.get("payload", {})
+	return wanted.is_empty() or (entry["affordance"].get("payload") as Dictionary).merged(wanted, true) \
+		== entry["affordance"].get("payload")
 
 
 ## Walks the body straight toward `who` until APPROACH_M short, on the real controller; the server
@@ -741,9 +771,17 @@ func _say_step(i: int, step: Dictionary, link: SliceLink) -> String:
 ## saying a line the client holds the typed one (`ARC-393`), so this waits until the client itself lets it
 ## go, which it does at the world's word and at no time of the probe's. A line that is let go unsent is a
 ## failure.
-func _type_line(line: SliceTalkLine, who: String, said: String) -> Dictionary:
+func _type_line(line: SliceTalkLine, who: String, said: String, keys := false) -> Dictionary:
 	line.last_token = ""
-	line.line.type_and_send(said)
+	if keys:
+		var at := player.global_position
+		await _keyboard(said)
+		var typed := line.line.typed()
+		await _press(KEY_ENTER)
+		print("TYPED ", JSON.stringify({"text": typed, "open": line.is_open(),
+			"moved_mm": roundi(at.distance_to(player.global_position) * 1000.0)}))
+	else:
+		line.line.type_and_send(said)
 	var held := line.held.waiting(who)
 	if held and not await _until(func() -> bool: return not line.held.waiting(who), STEP_LIMIT_S):
 		return {"failure": "the client still holds the line for %s after %d s" % [who, STEP_LIMIT_S]}
