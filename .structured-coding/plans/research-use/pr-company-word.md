@@ -150,7 +150,7 @@ nothing about what A does to talk. **The effect on talk stays open until a run w
    is run.
 2. **Check the check, both ways.** Seeds 41 to 60 against seeds 61 to 80, both at margin 0, must not report harm. These seeds are new:
    seeds 1 to 40 made the bounds and would pass by construction. If it reports harm, the bounds are made again from all 80 seeds,
-   once, and the report says so. And one planted harm must be reported: seeds 1 to 20 of a town in which everybody wants company at
+   once, the report says so, and the planted harm is judged by the new bounds. And one planted harm must be reported: seeds 1 to 20 of a town in which everybody wants company at
    half the usual mark (150 and 300 in place of 300 and 600), against margin 0 on the same seeds. If it is not reported, the check is too coarse and
    margin 25 is not run.
 3. **Then run margin 25** with seeds 1 to 20 and compare it with margin 0 on the same seeds. One seed is no pair: after the first
