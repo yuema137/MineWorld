@@ -5,8 +5,8 @@ red team found genesis remembered as "hired to work at somewhere" and "costs an 
 
 ```text
 lockstep   the first step's observation is learned from before the step's facts are absorbed
-hosted     a worded (live) fact that arrives before the first observation waits for it, also after
-           a handback; the unworded backfill does not
+hosted     a worded fact, live or missed, that arrives before the first observation waits for it, also after
+           a handback; an unworded backfill does not
 refusals   a worded refusal reaches the re-ask on both paths; so does the wire code of an unworded one, also after a
            hold (CC-d); an offer refused `busy` for a line in flight is still talkable after it when it is worded
 ```

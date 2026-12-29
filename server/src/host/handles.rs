@@ -16,6 +16,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use crate::admission::ResumeSecret;
 use crate::perception::PerceivedHistory;
 use crate::protocol::{ClockState, ClosingReason, TookOver, WireObservation, WorldSummary};
+use crate::runtime::Words;
 
 /// Which connection a subscription belongs to. Allocated by the world, never reused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -95,6 +96,8 @@ pub struct Backfill {
     pub since: Option<EventId>,
     /// The head: the last fact the backfill covers.
     pub through: EventId,
+    /// How the newest of these facts were worded for this observer when they were recorded (`ARC-396`).
+    pub(crate) words: Words,
 }
 
 impl std::fmt::Debug for PerceivedStart {

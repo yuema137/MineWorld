@@ -114,6 +114,7 @@ async fn a_backfill_nobody_reads_is_read_no_further_than_its_channel() {
             history: Arc::clone(&history) as Arc<dyn PerceivedHistory>,
             since: None,
             through: EventId::from_raw(history.facts),
+            words: Arc::default(),
         },
         EntityId::from_raw(7),
     );

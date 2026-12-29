@@ -7,6 +7,7 @@ not told     others' affairs, my own act, an item changing hands, what was there
 stand-in     what it does for me raises no thought
 untold       a consult that was not answered, or a night, has told nothing: the line comes later, with its time
 kept         a run or a hosted seat that starts again goes on with what waits
+missed       what happened while my controller was away is told once when it is back (#1091)
 ```
 """
 
@@ -310,6 +311,55 @@ def test_what_no_model_heard_joins_the_next_thought_with_its_time(tmp_path: Path
     assert model.told[1:] == [f"Day 1 00:01: {BALLOT}\n{NOTICE}"]
     records = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     assert [each.record.outcome for each in records] == ["chose", "budget", "chose"]
+
+
+async def _restarted(
+    tmp_path: Path, model: _Model, at: int, *backfill: str
+) -> list[dict[str, Any]]:
+    """A hosted seat's second life: the server sends what it missed first, and only then what it sees."""
+    link = Link(_welcome_at_scale(12), *backfill)
+    runner = _runner(tmp_path, ScriptedServer(link), model, FakeClock(), notice_told=True)
+    task = asyncio.create_task(runner.run())
+    await until(lambda: "join" in link.kinds(), "the join")
+    await _settle()
+    for seq in (1, 2):
+        link.say(_frame(seq, at))
+        await _settle()
+    await _stop(task)
+    return link.joins()
+
+
+def test_what_happened_while_my_controller_was_away_is_told_once_when_it_is_back(
+    tmp_path: Path,
+) -> None:
+    tell = perceived("2", _opened(2, 60))
+    assert run(_hosted(tmp_path, _Model(), _frame(1, 30), tell, _frame(2, 60))) == [BALLOT]
+    again = _Model()
+    missed = perceived("3", _opened(2, 60), _posted(3, 90))
+    (join,) = run(_restarted(tmp_path, again, 120, missed))
+    assert again.told == [NOTICE], "the ballot was told before the stop"
+    assert join["perceived"] == {"since": None}
+    late = _Model()
+    run(_restarted(tmp_path, late, 7200, perceived("4", _posted(3, 90), _posted(4, 120))))
+    (line,) = late.told
+    assert line.endswith(f"Day 1 00:02: {NOTICE}"), "two hours later it says when"
+    assert line.count(NOTICE) == 1
+
+
+def test_what_my_stand_in_did_while_my_controller_was_away_raises_no_thought(
+    tmp_path: Path,
+) -> None:
+    assert run(_hosted(tmp_path, _Model(), _frame(1, 30))) == []
+    mine = _posted(2, 60, request="7") | {"subjects": [OBSERVER]}
+    alone, model = _Model(), _Model()
+    run(_restarted(tmp_path, alone, 90, perceived("2", mine)))
+    assert alone.told == []
+    # Also when it comes in a later frame of what I missed. Both join the thought that the ballot raises.
+    news = perceived("3", _opened(3, 60))
+    run(_restarted(tmp_path, model, 90, news, perceived("4", mine | {"id": "4"})))
+    (line,) = model.told
+    acted = f"Day 1 00:01: {NOTICE}"
+    assert line.endswith(f"{acted}\n{BALLOT}\n{acted}")
 
 
 def _facts(*facts: dict[str, Any]) -> list[PerceivedEvent]:

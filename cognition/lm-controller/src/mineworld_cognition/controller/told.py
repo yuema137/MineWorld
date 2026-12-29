@@ -33,6 +33,8 @@ from mineworld_cognition.memory.names import NameBook, one_line
 from mineworld_cognition.memory.records import event_key
 from mineworld_cognition.memory.render import worded
 
+SOON_S: Final = 600
+"""World seconds after which a line says when it was: I was not there to be told at once (#1091)."""
 OWN_ACT = "an act whose doer knows of it"
 LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
     {
@@ -81,8 +83,11 @@ class Told(Telling[ToldState]):
     def kept_as(cls, text: str | None) -> Self:
         return cls(None if text is None else ToldState.model_validate_json(text))
 
-    def heard(self, facts: Sequence[PerceivedEvent], me: EntityId) -> None:
-        """Takes in what of `facts`, all new to me, is told to me."""
+    def heard(
+        self, facts: Sequence[PerceivedEvent], me: EntityId, *, away_until: int | None = None
+    ) -> None:
+        """Takes in what of `facts`, all new to me, is told to me. `away_until`: my seat's first look since it joined. An
+        act of mine from before it was my stand-in's."""
         state = self.state
         if state.since is None or not facts:
             return
@@ -98,8 +103,15 @@ class Told(Telling[ToldState]):
                 event=fact.id,
                 kind=fact.event_type,
                 wording=fact.wording,
-                stand_in=fact.at == state.replaced_at
-                and fact.provenance.controller_decision is not None,
+                stand_in=fact.provenance.controller_decision is not None
+                and (
+                    fact.at == state.replaced_at
+                    or (
+                        away_until is not None
+                        and fact.at <= away_until
+                        and fact.subjects[:1] == [me]
+                    )
+                ),
             )
             for fact in facts
             if fact.wording is not None
@@ -139,9 +151,11 @@ class Told(Telling[ToldState]):
             slept = tuple(news.model_copy(update={"late": True}) for news in state.back)
             self._now(back=slept)
             return None
-        waiting = tuple(
-            sorted((*state.back, *state.waiting), key=lambda news: event_key(news.event))
+        back = tuple(
+            news.model_copy(update={"late": True}) if observation.at - news.at > SOON_S else news
+            for news in state.back
         )
+        waiting = tuple(sorted((*back, *state.waiting), key=lambda news: event_key(news.event)))
         kinds = item_names(observation)
         lines: list[str] = []
         for news in waiting:

@@ -36,6 +36,7 @@
 mod advance;
 mod control;
 mod delivery;
+mod kept_words;
 mod pacing;
 mod status;
 #[cfg(test)]
@@ -67,6 +68,8 @@ use crate::perception::{
 use crate::protocol::{ClockState, PerceivedJoin, Refusal, RefusalCode, WorldInstanceId};
 use crate::seats::{JoinRequest, SeatTable};
 use delivery::Subscriber;
+use kept_words::KeptWords;
+pub(crate) use kept_words::Words;
 use mineworld_persistence::{AdvanceOutcome, OperationRecord, PacingChange};
 use status::first_binding;
 use world::{ActionIds, Failure, HostClock, TickStart, TickTimes};
@@ -94,6 +97,8 @@ pub(crate) struct WorldRuntime {
     actions: ActionIds,
     subscriptions: SubscriptionIdSource,
     subscribers: Vec<Subscriber>,
+    /// How the newest facts were worded for everybody who ever asked for the `perceived` stream (#1091).
+    words: KeptWords,
     /// The facts perception may look back over, oldest first.
     recent: Vec<EventEnvelope>,
     /// Observations dropped because a client was not reading. Counted rather than waited on.
@@ -187,6 +192,7 @@ impl WorldRuntime {
             actions: ActionIds::starting_at(hosted.first_action),
             subscriptions: SubscriptionIdSource::new(),
             subscribers: Vec::new(),
+            words: KeptWords::default(),
             recent: hosted.recent,
             dropped: 0,
             events_dropped: 0,
@@ -307,7 +313,7 @@ impl WorldRuntime {
                 .detail("this credential does not admit this seat"));
         }
         // Before the seat table is asked, so that a cursor this world cannot serve grants nothing.
-        let start = self.perceived_start(perceived)?;
+        let start = self.perceived_start(perceived, observer)?;
         let resume = ResumeSecret::generate()
             .map_err(|error| Refusal::new(RefusalCode::DispatchFailed).detailed(error))?;
         let subscription = self.subscriptions.allocate();
@@ -323,6 +329,9 @@ impl WorldRuntime {
             self.release(displaced, reason);
         }
 
+        if start.is_some() {
+            self.words.follow(observer);
+        }
         let (sender, receiver) = mpsc::channel(self.config.observation_backlog);
         let (released, on_release) = oneshot::channel();
         self.subscribers.push(Subscriber::new(

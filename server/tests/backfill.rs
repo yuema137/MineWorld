@@ -15,6 +15,7 @@
 //! F-5   a client that reads nothing is released lagged within the stall bound, and the read ends
 //! F-6   a server stop ends every reader first: while frames stream, and during a near-head fold
 //! F-8   live facts come after the backfill's last frame, none lost and none doubled
+//! F-9   who comes back reads what they missed in the words of the moment (#1091)
 //! ```
 //!
 //! F-1 is `backfill/golden.rs`; the scripted history is `backfill/scripted.rs`. F-7, the reader's bound
@@ -700,6 +701,91 @@ async fn live_facts_follow_the_backfill_with_none_lost_or_doubled() {
         after, live,
         "every live fact once, in order, after the backfill"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// F-9: what happened while nobody was connected (#1091).
+// ---------------------------------------------------------------------------------------------
+
+/// The ids and the words of the backfill's facts, read through `head`.
+async fn worded_to(client: &mut Client, head: u64) -> Vec<(u64, Option<String>)> {
+    let mut facts = Vec::new();
+    loop {
+        match client.frame().await {
+            ServerFrame::Perceived { through, events } => {
+                facts.extend(events.iter().map(|event| {
+                    let words = event.wording().map(|wording| wording.text().to_owned());
+                    (event.envelope().id().raw(), words)
+                }));
+                if through.raw() == head {
+                    return facts;
+                }
+            }
+            ServerFrame::Observation { .. } | ServerFrame::Delta { .. } => {}
+            other => panic!("expected facts, got {other:?}"),
+        }
+    }
+}
+
+/// F-9: a controller that stopped before it took in a fact, and missed another while it was gone, reads both
+/// when it comes back, each once and in the words found as the fact was recorded. What was recorded before the
+/// first join has none.
+#[tokio::test]
+async fn who_comes_back_reads_what_they_missed_in_the_words_of_the_moment() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let script = Arc::new(Script {
+        worded: Some(Arc::clone(&asked)),
+        ..Script::new()
+    });
+    let (host, address) = serve(&script, 2, 8, false).await;
+    let alice = script.alice.lock().expect("sound").expect("built");
+    let head = line(2);
+
+    let mut client = Client::connect(address).await;
+    let welcome = client.join_since(BOB, None, None).await;
+    let ServerFrame::Welcome { observer: bob, .. } = welcome else {
+        panic!("expected a welcome, got {welcome:?}")
+    };
+    assert_eq!(
+        worded_to(&mut client, head).await,
+        [(line(1), None), (line(2), None)],
+        "recorded before anybody asked"
+    );
+    let say = async |words: &str| {
+        let wire: mineworld_contracts::ActionRequest<mineworld_server::WirePayload> =
+            serde_json::from_value(support::speak_request(alice, bob, words)).expect("a request");
+        let request = mineworld_server::protocol::into_kernel_request(&wire).expect("a request");
+        host.submit(alice, request).await.expect("dispatched");
+        script
+            .log
+            .lock()
+            .expect("sound")
+            .last()
+            .expect("recorded")
+            .id()
+            .raw()
+    };
+    let heard = say("sent, and not taken in").await;
+    let live = worded_to(&mut client, heard).await;
+    assert_eq!(live, [(heard, Some("worded 1".to_owned()))]);
+    client.leave().await;
+    let missed = say("said while nobody was there").await;
+
+    // The cursor is the one from before the first line: the controller never stored what it was sent.
+    for _ in 0..2 {
+        let mut again = Client::connect(address).await;
+        welcomed(&again.join_since(BOB, Some(head), None).await);
+        assert_eq!(
+            worded_to(&mut again, missed).await,
+            [
+                (heard, Some("worded 1".to_owned())),
+                (missed, Some("worded 2".to_owned()))
+            ],
+            "each once, as it was worded then"
+        );
+        again.leave().await;
+    }
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "no fact was worded again");
 }
 
 // ---------------------------------------------------------------------------------------------

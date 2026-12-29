@@ -454,6 +454,7 @@ class SeatRunner:
         # and hold every reply, for as many frames as I had served before (#879). Until the first observation, a
         # `due` fact in the catch-up raises no consult: which facts are due is read from an observation.
         self._newest = None
+        self._looked_at = None
         self._last_action = None
         self._observed.clear()
         if self._band is not None:
@@ -508,8 +509,8 @@ class SeatRunner:
                 if held is None or event_key(fact.id) > event_key(held)
             )
             if self._newest is None and any(fact.wording is not None for fact in batch.events):
-                # A worded fact is live, and the server sends the first observation right after the backfill (whose
-                # facts are never worded). Wait for it: `_watch` learns its units and names (`Situation.of`) before it
+                # A worded fact is live or from the end of the backfill, and the server sends the first observation
+                # right after the backfill. Wait for it: `_watch` learns its units and names (`Situation.of`) before it
                 # yields, and a remembered line is stored as text in what is known when it is absorbed (FR-1 B5).
                 await self._observed.wait()
             await self._absorb(store, batch.events, batch.through)
@@ -521,7 +522,7 @@ class SeatRunner:
                 self._reasons.heard(fresh, seat.observer, store)
                 self._keep_reasons()
             if self._told is not None:
-                self._told.heard(fresh, seat.observer)
+                self._told.heard(fresh, seat.observer, away_until=self._looked_at)
             here, now_at = self._here()
             heard_at = {fact.id: fact.at for fact in fresh}
             arguments = (
@@ -592,6 +593,8 @@ class SeatRunner:
             seen = await seat.changed(self._newest)
             if seen.connection != self._written:
                 self._persist(seat)
+            if self._newest is None:
+                self._looked_at = seen.frame.observation.at
             self._newest = seen
             self._observed.set()
             self._reach.observed(seen.frame.observation)

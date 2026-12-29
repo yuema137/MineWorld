@@ -206,10 +206,18 @@ impl Backfills {
             history,
             since,
             through,
+            words,
         } = backfill.clone();
         let reader = tokio::task::spawn_blocking(move || {
             let read = std::panic::catch_unwind(AssertUnwindSafe(|| {
-                read(&*history, (observer, since, through), &sender, &reading)
+                let frames = BackfillFrames::new(through, words);
+                read(
+                    &*history,
+                    (observer, since, through),
+                    frames,
+                    &sender,
+                    &reading,
+                )
             }))
             .unwrap_or_else(|_| Err(HistoryUnavailable::new("the history's reader panicked")));
             drop(sender);
@@ -267,10 +275,10 @@ impl Backfills {
 fn read(
     history: &dyn PerceivedHistory,
     (observer, since, through): (EntityId, Option<EventId>, EventId),
+    mut frames: BackfillFrames,
     sender: &mpsc::Sender<ServerFrame>,
     stop: &Stop,
 ) -> Result<ReadEnd, HistoryUnavailable> {
-    let mut frames = BackfillFrames::new(through);
     let end = history.perceived(observer, since, through, &stop.flag, &mut |fact| {
         frames
             .push(&fact)

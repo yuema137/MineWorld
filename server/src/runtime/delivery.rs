@@ -92,6 +92,7 @@ impl WorldRuntime {
     pub(super) fn perceived_start(
         &self,
         asked: Option<PerceivedJoin>,
+        observer: EntityId,
     ) -> Result<Option<PerceivedStart>, Refusal> {
         let Some(asked) = asked else {
             return Ok(None);
@@ -117,6 +118,7 @@ impl WorldRuntime {
                     history: Arc::clone(history),
                     since,
                     through,
+                    words: self.words.after(observer, since),
                 }),
                 None => {
                     return unavailable(
@@ -177,6 +179,8 @@ impl WorldRuntime {
             let Some(wire) = render(fact, reader) else {
                 continue;
             };
+            self.words
+                .keep(subscriber.observer, fact.id(), wire.wording().cloned());
             subscriber.events.push_back(Arc::clone(&wire));
             if subscriber.events.len() > event_backlog {
                 subscriber.events.pop_front();
@@ -190,8 +194,23 @@ impl WorldRuntime {
                 }
             }
         }
+        self.word_for_the_absent(fact);
         for subscription in lagged {
             self.lag(subscription);
+        }
+    }
+
+    /// Words `fact` for everybody followed who perceives it and has no connection now, so that the backfill of
+    /// their next one carries the words (`kept_words`). Whoever is connected has been asked about already.
+    fn word_for_the_absent(&mut self, fact: &EventEnvelope) {
+        for observer in self.words.followed() {
+            if !self.words.lacks(observer, fact.id()) || !self.audience.admits(fact, observer) {
+                continue;
+            }
+            let context =
+                PerceptionContext::new(self.world.world(), observer, fact.at(), &self.recent);
+            let wording = self.perception.word_fact(&context, fact);
+            self.words.keep(observer, fact.id(), wording);
         }
     }
 
