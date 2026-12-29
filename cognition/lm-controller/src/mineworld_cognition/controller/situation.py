@@ -26,9 +26,10 @@ agenda to me, and whether I am at its place. A world without the records renders
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from itertools import chain
 from typing import Any, NamedTuple, cast
 
-from mineworld_sdk import door_names, ways
+from mineworld_sdk import door_names, place_uses, ways
 from mineworld_sdk.wire.contract import Observation, PlaceId, Wording
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 from pydantic import Field, ValidationError
@@ -36,7 +37,7 @@ from pydantic import Field, ValidationError
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
-from mineworld_cognition.memory.names import NameBook, place_kind
+from mineworld_cognition.memory.names import NameBook, one_line, place_kind
 from mineworld_cognition.memory.render import worded
 from mineworld_cognition.memory.scopes.interface import Tie
 
@@ -129,10 +130,25 @@ class Place(CognitionModel):
     """What kind of place it is, by its tags (`public/shop/store`), when the label does not say it: every person knows
     the kind of each place they can walk to, and a name alone does not tell it (`ARC-281`)."""
 
+    uses: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What I can do there, when the place is mine: the sentences of the packs that provide it (`ARC-417`)."""
+
+    @property
+    def name(self) -> str:
+        """The label without its own ` (my home)`: `The Flats`."""
+        return self.label.removesuffix(f" ({MY_HOME})")
+
+    @property
+    def beside(self) -> str:
+        """What the list shows in brackets behind the name: `my home` or the kind, then the uses. Empty when nothing."""
+        first = self.kind if self.name == self.label else MY_HOME
+        said = [each for each in (first, *self.uses) if each]
+        return f"({'; '.join(said)})" if said else ""
+
     @property
     def listed(self) -> str:
-        """How the list of places shows it: `Everyday Mart (public/shop/store)`."""
-        return f"{self.label} ({self.kind})" if self.kind else self.label
+        """How the list of places shows it: `The Daily Bean (cafe/public)`, and behind the kind what I can do there."""
+        return f"{self.name} {self.beside}".rstrip()
 
 
 class NextPart(CognitionModel):
@@ -214,12 +230,14 @@ class Situation(CognitionModel):
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
 
     def place_called(self, answer: str | None) -> Place | None:
-        """The listed place an answer names: by its label, or as the list shows it, with its kind. A label goes first: it
-        may look like another place with its kind."""
-        for place in sorted(self.places, key=lambda each: each.label != answer):
-            if answer in (place.label, place.listed):
-                return place
-        return None
+        """The listed place an answer names: by its label, as the list shows it, or by its name with everything in brackets
+        left out. In this order: a label may look like another place with its brackets."""
+        by_label = ((place.label, place) for place in self.places)
+        as_shown = ((place.listed, place) for place in self.places)
+        by_name = ((place.name, place) for place in self.places)
+        return next(
+            (place for shown, place in chain(by_label, as_shown, by_name) if shown == answer), None
+        )
 
     @staticmethod
     def of(
@@ -307,6 +325,7 @@ class Situation(CognitionModel):
             None if now_part is None or now_part.here else now_part.place,
         )
         places = _places(known_ways, extras, names, home_id, _kinds(observation, known_ways))
+        places = _with_uses(places, observation)
         home = next((place for place in places if place.entity == home_id), None)
         return Situation(
             me=labels.get(observation.observer, names.person(observation.observer)),
@@ -804,6 +823,19 @@ def _places(
         )
         for entity in entities
         for kind in (kinds.get(entity, ""),)
+    )
+
+
+def _with_uses(places: tuple[Place, ...], observation: Observation) -> tuple[Place, ...]:
+    """Each place with what the world says I can do there, in its words and its order."""
+    uses: dict[EntityId, list[str]] = {}
+    for use in place_uses.of(observation):
+        uses.setdefault(use.place, []).append(one_line(use.words))
+    return tuple(
+        place.model_copy(update={"uses": tuple(uses[place.entity])})
+        if place.entity in uses
+        else place
+        for place in places
     )
 
 
