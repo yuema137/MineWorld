@@ -14,13 +14,16 @@
 ## {"open": "self"}                    press B; the menu must be yours
 ## {"open": "<entity id>"}             aim at the person's head (stepping aside if someone is in the
 ##                                     way), press Tab; the menu must be theirs
-## {"choose": {selector}}              action_type, about, target -- or {"walk": true}: walk the body
+## {"choose": {selector}}              action_type, about, target, payload (the fields it must hold) -- or {"walk": true}: walk the body
 ##                                     straight toward the menu's person until 1.2 m short (13b's
 ##                                     APPROACH_M, a destination, not a range; D-16d-11)
 ## {"choose": {selector}, "input": "<text>"}  (PR 16e) a composed entry: the talk line it opens is
 ##                                     typed into and sent with Enter (16g1's line); with "keys": true
 ##                                     on real keys, each `d` (a walk key) held for 1 s (#1082)
 ## {"walk_near": "<object or person id>"}     (PR 16e) walk the body until NEAR_M short of it
+##   [, "jog": true]                   with the run key held
+## {"hold_into_doorway": {"tag": t, "seconds": s}}  (#857) hold W into the doorway to a place tagged t
+##                                     and sample every frame (`doorway_probe.gd`)
 ## {"open_object": "<object id>"}       (PR 16e) aim the reticle at the drawn object (it must meet it),
 ##                                     then press B: the slice has no menu of its own for an object,
 ##                                     so the next choice is made among your menu's entries about
@@ -178,7 +181,7 @@ func _print_identity(link: SliceLink) -> void:
 			for p in link.layout.passages.get(obs.place(), []):
 				var to := String(p.get("to", ""))
 				var drawn := ""
-				if link.layout.doors.has(to):
+				if link.layout.doors.get(to, -1) >= 0:
 					drawn = str(SliceDoors.rows[link.layout.doors[to]][2])
 				doors.append({"to": to, "text": link.door_text(to, drawn)})
 			print("DOOR_LABELS ", JSON.stringify({"place": obs.place(),
@@ -234,6 +237,9 @@ func _wire(link: SliceLink, menu: SliceOfferMenu) -> void:
 				"publishing": slice.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
 				return {"topic": r["topic"], "lines": Array(r["lines"]),
 					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
+				"following": slice.board_panel.following.map(func(r: Dictionary) -> Dictionary:
+				return {"topic": r["topic"], "followed": r["followed"], "title": r["title"],
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 				"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -276,7 +282,15 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("open_object"):
 		return await _open_object(String(step["open_object"]), link, menu)
 	if step.has("walk_near"):
-		return await _walk_near(String(step["walk_near"]), link)
+		if not step.get("jog", false):
+			return await _walk_near(String(step["walk_near"]), link)
+		Input.action_press("jog")
+		var walked := await _walk_near(String(step["walk_near"]), link)
+		Input.action_release("jog")
+		return walked
+	if step.has("hold_into_doorway"):
+		var into: Dictionary = step["hold_into_doorway"]
+		return await DoorwayProbe.new().hold(link, player, _walk_to, String(into["tag"]), float(into["seconds"]))
 	if step.has("choose"):
 		if step.get("optional", false) and menu.is_open() \
 				and not menu.entries.any(func(e: Dictionary) -> bool: return _matches(e, step["choose"])):
@@ -308,6 +322,8 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("board"):
 		if String(step["board"]) in ["write", "draft"]:
 			return await _write(i, step, link)
+		if String(step["board"]) == "follow":
+			return await _follow(i, step, link)
 		await _press(KEY_N)
 		await _hold(0.3)
 		await _print_board_box()
@@ -422,6 +438,25 @@ func _write(i: int, step: Dictionary, link: SliceLink) -> String:
 		line.type_and_send(String(step["minutes"]))
 	if _requests.size() == sent_before:
 		return "nothing was sent"
+	var token: String = _requests[_requests.size() - 1]["token"]
+	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
+		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
+	var seen := _observations
+	await _until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
+
+
+## Clicks the button of `step.topic` on the open board with the mouse, through the engine's input (#1045): the
+## same step as the 2D client's.
+func _follow(i: int, step: Dictionary, link: SliceLink) -> String:
+	var button := slice.board_panel.follow_button(String(step["topic"]))
+	if button == null:
+		return "the board has no button for %s" % step["topic"]
+	var sent_before := _requests.size()
+	await slice.board_panel.scroll.click(button)
+	if _requests.size() == sent_before:
+		return "the click sent nothing"
 	var token: String = _requests[_requests.size() - 1]["token"]
 	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
 		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
@@ -640,7 +675,10 @@ static func _matches(entry: Dictionary, selector: Dictionary) -> bool:
 		return false
 	if selector.has("target") and entry["target"] != selector["target"]:
 		return false
-	return true
+	# Offers of one type may differ in their payload alone, as the choices of a ballot do.
+	var wanted: Dictionary = selector.get("payload", {})
+	return wanted.is_empty() or (entry["affordance"].get("payload") as Dictionary).merged(wanted, true) \
+		== entry["affordance"].get("payload")
 
 
 ## Walks the body straight toward `who` until APPROACH_M short, on the real controller; the server
