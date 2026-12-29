@@ -1028,6 +1028,9 @@ MERGE AUTHORITY:         never without explicit authorization
   that the drawn body never passes the doorway's own point (`beyond_door_m` ≤ 0), in place of the footprint measure
   left INCONCLUSIVE in C4: in this fixture the shop's footprint covers the street in front of its door, so the body holds
   about 1.8 m short of it.
+  The test of somebody leaving found one more fault: the body waits less than a report's travel ahead of where the world has
+  it, so the world could have it more than a stride from the doorway and refuse every repeat. The client now reports where
+  it stands before it asks.
 
 - 2026-12-14, **DEV-a-9 implementation — people passing through may cross (§3.3a, `ARC-394` note).**
   `systems/bodies/src/occupancy.rs`: `admits` reads the walker's route from movement's `Walking::legs` (by type, as

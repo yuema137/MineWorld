@@ -416,7 +416,11 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	if _doors_armed and _token == "":
 		var door := _doorway_ahead(next)
 		if not door.is_empty() and _refused.may_ask(door["to"], Time.get_ticks_msec()):
-			_ask_crossing(door)
+			if accepted_plan.distance_to(_point_of(door)) > STRIDE_M:
+				# The world still has me more than a stride from the doorway: where I stand is reported first.
+				_send_move({"place": body_place, "plan": body_plan, "crossing": false})
+			else:
+				_ask_crossing(door)
 			return
 	if not _holds_at_a_door(next, direction) and next.distance_to(accepted_plan) <= STRIDE_M:
 		body_plan = next

@@ -159,6 +159,20 @@ async fn held_keys_do_not_flood_a_full_shop_in_a_fast_world() {
     assert_eq!(hold["frames_elsewhere"].as_u64(), Some(0), "{hold}");
 }
 
+/// A shop with room lets a held key in at the first request.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_occupancy -- --ignored"]
+async fn a_held_key_goes_into_a_shop_with_room_at_once() {
+    let world = World::start(&["server", TOWN], None).await;
+    let steps = json!([{ "hold_into_doorway": { "tag": "shop", "seconds": 4 } }]);
+    let (drive, _dir) = start(world.address, PLAYER, "2d-occupancy-open", &steps, &[]);
+    let (status, lines) = drive.finish().await;
+    assert!(status.success() && passed(&lines), "{}", lines.join("\n"));
+    let hold = evidence(&lines, "door_hold").pop().expect("a report");
+    assert_eq!(hold["crossings_asked"].as_u64(), Some(1), "{hold}");
+    assert_eq!(hold["observed_place"], hold["to"], "{hold}");
+}
+
 /// Somebody leaves the full shop while the player holds the key: the player walks in without letting go.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_occupancy -- --ignored"]
