@@ -394,7 +394,7 @@ generic value, so I-9 holds.
 | `naming` `named` | in play / at genesis, `ambient` | 500 / 50 |
 | `movement` (QFGb-6) `walk-started`, `walk-ended` | mine / ambient | 80 / 30 |
 | `generic` (every other type) | notable, I am a participant / notable, not / ambient | 500 / 300 / 50 |
-| any fact at genesis that neither its pack nor a renderer has words for (2026-12-29: the world being built, nobody's day) | `ambient` | 50 |
+| any fact that neither its pack nor a renderer has words for, unless somebody's action stated it (2026-12-29, `ARC-396`: nobody's day) | `ambient` | 50 |
 
 These are literals fixed in this design, never fitted to an outcome (`ARC-23`).
 
