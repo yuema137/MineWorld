@@ -127,7 +127,8 @@ pub fn transfer(
 
 /// The checked constructor of a transfer **heard in `place`**: [`transfer`]'s fact, heard by everybody
 /// in the place and located there. For putting a thing down in a place and picking one up from it
-/// (S35 N-h R4), which happen in plain view.
+/// (S35 N-h R4), which happen in plain view. The place is where it happened and what one end of it is about, and
+/// nobody who took part, so it is no participant.
 ///
 /// # Errors
 ///
@@ -141,12 +142,15 @@ pub fn transfer_in_place(
     place: PlaceId,
 ) -> Result<Emission, Rejection> {
     admit_transfer(world, from, to, item, count)?;
+    let took_part = [from, to]
+        .into_iter()
+        .filter(|holder| *holder != place.entity_id());
     Ok(Emission::new::<ItemsTransferred>(
         codec::encode(&ItemsTransferred::new(from, to, item, count)),
         Visibility::Place(place),
     )
     .about(vec![from, to])
-    .with_participants(vec![from, to])
+    .with_participants(took_part.collect())
     .at_place(place))
 }
 
