@@ -1,0 +1,101 @@
+extends SceneTree
+
+## What Lakeside draws stands on the ground drawn under it (#1149), headless:
+##
+##   godot --headless --path clients/3d-spike --script res://scripts/checks/things_on_ground_check.gd
+##
+## A place's floor is flat; the terrain drawn there need not be: the shore falls a metre and the yard rises
+## 0.6 m. The world is drawn from its depiction, its furnishings from the recorded observations
+## (`tests/fixtures/observations/layout/`), as the running client draws them. Of every furnishing, and of
+## every boulder the depiction scatters, the lowest vertex drawn is held against the ground straight below it
+## (the colliders of `Build.LAYER_WORLD`: terrain, decks, platforms and rooms' floors). It may lie no more
+## than AIR_M above it. A furnishing's may lie no more than SUNK_M below it either; a scattered boulder is
+## half buried on purpose. The three boulders of the shore must be among what was measured.
+##
+## Prints `[FAIL] …` lines and `things_on_ground_check: PASS|FAIL`; exits non-zero on a failure.
+
+const WORLD := "lakeside"
+const RECORDED := "res://../../tests/fixtures/observations/layout/%s.json"
+const AIR_M := 0.03
+const SUNK_M := 0.15
+## The ray to the ground starts this far above the lowest vertex, and goes this far below it.
+const ABOVE_M := 1.0
+const BELOW_M := 5.0
+
+var _fails := 0
+var _boulders := 0
+
+
+func _init() -> void:
+	# Deferred: during _init the root is not yet in the tree.
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var depiction := SliceWorlds.open(WORLD)
+	var far := MineWorldFarField.load_for(SlicePack.select().dir, depiction.far_field_key(), "3d")
+	var drawn := depiction.build(stage, far, true)
+	var layout := SliceLayout.new()
+	layout.depiction = depiction
+	var seen: Array[MineWorldObservation] = []
+	for frame in JSON.parse_string(FileAccess.get_file_as_string(RECORDED % WORLD)):
+		seen.append(MineWorldObservation.new(frame))
+	# A place is drawn once a neighbour's passage has told where it lies, so the list is gone through until
+	# nothing new can come.
+	for i in seen.size():
+		for o in seen:
+			layout.learn(o)
+	var furnishings := SliceFurnishings.load_pack(SlicePack.select().dir)
+	for o in seen:
+		furnishings.observe(o, layout, drawn)
+	for i in 3:
+		await physics_frame
+	for place: String in furnishings.nodes:
+		# `SliceBatch` merges a place's pieces built from primitives: they are measured together
+		var merged := false
+		for row: Dictionary in furnishings.rows[place]:
+			var key: String = row["key"]
+			var thing: Node3D = furnishings.nodes[place].get_node_or_null(key.validate_node_name())
+			if thing == null:
+				_check(false, "place %s, %s is drawn" % [place, key], "no node of that name")
+				continue
+			_boulders += int(row["kind"] == "boulder")
+			if String(row["model"]).begins_with("piece:"):
+				merged = true
+			else:
+				_stands("place %s, %s" % [place, key], thing, SUNK_M)
+		if merged:
+			_stands("place %s, its benches" % place, furnishings.nodes[place], SUNK_M)
+	_check(_boulders == 3, "the shore's three boulders were measured", str(_boulders))
+	var scattered := 0
+	for thing in drawn.find_child("Scatter", true, false).get_children():
+		if thing is MeshInstance3D:
+			scattered += 1
+			_stands("scattered boulder %d" % scattered, thing, INF)
+	_check(scattered > 0, "scattered boulders were measured", "none")
+	print("things_on_ground_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
+
+
+func _stands(what: String, thing: Node3D, sunk: float) -> void:
+	var lowest := Vector3.INF
+	for mesh: MeshInstance3D in [thing] if thing is MeshInstance3D else thing.find_children("*", "MeshInstance3D", true, false):
+		for point in mesh.global_transform * mesh.mesh.get_faces():
+			if point.y < lowest.y:
+				lowest = point
+	if lowest == Vector3.INF:
+		_check(false, "%s has a mesh" % what, "none")
+		return
+	var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+		lowest + Vector3.UP * ABOVE_M, lowest + Vector3.DOWN * BELOW_M, Build.LAYER_WORLD))
+	var air: float = INF if hit.is_empty() else lowest.y - (hit["position"] as Vector3).y
+	_check(air <= AIR_M and air >= -sunk, "%s stands on the ground" % what,
+		"its lowest point lies %.2f m above it" % air)
+
+
+func _check(ok: bool, what: String, found: String) -> void:
+	if not ok:
+		_fails += 1
+	print("  ok: %s" % what if ok else "[FAIL] %s: %s" % [what, found])

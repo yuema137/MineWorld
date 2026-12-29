@@ -81,7 +81,7 @@ func observe(obs: MineWorldObservation, layout: SliceLayout, world_root: Node3D)
 	# read through the shared sit module, the one client code that names the posture component (I-e-4)
 	var seats: Variant = MineWorldSitRule.disclosed_of(obs)
 	sit_points[here] = seats if typeof(seats) == TYPE_ARRAY else []
-	_build_into(world_root, here, shape, layout.to_scene(here, {"x": 0, "y": 0}))
+	_build_into(world_root, here, shape, layout.to_scene(here, {"x": 0, "y": 0}), layout.depiction)
 	return true
 
 
@@ -150,7 +150,8 @@ func draw_parsed(parent: Node3D, parsed: Dictionary, origin: Vector3) -> String:
 	return place
 
 
-func _build_into(parent: Node3D, place: String, shape: Dictionary, origin: Vector3) -> void:
+func _build_into(parent: Node3D, place: String, shape: Dictionary, origin: Vector3,
+		depiction: SliceDepiction = null) -> void:
 	if nodes.has(place) and is_instance_valid(nodes[place]):
 		(nodes[place] as Node).queue_free()
 	var root := parent.get_node_or_null(NODE_NAME) as Node3D
@@ -164,15 +165,17 @@ func _build_into(parent: Node3D, place: String, shape: Dictionary, origin: Vecto
 	nodes[place] = node
 	_built_from[place] = shape
 	_origins[place] = origin
-	rows[place] = build(node, place, shape, origin)
+	rows[place] = build(node, place, shape, origin, depiction)
 	var dir := dump_dir()
 	if dir != "":
 		dump(dir, place)
 
 
-## Draws every furnishing of `shape` under `node`, the place's frame origin at `origin`. Returns the
-## FURNISHED rows: { key, kind, bound, model, at (scene), yaw, unbound }.
-func build(node: Node3D, place: String, shape: Dictionary, origin: Vector3) -> Array:
+## Draws every furnishing of `shape` under `node`, the place's frame origin at `frame`. A place's floor
+## is flat and the terrain drawn there need not be: each piece stands on what `depiction` draws under
+## it (`_stand`). Returns the FURNISHED rows: { key, kind, bound, model, at (scene), yaw, unbound }.
+func build(node: Node3D, place: String, shape: Dictionary, frame: Vector3,
+		depiction: SliceDepiction = null) -> Array:
 	var out := []
 	var list: Variant = shape.get("furnishings", [])
 	if typeof(list) != TYPE_ARRAY:
@@ -184,6 +187,8 @@ func build(node: Node3D, place: String, shape: Dictionary, origin: Vector3) -> A
 		var key := String(f.get("key", ""))
 		var kind := String(f.get("kind", ""))
 		var bound := resolve(kind)
+		var origin := _stand(frame, f,
+			_named(solids if typeof(solids) == TYPE_ARRAY else [], key), depiction)
 		var at := origin + MineWorldSpace.to_3d(f.get("at", {}))
 		at.y = origin.y
 		var row := {"key": key, "kind": kind, "bound": bound, "at": at, "unbound": bound == ""}
@@ -226,6 +231,25 @@ func build(node: Node3D, place: String, shape: Dictionary, origin: Vector3) -> A
 	if out.any(func(r: Dictionary) -> bool: return String(r.get("model", "")).begins_with("piece:")):
 		SliceBatch.merge(node)
 	return out
+
+
+## `frame` at the height furnishing `f` stands at: the lowest terrain drawn under its middle and the
+## corners of its solids `own`, so that on a slope no side of it hangs in the air. `frame` itself where
+## no terrain is drawn.
+static func _stand(frame: Vector3, f: Dictionary, own: Array, depiction: SliceDepiction) -> Vector3:
+	if depiction == null:
+		return frame
+	var middle := frame + MineWorldSpace.to_3d(f.get("at", {}))
+	var low := depiction.terrain_under(middle.x, middle.z)
+	if is_nan(low):
+		return frame
+	for s in own:
+		var box: Array = _solid_box(s, frame)
+		for x in [-0.5, 0.5]:
+			for z in [-0.5, 0.5]:
+				var corner: Vector3 = (box[0] as Vector3) + Vector3(box[1] * x, 0.0, box[2] * z)
+				low = minf(low, depiction.terrain_under(corner.x, corner.z))
+	return Vector3(frame.x, low, frame.z)
 
 
 ## The solids that name furnishing `key`.
@@ -529,11 +553,13 @@ static func dump_dir() -> String:
 ## the indices of the disclosed solids that name it, its dressing likewise, and the shell solids.
 func dump(dir: String, place: String) -> void:
 	var shape: Dictionary = _built_from[place]
-	var origin: Vector3 = _origins[place]
+	var frame: Vector3 = _origins[place]
 	var node: Node3D = nodes[place]
 	var solids: Array = shape.get("solids", []) if typeof(shape.get("solids")) == TYPE_ARRAY else []
 	var pieces := []
 	for r in rows[place]:
+		# heights count from what the piece stands on (`_stand`), as its solids' do
+		var origin := Vector3(frame.x, (r["at"] as Vector3).y, frame.z)
 		var named := []
 		for i in range(solids.size()):
 			if typeof(solids[i]) == TYPE_DICTIONARY and String(solids[i].get("furnishing", "")) == r["key"]:

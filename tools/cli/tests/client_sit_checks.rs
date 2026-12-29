@@ -359,6 +359,19 @@ fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
     );
 }
 
+/// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
+/// boulder of Lakeside stands on the ground drawn under it
+/// (`clients/3d-spike/scripts/checks/things_on_ground_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn what_lakeside_draws_stands_on_the_ground_under_it() {
+    run(
+        THREE_D,
+        "res://scripts/checks/things_on_ground_check.gd",
+        "things_on_ground_check: PASS",
+    );
+}
+
 /// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
 /// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
 /// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).
