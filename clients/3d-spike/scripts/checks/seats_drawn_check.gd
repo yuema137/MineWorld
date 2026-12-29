@@ -13,6 +13,9 @@ extends SceneTree
 ## So a change of the drawing code, of a model or of a binding fails here exactly when it moves a seat, and one that
 ## moves none (a bread rack, a departures board) does not.
 ##
+## Every sit point of those worlds has a row. The exceptions are the benches of BENCHES, three seats each, which only the
+## `--sit-points` gate of the running client measures; one that is gone, or has a row by now, fails too.
+##
 ## `--record` prints the rows as measured, for the fixture. Prints `[FAIL] …` lines and `seats_drawn_check: PASS|FAIL`.
 
 const FIXTURE := "res://../../tools/cli/tests/fixtures/seat-surfaces.json"
@@ -24,6 +27,10 @@ const LEVEL_M := 0.02
 const LONGEST_M := 0.6
 ## The seat is looked for this far above and below its recorded height.
 const WINDOW_M := 0.12
+const BENCHES := {
+	"social-cafe": ["park-bench-east", "park-bench-west", "street-bench-north", "street-bench-south"],
+	"market-town": ["park-bench-east", "park-bench-west", "street-bench-north", "street-bench-south"],
+}
 const WAYS := {"west": Vector3.LEFT, "east": Vector3.RIGHT, "south": Vector3.BACK, "north": Vector3.FORWARD}
 
 
@@ -51,8 +58,28 @@ func _run() -> void:
 		if wrong != "":
 			fails += 1
 			print("[FAIL] %s %s (%s): %s" % [row["world"], row["point"], row["prop"], wrong])
+	for world: String in worlds:
+		var without := _without_row(worlds[world], rows.filter(func(r: Dictionary) -> bool: return r["world"] == world))
+		var benches: Array = BENCHES.get(world, []).map(func(b: String) -> Array: return [b + ".1", b + ".2", b + ".3"])
+		var named: Array = benches.reduce(func(all: Array, three: Array) -> Array: return all + three, [])
+		for point: String in without.filter(func(k: String) -> bool: return k not in named):
+			fails += 1
+			print("[FAIL] %s %s: no row says where this seat is drawn" % [world, point])
+		for point: String in named.filter(func(k: String) -> bool: return k not in without):
+			fails += 1
+			print("[FAIL] %s %s: named in BENCHES, but it has a row or is gone" % [world, point])
 	print("seats_drawn_check: %s (%d seats)" % ["PASS" if fails == 0 and not rows.is_empty() else "FAIL", rows.size()])
 	await SliceQuit.when_drained(self, 0 if fails == 0 and not rows.is_empty() else 1)
+
+
+## The keys of the sit points `w` discloses that none of `rows` is about.
+static func _without_row(w: RecordedWorld, rows: Array) -> Array:
+	var out := []
+	for place: String in w.furnishings.sit_points:
+		for p: Dictionary in w.furnishings.sit_points[place]:
+			if not rows.any(func(r: Dictionary) -> bool: return r["point"] == p["key"]):
+				out.append(p["key"])
+	return out
 
 
 static func _wrong(row: Dictionary, found: Dictionary) -> String:

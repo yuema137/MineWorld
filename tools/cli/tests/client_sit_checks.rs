@@ -470,7 +470,8 @@ fn every_seat_is_drawn_where_it_was_measured() {
 }
 
 /// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
-/// boulder of Lakeside stands on the ground drawn under it
+/// boulder of Lakeside stands on the ground drawn under it. #1009: in five worlds, wherever a body can stand, the floor
+/// that is drawn is the ground, within 3 mm
 /// (`clients/3d-spike/scripts/checks/things_on_ground_check.gd`).
 #[test]
 #[ignore = "starts Godot"]
