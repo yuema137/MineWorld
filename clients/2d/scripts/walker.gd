@@ -13,9 +13,9 @@ extends Node
 ## observation puts the body where the world says (step-11 §7.1 rule 4). Nothing is retried.
 ##
 ## The keys are embodied input, not a walk: the body moves continuously at the player's own speed × the
-## time scale (`pr-research-parity.md` Q-RP-2 A) and reports a `move` every report distance — 0.5 m, or
-## an eighth of a second of travel when that is longer, at most STRIDE_M (`PROTOCOL.md` §6.2) — or
-## REPORT_TURN_DEG, never running more than a stride ahead of the last accepted position. A `move` of the
+## time scale (`pr-research-parity.md` Q-RP-2 A) and reports a `move` by the cadence both clients share
+## (`MineWorldKeyReports`, `PROTOCOL.md` §6.2) or every REPORT_TURN_DEG, never running more than a stride ahead
+## of the last accepted position. A `move` of the
 ## player's own ends any walk on the server, so the keys end the followed walk here too. On key release the
 ## body reports once. A doorway crossing the world refuses is not asked for again at every answer: held keys
 ## repeat it every few seconds (`MineWorldRefusedDoors`, #858), and the body is drawn on this side meanwhile.
@@ -32,14 +32,11 @@ signal reconciled(place: String, plan: Vector2)
 
 ## The longest stride the keys run ahead of the last accepted position, in metres: under the server's
 ## MAX_STRIDE of 2 m (`PROTOCOL.md` §6.2).
-const STRIDE_M := 1.9
+const STRIDE_M := MineWorldKeyReports.STRIDE_M
 ## The world's walking speed when nothing discloses the player's own, metres per world second (movement's
 ## default, Weidmann 1993; `ARC-391`). Never a rule here: what the world walks is the world's.
 const DEFAULT_SPEED := 1.34
-## With the keys: report after at least this much travel or this much turn (the 3D slice's cadence); faster
-## than REPORTS_PER_S reports a second, the distance grows with the drawn speed (PROTOCOL.md §6.2).
-const REPORT_M := 0.5
-const REPORTS_PER_S := 8.0
+## With the keys: report after this much turn too (the 3D slice's cadence).
 const REPORT_TURN_DEG := 20.0
 ## Less than this travel since the last accepted position is no movement: nothing to report on release.
 const MOVED_M := 0.002
@@ -101,6 +98,8 @@ var _unseen_since_ms := -1
 var _goal := Vector2.ZERO
 var _reconcile_next := false
 var _reported_facing := Vector2(0, 1)
+## Wall seconds since the last `move` was sent.
+var _since_report := 0.0
 ## The facing last asked for: a crossing (where `here` and `there` are one point) keeps it.
 var _asked_facing := Vector2(0, 1)
 ## Where the body stood before the last accepted move, and until when a frame showing exactly that
@@ -310,6 +309,7 @@ func _end_walk(completed: bool) -> void:
 func _process(delta: float) -> void:
 	if not placed:
 		return
+	_since_report += delta
 	var dt := minf(delta, 1.0 / 30.0)
 	var keys := _keys()
 	if keys != Vector2.ZERO:
@@ -380,10 +380,10 @@ func drawn_speed() -> float:
 	return world_speed() * float(maxi(1, time_scale))
 
 
-## With the keys, the travel after which a `move` is reported: REPORT_M, or an eighth of a second of
-## drawn travel when that is longer, never more than STRIDE_M (`PROTOCOL.md` §6.2).
-func report_m() -> float:
-	return minf(STRIDE_M, maxf(REPORT_M, drawn_speed() / REPORTS_PER_S))
+## How fast the keys move the body, metres per wall second: as it is drawn walking, but no faster than its strides can
+## be reported.
+func key_speed(dt: float) -> float:
+	return minf(drawn_speed(), MineWorldKeyReports.fastest(dt))
 
 
 func _send(step: Dictionary, token: String) -> void:
@@ -401,18 +401,25 @@ func _send_move(step: Dictionary) -> void:
 		_asked_facing = direction.normalized()
 	var local: Dictionary = town.local_in(step["place"], step["plan"])
 	step["kind"] = "stride"
+	_since_report = 0.0
 	_send(step, intents.move(step["place"], local, MineWorldSpace.yaw_from_2d_radians(_asked_facing.angle())))
 	if _token != "":
 		_goal = step["plan"]
 
 
-## The keys: the body moves continuously and reports a `move` every REPORT_M or REPORT_TURN_DEG,
+## The keys: the body moves continuously and reports a `move` by the shared cadence or every REPORT_TURN_DEG,
 ## never letting it run more than a stride ahead of the last accepted position (the reporting rule).
 func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	var direction: Vector2 = projection.screen_dir_to_plan(screen_dir)
 	facing = direction
 	_asked_facing = direction
-	var next := body_plan + direction * drawn_speed() * dt
+	if _reconcile_next:
+		# A move was refused: asking again before the world has shown where I am would be refused again, at every answer.
+		return
+	# A step that would lead more than a stride ahead of the last accepted position ends there. At a fast time scale
+	# one step is a good part of a stride: dropping it left the body short of the next report for good (#1050). A
+	# millimetre short, so that rounding never puts it past the stride.
+	var next := accepted_plan + (body_plan + direction * key_speed(dt) * dt - accepted_plan).limit_length(STRIDE_M - 0.001)
 	if not _doors_armed and body_plan.distance_to(_crossed_at) > DOOR_REARM_M:
 		_doors_armed = true
 	_refused.moved(body_plan)
@@ -426,13 +433,13 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 			else:
 				_ask_crossing(door)
 			return
-	if not _holds_at_a_door(next, direction) and next.distance_to(accepted_plan) <= STRIDE_M:
+	if not _holds_at_a_door(next, direction):
 		body_plan = next
 		_goal = next
-	if _token == "":
+	if _token == "" and _since_report >= MineWorldKeyReports.GAP_S:
 		var travelled := body_plan.distance_to(accepted_plan)
 		var turned := rad_to_deg(absf(facing.angle_to(_reported_facing)))
-		if travelled >= report_m() or turned >= REPORT_TURN_DEG:
+		if travelled >= MineWorldKeyReports.travel_m(key_speed(dt), dt) or turned >= REPORT_TURN_DEG:
 			_reported_facing = facing
 			_send_move({"place": body_place, "plan": body_plan, "crossing": false})
 
@@ -480,9 +487,23 @@ func _holds_at_a_door(next: Vector2, direction: Vector2) -> bool:
 	return false
 
 
+## Which way the held keys walk, on the screen. A menu's entry that holds the keyboard focus takes the arrow keys, which
+## move through the entries; the letters go on walking.
 func _keys() -> Vector2:
 	if typing:
 		return Vector2.ZERO
-	return Vector2(
-		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-		Input.get_action_strength("move_down") - Input.get_action_strength("move_up"))
+	var held := _held_letter if get_viewport().gui_get_focus_owner() != null else Input.get_action_strength
+	return Vector2(held.call("move_right") - held.call("move_left"), held.call("move_down") - held.call("move_up"))
+
+
+## A press of the left button on the world gives the arrow keys back: a button that was pressed before, the notice board's for
+## one, would keep the focus, and with it the arrows, as long as it is there. The other buttons and the wheel leave an
+## open menu open, so they leave it the arrows too.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed \
+			and get_viewport().gui_get_focus_owner() is BaseButton:
+		get_viewport().gui_release_focus()
+
+
+func _held_letter(action: String) -> float:
+	return 1.0 if Input.is_physical_key_pressed(Controls2D.WALK[action][0]) else 0.0

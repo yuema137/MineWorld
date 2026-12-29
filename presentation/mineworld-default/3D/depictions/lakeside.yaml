@@ -126,6 +126,9 @@
     {"name": "lane-west-rail", "kind": "rail", "line_mm": [[0, 0], [0, 6000]], "height_m": 0.9, "width_m": 0.08,
      "material": "weathered_brown_planks", "posts_m": 1.8,
      "source": "the lane's west end, on the server's wall (12e): a low timber rail like the shore's (S33-d sec.5.4); approximate"},
+    {"name": "shore-west-rail", "kind": "rail", "line_mm": [[0, 0], [0, -10000]], "height_m": 0.9, "width_m": 0.08,
+     "material": "weathered_brown_planks", "posts_m": 1.8,
+     "source": "the shore's west end, on the server's wall (12e), down to the water line: the lane's west rail carried on; approximate"},
     {"name": "lane-east-wall-south", "kind": "wall", "line_mm": [[30000, 0], [30000, 500]], "height_m": 0.9, "width_m": 0.25,
      "material": "stone_brick_wall_001", "tint": "#c8c0b0",
      "source": "the lane's east end south of the halt's waiting room, on the server's wall (12e); the halt's west wall closes the rest (S33-e2); approximate"},
@@ -196,7 +199,7 @@
        {"piece": "clock", "in": ["station"], "at_mm": [37200, 5370], "up_m": 2.35, "facing_deg": 180, "size_m": [0.4, 0.4]},
        {"piece": "window_bay", "in": ["station", "ticket-office"], "at_mm": [35700, 9800], "up_m": 0.0, "facing_deg": 180,
         "size_m": [4.6, 0.6], "counter_m": 1.1, "screen_m": 2.4, "grilles": 2},
-       {"piece": "board", "in": ["station", "platform"], "at_mm": [40000, 19000], "up_m": 2.0, "facing_deg": 180,
+       {"piece": "board", "in": ["station", "platform"], "at_mm": [40000, 19000], "up_m": 2.45, "facing_deg": 180,
         "size_m": [1.2, 0.6], "post_m": 0.2}
      ],
      "platform": {"depicts": ["station", "platform"], "edge": "e", "surface_m": 0.0, "height_m": 0.2,

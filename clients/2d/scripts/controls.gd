@@ -5,7 +5,8 @@
 class_name Controls2D
 extends RefCounted
 
-## Walking: InputMap actions, each with its physical keys. `app.gd` adds them to InputMap at start.
+## Walking: InputMap actions, each with its physical keys, the letter first and then the arrow. `app.gd` adds them to
+## InputMap at start.
 const WALK := {
 	"move_left": [KEY_A, KEY_LEFT],
 	"move_right": [KEY_D, KEY_RIGHT],
