@@ -489,19 +489,31 @@ MINEWORLD_WRITE_GUIDE=1 cargo test -p mineworld-cli --test guide the_guide_in_th
    guide's test (`the_guide_in_this_repository_runs_green`) reads it. Every other test of the runner checks, so a
    write-mode run of the whole test file still holds the runner's own red cases red.
 2. The run is the ordinary run (§§4–10) with one difference: when a command of a console block prints output that
-   does not match (§4.4), the block is not failed. Its expected output is re-recorded, the block counts as passed,
-   and the summary lists it as `REWROTE page <name> line <line>`.
+   does not match (§4.4), the block is not failed, except as item 3 says. Its expected output is re-recorded, the
+   block counts as passed, and the summary lists it as `REWROTE page <name> line <line>`.
 3. A re-recorded command's expected lines are aligned with the lines it printed so that the most expected lines
    still match:
    - an expected line that still matches its printed line is kept as written, so a `[..]` that still matches stays;
    - a `...` that still has a place in the alignment is kept, and stands for the printed lines it covers;
-   - an expected line that no longer matches is replaced by the printed line in its place, written literally;
+   - an expected line that no longer matches is replaced by the printed line that stands for it, written literally;
    - a printed line no expected line stands for is written literally, and an expected line with no printed line
      left is dropped.
+   In a block with no `...`, the printed line in an expected line's place stands for it. In a block with a `...`,
+   place alone does not identify a line, so a changed line is replaced only by:
+   - the printed line of the same kind. For a line without `[..]`, that is a line that differs from it only in its
+     numbers, or, where there is none, a line with the same text before its first number (text that holds a letter).
+     For a line with `[..]`, it is the line that holds the most of its literal parts in order, numbers left out of
+     the comparison, and more than half of them. Several expected lines of one kind are paired in order. The command
+     must have printed exactly as many lines of the kind as the block expects;
+   - for a line with neither a number nor a `[..]`, where no `...` lies between it and the block's first or last
+     line, and no printed line is of its kind: the printed line at the same distance from that end.
+   When neither exists for a changed line, nothing is guessed: the block is left as it was in the page and in its
+   mirror, and it fails naming the line, for a person to edit.
    The recorded lines are checked against the output with the rules of §4.4 before they are written. If they would
-   not match, snapbox's own overwrite record is written instead (its wildcards kept only up to the first line that
-   differs). A wildcard a writer wants for text that varies between runs (a duration, a version) and that was
-   written literally must be put back by hand; the next check run shows it, because the literal text then fails.
+   not match, a block with a `...` is left and fails in the same way; for any other block, snapbox's own overwrite
+   record is written instead (its wildcards kept only up to the first line that differs). A wildcard a writer wants
+   for text that varies between runs (a duration, a version) and that was written literally must be put back by
+   hand; the next check run shows it, because the literal text then fails.
 4. Only the lines between the fences of a re-recorded console block are written: its commands stay as they were,
    and prose, headings, directives, file blocks, shell blocks, shown-only blocks and the info string are never
    touched. A block whose exit code differs from its `exit=` still fails (§4.3); write mode never edits an info
