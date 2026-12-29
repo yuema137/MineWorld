@@ -6,6 +6,8 @@
 //! the box      a box lies on the nearer chair's spot, one is free   sits on the free one, never sets off for
 //!                                                                   the other
 //! only a box   the only chair has the box on its spot               never sets off
+//! only a ball  the only chair has a ball on its spot                never sets off: the chair stays empty until
+//!                                                                   somebody moves the ball
 //! the slot     the only chair stands in a slot no walk ends in      sets off, and from then on stands still
 //! ```
 
@@ -18,19 +20,23 @@ use support::{Layout, Town, accepted};
 
 const MINUTES: i64 = 60;
 
+/// The things that lie on a chair's spot, as an item's shape.
+const BOX: &str = "{ box: { x: 200, y: 200, z: 200 } }";
+const BALL: &str = "{ ball: 110 }";
+
 const TABLE: &str = "    - { min: { x: 2600, y: 3260 }, max: { x: 3400, y: 3460 }, height: 740 }\n";
 /// Thin walls west, east and south of the chair, 2 m long: the nearest point a walk may end at is outside.
 const SLOT: &str = "    - { min: { x: 2690, y: 2700 }, max: { x: 2740, y: 5000 }, height: 1000 }
     - { min: { x: 3260, y: 2700 }, max: { x: 3310, y: 5000 }, height: 1000 }
     - { min: { x: 2740, y: 2690 }, max: { x: 3260, y: 2740 }, height: 1000 }\n";
 
-/// One room, one person, the box if there is one, as a World Pack on disk.
+/// One room, one person, what lies on the near chair's spot if anything does, as a World Pack on disk.
 fn room(
     name: &str,
     solids: &str,
     chairs: &[(&str, i32, i32)],
     ann: (i32, i32),
-    boxed: bool,
+    lying: Option<&str>,
 ) -> Scratch {
     let points: String = chairs
         .iter()
@@ -47,12 +53,12 @@ fn room(
         posture: None,
     };
     let scratch = layout.write(name);
-    if boxed {
+    if let Some(shape) = lying {
         let root = scratch.path();
         std::fs::create_dir_all(root.join("items")).expect("writable");
         std::fs::write(
             root.join("items/crate.yaml"),
-            "body:\n  shape: { box: { x: 200, y: 200, z: 200 } }\n  at: { place: cafe, x: 3000, y: 3050 }\n",
+            format!("body:\n  shape: {shape}\n  at: {{ place: cafe, x: 3000, y: 3050 }}\n"),
         )
         .expect("writable");
         let world = root.join("world.yaml");
@@ -108,7 +114,7 @@ fn a_chair_across_a_table_is_walked_round_to_and_sat_on() {
         TABLE,
         &[("near", 3_000, 3_000)],
         (3_000, 3_721),
-        false,
+        None,
     ));
     assert_eq!(hour.seat.as_deref(), Some("near"));
     assert_eq!(hour.walks, [(3_000, 3_000)], "one walk round");
@@ -122,19 +128,27 @@ fn with_a_box_on_the_near_chairs_spot_the_free_chair_farther_off_is_taken() {
         ("resting-box-near", (3_000, 3_721)),
         ("resting-box-far", (1_000, 1_000)),
     ] {
-        let hour = an_hour(&room(name, TABLE, &chairs, from, true));
+        let hour = an_hour(&room(name, TABLE, &chairs, from, Some(BOX)));
         assert_eq!(hour.seat.as_deref(), Some("other"), "{name}");
         assert_eq!(hour.walks, [(7_000, 7_000)], "{name}");
     }
 }
 
 #[test]
-fn with_a_box_on_the_only_chairs_spot_nobody_sets_off() {
-    for (name, from) in [
-        ("resting-only-near", (3_000, 3_721)),
-        ("resting-only-far", (1_000, 1_000)),
+fn with_a_box_or_a_ball_on_the_only_chairs_spot_nobody_sets_off() {
+    for (name, from, lying) in [
+        ("resting-only-near", (3_000, 3_721), BOX),
+        ("resting-only-far", (1_000, 1_000), BOX),
+        ("resting-ball-near", (3_000, 3_721), BALL),
+        ("resting-ball-far", (1_000, 1_000), BALL),
     ] {
-        let hour = an_hour(&room(name, TABLE, &[("near", 3_000, 3_000)], from, true));
+        let hour = an_hour(&room(
+            name,
+            TABLE,
+            &[("near", 3_000, 3_000)],
+            from,
+            Some(lying),
+        ));
         assert_eq!(
             (hour.seat, hour.walks.len(), hour.moved),
             (None, 0, 0),
@@ -150,7 +164,7 @@ fn a_chair_no_walk_ends_at_moves_the_person_once_at_most() {
         SLOT,
         &[("near", 3_000, 3_000)],
         (1_000, 3_000),
-        false,
+        None,
     ));
     assert_eq!(hour.seat, None);
     assert!(hour.moved <= 1, "walks there once, then stands: {hour:?}");

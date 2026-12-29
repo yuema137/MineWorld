@@ -220,6 +220,25 @@ fn blocked() -> Option<Rejection> {
 
 /// `observation`'s hall also discloses a box, 300 mm by 300 mm, lying with its centre at `(x, y)`.
 fn with_a_box(observation: &Observation<Value>, x: i32, y: i32) -> Observation<Value> {
+    with_a_thing(
+        observation,
+        &json!({ "box": { "x": 150, "y": 150, "z": 150 } }),
+        x,
+        y,
+    )
+}
+
+/// The same with a ball, 220 mm across.
+fn with_a_ball(observation: &Observation<Value>, x: i32, y: i32) -> Observation<Value> {
+    with_a_thing(observation, &json!({ "ball": 110 }), x, y)
+}
+
+fn with_a_thing(
+    observation: &Observation<Value>,
+    shape: &Value,
+    x: i32,
+    y: i32,
+) -> Observation<Value> {
     let (hall, me) = (
         &observation.entities()[0],
         observation.entities()[1].clone(),
@@ -228,8 +247,7 @@ fn with_a_box(observation: &Observation<Value>, x: i32, y: i32) -> Observation<V
     components.push(record(
         HALL,
         rest::LOOSE_OBJECTS,
-        json!([{ "object": "9", "shape": { "box": { "x": 150, "y": 150, "z": 150 } },
-                 "at": { "x": x, "y": y, "z": 150 } }]),
+        json!([{ "object": "9", "shape": shape, "at": { "x": x, "y": y, "z": 150 } }]),
     ));
     Observation::new(id(ME), WorldTime::from_seconds(NOW))
         .at_location(*observation.self_location().expect("placed"))
@@ -285,6 +303,10 @@ fn a_seat_with_a_thing_lying_on_its_spot_is_never_sought() {
         // 700 to the box's edge at 961: 261 mm, room to stand.
         assert_eq!(sought(&with_a_box(&only, 1_111, 0)).as_deref(), Some("a"));
         assert_eq!(sought(&with_a_box(&only, 1_109, 0)), None, "259 mm");
+        assert_eq!(sought(&with_a_ball(&only, 750, 0)), None, "{reason:?}");
+        // The ball reaches 110 mm: 700 to its edge at 961, and at 959.
+        assert_eq!(sought(&with_a_ball(&only, 1_071, 0)).as_deref(), Some("a"));
+        assert_eq!(sought(&with_a_ball(&only, 1_069, 0)), None, "259 mm");
         let two = view(
             &points,
             vec![sit("a", reason), sit("b", Some(Rejection::TooFarAway))],
