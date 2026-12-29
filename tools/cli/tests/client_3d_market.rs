@@ -425,7 +425,7 @@ async fn the_menus_are_the_offers_from_the_door() {
         { "open": "self" }, { "gate": true },
         { "open": bob }, { "choose": { "action_type": "give" } },
         { "open": bob }, { "choose": { "walk": true } },
-        { "open": bob }, { "press_disabled": true }
+        { "open": "self" }, { "press_disabled": true }
     ]);
     let (status, lines) = play(
         world.address,
@@ -565,16 +565,23 @@ async fn the_menus_are_the_offers_from_the_door() {
         offered_items,
         "O-2: in the frame's order"
     );
-    let talk = far["entries"]
-        .as_array()
-        .expect("entries")
-        .iter()
-        .find(|e| e["action_type"] == "talk")
-        .expect("O-2: talk is listed");
-    assert_eq!(talk["kind"], "composed");
+    // Talk (Q-16d-7) and an invitation (#1082) ask for words: the player types them.
+    let typed = ["talk", "invite"];
+    for action in typed {
+        let entry = far["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .find(|e| e["action_type"] == action)
+            .unwrap_or_else(|| panic!("O-2: {action} is listed"));
+        assert_eq!(
+            (&entry["kind"], &entry["enabled"]),
+            (&json!("composed"), &json!(true))
+        );
+    }
     for entry in far["entries"].as_array().expect("entries") {
         if entry["complete"] == false
-            && entry["action_type"] != "talk"
+            && !typed.iter().any(|action| entry["action_type"] == *action)
             && entry["action_type"] != "move"
         {
             assert_eq!(
@@ -1127,7 +1134,10 @@ async fn sleep_and_an_invitation_are_typed_in_3d_as_in_2d() {
             assert_eq!(sent.len(), 1, "{action}: one request");
             let (line, request) = sent.remove(0);
             assert_eq!(line["request"]["action_type"], action);
-            assert_eq!(line["request"]["payload"], payload, "{action}: as typed");
+            assert_eq!(
+                line["request"]["payload"]["payload"], payload,
+                "{action}: as typed"
+            );
             let answer = result_of(lines, &line["token"]);
             assert!(
                 answer["result"].get("accepted").is_some(),
