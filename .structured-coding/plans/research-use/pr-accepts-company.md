@@ -5,7 +5,7 @@
 **Finding:** F-MT2-49 of [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) §11. **Owner:** `cognition/drive`.
 **Audit base:** `origin/main @ b28b263d8`. **Evidence date:** 2026-12-29. All figures are EXPLORATORY: three recorded towns, no model, no pre-registration.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-9); `ARC-398`; D-MT2-8 with its three amendments.
-**Revision:** 2, after two reviews of 2026-12-29.
+**Revision:** 3, after three reviews of 2026-12-29.
 **Lands:** after the last paid run of the current experiment, and not together with [`pr-filling-food.md`](pr-filling-food.md): one of the two at a time, so that each effect can be read.
 **Decision record:** the next free `ARC` number when it is implemented.
 
@@ -126,7 +126,16 @@ Free runs, no model, no keys: Market Town, three days, the same seeds with `want
 
 **Harm, read beside it and decided before the run:** hours a day spent together and the longest unbroken stretch, share of awake time *wanting quiet*, hours *very hungry*, sleep, and `walks` for each person.
 
-**The bar.** Today the median person spends 20, 14 and 18 % of their waking time in shared activities (seeds 1 to 3, computed from the same saves). By the half-lives of §4 the new rule can bring somebody who always finds company to about 25 to 38 %. **If the median person comes above 30 %, the rule is not adopted.** The number is authored and written down before the run; it lies inside what can happen, so the run can fail.
+**The bar.** Today the median person spends 20, 14 and 18 % of their waking time in shared activities (seeds 1 to 3, computed from the same saves). **If the median person comes above 25 %, the rule is not adopted.** The number is written down before the run, and this is its reason. The arithmetic takes the half-lives of §4 and somebody who finds company the moment they want it, which is the most the rule can give. It was done twice, by the reviewer and by this design's author, for 16 to 17.5 waking hours a day; the ranges hold both results:
+
+| Person | Today's rule, at most | New rule, at most |
+| --- | ---: | ---: |
+| middling in `ei`, which is this town's median | 22 to 27 % | 28.5 to 31 % |
+| the most outgoing | about 56 to 58 % | about 64 to 65 % |
+
+So 25 % is about the most that today's rule could give a middling person who never has to look for company. A median above it means more togetherness than the old rule was built for, and the new rule can reach it, so the run can fail.
+
+The most outgoing person is read beside the median and reported by name, since a median hides them. Theirs has no bar: today's rule already allows them more than half.
 
 Activities begun within an hour before a person's own shift are counted too. That is a reading and no harm yet, since nobody on `drive` goes to work.
 
@@ -146,7 +155,7 @@ About 60 lines of code in one crate. No save break, no new record, nothing a cli
 
 ## 8. For the operator
 
-**Q-AC-1.** 现在只有“正想找人陪”的人会答应邀请，心情平平的人一律拒绝，所以 85% 的邀请被拒。建议改成：手头没事、最近也没聊够的人会答应；刚喝过咖啡、待够了的人会婉拒，过两三个小时又愿意了。这会改动已定稿的 MT-2 设计里的一条（D-MT2-8，“多想要才去做”那条）；您之前定的“可以婉拒”不变，只是婉拒的人变少。代价：大家在一起的时间会变多，以前的模拟不能再和以后的直接比，而且这一版还不会因为“快上班了”而拒绝。
+**Q-AC-1.** 现在只有“正想找人陪”的人会答应邀请，心情平平的人一律拒绝，所以 85% 的邀请被拒。建议改成：手头没事、最近也没聊够的人会答应；刚喝过咖啡、待够了的人会婉拒，过两三个小时又愿意了。这会改动已定稿的 MT-2 设计里的一条（D-MT2-8，“多想要才去做”那条）；您之前定的“可以婉拒”不变，只是婉拒的人变少。代价：大家在一起的时间会变多，以前的模拟不能再和以后的直接比，而且这一版还不会因为“快上班了”而拒绝。同意吗？
 
 **Recommended:** yes.
 
