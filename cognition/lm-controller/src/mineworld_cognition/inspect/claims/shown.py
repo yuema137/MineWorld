@@ -10,7 +10,7 @@ from mineworld_sdk.wire.ids import EntityKey
 from mineworld_cognition.controller.log import DecisionInput, DecisionRecord, refusal_notes
 from mineworld_cognition.controller.prompt import build_request, shown_situation
 from mineworld_cognition.inspect.claims.values import Value, values_of
-from mineworld_cognition.memory.retrieve import MemorySection
+from mineworld_cognition.memory.retrieve import MemorySection, SectionLine
 
 Status = Literal["shown", "told", "own", "unshown", "no_log"]
 """Where the speaker had a value from: something the world showed them; only another person's words; only their own
@@ -19,6 +19,8 @@ agent, a person run by rules, or a log that has dropped its first days)."""
 
 SPEECH = "«"
 """Every rendered line of speech quotes it, and no other line does (`memory/render/conversation.py`)."""
+SUMMARIES = ("L1", "L2")
+"""The levels whose lines sum up a stretch of time."""
 
 
 class Sources:
@@ -45,12 +47,16 @@ class Sources:
         )
         speech = [line for line in given.memory.lines if SPEECH in line.text]
         facts = [line.text for line in given.memory.lines if SPEECH not in line.text]
+        # A summary can end in a line somebody said: what stands before the quote is the memory's own count of the day
+        # ("12 notable moments, 9 mine"), nobody's words.
+        facts += [line.text.split(SPEECH, 1)[0] for line in speech if line.level in SUMMARIES]
+        told = [_quoted(line) for line in speech if not line.mine]
         # What the world refused an earlier choice of this decision with, which the re-ask showed.
         refusals = refusal_notes(decision.record)
         prompt = [message.text for message in request.messages]
         texts: list[tuple[Status, str]] = [
             ("shown", "\n".join([*prompt, given.to_fill, *facts, *refusals, *given.unmet])),
-            ("told", "\n".join([given.trigger.words, *(x.text for x in speech if not x.mine)])),
+            ("told", "\n".join([given.trigger.words, *told])),
             ("own", "\n".join([*(x.text for x in speech if x.mine), *_reasons(given)])),
         ]
         self._texts = texts
@@ -72,6 +78,11 @@ class Sources:
             if any(same(value, other, spoken) for other in self._values[status]):
                 return status
         return "unshown"
+
+
+def _quoted(line: SectionLine) -> str:
+    """What of a line of speech somebody said: all of it, or a summary's quote."""
+    return line.text[line.text.index(SPEECH) :] if line.level in SUMMARIES else line.text
 
 
 def _reasons(given: DecisionInput) -> list[str]:
