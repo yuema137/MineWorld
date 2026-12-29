@@ -277,7 +277,7 @@ func _walk(n: NPC, to: Vector3, speed: float, delta: float, rest_yaw: Variant) -
 	return m >= dist
 
 
-## A person no longer perceived: into the nearest bound door if one is close,
+## A person no longer perceived: into the nearest drawn door bound to a place, if one is close,
 ## else gone now.
 func _leave(id: String) -> void:
 	unseat(id)
@@ -290,7 +290,9 @@ func _leave(id: String) -> void:
 	var label := ""
 	var bound: Dictionary = layout.doors if layout != null else {}
 	for place in bound:
-		var door: Array = SliceDoors.rows[layout.doors[place]]
+		var door := layout.door_of(place)
+		if door.is_empty():
+			continue   # bound to no drawn door: a street in its own frame, or a place drawn plainly (#1030)
 		var points := [SliceLayout.out_point(door)]
 		if door.size() > 3 and door[3] != "":
 			points.append(SliceLayout.in_point(door))

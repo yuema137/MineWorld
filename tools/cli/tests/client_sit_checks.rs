@@ -257,6 +257,19 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
     );
 }
 
+/// #1030: a person who is no longer perceived is no longer drawn, also in a world where a place has no drawn door
+/// (`clients/3d-spike/scripts/checks/leave_view_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_person_who_leaves_the_view_is_gone_in_every_world() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/leave_view_check.gd",
+        "leave_view_check: PASS",
+    );
+}
+
 /// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
 /// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
 /// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).
