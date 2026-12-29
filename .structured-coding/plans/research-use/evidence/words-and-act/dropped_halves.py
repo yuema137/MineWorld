@@ -6,8 +6,8 @@ Usage: python3 dropped_halves.py SESSION_DIR...
 spoken to is also the one the offer names. It is an upper reading of what was lost, never a count of lost acts.
 
 The number in an answer is looked up in the list the model read, taken from the recorded page of that very attempt
-(`calls.jsonl`). The decision log keeps the list as it stood before `shuffle_people` drew the offers that name a person
-in a new order, so there the number of a gift means another gift. Until 2026-12-29 this script read the log's list."""
+(`calls.jsonl`). A log row without the mark `as_shown` (#1089) keeps the list as it stood before `shuffle_people` drew the
+offers that name a person in a new order, so there the number of a gift means another gift. Until 2026-12-29 this script read the log's list."""
 
 import json
 import re
