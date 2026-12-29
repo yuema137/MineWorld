@@ -28,7 +28,7 @@ one entrance hall of 8 by 6 m with a stair that leads nowhere. They have a roof,
 | At home means | in a house, behind a door | in the yard, under a roof | in the yard |
 | Changes the world | yes: new places, doors, homes | no | no |
 | Honest | yes | no: the picture says "indoors", the world says "yard" | the text says "cottages", the world says "yard" |
-| Helps `sleep`, privacy, visits | partly: a bed under a roof, and out of sight of the yard. No knock, no lock, no hours: anybody may walk in at any time | no | no |
+| Helps `sleep`, privacy, visits | partly: a roof to sleep under, and out of sight of the yard. No knock, no lock, no hours: anybody may walk in at any time | no | no |
 
 **Recommended: A**, for Lakeside only. B breaks the rule that drawing only decorates (`ARC-52`).
 
