@@ -4,9 +4,12 @@
 //! ```text
 //! provision-applied   for each employer: its employees whose terms the provision changes (not its manager, who is
 //!                     never fined), grouped by their resolved terms; one standing notice per group, keyed
-//!                     `<provision>.<n>` (n numbering the groups in employee-id order), to exactly that group
+//!                     `<provision>.<n>` (n numbering the groups in employee-id order), to exactly that group;
+//!                     then, as notices of their own, how much a shift makes, to each whose job makes goods and whose
+//!                     output the provision changes, a manager too (`ARC-386`)
 //! provision-lifted    each standing notice posted for the provision withdrawn, then one ordinary notice, valid one
-//!                     day, to the employer's staff, saying the provision no longer applies
+//!                     day, to the employer's staff, saying the provision no longer applies; to a manager only where
+//!                     the provision changed what their own shifts make
 //! ```
 //!
 //! The requests are this pack's own facts (types in `mineworld-employment-notice-requests`), stated `SystemInternal`,
@@ -21,7 +24,7 @@ use mineworld_kernel::{Emission, WorldRead};
 use mineworld_sdk::interactions::Condition;
 use serde::{Deserialize, Serialize};
 
-use crate::clause::{Terms, Voice, staff};
+use crate::clause::{Bound, Terms, Voice, output, staff};
 use crate::codec;
 use crate::component::Employment;
 
@@ -72,53 +75,96 @@ pub(crate) fn words(
     topic: &str,
 ) -> (String, Vec<WordingRef>) {
     let (clause, refs) = terms.clause(manager_decides, Voice::Mine);
+    (framed(&clause, title, topic), refs)
+}
+
+/// The notice's words on `topic` about how much a shift makes.
+pub(crate) fn output_words(permille: u32, title: &str, topic: &str) -> String {
+    framed(&output(permille), title, topic)
+}
+
+/// `clause` as the employer's rule while `title` is in force, the title cut to what there is room for.
+fn framed(clause: &str, title: &str, topic: &str) -> String {
     let framed =
         |title: &str| format!("My employer's rule: while \"{title}\" is in force, {clause}.");
     let room = text_room(topic).saturating_sub(framed("").len());
-    let text = fitted(title, room).map_or_else(
+    fitted(title, room).map_or_else(
         || format!("My employer's rule: {clause}."),
         |title| framed(&title),
-    );
-    (text, refs)
+    )
 }
 
-/// One group of employees with the same resolved terms under the provision, and the topic they are told on.
+/// What one notice is about.
+#[derive(PartialEq, Eq)]
+enum Rule {
+    /// What lateness costs.
+    Lateness { terms: Terms, manager_decides: bool },
+    /// How much a shift makes, per mille of the job's own output.
+    Output(u32),
+}
+
+impl Rule {
+    fn words(&self, title: &str, topic: &str) -> (String, Vec<WordingRef>) {
+        match self {
+            Self::Lateness {
+                terms,
+                manager_decides,
+            } => words(terms, *manager_decides, title, topic),
+            Self::Output(permille) => (output_words(*permille, title, topic), Vec::new()),
+        }
+    }
+}
+
+/// One group of employees for whom the provision means the same, and the topic they are told on.
 struct Group {
     employer: OrganizationId,
     topic: String,
-    terms: Terms,
-    manager_decides: bool,
+    rule: Rule,
     audience: Vec<PersonId>,
 }
 
+/// What `provision` changes for `bound` about lateness. A manager is never fined, so is told nothing here.
+fn lateness(bound: &Bound) -> Option<Rule> {
+    let terms = Terms::of(&bound.with);
+    (!bound.manages && terms != Terms::of(&bound.without)).then_some(Rule::Lateness {
+        terms,
+        manager_decides: bound.manager_decides,
+    })
+}
+
+/// What it changes about the goods their shifts make.
+fn made(bound: &Bound) -> Option<Rule> {
+    bound
+        .output_changes()
+        .then_some(Rule::Output(bound.with.produce_permille))
+}
+
 /// The groups `provision` binds while `held` (which includes it) holds: per employer, employees whose terms differ
-/// with and without it, by their resolved terms, in employee-id order; only where `announce_topic` names a topic.
+/// with and without it, by their resolved terms, in employee-id order; only where `announce_topic` names a topic. All
+/// groups about lateness come first, so their keys do not depend on whether output changes too.
 fn groups(world: &WorldRead<'_>, provision: &Condition, held: &BTreeSet<Condition>) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
-    for bound in staff(world, provision, held) {
-        // A manager is never fined, so is told nothing here.
-        if bound.manages {
-            continue;
-        }
-        let Some(topic) = bound.with.announce_topic.topic().map(str::to_owned) else {
-            continue;
-        };
-        let terms = Terms::of(&bound.with);
-        if terms == Terms::of(&bound.without) {
-            continue;
-        }
-        let (person, employer) = (bound.person, bound.employer);
-        match groups.iter_mut().find(|group| {
-            group.employer == employer && group.topic == topic && group.terms == terms
-        }) {
-            Some(group) => group.audience.push(person),
-            None => groups.push(Group {
-                employer,
-                topic,
-                terms,
-                manager_decides: bound.manager_decides,
-                audience: vec![person],
-            }),
+    let staff = staff(world, provision, held);
+    for changed in [lateness, made] {
+        for bound in &staff {
+            let Some(topic) = bound.with.announce_topic.topic().map(str::to_owned) else {
+                continue;
+            };
+            let Some(rule) = changed(bound) else {
+                continue;
+            };
+            let (person, employer) = (bound.person, bound.employer);
+            match groups.iter_mut().find(|group| {
+                group.employer == employer && group.topic == topic && group.rule == rule
+            }) {
+                Some(group) => group.audience.push(person),
+                None => groups.push(Group {
+                    employer,
+                    topic,
+                    rule,
+                    audience: vec![person],
+                }),
+            }
         }
     }
     groups
@@ -155,7 +201,7 @@ pub(crate) fn posted(
                 1
             }
         };
-        let (text, refs) = words(&group.terms, group.manager_decides, &title, &group.topic);
+        let (text, refs) = group.rule.words(&title, &group.topic);
         emissions.push(internal(&NoticeRequested::standing(
             group.topic,
             group.employer,
@@ -168,16 +214,24 @@ pub(crate) fn posted(
     (emissions, kept)
 }
 
-/// The withdrawals of what was posted for `provision`, just lifted, and the notice that it no longer applies.
+/// The withdrawals of what was posted for `provision`, just lifted, and the notice that it no longer applies. `held` is
+/// what holds beside it.
 pub(crate) fn lifted(
     world: &WorldRead<'_>,
     provision: &Condition,
+    held: &BTreeSet<Condition>,
     posted: &[Posted],
 ) -> Vec<Emission> {
     let title = mineworld_governance::ProvisionId::new(provision.as_str())
         .ok()
         .and_then(|id| mineworld_governance::title(world, &id))
         .unwrap_or_else(|| provision.as_str().to_owned());
+    // The managers who were told how much their own shifts make.
+    let told: BTreeSet<PersonId> = staff(world, provision, held)
+        .iter()
+        .filter(|bound| bound.manages && bound.output_changes())
+        .map(|bound| bound.person)
+        .collect();
     let mut emissions = Vec::new();
     for posted in posted
         .iter()
@@ -192,10 +246,11 @@ pub(crate) fn lifted(
         }
         let staff: Vec<PersonId> = world
             .components::<Employment>()
-            .filter(|(_, employment)| {
-                employment.job().employer() == posted.employer && !employment.job().manages()
+            .filter(|(_, employment)| employment.job().employer() == posted.employer)
+            .filter_map(|(person, employment)| {
+                let person = PersonId::new(person, EntityType::Person).ok()?;
+                (!employment.job().manages() || told.contains(&person)).then_some(person)
             })
-            .filter_map(|(person, _)| PersonId::new(person, EntityType::Person).ok())
             .collect();
         emissions.push(internal(&NoticeRequested::ordinary(
             posted.topic.clone(),
@@ -251,6 +306,18 @@ mod tests {
         assert!(text.starts_with("My employer's rule: for a shift started more than"));
         assert_eq!(text.len(), text_room(&topic));
         assert_eq!(text_room(&topic), MAX_WORDING_BYTES - 93);
+    }
+
+    /// The clause about goods fits whole with the longest topic, and keeps some of the title.
+    #[test]
+    fn the_longest_clause_about_goods_fits() {
+        let topic = "t".repeat(64);
+        let text = output_words(1_255, &"T".repeat(80), &topic);
+        assert!(text.len() <= text_room(&topic));
+        assert!(
+            text.ends_with("T…\" is in force, each shift that ends makes 125.5% of its usual goods, rounded down for each kind."),
+            "{text}"
+        );
     }
 
     #[test]

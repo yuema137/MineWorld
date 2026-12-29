@@ -52,6 +52,9 @@ employment terms notice fine-after-grace	My employer's rule: while "Fines for la
 employment terms notice free	My employer's rule: while "Fines for lateness" is in force, nothing is deducted for lateness.
 employment terms notice manager	My employer's rule: while "Fines for lateness" is in force, for a shift started late or missed, my manager may deduct up to {0} for each started minute, at most {1} a shift.
 employment terms notice manager-after-grace	My employer's rule: while "Fines for lateness" is in force, for a shift started more than {2} late, my manager may deduct up to {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
+employment terms notice output half	My employer's rule: while "Short shifts" is in force, each shift that ends makes 50% of its usual goods, rounded down for each kind.
+employment terms notice output none	My employer's rule: while "Short shifts" is in force, each shift that ends makes no goods.
+employment terms notice output usual	My employer's rule: while "Short shifts" is in force, each shift that ends makes its usual goods.
 employment wage-deduction-due actor	My employer deducted {0} from my pay for being {1} late for my shift on {2}. [rule lateness-fines]
 employment wage-deduction-due other	{0}'s pay was docked {1} for being {2} late for a shift on {3}. [rule lateness-fines]
 employment wage-due actor	My employer owes me {0} for my shift.
