@@ -55,6 +55,7 @@ var _observer := ""
 var _signature := ""
 var _box: PanelContainer
 var _list: VBoxContainer
+var _keys: MineWorldMenuKeys
 var _title: Label
 var _glance: Label
 var _inspect: VBoxContainer
@@ -89,6 +90,7 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 1)
 	column.add_child(_list)
+	_keys = MineWorldMenuKeys.new(_list)
 	_inspect = VBoxContainer.new()
 	_inspect.add_theme_constant_override("separation", 0)
 	column.add_child(_inspect)
@@ -110,6 +112,7 @@ func open(id: String, observation: MineWorldObservation, at: Vector2, is_object 
 	_signature = ""
 	_box.position = at + Vector2(14, -10)
 	_box.visible = true
+	_keys.opened()
 	refresh(observation)
 	if is_open():
 		opened.emit(id)
@@ -311,6 +314,7 @@ func _draw() -> void:
 			row.add_theme_font_size_override("font_size", 12)
 			row.add_theme_color_override("font_color", Color("3b2c1e"))
 			_inspect.add_child(row)
+	_keys.redraw()
 	for child in _list.get_children():
 		child.queue_free()
 	if entries.is_empty():
@@ -322,7 +326,6 @@ func _draw() -> void:
 	# A separator where the kind of thing offered changes between neighbours: presentation only, the
 	# order stays the server's.
 	var previous := ""
-	var first: Button = null
 	for entry in entries:
 		var group: String = "\n" if entry["kind"] == "walk" else entry["action_type"]
 		if previous != "" and group != previous:
@@ -341,10 +344,8 @@ func _draw() -> void:
 		var index: int = entry["index"]
 		button.pressed.connect(func() -> void: choose(index))
 		_list.add_child(button)
-		if first == null and entry["enabled"]:
-			first = button
-	if first != null:
-		MineWorldLateFocus.give(first)
+		_keys.drew(button, entry)
+	_keys.drawn()
 	_keep_on_screen.call_deferred()
 
 
