@@ -92,6 +92,11 @@ one is in its place it stands at the free place nearest to it.
 A status line wider than the view wraps, and the ones below it make room; `scripts/checks/connection_end_check.gd` checks it with
 the longest line there is, the one that says what the end of the connection left open.
 
+A menu, what you have, the shop panel, the board and the inspect panel scroll when they are taller than the view
+(`SliceHudPanel.scrolls`), and a line wider than 480 pixels wraps. The wheel scrolls all of them; the arrow keys go from
+entry to entry, so they scroll a menu, the shop panel and the board, and not what you have and the inspect panel, which
+have none. While you look around, the wheel scrolls the inspect panel.
+
 A menu shows exactly what the world offers, greyed with the world's reason when it says no. You can still
 choose an entry the world refuses now: the world answers. An invitation and how long to sleep are typed in the
 same line as talk. Entries this client cannot send, or that are done elsewhere, say so and cannot be chosen.

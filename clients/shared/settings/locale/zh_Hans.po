@@ -652,7 +652,7 @@ msgid "board.badge"
 msgstr "{count} 条新公告"
 
 msgid "board.follow.title"
-msgstr "可以关注的主题"
+msgstr "主题"
 
 msgid "board.follow.yes"
 msgstr "{topic}  ·  你已关注"
@@ -896,16 +896,16 @@ msgid "action.publish-notice.done"
 msgstr "你贴了一张告示"
 
 msgid "action.subscribe"
-msgstr "订阅告示"
+msgstr "关注告示主题"
 
 msgid "action.subscribe.done"
-msgstr "你订阅了"
+msgstr "你关注了这个主题"
 
 msgid "action.unsubscribe"
-msgstr "取消订阅告示"
+msgstr "取消关注告示主题"
 
 msgid "action.unsubscribe.done"
-msgstr "你取消了订阅"
+msgstr "你取消了对这个主题的关注"
 
 msgid "action.send-message"
 msgstr "写一封信"

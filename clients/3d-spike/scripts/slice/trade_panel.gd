@@ -30,6 +30,8 @@ var _waiting := {}
 var _signature := ""
 var _box: SliceHudPanel
 var _column: VBoxContainer
+## Holds the rows: a shop with more goods than fit the view scrolls (#1088).
+var _scroll: MineWorldFittedScroll
 var _field: LineEdit
 ## The question the price field was drawn for.
 var _field_for := {}
@@ -40,7 +42,9 @@ func _ready() -> void:
 	_box = SliceHudPanel.new(_beside_the_menu)
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 2)
-	_box.add_child(_column)
+	_scroll = MineWorldFittedScroll.new(_column)
+	_box.add_child(_scroll)
+	_box.scrolls(_scroll)
 	add_child(_box)
 	_box.visible = false
 
@@ -58,6 +62,7 @@ func open(id: String) -> void:
 	subject = id
 	_self = id == link.client.observer
 	shelf_open = false
+	_scroll.scroll_vertical = 0
 	_waiting = {}
 	_signature = ""
 	refresh(link.client.latest)
@@ -207,6 +212,7 @@ func _draw_rows(shelf: bool) -> void:
 		for b in row["buttons"].size():
 			line.add_child(_button(row["buttons"][b]["label"], press.bind(r, b)))
 		_column.add_child(line)
+		SliceHudPanel.wrap(said)
 	if shelf:
 		_column.add_child(_button(MineWorldText.text("trade.shop-prices"), toggle_shelf))
 
