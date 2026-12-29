@@ -51,6 +51,7 @@ fn the_3d_needs_rows_equal_the_oracle_for_each_fixture_and_locale() {
         .arg(&client)
         .args(["--script", "res://scripts/slice/needs_rows_probe.gd", "--"])
         .arg(format!("--fixtures={}", fixtures.display()))
+        .arg(format!("--names={}", FIXTURES.join(",")))
         .output()
         .expect("Godot runs");
     let stdout = String::from_utf8_lossy(&output.stdout);
