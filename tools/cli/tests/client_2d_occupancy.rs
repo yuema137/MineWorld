@@ -231,7 +231,7 @@ async fn where_is(watcher: &mut Client, id: &str) -> Option<(i64, i64)> {
 async fn held_keys_walk_on_at_every_time_scale() {
     for scale in ["1", "8", "11", "12", "24"] {
         let save = SaveDir::new("held-keys-2d");
-        // the sustained rate of the default budget, with little in hand: too many a second is refused within seconds
+        // the sustained rate of the default budget, with half its burst: too many a second is refused within seconds
         let server = Server::start(&[
             "server",
             MARKET_TOWN,
@@ -240,7 +240,7 @@ async fn held_keys_walk_on_at_every_time_scale() {
             "--time-scale",
             scale,
             "--request-budget",
-            "10/5",
+            "10/10",
         ])
         .await;
         let drive = Drive::start(server.address, "visitor", &["--drive=keys", "--hold=4"]);

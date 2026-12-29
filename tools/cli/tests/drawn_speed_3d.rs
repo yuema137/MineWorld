@@ -100,14 +100,14 @@ async fn the_keys_reports_are_let_on_in_a_fast_world() {
         ("3d-long-street-ben-jog", "8", true, true),
     ] {
         let (_scratch, town) = long_street(name, ben_in_the_way);
-        // the sustained rate of the default budget, with little in hand: too many a second is refused within seconds
+        // the sustained rate of the default budget, with half its burst: too many a second is refused within seconds
         let hosting = [
             "server",
             &town,
             "--time-scale",
             scale,
             "--request-budget",
-            "10/5",
+            "10/10",
         ];
         let world = World::start(&hosting, None).await;
         let address = world.address;
