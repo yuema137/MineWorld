@@ -3,7 +3,7 @@
 ## DRAFT. Not frozen; nothing here is implemented.
 
 **Issue:** #1051. **Owner:** `motivation`. **Audit base:** `origin/main` at `2e4d29800` or later.
-**Revision:** r3, 2026-12-29, after the second review.
+**Revision:** r4, 2026-12-29, after the third review.
 **Evidence date:** 2026-12-29, one recorded smoke session (`da-arm2-s900`: 11 model people, one day). EXPLORATORY: one
 session, no comparison between arms.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-4); `ARC-398` (when a band changes, its person thinks); `ARC-401`;
@@ -136,17 +136,35 @@ The sleep urge and the eased hunger are already read on a 15-minute grid. For co
 | disclosure | same shape. `intensity` 280 may now stand beside `wanting company`: readers take the word or band and never compare the number to a mark. To audit in the clients and Controllers at implementation |
 
 Rule people (`drive`) read the same band. They would go on wanting company for the first minutes of a talk instead of
-one second. A free `drive` run before and after must show the count of conversations, invitations and walks.
+one second. A free `drive` run before and after must show the count of shared activities, invitations and walks.
 
-**What counts as harm, fixed before that run.** Two days, seeds 1, 7 and 42, margin 0 against 25. A is not switched on anywhere,
-and the result goes back to the operator, if the mean number of conversations, of invitations or of walks per day is more than a
-quarter above margin 0, or if a person sleeps or eats less than at margin 0 on the mean of the three seeds by more than a tenth.
-A smaller change is reported, not judged.
+**What a free run cannot show.** People on `drive` never talk; they get company only from shared activities. So a free run says
+nothing about what A does to talk. **The effect on talk stays open until a run with a language model.**
 
-**Both shares are our choice, not a finding.** No source says how much more talk is too much. Three seeds are few, and a quarter may
-lie within what one seed differs from another. So the report gives every measure for each seed, and beside it the spread at
-margin 0 (the highest seed less the lowest, as a share of the mean). Where that spread is larger than the bound, the run is
-INCONCLUSIVE for this measure: it shows neither harm nor its absence.
+**What counts as harm.** The bounds are fixed after today's rule has been measured and before margin 25 is run:
+
+1. **Measure chance first.** Two free days of the town, everybody on `drive`, margin 0, seeds 1 to 40. Two sets of 20 seeds are
+   drawn from them at random, 10,000 times. The bound for each measure is the difference between the two means that only 1 in 100
+   draws exceeds in the harmful direction.
+2. **Check the check.** Seeds 1 to 20 against seeds 21 to 40, both at margin 0, must not report harm.
+3. **Then run margin 25** with seeds 1 to 20 and compare it with margin 0 on the same seeds. One seed is no pair: after the first
+   act that differs, two runs go their own ways. So the means are compared.
+
+| Measure, all people together, per run | Harm if it is outside the bound and |
+| --- | --- |
+| invitations | higher |
+| shared activities begun | lower |
+| accepted invitations | lower |
+| walks | higher |
+| hours `very hungry` | higher |
+| hours asleep | lower |
+
+Eating is judged by the hours `very hungry` of everybody and not by one person's meals: with no change at all, one person had 6, 9
+and 27 meals in three seeds. Conversations are not on the list, for the reason above.
+
+If one measure is outside its bound, A is switched on nowhere and the result goes back to the operator. **That 1 in 100 counts as
+chance is our choice, not a finding.** Six measures are looked at, so up to 6 comparisons in 100 would report harm by chance alone.
+The report gives every measure for each seed.
 
 ### 4.1 Saves
 
