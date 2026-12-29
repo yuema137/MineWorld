@@ -422,7 +422,8 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 		if not door.is_empty() and _refused.may_ask(door["to"], Time.get_ticks_msec()):
 			if accepted_plan.distance_to(_point_of(door)) > STRIDE_M:
 				# The world still has me more than a stride from the doorway: where I stand is reported first.
-				_send_move({"place": body_place, "plan": body_plan, "crossing": false})
+				_send_move({"place": body_place, "plan": body_plan, "crossing": false,
+					"into": door["to"], "door": _point_of(door)})
 			else:
 				_ask_crossing(door)
 			return
@@ -459,18 +460,22 @@ func _point_of(door: Dictionary) -> Vector2:
 func _ask_crossing(door: Dictionary) -> void:
 	crossings_asked += 1
 	_send_move({"place": door["to"], "plan": town.to_plan(door["to"], {"x": door["there"].x, "y": door["there"].y}),
-		"crossing": true, "door": _point_of(door)})
+		"crossing": true, "into": door["to"], "door": _point_of(door)})
 
 
 ## Whether walking on to `next` would draw the body through a doorway that is not open to it: one whose crossing is
-## asked for and not answered yet, or one the world refused.
+## being asked for and not answered yet, or one the world refused.
 func _holds_at_a_door(next: Vector2, direction: Vector2) -> bool:
 	var closed := _refused.points()
-	if _step.get("crossing", false):
-		closed[_step["place"]] = _step["door"]
+	if _step.has("door"):
+		closed[_step["into"]] = _step["door"]
 	for to in closed:
 		var to_door: Vector2 = closed[to] - body_plan
-		if to_door.dot(direction) > 0.0 and (town.place_at(next, body_place) == to and to_door.length() <= STRIDE_M
+		var enters: bool = town.place_at(next, body_place) == to and to_door.length() <= STRIDE_M
+		# Past the doorway's point, slantwise: the way leads on from the door, and into the place all the same.
+		if enters and town.place_at(body_plan, body_place) != to:
+			return true
+		if to_door.dot(direction) > 0.0 and (enters
 				or next.distance_to(closed[to]) <= DOOR_STEP_M and absf(to_door.cross(direction)) < DOOR_WAY_IN_M):
 			return true
 	return false
