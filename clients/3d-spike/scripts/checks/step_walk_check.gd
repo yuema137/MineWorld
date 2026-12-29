@@ -168,6 +168,7 @@ func _put_case(stage: Node3D) -> void:
 				await process_frame
 			_gait(put, came, PACE_MPS if walks else 0.0)
 			var high := 0.0
+			var was_in := false
 			for i in 6:
 				# a walking body goes on: the gait follows the body's own speed (`NPC.follow`, `Player`), so a body that
 				# stands or is blocked fades out of its walk within a few frames, which `gait_order_check.gd` asks about
@@ -175,8 +176,11 @@ func _put_case(stage: Node3D) -> void:
 				put.global_position = Vector3(-1.0, _ground(at), at)
 				came.global_position = Vector3(1.0, _ground(at), at)
 				await process_frame
-				if _by[put]["off"] and not _by[came]["off"]:
+				# A foot that the body's new place put into the step comes out of it in two frames, and passes the step's top
+				# by up to 27 mm in the first: it is on its way to where the other one's stands.
+				if _by[put]["off"] and not _by[came]["off"] and not was_in:
 					high = maxf(high, float(_by[put]["low"]))
+				was_in = _by[put]["in"]
 			lifted += int(high > 0.0)
 			if high > 0.0:
 				print("  put %.0f mm before the step: both feet %.0f mm up" % [350.0 - 20.0 * k, high * 1000.0])
