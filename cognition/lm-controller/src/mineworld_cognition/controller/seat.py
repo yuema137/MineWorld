@@ -1119,6 +1119,7 @@ class SeatRunner:
                 NameBook.load(self._store_or_raise()),
                 locale=self._controller.locale,
                 holding=True,
+                elsewhere_only=self._controller.open_choice,
             ),
             observation=observation,
         )
