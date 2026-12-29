@@ -45,7 +45,7 @@ use gdscript::lex;
 mod client_3d;
 
 /// The GDScript string literals that name an action: (file, literal, why it may be written there).
-const ACTION_LITERALS: [(&str, &str, &str); 42] = [
+const ACTION_LITERALS: [(&str, &str, &str); 44] = [
     (
         "clients/2d/scripts/intents.gd",
         "walk-to",
