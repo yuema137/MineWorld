@@ -77,6 +77,8 @@ NOT_RUN: dict[str, str] = {
     "deltas::cp_c1_whole_typed_and_json_patch_bytes_on_a_hosted_town": RECORDS + " (the bytes that decided DEP-15)",
 }
 # Run by a job through something other than a layer's `cargo test`: the file that names the test.
+# A used layer must run that file (`runs_file`), or it is a workflow; a Python test file's area is what a pull request
+# that changes the test runs too (ci_impact.py).
 ELSEWHERE: dict[str, str] = {
     "guide::cold_start": ".github/workflows/cold-start.yml",
     "perceived::a_resume_of_a_long_save_does_not_stall_the_world": "scripts/ci_stability.py",
@@ -223,6 +225,32 @@ def run_in_layers(layers: dict[str, list[list[str]]], used: set[str], tests: set
     return run.union(*(run_by(command, tests) for command in commands))
 
 
+NARROWED = re.compile(r"(-m|-k|--(self-test|collect-only|ignore|ignore-glob|deselect)(=.*)?)$")
+
+
+def runs_file(command: list[str], file: str) -> bool:
+    """Whether a command runs all of `file`: it names the file, or it is pytest and names a folder above it. One that
+    may leave tests out (`-m`, `-k`, `--deselect`, `--ignore`) or only checks itself (`--self-test`) does not."""
+    if any(NARROWED.match(word) for word in command):
+        return False
+    return file in command or ("pytest" in command and Path(file).match("test_*.py") and any(
+        str(folder) in command for folder in Path(file).parents if folder != Path(".")))
+
+
+def run_elsewhere(elsewhere: dict[str, str], layers: dict[str, list[list[str]]], used: set[str]) -> set[str]:
+    """The tests of `elsewhere` whose file a job runs: a workflow, or a file that a command of a `used` layer runs."""
+    commands = [command for name in used & set(layers) for command in layers[name]]
+    return {test for test, file in elsewhere.items()
+            if file.startswith(".github/workflows/") or any(runs_file(command, file) for command in commands)}
+
+
+def not_elsewhere(elsewhere: dict[str, str], named: set[str], started: set[str]) -> list[str]:
+    """The entries of `elsewhere` that do not hold: the file does not name the test, or no job runs the file."""
+    return [f"{test}: ELSEWHERE says {elsewhere[test]} runs it, but {why}"
+            for held, why in ((named, "that file does not name it"), (started, "no job runs that file"))
+            for test in sorted(set(elsewhere) - held)]
+
+
 def unplaced(tests: set[str], run: set[str], not_run: dict[str, str]) -> list[str]:
     return ([f"{test}: ignored, and no job runs it; give it a layer (ci_layer.py), a Godot list (ci_godot.py) or, "
              "with its reason, NOT_RUN (ci_ignored.py)" for test in sorted(tests - run - set(not_run))]
@@ -240,14 +268,15 @@ def failures(godot_targets: set[str]) -> list[str]:
 
     tests, wrong = ignored_tests()
     workflows = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / ".github").rglob("*.yml"))
-    run = run_in_layers(ci_layer.LAYERS, workflow_layers(workflows), tests, godot_targets)
-    elsewhere = {test for test, file in ELSEWHERE.items()
-                 if parts(test)[2] in (ROOT / file).read_text(encoding="utf-8")}
+    used = workflow_layers(workflows)
+    run = run_in_layers(ci_layer.LAYERS, used, tests, godot_targets)
+    named = {test for test, file in ELSEWHERE.items()
+             if parts(test)[2] in (ROOT / file).read_text(encoding="utf-8")}
     acceptance = {f"{target}::{name}" for target, names in ci_layer.ACCEPTANCE.items() for name in names}
     return (wrong + stale("KNOWN_FAILING", set(KNOWN_FAILING), tests) + stale("ELSEWHERE", set(ELSEWHERE), tests)
             + stale("ACCEPTANCE", acceptance, {test.rpartition("/")[2] for test in run})
-            + [f"{test}: ELSEWHERE says {ELSEWHERE[test]} runs it, but that file does not name it"
-             for test in sorted(set(ELSEWHERE) - elsewhere)] + unplaced(tests, run | (elsewhere & tests), NOT_RUN))
+            + not_elsewhere(ELSEWHERE, named, run_elsewhere(ELSEWHERE, ci_layer.LAYERS, used))
+            + unplaced(tests, run | (named & tests), NOT_RUN))
 
 
 def failing_command() -> list[str]:
@@ -401,6 +430,19 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
         ("a layer that no workflow runs places nothing, for the Godot lists too",
          [run_in_layers({"x": [[*cargo, "--ignored"]], "y": [GODOT_COMMAND]}, used, abc, {"u"})
           for used in ({"x"}, {"y"}, set())] == [{"t::a", "t::ab"}, {"u::a"}, set()]),
+        ("a file runs where a command names it, or pytest a folder above it, and nothing narrows the run",
+         [runs_file(command, "a/tests/test_x.py") for command in (
+             ["pytest", "a"], ["pytest", "a/tests/test_x.py"], ["python3", "a/tests/test_x.py"], ["pytest", "b"],
+             ["ruff", "check", "a"], ["pytest", "a", "-m", "not slow"], ["pytest", "a", "--ignore=a/tests"],
+             ["python3", "a/tests/test_x.py", "--self-test"])] == [True] * 3 + [False] * 5),
+        ("pytest runs no helper beside its tests", not runs_file(["pytest", "a"], "a/tests/helper.py")),
+        ("a listed file counts only when a used layer runs it; a workflow counts by itself",
+         [run_elsewhere({"t::a": "a/tests/test_x.py", "t::b": ".github/workflows/b.yml"}, {"x": [["pytest", "a"]]}, used)
+          for used in ({"x"}, {"y"})] == [{"t::a", "t::b"}, {"t::b"}]),
+        ("a listed file that does not name its test is named, and so is one that no job runs",
+         [[line.split(", but ")[1] for line in not_elsewhere({"t::a": "f"}, named, started)]
+          for named, started in (({"t::a"}, {"t::a"}), (set(), {"t::a"}), ({"t::a"}, set()))]
+         == [[], ["that file does not name it"], ["no job runs that file"]]),
         ("a test in no job and on no list is named", len(unplaced({"t::a", "t::b"}, {"t::a"}, {})) == 1),
         ("a listed test that a job runs is named", len(unplaced({"t::a"}, {"t::a"}, {"t::a": "r"})) == 1),
         ("a listed test that is gone is named", len(unplaced(set(), set(), {"t::a": "r"})) == 1),
