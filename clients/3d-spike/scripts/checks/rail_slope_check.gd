@@ -5,7 +5,8 @@ extends SceneTree
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/rail_slope_check.gd
 ##
 ## `DepictionEdges` draws one rail 10 m long, along each of the four directions, on level ground and falling 1 m. At both
-## ends the top of its upper bar and the top of what the camera meets lie the rail's height over the ground there.
+## ends the top of its upper bar and the top of what the camera meets lie the rail's height over the ground there, and
+## every post stands on the ground.
 ##
 ## Prints `[FAIL] …` lines and `rail_slope_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -36,6 +37,14 @@ func _init() -> void:
 						return (e[0] if (e[0] as Vector3).distance_to(ground) < (e[1] as Vector3).distance_to(ground) else e[1]).y).max()
 					_check(absf(top - ground.y - 0.9) < SAME_M, "falling %.0f m toward %s: %s end %.1f m over the ground at end %d"
 						% [fall, way, what, 0.9, k], "%.2f m" % (top - ground.y))
+			var posts := g.get_children().filter(func(n: Node) -> bool:
+				return n is MeshInstance3D and ((n as MeshInstance3D).mesh as BoxMesh).size.z < 1.0)
+			_check(posts.size() == 7, "falling %.0f m toward %s: seven posts" % [fall, way], str(posts.size()))
+			var off := 0.0
+			for post: MeshInstance3D in posts:
+				var along := (post.position - from).dot(way) / 10.0
+				off = maxf(off, absf(post.position.y - (post.mesh as BoxMesh).size.y * 0.5 - from.lerp(to, along).y))
+			_check(off < SAME_M, "falling %.0f m toward %s: every post stands on the ground" % [fall, way], "%.2f m off" % off)
 			g.free()
 	print("rail_slope_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
