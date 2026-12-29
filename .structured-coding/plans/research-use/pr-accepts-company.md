@@ -5,6 +5,7 @@
 **Finding:** F-MT2-49 of [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) §11. **Owner:** `cognition/drive`.
 **Audit base:** `origin/main @ b28b263d8`. **Evidence date:** 2026-12-29. All figures are EXPLORATORY: three recorded towns, no model, no pre-registration.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-9); `ARC-398`; D-MT2-8 with its three amendments.
+**Revision:** 2, after two reviews of 2026-12-29.
 **Lands:** after the last paid run of the current experiment, and not together with [`pr-filling-food.md`](pr-filling-food.md): one of the two at a time, so that each effect can be read.
 **Decision record:** the next free `ARC` number when it is implemented.
 
@@ -29,7 +30,7 @@ Market Town of 2026-12-24, 11 people on `drive`, three days, seeds 1 to 3 (code 
 | Share of awake time in which a person wants company | 12 % | 14 % | 14 % |
 | Refusals where nobody else awake at the place wanted company | 88 % | 79 % | 85 % |
 
-**The cause is one number used for two questions.** `act_from: { company: 1 }` says from which feeling a person *seeks* company. `accept-invitation` stands in the same list, so it also says from which feeling they *take* it. A person is content for about 86 % of their waking time, so about 86 % of the invitations fail.
+**The cause is one number used for two questions.** `act_from: { company: 1 }` says from which feeling a person *seeks* company. `accept-invitation` stands in the same list, so it also says from which feeling they *take* it. A person is content for about 86 % of their waking time, so about that share of the invitations fails. (Roughly: the remaining time also holds the wish for quiet, and hunger or sleep refuse some.)
 
 People do not work like that. Askers underestimate how often others say yes, by 48 % over 14,000 requests in a review of the help literature ([Bohns](https://ecommons.cornell.edu/entities/publication/2c50b460-fb5c-4490-9047-9bb02b9f6f25)). In five experiments with more than 2,000 people, invitees accept partly because they think a no would hurt ([Givi & Kirk](https://www.eurekalert.org/news-releases/1010510)). **No study was found that says how often a content person accepts a coffee.** The design therefore aims at no rate.
 
@@ -40,7 +41,9 @@ People do not work like that. Askers underestimate how often others say yes, by 
 | Reason | Does the person perceive it? | State |
 | --- | --- | --- |
 | wanting quiet, hungry, sleepy | yes, as a feeling | **today, and kept.** It has them, so they decline |
-| on the way to eat or to bed; in an activity | yes: their own walk, their own activity | **today, and kept.** What they are doing keeps them |
+| on the way to eat, to bed or home for quiet; in an activity | yes: their own walk, their own activity | **today, and kept.** What they are doing keeps them |
+| in a conversation | yes | no reason, as today: it is company too, and whoever is in one takes an invitation up (D-MT2-8, third amendment, item 2) |
+| waiting for the answer to an invitation of their own | yes | no reason, as today: whoever waits takes up an invitation they receive (first amendment, part 2) |
 | just had a coffee | yes: the wish for company has fallen below its middle, although no word has changed | **new, §4** |
 | work begins soon | they are told where their day goes next, and when | **not in this version**, below |
 | does not like the person who asks | they are told the regard | not in this version. `drive` reads regard nowhere. It comes with the partner choice of [`pr-mc2-drive-conversation.md`](pr-mc2-drive-conversation.md) |
@@ -53,7 +56,7 @@ The social balance runs from −1 000 to +1 000. Alone it rises, in company it f
 
 When the list of D-MT2-8 has chosen nothing, and an invitation is held, `drive` today declines. New, just before that:
 
-> Accept, if no other motive is at or past its `act_from`, I take part in nothing, I am on no walk for food or sleep, and my wish for company is above 0. Otherwise decline.
+> Accept, if no other motive is at or past its `act_from`, I take part in no activity, I am on no walk for food, sleep or quiet, and my wish for company is above 0. Otherwise decline.
 
 **What it means in a day,** at the pack's half-lives (378 minutes alone, 90 in contact; a person's own traits stretch both):
 
@@ -64,6 +67,8 @@ When the list of D-MT2-8 has chosen nothing, and an invitation is held, `drive` 
 | 299 | −182, *content* | 1.5 h | 4.8 h |
 
 The same person says yes at ten, no at noon and yes again in the afternoon. The no comes out of what they have done.
+
+One thing is odd and stays: the answer turns from yes to no at the middle, and no word of theirs changes there. They feel `content` on both sides.
 
 **On the recorded refusals.** The balance of every refuser was computed at the second of their answer:
 
@@ -79,9 +84,9 @@ The same person says yes at ten, no at noon and yes again in the afternoon. The 
 
 ### 4.1 The view holds no moving quantity
 
-`drive`'s view holds no continuous value, so that a consult between two changes returns what the last one did (P2 of `ARC-398`). The wish passes 0 without a word changing and without an occasion. So the view does not keep the number. It keeps one yes or no, and only while an invitation is held.
+`drive`'s view holds no continuous value, so that a consult between two changes returns what the last one did (P2 of `ARC-398`). The wish passes 0 without a word changing and without an occasion. So the view does not keep the number. It keeps one yes or no, and only for somebody **awake** who holds an invitation. Asleep, an invitation can lie there while the wish passes 0; a sleeper decides nothing, and their view must not change either.
 
-That is safe with `unwanted_invitations: decline`: an invitation is answered at the first occasion on which nothing else has the person, so none is held while the wish passes 0. With `ignore` an invitation can stay open, and the answer could depend on when the host asks. `rather-more` together with `ignore` is therefore refused at load, with its line. As `rather-more` is the default, a world that writes `ignore` must also write `wanting`; no bundled world writes `ignore`.
+That is safe with `unwanted_invitations: decline`: an invitation is answered at the first occasion on which nothing else has the person, so nobody awake holds one while the wish passes 0. With `ignore` an invitation can stay open, and the answer could depend on when the host asks. `rather-more` together with `ignore` is therefore refused at load, with its line. As `rather-more` is the default, a world that writes `ignore` must also write `wanting`; no bundled world writes `ignore`. One existing test expects `ignore` alone to load: `a_list_may_leave_them_unanswered` in `cognition/drive/tests/choice.rs`. It is changed on purpose and writes both.
 
 ### 4.2 Options
 
@@ -102,7 +107,8 @@ That is safe with `unwanted_invitations: decline`: an invitation is answered at 
 | **MT-2, D-MT2-8** (frozen) | a motive is acted on from its `act_from`; the first act of its list that is offered is taken | **Changes, for one act.** `accept-invitation` may also be taken below `act_from` |
 | **F-MT2-43**, 2026-12-23: "可以婉拒" | whoever does not want company now may say no | **Stays; its reach becomes smaller.** The question spoke of people who do not want company now. We built it as "is not feeling a want", which takes in everybody who is content |
 | "no term counts invitations or names an inviter" (third amendment, 1) | | stays true |
-| **MC-2, D-MC2-1** (frozen, not built) | a line addressed to me is answered only if `company`, with what I feel for the speaker, reaches `act_from` | **The same switch, in conversation:** a content person would leave most strangers without an answer. Not changed here. To be asked before MC-2 is built |
+| **MC-2, D-MC2-1** (frozen, not built) | a line addressed to me is answered only if `company`, with what I feel for the speaker, reaches `act_from` | **The same switch, in conversation:** a content person would leave most strangers without an answer. Not changed here. Issue #1134; asked separately in §8 |
+| **F-MT2-9**, 2026-12-22: "能看到，并等答复" | whoever has asked somebody waits for the answer | stays |
 | **#1066** (draft) | the word `wanting company` ends 25 below where it began | independent. It moves a word's end; this rule reads the middle, and only while an invitation is held |
 | **Hunger** ([`pr-fn-felt-needs.md`](pr-fn-felt-needs.md), frozen) | `drive` acts on food from `hungry` | not touched. Hunger still comes before an invitation |
 | **#917** (draft, being turned down) | waits for a separate accepting threshold and a new baseline | this is that threshold |
@@ -118,7 +124,13 @@ Free runs, no model, no keys: Market Town, three days, the same seeds with `want
 | invitations sent | down, since an asker who gets a yes stops asking. If they stay up, the burst has a second cause |
 | lowest and median regard between pairs | less far below 0 |
 
-**Harm, read beside it and decided before the run:** hours a day spent together and the longest unbroken stretch, share of awake time *wanting quiet*, hours *very hungry*, sleep, `walks` for each person, and activities begun within an hour before the person's own shift. If the median person spends more waking time in shared activities than out of them, the rule is not adopted (an authored line, written down before the run).
+**Harm, read beside it and decided before the run:** hours a day spent together and the longest unbroken stretch, share of awake time *wanting quiet*, hours *very hungry*, sleep, and `walks` for each person.
+
+**The bar.** Today the median person spends 20, 14 and 18 % of their waking time in shared activities (seeds 1 to 3, computed from the same saves). By the half-lives of §4 the new rule can bring somebody who always finds company to about 25 to 38 %. **If the median person comes above 30 %, the rule is not adopted.** The number is authored and written down before the run; it lies inside what can happen, so the run can fail.
+
+Activities begun within an hour before a person's own shift are counted too. That is a reading and no harm yet, since nobody on `drive` goes to work.
+
+**Cost for the study:** runs with `drive` people made before this change cannot be compared with runs made after it.
 
 **Not part of this PR.** What a refusal costs in regard (`declined_regard`, −30 now) is compared at 0, −10 and −30 only afterwards, on the new baseline: most of the refusals it was measured on may be gone.
 
@@ -134,6 +146,8 @@ About 60 lines of code in one crate. No save break, no new record, nothing a cli
 
 ## 8. For the operator
 
-**Q-AC-1.** 有人来约喝咖啡，现在只有“正想找人陪”的人会答应，心情平平的人每次都拒绝，所以 85% 的邀请被拒。建议改成：手头没别的事、最近也没聊够的人会答应；刚喝过咖啡、待够了的人会婉拒，过两三个小时又愿意了。代价：这一版还不会因为“快上班了”而拒绝，要等居民会自己去上班那一步做好。同意吗？
+**Q-AC-1.** 现在只有“正想找人陪”的人会答应邀请，心情平平的人一律拒绝，所以 85% 的邀请被拒。建议改成：手头没事、最近也没聊够的人会答应；刚喝过咖啡、待够了的人会婉拒，过两三个小时又愿意了。这会改动已定稿的 MT-2 设计里的一条（D-MT2-8，“多想要才去做”那条）；您之前定的“可以婉拒”不变，只是婉拒的人变少。代价：大家在一起的时间会变多，以前的模拟不能再和以后的直接比，而且这一版还不会因为“快上班了”而拒绝。
 
-**Recommended:** yes. It narrows how your answer "可以婉拒" was built, not the answer itself.
+**Recommended:** yes.
+
+**For later, not now (#1134):** 已定稿的对话设计（MC-2）里有同样的开关：心情平平的人多半不会回陌生人的话；等到要做那一步时再单独问您。
