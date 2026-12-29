@@ -34,8 +34,8 @@
 ## {"typing_gate": "<id>"}             AC-3DS-3: E opens the line; typing "wasd e" with W held walks
 ##                                     nowhere and sends nothing; Esc closes it sending nothing; E opens
 ##                                     it again; Esc
-## {"inspect": "<id>"} / {"inspect": "self"}  (#1074) aim at the person (or, for yourself, at nobody) and hold
-##                                     the inspect key from then on; {"inspect": ""} lets it go
+## {"inspect": "<id>"} / {"inspect": "self"}  (#1074) aim at the person ("any": the first one drawn; "self": aim
+##                                     at nobody new) and hold the inspect key from then on; "" lets it go
 ## {"sleep": seconds} / {"report": true} / {"shoot": "<name>"} (a frame under --frames)
 ## ```
 ##
@@ -488,6 +488,10 @@ func _inspect(who: String, link: SliceLink) -> String:
 	if who == "":
 		Input.action_release("inspect")
 		return ""
+	if who == "any":
+		if not await _until(func() -> bool: return not link.figures.is_empty(), STEP_LIMIT_S):
+			return "nobody is drawn"
+		who = link.figures.keys()[0]
 	if who != "self" and not await _clear_aim(link, who):
 		return "the ray never meets %s (it meets %s)" % [who, link.facing_person()]
 	Input.action_press("inspect")
