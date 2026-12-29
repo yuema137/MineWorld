@@ -728,8 +728,9 @@ disclosed position. This representation changes drawing only, never world positi
 
 The Café rows use independently measured central seat drawing anchors. Their `seat_height_m` is the
 measured visual surface above the floor, including the round stool's approximately 0.6893 m top.
-`tools/cli/tests/fixtures/seat-surfaces.json` records model/source hashes, selected mesh triangles,
-engine placement measurements and independent targets. Tests compare both horizontal axes and
+`tools/cli/tests/fixtures/seat-surfaces.json` records the chair models' hashes, selected mesh triangles,
+engine placement measurements and independent targets, and under `drawn` where the client draws each seat, which
+`scripts/checks/seats_drawn_check.gd` measures again. Tests compare both horizontal axes and
 height within 10 mm and require selected-triangle support; the tolerance measures drawing-coordinate
 reproducibility, not anatomy. Lakeside's 29 scalar rows retain their exact outputs, including the
 bakery's intentional 60 mm calibration. S34-f retains body/foot/armrest/contact checks. Asset/import
