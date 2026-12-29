@@ -206,6 +206,18 @@ fn a_change_of_gait_passes_the_limits_and_nothing_else_does() {
     );
 }
 
+/// #699: the head lags behind the body by the game's time, however long a frame takes.
+#[test]
+#[ignore = "starts Godot"]
+fn the_heads_lag_goes_by_the_games_time() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/head_lag_check.gd",
+        "head_lag_check: PASS",
+    );
+}
+
 /// #1012: a low solid the world discloses stops the player's body, also from a step beside it, walking and jogging; the
 /// camera still meets it at its own height only.
 #[test]

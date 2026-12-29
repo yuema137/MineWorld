@@ -718,7 +718,7 @@ func _leave_seat() -> void:
 		h._feet.seat_share = 0.0
 		h._feet.seat_advance_weight = 0.0
 	if h._posture:
-		h._posture.active = true
+		h._posture.resume()
 	_ground_feet(false)
 	if h._ground:
 		h._ground.active = true
