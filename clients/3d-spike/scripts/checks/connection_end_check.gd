@@ -59,8 +59,8 @@ func _run() -> void:
 		for again in [false, true]:
 			await _asked_without(language, again)
 		await _a_new_connection(language)
-		for before in ["nothing", "talk", "another act"]:
-			await _end_while_a_notice_is_typed(language, before)
+		for before in ["", SliceIntents.TALK, _typed_act()]:
+			await _end_while_a_notice_is_typed(language, before, "good evening", "a bicycle")
 		await _fits(language)
 	_check(_judged == JUDGED, "%d of %d things were judged" % [_judged, JUDGED])
 	print("connection_end_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -137,23 +137,24 @@ func _end_while_typing(language: String, what: String, typed: String, other: boo
 	await process_frame
 
 
-## The connection ends while the notice board asks through the same field, which was used for `before` first.
-func _end_while_a_notice_is_typed(language: String, before: String) -> void:
+## The connection ends while the notice board asks through the same field, which was used for the act `before` first, with the words
+## `words`; the notice's own are `notice`.
+func _end_while_a_notice_is_typed(language: String, before: String, words: String, notice: String) -> void:
 	var made := _start()
 	var link: SliceLink = made["link"]
 	var talk: SliceTalkLine = made["typing"]
-	if before == "talk":
+	if before == SliceIntents.TALK:
 		talk.open_for("16")
-	elif before != "nothing":
-		talk.ask_for({"action_type": _typed_act(), "target": "16"})
-	talk.line._line.text = "tea"
+	elif before != "":
+		talk.ask_for({"action_type": before, "target": "16"})
+	talk.line._line.text = words
 	talk.cancel()
 	var form := MineWorldNoticeForm.new(talk.line, func(_offered: Dictionary, _input: Dictionary) -> String: return "")
 	form.write({"fill": {"topic": "1"}, "minutes": [1, 60], "affordance": {"action_type": _panel_act(SliceIntents.BOARD_INPUTS, "topic")}})
 	_check(talk.is_open(), "%s: the notice board does not ask through the field" % language)
-	talk.line._line.text = "For sale: a bike"
+	talk.line._line.text = notice
 	link.client.disconnect_from_world(WHY)
-	_judge("%s, a notice half typed, before it %s" % [language, before], made["said"],
+	_judge("%s, a notice half typed, before it %s" % [language, before if before != "" else "nothing"], made["said"],
 		[MineWorldText.text("link.disconnected", {"reason": WHY})])
 	(made["stage"] as Node).queue_free()
 	await process_frame
