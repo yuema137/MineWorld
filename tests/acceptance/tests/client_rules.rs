@@ -32,6 +32,7 @@
 //! in which no action type is found, fails rather than passing an empty scan.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 // The GDScript lexer, shared with `client_text.rs` (moved unchanged by step-20 SD-SET-a-13).
 #[path = "support/gdscript.rs"]
@@ -1094,6 +1095,37 @@ fn a_tag_argument_is_exempt_and_nothing_else() {
     assert_eq!(bad.len(), 2, "{bad:?}");
     assert!(bad[0].starts_with("x.gd:1: \"bakery\""), "{bad:?}");
     assert!(bad[1].starts_with("x.gd:2: \"pier\""), "{bad:?}");
+}
+
+/// Python 3 by the name this machine gives it (Windows often has only `python`).
+fn python() -> &'static str {
+    ["python3", "python"]
+        .into_iter()
+        .find(|name| {
+            Command::new(name)
+                .arg("--version")
+                .output()
+                .is_ok_and(|said| said.status.success() && said.stdout.starts_with(b"Python 3"))
+        })
+        .expect("Python 3 is needed on PATH to run scripts/check_client_rules.py")
+}
+
+/// The other half of the rules lives in `scripts/check_client_rules.py` (R1 to R9). Its plain scan runs here,
+/// because every change to a client script runs this test.
+#[test]
+fn the_plain_scan_of_the_client_rules_finds_nothing() {
+    let scan = Command::new(python())
+        .arg("scripts/check_client_rules.py")
+        .current_dir(root())
+        .env("PYTHONIOENCODING", "utf-8")
+        .output()
+        .expect("the scan starts");
+    let said = String::from_utf8_lossy(&scan.stdout);
+    assert!(
+        scan.status.success() && said.contains("check_client_rules rules: PASS (0 finding(s))"),
+        "scripts/check_client_rules.py:\n{said}{}",
+        String::from_utf8_lossy(&scan.stderr)
+    );
 }
 
 /// The lexer: a comment is not read, a `#` inside a string does not start one, escapes and triple

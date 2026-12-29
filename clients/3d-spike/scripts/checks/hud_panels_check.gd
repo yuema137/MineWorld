@@ -28,7 +28,7 @@ const LEAST_CONTRAST := 4.5
 const VIEWS := {"white": Color(1, 1, 1), "bright sky": Color(0.53, 0.81, 0.98), "black": Color(0, 0, 0)}
 const ME := "9"
 const GRACE := "16"
-const NEED := "hunger: very hungry — 1849 / 2000 kcal (2100 kcal a day)"
+const NEED := "a need: in its words — 1849 / 2000 kcal (2100 kcal a day)"
 const LINES := {
 	"short": ["place: Brightwork Studio", "world: seated as Hana Sato", "looking at: -", "", "Thu 8 Oct 2026, 7:00 AM",
 		"E  talk   ·   Tab  their menu   ·   B  you", "Money: $25,000.00  ·  worth $25,000.00 (2 not valued)",
@@ -37,7 +37,7 @@ const LINES := {
 		"looking at: Grace Liu  —  talk [E]  ·  shove [R] (not now)  ·  propose an activity (not now)  ·  give (not now)  ·  "
 			+ "sell her something (not now)  ·  ask her to come along (not now)",
 		"a woman in her forties with short dark hair and round glasses, a green apron over a grey shirt, flour on both "
-			+ "sleeves, looking tired and in a hurry",
+			+ "sleeves, looking tense and in a hurry",
 		"Thu 8 Oct 2026, 7:00 AM", "Money: $25,000.00"],
 }
 
