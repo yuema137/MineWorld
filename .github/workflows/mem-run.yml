@@ -1,0 +1,32 @@
+name: mem-run
+on:
+  push:
+    branches: ["mem-run/**"]
+permissions:
+  contents: read
+jobs:
+  price:
+    name: price ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "before", commit: "16c4be49783c7eca79d1b80cf7e91051b5dc128f" }
+          - { name: "after", commit: "5f5ce0c6b5a773c9dbcc88cb8e2efbb285e06ce7" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: cp scratch/price.py "$RUNNER_TEMP/price.py" && git checkout -q "$COMMIT"
+        env: { COMMIT: "${{ matrix.commit }}" }
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", enable-cache: false }
+      - run: CARGO_INCREMENTAL=0 cargo build --locked -p mineworld-cli --bin mineworld
+      - run: uv sync --locked --all-packages --all-extras --all-groups && uv run --locked python "$RUNNER_TEMP/price.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/out"
+      - run: cd "$RUNNER_TEMP/out" && mkdir "$RUNNER_TEMP/keep" && find . -name '*.jsonl*' -exec cp {} "$RUNNER_TEMP/keep/" ';' && gzip "$RUNNER_TEMP"/keep/* && ls -la "$RUNNER_TEMP/keep"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: price-${{ matrix.name }}
+          path: ${{ runner.temp }}/keep
+          retention-days: 2
