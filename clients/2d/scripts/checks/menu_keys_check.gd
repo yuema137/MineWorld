@@ -33,7 +33,8 @@ class CountingMenu:
 	var chosen: Array
 
 	func choose(index: int) -> void:
-		chosen.append(entries[index]["action_type"])
+		var offered: Dictionary = entries[index]["affordance"]
+		chosen.append(" ".join([offered["action_type"], offered["payload"].get("choice", "")]).strip_edges())
 
 
 func _init() -> void:
@@ -47,6 +48,7 @@ func _run() -> void:
 	_menu.readers = Names.new()
 	root.add_child(_menu)
 	await _entries()
+	await _vote()
 	await _typed_line()
 	print("menu_keys_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	_menu.intents.free()
@@ -70,12 +72,30 @@ func _entries() -> void:
 	await _reword(["a", "b", "d"], 3)
 	await _key(KEY_ENTER)
 	_chose([], "when that act itself is gone, Enter does no other")
+	await _key(KEY_DOWN)
+	_chose([], "an arrow key then does nothing")
+	await _key(KEY_ENTER)
+	_chose(["act-a"], "but gives the keys to the first act")
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	_chose(["act-b"], "and from there every act can be reached")
 	var beside := Button.new()
 	root.add_child(beside)
 	beside.grab_focus()
 	await _reword(["a", "b", "d"], 4)
 	_check(beside.has_focus(), "a button beside the menu keeps the keys")
 	beside.free()
+	_menu.close()
+
+
+## Two offers that differ in their payload alone.
+func _vote() -> void:
+	_open(["vote yes", "vote no", "a"])
+	await process_frame
+	await _key(KEY_DOWN)
+	await _reword(["vote yes", "vote no", "b"], 7)
+	await _key(KEY_ENTER)
+	_chose(["act-vote no"], "who went to 'no' does not vote yes when another entry changes")
 	_menu.close()
 
 
@@ -113,7 +133,8 @@ func _seen(acts: Array, words: int) -> MineWorldObservation:
 	return MineWorldObservation.new({"observer": ME, "at": 100, "self_location": here,
 		"entities": [{"id": ME, "entity_type": "person", "location": here, "tags": [], "components": []}],
 		"relations": [], "events": [], "affordances": acts.map(func(act: String) -> Dictionary:
-			return {"action_type": "act-" + act, "target": null, "payload": {}, "available": false,
+			return {"action_type": "act-" + act.get_slice(" ", 0), "target": null,
+				"payload": {"choice": act.get_slice(" ", 1)} if " " in act else {}, "available": false,
 				"unavailable_reason": "reason-%d" % words})})
 
 

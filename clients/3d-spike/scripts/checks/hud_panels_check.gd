@@ -326,7 +326,7 @@ func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int
 	for i in rows:
 		menu.entries.append({"index": i, "label": "Give something (not now: too far away)  ·  needs 1.5 m",
 			"enabled": i % 3 != 2, "available": i % 3 == 0, "action_type": "act-%d" % i, "target": null, "about": "",
-			"kind": "complete"})
+			"kind": "complete", "affordance": {}})
 	menu.panels = [{"title": "What you have", "rows": ["Bread × 3", "Coffee × 1 (2 of 4 portions left)", "Tulips × 12"]}]
 	menu._box.visible = true
 	menu._have.visible = menu._self
