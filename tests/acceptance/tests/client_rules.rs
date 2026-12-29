@@ -45,7 +45,31 @@ use gdscript::lex;
 mod client_3d;
 
 /// The GDScript string literals that name an action: (file, literal, why it may be written there).
-const ACTION_LITERALS: [(&str, &str, &str); 44] = [
+const ACTION_LITERALS: [(&str, &str, &str); 52] = [
+    (
+        "clients/2d/scripts/intents.gd",
+        "sleep-until",
+        "names an act whose payload the world fills in, so that an offer without one is shown as the world's \
+         refusal (#1082); this file composes no payload for it",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "sleep-until",
+        "names an act whose payload the world fills in, so that an offer without one is shown as the world's \
+         refusal (#1082); this file composes no payload for it",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "invite",
+        "composed by the 3D client's one request builder from the typed activity kind (#1082), as the 2D \
+         client's intents.gd does",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "sleep",
+        "composed by the 3D client's one request builder from the typed minutes (#1082), as the 2D client's \
+         intents.gd does",
+    ),
     (
         "clients/2d/scripts/intents.gd",
         "walk-to",
@@ -145,6 +169,16 @@ const ACTION_LITERALS: [(&str, &str, &str); 44] = [
         "clients/2d/scripts/intents.gd",
         "publish-notice",
         "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
+        "subscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
+        "unsubscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
     ),
     (
         "clients/2d/scripts/intents.gd",
@@ -251,6 +285,16 @@ const ACTION_LITERALS: [(&str, &str, &str); 44] = [
         client_3d!("scripts/slice/intents.gd"),
         "publish-notice",
         "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "subscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "unsubscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
     ),
     (
         client_3d!("scripts/human.gd"),

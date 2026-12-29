@@ -13,12 +13,18 @@ signal moved
 const THEME := preload("res://scripts/slice/hud_panels.tres")
 ## The status lines and their bars: whatever is in this group is never covered.
 const STATUS := &"hud_status"
+## What lies over the game view while it is open, the panels, the typed line and what people say: the message gives way to it.
+const OVER := &"hud_over"
 ## An act the world does not grant now, and one this client cannot send: dimmed, and still readable.
 const UNAVAILABLE_ALPHA := 0.7
 const DISABLED_ALPHA := 0.55
 ## The free space to the edge of the view, and to what the panel stands clear of.
 const EDGE_PX := 12.0
 const GAP_PX := 12.0
+## A line of a menu or of the inspect panel wraps beyond this width.
+const LINE_WIDTH := 480.0
+## A panel that scrolls may be this low where the room is short: a title and some eight lines.
+const LEAST_SCROLLED := 240.0
 
 ## func(size: Vector2, view: Vector2) -> Vector2: where the top left corner should be when nothing is in the way.
 var wanted: Callable
@@ -42,9 +48,26 @@ func _init(a_wanted: Callable) -> void:
 static func give_way(panels: Array[SliceHudPanel]) -> void:
 	for i in panels.size():
 		panels[i].clear_of = panels.slice(0, i)
+		# Placed after them in each frame, whichever was made first: it reads where they stand now.
+		panels[i].process_priority = i
+
+
+## Makes the panel scroll what does not fit: `scroll` holds the lines and stands somewhere in the panel.
+func scrolls(scroll: MineWorldFittedScroll) -> void:
+	least_height = LEAST_SCROLLED
+	cut_off = scroll.cut_off
+	moved.connect(scroll.fit)
+
+
+## Wraps `line`, a label or a button that stands in its panel already, when its text is wider than a line may be.
+static func wrap(line: Control) -> void:
+	if line.get_combined_minimum_size().x > LINE_WIDTH:
+		line.set("autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
+		line.custom_minimum_size.x = LINE_WIDTH
 
 
 func _ready() -> void:
+	add_to_group(OVER)
 	visibility_changed.connect(place, CONNECT_DEFERRED)
 
 

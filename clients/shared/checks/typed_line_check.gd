@@ -19,6 +19,32 @@ func _run() -> void:
 	var line := MineWorldLineInput.new()
 	root.add_child(line)
 	await process_frame
+	# As in the clients: what is hidden is the box around the button.
+	var menu := PanelContainer.new()
+	var entry := Button.new()
+	menu.add_child(entry)
+	root.add_child(menu)
+	MineWorldLateFocus.give(entry)
+	await process_frame
+	_check(entry.has_focus(), "a control just built takes the keys")
+	entry.release_focus()
+	MineWorldLateFocus.give(entry)
+	menu.visible = false
+	await process_frame
+	_check(not entry.has_focus(), "a menu that closed in the frame it was drawn in takes no keys")
+	menu.visible = true
+	MineWorldLateFocus.give(entry)
+	menu.visible = false
+	line.ask("chosen in the frame the menu was drawn in", PackedStringArray(), Callable())
+	await _type("abc")
+	_check(line.typed() == "abc", "a menu that closed takes no key from the line, which held '%s'" % line.typed())
+	menu.visible = true
+	MineWorldLateFocus.give(entry)
+	await process_frame
+	await _type("d")
+	_check(line.typed() == "abcd", "a menu that opens takes no key from the line, which held '%s'" % line.typed())
+	line.cancel()
+	menu.free()
 	var form := MineWorldNoticeForm.new(line, func(_offered: Dictionary, input: Dictionary) -> String:
 		_sent.append(input)
 		return "t%d" % _sent.size())
@@ -50,6 +76,34 @@ func _run() -> void:
 	line.cancel()
 	form.write(button)
 	_check(line.typed() == "xy", "another question's words are not taken for the notice, held '%s'" % line.typed())
+	line.cancel()
+	var other_form := MineWorldNoticeForm.new(line, form.send)
+	_sent.clear()
+	other_form.write(button)
+	await _type("abc")
+	await _key(KEY_ENTER)
+	await _type("60")
+	await _key(KEY_ENTER)
+	other_form.write(button)
+	other_form.answered("t1", {"accepted": {}})
+	await _key(KEY_ESCAPE)
+	other_form.write(button)
+	_check(line.typed() == "", "a posted text is not offered again, held '%s'" % line.typed())
+	await _type("old")
+	other_form.reset()
+	_check(not line.is_open(), "another world closes the question for the text")
+	other_form.write(button)
+	_check(line.typed() == "", "and forgets the text, held '%s'" % line.typed())
+	await _type("abc")
+	await _key(KEY_ENTER)
+	other_form.reset()
+	_check(not line.is_open(), "another world closes the question for the minutes")
+	await _key(KEY_ENTER)
+	_check(_sent.size() == 1, "and nothing more is sent, sent %s" % str(_sent))
+	line.ask("someone else's question", PackedStringArray(), Callable())
+	other_form.reset()
+	_check(line.is_open(), "another's question stays open")
+	line.cancel()
 	for pair in [["60", 3600], ["-5", 0], ["ten", 0], ["", 0], ["71582788", 4294967280], ["71582789", 0], ["99999999999999999999", 0]]:
 		_check(MineWorldNoticeForm.seconds(pair[0]) == pair[1], "%s minutes are %d s" % pair)
 	print("typed_line_check: ", "PASS" if _fails == 0 else "FAIL")

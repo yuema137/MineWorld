@@ -667,8 +667,8 @@
         "depth_m": 0.45,
         "height_m": 0.45,
         "reach_m": {
-          "chair": 0.444957,
-          "stool": 0.491535
+          "chair": 0.445064,
+          "stool": 0.495385
         },
         "set": "chair",
         "sets_by_take": [
@@ -680,16 +680,16 @@
       {
         "clips": {
           "SitIdle.placed": {
-            "frames": 41,
+            "frames": 50,
             "left_clavicle_elevation": [
               0.1,
               0,
-              3.4,
-              26
+              3.5,
+              49
             ],
             "right_clavicle_elevation": [
-              -2.0,
-              26,
+              -2.1,
+              49,
               0.4,
               0
             ]
@@ -699,8 +699,8 @@
         "depth_m": 0.477,
         "height_m": 0.6893,
         "reach_m": {
-          "chair": 0.444957,
-          "stool": 0.491535
+          "chair": 0.445064,
+          "stool": 0.495385
         },
         "set": "stool",
         "sets_by_take": [
@@ -743,6 +743,12 @@
     "seat_mm": 20.0,
     "tolerances": "tools/character_pipeline/contact_tolerances.json",
     "tolerances_sha256": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
+    "clips_sha256": {
+      "sit_chair_lib.glb": "270476afecb9e9e1e34499f66ba5a75eb46ecd60c58f67ab1c8339422ea411a8",
+      "sit_chair_lib.json": "ad2546de3db1686813bf096876a0a51c77838694ad463232d5b988e905ce2eb7",
+      "sit_stool_lib.glb": "d237a5d7fb81739e03f2bf41e781fd8bb84788d5dfc3805c4699db9581c7bee7",
+      "sit_stool_lib.json": "50de020f100b9e9dcf1c3a72aa0322669414f13e6b8271aa28b43965b97b472e"
+    },
     "pass": true,
     "measured_by": "tools/character_pipeline/cast.py sit-gates (clients/3d-spike/tools/sit_gates.gd, every frame of SitDown, SitIdle and StandUp, the fit applied, foot grounding on; Godot 4.7.2-stable (official))"
   }

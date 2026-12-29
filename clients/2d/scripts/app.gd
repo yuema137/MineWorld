@@ -348,6 +348,7 @@ func _hud() -> void:
 	board_panel.form = MineWorldNoticeForm.new(talk_line, intents.compose)
 	add_child(board_panel)
 	status.board = board_panel
+	status.readers = readers
 	menu.aim_chosen.connect(_on_aim_chosen)
 	settings_menu = MineWorldSettingsMenu.new()
 	add_child(settings_menu)

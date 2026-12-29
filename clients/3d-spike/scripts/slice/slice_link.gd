@@ -63,6 +63,8 @@ signal observed(obs: MineWorldObservation)
 ## The player asked to say something to `target` (E facing them, or "talk" in their menu): the
 ## words are typed in the talk line (`SliceTalkLine`, PR 16g1), which sends them with `talk_to`.
 signal wants_words(target: String)
+## The player chose an act in a menu that needs a typed line: `affordance`, as offered (#1082).
+signal wants_line(affordance: Dictionary)
 
 ## The kinds of answer a result can be, by their catalog keys (S20).
 const RESULT_KINDS := {
@@ -117,9 +119,13 @@ var objects: SliceObjects
 ## When the drawn body must take the server's position (SD-E8, ARC-50). No
 ## other code moves the body to a server position (I-S14-4).
 var correction := SliceCorrection.new()
+## Keeps the body on this side of a doorway until the world has let it across (#857).
+var doorway := DoorwayHold.new()
 ## How many reports carried the wished stride (press-through), for the log and the probe.
 var press_reports := 0
 var _unknown_said := false
+## What the player was told of the connection's end, or null while it has not ended.
+var _ended: MineWorldText.Ref = null
 ## EntityId string -> the label last shown for it, so someone heard after they
 ## have left view is still named as they were seen
 var _labels := {}
@@ -198,7 +204,9 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	client.resolved.connect(_on_resolved)
 	client.refused.connect(_on_refused)
 	client.disconnected.connect(func(reason: String) -> void:
-		_say("disconnected: %s" % reason, "link.disconnected", {"reason": _shown_reason(reason)}, true))
+		_ended = null
+		_say_of_the_end("disconnected: %s" % reason, "link.disconnected", {"reason": _shown_reason(reason)})
+		_forget_pending())
 	things = SliceThings.new(self)
 	client.reconnecting.connect(func(_attempt: int) -> void: _forget_pending())
 	client.closing.connect(func(reason: String, _detail: String) -> void:
@@ -217,10 +225,23 @@ func _say(log_line: String, key: String, args: Dictionary = {}, notice := false,
 	said.emit(key, args, notice)
 
 
+## What the player is told when the connection is lost. Once it has ended, each further line is added to the one that
+## says so (#1104): there is one place for a message, and none of them may hide another.
+func _say_of_the_end(log_line: String, key: String, args: Dictionary, log_detail := "") -> void:
+	if _ended != null:
+		args = {"said": _ended, "more": MineWorldText.ref(key, args)}
+		key = "link.disconnected.more"
+	if _ended != null or key == "link.disconnected":
+		_ended = MineWorldText.ref(key, args)
+	_say(log_line, key, args, true, log_detail)
+
+
 func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
+	_ended = null
 	# A new world instance: what was learned of the last one, and drawn from it, is dropped.
 	instance = String(world.get("instance", ""))
 	if _instance != "" and instance != _instance:
+		place_names.reset()
 		layout.forget()
 		shells.forget()
 		shell_doors.forget()
@@ -299,6 +320,15 @@ func shown_text(id: String) -> String:
 	return MineWorldText.text(said.key) if said is MineWorldText.Ref else String(said)
 
 
+## The names of places the world disclosed, now or before.
+var place_names := MineWorldPlaceNames.new()
+
+
+## A place as the player reads it: its name, else its tags, else "" (`MineWorldPlaceNames.words`).
+func place_words(id: String) -> String:
+	return place_names.words(client.latest if client != null else null, id, layout.tags.get(id, []))
+
+
 ## A server's code as the player reads it: `reason.<code>` (S20 §3.6), as a
 ## catalog reference, or the readable form when the code is not one a catalog
 ## could hold.
@@ -369,6 +399,7 @@ func _scaled(scale: int) -> void:
 
 
 func _on_observed(obs: MineWorldObservation) -> void:
+	place_names.learn(obs)
 	observed.emit(obs)
 	if player != null:
 		var gait: Dictionary = obs.own_component("gait")
@@ -404,6 +435,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		_say(where, "link.in_place" if drawn else "link.in_place_undrawn",
 			{"place": shown_label(place)}, false, "place %s" % place)
 		here = place
+		doorway.moved_to(place, player)
 	_hear(obs)
 	_wear(obs)
 	# Nothing can be drawn in a place the layout has not bound to the scene.
@@ -427,6 +459,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 			player.global_position = to_scene(place, me) + Vector3(0, 0.02, 0)
 			player.velocity = Vector3.ZERO
 			player.end_glide()
+			doorway.forget()
 			_last_pos = player.global_position
 			# The facing it stands in is the baseline too: a body placed and never turned has
 			# nothing to report. Left at 0, any placed yaw over REPORT_TURN sent one spurious
@@ -651,14 +684,22 @@ func _physics_process(delta: float) -> void:
 	_since += delta
 	# A correction is being drawn, or its suspension holds: nothing is reported
 	# until every request sent before it is answered (ARC-50).
-	if not correction.may_report() or player.gliding():
-		return
+	var may_report := correction.may_report() and not player.gliding()
 	# Which of the world's places the body is in, by this slice's volumes and the
 	# places the layout bound them to. In the door's reveal it is in no volume,
 	# and there is nothing to report.
 	var volume := SliceShells.keep(world_root, SliceWorld.place_at(world_root, player.global_position),
 		layout.volumes.get(here, ""), player.global_position)
 	var at := layout.place_of_volume(volume)
+	if (volume == "" or at != "") and doorway.waits(player, here, at):
+		# Across the threshold: report the body on the far side, now, and keep it on this side until the
+		# answer. Whether the door may be crossed is the movement system's answer, not this client's.
+		if may_report and _since >= REPORT_GAP and doorway.asks(at):
+			doorway.asked(report_position(at), at, player)
+		doorway.hold(player)
+		return
+	if not may_report:
+		return
 	if at == "":
 		if volume != "" and not _unknown_said:
 			# a room no disclosed doorway has bound (a world without one)
@@ -667,8 +708,7 @@ func _physics_process(delta: float) -> void:
 				"link.no_passage", {"place": volume})
 		return
 	if at != here:
-		# Across the threshold: report the body on the far side, now. Whether the
-		# door may be crossed is the movement system's answer, not this client's.
+		# Accepted across, and not yet seen there: reported where the world let it.
 		if _since >= REPORT_GAP:
 			report_position(at)
 		return
@@ -734,6 +774,11 @@ func _press_room(place: String) -> float:
 		return REPORT_DIST
 	var ahead := _mm(to_world(place, player.global_position)).distance_to(correction.baseline) / 1000.0
 	return maxf(0.0, REPORT_MOST - ahead)
+
+
+## Where the world has the body, in the scene: the newest observation's own position.
+func _held_at() -> Vector3:
+	return to_scene(here, {"x": _prev_auth.x, "y": _prev_auth.y})
 
 
 ## Every request this connection sends, as the protocol module sent it: the
@@ -853,6 +898,9 @@ func say_held(target: String, words: Dictionary) -> void:
 	args["target"] = shown_label(target)
 	if args.has("who"):
 		args["who"] = shown_label(String(args["who"]))
+	if _ended != null:
+		_say_of_the_end("a line for %s was not sent" % display_label(target), words["key"], args, "target %s" % target)
+		return
 	_say("holding a line for %s: the world says talking is busy" % display_label(target), words["key"], args,
 		true, "target %s" % target)
 
@@ -881,10 +929,12 @@ func _on_resolved(token: String, action_id: String, result: Variant) -> void:
 	var what: String = req.get("action", _tokens.get(token, "?"))
 	answers.append({ "token": token, "action": what, "action_id": action_id, "result": kind,
 		"detail": result, "sent": last_sent_local.duplicate() })
+	player_seat.answered(token, kind == "accepted")
 	# A move answered other than accepted is not argued or retried: the next
 	# observation shows where the world holds the body, and the correction rule
 	# draws it there (`PROTOCOL.md` sec.6.2, ARC-50).
 	correction.answered(token, action_id)
+	doorway.answered(token, kind == "accepted", player, _held_at())
 	if kind == "accepted" and what == MOVE_ACTION:
 		return  # the steady stream of position reports; not worth a toast
 	var log_detail := "%s %s -> %s %s" % [what, token, kind, JSON.stringify(result)]
@@ -917,7 +967,9 @@ func _on_refused(code: String, token: String, _detail: String) -> void:
 	var req := intents.take(token)
 	answers.append({ "token": token, "action": req.get("action", _tokens.get(token, "?")),
 		"result": "refused", "code": code })
+	player_seat.answered(token, false)
 	correction.answered(token, "")
+	doorway.answered(token, false, player, _held_at())
 	if req.has("about"):
 		_say("refused (%s): %s" % [req["action"], code], "ui.result.refused",
 			{"action": _asked(req, false), "code": code}, true, "token %s" % token)
@@ -963,13 +1015,22 @@ func _asked(req: Dictionary, done: bool) -> Variant:
 		String(req.get("about", "")), done)
 
 
-## The connection dropped: every offer sent and not yet answered is said to be unknown, never resent
-## (D-16d-7). A talk's words are dropped with it.
+## The connection dropped: everything asked for and not yet answered is said to be unknown, never resent
+## (D-16d-7). So is a line of talk (#1133); its words are dropped with it.
 func _forget_pending() -> void:
-	for req in intents.drop_pending():
-		if req.has("about"):
-			_say("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
-				"ui.result.unknown", {"action": _asked(req, false)}, true)
+	doorway.forget()
+	_tell_unanswered()
+	# A request that finds the connection dead ends it from inside its own sending, and is noted only after that.
+	_tell_unanswered.call_deferred()
+	player_seat.connection_lost()
+
+
+func _tell_unanswered() -> void:
+	for noted: Dictionary in intents.drop_pending():
+		# What a key asked for is noted with its one subject, a person or a thing.
+		var req := noted.merged({"about": noted["target"]})
+		_say_of_the_end("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
+			"ui.result.unknown", {"action": _asked(req, false)})
 
 
 ## The position the body reports with an interaction: where it stands now, in the place it is drawn
