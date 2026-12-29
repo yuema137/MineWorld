@@ -11,7 +11,7 @@ const WILDCARD: &str = "[..]";
 /// paired in order, and only when the command printed exactly as many of them as the block expects: with more
 /// or fewer, nothing says which one a line stood for.
 pub fn successors(wanted: &[&str], printed: &[&str]) -> Vec<Option<usize>> {
-    let printed: Vec<String> = printed.iter().map(|line| numberless(line)).collect();
+    let printed: Vec<String> = printed.iter().map(|line| spaced(line)).collect();
     let kinds: Vec<Vec<usize>> = wanted.iter().map(|line| kind(line, &printed)).collect();
     kinds
         .iter()
@@ -26,9 +26,13 @@ pub fn successors(wanted: &[&str], printed: &[&str]) -> Vec<Option<usize>> {
 
 /// Whether line `i` of `wanted` may stand for line `j` of `printed` by its place: no `...` lies between it and the
 /// block's first line, or its last, and `j` is as far from the same end. Only for a line with neither a number nor
-/// a `[..]`: any other line has a kind, and a line of another kind in its place is not what it stood for.
+/// a `[..]`: any other line has a kind, and a line of another kind in its place is not what it stood for. Both begin
+/// with the same word, so that a sentence does not become the measurement now printed there.
 pub fn pinned(wanted: &[&str], printed: &[&str], i: usize, j: usize) -> bool {
     if wanted[i].contains(WILDCARD) || wanted[i].contains(|c: char| c.is_ascii_digit()) {
+        return false;
+    }
+    if wanted[i].split_whitespace().next() != printed[j].split_whitespace().next() {
         return false;
     }
     let from_the_top = i == j && !wanted[..i].contains(&ELISION);
@@ -36,9 +40,9 @@ pub fn pinned(wanted: &[&str], printed: &[&str], i: usize, j: usize) -> bool {
     from_the_top || from_the_bottom
 }
 
-/// The printed lines (numberless) of the same kind as `line`: for a line with a `[..]`, those that hold the most
-/// of its literal parts, and more than half; otherwise those that differ from it only in their numbers, or,
-/// where none does, those with the same text before their first number.
+/// The printed lines of the same kind as `line`. For a line with a `[..]`, those that hold the most of its literal
+/// parts, numbers included: all but one, and more than half. Otherwise those that differ from it only in their
+/// numbers, or, where none does, those with the same text before their first number.
 fn kind(line: &str, printed: &[String]) -> Vec<usize> {
     let having = |holds: &dyn Fn(&str) -> bool| -> Vec<usize> {
         (0..printed.len())
@@ -51,22 +55,27 @@ fn kind(line: &str, printed: &[String]) -> Vec<usize> {
     if line.contains(WILDCARD) {
         let parts: Vec<String> = line
             .split(WILDCARD)
-            .map(numberless)
-            .filter(|part| part.contains(char::is_alphabetic))
+            .map(spaced)
+            .filter(|part| part.contains(char::is_alphanumeric))
             .collect();
         let most = printed.iter().map(|line| held(&parts, line)).max();
         return most
-            .filter(|most| most * 2 > parts.len())
+            .filter(|most| most + 1 >= parts.len() && most * 2 > parts.len())
             .map_or_else(Vec::new, |most| having(&|line| held(&parts, line) == most));
     }
     let line = numberless(line);
-    let same = having(&|printed| printed == line);
+    let same = having(&|printed| numberless(printed) == line);
     if !same.is_empty() {
         return same;
     }
     label(&line).map_or_else(Vec::new, |wanted| {
-        having(&|printed| label(printed) == Some(wanted))
+        having(&|printed| label(&numberless(printed)) == Some(wanted))
     })
+}
+
+/// `line` with each run of blanks as one space.
+fn spaced(line: &str) -> String {
+    line.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// `line` with each run of digits as one `#` and each run of blanks as one space.

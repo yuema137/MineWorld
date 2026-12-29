@@ -502,13 +502,24 @@ MINEWORLD_WRITE_GUIDE=1 cargo test -p mineworld-cli --test guide the_guide_in_th
    place alone does not identify a line, so a changed line is replaced only by:
    - the printed line of the same kind. For a line without `[..]`, that is a line that differs from it only in its
      numbers, or, where there is none, a line with the same text before its first number (text that holds a letter).
-     For a line with `[..]`, it is the line that holds the most of its literal parts in order, numbers left out of
-     the comparison, and more than half of them. Several expected lines of one kind are paired in order. The command
-     must have printed exactly as many lines of the kind as the block expects;
+     For a line with `[..]`, it is the line that holds the most of its literal parts in order, their numbers
+     included, when it misses at most one of them and holds more than half. Several expected lines of one kind are
+     paired in order. The command must have printed exactly as many lines of the kind as the block expects;
    - for a line with neither a number nor a `[..]`, where no `...` lies between it and the block's first or last
-     line, and no printed line is of its kind: the printed line at the same distance from that end.
+     line: the printed line at the same distance from that end, when it begins with the same word.
    When neither exists for a changed line, nothing is guessed: the block is left as it was in the page and in its
-   mirror, and it fails naming the line, for a person to edit.
+   mirror, and it fails naming the line, for a person to edit. For a block whose lines are `...`, one line, `...`
+   (the last case: `...`, one line):
+
+   | The block shows | The command prints | Result |
+   | --- | --- | --- |
+   | `requests   talk accepted 360` | `requests   talk accepted 324`, `wall       0.2 s` | recorded: `requests   talk accepted 324` |
+   | `requests   buy accepted 4` | `requests   talk accepted 324`, `wall       0.2 s` | refused: no line of its kind |
+   | `seaside is not valid.` | `seats      ana`, `seaside is a valid World Pack.` | recorded by its place, the last line |
+
+   Limits, for the review of item 6: a number that names something is taken for a number that changed (`Day 3: 5
+   sold` becomes `Day 2: 7 sold` when that is the only such line printed), and a line with `[..]` may be replaced by
+   one that differs in one literal part, such as the event type.
    The recorded lines are checked against the output with the rules of §4.4 before they are written. If they would
    not match, a block with a `...` is left and fails in the same way; for any other block, snapbox's own overwrite
    record is written instead (its wildcards kept only up to the first line that differs). A wildcard a writer wants

@@ -65,10 +65,49 @@ fn a_stale_line_no_printed_line_clearly_stands_for_is_left_for_a_person() {
 #[test]
 fn a_line_with_no_elision_before_or_after_it_is_replaced_by_its_place() {
     assert_eq!(
-        recorded("old head\n...\nold end\n", "new head\na\nb\nnew end\n").as_deref(),
-        Ok("new head\n...\nnew end\n")
+        recorded(
+            "A run is over.\n...\nseaside is not valid.\n",
+            "A run began.\na\nb\nseaside is a valid World Pack.\n"
+        )
+        .as_deref(),
+        Ok("A run began.\n...\nseaside is a valid World Pack.\n")
     );
-    assert!(recorded("...\nrequests   buy accepted 4\n", RUN).is_err());
+    let printed = "head\nrequests   talk accepted 324\n";
+    assert!(recorded("...\nrequests   buy accepted 4\n", printed).is_err());
+}
+
+/// A changed sentence, and a new line that takes its place in the same run: the new line begins with another word.
+#[test]
+fn a_changed_sentence_does_not_become_the_new_line_in_its_place() {
+    let printed = "head\nThe shop has closed.\nwall       0.2 s\n";
+    assert!(recorded("...\nThe shop closed.\n", printed).is_err());
+    let expected = "town\n  people     ana, ben\n  seats      ana, ben\n...\nend\n";
+    let printed = "town\n  items      bread\n  people     ana, cai\n  seats      ana, cai\n  settlement none\nend\n";
+    assert!(recorded(expected, printed).is_err());
+}
+
+/// A number the writer left standing beside a `[..]` says which line is meant (chapter 08's weather at the start).
+#[test]
+fn a_pattern_is_compared_with_its_numbers() {
+    let expected = "...\n{\"id\":\"[..]\",\"at\":0,\"type\":\"weather\",[..]\"condition\":\"clear\"[..]\n...\n";
+    let rain =
+        "{\"id\":\"4\",\"at\":0,\"type\":\"weather\",\"place\":\"town\",\"condition\":\"rain\"}\n";
+    let clear = "{\"id\":\"9\",\"at\":21600,\"type\":\"weather\",\"place\":\"town\",\"condition\":\"clear\"}\n";
+    assert!(recorded(expected, &format!("{rain}{clear}end\n")).is_err());
+    assert_eq!(
+        recorded(expected, &format!("{rain}end\n")).as_deref(),
+        Ok(format!("...\n{rain}...\n").as_str())
+    );
+}
+
+/// Three of five literal parts are more than half, and still another change (chapter 10's pattern).
+#[test]
+fn a_pattern_may_miss_one_of_its_parts_and_no_more() {
+    let expected = "...\n{\"id\":\"[..]\",\"at\":[..],\"type\":\"tie\",[..]\"from\":\"close\"[..]\"to\":\"friend\"}[..]\n...\n";
+    let other = "{\"id\":\"3\",\"at\":5,\"type\":\"tie\",\"a\":{\"from\":\"stranger\",\"to\":\"known\"}}\nend\n";
+    assert!(recorded(expected, other).is_err());
+    let one_of_two = recorded("...\nshop [..] opened\n...\n", "shop 3 closed\nend\n");
+    assert!(one_of_two.is_err(), "one of two parts is not enough");
 }
 
 /// The whole path, on the page and on its mirror: a real run's changed lines are recorded, a block whose line the
