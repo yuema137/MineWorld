@@ -20,9 +20,9 @@ The 3D client already sends `walk-to` in one case: E on a seat that is too far a
    correction of more than 1 m is drawn at once (`Player.GLIDE_UP_TO`). Body and camera therefore stand still and
    then jump. **Measured** in Market Town on a GitHub runner (run 52527294615, `client_3d_sit_player`): on a walk
    of 14 m to a bench, ten jumps of 1.34 to 1.40 m and a last glide of 0.54 m.
-2. **The keys do not end the walk.** Read in the code, not measured: `SliceLink` sends no `move` while the walk lasts, so the world never hears
-   of the key. The keys do move the drawn body, and the next correction puts it back. `ARC-75` says that the
-   walker's own `move` always wins.
+2. **The keys do not end the walk.** Read in the code, not measured: `SliceLink` sends no `move` while the
+   walk lasts, so the world never hears of the key. The keys do move the drawn body, and the next correction puts
+   it back. `ARC-75` says that the walker's own `move` always wins.
 
 ## 2. What the player does and sees
 
