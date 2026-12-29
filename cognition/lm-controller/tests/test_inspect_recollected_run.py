@@ -287,6 +287,20 @@ def test_the_log_of_a_real_session_says_what_gave_way(session: Session) -> None:
     assert put_back
 
 
+def test_a_step_aside_for_somebody_is_perceived_and_is_on_no_page(session: Session) -> None:
+    """No pack words `gave-way`, for it is nothing to tell (`wordings-untold.txt`), so its name must not stand in for
+    a sentence either."""
+    for seat, stream in session.streams.items():
+        kinds = Counter(
+            json.loads(line)["event_type"]
+            for line in stream.read_text(encoding="utf-8").splitlines()
+        )
+        assert kinds["gave-way"], f"{seat} saw people make room"
+        for each in session.raw(seat):
+            page = {part: each["input"][part] for part in ("memory", "trigger", "situation")}
+            assert "gave-way" not in json.dumps(page)
+
+
 def test_a_quoted_row_is_counted_by_slot_and_apart_when_the_page_said_it_elsewhere(
     session: Session,
 ) -> None:
