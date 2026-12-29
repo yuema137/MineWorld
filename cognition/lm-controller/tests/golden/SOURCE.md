@@ -135,3 +135,9 @@ keeps is a design change; it re-captures from the code before that change and re
 - **The summary cassette was recorded again, 2026-12-29** (`LMS_RECORD=1`, a scripted answerer, no model). The older
   code already missed 4 of the 10 passes' recordings, and the change of sentence above missed all 10: each fell back to
   `consolidate`, quietly. The `fgc` arm of `s28a_renders.json` and `DIGEST` are captured from the new recording.
+- **How the world stood when it began is no moment, 2026-12-29.** Names stated at genesis are `ambient`, so the
+  `sections` of `s28a_renders.json`, all 36 `views` and `DIGEST` moved, and the summary cassette was recorded again, each
+  from this change's own code. With names left out of the rule, that code gave the `s28a_renders.json` from before.
+  The test facts of play also stopped claiming genesis as their cause, and a held record carries its fact's
+  fingerprint, so `views` and `DIGEST` move for that alone: with the fingerprints aside, the older code gives the same
+  summary dump for the old and the new facts.

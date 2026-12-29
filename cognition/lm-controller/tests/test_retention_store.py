@@ -86,7 +86,7 @@ def test_each_renderer_sets_the_base_importance_of_the_design_table() -> None:
     ]
     rows = _l0(facts)
     expected = {
-        "1": 500,  # named
+        "1": 50,  # a name already known when the world began
         "10": 700,
         "11": 600,
         "12": 200,
