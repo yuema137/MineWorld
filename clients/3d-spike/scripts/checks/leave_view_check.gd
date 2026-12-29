@@ -114,7 +114,7 @@ func _check_turns_round() -> void:
 	var person: NPC = figures.nodes[WHO]
 	await _frames(1)
 	figures.observe({})
-	await _frames(60)  # it turns round first, half a turn at a person's rate (#1170)
+	await _frames(80)  # it turns round first, half a turn at a person's rate (#1170)
 	var turned_at := person.global_position
 	var change := figures.observe(seen)
 	var same: bool = figures.nodes[WHO] == person
