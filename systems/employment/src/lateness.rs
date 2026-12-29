@@ -171,7 +171,7 @@ pub(crate) fn deduction(
         Visibility::Participants,
     )
     .about(vec![who, employer.entity_id()])
-    .with_participants(vec![who, employer.entity_id()])
+    .with_participants(vec![who])
 }
 
 /// The staff of the manager `manager` whose lateness may still be penalized at the read's instant, in

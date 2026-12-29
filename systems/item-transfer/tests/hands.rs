@@ -111,7 +111,14 @@ fn a_full_person_puts_a_thing_down_and_a_second_person_present_sees_it_and_picks
         "{:?}",
         done.result()
     );
-    assert_eq!(done.events()[0].participants(), &[cafe, bob]);
+    let picked = &done.events()[0];
+    assert_eq!(
+        picked.participants(),
+        &[bob],
+        "the place is where it happened, not somebody who took part (#1112)"
+    );
+    assert_eq!(picked.subjects(), &[cafe, bob]);
+    assert_eq!(picked.place().map(|place| place.entity_id()), Some(cafe));
     assert_eq!(town.holdings("bob"), owned(&[("apple", 1), ("coffee", 1)]));
     assert!(
         town.holdings("cafe").is_empty(),

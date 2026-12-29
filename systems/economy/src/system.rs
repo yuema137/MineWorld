@@ -648,7 +648,7 @@ fn answer(world: &WorldRead<'_>, due: &WageDue) -> Emission {
         Visibility::Participants,
     )
     .about(vec![employee, employer])
-    .with_participants(vec![employee, employer])
+    .with_participants(vec![employee])
 }
 
 /// The answer to a `wage-deduction-due` (`ARC-287`): the payment, employee → employer, heard by the two
@@ -675,7 +675,7 @@ fn deduct(world: &WorldRead<'_>, due: &WageDeductionDue) -> Emission {
         Visibility::Participants,
     )
     .about(vec![employee, employer])
-    .with_participants(vec![employee, employer])
+    .with_participants(vec![employee])
 }
 
 impl PerceptionProvider for EconomySystem {

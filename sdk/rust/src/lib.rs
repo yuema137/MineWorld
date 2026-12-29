@@ -17,6 +17,7 @@
 //!                   function, and the types other packs implement it with (ARC-62)
 //! advance           AdvanceStop: how a host learns when a single-player advance stops, from the
 //!                   state a pack owns, and its catalog (an extension line; ARC-374)
+//! participants      the people among the entities a fact concerns, for its envelope (ARC-43)
 //! interactions      a pack's section of the World's Interaction List: InteractionSection,
 //!                   parameters!, interactions!, and the lookups permits / parameters / consequence
 //!                   (ARC-63 … ARC-65)
@@ -41,6 +42,7 @@ pub mod advance;
 mod installed;
 pub mod interactions;
 mod pack;
+pub mod participants;
 mod section;
 pub mod wording;
 

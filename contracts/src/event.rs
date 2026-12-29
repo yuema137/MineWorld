@@ -435,7 +435,8 @@ impl<P> EventEnvelope<P> {
 
     /// Names the entities that took part without necessarily being what the fact is about: those
     /// present at a conversation, in a room, at a meal. This is also the audience
-    /// [`Visibility::Participants`] refers to.
+    /// [`Visibility::Participants`] refers to, and whom a person remembers having been with. A place
+    /// or an organization that the fact concerns takes no part in it: it is one of its subjects.
     #[must_use]
     pub fn with_participants(mut self, participants: Vec<EntityId>) -> Self {
         self.participants = participants;

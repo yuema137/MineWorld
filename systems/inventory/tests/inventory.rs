@@ -371,9 +371,9 @@ fn production_and_consumption_through_the_constructors_change_one_holder_by_the_
         "the last tea is gone, and no zero entry is left"
     );
 
-    for (done, event_type, holder) in [
-        (&made, ItemsProduced::EVENT_TYPE, kiosk),
-        (&used, ItemsConsumed::EVENT_TYPE, alice),
+    for (done, event_type, holder, takes_part) in [
+        (&made, ItemsProduced::EVENT_TYPE, kiosk, vec![]),
+        (&used, ItemsConsumed::EVENT_TYPE, alice, vec![alice]),
     ] {
         let facts: Vec<&EventEnvelope> = done
             .events()
@@ -382,7 +382,12 @@ fn production_and_consumption_through_the_constructors_change_one_holder_by_the_
             .collect();
         assert_eq!(facts.len(), 1, "one {event_type} fact");
         assert_eq!(*facts[0].visibility(), Visibility::Participants);
-        assert_eq!(facts[0].participants(), &[holder], "the holder alone");
+        assert_eq!(facts[0].subjects(), &[holder], "about the holder alone");
+        assert_eq!(
+            facts[0].participants(),
+            takes_part,
+            "a holder takes part only as a person (#1120)"
+        );
         assert!(
             matches!(facts[0].caused_by(), Causation::Action(_)),
             "caused by the request that decided it"

@@ -88,7 +88,7 @@ impl AuthoredSection for InventorySystem {
                     .ok_or(Rejection::PreconditionFailed)?;
                 let item = ItemId::new(item, EntityType::Item)
                     .map_err(|_| Rejection::PreconditionFailed)?;
-                Ok(stocked(subject, item, count))
+                Ok(stocked(world, subject, item, count))
             })
             .collect()
     }
