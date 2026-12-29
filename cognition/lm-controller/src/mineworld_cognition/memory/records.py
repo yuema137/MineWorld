@@ -69,9 +69,10 @@ class EventRange(CognitionModel):
 
 
 class Citation(CognitionModel):
-    """The facts a line stands for: sorted, disjoint ranges, at least one."""
+    """The facts a line stands for: sorted, disjoint ranges. Empty only for a line that states what the world
+    discloses now and no perceived fact establishes (`SectionLine`, `ARC-400`)."""
 
-    ranges: Annotated[tuple[EventRange, ...], Field(min_length=1)]
+    ranges: tuple[EventRange, ...]
 
     @model_validator(mode="after")
     def _sorted_and_disjoint(self) -> Citation:
@@ -94,7 +95,9 @@ class Citation(CognitionModel):
         return Citation(ranges=(EventRange(first=first, last=last),))
 
     def token(self) -> str:
-        """`[#1890-1907]`, `[#1890]`, or several comma-separated: what a line ends with."""
+        """`[#1890-1907]`, `[#1890]`, or several comma-separated: what a line ends with. Nothing for no fact."""
+        if not self.ranges:
+            return ""
         return "[" + ",".join(r.token() for r in self.ranges) + "]"
 
 

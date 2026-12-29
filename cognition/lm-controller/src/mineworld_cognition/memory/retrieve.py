@@ -8,7 +8,9 @@ reached; a line that does not fit is not emitted, even in part:
   them, other than the line just heard: the first `WITH_FIRST` (the first words, which `consolidate` keeps)
   and then the newest, shown oldest first;
 - **L3** stable facts: the counterparts met most often (ties: the earliest first meeting, then the
-  entity id string);
+  entity id string). When the world discloses standing ties in words (`RecallQuery.ties`, `ARC-400`), the
+  people the query names come first, then the other ties in their record's order, then the rest as above;
+  a tie's line holds the owner's words, and is shown before any fact names the person;
 - **L2** chapters, newest first;
 - **L1** episodes: first those with a counterpart the query names, newest first; then, for the trigger's
   words, those holding a notable record FTS5 (or `LIKE`) matches, ranked by the number of distinct terms
@@ -35,7 +37,12 @@ from pydantic import Field
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.chapters import chapters
 from mineworld_cognition.compress.episodes import load_episodes
-from mineworld_cognition.compress.stable import stable_facts, stable_text
+from mineworld_cognition.compress.stable import (
+    stable_facts,
+    stable_facts_about,
+    stable_text,
+    tie_text,
+)
 from mineworld_cognition.compress.summarize import DAY_S, clock, day_number
 from mineworld_cognition.memory import fts, provenance
 from mineworld_cognition.memory.home import SeatView
@@ -50,6 +57,7 @@ from mineworld_cognition.memory.records import (
     event_of,
 )
 from mineworld_cognition.memory.render.conversation import EXCHANGE_KINDS
+from mineworld_cognition.memory.render.worded import read
 from mineworld_cognition.memory.scopes.interface import RecallQuery as RecallQuery
 from mineworld_cognition.memory.scopes.interface import SectionKey
 from mineworld_cognition.memory.scopes.interface import SectionLine as SectionLine
@@ -348,7 +356,7 @@ def retrieve(
     names = NameBook.load(store)
     speaker = None if query.speaker is None else names.person(query.speaker)
     lines: list[SectionLine] = _with(store, query, speaker, budgets)
-    lines += _stable(store, names, budgets)
+    lines += _stable(store, query, names, budgets)
     lines += _chapters(store, budgets)
     shown = _episodes(store, query, budgets)
     lines += shown.lines
@@ -439,10 +447,26 @@ def _with(
     return section.lines
 
 
-def _stable(store: SeatView, names: NameBook, budgets: Budgets) -> list[SectionLine]:
+def _stable(
+    store: SeatView, query: RecallQuery, names: NameBook, budgets: Budgets
+) -> list[SectionLine]:
     section = _Section("L3", budgets)
-    for fact in stable_facts(store, section.budget.lines):
-        if not section.offer(stable_text(fact, names), fact.citation()):
+    met = {fact.entity: fact for fact in stable_facts(store, section.budget.lines)}
+    words = {tie.entity: read(tie.words, names).text for tie in query.ties}
+    order = list(met)
+    if words:
+        met |= stable_facts_about(store, {*query.counterparts, *words})
+        present = [person for person in query.counterparts if person in words or person in met]
+        order = list(dict.fromkeys([*present, *words, *order]))
+    for person in order:
+        fact = met.get(person)
+        if person in words:
+            text = tie_text(person, words[person], fact, names)
+        elif fact is not None:
+            text = stable_text(fact, names)
+        else:
+            continue
+        if not section.offer(text, Citation.of() if fact is None else fact.citation()):
             break
     return section.lines
 

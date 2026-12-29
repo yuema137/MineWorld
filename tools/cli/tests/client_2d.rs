@@ -465,7 +465,11 @@ async fn reconnects_to_a_restarted_world_and_to_a_replaced_one() {
             tagged(lines, "EVIDENCE ")
                 .iter()
                 .any(|e| e.get("self").is_some())
-                && lines.iter().filter(|l| l.starts_with("RESULT ")).count() >= 3
+                && tagged(lines, "RESULT ")
+                    .iter()
+                    .filter(|answer| answer["result"].get("accepted").is_some())
+                    .count()
+                    >= 3
         })
         .await;
     if let Some(selfie) = evidence(&drive.lines(), "self").first() {
@@ -752,8 +756,12 @@ async fn an_unavailable_walk_is_still_asked_for() {
 }
 
 /// `pr-research-parity.md` §4.6, D-RP-7 (M-a6): the client draws a walk at the speed the world walks
-/// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %, measured against the wall
-/// clock over the frames the drawn body moved. A client that drew every walk at one constant speed
+/// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %. Each step is divided by the
+/// engine's time for the frame that drew it, and the engine's time is held against the wall clock over the
+/// whole walk (`_drawn_walk` in the client's `drive.gd`). No single step may be longer than the speed allows
+/// in 1/30 s, whatever its frame took. For the speed, a frame over 1/30 s is left out; when those are more
+/// than the frames measured, or most of the walk went by in frames over 0.1 s, the test is INCONCLUSIVE and
+/// fails, because the rest would not speak for the walk. A client that drew every walk at one constant speed
 /// fails at one scale or the other.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
@@ -780,10 +788,24 @@ async fn a_walk_is_drawn_at_the_worlds_speed_times_the_scale() {
             "{scale}x: read the disclosed speed: {drawn}"
         );
         let want = world * f64::from(scale);
-        let median = drawn["median_m_s"].as_f64().expect("a speed");
+        let longest = drawn["longest_m"].as_f64().expect("longest_m");
         assert!(
-            drawn["frames"].as_u64() >= Some(10) && (median - want).abs() <= 0.05 * want,
-            "{scale}x: drawn at {median:.3} m/s, the world's {want:.3} m/s ± 5 %: {drawn}"
+            longest <= want / 30.0 * 1.01,
+            "{scale}x: one step was {longest:.3} m long; {want:.3} m/s allows {:.3} m in 1/30 s: {drawn}",
+            want / 30.0
+        );
+        assert!(
+            drawn["stalls"].as_u64().expect("stalls") <= drawn["frames"].as_u64().expect("frames"),
+            "INCONCLUSIVE: {scale}x: this machine was too slow to measure the walk: most frames took over 1/30 s: {drawn}"
+        );
+        assert!(
+            drawn["gap_s"].as_f64().expect("gap_s") <= drawn["wall_s"].as_f64().expect("wall_s"),
+            "INCONCLUSIVE: {scale}x: this machine was too slow to measure the walk: most of it went by in frames over 0.1 s: {drawn}"
+        );
+        let speed = drawn["speed_m_s"].as_f64().expect("a speed");
+        assert!(
+            drawn["frames"].as_u64() >= Some(10) && (speed - want).abs() <= 0.05 * want,
+            "{scale}x: drawn at {speed:.3} m/s, the world's {want:.3} m/s ± 5 %: {drawn}"
         );
         let strides = log.lock().expect("log").strides.len();
         assert_eq!(strides, 15, "{scale}x: 19 m at 1.34 m a stride");

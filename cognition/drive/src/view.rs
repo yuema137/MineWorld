@@ -19,11 +19,16 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::motive::{Motive, PerMotive};
+use crate::serves::PICK_UP;
 
 /// `motivation`'s record of my urges, by its component type.
 const MOTIVES: &str = "motives";
 /// `economy`'s list of the world's shops and their signs. This crate names no market crate (`ARC-35`).
 const SHOP_STOCK: &str = "shop-stock";
+/// `inventory`'s record of what I hold.
+const HOLDINGS: &str = "holdings";
+/// Why I can take nothing: my hands are full.
+const CANNOT_CARRY: &str = "cannot-carry";
 /// `home`'s record of where I live.
 const HOME: &str = "home";
 
@@ -34,7 +39,7 @@ pub struct Offered {
     pub act: String,
     /// Whom or what it is offered against.
     pub target: Option<EntityId>,
-    /// The kind it names, for `eat`, `drink` and `buy`.
+    /// The kind it names, for `eat`, `drink`, `buy`, `pick-up` and `put-down`.
     pub item: Option<ItemId>,
     /// Whether the world stated its whole payload.
     pub complete: bool,
@@ -75,6 +80,13 @@ pub struct View {
     pub out_of_reach: BTreeSet<EntityId>,
     /// The kinds that nourish me.
     pub nourishing: BTreeSet<ItemId>,
+    /// How many of each kind I hold.
+    pub held: BTreeMap<ItemId, u32>,
+    /// Whether something that nourishes me lies here, whether or not I have a hand free for it.
+    pub food_lies_here: bool,
+    /// Whether I can carry no more. No shop could sell me anything, and I know it wherever I am. What a shop or its
+    /// prices refuse me is not kept: the next one may differ.
+    pub hands_full: bool,
 }
 
 /// The part of the `motives` record this reads: the band, never the intensity.
@@ -104,6 +116,27 @@ struct Shop {
 
 const fn yes() -> bool {
     true
+}
+
+#[derive(Deserialize)]
+struct Holdings {
+    held: Vec<Held>,
+    /// The most I can carry, every kind together.
+    #[serde(default)]
+    capacity: Option<u32>,
+}
+
+impl Holdings {
+    fn full(&self) -> bool {
+        let carried: u32 = self.held.iter().map(|line| line.count).sum();
+        self.capacity.is_some_and(|most| carried >= most)
+    }
+}
+
+#[derive(Deserialize)]
+struct Held {
+    item: ItemId,
+    count: u32,
 }
 
 #[derive(Deserialize)]
@@ -140,6 +173,18 @@ impl View {
             let entity = observation.entity(*person);
             entity.is_some_and(|entity| entity.location().map(|at| at.place()) == here)
         };
+        let nourishing: BTreeSet<ItemId> = own(observation)
+            .map(|felt| {
+                felt.kinds
+                    .iter()
+                    .chain(&felt.nourishment)
+                    .filter(|kind| kind.hunger > 0)
+                    .map(|kind| kind.item)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let holdings = record::<Holdings>(observation, HOLDINGS);
+        let hands_full = holdings.as_ref().is_some_and(Holdings::full);
         Self {
             asleep: i_sleep(observation),
             bands: bands(observation),
@@ -202,16 +247,17 @@ impl View {
                     theirs.is_none()
                 })
                 .collect(),
-            nourishing: own(observation)
-                .map(|felt| {
-                    felt.kinds
-                        .iter()
-                        .chain(&felt.nourishment)
-                        .filter(|kind| kind.hunger > 0)
-                        .map(|kind| kind.item)
+            held: holdings
+                .map(|mine| {
+                    mine.held
+                        .into_iter()
+                        .map(|line| (line.item, line.count))
                         .collect()
                 })
                 .unwrap_or_default(),
+            food_lies_here: food_lies_here(observation, &nourishing),
+            hands_full,
+            nourishing,
         }
     }
 
@@ -256,7 +302,23 @@ fn offers(observation: &Observation<Value>) -> BTreeSet<Offered> {
         .collect()
 }
 
-/// The kind a complete offer names: `eat`, `drink` and `buy` do.
+/// Whether a `pick-up` of a kind in `nourishing` is offered, or refused only because my hands are full.
+fn food_lies_here(observation: &Observation<Value>, nourishing: &BTreeSet<ItemId>) -> bool {
+    let within_reach = |offer: &&Affordance<Value>| {
+        offer.is_available()
+            || matches!(offer.unavailable_reason(),
+                Some(Rejection::System { code, .. }) if code.as_str() == CANNOT_CARRY)
+    };
+    observation
+        .affordances()
+        .iter()
+        .filter(|offer| offer.action_type().as_str() == PICK_UP)
+        .filter(within_reach)
+        .filter_map(item_named)
+        .any(|item| nourishing.contains(&item))
+}
+
+/// The kind a complete offer names: `eat`, `drink`, `buy`, `pick-up` and `put-down` do.
 pub(crate) fn item_named(offer: &Affordance<Value>) -> Option<ItemId> {
     serde_json::from_value(offer.payload()?.get("item")?.clone()).ok()
 }

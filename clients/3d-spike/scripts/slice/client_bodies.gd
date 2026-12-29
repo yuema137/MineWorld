@@ -11,7 +11,7 @@
 ##
 ## Every number here is the server's (the floor, each solid's footprint and
 ## height) or a size of something built (the perimeter wall's thickness and
-## height, the gap at a doorway). None is a rule: nothing here decides what may
+## height, which also stops the body at a solid; the gap at a doorway). None is a rule: nothing here decides what may
 ## be done.
 ##
 ## A place without `place-shape` -- a world without bodies -- builds nothing.
@@ -88,9 +88,17 @@ static func build(where: String, shape: Dictionary, passages: Array, layout: Sli
 			if typeof(s) != TYPE_DICTIONARY:
 				continue
 			var height := float(s.get("height", 0)) / 1000.0
-			# a solid is drawn (SliceFurnishings, I-FD-5), so the camera boom meets it too
-			_box(root, where, layout, base_y, _mm(s.get("min", {})), _mm(s.get("max", {})), 0.0, height,
-				"Solid%d" % i, Build.LAYER_DISCLOSED | Build.LAYER_CAMERA)
+			# The world lets nobody walk through a solid, so for the body it is as high as a wall: over a box of its
+			# own height the capsule rode up from a step beside it (#1012). Under about 75 mm the world's own sweep
+			# would probably slide over a solid, and this stops the body; the bundled worlds have none under 213 mm.
+			_box(root, where, layout, base_y, _mm(s.get("min", {})), _mm(s.get("max", {})), 0.0,
+				maxf(height, WALL_TALL), "Solid%d" % i)
+			# a solid is drawn (SliceFurnishings, I-FD-5), so the camera boom meets it, at its own height and where
+			# its piece is drawn: on the terrain, if there is one
+			var foot := SliceFurnishings.foot_of(layout.to_scene(where, {"x": 0, "y": 0}), shape,
+				String(s.get("furnishing", "")), layout.depiction)
+			_box(root, where, layout, foot, _mm(s.get("min", {})), _mm(s.get("max", {})), 0.0, height,
+				"Solid%dSeen" % i, Build.LAYER_CAMERA)
 			i += 1
 	return root
 

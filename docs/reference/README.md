@@ -9,7 +9,7 @@ Every field a World Pack's files may set, generated from the code that reads the
 | Page | What it lists |
 | --- | --- |
 | [world-pack.md](world-pack.md) | `world.yaml`, `people/<key>.yaml`, `places/<key>.yaml`, `items/<key>.yaml`, `organizations/<key>.yaml` |
-| [sections.md](sections.md) | `gait`, `name`, `persona`, `routine`, `item`, `holdings`, `economy`, `job`, `body`, `fishing`, `appearance`, `attributes`, `sit-points`, `needs`, `notices`, `price-survey`, `home` |
+| [sections.md](sections.md) | `gait`, `knows`, `name`, `persona`, `routine`, `item`, `holdings`, `economy`, `job`, `body`, `fishing`, `appearance`, `attributes`, `sit-points`, `needs`, `notices`, `price-survey`, `home` |
 | [configure.md](configure.md) | `configure/classes.yaml`, `configure/packages.yaml`, `configure/movement.yaml`, `configure/economy.yaml`, `configure/calendar.yaml`, `configure/weather.yaml`, `configure/happenings.yaml`, `configure/governance.yaml`, `configure/attributes.yaml`, `configure/notices.yaml`, `configure/messages.yaml` |
 | [interaction-list.md](interaction-list.md) | `configure/conversation.yaml`, `configure/group-activity.yaml`, `configure/relationships.yaml`, `configure/employment.yaml`, `configure/posture.yaml`, `configure/sleep.yaml`, `configure/needs.yaml`, `configure/motivation.yaml`, `configure/recollection.yaml` |
 | [decisions.md](decisions.md) | `decisions.yaml` |
@@ -59,6 +59,7 @@ The same schemas, as JSON Schema files an editor's YAML support can read, are in
 - [`schema/section-home.schema.json`](schema/section-home.schema.json)
 - [`schema/section-item.schema.json`](schema/section-item.schema.json)
 - [`schema/section-job.schema.json`](schema/section-job.schema.json)
+- [`schema/section-knows.schema.json`](schema/section-knows.schema.json)
 - [`schema/section-name.schema.json`](schema/section-name.schema.json)
 - [`schema/section-needs.schema.json`](schema/section-needs.schema.json)
 - [`schema/section-notices.schema.json`](schema/section-notices.schema.json)

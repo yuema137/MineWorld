@@ -1019,6 +1019,20 @@ MERGE AUTHORITY:         never without explicit authorization
   the keys are held). **DEV-a-2** — it had no issue; opened #857 (3D client: hold the body at a doorway until the
   crossing is accepted). **RP-a interaction** — recorded in this design's §10 and in `pr-research-parity.md` §9:
   whichever of RP-a and LT-a lands second moves `turned_away`, M-a1, M-a2 and M-a6 into `clock.rs`.
+- 2026-12-28, **N1 done** (#858): the 2D client's held keys no longer ask for a refused crossing at every answer. They
+  repeat it every 5 s of wall time, so the player is shown the answer again and walks in once there is room; at once after
+  a release, or after the body went away from that doorway and back. `clients/shared/doors/refused_doors.gd` holds that
+  memory for both clients; it is input repeat and never looks at the reason. Review #1029: F1 (the fault stayed at x8 and
+  faster), F2 (stuck without knowing why), F3 (a dropped connection), F6 (released and pressed before the answer) are
+  repaired; F4: the body also waits on this side while the first crossing is being answered. `client_2d_occupancy` measures
+  that the drawn body never passes the doorway's own point (`beyond_door_m` ≤ 0), in place of the footprint measure
+  left INCONCLUSIVE in C4: in this fixture the shop's footprint covers the street in front of its door, so the body holds
+  about 1.8 m short of it.
+  The test of somebody leaving found one more fault: the body waits less than a report's travel ahead of where the world has
+  it, so the world could have it more than a stride from the doorway and refuse every repeat. The client now reports where
+  it stands before it asks. Second review of #1029: `walker_doors_check.gd` holds a real key against a stand-in server with a
+  delay, and catches both mutants the server test could not; past the doorway's point, walking slantwise, the body no longer
+  goes on into the full place.
 
 - 2026-12-14, **DEV-a-9 implementation — people passing through may cross (§3.3a, `ARC-394` note).**
   `systems/bodies/src/occupancy.rs`: `admits` reads the walker's route from movement's `Walking::legs` (by type, as
@@ -1075,6 +1089,11 @@ Deviations from this design found in implementation:
   LT-a) that holds the body on the near side of a doorway until a crossing `move` is accepted, as 2D does; LT-a's
   C4 tests the 2D door hold and records the 3D gap. **B.** widen LT-a to change the 3D slice link. Recommendation:
   **A**. C4's 3D door-hold S-test is not written until ruled.
+  **Done 2026-12-28 (#857).** Measured first on main with #1013 and #1015 in: at a full door the held key drew the body up
+  to 0.125 m past the doorway, again and again (14 crossings asked in 8 s). Now `doorway_hold.gd` takes the crossing step
+  back until the server's answer: an accepted crossing puts the body where it had stepped, a refused one leaves it on
+  the near side, and held keys repeat the request every 5 s, by the memory both clients share (#858). `client_3d_occupancy` samples every frame at the shop's full
+  door and at the hall's open one: never past the edge before the answer, never in a solid or a person.
 - **DEV-a-3 (bounded): the IBC factors are read from Washington's adopted text of the 2021 IBC (WAC 51-54A-1004),
   because the ICC viewer refuses automated reads.** Evidence: C0-8. Every factor matches §3.2; no row stays
   unverified, so the `bodies-occupancy-unverified` refusal has no row to apply to and is not implemented.

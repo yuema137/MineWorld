@@ -108,7 +108,7 @@ reads it.
   captures.
 - A look key and a character id are each 1–48 bytes of `a`–`z`, `0`–`9` and `-`. A character id names
   the directory `characters/cast/<id>/` in this pack (its `character.yaml`, provenance, brief and
-  approved references; `ARC-93` once S26-c1 records it) and the client resource directory of §1.
+  approved references; `ARC-93`) and the client resource directory of §1.
 - A key the client does not know is ignored with a warning, so a newer pack degrades rather than fails.
   The default pack is held to no unknown key by `scripts/check_cast.py`.
 
@@ -275,7 +275,7 @@ read by `scripts/slice/furnishings.gd`, the one script that draws furnishings.
 | `tint`, `parts` | as `SliceProps.put` takes them: a colour multiplier, and the members of a variant set to keep |
 | `dressing` | hand-scale props that follow the piece (cups on a table): a list of sets, each a list of props. One set is chosen by FNV-1a 32 of `<place id>/<furnishing key>`, so a piece keeps its cups and a moved table carries them. Each prop: `at` = `[x, z]` metres in the model's own frame, `up` = metres above the floor, `yaw_md` relative to the model; its mount is `surface`. Dressing is never a solid (`ARC-306` 1) |
 | `repeat` | `true`: the model is copied along the longer side of the piece's own solids, evenly, as many times as its drawn length fits (rounded): a 3.1 m bench of a 1.5 m model is two benches end to end (S33-f) |
-| `form` | instead of `model`, for a piece the library has no model of (S33-f): a generic form built over the piece's own solids in `material` (a texture slug) and `tint` — `table`: a top `top_m` thick at the solid's height on four legs `leg_m` square; `bench`: the same, a backless seat a sitter may face either way; `hull`: a boat's hull tapered to a bow on the side it faces, on a cradle `cradle_m` tall. Dressing follows a form as it follows a model |
+| `form` | instead of `model`, for a piece the library has no model of (S33-f): a generic form built over the piece's own solids in `material` (a texture slug) and `tint` — `table`: a top `top_m` thick at the solid's height on four legs `leg_m` square; `bench`: the same, a backless seat a sitter may face either way; `hull`: a boat's hull tapered to a bow on the side it faces, on a cradle `cradle_m` tall; `stone`: a boulder that fills the solid, `sunk_m` deep in the ground; `pump`: an iron hand pump on a base of `material`, its spout on the side it faces. Dressing follows a form as it follows a model |
 | `piece` | instead of `model`: a station piece (`StationPieces.furnishing`, §9.1) built to the furnishing's disclosed solids -- their footprint, in the piece's own frame, and their height. `bench_row` draws a 6 m bench row on its 6 × 0.6 m solid and a 1.9 m bench on its own; `kiosk` draws a news kiosk that shows open or shut by `MineWorldStationState`. The piece's front is −Z, so `front_md` is `0` |
 | `style` | with `piece`: the materials, `oak` (the depot's) or `timber` (a halt's) |
 
@@ -346,9 +346,10 @@ walls (`ARC-52`).
 
 | Case | Binding |
 | --- | --- |
+| the street, where its entry has a declared frame (`frame.origin_m`) | at that frame, at the height of the lowest sill of all the doors the depiction draws, whichever place is seen first and whichever doorway leads to it. A first place whose door sign names another drawn room (a platform behind its station's hall) binds that room, not the street. So every place lies at the same point in every game (#1199, `scripts/checks/same_places_check.gd`) |
 | a doorway that lands on no drawn door | a SHELL glued at the passage: origin = origin(from) + here − there (16f-b) |
 | a doorway that lands on a drawn **closed** door (a `doors` row with no room behind it, §8) | a SHELL with its doorway on the door's in-point, exactly as an enterable door's room: origin = in_point(door) − there (R-1) |
-| the seat's **first** place is one no entry is a candidate for | the depiction's one STREET entry with a declared frame binds the street at that frame, through the passage whose door sign names it. The place is then bound from the street side by the two rows above (R-2). With no framed street, or no passage to it, the place anchors at the scene's origin as a SHELL |
+| the seat's **first** place is one no entry is a candidate for | the depiction's one STREET entry with a declared frame binds the street as above, through the passage whose door sign names it. The place is then bound from the street side by the two rows above (R-2). With no framed street, or no passage to it, the place anchors at the scene's origin as a SHELL |
 | a place that discloses no `place-shape` | not drawn: the player's loading layer ends on the worded `link.in_place_undrawn` state (`SliceLink.is_known`), and the body is placed by the first observation of a drawn place |
 
 A closed door a shell is bound behind is made a passage (`scripts/places/shell_doors.gd`,
@@ -357,6 +358,8 @@ A closed door a shell is bound behind is made a passage (`scripts/places/shell_d
 - Every art collider and occluder that meets the passage is switched off. The passage is the box from the
   door's sill to its in-point, the disclosed colliders' gap wide and their walls high. Once the shell is
   drawn, the same is done for the shell's room.
+- The room's drawn walls then stop the camera and the pointing ray in the art's place. Each is cut only at the
+  doorways that open in it, as it is drawn, so a door near a corner leaves the wall round the corner whole.
 - A threshold is drawn through the door's reveal: a `Build.step` from the sill to the room's inner face, its
   top at the drawn ground outside, walked onto from the room by its walk aid, in the shell's floor style.
 - The depiction's art drawn wholly inside the passage box is hidden: the leaf, its glazing and its reveal
@@ -440,8 +443,8 @@ corner. Every block marked *cited* needs a non-empty `source`.
   "lights"?: [{"at_mm", "up_m" (0…`storey_m`], "energy" (0…16], "range_m" (0…30], "colour"?}] (≤ 8)}`. Only a
   building that `depicts` a place has one (`DEPICTION_MALFORMED`). The room is the footprint less half the
   wall's thickness: the floor's finish lies 6 mm over the lowest ground under the footprint, the ceiling one
-  `storey_m` above it. A **fitting** is a part of the room's shell that the world states as a solid naming no
-  furnishing — an oven wall, a fitted counter, a stair — drawn as a block from the ground under its centre to
+  `storey_m` above it. The floor is ground, as a platform is: people and furnishings stand on it. A **fitting** is a part of the room's shell that the world states as a solid naming no
+  furnishing — an oven wall, a fitted counter, a stair — drawn as a block from the floor to
   `height_m`, in its material, and colliding as drawn on the world layer, so the geometry probe meets it
   where the server's solid is; its box lies inside the footprint (`DEPICTION_OUT_OF_RANGE`). Furniture is
   never a fitting: every free-standing piece is the world's `body: furnishings` (§5, `ARC-307`). A **light**
@@ -726,8 +729,9 @@ disclosed position. This representation changes drawing only, never world positi
 
 The Café rows use independently measured central seat drawing anchors. Their `seat_height_m` is the
 measured visual surface above the floor, including the round stool's approximately 0.6893 m top.
-`tools/cli/tests/fixtures/seat-surfaces.json` records model/source hashes, selected mesh triangles,
-engine placement measurements and independent targets. Tests compare both horizontal axes and
+`tools/cli/tests/fixtures/seat-surfaces.json` records the chair models' hashes, selected mesh triangles,
+engine placement measurements and independent targets, and under `drawn` where the client draws each seat, which
+`scripts/checks/seats_drawn_check.gd` measures again. Tests compare both horizontal axes and
 height within 10 mm and require selected-triangle support; the tolerance measures drawing-coordinate
 reproducibility, not anatomy. Lakeside's 29 scalar rows retain their exact outputs, including the
 bakery's intentional 60 mm calibration. S34-f retains body/foot/armrest/contact checks. Asset/import

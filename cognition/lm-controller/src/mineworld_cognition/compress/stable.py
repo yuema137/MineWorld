@@ -7,7 +7,7 @@ part; `level` my relationship level towards them, from the newest fact that stat
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from mineworld_sdk.wire.ids import EntityId
 
@@ -49,30 +49,57 @@ class Stable:
         )
 
 
+type _Row = tuple[str, str, str, int, int, int, int, str | None, str | None]
+
+
 def stable_facts(store: SeatView, limit: int) -> list[StableFact]:
     """The `limit` most met counterparts; ties by the earliest first meeting, then by entity id. Bounded,
     so retrieval never reads the whole table (F-S24-2)."""
-    rows: list[tuple[str, str, str, int, int, int, int, str | None, str | None]] = (
-        store.connection.execute(
-            "SELECT entity, first_key, last_key, first_at, last_at, times_met, exchanges, level, "
-            "level_key FROM stable WHERE seat = ? ORDER BY times_met DESC, first_key, entity LIMIT ?",
-            (store.seat_id, limit),
-        ).fetchall()
+    rows: list[_Row] = store.connection.execute(
+        "SELECT entity, first_key, last_key, first_at, last_at, times_met, exchanges, level, "
+        "level_key FROM stable WHERE seat = ? ORDER BY times_met DESC, first_key, entity LIMIT ?",
+        (store.seat_id, limit),
+    ).fetchall()
+    return [_fact(row) for row in rows]
+
+
+def stable_facts_about(
+    store: SeatView, entities: Collection[EntityId]
+) -> dict[EntityId, StableFact]:
+    """What the seat knows of each of `entities` that a perceived fact named: at most one row each."""
+    marks = ",".join("?" * len(entities))
+    rows: list[_Row] = store.connection.execute(
+        "SELECT entity, first_key, last_key, first_at, last_at, times_met, exchanges, level, "
+        f"level_key FROM stable WHERE seat = ? AND entity IN ({marks})",
+        (store.seat_id, *entities),
+    ).fetchall()
+    return {fact.entity: fact for fact in map(_fact, rows)}
+
+
+def _fact(row: _Row) -> StableFact:
+    entity, first, last, first_at, last_at, met, exchanges, level, level_key = row
+    return StableFact(
+        entity=EntityId(entity),
+        first=event_of(first),
+        last=event_of(last),
+        first_at=first_at,
+        last_at=last_at,
+        times_met=met,
+        exchanges=exchanges,
+        level=level,
+        level_event=None if level_key is None else event_of(level_key),
     )
-    return [
-        StableFact(
-            entity=EntityId(entity),
-            first=event_of(first),
-            last=event_of(last),
-            first_at=first_at,
-            last_at=last_at,
-            times_met=met,
-            exchanges=exchanges,
-            level=level,
-            level_event=None if level_key is None else event_of(level_key),
-        )
-        for entity, first, last, first_at, last_at, met, exchanges, level, level_key in rows
-    ]
+
+
+def tie_text(entity: EntityId, words: str, fact: StableFact | None, names: NameBook) -> str:
+    """`Daniel Lopez: I already knew Daniel Lopez when day 1 began. I feel close to Daniel Lopez. Last seen day 3,
+    met 5 times, 9 exchanges.` The world's words for a standing tie, in place of a first meeting and a level; what I
+    have seen of them since, once a fact names them."""
+    text = f"{names.person(entity)}: {words}"
+    if fact is None:
+        return text
+    seen = f"Last seen day {day_number(fact.last_at)}, met {counted(fact.times_met, 'time')}"
+    return f"{text} {seen}, {counted(fact.exchanges, 'exchange')}."
 
 
 def stable_text(fact: StableFact, names: NameBook) -> str:

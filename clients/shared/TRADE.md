@@ -39,6 +39,7 @@ The client-rules scan holds the first three structurally (`tests/acceptance/test
 clients/shared/trade/
   money.gd     MineWorldMoney   format and parse amounts in a disclosed currency (§3)
   trade.gd     MineWorldTrade   readers of the trade records (§4); the row model both clients draw (§5)
+  notice_form.gd  MineWorldNoticeForm   the two questions a text notice needs, and the text kept (§5.7)
 clients/shared/checks/
   money_check.gd, trade_check.gd   headless checks of the module over hand-built frames
 clients/2d/mineworld_trade        -> ../shared/trade   (symlink, res://mineworld_trade)
@@ -126,6 +127,7 @@ wrote it.
 | `board_of` | `notice-board` (notices) | own | `[{id, topic, publisher, body, issued_at, valid_until}]`, in the record's order |
 | `has_board` | `notice-board` | own | whether a board is disclosed at all |
 | `topics_of` | `subscriptions` (notices) | own | `[topic]` |
+| `followable_of` | `topics` (notices) | own | `[{topic, followed}]`, in the record's order |
 
 ### 4.1 Shapes, as the server writes them
 
@@ -149,6 +151,9 @@ notice-board  { "notices": [ { "id": 7, "topic": "prices.street", "publisher": "
                                      | {"text": "The market opens late tomorrow."},
                                "issued_at": 3600, "valid_until": 25200 } ] }
 subscriptions { "topics": [ "news.street", "prices.street" ] }
+topics        { "topics": [ { "topic": "news.street", "body": "text", "valid_min": 3600, "valid_max": 604800,
+                              "per_day": 4, "may_publish": true, "subscribed": false,
+                              "issued": [ 25200 ] } ] }      `issued` absent when there is none
 ```
 
 ## 5. The row model
@@ -203,6 +208,8 @@ S31-e's entries, the same in both clients:
 | `tag_of(obs, person, currency)` | a person's price tag: the first ask, `trade.tag` or `trade.tag.sold-out`, then `trade.tag.more` for more; `""` for none |
 | `shop_board(listing, currency)` | a shop's board: up to four `trade.tag` lines, then `trade.tag.rest` |
 | `board_rows(obs, currency, clock)` | one row per notice of the board record: `{id, topic, publisher, title, lines}`; a `text` body is one line, a `prices` body one `board.row.price` line per price line |
+| `publishing_rows(obs, clock)` | one row per topic of the `topics` record that the observer may publish on: `{topic, title, lines, available, buttons}`; the lines are the world's limit (`per_day` in any 24 hours) and the observer's own posts (`issued`), or that there are none. Empty for somebody who may publish on nothing. The buttons are §5.7's |
+| `following_rows(obs)` | one row per topic of the `topics` record: `{topic, followed, title, lines, available, buttons}` (§5.8) |
 | `report(rows)` | the rows as the `TRADE` report prints them: buttons as `{label, action_type, complete, ask}` |
 
 A row whose offer the server marked unavailable is worded with `ui.unavailable` and is **kept**: its
@@ -242,7 +249,12 @@ sale rows; on oneself, the sale rows of the shop here, the stall, and a collapse
 button for the shelf (SD-S31e-5). It is rebuilt from every observation while open. With no rows it is not
 shown.
 
-The notice board shows every notice of the record and nothing else. Its badge, `board.badge`, counts notice
+Both boards draw their lines in `MineWorldFittedScroll` (`clients/shared/hud/fitted_scroll.gd`), Godot's
+`ScrollContainer` as tall as its content until it reaches the bottom of the view (#1048).
+
+The notice board shows every notice of the record and, above them, `publishing_rows`: what the world tells a
+publisher about each topic they may publish on (#926). The client counts no posts and hides or disables
+nothing by them; whether another notice is allowed is the server's answer. The board's badge, `board.badge`, counts notice
 ids not in the set shown when the board was last opened; the set lives in memory and is dropped on an
 instance change.
 
@@ -270,6 +282,49 @@ S31-h adds rows without changing this model; `answer_rows` gains an optional `cl
 3. `intents` maps `proposal` from `fill` into the payload (`{ proposal }`), and `propose-price`'s `{ item, price }`;
    the request's target is the offer's own (the seller, or the buyer for an accept).
 
+### 5.7 Writing a notice (#1021)
+
+A client composes a text notice from its notice board, never from the menu, where the offer is worded with
+`ui.on-board`. Its `intents.gd` keeps the action in a second table, `BOARD_INPUTS`, merged into the `inputs` of
+§5.2, with the row kind `topic`:
+
+```text
+"publish-notice": { "ask": ["text", "minutes"], "row": ["topic"] }
+```
+
+- **The button.** `publishing_rows` gives a topic whose record says `may_publish` and `body: "text"` one button per
+  offer tagged `topic`, with `fill = { topic }` and `minutes: [least, most]`, the record's `valid_min` and
+  `valid_max` in whole minutes inside those bounds, to be shown only. An unavailable offer keeps its button, worded
+  with the reason. A topic of another kind gets the line `board.publish.not-here` instead (#1022).
+- **The questions.** Each board panel's `press(row, button)` goes to `MineWorldNoticeForm.write`, which opens the
+  client's `MineWorldLineInput` for the text and then for the minutes.
+- **The request.** `intents.gd` alone builds `{ topic, body: { text }, valid_for }`: the text as typed, `valid_for`
+  the minutes times 60 (`MineWorldNoticeForm.seconds`), and 0 for a line that is not a whole number or that a u32
+  cannot carry. Nothing is measured, counted or compared with a
+  bound; the server's refusal is shown like every other.
+- **The keyboard.** While the line is open every key goes to it: it goes on editing after Enter, one Esc closes it,
+  and the client holds its walk keys between `opened` and `closed`. The same holds for the talk line.
+- **The kept text.** A typed text is kept per topic until the world accepts a notice with it, so after a refusal or
+  an Esc at either question the next press opens the line with it. A press while the line asks for that text changes
+  nothing. A text accepted while the line was open again with it is not kept once more. `reset()`, for another
+  world, closes the line when the form's question stands in it and drops the texts.
+
+### 5.8 Following a topic (#1045)
+
+Below the notices the board lists every topic of the observer's `topics` record, in the record's order, with whether
+they follow it (`subscribed`). `following_rows(obs)` gives one row per topic: `{topic, followed, title, lines,
+available, buttons}`. The buttons are the offers `BOARD_INPUTS` tags `unfollowed` for a topic not followed, and
+`followed` for one that is:
+
+```text
+"subscribe":   { "ask": [], "row": ["unfollowed"], "label": "board.follow" }
+"unsubscribe": { "ask": [], "row": ["followed"],   "label": "board.unfollow" }
+```
+
+Nothing is asked: a press sends `{ topic }`, the topic as the record names it, through the form's `send`. An offer
+the server marked unavailable keeps its button, worded with the reason, and every answer is shown like the others. A
+world that gives a person no `topics` record shows no such part. A topic has no title of its own yet (#1022).
+
 ## 6. The scan that holds the boundary
 
 `tests/acceptance/tests/client_rules.rs` check **e**, over every client script it reads (2D, 3D, the shared
@@ -290,7 +345,12 @@ The harnesses of both clients print, for the real-client test `tools/cli/tests/c
 
 ```text
 TRADE {subject, rows: MineWorldTrade.report(rows), t_ms}
-BOARD {notices: [{id, topic, publisher, lines}], badge, t_ms}
+BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}],
+       following: [{topic, followed, title, buttons}], badge, t_ms}
+NOTICE {opened_with, t_ms}      the text the line held when a `board: write` step opened it
+BOARD_BOX {left, right, top, bottom, view: [w, h], content, lines, reached}
+                                where the open board is drawn, how high its content is, and how many of its
+                                lines and buttons can be scrolled into sight
 HUD   {money, tags: [{subject, text}], t_ms}
 ```
 

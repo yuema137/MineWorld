@@ -8,9 +8,10 @@
 ##
 ## ```text
 ## complete      enabled; chosen -> sent exactly as offered (intents.submit_offered)
-## composed      enabled; chosen -> the talk line asks for the words (talk, Q-16d-7; PR 16g1)
+## composed      enabled; chosen -> the typed line asks for the words (talk, Q-16d-7, PR 16g1; invite, sleep, #1082)
 ## body          the offer the body answers by walking (SliceLink.MOVE_ACTION); listed, never chosen
 ## unsupported   listed disabled, "not supported by this client", never sent
+## refused       listed disabled with the server's reason: an act the world fills in, refused now (#1082)
 ## unavailable   greyed but still choosable, with the server's reason and declared range, unevaluated
 ## ```
 ##
@@ -37,17 +38,13 @@ signal closed
 ## follows (S31-e §5.5).
 signal opened_on(subject: String)
 
-## What the menus look like: the captions' panel and the HUD's text (D-16d-8).
-const PANEL_BG := Color(0, 0, 0, 0.45)
+## The HUD's text sizes (D-16d-8); the box is `SliceHudPanel`'s.
 const ENTRY_PX := 15
 const TITLE_PX := 18
-const UNAVAILABLE_ALPHA := 0.55
-const DISABLED_ALPHA := 0.35
-## Where each menu stands, as a share of the window: yours left of centre with what you have to its
-## right; a person's just right of the reticle.
+## Where each menu wants to stand, as a share of the window: yours left of centre with what you have to its
+## right; a person's just right of the reticle. The status lines are never covered (#1074).
 const SELF_AT := Vector2(0.18, 0.22)
 const PERSON_AT := Vector2(0.53, 0.40)
-const EDGE_PX := 12.0
 
 var link: SliceLink
 var things: SliceThings
@@ -60,16 +57,21 @@ var _self := false
 var _holding := false              ## `opened` was said and `closed` not yet
 var _signature := ""
 var _panel_signature := ""
-var _box: PanelContainer
+var _box: SliceHudPanel
 var _title: Label
 var _list: VBoxContainer
-var _have: PanelContainer
+## Hold the entries and what you have: a menu taller than the view scrolls (#1088).
+var _scroll: MineWorldFittedScroll
+var _have_scroll: MineWorldFittedScroll
+var _keys: MineWorldMenuKeys
+var _have: SliceHudPanel
 var _have_list: VBoxContainer
 
 
 func _ready() -> void:
 	layer = 20
-	_box = _panel()
+	_box = SliceHudPanel.new(func(_size: Vector2, view: Vector2) -> Vector2:
+		return view * (SELF_AT if _self else PERSON_AT))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
 	_box.add_child(column)
@@ -77,12 +79,17 @@ func _ready() -> void:
 	column.add_child(_title)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 0)
-	column.add_child(_list)
+	_scroll = MineWorldFittedScroll.new(_list)
+	column.add_child(_scroll)
+	_box.scrolls(_scroll)
+	_keys = MineWorldMenuKeys.new(_list)
 	add_child(_box)
-	_have = _panel()
+	_have = SliceHudPanel.new(func(_size: Vector2, _view: Vector2) -> Vector2: return _right_of(_box))
 	_have_list = VBoxContainer.new()
 	_have_list.add_theme_constant_override("separation", 2)
-	_have.add_child(_have_list)
+	_have_scroll = MineWorldFittedScroll.new(_have_list)
+	_have.add_child(_have_scroll)
+	_have.scrolls(_have_scroll)
 	add_child(_have)
 	_box.visible = false
 	_have.visible = false
@@ -94,6 +101,9 @@ func is_open() -> bool:
 
 ## B and Tab, as a player presses them. Held, like every gameplay key, while the settings menu is open.
 func _unhandled_input(event: InputEvent) -> void:
+	if is_open() and _keys.arrow(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo) or link == null \
 			or link.client == null or link.client.latest == null:
 		return
@@ -119,6 +129,8 @@ func open(id: String) -> void:
 	_panel_signature = ""
 	_box.visible = true
 	_have.visible = _self
+	_keys.opened()
+	_scroll.scroll_vertical = 0
 	refresh(link.client.latest)
 	if is_open() and not was_open:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -128,9 +140,18 @@ func open(id: String) -> void:
 		opened_on.emit(subject)
 
 
-## Where the menu's box is drawn, in screen pixels (the trade panel stands beside it).
-func box_rect() -> Rect2:
-	return Rect2(_box.position, _box.size)
+## The menu's box and the box of what you have.
+func boxes() -> Array[SliceHudPanel]:
+	return [_box, _have]
+
+
+## Where a panel beside the menu starts: to the right of its last visible box.
+func beside() -> Vector2:
+	return _right_of(_have if _have.visible else _box)
+
+
+static func _right_of(box: SliceHudPanel) -> Vector2:
+	return box.position + Vector2(box.size.x + SliceHudPanel.GAP_PX, 0.0)
 
 
 func close() -> void:
@@ -151,7 +172,7 @@ func refresh(obs: MineWorldObservation) -> void:
 		close()
 		return
 	var offered: Array = obs.affordances("", "" if _self else subject)
-	entries = _build(offered)
+	entries = _build(obs, offered)
 	var signature := JSON.stringify(entries.map(func(e: Dictionary) -> Array:
 		return [e["label"], e["enabled"], e["available"]]))
 	if signature != _signature:
@@ -171,7 +192,7 @@ func refresh(obs: MineWorldObservation) -> void:
 ## views" report's `affordances` (PR 16e, `clients/protocol/ADOPTION.md` §7; 2D's `entries_for`).
 func entries_for(obs: MineWorldObservation, id: String) -> Array:
 	var as_self := id == link.client.observer
-	return _build(obs.affordances("", "" if as_self else id))
+	return _build(obs, obs.affordances("", "" if as_self else id))
 
 
 ## The player chose entry `index` (a click, Enter, or the harness -- one path). Reads no verdict.
@@ -188,14 +209,17 @@ func choose(index: int) -> String:
 		"complete":
 			return link.intents.submit_offered(link.client, affordance, link.actor_location())
 		"composed":
-			# The words are the player's: the talk line opens for this person, and sends what is typed.
-			link.wants_words.emit(target)
+			# The words are the player's: the typed line opens, for this person when it is talk, and sends them.
+			if entry["action_type"] == SliceIntents.TALK:
+				link.wants_words.emit(target)
+			else:
+				link.wants_line.emit(affordance)
 	return ""
 
 
 ## Entries for the offers, in their order. Asks `intents` what it composes; reads no verdict itself
 ## (`_entry` does).
-func _build(offered: Array) -> Array:
+func _build(obs: MineWorldObservation, offered: Array) -> Array:
 	var built: Array = []
 	for affordance in offered:
 		var type := String(affordance.get("action_type", ""))
@@ -208,20 +232,27 @@ func _build(offered: Array) -> Array:
 			kind = "composed"
 		elif SliceIntents.trades(type):
 			kind = "trade"
-		var entry := _entry(affordance, kind)
+		elif SliceIntents.posts(type):
+			kind = "board"
+		elif SliceIntents.filled_by_world(type):
+			kind = "refused"
+		var entry := _entry(obs, affordance, kind)
 		entry["index"] = built.size()
 		built.append(entry)
 	return built
 
 
 ## One entry: what the affordance is, the server's verdict on it as data, and its label.
-func _entry(affordance: Dictionary, kind: String) -> Dictionary:
+func _entry(obs: MineWorldObservation, affordance: Dictionary, kind: String) -> Dictionary:
 	var type := String(affordance.get("action_type", ""))
 	var available := bool(affordance.get("available", false))
 	var reason: Variant = affordance.get("unavailable_reason")
 	var about := about_of(affordance)
 	var target: Variant = affordance.get("target")
-	var label := things.action_label(type, "" if target == null else String(target), about)
+	var label := MineWorldBallotWords.label(affordance,
+		func(component: String) -> Variant: return obs.component_value(obs.observer(), component))
+	if label == "":
+		label = things.action_label(type, "" if target == null else String(target), about)
 	var shown := label
 	if kind == "unsupported":
 		shown = MineWorldText.text("ui.unsupported", {"label": label})
@@ -229,6 +260,8 @@ func _entry(affordance: Dictionary, kind: String) -> Dictionary:
 		shown = MineWorldText.text("ui.by-body", {"label": label})
 	elif kind == "trade":
 		shown = MineWorldText.text("ui.in-trade-panel", {"label": label})
+	elif kind == "board":
+		shown = MineWorldText.text("ui.on-board", {"label": label})
 	elif not available:
 		shown = MineWorldText.text("ui.unavailable", {"label": label,
 			"reason": SliceThings.reason_words(reason)})
@@ -256,12 +289,13 @@ static func about_of(affordance: Dictionary) -> String:
 
 func _draw() -> void:
 	_title.text = MineWorldText.text("ui.self") if _self else link.shown_text(subject)
+	var reading := _scroll.scroll_vertical
+	_keys.redraw()
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
 	if entries.is_empty():
 		_list.add_child(_label(MineWorldText.text("ui.menu.empty"), ENTRY_PX))
-	var first: Button = null
 	for entry in entries:
 		var button := Button.new()
 		button.text = entry["label"]
@@ -275,17 +309,19 @@ func _draw() -> void:
 		button.add_theme_color_override("font_focus_color", Color(1, 0.93, 0.78, 1.0))
 		button.disabled = not entry["enabled"]
 		if not entry["enabled"]:
-			button.modulate = Color(1, 1, 1, DISABLED_ALPHA)
+			button.modulate = Color(1, 1, 1, SliceHudPanel.DISABLED_ALPHA)
 		elif not entry["available"]:
-			button.modulate = Color(1, 1, 1, UNAVAILABLE_ALPHA)
+			button.modulate = Color(1, 1, 1, SliceHudPanel.UNAVAILABLE_ALPHA)
 		var index: int = entry["index"]
 		button.pressed.connect(func() -> void: choose(index))
 		_list.add_child(button)
-		if first == null and entry["enabled"]:
-			first = button
-	if first != null:
-		first.grab_focus.call_deferred()
-	_place.call_deferred()
+		SliceHudPanel.wrap(button)
+		_keys.drew(button, entry)
+	_keys.drawn()
+	# After the focus, which scrolls to its line: the world's next answer must not take the player's place in the list.
+	# While the menu opens the focus leads: Enter must not do an act that is out of sight.
+	if not _keys.is_opening():
+		_scroll.set_deferred(&"scroll_vertical", reading)
 
 
 func _draw_panels() -> void:
@@ -293,36 +329,14 @@ func _draw_panels() -> void:
 		_have_list.remove_child(child)
 		child.queue_free()
 	for p in panels:
-		_have_list.add_child(_label(p["title"], TITLE_PX))
+		_add_wrapped(_label(p["title"], TITLE_PX))
 		for row in p["rows"]:
-			_have_list.add_child(_label("    " + row, ENTRY_PX))
-	_place.call_deferred()
+			_add_wrapped(MineWorldIndent.indented(_label(row, ENTRY_PX)))
 
 
-## Puts each box where D-16d-8 stands it, kept inside the window (13b's keep-on-screen rule).
-func _place() -> void:
-	var view := get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1600, 900)
-	_box.reset_size()
-	var at := view * (SELF_AT if _self else PERSON_AT)
-	_box.position = _inside(at, _box.size, view)
-	if _have.visible:
-		_have.reset_size()
-		_have.position = _inside(_box.position + Vector2(_box.size.x + 16.0, 0.0), _have.size, view)
-
-
-static func _inside(at: Vector2, size: Vector2, view: Vector2) -> Vector2:
-	var room := (view - size - Vector2(EDGE_PX, EDGE_PX)).max(Vector2(EDGE_PX, EDGE_PX))
-	return at.clamp(Vector2(EDGE_PX, EDGE_PX), room)
-
-
-func _panel() -> PanelContainer:
-	var box := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	box.add_theme_stylebox_override("panel", style)
-	return box
+func _add_wrapped(line: Label) -> void:
+	_have_list.add_child(line)
+	SliceHudPanel.wrap(line)
 
 
 func _label(text: String, size: int) -> Label:

@@ -14,12 +14,12 @@ extends Node
 ## {"hold_into_solid": seconds}                hold the keys toward the nearest shell solid, then report
 ## {"self": true}                              report where I am drawn and observed
 ## {"walk_into": "<tag>"}                      walk into the place a doorway leads to with that tag
-## {"hold_into_doorway": {"tag": t, "seconds": s}} hold the keys toward the doorway of this place that
+## {"hold_into_doorway": {"tag": t, "seconds": s, "away_and_back": s?}} hold the keys toward the doorway of this place that
 ##                                               leads to a place tagged t, sampling every frame
 ## ```
 ##
 ## Output: `EVIDENCE {"wall": {solid, observed, drawn, body}}` after a hold; `EVIDENCE {"self": …}`;
-## `EVIDENCE {"door_hold": {place, frames, frames_elsewhere, closest_other_m, toasts, observed_place}}`
+## `EVIDENCE {"door_hold": {place, frames, frames_elsewhere, closest_other_m, toasts, beyond_door_m, crossings_asked, asked_to_get_in, observed_place}}`
 ## after a doorway hold (ARC-394, LT-a §3.6: a key-walk at a full door holds at the door).
 
 ## How far short of an object a `walk_near` stops, in metres: clear of a body's 250 mm radius plus a
@@ -47,7 +47,8 @@ func step(s: Dictionary) -> Variant:
 		return await _walk_into(String(s["walk_into"]))
 	if s.has("hold_into_doorway"):
 		var hold: Dictionary = s["hold_into_doorway"]
-		return await _hold_into_doorway(String(hold.get("tag", "")), float(hold.get("seconds", 3.0)))
+		return await _hold_into_doorway(String(hold.get("tag", "")), float(hold.get("seconds", 3.0)),
+			float(hold.get("away_and_back", 0.0)))
 	return null
 
 
@@ -58,7 +59,12 @@ func step(s: Dictionary) -> Variant:
 ## true of every point near a door — and the closest the drawn body came to any other drawn person. The toasts shown meanwhile
 ## are reported as said, so a test can find the server's reason worded from the shared catalog. Nothing
 ## here decides anything: the keys are the player's, every answer is the server's (§3.6, N1).
-func _hold_into_doorway(tag: String, seconds: float) -> String:
+##
+## With `away_and_back` > 0 the held keys then lead away from the doorway for that many seconds and back for a
+## little longer, with no frame without a key. `beyond_door_m` is the farthest the drawn body came past the
+## doorway's own point, on the way in. `crossings_asked` counts the crossings the walker asked for, and
+## `asked_to_get_in` those up to the first that was accepted, 0 when none was.
+func _hold_into_doorway(tag: String, seconds: float, away_and_back: float) -> String:
 	var here: String = app.walker.body_place
 	var door: Dictionary = {}
 	for p in app.town.passages.get(here, []):
@@ -77,14 +83,29 @@ func _hold_into_doorway(tag: String, seconds: float) -> String:
 	var start_drawn: Variant = app.people.drawn_plan(app.people.observer)
 	var footprint_at_rest: bool = start_drawn != null and (far_box as Rect2).has_point(start_drawn)
 	var in_footprint := 0
-	var keys: Array = _keys_toward((at - app.walker.body_plan).normalized())
+	var asked_before: int = app.walker.crossings_asked
+	var toward: Vector2 = (at - app.walker.body_plan).normalized()
+	var keys: Array = _keys_toward(toward)
 	for action in keys:
 		Input.action_press(action)
+	var legs: Array = []   # [when it starts, the way]: the held keys change without a release
+	if away_and_back > 0.0:
+		legs = [[drive._now() + seconds, -toward], [drive._now() + seconds + away_and_back, toward]]
+		seconds += away_and_back * 2.2
 	var frames := 0
 	var elsewhere := 0
+	var asked_to_get_in := 0
 	var closest_other := INF
+	var beyond := -INF
 	var deadline: float = drive._now() + seconds
 	while drive._now() < deadline:
+		if not legs.is_empty() and drive._now() >= legs[0][0]:
+			var turned: Array = _keys_toward(legs.pop_front()[1])
+			for action in keys:
+				Input.action_release(action)
+			for action in turned:
+				Input.action_press(action)
+			keys = turned
 		await drive.get_tree().process_frame
 		frames += 1
 		var drawn: Variant = app.people.drawn_plan(app.people.observer)
@@ -92,8 +113,11 @@ func _hold_into_doorway(tag: String, seconds: float) -> String:
 			continue
 		if app.walker.body_place != here:
 			elsewhere += 1
+			if asked_to_get_in == 0:
+				asked_to_get_in = app.walker.crossings_asked - asked_before
 		if (far_box as Rect2).has_point(drawn):
 			in_footprint += 1
+		beyond = maxf(beyond, ((drawn as Vector2) - at).dot(toward))
 		for id in app.people.drawn_ids():
 			if id == app.people.observer:
 				continue
@@ -108,6 +132,8 @@ func _hold_into_doorway(tag: String, seconds: float) -> String:
 	print("EVIDENCE ", JSON.stringify({"door_hold": {"place": here, "to": door["to"], "frames": frames,
 		"frames_elsewhere": elsewhere, "frames_in_far_footprint": in_footprint,
 		"in_far_footprint_at_rest": footprint_at_rest, "closest_other_m": -1.0 if closest_other == INF else closest_other,
+		"beyond_door_m": beyond, "crossings_asked": app.walker.crossings_asked - asked_before,
+		"asked_to_get_in": asked_to_get_in,
 		"toasts": said, "observed_place": app.latest.place()}}))
 	return ""
 

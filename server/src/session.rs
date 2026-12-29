@@ -68,6 +68,9 @@ enum Received {
 enum Ending {
     /// The socket closed or failed; there is nobody to tell.
     Gone,
+    /// A frame could not be written: the client is gone, and what it sent before going may not have been
+    /// read yet (#911).
+    Unwritable,
     /// The client sent `leave`.
     Left,
     /// The world stopped streaming.
@@ -154,7 +157,7 @@ pub(crate) async fn run(socket: WebSocket, connection: Connection) {
         drop(listed);
         ending
     } else {
-        Ending::Gone
+        Ending::Unwritable
     };
     // Explicit rather than left to the sweep that would reap a closed channel anyway: a client that
     // leaves or disconnects should stop counting as a connected client immediately — and the world
@@ -163,6 +166,14 @@ pub(crate) async fn run(socket: WebSocket, connection: Connection) {
     let host = &connection.host;
     match ending {
         Ending::Gone => host.leave(seated, Departure::Dropped),
+        Ending::Unwritable => {
+            let departure = if left_unread(&mut incoming).await {
+                Departure::Left
+            } else {
+                Departure::Dropped
+            };
+            host.leave(seated, departure);
+        }
         Ending::Left => {
             host.leave(seated, Departure::Left);
             close(&mut outgoing, &mut incoming, ClosingReason::Left).await;
@@ -412,7 +423,7 @@ async fn stream(
                 return ending;
             }
         } else if send(outgoing, &frame).await.is_err() {
-            return Ending::Gone;
+            return Ending::Unwritable;
         }
     }
 }
@@ -450,7 +461,7 @@ async fn send_bounded(
         reason = &mut *released => Err(reason.map_or(Ending::WorldStopped, Ending::Released)),
         sent = tokio::time::timeout(STALL, send(outgoing, frame)) => match sent {
             Ok(Ok(())) => Ok(()),
-            Ok(Err(ConnectionGone)) => Err(Ending::Gone),
+            Ok(Err(ConnectionGone)) => Err(Ending::Unwritable),
             Err(_) => Err(Ending::Lagged("the backfill stalled".to_owned())),
         },
     }
@@ -503,12 +514,34 @@ async fn receive(incoming: &mut Incoming) -> Received {
     }
 }
 
+/// Whether a client that can no longer be written to had sent `leave` (`PROTOCOL.md` §4.2, #911): reads what it
+/// sent before it went, to the end of its stream. That end is normally already there; [`CLOSE_GRACE`] bounds
+/// the wait for a socket that never reports it. Any other frame is passed over, as nobody can be answered.
+async fn left_unread(incoming: &mut Incoming) -> bool {
+    tokio::time::timeout(CLOSE_GRACE, async {
+        loop {
+            match receive(incoming).await {
+                Received::Gone => return false,
+                Received::Text(text)
+                    if matches!(ClientFrame::decode(&text), Ok(ClientFrame::Leave {})) =>
+                {
+                    return true;
+                }
+                Received::Text(_) | Received::NotText => {}
+            }
+        }
+    })
+    .await
+    .unwrap_or(false)
+}
+
 fn not_text() -> Refusal {
     Refusal::new(RefusalCode::MalformedFrame)
         .detail("this protocol carries JSON text frames; a binary frame is not one")
 }
 
-/// How long the server waits for a client to answer its close before dropping the connection.
+/// How long the server waits for a client to answer its close before dropping the connection, and for the end
+/// of the stream of one it can no longer write to.
 const CLOSE_GRACE: Duration = Duration::from_secs(2);
 
 /// Says why, then closes the connection (`PROTOCOL.md` §5.6).

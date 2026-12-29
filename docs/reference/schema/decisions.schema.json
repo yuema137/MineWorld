@@ -790,7 +790,8 @@
                   "eat",
                   "drink",
                   "sleep-until",
-                  "approach"
+                  "approach",
+                  "make-room"
                 ],
                 "type": "string"
               },
@@ -812,6 +813,16 @@
                       "kind": {
                         "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
                         "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "pick-up": {
+                    "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
                       }
                     },
                     "type": "object"
@@ -860,7 +871,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -878,7 +889,8 @@
                   "eat",
                   "drink",
                   "sleep-until",
-                  "approach"
+                  "approach",
+                  "make-room"
                 ],
                 "type": "string"
               },
@@ -900,6 +912,16 @@
                       "kind": {
                         "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
                         "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "pick-up": {
+                    "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
                       }
                     },
                     "type": "object"
@@ -948,7 +970,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -966,7 +988,8 @@
                   "eat",
                   "drink",
                   "sleep-until",
-                  "approach"
+                  "approach",
+                  "make-room"
                 ],
                 "type": "string"
               },
@@ -988,6 +1011,16 @@
                       "kind": {
                         "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
                         "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "pick-up": {
+                    "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
                       }
                     },
                     "type": "object"
@@ -1036,7 +1069,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -1054,7 +1087,8 @@
                   "eat",
                   "drink",
                   "sleep-until",
-                  "approach"
+                  "approach",
+                  "make-room"
                 ],
                 "type": "string"
               },
@@ -1076,6 +1110,16 @@
                       "kind": {
                         "description": "What to do, such as `coffee`: lowercase letters, digits and `-`.",
                         "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "pick-up": {
+                    "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
                       }
                     },
                     "type": "object"
@@ -1124,7 +1168,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         }

@@ -68,10 +68,10 @@ static func _carriageway(g: Node3D) -> void:
 		Vector3(w, 0.12, HALF_ROAD * 2.0), SlicePalette.road_setts(), 0.0, true, Build.LAYER_WORLD)
 	# the gutter channel: one course of setts laid flat against each kerb, a
 	# shade darker and slightly dished. It is the line that tells the eye where
-	# the road stops, and 05 has it on both sides.
+	# the road stops, and 05 has it on both sides. Its top is 38 mm above the road, and it is ground: feet stand on it.
 	for sz in [-1.0, 1.0]:
 		Build.box(g, Vector3((X_MIN + X_MAX) * 0.5, -0.012, sz * (HALF_ROAD - 0.22)),
-			Vector3(w, 0.10, 0.44), SlicePalette.setts_grey(), 0.0, true)
+			Vector3(w, 0.10, 0.44), SlicePalette.setts_grey(), 0.0, true, Build.LAYER_WORLD)
 
 
 static func _pavement(g: Node3D, z_far: float, z_near: float, nm: String) -> void:
@@ -148,7 +148,7 @@ static func _forecourt(g: Node3D, facade_x: float, axis_z: float, towers_forward
 	var length := X_MIN - facade_x
 	var cx := (X_MIN + facade_x) * 0.5
 	Build.box(g, Vector3(cx, WALK_Y - 0.09, axis_z), Vector3(length, 0.18, SOUTH_FACE - NORTH_FACE),
-		SlicePalette.setts(), 0.0, true)
+		SlicePalette.setts(), 0.0, true, Build.LAYER_WORLD)
 	# the dropped kerb across the carriageway's end, with the street's hidden 21-degree ramp
 	Build.box(g, Vector3(X_MIN + 0.14, KERB_H - 0.11, axis_z), Vector3(0.28, 0.30, HALF_ROAD * 2.0),
 		SlicePalette.kerbstone())

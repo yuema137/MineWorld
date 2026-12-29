@@ -333,6 +333,36 @@ pub fn parameters_unplaced_while<S: InteractionSection>(
     }
 }
 
+/// Whether the world's **unconditional** base rules permit `action` for these roles, asked with no place and
+/// nothing in force (`ARC-400`): the counterpart of [`parameters_unplaced`]. With nothing configured, `Ok`,
+/// the compiled default, reading nothing else.
+///
+/// Correct only for an action declared `regional: false`, whose rules no place scopes: a region's rules
+/// and a rule whose condition would have to hold are not asked. `roles` should not fill [`Role::Place`].
+///
+/// # Errors
+///
+/// [`Rejection::PermissionDenied`] when forbidden.
+pub fn permits_unplaced<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    action: &ActionTypeId,
+    roles: &Roles,
+) -> Result<(), Rejection> {
+    let Some((found, _)) = configured::<S>(read, None) else {
+        return Ok(());
+    };
+    if found.base.permits_while(
+        &found.classes,
+        action,
+        &subjects(read, roles, None),
+        &BTreeSet::new(),
+    ) {
+        Ok(())
+    } else {
+        Err(Rejection::PermissionDenied)
+    }
+}
+
 /// What a fact's owner states it with, as the world's list routes it (`ARC-65`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Consequence<K> {

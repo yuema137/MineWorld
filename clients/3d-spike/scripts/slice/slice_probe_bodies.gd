@@ -40,9 +40,11 @@ const OPEN_FLOOR := Vector2(3000, 4800)       ## B-a: wanderer, on open floor
 const CROWD := [Vector2(5200, 6300), Vector2(5710, 6300), Vector2(6220, 6300)]  ## B-b, the counter's face at 6 570
 const LANE_X := 6000.0                        ## between the round tables
 const SHOVE_SPOT := Vector2(2000, 3000)       ## B-f: the player stands here
-const JOG_LANE_Y := 1900.0                    ## C-2b
-const SHOVER_AT := Vector2(4500, 1300)        ## C-2b: Bob, south of the lane
+const JOG_LANE_Y := 2330.0                    ## C-2b: between the stools at the drinks ledge and the round tables
+const SHOVER_AT := Vector2(3950, 1730)        ## C-2b: Bob, south of the lane, between the first two stools
+const BOB_ASIDE := Vector2(3000, 4000)            ## Bob, once C-2b is over: out of the way to the door
 const SEATS := ["bob", "wanderer", "ivan"]
+const PUPPET_WALK_S := 30.0                   ## the longest walk of a puppet, wall seconds
 
 var _b_fails := 0
 var _only: PackedStringArray = []
@@ -86,11 +88,11 @@ func _physics_process(delta: float) -> void:
 	var link: SliceLink = slice.link if slice != null else null
 	if link == null or player == null:
 		return
-	_track.append([Time.get_ticks_usec() / 1e6, player.global_position, player.velocity, player.gliding()])
+	_track.append([Time.get_ticks_usec() / 1e6, player.drawn_at(), player.velocity, player.gliding()])
 	if _phase == "":
 		return
 	for id in link.figures:
-		var d := _flat_len((link.figures[id] as Node3D).global_position - player.global_position)
+		var d := _flat_len((link.figures[id] as Node3D).global_position - player.drawn_at())
 		var key := "%s/%s" % [_phase, id]
 		_min_sep[key] = minf(float(_min_sep.get(key, INF)), d)
 	if _phase == "c" and link.objects != null:
@@ -100,7 +102,7 @@ func _physics_process(delta: float) -> void:
 			var b: Node3D = link.objects.nodes[id]
 			# the box's half extents as disclosed, never read from the collider under test
 			var half := _disclosed_half(link, id)
-			var rel := player.global_position - b.global_position
+			var rel := player.drawn_at() - b.global_position
 			var dx := maxf(absf(rel.x) - half.x, 0.0)
 			var dz := maxf(absf(rel.z) - half.z, 0.0)
 			var o := CAPSULE_R - Vector2(dx, dz).length()
@@ -186,30 +188,39 @@ func _p_step(c: MineWorldClient, place: String, to: Vector2, yaw_mdeg: int) -> S
 	return "refused rate_limited"
 
 
-## A puppet walks a route in strides of at most 0.9 m.
-func _p_walk(c: MineWorldClient, place: String, route: Array, yaw_mdeg := 180000) -> bool:
-	for goal in route:
-		var g: Vector2 = goal
-		var guard := 0
-		while _p_at(c).distance_to(g) > 2.0 and guard < 40:
-			guard += 1
-			var at := _p_at(c)
-			var next := at + (g - at).limit_length(900.0)
-			var kind := await _p_step(c, place, next, yaw_mdeg)
-			if kind != "accepted":
-				print("puppet   %s: stride to %s answered %s, at %s" % [c.seat, next, kind, _p_at(c)])
-				return false
-			if _p_at(c).distance_to(next) > 100.0:
-				print("puppet   %s: stride to %s accepted, but stands at %s; %s" % [c.seat, next, _p_at(c),
-					JSON.stringify(c.latest.events_of("stopped-short").map(func(e): return e.get("payload", {}).get("payload")))])
-				if _p_at(c).distance_to(at) < 10.0:
-					return false
+## A puppet walks to `goal` (mm) in `place`: one `walk-to`, whose route the world plans round the furniture and walks
+## (ARC-391), then a last stride if it stopped beside the point. Whether it stands there within 2 mm.
+func _p_walk(c: MineWorldClient, place: String, goal: Vector2, yaw_mdeg := 180000) -> bool:
+	if _p_at(c).distance_to(goal) > 2.0:
+		var tok := c.submit(SliceIntents.WALK_TO, null, {"to": {"place": MineWorldSpace.location(place,
+			{"x": int(goal.x), "y": int(goal.y), "z": 0}, yaw_mdeg)}})
+		var t := 0.0
+		while t < 4.0 and not _p_answers.has(tok):
+			await _hold(0.05)
+			t += 0.05
+		var kind := String(_p_answers.get(tok, "NO ANSWER"))
+		if kind != "accepted":
+			print("puppet   %s: walk to %s answered %s, at %s" % [c.seat, goal, kind, _p_at(c)])
+			return false
+		var seen := false
+		t = 0.0
+		while t < PUPPET_WALK_S:
+			var walking := not c.latest.own_component("walking").is_empty()
+			seen = seen or walking
+			if (seen and not walking) or _p_at(c).distance_to(goal) <= 2.0:
+				break
+			await _hold(0.05)
+			t += 0.05
+		if _p_at(c).distance_to(goal) > 2.0:
+			await _p_step(c, place, goal, yaw_mdeg)
+	if _p_at(c).distance_to(goal) > 2.0:
+		print("puppet   %s: stands at %s, not at %s" % [c.seat, _p_at(c), goal])
+		return false
 	return true
 
 
-## Ivan walks from the street into the café: south of the pavement's furniture
-## to the doorway's line, to the street's side of the café's doorway, then the
-## crossing, as any client reports one.
+## Ivan walks from the street into the café: to the street's side of the café's
+## doorway, then the crossing, as any client reports one.
 func _p_into_cafe(c: MineWorldClient, link: SliceLink) -> bool:
 	var street := link.layout.street
 	var cafe := link.layout.anchor
@@ -225,7 +236,7 @@ func _p_into_cafe(c: MineWorldClient, link: SliceLink) -> bool:
 		return false
 	var there := Vector2(float(door["here"]["x"]), float(door["here"]["y"]))
 	var inside := Vector2(float(door["there"]["x"]), float(door["there"]["y"]))
-	if not await _p_walk(c, street, [Vector2(_p_at(c).x, 650), Vector2(there.x, 650), there], 0):
+	if not await _p_walk(c, street, there, 0):
 		return false
 	var kind := await _p_step(c, cafe, inside, 0)
 	print("puppet   ivan crossed into the café: %s, now in %s at %s" % [kind, c.latest.place(), _p_at(c)])
@@ -369,7 +380,7 @@ func _bodies_check() -> void:
 
 func _b_nudge(link: SliceLink, cafe: String) -> void:
 	var w: MineWorldClient = puppets["wanderer"]
-	var ok := await _p_walk(w, cafe, [Vector2(_p_at(w).x, 3900), Vector2(OPEN_FLOOR.x, 3900), OPEN_FLOOR])
+	var ok := await _p_walk(w, cafe, OPEN_FLOOR)
 	await _hold(1.0)
 	var before := _p_at(w)
 	var c0 := link.correction.history.size()
@@ -417,12 +428,11 @@ func _b_crowd(link: SliceLink, cafe: String) -> void:
 	var b: MineWorldClient = puppets["bob"]
 	var w: MineWorldClient = puppets["wanderer"]
 	var i: MineWorldClient = puppets["ivan"]
-	var ok := await _p_walk(b, cafe, [CROWD[0]])
-	ok = await _p_walk(w, cafe, [Vector2(CROWD[1].x, _p_at(w).y), CROWD[1]]) and ok
+	var ok := await _p_walk(b, cafe, CROWD[0])
+	ok = await _p_walk(w, cafe, CROWD[1]) and ok
 	if i.latest.place() != cafe:
 		ok = await _p_into_cafe(i, link) and ok
-	ok = await _p_walk(i, cafe, [Vector2(1610, 1500), Vector2(3800, 1500), Vector2(3800, 5600),
-		Vector2(CROWD[2].x, 5600), CROWD[2]]) and ok
+	ok = await _p_walk(i, cafe, CROWD[2]) and ok
 	# each puppet re-stands on its point (R-E7)
 	for k in range(3):
 		var c: MineWorldClient = [b, w, i][k]
@@ -652,7 +662,7 @@ func _b_shove(link: SliceLink, cafe: String) -> void:
 	await _walk_to(_cafe(link, Vector2(SHOVE_SPOT.x, 2300)), 8.0)
 	await _walk_to(_cafe(link, SHOVE_SPOT), 8.0)
 	await _report_and_settle(link)
-	var ok := await _p_walk(b, cafe, [Vector2(4000, 5000), _server_at(link) + Vector2(600, 0)])
+	var ok := await _p_walk(b, cafe, _server_at(link) + Vector2(600, 0))
 	await _hold(1.0)
 	print("B-f      the player at %s, Bob at %s" % [_server_at(link), _p_at(b)])
 	var c0 := link.correction.history.size()
@@ -696,7 +706,7 @@ func _b_shove(link: SliceLink, cafe: String) -> void:
 func _c_shoved_walking(link: SliceLink, cafe: String) -> void:
 	var b: MineWorldClient = puppets["bob"]
 	await _walk_to(_cafe(link, Vector2(1610, JOG_LANE_Y)), 10.0)
-	var ok := await _p_walk(b, cafe, [Vector2(3000, 4000), Vector2(3000, SHOVER_AT.y + 1000), SHOVER_AT])
+	var ok := await _p_walk(b, cafe, SHOVER_AT)
 	await _hold(1.0)
 	print("C-2b     Bob stands at %s; the player starts at %s" % [_p_at(b), _server_at(link)])
 	var closest := INF
@@ -730,6 +740,7 @@ func _c_shoved_walking(link: SliceLink, cafe: String) -> void:
 		"shove while jogging %s; %d corrections %s; body - observed %.0f mm"
 		% [_p_answers.get(tok, "NO ANSWER"), cs.size(),
 		cs.map(func(c): return "%.3f m %s" % [c["size"], c["form"]]), gap])
+	await _p_walk(b, cafe, BOB_ASIDE)
 
 
 ## C-4: after a correction, no input for 2 s: the body moves less than 10 mm.
@@ -800,6 +811,7 @@ func _c_summary(link: SliceLink) -> void:
 ## C-1: a free walk and jog on the pavement, nobody in the way: no correction.
 func _c_free_walk(link: SliceLink) -> void:
 	var lay := link.layout
+	await _walk_to(_cafe(link, Vector2(1610, JOG_LANE_Y)), 10.0)
 	await _walk_to(_cafe(link, Vector2(1610, 1500)), 10.0)
 	# counted from inside the café: the walk out through its door is one crossing
 	var c0 := link.correction.history.size()

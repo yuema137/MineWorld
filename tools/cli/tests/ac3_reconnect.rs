@@ -92,7 +92,18 @@ async fn a_dropped_player_resumes_the_same_person_inside_the_hold_and_not_after(
         json!(1),
         "one connection; the town's controllers are not clients (SB-9)"
     );
-    let before = player.observation().await;
+    // The town may have set the visitor walking just before the player came. A walk is the world's and goes on
+    // whoever drives (`ARC-391`), so where the visitor stands is noted once they have stopped (#959).
+    let before = player
+        .observation_where("the visitor standing still", |observation| {
+            observation.entity(visitor).is_some_and(|person| {
+                !person
+                    .components()
+                    .iter()
+                    .any(|record| record.component_type().as_str() == "walking")
+            })
+        })
+        .await;
     let standing = *before
         .self_location()
         .expect("the visitor knows where it is");
