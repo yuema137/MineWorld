@@ -68,6 +68,9 @@ func _run() -> void:
 				_stands("place %s, %s" % [place, key], thing, SUNK_M)
 		if merged:
 			_stands("place %s, its benches" % place, furnishings.nodes[place], SUNK_M)
+		for s: Dictionary in _solids(seen, place):
+			if furnishings.rows[place].any(func(r: Dictionary) -> bool: return r["key"] == s["furnishing"] and r["kind"] == "boulder"):
+				_fills(layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()))
 	_check(_boulders == 3, "the shore's three boulders were measured", str(_boulders))
 	var scattered := 0
 	for thing in drawn.find_child("Scatter", true, false).get_children():
@@ -77,6 +80,25 @@ func _run() -> void:
 	_check(scattered > 0, "scattered boulders were measured", "none")
 	print("things_on_ground_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
+
+
+## The world's solids of `place` that belong to a furnishing.
+func _solids(seen: Array[MineWorldObservation], place: String) -> Array:
+	for o in seen:
+		if o.place() == place:
+			return o.component_value(place, "place-shape")["solids"].filter(func(s: Dictionary) -> bool: return s.has("furnishing"))
+	return []
+
+
+## A stone is drawn as wide and as high as the solid that stops a body there.
+func _fills(layout: SliceLayout, place: String, solid: Dictionary, thing: Node3D) -> void:
+	var box := AABB()
+	for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+		box = mesh.global_transform * mesh.get_aabb()
+	var want := AABB(layout.to_scene(place, solid["min"]), Vector3.ZERO).expand(layout.to_scene(place, solid["max"]))
+	var off := maxf(maxf(absf(box.position.x - want.position.x), absf(box.end.x - want.end.x)),
+		maxf(absf(box.position.z - want.position.z), absf(box.end.z - want.end.z)))
+	_check(off <= AIR_M, "place %s, %s is as wide as its solid" % [place, solid["furnishing"]], "%.2f m off" % off)
 
 
 func _stands(what: String, thing: Node3D, sunk: float) -> void:

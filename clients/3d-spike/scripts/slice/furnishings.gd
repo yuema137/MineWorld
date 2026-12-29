@@ -8,7 +8,7 @@
 ##
 ##     kind bound              -> the bound model, centred on `at`, yaw = front - facing; with
 ##                                `repeat: true` copied along its solids' longer side to fill it
-##     kind bound to a `form`  -> a generic form (`table`, `hull`) built over its own solids in the
+##     kind bound to a `form`  -> a generic form (`table`, `hull`, `boulder`) built over its own solids in the
 ##                                binding's material, for a piece the model library has no model of
 ##     a `.`-prefix bound      -> that binding (`chair.painted` -> `chair`)
 ##     nothing bound           -> a plain box over each of its solids, and an `unbound` row in the
@@ -298,6 +298,8 @@ func _repeat(node: Node3D, m: Node3D, b: Dictionary, own: Array, origin: Vector3
 ##   bench  the same, a backless seat: a sitter may face either side of it
 ##   hull   a boat's hull on a cradle: the solid's footprint tapered to a bow on the side it faces,
 ##          the cradle's two chocks `cradle_m` tall under it
+##   boulder  a stone that fills the solid from side to side and up to its height, `sunk_m` deep in the
+##          ground; each has a shape of its own, by its place
 ## Returns the node the piece hangs under.
 func _form(node: Node3D, form: String, b: Dictionary, own: Array, origin: Vector3, yaw: float) -> Node3D:
 	var piece := Node3D.new()
@@ -319,9 +321,23 @@ func _form(node: Node3D, form: String, b: Dictionary, own: Array, origin: Vector
 						Build.box(piece, at, Vector3(leg, h - top, leg), mat)
 			"hull":
 				_hull(piece, c, box[1], box[2], h, float(b.get("cradle_m", 0.3)), yaw, mat)
+			"boulder":
+				_boulder(piece, c, Vector3(box[1], h, box[2]), float(b.get("sunk_m", 0.1)), mat)
 			_:
 				Build.box(piece, c + Vector3(0, h * 0.5, 0), Vector3(box[1], h, box[2]), mat)
 	return piece
+
+
+## A stone over the footprint of `size` about `c`, as high as `size`, its foot `sunk` below `c`.
+static func _boulder(g: Node3D, c: Vector3, size: Vector3, sunk: float, mat: Material) -> void:
+	var stone := MeshInstance3D.new()
+	stone.mesh = Props.boulder_mesh(roundi(c.x * 10.0) * 31 + roundi(c.z * 10.0))
+	stone.material_override = mat
+	var drawn := stone.mesh.get_aabb()
+	var fit := (size + Vector3.UP * sunk) / drawn.size
+	stone.transform = Transform3D(Basis.from_scale(fit), c + Vector3.UP * (size.y - sunk) * 0.5 - drawn.get_center() * fit)
+	g.add_child(stone)
+	Build.camera_hull(g, AABB(c - Vector3(size.x, 0.0, size.z) * 0.5, size))
 
 
 ## A hull over a footprint of `w` x `d` (scene x, z), `h` tall, standing on a cradle `cradle` tall; the
