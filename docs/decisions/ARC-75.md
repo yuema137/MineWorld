@@ -167,9 +167,10 @@ is up to 625 mm from the centre.
 **Option declined: a wider way first, and 510 mm only where there is none.** Tried with the margin's 560 mm and with
 760 mm, at which two drawn bodies mostly pass clear. Walks that ended `stalled` in the same eight runs of 30 days: 25
 with 510 mm alone, 32 and 19 with the wider way first; with the trial repair of how people choose seats 37 against 113
-and 124. Drawn bodies touch as often under every rule, 81 to 85 times a day in one town: the planner only decides how
-wide a route goes round people who stand there when it is planned, and most of the touching is two people who walk at
-the same time (#1203). So the wider way gives nothing here that pays for a second search, and the simpler rule stands.
+and 124. The planner only decides how wide a route goes round people who stand there when it is planned, and three in
+four contacts of drawn bodies are somebody being moved aside while the walker already goes through (#1203); with the
+old square there are 98 contacts a day in one town, with 510 mm 96. So the wider way gives nothing here that pays for a
+second search, and the simpler rule stands.
 
 **Still shut.** The two boxes reach farther than the disc between their arms, so a gap that a body fits through can stay
 shut. One such place is known: the seats at (3160, 2144) and (3648, 3060) of Market Town's café are 1,037 mm apart,
