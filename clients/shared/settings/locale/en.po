@@ -649,6 +649,18 @@ msgstr "{item} {price} ({basis} seen)"
 msgid "board.empty"
 msgstr "No notices"
 
+msgid "board.publish.title"
+msgstr "{topic}  ·  you may publish here"
+
+msgid "board.publish.limit"
+msgstr "At most {count} per person in any 24 hours"
+
+msgid "board.publish.last"
+msgstr "Your last posts: {times}"
+
+msgid "board.publish.none"
+msgstr "You have not posted here yet"
+
 msgid "board.badge"
 msgstr "{count} new"
 

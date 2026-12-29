@@ -824,6 +824,22 @@ msgstr ""
 msgid "board.empty"
 msgstr ""
 
+#. {topic}  ·  you may publish here
+msgid "board.publish.title"
+msgstr ""
+
+#. At most {count} per person in any 24 hours
+msgid "board.publish.limit"
+msgstr ""
+
+#. Your last posts: {times}
+msgid "board.publish.last"
+msgstr ""
+
+#. You have not posted here yet
+msgid "board.publish.none"
+msgstr ""
+
 #. {count} new
 msgid "board.badge"
 msgstr ""

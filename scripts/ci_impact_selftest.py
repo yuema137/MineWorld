@@ -53,6 +53,7 @@ def synthetic() -> Workspace:
                                                          "newcomers_resume", "newcomers_variants"],
                 [("mw-kernel", "kernel")]),
         package("mw-posture", "systems/posture", ["worlds"], [("mw-kernel", "kernel")]),
+        package("mw-worldpack", "worldpack", ["place_uses", "loading"], [("mw-contracts", "contracts")]),
     ]})
 
 
@@ -191,6 +192,10 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
          {"full": False, "tests": {"client_2d"}, "godot": True, "absent": {"mw-cli"}}),
         ("B-1: an LM-only test file runs its Python area", ["tools/cli/tests/milestone_d.rs"], [],
          {"full": False, "tests": {"milestone_d"}, "python": {"cognition/lm-controller"}, "godot": False}),
+        ("#1037: a test file whose ignored test a Python file starts runs that file's area", ["worldpack/tests/place_uses.rs"],
+         [], {"full": False, "tests": {"place_uses"}, "python": {"tools/worldgen"}, "godot": False}),
+        ("#1037: another test file of the same crate does not", ["worldpack/tests/loading.rs"], [],
+         {"full": False, "tests": {"loading"}, "python": set()}),
         ("B-1: a test file only a nightly layer runs: full", ["tools/cli/tests/speech_both_ways.rs"], [],
          {"full": True}),
         ("#913: a test file on a nightly-only list: a reason, never a full run", ["tools/cli/tests/posture_life.rs"], [],

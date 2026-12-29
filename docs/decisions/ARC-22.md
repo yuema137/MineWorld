@@ -34,3 +34,10 @@ change is the defect, not this record** — the same guardrail `ARC-14` carries 
 **Do not widen the palette back on your own initiative.** Its narrowness is deliberate and
 measured against a known asset limit. Widening it is an operator decision, and it should be
 prompted by a second texture set existing, not by the palette looking short.
+
+---
+
+## ARC-22 note — amended by `ARC-95` for characters with a texture of their own (2026-12-28, #705)
+
+The operator widened the range on 2026-10-14 (Q-S26-7). `ARC-95` holds that ruling. It was written down only on
+2026-12-28. This record still governs bodies that are tinted from the one shared albedo.

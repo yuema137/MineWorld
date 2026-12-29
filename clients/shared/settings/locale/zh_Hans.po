@@ -624,6 +624,18 @@ msgstr "{item} {price}（{basis} 次所见）"
 msgid "board.empty"
 msgstr "没有公告"
 
+msgid "board.publish.title"
+msgstr "{topic}  ·  你可以在此发布"
+
+msgid "board.publish.limit"
+msgstr "任意 24 小时内每人最多 {count} 条"
+
+msgid "board.publish.last"
+msgstr "你最近发布的时间：{times}"
+
+msgid "board.publish.none"
+msgstr "你还没有在此发布过"
+
 msgid "board.badge"
 msgstr "{count} 条新公告"
 
