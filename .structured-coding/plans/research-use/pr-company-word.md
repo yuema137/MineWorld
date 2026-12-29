@@ -163,7 +163,7 @@ nothing about what A does to talk. **The effect on talk stays open until a run w
 | accepted invitations | lower |
 | walks | higher |
 | hours `very hungry` | higher |
-| hours asleep | lower |
+| hours asleep | lower (bound by judgement, below) |
 
 Eating is judged by the hours `very hungry` of everybody and not by one person's meals: with no change at all, one person had 6, 9
 and 27 meals in three seeds. Conversations are not on the list, for the reason above.
@@ -184,13 +184,17 @@ the bounds come from seeds 1 to 40; hours are those of all people together.
 | accepted invitations | 9.0 | more than 0.8 below | 9.0 → 13.3 |
 | walks | 47.9 | more than 1.3 above | 47.8 → 55.0, **reported** |
 | hours `very hungry` | 114.7 | more than 4.5 above | 114.2 → 113.3 |
-| hours asleep | 279.9 | any less (see below) | 279.9 → 278.2, **reported** |
+| hours asleep | 279.9 | more than 6.0 below (a judgement, see below) | 279.9 → 278.2 |
 
 - Seeds 41 to 60 against 61 to 80: no harm reported, so the bounds stand.
-- The planted harm is reported, by walks and by sleep. It also brings more shared activities and fewer invitations, so it is a change that
+- The planted harm is reported, by walks. It also brings more shared activities and fewer invitations, so it is a change that
   the check sees and not a town in which everything got worse.
-- **Open, to be decided before margin 25 is run: sleep.** All 80 runs gave exactly 279.9 hours, so chance gives no bound, and one lost minute would
-  count as harm. Proposed: sleep is only reported, like a measure that is almost always 0. The planted harm is reported without it too.
+- **Sleep: the bound is a judgement and not a measured spread.** All 80 runs gave 279.9 hours, so chance gives no bound. Harm is a fall of
+  more than 6.0 hours a run: a quarter of an hour for each of 12 people in each of two nights. It was set after margin 0 and the
+  planted harm were seen (1.7 hours less there, so the planted harm does not trigger it) and before margin 25 was run. Every loss of sleep is
+  reported with its size.
+- **This measure can hardly see harm to sleep.** People on `drive` sleep by the clock: tiredness rises at a fixed rate, they sleep until the
+  fixed morning, and nobody talks to them and wakes them. Whether A costs sleep must be seen in the run with a language model.
 
 If one measure is outside its bound, A is switched on nowhere and the result goes back to the operator. **That 1 in 100 counts as
 chance is our choice, not a finding.** Six measures are looked at, so up to 6 comparisons in 100 would report harm by chance alone.
