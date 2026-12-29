@@ -77,6 +77,8 @@ func _seat(kind: String, manifest: Dictionary) -> void:
 	_most = {}
 	_watching = true
 	await process_frame
+	# timers fire after every node's own step: this frame is drawn with nothing but what `sit_on` itself does
+	await create_timer(0.0).timeout
 	_n.global_position = Vector3.ZERO
 	await body.sit_on(SEATS_M[kind], true, DEPTH_M)
 	if body.seat._seat_was_cut:
