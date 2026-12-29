@@ -186,7 +186,7 @@ def judged(
 
     speaks = choice.talk in ("say", "end")
     fills = choice.act == "fill"
-    names = people_on(situation, memory)
+    names = people_on(situation, memory, heard, locale)
     mine, others = (
         _shared(choice, heard, locale, names) if speaks and fills else (choice.recalls, [])
     )

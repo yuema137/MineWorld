@@ -248,7 +248,7 @@ def validate(
         return claims
     delivered = proposal.delivered()
     spoken = None if delivered is None else value_words(delivered)
-    names = people_on(situation, memory)
+    names = people_on(situation, memory, heard, locale)
     reading = _Reading(value_words(heard), delivered, spoken, locale, names)
     judged = _attributed(proposal, claims, memory, reading)
     if isinstance(proposal, Fill):
@@ -426,13 +426,14 @@ class _Reading:
         return FactWords.of(self.names.shorten(fact, text), self.heard, self.locale)
 
 
-def people_on(situation: Situation, memory: MemorySection) -> ShortNames:
-    """The people of the page whose first name alone names them: me, who is here, who spoke, and "People I know"."""
+def people_on(situation: Situation, memory: MemorySection, heard: str, locale: str) -> ShortNames:
+    """The people of the page whose first name alone names them: me, who is here, who spoke, and "People I know". Another
+    of that name is looked for in the page's lines and in the words `heard`, which the page may cut."""
     here = Counter(_NUMBERED.sub("", person.label) for person in situation.present)
     known = Counter(line.text.split(":", 1)[0] for line in memory.lines if line.level == "L3")
     speaker = Counter([memory.speaker] if memory.speaker else [])
     everyone = (here | known | speaker) + Counter([situation.me])
-    return ShortNames.of(everyone, (line.text for line in memory.lines))
+    return ShortNames.of(everyone, (*(line.text for line in memory.lines), heard), locale)
 
 
 @dataclass(frozen=True)

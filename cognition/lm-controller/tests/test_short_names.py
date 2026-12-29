@@ -57,6 +57,7 @@ def _outcome(
     quote: str = QUOTE,
     situation: Situation | None = None,
     memory: MemorySection | None = None,
+    heard: str = HEARD,
 ) -> str:
     """The recorded outcome of the one recall; a recall is kept exactly when it is supported."""
     situation = _situation(GRACE) if situation is None else situation
@@ -70,7 +71,7 @@ def _outcome(
         ),
         situation,
         _page(BUSY) if memory is None else memory,
-        heard=HEARD,
+        heard=heard,
     )
     assert isinstance(said, Say), said
     assert bool(said.recalls) == (said.quoted[0].outcome == "resolved")
@@ -84,6 +85,8 @@ def _outcome(
         "I heard Grace's bakery sold 350 loaves.",
         "I told Grace I know she sold 350 loaves.",
         "Grace Liu sold 350 loaves.",
+        "I told Grace I'd heard she sold 350 loaves.",
+        "Grace Liu's bakery, or Grace's, sold 350 loaves.",
     ],
 )
 def test_a_first_name_says_the_person_the_fact_names_in_full(words: str) -> None:
@@ -108,8 +111,14 @@ def test_a_fact_in_full_is_held_by_a_line_with_the_first_name() -> None:
         (_situation(GRACE), _page(BUSY, known=("Grace Liu", "Grace Kim"))),
         (_situation(GRACE), _page(BUSY, known=("Grace Liu", "Grace Liu"))),
         (_situation(GRACE), _page(BUSY, "Day 1 07:30: I saw Grace Kim in the park.")),
+        (_situation(GRACE), _page(BUSY, "Day 1 07:30: I saw Grace K. in the park.")),
+        (_situation(GRACE), _page(BUSY, "Day 1 07:30: I saw Grace Liu-Kim in the park.")),
+        (_situation(GRACE, Person(label="Dr. Grace Kim", entity=EntityId("15"))), _page(BUSY)),
     ],
-    ids=["here", "one-name", "same-name", "me", "me-same", "known", "known-same", "in-a-line"],
+    ids=[
+        *("here", "one-name", "same-name", "me", "me-same", "known", "known-same", "in-a-line"),
+        *("initial-in-a-line", "double-in-a-line", "title"),
+    ],
 )
 def test_two_people_with_one_first_name_are_not_one(
     situation: Situation, memory: MemorySection
@@ -122,6 +131,13 @@ def test_two_people_with_one_first_name_are_not_one(
     "words",
     [
         "Grace Kim sold 350 loaves.",
+        "Grace K. sold 350 loaves.",
+        "Grace O'Neil sold 350 loaves.",
+        "Grace O\u2019Neil sold 350 loaves.",
+        "Grace-Kim sold 350 loaves.",
+        "Grace's Diner sold 350 loaves.",
+        "Grace\u2019s Diner sold 350 loaves.",
+        "By the grace of God, 350 loaves sold.",
         "Liu sold 350 loaves.",
         "You sold 350 loaves.",
         "Gracefully, 350 loaves sold.",
@@ -129,6 +145,48 @@ def test_two_people_with_one_first_name_are_not_one(
 )
 def test_words_that_do_not_name_the_person_do_not_say_the_fact(words: str) -> None:
     assert _outcome(words) == "fact_not_said"
+
+
+def test_one_person_here_known_and_speaking_is_one() -> None:
+    page = _page(BUSY, known=("Grace Liu",)).model_copy(update={"speaker": "Grace Liu"})
+    assert _outcome("Grace sold 350 loaves.", memory=page) == "resolved"
+
+
+def test_the_speaker_counts_though_the_page_holds_them_nowhere_else() -> None:
+    page = _page(BUSY).model_copy(update={"speaker": "Grace Kim"})
+    assert _outcome("Grace sold 350 loaves.", memory=page) == "fact_not_said"
+
+
+def test_what_belongs_to_the_person_names_nobody_else() -> None:
+    page = _page(BUSY, "Day 1 07:30: I saw Grace Liu's bakery.")
+    assert _outcome("Grace sold 350 loaves.", memory=page) == "resolved"
+
+
+def test_a_line_the_page_cut_within_the_surname_names_nobody_else() -> None:
+    page = _page(BUSY, "Day 1 07:30: Bob Achterberg said to me: «Is it Grace L\u2026»")
+    assert _outcome("Grace sold 350 loaves.", memory=page) == "resolved"
+    page = _page(BUSY, "Day 1 07:30: Bob Achterberg said to me: «Is it Grace K\u2026»")
+    assert _outcome("Grace sold 350 loaves.", memory=page) == "fact_not_said"
+
+
+def test_another_person_in_the_words_heard_counts() -> None:
+    assert _outcome("Grace sold 350 loaves.", heard="Grace Kim was here.") == "fact_not_said"
+
+
+def test_a_first_name_that_is_a_stop_word_is_never_short() -> None:
+    will = _situation(Person(label="Will Stone", entity=EntityId("16")))
+    line = _page("Day 1 07:19: Will Stone said to me: «The bakery sold 350 loaves.»")
+    for words, outcome in {
+        "I will say 350 loaves were sold.": "fact_not_said",
+        "Will sold 350 loaves.": "fact_not_said",
+        "Will Stone sold 350 loaves.": "resolved",
+    }.items():
+        fact = "Will Stone sold 350 loaves"
+        assert _outcome(words, fact=fact, situation=will, memory=line) == outcome
+
+
+def test_a_person_of_one_name_has_no_shorter_one() -> None:
+    assert ShortNames.of({"Bob": 1, "": 1, "Dr": 1}, ["Bob sold bread."]).full == ()
 
 
 def test_only_a_person_on_the_page_has_a_short_name() -> None:

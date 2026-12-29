@@ -27,7 +27,7 @@ independently of the model, **and tied to what is actually said**.
 > citations or its numbers ([`pr-spoken-claims.md`](../research-use/pr-spoken-claims.md), DESIGN FROZEN 2026-12-24, `ARC-404`). They still judge a `fill`. The text below is kept as it was frozen.
 
 > **Dated note, 2026-12-28 (#785), proposed: it changes a check of the frozen text, so it holds once the operator agrees.** Before C1 to C3, a person the fact names in full is written by first name where the line or the
-> words do so ("Grace Liu" as "Grace"), if exactly one person on the page has that first name (`memory/short_names.py`). C4, the digit safety rule, codes, places, the outcome names and the texts of a re-ask are unchanged.
+> words do so ("Grace Liu" as "Grace"), if exactly one person on the page has that first name and neither the page, the words heard nor the text names another (`memory/short_names.py`, which lists what it does not see). C4, the digit safety rule, codes, places, the outcome names and the texts of a re-ask are unchanged.
 > Issue #785's second proposal ("Ms Liu", or "you" for the person addressed) is not taken up.
 
 ## 1. Answer schema
