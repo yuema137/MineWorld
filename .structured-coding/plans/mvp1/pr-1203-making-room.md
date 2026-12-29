@@ -1,0 +1,120 @@
+# PR plan: whoever asks for room waits for it
+
+**Lifecycle:** `DRAFT`, revision 4 (2026-12-29). The red team read revision 3 and has no objection to the design; revision 4 has its two
+corrections and the count as the client draws people. Nothing is implemented. No implementation before a `DESIGN FROZEN` header from the
+operator and a filled execution contract.
+
+**Issue:** #1203. **Comes after:** #1105.
+
+**Problem.** A walker's way is blocked by somebody standing there. In that one second the person is moved aside and the
+walker goes the whole stride through the place they are leaving. Both are drawn at the same time, so one walks through
+the other. Counted in Market Town with #1105 (8 seeds, 30 days, centres nearer than 490 mm, people drawn at the client's
+pace, turning not yet counted):
+
+| Cause | A day | Share |
+| --- | --- | --- |
+| Somebody without a walk makes room (up to 1.2 m aside) | 47 | 66 % |
+| Somebody without a walk is nudged (up to 0.26 m) | 18 | 25 % |
+| A walker of lower rank makes room or is nudged | 3 | 5 % |
+| Two people who each make their own stride | 2 | 3 % |
+| Somebody moved aside by a third person | under 1 | 1 % |
+
+`main` is the same within a few per cent (72 a day instead of 71).
+
+**As the 3D client draws it**, with the real bodies, people told once a second, turning before they step aside (sample of 2,668
+passings with #1105, the rules of `figures.gd` repeated in a script):
+
+| What happens | Drawn bodies touch, a day | Of these more than 100 mm deep |
+| --- | --- | --- |
+| somebody who stands makes room | 47 | 35 |
+| somebody who stands is nudged | 21 | 11 |
+| a walker makes room or is nudged | 3 | 3 |
+| two people who each make their own stride | 3 | 1 |
+| moved aside by a third person | 1 | 1 |
+| walks past somebody who stands or sits | 20 | 4 |
+| **together** | **96** (`main`: 98) | **55** (`main`: 53) |
+
+Three in four of all contacts are somebody being moved aside. The last row is another matter: arms that stick out (#1207).
+
+## Rulings it changes
+
+| Ruling | Today | With this plan |
+| --- | --- | --- |
+| ARC-330 rule 2 (making room), with its note of 2026-12-06 (up to two neighbours move as well) | the person steps aside and the walker takes the whole stride in the same second | the walker stands for that second; the way aside keeps clear of them |
+| Step 11, SD-B7 and I-11 (nudging) | the walker goes on and pushes the person aside in the same second | the walker stands for that second |
+| ARC-333 rule 1 (who goes first) | rank of the two walks | the same rank; new is that the later one also yields to the way the first has just gone |
+| ARC-333 rule 2 (waiting is no stall) | only behind a walker of higher rank | also while somebody makes room, and when the other's walk has ended |
+| ARC-391 rule 3 (order within a second) | each stride looks at where the others stand | same order; it also looks at the ways already gone in this second |
+
+Kept as they are: no crowd library (ARC-330), who has to make room for whom, keep right when head-on (SD-B10), 510 mm.
+
+## What the world does
+
+1. **Whoever asks for room waits for it.** In the second in which somebody is moved aside for a walker, by a nudge or by
+   making room, the walker stands. In the next second they ask for the same stride again. It is
+   normally free; if not, they wait again, up to 20 times in a row. If they went
+   up to the person first, the next stride would reach further than the room that was made, and the same person could be
+   pushed along. Going up to the person is measured beside it.
+2. **The way aside keeps clear of the walker.** The free spot stays clear of the whole stride the walker asked for, as
+   now; in addition the way to it keeps clear of where the walker waits. Order of the search: off every doorway and clear
+   way; off every doorway; clear way; any, as today. So the search blocks no walk that it does not block today, and
+   nobody ends up in a doorway to spare one second. The ways of the up to two neighbours who move as well (`make_room`) get the same
+   test. A nudge has no search: it goes straight away from the walker, who stands, and is only counted.
+   **Nobody is put into a waiting walker's way:** somebody already moved aside in this second is not moved again into the
+   stride of the one who waits for them. Whoever wants that waits too. Otherwise two walkers could push a third person
+   back and forth until both reach the limit of 20.
+3. **Two strides of their own in one second:** the later one (ARC-333's lower rank) yields to the way the first has
+   gone. First that is clear: whole stride, turned right if head-on, half, quarter, eighth, stand.
+4. **How near:** never nearer than 510 mm, or than they already are at the start of the second if that is less.
+5. **What is tested is what is drawn:** a person walks at their own speed and then stands. In that second each pair is one
+   or two straight pieces of relative motion. Nobody's walk looks different and no client changes.
+6. Every result that `stride()` accepts goes through this test: clear, turned, swept, nudged, shortened, made room. A
+   shorter piece of a clear stride is clear of the room; a shorter piece of a swept one is swept again.
+7. **Standing still is the last resort, not a promise.** It is counted by cause.
+8. A player's direct `move` is never held by this rule. Its way counts for those who stride after it. So a player can still walk
+   through somebody they push aside.
+
+## Waiting costs nothing (`movement` changes too)
+
+Today such a second would count as a stall, or use up one of the 8 new plans, whenever the other has no walk (any more).
+Proposed: bodies says why the stride ended early. `Resolution` and `stopped-short` in presence carry "waits", and
+movement then counts neither a stall nor a plan and keeps the route. Only the existing limit of 20 waits in a row holds.
+Declined: movement works it out from `arrived`. It would guess another system's rule, and case 3 would stay uncovered.
+
+## Ready-made parts
+
+| Way | Licence | Same result every time | Integer grid | Cost at 100 people | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Own test: `segment_clear_of` on the relative motion, at most two pieces | ours | exact, but for one rounding to 1 mm where a stride ends | yes | up to 9,900 pairs a second per try; to be measured | **proposed** |
+| parry `cast_shapes`, both bodies moving | Apache-2.0, already here | with `enhanced-determinism` | f32 | more per pair | the right tool once bodies are no longer round |
+| ORCA (RVO2, `dodgy_2d`) | Apache-2.0; MIT or Apache-2.0 | no statement found | f32 | built for crowds | no: ARC-330's reasons hold, and it does not move somebody who stands |
+| Reservation table (WHCA*) | method | yes in integers | cells and time slots | shared table | no: ARC-333's reason holds |
+
+## Who owns what
+
+- **bodies:** the rule, and a small component per person `{ at, from, to }`: the first `from` and the last `to` of the
+  second, ignored when `at` is not now. **movement:** waiting. **presence:** passes the reason on. **Clients:** nothing.
+- Compared and not proposed: clients stretch a short stride over the second. Every corner and every end of a walk would
+  become a creep, and a film would have to be judged.
+
+## Saves, measuring, target
+
+- `bodies`, `movement` and `presence` each get a new version; older saves are refused by name; histories and baselines
+  are written again. After #1105, in one window with another version step if there is one.
+- **Reach, without turning (#1170):** in 86 % of the moments it is enough that the walker stands while the other makes
+  room; two own strides add 2 %. In 11 % the way aside passes the waiting walker too closely; point 2 is for those, and
+  nobody has measured it yet.
+- **Target:** at least 80 % fewer moments in this same count, without turning. The count as the client draws it, turning
+  included, is 96 contacts a day today, 72 of them somebody being moved aside. It is reported beside it and by cause. It gets no
+  target: how much the turning leaves has not been tried.
+- **May not get worse than #1105:** stalled walks (25, with the carton 346) beyond the spread between seeds, walks
+  that end by the limit of 20 waits, punctuality tests, new plans per walk; waits and `stopped-short` counted,
+  and how often the same two people meet again within 5 seconds. About 70 waits of one second a day in the whole town.
+- Not solved here: a person turns before they step aside (up to 1.4 s, #1170), so the walker may come while they still
+  turn. The count as the client draws it will show how much that leaves.
+- Tests: makes room, nudge, blocked spot, crossing, head-on, first walk ends in that second, start at 500 mm side by side
+  and apart, a one-metre door, two walkers
+  from both sides of that door with somebody idle in it, a walker
+  of lower rank who is asked aside while waiting for somebody else, a player's move, restart. Each must fail without its rule.
+
+**Needs before code:** the operator's design approval, because it changes the rulings above.
