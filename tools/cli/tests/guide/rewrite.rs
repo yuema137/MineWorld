@@ -49,8 +49,8 @@ pub fn recorded(expected: &str, actual: &str) -> Result<String, String> {
     let (lines, dropped) = align(&wanted, &printed, elided);
     if elided && !dropped.is_empty() {
         return Err(format!(
-            "no printed line clearly stands for {dropped:?} in a block with `...`, so write mode leaves the block \
-             for a person"
+            "in a block with `...`, no printed line clearly stands for\n{}\nso write mode leaves the block for a person",
+            dropped.join("\n")
         ));
     }
     let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
