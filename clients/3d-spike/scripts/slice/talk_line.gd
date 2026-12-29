@@ -39,6 +39,7 @@ func _init(a_link: SliceLink, theme: Theme) -> void:
 
 func _ready() -> void:
 	add_child(line)
+	line.box().add_to_group(SliceHudPanel.OVER)
 	line.opened.connect(func() -> void: opened.emit())
 	line.closed.connect(func() -> void:
 		target = ""

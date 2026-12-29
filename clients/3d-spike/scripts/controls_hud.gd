@@ -24,10 +24,6 @@ extends CanvasLayer
 ## releases the mouse, as it always has.
 const CONTROLS_MENU := "hint.controls_menu"
 const CONTROLS_MOUSE := "hint.controls"
-const TOAST_HOLD := 1.6
-## How far above the lower edge a toast ends, in pixels.
-const TOAST_CLEAR := 280
-const TOAST_FADE := 0.6
 
 ## Display names' keys, by CameraRig.MODE_NAMES. Wording is presentation.
 const MODE_TITLES := {
@@ -40,8 +36,7 @@ var _controls: Label
 var _controls_key := CONTROLS_MOUSE
 var _mode: Label
 var _mode_name := ""
-var _toast: Label
-var _tween: Tween = null
+var _toast: SliceHudMessage
 var _lines := 0
 
 
@@ -60,10 +55,7 @@ static func attach(parent: Node, player: Player, esc_opens_menu := false) -> Con
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and _mode != null:
 		_render()
-		if _tween != null:
-			_tween.kill()
-		_toast.text = ""
-		_toast.modulate.a = 0.0
+		_toast.drop()
 
 
 func _render() -> void:
@@ -78,26 +70,9 @@ func _build(player: Player) -> void:
 	_mode = _line("", Vector2(18, 38), 15)
 	add_child(_mode)
 	_render()
-	_build_toast()
-	player.camera_mode_changed.connect(_on_mode)
-
-
-func _build_toast() -> void:
-	_toast = Label.new()
-	_toast.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	# Above the typed line's box (`MineWorldLineInput`), which opens where the answer to the last line may still show.
-	# A long one wraps, and grows upwards.
-	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_toast.offset_top = -TOAST_CLEAR - 50
-	_toast.offset_bottom = -TOAST_CLEAR
-	_toast.offset_left = -400
-	_toast.offset_right = 400
-	_style(_toast, 30)
-	_toast.modulate.a = 0.0
+	_toast = SliceHudMessage.new()
 	add_child(_toast)
+	player.camera_mode_changed.connect(_on_mode)
 
 
 ## One more status line under the camera line, for a scene's own state (the
@@ -194,6 +169,7 @@ var _captions: Array = []          ## [text, seconds left]
 func caption(text: String, seconds: float = -1.0) -> void:
 	if _caption == null:
 		_caption = Label.new()
+		_caption.add_to_group(SliceHudPanel.OVER)
 		# Lines of conversation: who said what, as the world states it — world content.
 		MineWorldText.mark_world_text(_caption)
 		_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -238,13 +214,7 @@ func _show_captions() -> void:
 ## Free-form messages from the scene (a connection state, a server answer),
 ## shown the same way as the camera toast.
 func toast(text: String) -> void:
-	_toast.text = text
-	if _tween != null:
-		_tween.kill()
-	_toast.modulate.a = 1.0
-	_tween = create_tween()
-	_tween.tween_interval(TOAST_HOLD)
-	_tween.tween_property(_toast, "modulate:a", 0.0, TOAST_FADE)
+	_toast.show_text(text)
 
 
 func _on_mode(mode_name: String) -> void:

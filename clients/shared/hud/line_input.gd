@@ -123,6 +123,11 @@ func ask(prompt: String, suggestions: PackedStringArray, on_done: Callable, init
 		opened.emit()
 
 
+## The box the line is asked in, for a client that places something beside it.
+func box() -> Control:
+	return _box
+
+
 func is_open() -> bool:
 	return _box != null and _box.visible
 
