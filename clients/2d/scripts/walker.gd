@@ -100,6 +100,8 @@ var _reconcile_next := false
 var _reported_facing := Vector2(0, 1)
 ## Wall seconds since the last `move` was sent.
 var _since_report := 0.0
+## Until when, in milliseconds of the engine's clock, the server's request budget admits no `move` (#1158).
+var _held_back_until_ms := 0
 ## The facing last asked for: a crossing (where `here` and `there` are one point) keeps it.
 var _asked_facing := Vector2(0, 1)
 ## Where the body stood before the last accepted move, and until when a frame showing exactly that
@@ -235,6 +237,7 @@ func abandon() -> String:
 	_pacing = false
 	_token = ""
 	_step = {}
+	_report_on_release = false
 	_refused.forget()
 	_reconcile_next = true
 	return unanswered
@@ -272,16 +275,35 @@ func resolved(token: String, result: Dictionary, action_id: String = "") -> void
 				_refused_stride(step)
 
 
-## The frame was refused (not a request at all): the walk ends the same way.
-func refused(token: String) -> void:
-	if token != "" and token == _token:
-		_token = ""
-		var step := _step
-		_step = {}
-		if String(step.get("kind", "")) == "walk":
-			_refused_walk()
-		else:
-			_refused_stride(step)
+## The frame was refused (not a request at all): the walk ends the same way. Whether it was a stride that is only held
+## back: the request budget says when to ask again (`retry_after_ms`), and nothing about where the body may be.
+func refused(token: String, code: String, retry_after_ms: int) -> bool:
+	if token == "" or token != _token:
+		return false
+	_token = ""
+	var step := _step
+	_step = {}
+	if String(step.get("kind", "")) == "walk":
+		_refused_walk()
+	elif code == "rate_limited":
+		_hold_back(retry_after_ms)
+		return true
+	else:
+		_refused_stride(step)
+	return false
+
+
+## The body stays where it is drawn, and where it is then is reported once the budget admits it.
+func _hold_back(retry_after_ms: int) -> void:
+	_held_back_until_ms = Time.get_ticks_msec() + retry_after_ms
+	_goal = body_plan
+	if not _keys_held:
+		_report_on_release = true
+
+
+## Whether a `move` may be sent now: none is unanswered, and neither the shared cadence nor the budget holds it back.
+func _may_report() -> bool:
+	return _token == "" and _since_report >= MineWorldKeyReports.GAP_S and Time.get_ticks_msec() >= _held_back_until_ms
 
 
 ## A key-driven `move` was refused: the next observation puts the body where the world says (the last accepted
@@ -327,13 +349,14 @@ func _process(delta: float) -> void:
 		if not _step.is_empty():
 			_step["released"] = true
 		_report_on_release = true
-	if _report_on_release and _token == "":
+	if _report_on_release and _may_report():
 		# Keys released: report where the body stopped, if it moved since the last accepted position.
 		_report_on_release = false
 		if body_plan.distance_to(accepted_plan) > MOVED_M:
 			_reported_facing = facing
 			_send_move({"place": body_place, "plan": body_plan, "crossing": false})
-	if _token == "":
+	# a walk starts from where the world has me: what is still to be reported goes first
+	if _token == "" and not _report_on_release:
 		if not _wanted.is_empty():
 			var destination := _wanted
 			_wanted = {}
@@ -426,6 +449,8 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	if _doors_armed and _token == "":
 		var door := _doorway_ahead(next)
 		if not door.is_empty() and _refused.may_ask(door["to"], Time.get_ticks_msec()):
+			if not _may_report():
+				return
 			if accepted_plan.distance_to(_point_of(door)) > STRIDE_M:
 				# The world still has me more than a stride from the doorway: where I stand is reported first.
 				_send_move({"place": body_place, "plan": body_plan, "crossing": false,
@@ -436,7 +461,7 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	if not _holds_at_a_door(next, direction):
 		body_plan = next
 		_goal = next
-	if _token == "" and _since_report >= MineWorldKeyReports.GAP_S:
+	if _may_report():
 		var travelled := body_plan.distance_to(accepted_plan)
 		var turned := rad_to_deg(absf(facing.angle_to(_reported_facing)))
 		if travelled >= MineWorldKeyReports.travel_m(key_speed(dt), dt) or turned >= REPORT_TURN_DEG:

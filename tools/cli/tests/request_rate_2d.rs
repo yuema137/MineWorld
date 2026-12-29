@@ -176,7 +176,7 @@ async fn the_2d_walker_with_the_keys_submits_a_few_requests_a_second() {
         let limited: Vec<&Value> = answers
             .iter()
             .map(|(_, r)| r)
-            .filter(|r| r["result"].get("rejected") == Some(&json!("rate_limited")))
+            .filter(|r| r["refused"] == "rate_limited")
             .collect();
         assert!(
             limited.is_empty(),

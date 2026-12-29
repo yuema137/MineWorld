@@ -789,7 +789,8 @@ func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
 
 
 func _on_refused(code: String, token: String, _detail: String) -> void:
-	walker.refused(token)
+	if walker.refused(token, code, link.client.retry_after_ms):
+		return   # a stride held back by the request budget: nothing the player asked for was refused (#1158)
 	if token == "" and not link.is_seated():
 		return   # a refused join: the join screen shows its code (PR 13e)
 	var asked: Dictionary = intents.take(token)

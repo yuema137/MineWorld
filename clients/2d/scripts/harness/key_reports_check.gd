@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## The 2D walker with a real key held, at every time scale the host offers, against a stand-in server that keeps the
-## published numbers: a stride of 2 m, and a budget of ten requests a second with little in hand (#1050). About 8 s.
+## published numbers: a stride of 2 m, and a budget of ten requests a second with little in hand (#1050). About 17 s.
 ##
 ##   godot --headless --path clients/2d --script res://scripts/harness/key_reports_check.gd
 ##
@@ -16,6 +16,10 @@ extends SceneTree
 ## `MineWorldKeyReports`: at x1 a report every 0.5 m; at x8 one every eighth of a second; never two within a tenth of a second,
 ## also when the keys change direction all the time; a held key never leaves the body
 ## standing for a frame; and the body is as fast as those numbers let it be.
+##
+## Then the budget itself, as published and smaller, with a key held and with two keys tapped in turn twelve times a second
+## (#1158): a stride the budget refuses is held back. The body is never put back for it, nothing is asked before the server
+## said it would admit a request, and once the keys are let go the world has the body where it is drawn.
 
 const Town := preload("res://scripts/town.gd")
 const PlainProjection := preload("res://scripts/projection.gd")
@@ -24,6 +28,10 @@ const SCALES: Array[int] = [1, 8, 12, 24, 60]
 const STANDIN_STRIDE_M := 2.0
 const STANDIN_PER_S := 10.0
 const STANDIN_BURST := 5.0
+## Requests a second and at once: the server's default, and smaller ones.
+const BUDGETS: Array[Vector2] = [Vector2(10, 20), Vector2(10, 5), Vector2(3, 3)]
+const BUDGET_MS := 3000  ## at the fastest 48 m: short of the wall
+const TAP_MS := 1000.0 / 12.0
 const HOLD_MS := 6000
 const WALL_M := 60.0
 const SAID_STRIDE_M := 1.9
@@ -73,6 +81,11 @@ class Case:
 	var _clock_s := 0.0
 	var _asked_s := -INF
 	var _was := Vector2.INF
+	var per_s := STANDIN_PER_S
+	var burst := STANDIN_BURST
+	var put_back := 0
+	var early := 0  ## asked before the time the server gave with a refusal
+	var _admits_ms := 0
 	var _in_hand := STANDIN_BURST
 	var _last_ms := Time.get_ticks_msec()
 	var _waiting: Array = []
@@ -81,6 +94,7 @@ class Case:
 		asked += 1
 		least_gap_s = minf(least_gap_s, _clock_s - _asked_s)
 		_asked_s = _clock_s
+		early += int(Time.get_ticks_msec() < _admits_ms)
 		_waiting.append(["t%d" % asked, town.to_plan("street", local)])
 		return "t%d" % asked
 
@@ -96,7 +110,7 @@ class Case:
 		stood += int(walker.body_plan == _was)
 		_was = walker.body_plan
 		var now := Time.get_ticks_msec()
-		_in_hand = minf(STANDIN_BURST, _in_hand + (now - _last_ms) / 1000.0 * STANDIN_PER_S)
+		_in_hand = minf(burst, _in_hand + (now - _last_ms) / 1000.0 * per_s)
 		_last_ms = now
 		while not _waiting.is_empty():
 			var request: Array = _waiting.pop_front()
@@ -111,7 +125,12 @@ class Case:
 				at = (request[1] as Vector2).min(Vector2(WALL_M, INF))
 			elif why == "rate_limited" or at.x < WALL_M:
 				refused.append(why)
-			walker.resolved(request[0], {"accepted": {}} if why == "" else {"rejected": why}, "1")
+			if why == "rate_limited":
+				var after_ms := ceili((1.0 - _in_hand) / per_s * 1000.0)
+				_admits_ms = now + after_ms
+				walker.refused(request[0], why, after_ms)
+			else:
+				walker.resolved(request[0], {"accepted": {}} if why == "" else {"rejected": why}, "1")
 			see()
 
 
@@ -167,8 +186,65 @@ func _run() -> void:
 		_check(case.least_gap_s >= SAID_GAP_S - 0.001, "x%d: two reports %.3f s apart" % [scale, case.least_gap_s])
 	_check_every(cases[1], 1, SAID_M)
 	_check_every(cases[8], 8, cases[8].walker.drawn_speed() / SAID_PER_S)
+	await _budgets()
 	print("key_reports_check: ", "PASS" if _fails == 0 else "FAIL")
 	quit(1 if _fails else 0)
+
+
+func _budgets() -> void:
+	var held: Array[Case] = []
+	for budget: Vector2 in BUDGETS:
+		for scale: int in [1, 8, 24]:
+			var case := _case(scale)
+			case.per_s = budget.x
+			case.burst = budget.y
+			case._in_hand = budget.y
+			case.walker.reconciled.connect(func(_place: String, _plan: Vector2) -> void: case.put_back += 1)
+			held.append(case)
+	await process_frame
+	Input.action_press("move_right")
+	var began := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - began < BUDGET_MS:
+		await process_frame
+	Input.action_release("move_right")
+	var held_s := (Time.get_ticks_msec() - began) / 1000.0
+	await _rest(held, "a key held")
+	for case in held:
+		var speed := minf(case.walker.drawn_speed(), SAID_STRIDE_M * minf(case.per_s, 1.0 / (SAID_GAP_S + 1.0 / 30.0)))
+		_check(case.at.x >= 0.7 * speed * held_s, "%s: %.1f m in %.1f s at %.1f m/s" % [_named(case), case.at.x, held_s, speed])
+	began = Time.get_ticks_msec()
+	var taps := 0
+	while Time.get_ticks_msec() - began < BUDGET_MS:
+		var action: String = ["move_left", "move_right"][taps % 2]
+		Input.action_press(action)
+		while Time.get_ticks_msec() - began < (taps + 0.5) * TAP_MS:
+			await process_frame
+		Input.action_release(action)
+		taps += 1
+		while Time.get_ticks_msec() - began < taps * TAP_MS:
+			await process_frame
+	await _rest(held, "tapping")
+	var refused := 0
+	for case in held:
+		refused += case.refused.size()
+	_check(refused > 0, "no budget refused anything, so nothing was tried")
+
+
+## The keys are let go: soon after, the world has every body where it is drawn, and none was put back.
+func _rest(cases: Array[Case], what: String) -> void:
+	await create_timer(1.0).timeout
+	for case in cases:
+		var named := "%s, %s" % [_named(case), what]
+		print("BUDGET %s: %d asked, %d held back by the budget" % [named, case.asked, case.refused.size()])
+		_check(case.refused.count("rate_limited") == case.refused.size(), "%s: refused %s" % [named, case.refused])
+		_check(case.put_back == 0, "%s: the body was put back %d times" % [named, case.put_back])
+		_check(case.early == 0, "%s: asked %d times before the server would admit it" % [named, case.early])
+		_check(case.at.distance_to(case.walker.body_plan) < 0.01, "%s: the world has the body %.2f m from where it is drawn" % [
+			named, case.at.distance_to(case.walker.body_plan)])
+
+
+func _named(case: Case) -> String:
+	return "%d/%d x%d" % [case.per_s, case.burst, case.walker.time_scale]
 
 
 ## The body reports every `said_m`: at the first frame from there on, so up to a step of the frame later.

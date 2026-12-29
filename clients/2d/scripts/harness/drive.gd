@@ -7,7 +7,7 @@ extends Node
 ## Output, one line each, for a person and for the Rust tests that read it:
 ## ```text
 ## REQUEST {token, request}      every request the client sent, as sent (the AC-W10 transcript)
-## RESULT {token, result}        every answer
+## RESULT {token, result}        every answer; {token, refused} for a request the server refused before the world saw it
 ## PLACE <id> <tags>             the observer's place changed
 ## EVIDENCE {…}                  a measured fact a test compares against its own oracle
 ## SHOWN {…}                     what the client draws, as data (places, doorways as drawn, people,
@@ -96,6 +96,12 @@ func _ready() -> void:
 	app.link.resolved.connect(func(token: String, _a: String, result: Dictionary) -> void:
 		_results.append(result)
 		print("RESULT ", JSON.stringify({"token": token, "result": result, "t_ms": Time.get_ticks_msec(),
+			"unix_ms": Many.unix_ms()})))
+	app.link.refused.connect(func(code: String, token: String, _detail: String) -> void:
+		if token == "":
+			return  # a refused join
+		_results.append({"refused": code})
+		print("RESULT ", JSON.stringify({"token": token, "refused": code, "t_ms": Time.get_ticks_msec(),
 			"unix_ms": Many.unix_ms()})))
 	app.link.observed.connect(_on_observed)
 	app.walker.reconciled.connect(_on_reconciled)
@@ -476,6 +482,9 @@ func _key_walk(hold: float) -> void:
 			best = combo
 	print("EVIDENCE ", JSON.stringify({"keys": {"time_scale": app.walker.time_scale,
 		"drawn_speed": app.walker.drawn_speed()}}))
+	var seen := {"put_back": 0, "messages": 0}
+	app.walker.reconciled.connect(func(_place: String, _plan: Vector2) -> void: seen["put_back"] += 1)
+	app.toasts.toasted.connect(func(_record: Dictionary) -> void: seen["messages"] += 1)
 	var from: Vector2 = app.walker.body_plan
 	var pressed := _now()
 	for action in best:
@@ -485,6 +494,7 @@ func _key_walk(hold: float) -> void:
 	for action in best:
 		Input.action_release(action)
 	await _seconds(SETTLE_S)
+	print("EVIDENCE ", JSON.stringify({"keys_seen": seen}))
 	_report_self()
 
 
