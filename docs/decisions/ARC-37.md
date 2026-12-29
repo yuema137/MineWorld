@@ -51,7 +51,8 @@ whom no seat names, Otto, and no controller consults him. He is given to and nev
    object key, and payloads, observations and snapshots are JSON (`DEP-5`). The `holdings:` section of
    a person or organization file, `{ <item key>: <count ≥ 1> }`, names Items. Its facts are `stocked {
    holder, item, count }` (genesis, visible to the holder) and `items-transferred { from, to, item,
-   count }` (visible to its two participants). It depends on `item`. It discloses a holder's
+   count }` (visible to its two participants; of the two ends only a person is one, `ARC-43`'s note of
+   2026-12-29, proposed). It depends on `item`. It discloses a holder's
    `Holdings` to that holder only (`INV-13`). Nothing it states is biographical: eighteen thousand
    gives in 300 days would bury a biography, and owning a coffee is not an event in a life.
 3. **The owner decides, three times, through one function (`ARC-26`).** `admit_transfer(world, from,

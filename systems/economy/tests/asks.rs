@@ -7,7 +7,8 @@ mod support;
 
 use mineworld_authoring::{AuthoredSection, Seeding};
 use mineworld_contracts::{
-    Component, EntityType, Event, EventEnvelope, PlaceId, Rejection, RejectionCode, Visibility,
+    Component, EntityId, EntityType, Event, EventEnvelope, PlaceId, Rejection, RejectionCode,
+    Visibility,
 };
 use mineworld_economy::code::{
     ASKS_ON_ORGANIZATION, ITEM_REFERENCE_ONLY, KEEPER_DUPLICATE, KEEPERS_TOO_MANY,
@@ -196,6 +197,29 @@ fn a_shop_and_a_person_seller_list_at_genesis_in_order_and_heard_where_they_are(
         "the configuration first, then the store's wallet, its shop and its three prices"
     );
     assert_eq!(order[order.len() - 2..], ["funded", "listed"], "grace last");
+    for fact in genesis_of(&town, "funded") {
+        let is_person = |id: &EntityId| {
+            let world = town.world.read();
+            world
+                .entity(*id)
+                .is_some_and(|holder| holder.entity_type() == EntityType::Person)
+        };
+        let mut takes_part = fact.subjects().to_vec();
+        takes_part.retain(is_person);
+        assert_eq!(
+            fact.participants(),
+            takes_part,
+            "a person takes part in the wallet they begin with, an organization does not"
+        );
+    }
+    let funded: Vec<&[EntityId]> = genesis_of(&town, "funded")
+        .into_iter()
+        .map(EventEnvelope::participants)
+        .collect();
+    assert!(
+        funded.contains(&[town.id("grace")].as_slice()) && funded.contains(&[].as_slice()),
+        "grace keeps her own, the store has none: {funded:?}"
+    );
 
     let shop_listed: Vec<_> = genesis_of(&town, "listed")
         .into_iter()

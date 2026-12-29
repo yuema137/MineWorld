@@ -66,6 +66,16 @@ fn genesis_stocks_people_and_an_organization_each_visible_to_its_holder() {
             Visibility::Entities([holder].into_iter().collect()),
             "what somebody holds is theirs to know"
         );
+        let takes_part = if holder == town.id("kiosk") {
+            vec![]
+        } else {
+            vec![holder]
+        };
+        assert_eq!(
+            fact.participants(),
+            takes_part,
+            "a person takes part in what they begin with, an organization does not"
+        );
     }
 }
 

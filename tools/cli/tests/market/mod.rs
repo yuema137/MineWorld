@@ -752,14 +752,10 @@ fn bucket_of(at: WorldTime, days: i64) -> i64 {
 
 /// Only people take part in a fact: a memory reads its participants as who was there, so a shop, an employer or a
 /// place among them would be somebody one has met (#1112, #1120). What else a fact concerns is among its subjects.
-pub fn only_people_take_part(town: &Town, facts: &[EventEnvelope]) {
+pub fn only_people_take_part(people: &BTreeSet<EntityId>, facts: &[EventEnvelope]) {
     let others: BTreeSet<&str> = facts
         .iter()
-        .filter(|fact| {
-            fact.participants()
-                .iter()
-                .any(|id| !town.people.contains(id))
-        })
+        .filter(|fact| fact.participants().iter().any(|id| !people.contains(id)))
         .map(|fact| fact.event_type().as_str())
         .collect();
     assert!(
@@ -783,7 +779,7 @@ pub fn only_people_take_part(town: &Town, facts: &[EventEnvelope]) {
 ///
 /// Returns the replayed ledger at the end and the number of buckets read.
 pub fn market_lives(town: &Town, facts: &[EventEnvelope], days: i64) -> (Ledger, usize) {
-    only_people_take_part(town, facts);
+    only_people_take_part(&town.people, facts);
     let buckets = usize::try_from((days * 86_400 + BUCKET - 1) / BUCKET).expect("positive");
     let types: BTreeMap<u64, (&str, Option<MarketFact>)> = facts
         .iter()
