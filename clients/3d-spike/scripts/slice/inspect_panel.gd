@@ -5,7 +5,7 @@ extends CanvasLayer
 ## about the person aimed at (the inspect list), or my own sheet when nobody is aimed at. The lines are
 ## `MineWorldAttributes`' output only: server phrases, selected and listed, never worded or decided here.
 
-var _box: PanelContainer
+var _box: SliceHudPanel
 var _title: Label
 var _lines: VBoxContainer
 ## The lines shown now, for the probe; empty while hidden.
@@ -14,16 +14,8 @@ var shown := PackedStringArray()
 
 func _ready() -> void:
 	layer = 104
-	_box = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.07, 0.06, 0.82)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	_box.add_theme_stylebox_override("panel", style)
-	_box.position = Vector2(24, 120)
+	# At the right: the person looked at is in the middle, the status lines are at the left (#1074).
+	_box = SliceHudPanel.new(func(box: Vector2, view: Vector2) -> Vector2: return Vector2(view.x - box.x, 0.0))
 	var column := VBoxContainer.new()
 	_box.add_child(column)
 	_title = Label.new()
@@ -33,6 +25,10 @@ func _ready() -> void:
 	column.add_child(_lines)
 	add_child(_box)
 	_box.visible = false
+
+
+func boxes() -> Array[SliceHudPanel]:
+	return [_box]
 
 
 ## Shows `lines` under `title`; nothing to show hides the panel.
