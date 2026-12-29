@@ -497,5 +497,12 @@ func _keys() -> Vector2:
 	return Vector2(held.call("move_right") - held.call("move_left"), held.call("move_down") - held.call("move_up"))
 
 
+## A press of the mouse on the world gives the arrow keys back: a button that was pressed before, the notice board's for
+## one, would keep the focus, and with it the arrows, as long as it is there.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and get_viewport().gui_get_focus_owner() is BaseButton:
+		get_viewport().gui_release_focus()
+
+
 func _held_letter(action: String) -> float:
 	return 1.0 if Input.is_physical_key_pressed(Controls2D.WALK[action][0]) else 0.0

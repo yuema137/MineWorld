@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## The arrow keys while a menu is open: they move through its entries and do not walk the player; the letters do walk,
-## and once the menu is closed the arrows walk again (#1108). The real menu and walker, with real key events.
+## and once the menu is closed the arrows walk again (#1108). A button pressed beside the menu gives them back at the next
+## press on the world. The real menu and walker, with real key events.
 ##
 ##   godot --headless --path clients/2d --script res://scripts/harness/menu_arrows_check.gd
 
@@ -92,6 +93,17 @@ func _run() -> void:
 	await _walks(ARROWS, true, "menu closed, arrow")
 	await _open([])
 	await _walks(ARROWS, true, "a menu with nothing to choose, arrow")
+	var button := Button.new()
+	button.text = "Write a notice"
+	button.position = Vector2(20, 20)
+	button.size = Vector2(160, 40)
+	root.add_child(button)
+	await _frames(2)
+	await _mouse(Vector2(60, 40), Vector2(400, 400))
+	_check(button.has_focus(), "a button that was pressed and let go beside it keeps the focus")
+	await _walks(ARROWS, false, "a button in focus, arrow")
+	await _mouse(Vector2(400, 400), Vector2(400, 400))
+	await _walks(ARROWS, true, "after a press on the world, arrow")
 	print("menu_arrows_check: %s, %d checks" % ["PASS" if _fails == 0 else "FAIL", _checks])
 	quit(1 if _fails else 0)
 
@@ -118,6 +130,18 @@ func _tap(key: Key) -> void:
 	await _frames(2)
 	_press(key, false)
 	await _frames(2)
+
+
+## The left button goes down at `at` and up at `until`.
+func _mouse(at: Vector2, until: Vector2) -> void:
+	for step: Array in [[at, true], [until, false]]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = step[0]
+		event.global_position = step[0]
+		event.pressed = step[1]
+		root.push_input(event, true)
+		await _frames(2)
 
 
 func _press(key: Key, down: bool) -> void:
