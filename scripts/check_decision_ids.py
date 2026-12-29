@@ -44,7 +44,8 @@ STUB = ROOT / "docs" / "DECISIONS.md"
 # No leading zero, so `ARC-07.md` cannot stand beside `ARC-7.md` as a second spelling of one id.
 NAME = re.compile(r"^((ARC|DEP)-([1-9]\d*))\.md$")
 HEADING = re.compile(r"^## ((?:ARC|DEP)-\d+)\b(.*)$")
-CITED = re.compile(r"\b(ARC|DEP)-(\d+(?:/\d+)*)\b")
+# ASCII: an id written against Chinese characters, which are word characters otherwise, is an id too.
+CITED = re.compile(r"\b(ARC|DEP)-(\d+(?:/\d+)*)\b", re.ASCII)
 PLANS = ".structured-coding/"
 AWAITED: dict[str, tuple[str, ...]] = {
     # The cast's client manifest (S26-c1) and the casting convention (S26): built, but the records were never written.
@@ -183,6 +184,7 @@ def self_test() -> int:
         ("an awaited id cited in another file", "ARC-9", {"ARC-9": ("docs/B.md",)}, ["docs/A.md:1: ARC-9", "in docs/B.md"]),
         ("an entry nothing cites", "ARC-1", {"ARC-9": ("docs/A.md",)}, [stale]),
         ("no id", "SPARC-9, ARC-n, ARC-", {}, []),
+        ("an id against Chinese characters", "ARC-1\n\u89c1ARC-9999\u53f7", {}, [missing]),
     ]
     failures = 0
     for name, text, awaited, expected in cases:
@@ -190,7 +192,20 @@ def self_test() -> int:
         if len(found) != len(expected) or any(want not in got for want, got in zip(expected, found)):
             failures += 1
             print(f"self-test: {name}: expected {expected}, found {found}", file=sys.stderr)
-    print(f"check_decision_ids self-test: {len(cases) - failures} of {len(cases)} cases hold")
+    whole = {
+        "the whole check runs the citation rule": any(
+            problem.startswith("docs/planted.md:1: ARC-9999 is cited")
+            for problem in check({"docs/planted.md": "ARC-9999"})[0]
+        ),
+        "the ids that await a record are these": set(AWAITED)
+        == {"ARC-93", "ARC-95", "ARC-130", "ARC-134", "ARC-381", "DEP-53", "DEP-75"},
+    }
+    for name, holds in whole.items():
+        if not holds:
+            failures += 1
+            print(f"self-test: {name}: it does not hold", file=sys.stderr)
+    total = len(cases) + len(whole)
+    print(f"check_decision_ids self-test: {total - failures} of {total} cases hold")
     return 1 if failures else 0
 
 
@@ -215,24 +230,10 @@ def render(entries: list[tuple[str, int, str]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Check the decision records and their index.")
-    parser.add_argument("--write-index", action="store_true", help="regenerate INDEX.md first")
-    parser.add_argument("--self-test", action="store_true", help="run the citation rule's own cases")
-    args = parser.parse_args()
-    if args.self_test:
-        return self_test()
-
-    if not DIRECTORY.is_dir():
-        print(f"{relative(DIRECTORY)}: not found", file=sys.stderr)
-        return 2
-
+def check(texts: dict[str, str], *, write_index: bool = False) -> tuple[list[str], int]:
+    """Every problem of the records, their index and the citations in `texts`, and how many records there are."""
     problems: list[str] = []
     entries = collect(problems)
-    if not entries:
-        print(f"{relative(DIRECTORY)}: no decision records found — has the layout changed?", file=sys.stderr)
-        return 2
-
     if STUB.is_file():
         for line_number, key, _ in headings(STUB):
             problems.append(
@@ -241,7 +242,7 @@ def main() -> int:
             )
 
     expected = render(entries)
-    if args.write_index:
+    if write_index and entries:
         with open(INDEX, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(expected)
     elif not INDEX.is_file() or INDEX.read_text(encoding="utf-8") != expected:
@@ -250,15 +251,33 @@ def main() -> int:
             "and commit the result"
         )
 
-    texts = cited_texts()
     records = {f"{kind}-{number}" for kind, number, _ in entries}
     problems += dangling(texts, records, AWAITED)
+    return problems, len(entries)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Check the decision records and their index.")
+    parser.add_argument("--write-index", action="store_true", help="regenerate INDEX.md first")
+    parser.add_argument("--self-test", action="store_true", help="run the citation rule's own cases")
+    args = parser.parse_args()
+    if not DIRECTORY.is_dir():
+        print(f"{relative(DIRECTORY)}: not found", file=sys.stderr)
+        return 2
+    if args.self_test:
+        return self_test()
+
+    texts = cited_texts()
+    problems, count = check(texts, write_index=args.write_index)
+    if not count:
+        print(f"{relative(DIRECTORY)}: no decision records found — has the layout changed?", file=sys.stderr)
+        return 2
 
     if problems:
         for problem in problems:
             print(problem, file=sys.stderr)
         return 1
-    print(f"{len(entries)} decision ids, all distinct; index current; "
+    print(f"{count} decision ids, all distinct; index current; "
         f"citations in {len(texts)} documents resolve, {len(AWAITED)} ids await their record")
     return 0
 
