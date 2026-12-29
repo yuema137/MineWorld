@@ -293,43 +293,13 @@ fn a_consult_on_a_facts_own_instant_is_put_off() {
 /// are full of candles, first puts one down.
 #[test]
 fn food_left_beside_a_hungry_person_is_picked_up_and_eaten() {
-    let town = scratch("drive-left-town").within("pair-town");
-    food_left_at_home(town.path());
-    let pack = pack_at(town.path()).expect("loads");
-    let mut models = watched(&pack, &Arc::new(Watch::default())).expect("resolves");
-    let mut seats = pack.seats().iter();
-    let bo = seats
-        .position(|seat| seat.to_string() == "bo")
-        .expect("a seat");
-    models[bo] = Some(Arc::new(Leaver(ModelId::new("leaver").expect("an id"))));
-    let save = scratch("drive-left");
-    let lines = run_to(
-        &save,
-        &pack,
-        &models,
-        pack.occasion_providers(),
-        OFF,
-        12 * HOUR,
-    )
-    .expect("runs");
-    assert_eq!(count(&lines, "refused"), 0, "{lines:?}");
-    let history = facts(&log(&save));
-    let of = |kind: &str| -> Vec<Value> {
-        let kind = history.iter().filter(|it| it.event_type().as_str() == kind);
-        kind.map(|it| serde_json::from_slice(it.payload().payload()).expect("a payload"))
-            .collect()
-    };
-    let person = |name: &str| {
-        let mut named = of("named").into_iter();
-        let found = named.find(|it| it["name"] == name).expect("is named");
-        found["person"]["entity"].clone()
-    };
+    let (history, _) = beside_food("drive-left", 6, true);
     for name in ["Ivy", "Ed"] {
-        let who = person(name);
-        let moved = of("items-transferred");
+        let who = person(&history, name);
+        let moved = stated(&history, "items-transferred");
         let took = moved.iter().filter(|it| it["to"] == who).count();
         let put = moved.iter().filter(|it| it["from"] == who).count();
-        let ate = of("items-consumed")
+        let ate = stated(&history, "items-consumed")
             .iter()
             .filter(|it| it["holder"] == who)
             .count();
@@ -338,8 +308,79 @@ fn food_left_beside_a_hungry_person_is_picked_up_and_eaten() {
     }
 }
 
-/// Pair-town where all three are at Ivy's, which is Ed's home too, as the test above tells it.
-fn food_left_at_home(at: &Path) {
+/// #936: two hungry people and one sandwich. Both grow hungry at the same second. The first takes it and eats it; the
+/// second no longer sees it, asks for nothing, and is refused nothing.
+#[test]
+fn one_sandwich_beside_two_hungry_people_feeds_one_of_them() {
+    let (history, watch) = beside_food("drive-one-left", 1, false);
+    let people = ["Ivy", "Ed"].map(|name| person(&history, name));
+    let asked = watch.asked.lock().expect("lives");
+    let at_food = |it: &&Asked| {
+        let act = it.request.as_ref().map(|it| it.action_type().as_str());
+        matches!(act, Some("pick-up" | "put-down"))
+    };
+    let reached: Vec<&Asked> = asked.iter().filter(at_food).collect();
+    assert_eq!(reached.len(), 1, "one of them reaches for it, once");
+    let (taken_at, taker) = (reached[0].at, reached[0].who);
+    // The other's thought falls on the same second, where the world has just changed, so it is put off by one.
+    let mut others = asked.iter().filter(|it| it.who != taker);
+    let too_late = others.find(|it| it.at >= taken_at).expect("is asked too");
+    assert!(
+        too_late.at <= taken_at + 1,
+        "both grow hungry at one second"
+    );
+    let sees = |it: &Asked| it.saw.to_string().contains("\"action_type\":\"pick-up\"");
+    assert!(sees(reached[0]) && !sees(too_late), "it is gone by then");
+    let taker = serde_json::to_value(taker).expect("an id encodes");
+    let moved = stated(&history, "items-transferred");
+    let took: Vec<&Value> = moved
+        .iter()
+        .map(|it| &it["to"])
+        .filter(|to| people.contains(to))
+        .collect();
+    assert_eq!(took, [&taker]);
+    let ate: Vec<Value> = stated(&history, "items-consumed")
+        .iter()
+        .map(|it| it["holder"].clone())
+        .collect();
+    assert_eq!(ate, [taker]);
+}
+
+/// Twelve hours at Ivy's, where Bo has put down `sandwiches`: what happened, and what Ivy and Ed saw and asked for.
+fn beside_food(label: &str, sandwiches: u32, hands_full: bool) -> (Vec<EventEnvelope>, Arc<Watch>) {
+    let town = scratch(&format!("{label}-town")).within("pair-town");
+    food_left_at_home(town.path(), sandwiches, hands_full);
+    let pack = pack_at(town.path()).expect("loads");
+    let watch = Arc::new(Watch::default());
+    let mut models = watched(&pack, &watch).expect("resolves");
+    let mut seats = pack.seats().iter();
+    let bo = seats
+        .position(|seat| seat.to_string() == "bo")
+        .expect("a seat");
+    models[bo] = Some(Arc::new(Leaver(ModelId::new("leaver").expect("an id"))));
+    let save = scratch(label);
+    let providers = pack.occasion_providers();
+    let lines = run_to(&save, &pack, &models, providers, OFF, 12 * HOUR).expect("runs");
+    assert_eq!(count(&lines, "refused"), 0, "{lines:?}");
+    (facts(&log(&save)), watch)
+}
+
+/// The payload of every fact of `kind`.
+fn stated(history: &[EventEnvelope], kind: &str) -> Vec<Value> {
+    let kind = history.iter().filter(|it| it.event_type().as_str() == kind);
+    kind.map(|it| serde_json::from_slice(it.payload().payload()).expect("a payload"))
+        .collect()
+}
+
+/// The id of whoever is named `name`.
+fn person(history: &[EventEnvelope], name: &str) -> Value {
+    let mut named = stated(history, "named").into_iter();
+    let found = named.find(|it| it["name"] == name).expect("is named");
+    found["person"]["entity"].clone()
+}
+
+/// Pair-town where all three are at Ivy's, which is Ed's home too, and Ivy's hands are full of candles or free.
+fn food_left_at_home(at: &Path, sandwiches: u32, hands_full: bool) {
     copy(Path::new(PAIR), at);
     let edit = |file: &str, edits: &[(&str, &str)]| {
         let mut text = std::fs::read_to_string(at.join(file)).expect("reads");
@@ -361,7 +402,8 @@ fn food_left_at_home(at: &Path) {
     edit("places/park.yaml", &[("tags: [park", "tags: [meadow")]);
     let penniless = ("wallet: 2500000", "wallet: 1");
     let candles = ("\nhome:", "\nholdings: { candle: 6 }\n\nhome:");
-    edit("people/ivy.yaml", &[penniless, candles]);
+    let ivys = [penniless, candles];
+    edit("people/ivy.yaml", &ivys[..if hands_full { 2 } else { 1 }]);
     edit(
         "people/ed.yaml",
         &[
@@ -371,12 +413,12 @@ fn food_left_at_home(at: &Path) {
             ("{ x: 3000, y: 3000 }", "{ x: 3000, y: 5000 }"),
         ],
     );
-    let sandwiches = ("\nhome:", "\nholdings: { sandwich: 6 }\n\nhome:");
+    let holdings = format!("\nholdings: {{ sandwich: {sandwiches} }}\n\nhome:");
     edit(
         "people/bo.yaml",
         &[
             penniless,
-            sandwiches,
+            ("\nhome:", holdings.as_str()),
             ("  place: park", "  place: home-ivy"),
             ("{ x: 9000, y: 6000 }", "{ x: 5000, y: 3000 }"),
         ],
