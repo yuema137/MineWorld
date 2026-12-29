@@ -3,7 +3,7 @@
 ## DRAFT. Not frozen; nothing here is implemented.
 
 **Issue:** #1051. **Owner:** `motivation`. **Audit base:** `origin/main` at `2e4d29800` or later.
-**Revision:** r2, 2026-12-29, after the coordinator's review.
+**Revision:** r3, 2026-12-29, after the second review.
 **Evidence date:** 2026-12-29, one recorded smoke session (`da-arm2-s900`: 11 model people, one day). EXPLORATORY: one
 session, no comparison between arms.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-4); `ARC-398` (when a band changes, its person thinks); `ARC-401`;
@@ -53,16 +53,20 @@ The balance of all 11 people was computed again for every second of the day from
 pack's own rule. It equals the recorded value on all 998 pages compared. Today's rule gives 80 changes of word while
 awake, against 79 recorded thoughts. Each candidate then read the same day.
 
-| Rule | Changes of word | Falls within a minute | Awake hours `wanting company` or `lonely` | of which `lonely` |
-| --- | ---: | ---: | ---: | ---: |
-| today | 80 | 24 | 114.4 | 34.6 |
-| **A, margin 25 (recommended)** | 55 | 0 | 117.2 | 35.2 |
-| **A, margin 50** | 37 | 0 | 121.8 | 35.2 |
-| **A, margin 100** | 20 | 0 | 133.2 | 39.2 |
-| **B, talk fills twice as fast** | 44 | 0 | 74.8 | 26.1 |
-| B, three times as fast | 42 | 1 | 52.2 | 22.2 |
-| **C, word read every 5 minutes** | 29 | 0 | not computed | not computed |
-| ease only when the talk ends | 80 | 8 | 116.2 | 34.7 |
+| Rule | Changes of word | Falls within a minute | Returns within an hour | Awake hours `wanting company` or `lonely` | of which `lonely` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| today | 80 | 24 | 49 | 114.4 | 34.6 |
+| **A, margin 25 (recommended)** | 55 | 0 | 24 | 117.2 | 35.2 |
+| **A, margin 50** | 37 | 0 | 7 | 121.8 | 35.2 |
+| **A, margin 100** | 20 | 0 | 0 | 133.2 | 39.2 |
+| **B, talk fills twice as fast** | 44 | 0 | not computed | 74.8 | 26.1 |
+| B, three times as fast | 42 | 1 | not computed | 52.2 | 22.2 |
+| **C, word read every 5 minutes** | 29 | 0 | not computed | not computed | not computed |
+| ease only when the talk ends | 80 | 8 | not computed | 116.2 | 34.7 |
+
+The reviewer wrote a second replay without this one's program. It also equals the record on all 998 pages and gives the same
+rows for today and for A. The column "returns within an hour" is from it and counts every change while awake; §1.1 counts
+recorded thoughts and has 42 there.
 
 **What this proves, and what it does not.** It proves one thing: under A, B or C the word no longer turns within seconds.
 All other sizes in the table (how many changes, how many hours) belong to this one recorded day. **They are not
@@ -80,9 +84,22 @@ A word begins at its mark, as today. It eases only when the balance is `felt_mar
   person feel content again, or that a want for company begins and ends at different points. The shape is a common one for
   a word read from a moving quantity; the project's `health` design has it too (`recover_margin`).
 - **Why 25.** At the pack's own rates it is about 2.5 minutes of talk to feel content again, and about 19 minutes alone
-  before the want returns. The median talk of the recorded day moves the balance 35 points. So with 25 a usual talk is
-  enough, and with 50 (5 minutes) or 100 (10 minutes) it is not. These times are for the unscaled half-lives; a person's
-  E–I score lengthens or shortens them. **The number is authored, not measured.**
+  before the want returns. With 50 it is about 5 minutes, with 100 about 10. These times are for the unscaled half-lives; a person's
+  E–I score lengthens or shortens them. **The number is authored, not measured.** 25 is the smallest margin tried that leaves no fall within a
+  minute, and it adds the fewest hours of wanting company.
+- **When a talk is enough.** The 2.5 minutes hold for somebody who starts to talk as soon as they want company. Whoever has
+  waited longer needs longer. On the recorded day most had waited: the median talk begun while `wanting company` started at 365,
+  and from there to 275 it takes two or three usual talks (a usual one moves 35 points). From the second replay:
+
+  | Talks begun while `wanting company` | How many | Word eased by the end, margin 25 | Margin 50 |
+  | --- | ---: | ---: | ---: |
+  | all | 72 (75 at margin 50) | 18 | 9 |
+  | begun at 300 to 304 | 23 | 12 | 4 |
+  | begun at 325 or more | 44 | 2 | 2 |
+
+  By today's rule 30 of 71 end eased. That a short talk leaves a long want in place is plausible, and it is part of what A does.
+- **The price of 25 against 50.** The word still goes back and forth within an hour 24 times on that day, against 7 times with
+  50 (49 today). With 50 fewer talks are enough and people want company 4.6 hours more.
 - **Nobody stops feeling lonely who should not.** Words begin exactly when they do today and end later or at the same
   time, so at every instant the word is today's or a stronger one. The cost is the opposite: people say they want
   company a little longer, on the recorded day 2.8 hours in the 187 awake hours of 11 people.
@@ -112,14 +129,19 @@ The sleep urge and the eased hunger are already read on a 15-minute grid. For co
 
 | Where | Change |
 | --- | --- |
-| `interactions.rs` | parameter `felt_margin`, points, 0 or more; below the first mark and below the gap between two marks, otherwise refused at load with its line. 0 is today's rule |
-| `component.rs` | the balance keeps the two bands (company, solitude) it had when it was last folded. Without them (the first fold) they are read from the level |
+| `interactions.rs` | parameter `felt_margin`, points, 0 or more; below the first mark and below the gap between two marks, otherwise refused at load with its line. 0 is today's rule. Listed base only in `FIELD_ROLES`, like both lists of marks: no Person and no Provision may set it, so the check at load cannot be got round |
+| `component.rs` | the balance keeps the two bands (company, solitude) it had when it was last folded. They are written at every fold, also at those made because a trait or a Provision changed a rate (`refold`). Without them (the first fold) they are read from the level |
 | `derived.rs` `social` | band now = the higher of the plain band at the level now, and the kept band eased by the margin. Between two facts the balance moves one way only, so this is exact with no further history |
 | `next_change.rs` | none in the search itself: the band still changes one way between facts. It finds the later instant |
 | disclosure | same shape. `intensity` 280 may now stand beside `wanting company`: readers take the word or band and never compare the number to a mark. To audit in the clients and Controllers at implementation |
 
 Rule people (`drive`) read the same band. They would go on wanting company for the first minutes of a talk instead of
 one second. A free `drive` run before and after must show the count of conversations, invitations and walks.
+
+**What counts as harm, fixed before that run.** Two days, seeds 1, 7 and 42, margin 0 against 25. A is not switched on anywhere,
+and the result goes back to the operator, if the mean number of conversations, of invitations or of walks per day is more than a
+quarter above margin 0, or if a person sleeps or eats less than at margin 0 on the mean of the three seeds by more than a tenth.
+Both shares are authored. A smaller change is reported, not judged.
 
 ### 4.1 Saves
 
@@ -132,7 +154,7 @@ in the component would be left out in the same way. The price is an addition to 
 every pack uses and which has no such exception today. A missing value would also have to mean 0 for ever, whatever the
 default becomes later.
 
-**Proposed: do not avoid it.** Merge this together with the other changes that refuse older saves (#1063 is one), so that
+**Proposed: do not avoid it.** This lands in the one save window, together with the other changes that refuse older saves (#1063 is one), so that
 there is one break and the macro stays simple. No bundled world enables `motivation`; the research copies of the town do. If
 it had to land alone, the exception would be worth its price.
 
@@ -142,20 +164,20 @@ it had to land alone, the exception would be worth its price.
 | --- | --- |
 | AC-CW-1 | A person at 300 who begins to talk stays `wanting company` until the balance is under 275 (margin 25), and is asked at that instant, not one second after the first word |
 | AC-CW-2 | The same for `lonely`, and for both words of solitude, by one test over all marks |
-| AC-CW-3 | At `felt_margin: 0` a run of the same world and seed has the same facts, records and occasions as today, the stored settings aside |
-| AC-CW-4 | Stopped and resumed between the two marks, on the way up and on the way down: the same word as without the stop |
+| AC-CW-3 | At `felt_margin: 0` a run of the same world and seed has the same facts, records and occasions as today, the stored settings and the kept bands aside |
+| AC-CW-4 | Stopped and resumed between the two marks, on the way up and on the way down: the same word as without the stop. The same when a trait or a Provision changes a rate between the two marks (`refold`) |
 | AC-CW-5 | The published next change equals a scan of every second, over seeded balances, rates and margins |
 | AC-CW-6 | A margin that reaches the mark below it is refused at load |
 | AC-CW-7 | The replay of §2 through the built code gives the table's counts |
 
-Planted mistakes that must fail: ease at the mark itself (1); margin on the rise too (1, 3); kept band not saved (4).
+Planted mistakes that must fail: ease at the mark itself (1); margin on the rise too (1, 3); kept band not saved (4); kept band not written when a Provision changes the rates between 275 and 300 (4).
 
 ## 6. Questions
 
 | Id | Question | Recommended | Cost of the recommendation |
 | --- | --- | --- | --- |
 | Q-CW-1 | Somebody wants company and starts to talk. Today they feel content after one second. Should the feeling ease only after a few minutes of company? | Yes (A) | people say a little longer that they want company |
-| Q-CW-2 | How much company until it eases: about 2.5, 5 or 10 minutes of talk? | about 2.5 (margin 25): a usual talk is then enough | our own number; no study gives one |
+| Q-CW-2 | How much company until it eases: about 2.5, 5 or 10 minutes of talk? | about 2.5 (margin 25). That is for somebody who starts to talk as soon as they want company; on the recorded day this was enough in about half of such talks. Whoever has waited longer needs longer: of all 72 talks begun while wanting company, 18 ended with the feeling eased | our own number; no study gives one. The feeling still comes back within an hour 24 times on that day (49 today); with 5 minutes it would be 7 times, but only 9 of 75 talks would be enough |
 | Q-CW-3 | On in every world, or only where a world asks for it? | off by default, on in the research town after the last paid run | two behaviours to keep in mind; earlier runs stay comparable. Older saves with `motivation` are refused once either way |
 
 ## 7. Not in this design
