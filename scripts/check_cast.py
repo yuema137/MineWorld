@@ -1232,12 +1232,13 @@ def self_test() -> int:
         return 1
     stale_sit = {**sit_block(), "tolerances_sha256": "0" * 64}
     other_clips = {**sit_block(), "clips_sha256": {**SIT_CLIPS_SHA256, "sit_stool_lib.glb": "0" * 64}}
+    other_side = {**sit_block(), "clips_sha256": {**SIT_CLIPS_SHA256, "sit_stool_lib.json": "0" * 64}}
     no_clips = sit_block()
     del no_clips["clips_sha256"]
     if (
         not sit_failures(stale_sit, bounds)
         or not sit_failures(None, bounds)
-        or not all(any("clip files" in f for f in sit_failures(b, bounds)) for b in (other_clips, no_clips))
+        or not all(any("clip files" in f for f in sit_failures(b, bounds)) for b in (other_clips, other_side, no_clips))
     ):
         print("self-test: a sit block under other bounds, of other clip files or of none, or a missing one, should fail")
         return 1
@@ -1245,7 +1246,7 @@ def self_test() -> int:
     if neck_problems:
         print("self-test: CC-13: " + "; ".join(neck_problems))
         return 1
-    print(f"self-test: {len(cases) + 75} cases, all as expected")
+    print(f"self-test: {len(cases) + 76} cases, all as expected")
     return 0
 
 

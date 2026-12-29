@@ -13,7 +13,7 @@ extends SceneTree
 ##    recorded loop, stands up and walks off: no frame of it turns the head by more than TURN_DEG. A loop that does not
 ##    end as it began turns it by 10 to 25 deg at each round (#1058), and a lag that starts from the pose before the
 ##    seat turns it afterwards. The chair's loop still does so (KNOWN_DEG). A seat that is `cut` for the body is left in
-##    one frame by design (`human_seat.gd`), so there only the sitting is judged.
+##    one frame by design (`human_seat.gd`): that one frame is not judged.
 
 const HOLD_MS := 40
 const FRAMES_S := 0.75
@@ -31,8 +31,8 @@ const TURN_DEG := 5.0
 ## Each recorded set's seat: a chair, and the bar stool of the Social Café.
 const SEATS_M := {"chair": 0.45, "stool": 0.6893}
 const SITS_S := 3.0
-## What is known of a set until it has left the seat, and waits for a decision (#1058, the operator's question 39): the
-## chair's loop steps by 9.7 deg where it starts over. A set found within TURN_DEG has no place here any more.
+## What is known of a set while the body sits, and waits for a decision (#1058, the operator's question 39): the chair's
+## loop steps by 9.7 deg where it starts over. A set found within TURN_DEG has no place here any more.
 const KNOWN_DEG := {"chair": 10.5}
 const DEPTH_M := 0.5
 const MOST_FRAMES := 20000
@@ -152,35 +152,45 @@ func _seat(kind: String) -> void:
 		await process_frame
 	if n.body.seat._seat_set != kind:
 		_fail("the %s: the body took the seat by the clips of the %s" % [kind, n.body.seat._seat_set])
-	var most := {"turn": 0.0, "last": _head(n)}
+	var most := {"turn": 0.0, "last": _head(n), "each": PackedFloat32Array()}
 	n.body.skeleton.skeleton_updated.connect(func() -> void:
 		var q := _head(n)
-		most["turn"] = maxf(most["turn"], rad_to_deg(q.angle_to(most["last"])))
+		most["each"].append(rad_to_deg(q.angle_to(most["last"])))
 		most["last"] = q)
 	for i in roundi(SITS_S / root.get_process_delta_time()):
 		await process_frame
-	var sitting: float = most["turn"]
+	var sitting := _most(most["each"])
 	var cut: bool = n.body.seat._seat_was_cut
+	# it gets up as its loop has just begun: the loop plays on under the fade, and its known step (KNOWN_DEG) is not one of
+	# getting up
+	if not await n.body.seat.seat_loop_start():
+		_fail("the %s: the seated loop never starts over" % kind)
+	await process_frame
+	most["each"] = PackedFloat32Array()
 	n.body.stand(true, DEPTH_M)
 	await _until(func() -> bool: return not n.body.is_sitting())
-	var seated: float = most["turn"]
-	most["turn"] = 0.0
 	for i in _frames():
 		n.follow(root.get_process_delta_time(), WALK_MPS)
 		await process_frame
-	print("HEAD_LAG %s: a frame turns the head by at most %.2f deg sitting, %.2f deg until it is up, %.2f deg walking off%s" % [
-		kind, sitting, seated, most["turn"], " (a cut seat: not judged)" if cut else ""])
-	if seated > float(KNOWN_DEG.get(kind, TURN_DEG)):
-		_fail("the %s: a frame turns the head by %.1f deg before the body is up" % [kind, seated])
-	if KNOWN_DEG.has(kind) and seated <= TURN_DEG:
+	var each: PackedFloat32Array = most["each"]
+	var up := _most(each.slice(1) if cut else each)
+	print("HEAD_LAG %s: a frame turns the head by at most %.2f deg sitting, %.2f deg getting up and walking off%s" % [
+		kind, sitting, up, " (without the frame in which it leaves a cut seat)" if cut else ""])
+	if sitting > float(KNOWN_DEG.get(kind, TURN_DEG)):
+		_fail("the %s: a frame turns the head by %.1f deg while the body sits" % [kind, sitting])
+	if KNOWN_DEG.has(kind) and sitting <= TURN_DEG:
 		_fail("the %s: no frame turns the head by more than %.1f deg any more: take it out of KNOWN_DEG" % [kind, TURN_DEG])
-	if not cut and float(most["turn"]) > TURN_DEG:
-		_fail("the %s: a frame after the seat turns the head by %.1f deg" % [kind, most["turn"]])
-	if sitting <= 0.0 or float(most["turn"]) <= 0.0:
+	if up > TURN_DEG:
+		_fail("the %s: a frame turns the head by %.1f deg as the body gets up and walks off" % [kind, up])
+	if sitting <= 0.0 or up <= 0.0:
 		_fail("the %s: the head never moved, so nothing was tried" % kind)
 	n.queue_free()
 	stage.queue_free()
 	await process_frame
+
+
+func _most(turns: PackedFloat32Array) -> float:
+	return 0.0 if turns.is_empty() else float(Array(turns).max())
 
 
 func _until(done: Callable) -> void:

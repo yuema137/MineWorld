@@ -35,9 +35,15 @@ PROBE = "res://tools/sit_gates.gd"
 IMPORT_TIMEOUT_S = 3600
 PROBE_TIMEOUT_S = 3600
 CLIPS = ("SitDown", "SitIdle", "StandUp")
-# The recorded libraries the bodies are measured on. A block names their hashes, so a clip built
-# anew cannot keep the numbers of the one before it (#1058; `check_cast.py` CC-14).
-CLIP_FILES = ("sit_chair_lib.glb", "sit_stool_lib.glb")
+# The recorded libraries the bodies are measured on, with the sidecars they are fitted by. A block
+# names their hashes, so a clip built anew cannot keep the numbers of the one before it (#1058;
+# `check_cast.py` CC-14). The client's fitting code is not among them.
+CLIP_FILES = (
+    "sit_chair_lib.glb",
+    "sit_chair_lib.json",
+    "sit_stool_lib.glb",
+    "sit_stool_lib.json",
+)
 SIDES = ("left", "right")
 
 # The normal ranges, degrees from the clinical zero, (lowest, highest): extension, adduction, plantarflexion

@@ -745,7 +745,9 @@
     "tolerances_sha256": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
     "clips_sha256": {
       "sit_chair_lib.glb": "270476afecb9e9e1e34499f66ba5a75eb46ecd60c58f67ab1c8339422ea411a8",
-      "sit_stool_lib.glb": "d237a5d7fb81739e03f2bf41e781fd8bb84788d5dfc3805c4699db9581c7bee7"
+      "sit_chair_lib.json": "ad2546de3db1686813bf096876a0a51c77838694ad463232d5b988e905ce2eb7",
+      "sit_stool_lib.glb": "d237a5d7fb81739e03f2bf41e781fd8bb84788d5dfc3805c4699db9581c7bee7",
+      "sit_stool_lib.json": "50de020f100b9e9dcf1c3a72aa0322669414f13e6b8271aa28b43965b97b472e"
     },
     "pass": true,
     "measured_by": "tools/character_pipeline/cast.py sit-gates (clients/3d-spike/tools/sit_gates.gd, every frame of SitDown, SitIdle and StandUp, the fit applied, foot grounding on; Godot 4.7.2-stable (official))"
