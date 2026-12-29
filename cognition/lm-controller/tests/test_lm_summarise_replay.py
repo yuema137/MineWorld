@@ -37,7 +37,7 @@ CASSETTE = Path(__file__).resolve().parent / "cassettes" / "lm-summarise.jsonl"
 SEED = 11
 DAYS = 12
 DAY = 86_400
-DIGEST = "d08c81673f2631bcb831495c44f8bb9c930853ad4520d93da97178465dde8f19"
+DIGEST = "1ff21d62985e8f5d9b97a8dcc5f27de55332e31a83b11fbdaf81367c83ed3bc8"
 """AFGc-4 (b): the sha256 of the committed cassette's replayed dump (ledger §14.4), set at C4. Reset by
 FG-b2 (pr-fg-b2-size-trigger.md §12.4 F-FGb2-4): schema v3 adds `trigger` and `cause` to every pass-log row
 and `meta.schema` reads 3. Reset by S28-a (pr-s28a-memory-home.md AC-a-13; was `c3624e03…a106a4`): the dump
@@ -55,7 +55,8 @@ log's `prose_contradictions`. Re-pinned only after the replay ran with zero `Cas
 `test_home_golden.py`'s `fgc` sections still equalled the golden; S28-b's prose check (C3) leaves it unchanged.
 Reset by S28-d (pr-s28d-anchored-scope.md C3; was `a4237686…5e9ca4`): schema 6's `meta.schema` line and each
 held fact's `access_anchor` lines; replayed with zero `CassetteMiss`, the cassette unchanged, and
-`test_home_golden.py` still equal to the golden."""
+`test_home_golden.py` still equal to the golden. Reset 2026-12-29 (was `d08c8167…de8f19`): my own `arrived` reads
+"I was at X" (`golden/SOURCE.md`); the cassette is unchanged and no `CassetteMiss`."""
 
 
 def _facts() -> list[PerceivedEvent]:

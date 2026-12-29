@@ -68,6 +68,12 @@ from the code before that change, and records the commit here.
   `567c9780031fec56c3fb5ac59dd2d7131d13b25f86b24d44f0294a4930955279`. Only the 227 `sections` digests and the
   three samples' texts moved (longer lines are no longer cut); every point, `through`, trigger, pass and forced
   removal is unchanged.
+- **`arrived` is a position and not a coming, 2026-12-29.** My own `arrived` reads "I was at X", no longer "I arrived
+  at X", and only the one from the world's beginning is notable. Every `arrived` of these streams is caused by the
+  beginning, so here only the sentence moves. Computed by this change's own code with the scratch writer described
+  above; macOS, CPython 3.14 through `uv`. sha256:
+  `448eec5a941bba83439cf6130310d281c2d257a0edf252210e0cc5840772a223`. Only `sections` digests and the three samples'
+  texts moved; every point, trigger, pass and forced removal is unchanged.
 
 # Parity evidence of PR S28-b: where `s28b_parity.json` comes from
 
@@ -123,3 +129,6 @@ keeps is a design change; it re-captures from the code before that change and re
   CPython 3.14. `decay` and `importance-recency-cap` came out unchanged. `dumps` (C0's schema-4 capture, not
   compared by any test) was left as it was. `s28a_renders.json` did not move: `test_home_golden.py` passes
   unchanged, as do `test_lm_summarise_replay.py` (its `DIGEST`, cassette replayed with no `CassetteMiss`).
+- **`arrived` is a position and not a coming, 2026-12-29.** The same change of sentence as in `s28a_renders.json` above;
+  17 `views` moved, by `--write` on this change's own code. With only the old sentence put back, that code gives the
+  file from before it, byte for byte, and the old `DIGEST` of `test_lm_summarise_replay.py`.
