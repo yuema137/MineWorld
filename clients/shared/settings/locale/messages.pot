@@ -860,7 +860,7 @@ msgstr ""
 msgid "board.badge"
 msgstr ""
 
-#. Topics you can follow
+#. Topics
 msgid "board.follow.title"
 msgstr ""
 
@@ -1184,19 +1184,19 @@ msgstr ""
 msgid "action.publish-notice.done"
 msgstr ""
 
-#. Subscribe to notices
+#. Follow a notice topic
 msgid "action.subscribe"
 msgstr ""
 
-#. You subscribed
+#. You follow the topic now
 msgid "action.subscribe.done"
 msgstr ""
 
-#. Unsubscribe from notices
+#. Stop following a notice topic
 msgid "action.unsubscribe"
 msgstr ""
 
-#. You unsubscribed
+#. You no longer follow the topic
 msgid "action.unsubscribe.done"
 msgstr ""
 
