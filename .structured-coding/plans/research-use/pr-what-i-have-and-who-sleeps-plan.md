@@ -18,7 +18,7 @@ These go into the commit that carries the freeze header, together with notes N1 
 | P6 | A lockstep person is shown the world at fixed steps, not at the second a line ends | "The first moment I am shown the world" is the first step at or after that second. So in a run the sleep can start up to one step later. It is the rule the design already has |
 | P7 | A step reads the world once, at its start. Somebody who lies down in it would still count as awake, and could be asked and speak in their sleep | **A step in which the held sleep was accepted asks the model nothing more.** What waits is kept or dropped as for anybody who sleeps |
 | P8 | A hosted seat has no journal | The hold is taken out of the memory home **before** the sleep is sent. A stop between the two costs one bedtime, and never sends the sleep twice |
-| P9 | After a long loss of the connection, a sleep of 8 hours decided in the evening could begin at noon | The hold lapses when more than 10 minutes have passed since the line ended. The number is ours. The page then says so |
+| P9 | After a long loss of the connection, a sleep of 8 hours decided in the evening could begin at noon | The hold lapses when more than 10 minutes have passed since the line ended. In a run the first step after the line always counts, however late it comes, or with long steps nobody would ever lie down. The number is ours. The page then says so |
 
 ## 2. The seam that A, B and C share
 
@@ -136,7 +136,7 @@ def due(held, observation) -> Wait | Send | Lapsed(reason)
 | `test_bedtime.py` (new): each row above for `due`, as a table | "at or after" read as "after"; the place not compared |
 | `test_words_and_act.py`, `test_nobody_lies_down_while_they_speak` rewritten: words, then one sleep, no second question to the model; both forms, `sleep` and `sleep-until`. This is T-13 | the sleep sent at once; asked again as today |
 | T-6, the same file: a sleep that carries the number of its own offer is still accepted, now with words | |
-| `test_words_and_act_seats.py`, hosted: "good night" and nothing chosen; I act; I am moved; the connection lost before, for a minute and for five hours, and after; a restart; **killed between taking the hold out and sending it**. Lockstep: the first step after the line; killed while it is held; a scheduled act in the same step, accepted and refused; **a line spoken to me in the very step in which I lie down: no question to the model, and I say nothing** | the hold kept in memory only; the hold taken out after the sending; the model asked with a page that says I am awake; six requests in one step |
+| `test_words_and_act_seats.py`, hosted: "good night" and nothing chosen; I act; I am moved; the connection lost before, for a minute and for five hours, and after; a restart; **killed between taking the hold out and sending it**. Lockstep: the first step after the line, also with steps of 900 seconds; killed while it is held; a scheduled act in the same step, accepted and refused; **a line spoken to me in the very step in which I lie down: no question to the model, and I say nothing** | the hold kept in memory only; the hold taken out after the sending; the model asked with a page that says I am awake; six requests in one step |
 | `test_words_and_act_run.py`: a real world of two people, both say "good night" and lie down | |
 | The nine answers of the day that failed, with a scripted model: nine sleep, once each | |
 
