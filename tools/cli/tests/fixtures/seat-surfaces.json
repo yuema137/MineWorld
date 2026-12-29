@@ -11,6 +11,9 @@
     ],
     "2026-12-29 (#1058, PR #1115)": [
       "clients/3d-spike/assets/characters/sit_zones.json: old pin d0806c50735c.. equals the file at 848323f2b (main before #1115); `cast.py sit-gates --zones --write` over every body with the new seated loop of sit_stool_lib.glb changed measured reaches by at most 3.4 mm (leg_played_lateral_by_forward_m band 0.65, 0.2550 -> 0.2584 m); trunk_back_by_height_m behind the back slats (0.055-0.385 m) by at most 0.8 mm; no seat height, seat depth or drawing anchor is read from them"
+    ],
+    "2026-12-29 (#1186)": [
+      "clients/3d-spike/assets/characters/sit_zones.json: old pin 1a2c7a91d468.. equals the file at 318239c92 (before this recording); `cast.py sit-gates --zones --write` over every body, seated with the skin under its hips on the seat and no longer on the hem of its clothes, moved measured reaches by at most 20.8 mm (seat 0.45 m, leg_lateral_by_forward_m band 0.15, 0.2370 -> 0.2162 m) and trunk_back_by_height_m by at most 12.1 mm; no seat height, seat depth or drawing anchor is read from them"
     ]
   },
   "source_sha256": {
@@ -32,7 +35,7 @@
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.bin": "2bda85d89beb91097998b25293f10e72686b972aecffd2c14d1b5412cc1da276",
     "clients/3d-spike/assets/models/bar_chair_round_01/bar_chair_round_01.gltf.import": "ecd308a8c9e903333c53cbd700e76f6f37a9f8afd9c128440533ba2d377bf7bb",
     "clients/3d-spike/scripts/station/pieces.gd": "4e007dc2a57e31c140899887f3dc0b3f0f00042145699a637c485575ccaa6a98",
-    "clients/3d-spike/assets/characters/sit_zones.json": "1a2c7a91d4682fecb6477b607148e00e3c8b0c68f854ccff293860c38c37216a",
+    "clients/3d-spike/assets/characters/sit_zones.json": "c2969854cd2ee4ce3b04d0cb71d9c9d318e0f96fbf1e2dcf1112ca1dd02c10db",
     "worlds/lakeside/places/bakery.yaml": "69036c748da6fbc9f28b99a687b0b42e0b7ea4a86df6162853128b435a5edaba",
     "worlds/lakeside/places/pier.yaml": "14ef6a326833a1066a1a676dc777c34c86e2b2c36752f4f8c1da8aa5eb98106d",
     "worlds/lakeside/places/square.yaml": "09d56de2b7e0abbeba6c3a0047ac1008980d0d449d2a1d77f8fa7b6ce0ef73f2",
