@@ -26,7 +26,8 @@
 ##    clip turns that joint in the same frame ([method _pace]): a foot whose ground changes at once, at a step's edge, goes
 ##    up over some frames, and a jogging leg is never held back behind its clip (#1020).
 ## 6. A foot that comes to a step is raised before it is there: the ground is also asked where each ray point will be when the
-##    IK can hold it ([method _ground_ahead], #1020). A slope is not a step: only ground above the plane the foot is on counts.
+##    IK can hold it ([method _ground_ahead], #1020). A slope is not a step: only ground above the plane the foot is on
+##    counts, and only in the direction the body goes: a standing foot that slips back a little is not on its way there.
 ## 7. Beyond `ik_distance_m` from the active camera the IK and the rays stand down (`GroundContact` keeps working).
 ## 8. Two grounds more than `max_step_m` apart: the higher foot is not lifted, and the frame is `unreached`.
 ##
@@ -49,6 +50,9 @@ const STANDING_MPS := 0.05
 const POLE_FORWARD_M := 0.05
 ## The most the next frame's raise carries of what the IK left under (or over) the ground.
 const BIAS_MAX_M := 0.05
+## Where the body goes, along the floor. Kept while it stands, because its legs still come after it for a moment.
+var _heading := Vector3.ZERO
+var _root_was := Vector3.INF
 ## Rounding: ground this little higher is the same ground.
 const AHEAD_MIN_M := 0.001
 
@@ -317,7 +321,7 @@ func find_ground() -> void:
 	contact.ground_right = gr
 
 
-## The steps each ray point is coming to: what lies under it `look_s` further on its own way along the floor, if that is
+## The steps each ray point is coming to: what lies under it `look_s` further on in the body's direction, if that is
 ## higher than the ground it is on would be there (a slope goes on, a step does not). `look_s` is as long as the foot needs
 ## to be held on its ground, so a foot that goes over a step's edge is raised before it is in the step, as a person lifts
 ## it (#1020).
@@ -332,8 +336,7 @@ func _ground_ahead(side: String, pts: PackedVector3Array, drawn: PackedVector3Ar
 	for i in ray_points(pts):
 		if not hits.has(i):
 			continue
-		var way := going[i] * look_s
-		way -= up * way.dot(up)
+		var way := _heading * maxf(going[i].dot(_heading), 0.0) * look_s
 		var q := PhysicsRayQueryParameters3D.create(drawn[i] + way + up * t["ray_up_m"],
 			drawn[i] + way - up * t["ray_down_m"], Build.LAYER_WORLD)
 		var hit := space.intersect_ray(q)
@@ -370,6 +373,12 @@ func _update_planted(delta: float) -> void:
 	var t := tunables()
 	var to_world := human.global_transform
 	var share := float(t["planted_drift_share"])
+	var up := to_world.basis.y.normalized()
+	var went := to_world.origin - _root_was
+	went -= up * went.dot(up)
+	if _root_was != Vector3.INF and delta > 0.0 and went.length() / delta > STANDING_MPS:
+		_heading = went.normalized()
+	_root_was = to_world.origin
 	var held := body_speed < STANDING_MPS or absf(gait_speed - body_speed) > share * body_speed
 	for side: String in SIDES:
 		var f: Dictionary = feet[side]

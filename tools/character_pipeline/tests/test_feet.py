@@ -76,6 +76,31 @@ def test_a_foot_is_named_by_its_own_stretch_and_its_run_goes_on_across_two() -> 
     assert [(f.frame, f.segment) for f in failures] == [(0, "flat"), (1, "kerb_up"), (2, "kerb_up")]
 
 
+def test_a_walking_body_with_neither_foot_down_hops_and_a_jogging_or_standing_one_does_not() -> None:
+    """#1020: greta-novak's foot was drawn 8 cm off the road and read as 27 mm over the kerb behind it."""
+    heights = [(0.0, 90.0), (27.0, 110.0), (41.0, 90.0), (75.0, 80.0)]
+    heights += [(0.0, 75.0), (-160.0, 194.0), (11.0, 11.0)]
+
+    def report(segment: str, speed: float) -> dict[str, object]:
+        frames = [
+            _frame(n, segment, (left, False), (right, False), body_mps=speed)
+            for n, (left, right) in enumerate(heights)
+        ]
+        return {"format": 1, "bodies": [{"id": "greta", "frames": frames}]}
+
+    walking = judge(report("kerb_down", 1.0), Tolerances.load())
+    assert not walking.passed
+    assert [hop.line() for hop in walking.hops] == [
+        "FAIL greta hops, segment kerb_down, frames 1 to 3: left +75.0 mm, right +80.0 mm",
+        "FAIL greta hops, segment kerb_down, frames 6 to 6: left +11.0 mm, right +11.0 mm",
+    ]
+    assert "  4 of 7 walked frames in 2 hops, the longest 3 frames; no foot within both bounds in 5" in (
+        walking.split()
+    )
+    for other in (report("jog_flat", 3.0), report("straddle_kerb_up", 0.0)):
+        assert judge(other, Tolerances.load()).passed
+
+
 def test_what_the_measurement_at_a_steps_edge_changes_is_counted() -> None:
     """#1002: a verdict that only the measuring point at the edge changes is printed."""
     cleared = judge(_report(_frame(1, "stairs", (4.0, True), (0.0, True), points_mm=54.0)), Tolerances.load())

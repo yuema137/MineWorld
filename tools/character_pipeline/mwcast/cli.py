@@ -779,8 +779,10 @@ def _feet(args: argparse.Namespace) -> int:
         verdict.table(),
         *(f"listed, not judged: {line}" for line in verdict.unreached[:50]),
         *(failure.line() for failure in verdict.failures[:200]),
+        *(hop.line() for hop in sorted(verdict.hops, key=lambda hop: -hop.frames)[:50]),
         verdict.split(),
         f"feet: {status}; {verdict.frames} frames, {len(verdict.failures)} failing foot-frames, "
+        f"{len(verdict.hops)} hops, "
         f"{len(verdict.unreached)} unreached; tolerances {tolerances.sha256[:12]}",
     ]
     print("\n".join(lines))
