@@ -64,6 +64,10 @@ measured by us.**
   factors follow Kasten and Czeplak (1980), *Solar Energy* 24, 177: `(1 - 0.75 n^3.4)` for all light, and `(0.3 + 0.7 n^2)` for the
   sky's share, `n` = oktas / 8. **Their numbers still have to be checked in the paper**; web pages confirm only the form.
   `SliceSun` applies them, as it already does the clear sky's beam.
+- **Each photograph has a brightness of its own**, so the pack's table holds one factor per sky. Measured (mean of the upper half, the
+  sun's disc cut at 4): clear 0.157, partly cloudy 0.448, overcast 1.281. By the formula alone the three factors would be 0.80 (today's),
+  0.45 and 0.08, and the overcast horizon would be about six times darker than the clear one, since the client's exposure is fixed.
+  Whether that looks right or needs a brighter value is seen on the trial's pictures.
 - **Clouds, 2D.** The same two factors darken and grey the tint of `daylight.json`.
 - **Fog, 3D: how thick is a question (Q-WX-2).** The record says only that there was fog, any fog: NOAA's marks for fog, heavy fog and
   ground fog are taken together, without a distance. So how far one sees is our choice. What is left of a thing at distance `d` is
@@ -85,7 +89,8 @@ measured by us.**
   engine's fog, the sky down to the horizon in the fog's colour. Nothing of it is switched off, and when the fog lifts it is there. The
   mountains' colours are mixed from the sky's horizon **once, at the start** (`far_field_view.gd`, `_haze`). With another sky they would
   stand out against it, so they must be mixed anew when the sky changes, off the main thread or in the shader.
-- **Fog, 2D.** A pale veil over everything but the rooms, and over the far view by the formula. It lies under names and signs, as the rain does.
+- **Fog, 2D.** A pale veil over everything but the rooms, and over the far view by the formula.
+  It lies under names and signs, as the rain does.
 - **Rain.** Streaks round the player, three densities (drizzle, rain, heavy rain), slanting with the recorded wind. A thunderstorm
   looks like heavy rain. **Not in this plan:** lightning (flashes can harm people), sound and wet ground. Wet ground was part of the
   approved TW-f; it is put off, not dropped, because it needs every material changed.
@@ -162,5 +167,5 @@ clouds, fog and the word then still tell the weather.
   in ten the horizon is closed. With 4 km the street is hazy and the hills remain. Recommended: 4 km, since the record does
   not say how thick it was and a far view belongs to every world; decided on the pictures.
 
-Asked together with question 1 of #1176, once its text names it: the word beside the clock. Not asked: lightning, sound and wet ground come later (§4); whether the other worlds
-get weather is an issue of its own, since it changes their records.
+Asked together with question 1 of #1176, once its text names it: the word beside the clock. Not asked: lightning, sound and wet
+ground come later (§4); weather in the other worlds is #1182, since it changes their records.
