@@ -544,3 +544,15 @@ fn the_typed_line_takes_real_keys() {
         "typed_line_check: PASS",
     );
 }
+
+/// #1169: on every seat height of every world the body is on the seat, not over it, with hanging feet where the legs do
+/// not reach the floor (`clients/3d-spike/scripts/checks/seat_hang_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn nobody_hangs_over_a_seat() {
+    run(
+        THREE_D,
+        "res://scripts/checks/seat_hang_check.gd",
+        "seat_hang_check: PASS",
+    );
+}

@@ -19,8 +19,9 @@ const AROUND_M := 0.45
 
 
 ## The lowest seat vertex of `h`'s current pose, in world space, or INF when the body has no skinned
-## seat vertex (a stand-in figure) or its skin did not read back whole (`SkinArrays`).
-static func lowest(h: Human) -> float:
+## seat vertex (a stand-in figure) or its skin did not read back whole (`SkinArrays`). `front_m`: only as far in front
+## of the hips joint as that.
+static func lowest(h: Human, front_m := AROUND_M) -> float:
 	var sk := h.skeleton
 	if sk == null:
 		return INF

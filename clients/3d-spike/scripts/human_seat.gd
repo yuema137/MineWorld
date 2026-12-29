@@ -16,7 +16,10 @@ func _init(body: Human) -> void:
 
 
 var _sitting := false
-var _seat_y := 0.45
+## An ordinary chair's seat height, metres: a seat's height where no depiction says it (`MineWorldSitRule.pose_of`; chairs
+## are 0.42 to 0.47 m, docs/VISUAL_SLICE.md section 3.4), and the one every body of the cast is gated on.
+const CHAIR_SEAT_M := 0.45
+var _seat_y := CHAIR_SEAT_M
 ## The seat being sat on ([method sit_on]): its surface height, and the two hips-over-seat values the fit's height
 ## takes -- the take's own (the feet ungrounded) and the grounded one ([method _measure_seat_grounded], the feet on
 ## the floor by `DEP-144`'s IK) -- and which of them [member _seat_y] holds now. The fit uses the grounded value only
@@ -134,10 +137,9 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	var over := await _measure_seat(set_for_surface(surface_y))
 	_seat_surface = surface_y
 	_seat_over_take = over
-	# a seat this body's legs do not reach from is `cut` whatever the clips do: no grounded measurement (the IK could
-	# only pull the hanging legs, and the pelvis with them, down) and no clip measurement
+	# a seat this body's legs do not reach from is `cut` whatever the clips do: no clip measurement
 	var reached := not seat_unreached(surface_y)
-	if reached and over > 0.0 and h._feet != null:
+	if over > 0.0 and h._feet != null:
 		over = await _measure_seat_grounded(surface_y, over)
 		if _ended(gen):
 			return -1.0
@@ -376,9 +378,9 @@ func seats_measured(heights: Array) -> bool:
 		return false
 	for height: float in heights:
 		var key := _seat_key(height)
-		if seat_unreached(height):
-			continue
-		if not (e["grounded"] as Dictionary).has(key) or not (e["flex"] as Dictionary).has(key):
+		if not (e["grounded"] as Dictionary).has(key):
+			return false
+		if not (e["flex"] as Dictionary).has(key) and not seat_unreached(height):
 			return false
 	return true
 
@@ -423,15 +425,13 @@ func _measure_all(heights: Array, gen: int) -> void:
 		var over: float = _seat_over.get(_seat_set, -1.0)
 		_seat_surface = height
 		_seat_over_take = over
-		if seat_unreached(height):
-			continue
 		if over > 0.0 and h._feet != null:
 			over = await _measure_seat_grounded(height, over)
 			if _ended(gen):
 				return
 		_seat_over_ik = over
 		_seat_ik_on = true
-		if over > 0.0:
+		if over > 0.0 and not seat_unreached(height):
 			await _measure_seat_flexion(height, over)
 			if _ended(gen):
 				return
@@ -607,7 +607,9 @@ func _set_for_hips(hips_y: float) -> String:
 ## the next lower one's seat heights as measured on this body -- their reaches ([method seat_reach]), the height of the
 ## seat each take's seated pose sits on when its soles stand on the floor. So of the chair and stool sets, the stool
 ## set only at or above the two reaches' midpoint. Where the chosen set's reach is below the seat, the seat is `cut`
-## for this body ([method seat_unreached], D-s4-1's fallback): no other set is tried. Before the sets are measured
+## for this body ([method seat_unreached], D-s4-1's fallback), and no pose rests its feet on that floor. The lowest take
+## is then the one to draw: the higher one is a body half standing, with its feet down and its weight on them, so with
+## nothing under the feet it hung over the stool with its thighs on the stool's front edge (#1169). Before the sets are measured
 ## on this body: by hips height alone ([method _set_for_hips]). No world, kind or body name decides it.
 func set_for_surface(surface_y: float) -> String:
 	_bind_seat_cache()
@@ -620,6 +622,8 @@ func set_for_surface(surface_y: float) -> String:
 		var mid := (float(_take_seat_m[order[i - 1]]) + float(_take_seat_m[order[i]])) * 0.5
 		if surface_y >= mid:
 			chosen = order[i]
+	if float(_take_seat_m[chosen]) < surface_y:
+		return order[0]
 	return chosen
 
 
@@ -717,6 +721,7 @@ func _leave_seat() -> void:
 	if h._feet:
 		h._feet.seat_share = 0.0
 		h._feet.seat_advance_weight = 0.0
+		h._feet.hanging = false
 	if h._posture:
 		h._posture.resume()
 	_ground_feet(false)
@@ -854,9 +859,12 @@ func _fit_seat() -> void:
 			var left := playback.get_current_length() - playback.get_current_play_position()
 			w = clampf((left - Human.SEAT_XFADE_S) / Human.SEAT_XFADE_S, 0.0, 1.0)
 		h._feet.seat_advance_weight = w
-		# not where the legs reach the floor from neither set (D-s4-1, a `cut`): lowering the feet onto it there would
-		# pull the legs, and the pelvis with them, into the seat
-		h._feet.seat_feet_on_floor = bool(Human.SIT_FEET_ON_FLOOR.get(_seat_set, false)) and not seat_unreached(_seat_surface)
+		# not where the legs do not reach the floor (D-s4-1, a `cut`): lowering the feet onto it there would pull the
+		# legs, and the pelvis with them, into the seat. They hang as they stand on an ordinary chair (#1169)
+		var hangs := seat_unreached(_seat_surface)
+		h._feet.seat_feet_on_floor = bool(Human.SIT_FEET_ON_FLOOR.get(_seat_set, false)) and not hangs
+		h._feet.hanging = hangs
+		h._feet.hang_y = maxf(_seat_surface - CHAIR_SEAT_M, 0.0) / maxf(h.scale.y, 0.01)
 	if _seat_phase in ["down", "up"] and _seat_depth > 0.0:
 		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
 		var path: Array = Human.sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])

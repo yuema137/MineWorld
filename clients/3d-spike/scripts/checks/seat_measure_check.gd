@@ -147,13 +147,10 @@ func _watch_feet(h: Human) -> Array:
 	return hurried
 
 
-## The pose measured on a seat within reach is a seated one. A seat out of reach is `cut` without a measurement.
+## The pose measured on a seat is a seated one. On a seat out of reach no clip is played, so there is no hip flexion.
 func _check_seated(kind: String, height: float, h: Human, over: float, flexion: float) -> void:
-	if h.seat.seat_unreached(height):
-		print("MEASURE %-26s seat %.4f m: out of this body's reach, not measured" % [kind, height])
-		return
 	var most := float(JointAngles.ranges()["hip_flexion"][1])
-	if not (flexion >= SEATED_FLEX_MIN_DEG and flexion <= most):
+	if not h.seat.seat_unreached(height) and not (flexion >= SEATED_FLEX_MIN_DEG and flexion <= most):
 		_fails += 1
 		print("[FAIL] %s, seat %.4f m: hip flexion %.1f deg is no seated pose (%.0f to %.0f deg)" % [
 			kind, height, flexion, SEATED_FLEX_MIN_DEG, most])
