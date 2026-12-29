@@ -1087,7 +1087,7 @@ Deviations from this design found in implementation:
   **Done 2026-12-28 (#857).** Measured first on main with #1013 and #1015 in: at a full door the held key drew the body up
   to 0.125 m past the doorway, again and again (14 crossings asked in 8 s). Now `doorway_hold.gd` takes the crossing step
   back until the server's answer: an accepted crossing puts the body where it had stepped, a refused one leaves it on
-  the near side, and held keys ask once, as in 2D (#858). `client_3d_occupancy` samples every frame at the shop's full
+  the near side, and held keys repeat the request every 5 s, by the memory both clients share (#858). `client_3d_occupancy` samples every frame at the shop's full
   door and at the hall's open one: never past the edge before the answer, never in a solid or a person.
 - **DEV-a-3 (bounded): the IBC factors are read from Washington's adopted text of the 2021 IBC (WAC 51-54A-1004),
   because the ICC viewer refuses automated reads.** Evidence: C0-8. Every factor matches §3.2; no row stays

@@ -741,6 +741,11 @@ func report_position(place := "") -> String:
 	return tok
 
 
+## Where the world has the body, in the scene: the newest observation's own position.
+func _held_at() -> Vector3:
+	return to_scene(here, {"x": _prev_auth.x, "y": _prev_auth.y})
+
+
 ## Every request this connection sends, as the protocol module sent it: the
 ## position it reported goes to the correction rule, so an observation's
 ## `acted_through` can be compared with it (ARC-50's exact form).
@@ -884,7 +889,7 @@ func _on_resolved(token: String, action_id: String, result: Variant) -> void:
 	# observation shows where the world holds the body, and the correction rule
 	# draws it there (`PROTOCOL.md` sec.6.2, ARC-50).
 	correction.answered(token, action_id)
-	doorway.answered(token, kind == "accepted", player)
+	doorway.answered(token, kind == "accepted", player, _held_at())
 	if kind == "accepted" and what == MOVE_ACTION:
 		return  # the steady stream of position reports; not worth a toast
 	var log_detail := "%s %s -> %s %s" % [what, token, kind, JSON.stringify(result)]
@@ -918,7 +923,7 @@ func _on_refused(code: String, token: String, _detail: String) -> void:
 	answers.append({ "token": token, "action": req.get("action", _tokens.get(token, "?")),
 		"result": "refused", "code": code })
 	correction.answered(token, "")
-	doorway.answered(token, false, player)
+	doorway.answered(token, false, player, _held_at())
 	if req.has("about"):
 		_say("refused (%s): %s" % [req["action"], code], "ui.result.refused",
 			{"action": _asked(req, false), "code": code}, true, "token %s" % token)

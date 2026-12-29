@@ -5,37 +5,33 @@
 ## step that would leave this place reports itself, as a crossing `move`, and is taken back; the body goes to
 ## where it had stepped when the crossing is accepted, and stays on this side when it is not.
 ##
-## A crossing is asked for once: again only after the movement keys were released, or the body went REARM_M away
-## from that doorway (the 2D client's rule, #858). The reason of a refusal is never looked at.
+## When held keys ask for a refused doorway again is both clients' one memory, `MineWorldRefusedDoors` (#858).
 class_name DoorwayHold
 extends RefCounted
-
-## How far from a refused doorway the body has to go before the same held keys ask again (2D's DOOR_REARM_M).
-const REARM_M := 1.0
 
 ## Where the body last stood on this side; Vector3.INF before that is known.
 var _near := Vector3.INF
 ## The crossing asked for and not yet answered ("" for none), the place it leads to, where the body had stepped,
-## and how fast it was going.
+## how fast it was going, and whether the movement keys were released since.
 var _token := ""
 var _to := ""
 var _stepped := Vector3.ZERO
 var _going := Vector3.ZERO
+var _released := false
 ## The place a crossing was accepted into, until the world is seen to put the body there.
 var _through := ""
-## The place whose doorway refused, and where the body stood.
-var _refused := ""
-var _refused_at := Vector3.ZERO
+var _refused := MineWorldRefusedDoors.new()
 
 
 ## One physics step of the body, after it moved: `at` is the place it is in now ("" in a doorway's reveal) and
 ## `here` the one the world has it in. True when the step leads out of `here` and is not accepted yet.
 func waits(player: Player, here: String, at: String) -> bool:
-	var stands := player.global_position
-	if _refused != "" and (not player.wishes_to_move or stands.distance_to(_refused_at) > REARM_M):
-		_refused = ""
+	if not player.wishes_to_move:
+		_released = true
+		_refused.forget()
+	_refused.moved(_flat(player.global_position))
 	if at == here or at == "":
-		_near = stands
+		_near = player.global_position
 		if at == here and _token == "":
 			_through = ""
 		return false
@@ -44,7 +40,7 @@ func waits(player: Player, here: String, at: String) -> bool:
 
 ## Whether the crossing to `at` is to be asked for now.
 func asks(at: String) -> bool:
-	return _token == "" and at != _refused
+	return _token == "" and _refused.may_ask(at, Time.get_ticks_msec())
 
 
 ## The crossing was sent as `token`, reporting the body where it stands now.
@@ -53,6 +49,7 @@ func asked(token: String, at: String, player: Player) -> void:
 	_to = at
 	_stepped = player.global_position
 	_going = player.velocity
+	_released = false
 
 
 ## Takes the step back: the body stands where it last stood on this side, at the height it has.
@@ -62,16 +59,17 @@ func hold(player: Player) -> void:
 	player.velocity = Vector3(0.0, player.velocity.y, 0.0)
 
 
-## A request was answered. Nothing happens unless it is the crossing.
-func answered(token: String, accepted: bool, player: Player) -> void:
+## A request was answered; `held_at` is where the world has the body. Nothing happens unless it is the crossing.
+func answered(token: String, accepted: bool, player: Player, held_at: Vector3) -> void:
 	if token != _token or token == "":
 		return
 	if accepted:
 		_cross(player)
 		return
 	_token = ""
-	_refused = _to
-	_refused_at = player.global_position
+	if not _released:
+		var stands := _flat(player.global_position)
+		_refused.refused(_to, stands, [stands, _flat(held_at)], Time.get_ticks_msec())
 
 
 ## The world has the body in `place` now. When that is the answer to the crossing, arriving before the answer
@@ -87,11 +85,16 @@ func forget() -> void:
 	_near = Vector3.INF
 	_token = ""
 	_through = ""
-	_refused = ""
+	_refused.forget()
 
 
 func _cross(player: Player) -> void:
 	_token = ""
 	_through = _to
+	_refused.forget()
 	player.correct_to(Vector3(_stepped.x, player.global_position.y, _stepped.z))
 	player.velocity = Vector3(_going.x, player.velocity.y, _going.z)
+
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
