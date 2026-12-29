@@ -226,6 +226,10 @@ func look(relative: Vector2) -> void:
 	var sense := MOUSE_SENS * look_scale
 	var pitch_sign := -1.0 if invert_look_y else 1.0
 	rotate_y(-relative.x * sense)
+	if held:
+		_looked = true
+		_face_body()
+		_place_view()
 	rig.pitch = clampf(rig.pitch - relative.y * sense * pitch_sign, -PITCH_LIMIT, PITCH_LIMIT)
 
 
@@ -240,6 +244,18 @@ signal move_wished
 ## Whether a movement key asked for a stride in the last physics step (the link's doorway hold reads it).
 var wishes_to_move := false
 var _held_wish := false
+## How fast a person turns on the spot, degrees a second: the mean of healthy adults, 124 and 126 by two sensors (30
+## people, table 2 of https://pmc.ncbi.nlm.nih.gov/articles/PMC9737758/).
+const TURN_DEG_PER_S := 125.0
+## Held: where the body faces (as this controller's yaw). The view turns with it until the player looks round; from then
+## on the view is the player's alone (#930).
+var held_yaw := 0.0
+var _looked := false
+## Held by a seat: from it to where the body stood before it sat down. The cameras go from there to the seat, and back, by
+## how far the body has sat (`HumanSeat.share`), so the view never jumps to the seat (#930).
+var view_from := Vector3.ZERO
+## How far the cameras have come from there, 0..1.
+var _view_share := 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -276,6 +292,8 @@ func _physics_process(delta: float) -> void:
 	velocity.x = flat.x
 	velocity.z = flat.z
 
+	if not is_zero_approx(angle_difference(body.rotation.y, PI)):  # it faced its seat, not where the player looks
+		body.rotation.y = rotate_toward(body.rotation.y, PI, deg_to_rad(TURN_DEG_PER_S) * maxi(1, time_scale) * delta)
 	move_and_slide()
 	_press_through(wish, target_speed * delta)
 	_glide_step(delta)
@@ -334,7 +352,21 @@ func _held_step(delta: float) -> void:
 	rig.bob = Vector2.ZERO
 	_follow_drawn_head()
 	rig.eye_height = _held_eye()
+	_hold_view(delta)
 	rig.update(delta)
+
+
+## The cameras between the sit point and the seat, one tick on. A seat taken in one frame has its hips there at once: the
+## view then takes the time of the pose's cross-fade. While the body is measured they stay.
+func _hold_view(delta: float) -> void:
+	var human: Human = body.body if body != null else null
+	if human != null and not human.seat.measuring:
+		_view_share = move_toward(_view_share, human.seat.share, delta / Human.SEAT_XFADE_S)
+	_place_view()
+
+
+func _place_view() -> void:
+	rig.position = global_transform.basis.inverse() * view_from * (1.0 - _view_share)
 
 
 ## The `Head` bone's height above this node (metres) as the body was last drawn, or NAN without a skinned body.
@@ -387,11 +419,40 @@ func _on_drawn() -> void:
 		rig.first_person.position.y = rig.eye() + rig.bob.y
 
 
+## A seat takes the body: it faces where the player looks, until [method turn_held].
+func hold() -> void:
+	held = true
+	velocity = Vector3.ZERO
+	held_yaw = rotation.y
+	_looked = false
+
+
+## The held body turns to face `yaw`, and the view with it unless the player has looked round.
+func turn_held(yaw: float) -> void:
+	if not _looked:
+		rotation.y += angle_difference(held_yaw, yaw)
+	held_yaw = yaw
+	_face_body()
+
+
+func _face_body() -> void:
+	body.rotation.y = PI + angle_difference(rotation.y, held_yaw)
+
+
+## The held body has just been put on the seat, `from` it (world) its sit point: this very frame is still seen from there.
+func view_seat_from(from: Vector3) -> void:
+	view_from = from
+	_view_share = 0.0
+	_place_view()
+
+
 ## Back to the controller (the seat let go): the eye returns to standing height.
 func release_hold() -> void:
 	held = false
 	_held_wish = false
 	rig.eye_height = NAN
+	view_from = Vector3.ZERO
+	rig.position = Vector3.ZERO
 
 
 ## PRESS-THROUGH (step-11 §22 SD-E5). A body stopped locally at a person never

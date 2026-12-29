@@ -822,6 +822,12 @@ func adopt_server_position() -> void:
 	_reconcile = true
 
 
+## The drawn body stays where it is, although the world holds it elsewhere on purpose: correction starts again from the
+## world's position, and the next `move` reports the drawn one.
+func keep_drawn_position() -> void:
+	correction.adopted(_mm(client.latest.self_location().get("local")), here)
+
+
 ## E: ask for words for whoever the camera is looking at (PR 16g1 D-3DS-1). The
 ## person is pinned now, so turning while typing never sends the line to someone
 ## else (D-3DS-3). Whether they are still near enough when it is sent is the

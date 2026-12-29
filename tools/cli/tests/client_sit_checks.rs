@@ -221,6 +221,19 @@ fn the_heads_lag_goes_by_the_games_time() {
     }
 }
 
+/// #930: the player's body walks to a seat and turns before it sits, stops when the player asks to stand, and is at the sit
+/// point in the moment it is let go.
+#[test]
+#[ignore = "starts Godot"]
+fn the_players_way_to_a_seat_and_back() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/seat_way_check.gd",
+        "seat_way_check: PASS",
+    );
+}
+
 /// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
 #[test]
 #[ignore = "starts Godot"]
