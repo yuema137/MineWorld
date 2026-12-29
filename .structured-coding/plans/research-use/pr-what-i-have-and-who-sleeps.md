@@ -125,4 +125,4 @@ At about US$0.00043 a call (`claude-haiku-5-5`): **about US$1.59, stop at US$1.7
 | Q-4 | May §4 be paid, at most US$1.70, once A to C are built? | Yes |
 | Q-5 | Shall people know how filling each food is, for example "Soup: a meal; Apple: a snack"? Grown people know this, but it is knowledge, not something they see on the shelf | Decide after §4: together with A it could not be told apart. It is in none of the four changes |
 
-**Work once approved:** three PRs: A with B, then C, then D.
+**Work once approved:** three PRs: A with B, then C, then D. The files, the tests and six findings from reading the code are in [the implementation plan](pr-what-i-have-and-who-sleeps-plan.md).
