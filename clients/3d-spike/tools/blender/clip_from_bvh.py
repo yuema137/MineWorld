@@ -23,9 +23,11 @@ joints folded away), its units, and the actions to cut. Nothing here is a pose n
    - `standing-loop` (100STYLE's idle, unchanged from `stand_from_bvh.py`): the standing part of the take, looped
      at the pair of frames whose poses are closest, the hips' horizontal drift (mean and linear trend) removed;
    - `frames` (the sitting takes): the frame range the spec names, chosen by viewing the take and recorded in the
-     PR ledger. `loop: true` closes the loop as above inside that range and removes the drift; otherwise the hips'
-     whole horizontal path is taken off the clip and written to the sidecar JSON instead, so the client can play
-     it as the body's own path to the seat (`human.gd`), scaled to the seat's depth (S34-f SD-34f-2);
+     PR ledger. `loop: true` closes the loop as above inside that range and removes the drift; with
+     `there_and_back: true` beside it the whole range plays forward and then backward instead, so the loop ends in
+     the pose it starts in whatever the recording does between (#1058); otherwise the hips' whole horizontal path is
+     taken off the clip and written to the sidecar JSON instead, so the client can play it as the body's own path to
+     the seat (`human.gd`), scaled to the seat's depth (S34-f SD-34f-2);
    and, for a take with `face_frame`, turns the whole take about the vertical so the performer faces the rest
    pose's facing at that frame (the facing is measured, from the two thigh joints; the take keeps every rotation
    relative to it);
@@ -183,6 +185,18 @@ def closest_loop(a0: int, a1: int) -> tuple:
     return best_pair
 
 
+def play_back(rig, a: int, b: int) -> None:
+    """The keyed action of `rig` over a..b goes on to 2b - a with the same recorded poses in the opposite order: frame
+    b + k is frame b - k. No pose is changed."""
+    for f in range(b - 1, a - 1, -1):
+        scene.frame_set(f)
+        for pb in rig.pose.bones:
+            turned = "rotation_quaternion" if pb.rotation_mode == "QUATERNION" else "rotation_euler"
+            for channel in ("location", turned, "scale"):
+                pb.keyframe_insert(channel, frame=2 * b - f)
+    print(f"{tag}: {a}..{b} played there and back: {2 * (b - a) / scene.render.fps:.3f} s")
+
+
 def standing_part() -> tuple:
     """100STYLE's idle take walks in, stands and walks out. The standing part is the longest run of frames in which
     both ankles stay within FOOT_PLANT_M of their median position over the take (a planted foot; the take stands for
@@ -218,7 +232,7 @@ cuts = []
 for act in spec["actions"]:
     if act["kind"] == "standing-loop":
         cuts.append((act, *closest_loop(*standing_part())))
-    elif act.get("loop"):
+    elif act.get("loop") and not act.get("there_and_back"):
         cuts.append((act, *closest_loop(*act["frames"])))
     else:
         cuts.append((act, *act["frames"]))
@@ -395,6 +409,8 @@ for act, a, b in cuts:
     )
     action = tgt.animation_data.action
     action.name = act["name"]
+    if act.get("there_and_back"):
+        play_back(tgt, a, b)
     if len(cuts) > 1:
         action.use_fake_user = True
         track = tgt.animation_data.nla_tracks.new()

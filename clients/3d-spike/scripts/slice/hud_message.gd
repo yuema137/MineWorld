@@ -2,18 +2,23 @@
 ##
 ## It gives way to everything (#1082): it stands at the bottom centre, or, while an open panel or the typed line is
 ## there, at the free place nearest to it (`SliceHudPanel.spot`), so that an answer can be read while the menu it
-## answers is still open. A long one wraps.
+## answers is still open. Once there it stays while that place is free, so it does not jump while it is read. A long
+## one wraps.
 class_name SliceHudMessage
 extends Label
 
 const HOLD_S := 1.6
 const FADE_S := 0.6
+## A text just wrapped, here or in what it gives way to, has its true height only a frame later.
+const SETTLE_FRAMES := 3
 const FONT_PX := 30
 const WIDEST_PX := 800.0
 ## How far above the lower edge it ends when nothing is in the way.
 const BOTTOM_PX := 120.0
 
 var _tween: Tween = null
+## How many more frames it looks for the nearest place before it stays.
+var _settling := 0
 
 
 func _init() -> void:
@@ -30,6 +35,7 @@ func show_text(said: String) -> void:
 	_stop()
 	text = said
 	modulate.a = 1.0
+	_settling = SETTLE_FRAMES
 	_place()
 	_tween = create_tween()
 	_tween.tween_interval(HOLD_S)
@@ -63,4 +69,9 @@ func _place() -> void:
 	for node in get_tree().get_nodes_in_group(SliceHudPanel.OVER) + get_tree().get_nodes_in_group(SliceHudPanel.STATUS):
 		if (node as Control).is_visible_in_tree():
 			taken.append((node as Control).get_global_rect())
-	position = SliceHudPanel.spot(size, near, taken, view)
+	var here := get_rect()
+	if taken.any(func(there: Rect2) -> bool: return there.intersects(here)):
+		_settling = SETTLE_FRAMES
+	if _settling > 0:
+		_settling -= 1
+		position = SliceHudPanel.spot(size, near, taken, view)

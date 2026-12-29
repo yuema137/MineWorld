@@ -542,12 +542,13 @@ from mwcast.sit_gates import ROM_DEG as SIT_ROM_DEG  # noqa: E402
 from mwcast.sit_gates import GIRDLE as SIT_GIRDLE  # noqa: E402
 from mwcast.sit_gates import PLACED as SIT_PLACED  # noqa: E402
 from mwcast.sit_gates import CLAV_ZERO as SIT_CLAV_ZERO  # noqa: E402
-from mwcast.sit_gates import is_cut, set_for  # noqa: E402
+from mwcast.sit_gates import clips_sha256, is_cut, set_for  # noqa: E402
 from mwcast.arm_record import TRANSITIONS, transition_failures  # noqa: E402
 
 # G-13's bound: `seat_contact` of the client's ranges file (SIT_RANGES), the one source (PR S34-f §15 session 14,
 # R2 option (b)); `sit_ranges_failures` refuses the file without it.
 SIT_CLIPS = ("SitDown", "SitIdle", "StandUp")
+SIT_CLIPS_SHA256 = clips_sha256(ROOT)
 # The 3D client's copy of the same table, which it reads to cut a seat for a body (PR S34-f §5.4): it must equal
 # SIT_ROM_DEG row for row (`sit_ranges_failures`).
 SIT_RANGES = ROOT / "clients/3d-spike/assets/characters/sit_joint_ranges.json"
@@ -595,14 +596,16 @@ SIT_FEET_ON_FLOOR = ("chair", "stool")
 def sit_failures(gates: object, bounds: Bounds | None = None) -> list[str]:
     """CC-14: on every frame of the recorded sitting clips, at every recorded seat, with the fit applied, every
     lower-body joint angle inside SIT_ROM_DEG, no foot under the floor by more than `floor.sink.foot` of the
-    tolerance file (measured under that file's hash), and the seated loop's lowest seat vertex within G-13's
-    the ranges file's `seat_contact` of the seat. Recomputed from the recorded extremes, never from the block's own verdict."""
+    tolerance file (measured under that file's hash, on the clip files of today: `clips_sha256`), and the seated loop's
+    lowest seat vertex within G-13's, the ranges file's `seat_contact`, of the seat. Recomputed from the recorded extremes, never from the block's own verdict."""
     if not isinstance(gates, dict):
         return ["no sit_gates block (run `tools/character_pipeline/cast.py sit-gates --write`)"]
     g = cast(dict[str, object], gates)
     b = bounds or Bounds.load()
     if g.get("tolerances_sha256") != b.sha256:
         return ["CC-14 sit_gates: measured under another tolerance file (re-run cast.py sit-gates --write)"]
+    if g.get("clips_sha256") != SIT_CLIPS_SHA256:
+        return ["CC-14 sit_gates: measured on other clip files than today's (re-run cast.py sit-gates --write)"]
     sink = b["floor.sink.foot"]
     seats = g.get("seats")
     if not isinstance(seats, list) or not seats:
@@ -1125,6 +1128,7 @@ def self_test() -> int:
             clips["SitIdle" if idle else "SitDown"][key.removeprefix("idle_")] = value
         return {
             "tolerances_sha256": bounds.sha256,
+            "clips_sha256": SIT_CLIPS_SHA256,
             SIT_CLAV_ZERO: {"left": -9.72, "right": -7.88},
             "seats": [{"height_m": 0.45, "depth_m": 0.45, "set": "chair", "reach_m": TAKES, "sets_by_take": ORDER, "clips": clips}],
         }
@@ -1227,14 +1231,22 @@ def self_test() -> int:
         print(f"self-test: a sit block without {SIT_CLAV_ZERO} should fail")
         return 1
     stale_sit = {**sit_block(), "tolerances_sha256": "0" * 64}
-    if not sit_failures(stale_sit, bounds) or not sit_failures(None, bounds):
-        print("self-test: a sit block under other bounds, or a missing one, should fail")
+    other_clips = {**sit_block(), "clips_sha256": {**SIT_CLIPS_SHA256, "sit_stool_lib.glb": "0" * 64}}
+    other_side = {**sit_block(), "clips_sha256": {**SIT_CLIPS_SHA256, "sit_stool_lib.json": "0" * 64}}
+    no_clips = sit_block()
+    del no_clips["clips_sha256"]
+    if (
+        not sit_failures(stale_sit, bounds)
+        or not sit_failures(None, bounds)
+        or not all(any("clip files" in f for f in sit_failures(b, bounds)) for b in (other_clips, other_side, no_clips))
+    ):
+        print("self-test: a sit block under other bounds, of other clip files or of none, or a missing one, should fail")
         return 1
     neck_problems = cast_neck_check.self_test()
     if neck_problems:
         print("self-test: CC-13: " + "; ".join(neck_problems))
         return 1
-    print(f"self-test: {len(cases) + 73} cases, all as expected")
+    print(f"self-test: {len(cases) + 76} cases, all as expected")
     return 0
 
 

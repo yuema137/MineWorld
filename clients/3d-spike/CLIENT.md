@@ -80,7 +80,7 @@ street's townspeople are scenery.
 | `E` | talk to the person under the dot in the middle of the screen; on a seat, sit down (walking there if it is far); seated, stand up (or just move) |
 | `Tab` | that person's menu: give them something, talk, and what this client cannot do yet, greyed |
 | `B` | your menu: buy what the shop you stand in sells, eat or drink what you carry; beside it your money, what you carry and what is for sale |
-| `N` | the notice board: the current notices on the topics you follow; the HUD counts new ones |
+| `N` | the notice board: the current notices on the topics you follow, and every topic with a button to follow it or stop; the HUD counts new ones |
 | `Esc` | close an open menu; with none open, the settings menu |
 
 The board, the menus, the shop panel and the inspect panel are all `SliceHudPanel`
@@ -89,9 +89,17 @@ The board, the menus, the shop panel and the inspect panel are all `SliceHudPane
 other open panel (`SliceMain.arrange` says which makes way for which). `scripts/checks/hud_panels_check.gd` computes both; a new panel uses the same class.
 The message at the bottom centre (`scripts/slice/hud_message.gd`) gives way to all of them and to the typed line: while
 one is in its place it stands at the free place nearest to it.
+A status line wider than the view wraps, and the ones below it make room; `scripts/checks/connection_end_check.gd` checks it with
+the longest line there is, the one that says what the end of the connection left open.
+
+A menu, what you have, the shop panel, the board and the inspect panel scroll when they are taller than the view
+(`SliceHudPanel.scrolls`), and a line wider than 480 pixels wraps. The wheel scrolls all of them; the arrow keys go from
+entry to entry, so they scroll a menu, the shop panel and the board, and not what you have and the inspect panel, which
+have none. While you look around, the wheel scrolls the inspect panel.
 
 A menu shows exactly what the world offers, greyed with the world's reason when it says no. You can still
-choose a greyed entry: the world answers.
+choose an entry the world refuses now: the world answers. An invitation and how long to sleep are typed in the
+same line as talk. Entries this client cannot send, or that are done elsewhere, say so and cannot be chosen.
 
 Where people trade, a panel opens beside the menu: on `Tab`, what that person sells, with *Buy*; on `B`,
 what the shop here sells and your stall, where you put what you carry up for sale, change a price (type it

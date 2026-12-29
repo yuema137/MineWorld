@@ -411,7 +411,13 @@ def elsewhere_cases(godot_targets: set[str]) -> list[tuple[str, bool]]:
 
     unused = without("pytest", worldgen) | {"no-workflow-names-this": [["uv", "run", "pytest", worldgen]]}
     renamed = ELSEWHERE | {"guide::cold_start": ".github/workflows/renamed.yml"}
+    # ci_layer.py holds `cold_start` only inside `ci_cold_start.py`; here a used layer runs it, so only the name is wrong.
+    inside, runner = "scripts/ci_layer.py", ["python3", "scripts/ci_layer.py", "self"]
+    held = {**ci_layer.LAYERS, "fast": [*ci_layer.LAYERS["fast"], runner]}
     return [
+        ("a listed file that a job runs and that holds the test's name only inside another name is an error",
+         "cold_start" in (ROOT / inside).read_text(encoding="utf-8") and
+         only("guide::cold_start", "it does not name the test", held, ELSEWHERE | {"guide::cold_start": f"{inside} self"})),
         ("a listed test whose subcommand no layer runs is an error, though another one of the file runs",
          any(replay in command and "restarts" in command for commands in without(replay, "replay").values()
              for command in commands) and only(resumed, "no job runs that", without(replay, "replay"))),

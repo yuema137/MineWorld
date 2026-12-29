@@ -496,7 +496,7 @@ msgid "ui.in-trade-panel"
 msgstr "{label} — 在旁边的面板里"
 
 msgid "ui.on-board"
-msgstr "{label} — 在公告栏上"
+msgstr "{label} — 在公告板上"
 
 msgid "ui.row.holding"
 msgstr "{item} × {count}"
@@ -651,6 +651,21 @@ msgstr "这个客户端还不能写这种公告"
 msgid "board.badge"
 msgstr "{count} 条新公告"
 
+msgid "board.follow.title"
+msgstr "主题"
+
+msgid "board.follow.yes"
+msgstr "{topic}  ·  你已关注"
+
+msgid "board.follow.no"
+msgstr "{topic}  ·  你没有关注"
+
+msgid "board.follow"
+msgstr "关注"
+
+msgid "board.unfollow"
+msgstr "取消关注"
+
 msgid "action.move"
 msgstr "行走"
 
@@ -772,8 +787,38 @@ msgstr "处罚{target}"
 msgid "action.vote"
 msgstr "投票"
 
+msgid "action.vote.yes"
+msgstr "投赞成票"
+
+msgid "action.vote.no"
+msgstr "投反对票"
+
+msgid "action.vote.yes.enact"
+msgstr "投赞成票：“{rule}”应当生效"
+
+msgid "action.vote.no.enact"
+msgstr "投反对票：“{rule}”不应生效"
+
+msgid "action.vote.yes.repeal"
+msgstr "投赞成票：“{rule}”应当废除"
+
+msgid "action.vote.no.repeal"
+msgstr "投反对票：“{rule}”应当保留"
+
+msgid "action.vote.done"
+msgstr "你投了票"
+
 msgid "action.propose"
 msgstr "提议表决"
+
+msgid "action.propose.enact"
+msgstr "提议表决：“{rule}”应当生效"
+
+msgid "action.propose.repeal"
+msgstr "提议表决：“{rule}”应当废除"
+
+msgid "action.propose.done"
+msgstr "你提议了表决"
 
 msgid "action.pick-up"
 msgstr "捡起{item}"
@@ -845,22 +890,22 @@ msgid "action.withdraw-proposal.done"
 msgstr "你撤回了出价"
 
 msgid "action.publish-notice"
-msgstr "贴一张告示"
+msgstr "贴一张公告"
 
 msgid "action.publish-notice.done"
-msgstr "你贴了一张告示"
+msgstr "你贴了一张公告"
 
 msgid "action.subscribe"
-msgstr "订阅告示"
+msgstr "关注公告主题"
 
 msgid "action.subscribe.done"
-msgstr "你订阅了"
+msgstr "你关注了这个主题"
 
 msgid "action.unsubscribe"
-msgstr "取消订阅告示"
+msgstr "取消关注公告主题"
 
 msgid "action.unsubscribe.done"
-msgstr "你取消了订阅"
+msgstr "你取消了对这个主题的关注"
 
 msgid "action.send-message"
 msgstr "写一封信"
@@ -1087,6 +1132,12 @@ msgstr "{employer}：你上班迟到了 {minutes} 分钟。这是{level}（近�
 
 msgid "ui.notice.missed-shift"
 msgstr "{employer}：你缺勤了一个班次。这是{level}（近期第 {count} 次）。"
+
+msgid "ui.invite.prompt"
+msgstr "邀请{target}去（一项活动，用你自己的话）："
+
+msgid "suggest.invite-kind"
+msgstr "咖啡, 聊天, 散步"
 
 msgid "ui.prompt.sleep"
 msgstr "睡多少分钟？"

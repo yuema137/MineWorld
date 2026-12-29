@@ -215,7 +215,7 @@ func _physics_process(delta: float) -> void:
 		player.body.follow(delta, 0.0, float(scale))
 		return
 	var to: Vector3 = _seat["point"]
-	player.global_position = here.move_toward(to, minf(player.world_speed * scale, Player.KEY_CEILING) * delta)
+	player.global_position = here.move_toward(to, minf(player.world_speed * scale, MineWorldKeyReports.fastest(delta)) * delta)
 	player.turn_held(rotate_toward(player.held_yaw, _seat["yaw"], deg_to_rad(Player.TURN_DEG_PER_S) * scale * delta))
 	player.body.follow(delta, player.global_position.distance_to(here) / delta, float(scale))
 	if player.global_position.is_equal_approx(to) and is_zero_approx(angle_difference(player.held_yaw, _seat["yaw"])):
@@ -266,7 +266,7 @@ func _on_settled(which: String, _offset: Vector3) -> void:
 
 func _release() -> void:
 	# the world stands a person up at the sit point. One that never got there goes on from where it is: its next `move`
-	# says so. The others are put there; the next observation, which does it exactly, may be a while off
+	# says so. The others are put there, and exactly where the newest observation has them
 	var sat := phase != "approach"
 	if sat:
 		link.player.global_position = _seat["point"]

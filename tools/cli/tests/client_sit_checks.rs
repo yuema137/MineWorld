@@ -8,7 +8,8 @@
 //!
 //! A check passes only when Godot exits cleanly AND prints its PASS line, and no script error was
 //! printed: a parse error can end a script run with exit code 0. A check that needs a cast body prints `SKIP` in a
-//! checkout without the cast's LFS files; where [`CAST_FETCHED`] is set, that is a failure.
+//! checkout without the cast's LFS files. In CI that is a failure (#720): a passing test's output is not shown, so a
+//! check that measured nothing would read as green. One real body, `nils-aaltonen`, is enough for all of them.
 //!
 //! ```text
 //! cargo test -p mineworld-cli --test client_sit_checks -- --ignored --test-threads=1
@@ -24,9 +25,6 @@ use std::process::Command;
 const SHARED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/shared");
 const TWO_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/2d");
 const THREE_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/3d-spike");
-
-/// Set by `.github/actions/cast-lfs` in every job that has checked the cast's files out.
-const CAST_FETCHED: &str = "MINEWORLD_CAST_FETCHED";
 
 /// Imports `project`, runs `script` in it headless and asserts the run printed `pass_line`.
 fn run(project: &str, script: &str, pass_line: &str) {
@@ -61,17 +59,28 @@ fn run_with(engine: &[&str], project: &str, script: &str, pass_line: &str) {
         "{script} printed a script error"
     );
     assert!(!out.contains("[FAIL]"), "{script} reported a failed case");
-    if std::env::var_os(CAST_FETCHED).is_some() {
-        let skipped: Vec<&str> = out.lines().filter(|l| l.starts_with("SKIP ")).collect();
-        assert!(
-            skipped.is_empty(),
-            "{script} skipped a case in a job that has the cast's files: {skipped:?}"
-        );
-    }
+    godot2d::no_skip(script, &out);
     assert!(
         out.lines().any(|l| l.starts_with(pass_line)),
         "{script} printed no `{pass_line}` line"
     );
+}
+
+/// #720: a skipped case fails in CI however the line is written, and only there; any other output passes.
+#[test]
+fn a_skipped_case_fails_in_ci_and_only_there() {
+    let judged = |out: &str, ci: bool| {
+        std::panic::catch_unwind(|| godot2d::judge_skips("a check", out, ci)).is_ok()
+    };
+    for skip in ["SKIP cast body: none", "SKIP: none", "  SKIPPED none"] {
+        let out = format!("a check: 1 case\n{skip}\na check: PASS");
+        assert!(!judged(&out, true), "{skip:?} passed in CI");
+        assert!(
+            judged(&out, false),
+            "{skip:?} failed on a developer's machine"
+        );
+    }
+    assert!(judged("a check: nothing to SKIP\na check: PASS", true));
 }
 
 #[test]
@@ -234,6 +243,31 @@ fn the_players_way_to_a_seat_and_back() {
     );
 }
 
+/// #1070: a movement key held while the player gets up: no frame puts the player back, near a server and far from it, on a
+/// seat left by the recorded clip and on seats left in one frame.
+#[test]
+#[ignore = "starts Godot"]
+fn getting_up_with_a_key_held_never_goes_back() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/stand_up_check.gd",
+        "stand_up_check: PASS",
+    );
+}
+
+/// #1104: when the connection ends for good, the one line the player reads says so, and what became of each request and of a
+/// typed line that waited (`clients/3d-spike/scripts/checks/connection_end_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_player_is_told_what_the_end_of_the_connection_left_open() {
+    run(
+        THREE_D,
+        "res://scripts/checks/connection_end_check.gd",
+        "connection_end_check: PASS",
+    );
+}
+
 /// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
 #[test]
 #[ignore = "starts Godot"]
@@ -286,6 +320,43 @@ fn a_held_key_waits_before_a_refused_doorway_in_2d() {
     );
 }
 
+/// #1108: while a menu is open the arrow keys move through its entries and do not walk the player; the letters do walk
+/// (`clients/2d/scripts/harness/menu_arrows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_arrow_keys_belong_to_an_open_menu_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/menu_arrows_check.gd",
+        "menu_arrows_check: PASS",
+    );
+}
+
+/// #1050: held keys walk on at every time scale the host offers, and ask within the server's published numbers
+/// (`clients/2d/scripts/harness/key_reports_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn held_keys_report_within_the_servers_numbers_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/key_reports_check.gd",
+        "key_reports_check: PASS",
+    );
+}
+
+/// #857: the 3D body's hold at a doorway, step by step without a server: a step out is taken back until it is let across,
+/// one request at a time; a new press asks at once, and a refusal of the press before does not count against it; after a
+/// connection lost meanwhile the same door is asked for again (`clients/3d-spike/scripts/checks/doorway_hold_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_body_waits_at_a_doorway_until_it_is_let_across() {
+    run(
+        THREE_D,
+        "res://scripts/checks/doorway_hold_check.gd",
+        "doorway_hold_check: PASS",
+    );
+}
+
 /// #719: a renderer that names a decoration its pack has no picture for: the 2D town is drawn without it, again after the
 /// layout changes, and it is said once (`clients/2d/scripts/harness/missing_dressing_check.gd`).
 #[test]
@@ -307,6 +378,18 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
         THREE_D,
         "res://scripts/checks/caption_check.gd",
         "caption_check: PASS",
+    );
+}
+
+/// The texts of a drawn sign stand apart, and a departures board's texts stay on it
+/// (`clients/3d-spike/scripts/checks/sign_lines_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn no_two_lines_of_a_sign_overlap() {
+    run(
+        THREE_D,
+        "res://scripts/checks/sign_lines_check.gd",
+        "sign_lines_check: PASS",
     );
 }
 
@@ -338,6 +421,31 @@ fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
     );
 }
 
+/// #1149: on a slope a drawn rail falls with the ground, and so does what the camera meets of it
+/// (`clients/3d-spike/scripts/checks/rail_slope_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_rail_on_a_slope_falls_with_the_ground() {
+    run(
+        THREE_D,
+        "res://scripts/checks/rail_slope_check.gd",
+        "rail_slope_check: PASS",
+    );
+}
+
+/// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
+/// boulder of Lakeside stands on the ground drawn under it
+/// (`clients/3d-spike/scripts/checks/things_on_ground_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn what_lakeside_draws_stands_on_the_ground_under_it() {
+    run(
+        THREE_D,
+        "res://scripts/checks/things_on_ground_check.gd",
+        "things_on_ground_check: PASS",
+    );
+}
+
 /// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
 /// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
 /// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).
@@ -348,6 +456,18 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
         THREE_D,
         "res://scripts/checks/shell_door_walls_check.gd",
         "shell_door_walls_check: PASS",
+    );
+}
+
+/// #1149: a piece drawn by repeating a model, as Lakeside's bread racks, stays on the footprint the world gives it, and
+/// what stands on it stands on a board (`clients/3d-spike/scripts/checks/furniture_runs_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_run_of_furniture_stays_on_its_footprint() {
+    run(
+        THREE_D,
+        "res://scripts/checks/furniture_runs_check.gd",
+        "furniture_runs_check: PASS",
     );
 }
 
@@ -364,6 +484,18 @@ fn the_3d_panels_can_be_read_and_cover_no_status_line() {
     );
 }
 
+/// Every row of a long notice on the 2D board starts at the same place; the 3D board's case is in `hud_panels_check`
+/// (`clients/2d/scripts/checks/board_rows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_long_notice_is_set_in_evenly_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/checks/board_rows_check.gd",
+        "board_rows_check: PASS",
+    );
+}
+
 /// #1082: the status line repeats no word, no act is worded with a gap, and a place has the world's
 /// name (`clients/3d-spike/scripts/checks/hud_words_check.gd`).
 #[test]
@@ -373,6 +505,31 @@ fn the_3d_words_name_things_and_leave_no_gap() {
         THREE_D,
         "res://scripts/checks/hud_words_check.gd",
         "hud_words_check: PASS",
+    );
+}
+
+/// #1082: a menu that draws itself anew takes no key from a line or a price that is being typed, and Enter does
+/// only an act the player went to (`scripts/checks/menu_keys_check.gd` in each client).
+#[test]
+#[ignore = "starts Godot"]
+fn enter_does_only_an_act_the_player_went_to() {
+    for client in [TWO_D, THREE_D] {
+        run(
+            client,
+            "res://scripts/checks/menu_keys_check.gd",
+            "menu_keys_check: PASS",
+        );
+    }
+}
+
+/// The entries about a ballot say what is chosen, in both languages (`clients/shared/checks/ballot_words_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_ballots_choices_can_be_told_apart() {
+    run(
+        SHARED,
+        "res://checks/ballot_words_check.gd",
+        "ballot_words_check: PASS",
     );
 }
 

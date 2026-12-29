@@ -107,8 +107,11 @@ const NAMED_CHANGES: [(&str, &str); 1] = [(
 /// client shows the same concepts (step-15 §22.3 D-16d-6). Each must have been 13b's, must now live in
 /// the shared layer and not in the pack, and must read exactly as it did. PR 16g1 moves the typed line's
 /// two words the same way, since both clients now open that line (`clients/shared/hud/line_input.gd`).
+/// #1082 moves the invitation's two words the same way: both clients ask for it now.
 /// `format.money` was one of them; S31-e retired it (`RETIRED`).
-const MOVED_BY_16D: [&str; 17] = [
+const MOVED_BY_16D: [&str; 19] = [
+    "ui.invite.prompt",
+    "suggest.invite-kind",
     "ui.talk.prompt",
     "ui.input.hint",
     "ui.unsupported",
