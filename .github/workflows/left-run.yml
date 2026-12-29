@@ -1,0 +1,39 @@
+name: left-run
+on:
+  push:
+    branches: ["left-run/**"]
+permissions:
+  contents: read
+jobs:
+  six:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: line-tables-only, HEAD_UNDER_TEST: 1a013902943149e04a166700d3cd910c2d403b74 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0, filter: "blob:none" }
+      - name: The tree is the head under test and the two scratch files, nothing else
+        run: |
+          git merge-base --is-ancestor "$HEAD_UNDER_TEST" HEAD
+          git diff --name-only "$HEAD_UNDER_TEST" HEAD | sort > changed.txt; cat changed.txt
+          test "$(tr '\n' ' ' < changed.txt | tr -d '\r')" = ".github/workflows/left-run.yml named.py "
+          rm changed.txt
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", python-version: "3.12", enable-cache: false }
+      - run: uv sync --locked --all-packages
+      - name: A name that matches nothing must fail this job (expected to be refused)
+        run: |
+          if uv run --locked --all-packages python named.py --collect tests/test_scope_selection.py::test_that_does_not_exist; then echo "::error::the check let a missing name through"; exit 1; fi
+          if uv run --locked --all-packages python named.py --collect tests/test_that_does_not_exist.py::test_x; then echo "::error::the check let a missing file through"; exit 1; fi
+          uv run --locked --all-packages python named.py --collect
+      - run: rustup toolchain install
+      - run: cargo build --locked -p mineworld-cli
+      - name: The six tests that need the program
+        run: uv run --locked --all-packages python named.py
+      - name: The tests of this change
+        run: cd cognition/lm-controller && uv run --locked --all-packages pytest tests/test_speaker_who_left.py -q -rA
