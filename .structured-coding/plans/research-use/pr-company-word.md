@@ -174,6 +174,24 @@ decides nothing.
 **"No harm" means "no harm larger than the bound".** A true change as large as the bound is missed half of the time. So the report says
 for each measure how large a harm was not excluded.
 
+**Measured on 2026-12-29, before margin 25 was run** (hosted run 52513270215, 100 free runs, 12 people, two days each). The means and
+the bounds come from seeds 1 to 40; hours are those of all people together.
+
+| Measure per run | Mean at margin 0 | Harm if | Planted harm against margin 0, seeds 1 to 20 |
+| --- | --- | --- | --- |
+| invitations | 145.7 | more than 5.1 above | 145.8 → 134.7 |
+| shared activities begun | 8.4 | more than 0.5 below | 8.4 → 12.6 |
+| accepted invitations | 9.0 | more than 0.8 below | 9.0 → 13.3 |
+| walks | 47.9 | more than 1.3 above | 47.8 → 55.0, **reported** |
+| hours `very hungry` | 114.7 | more than 4.5 above | 114.2 → 113.3 |
+| hours asleep | 279.9 | any less (see below) | 279.9 → 278.2, **reported** |
+
+- Seeds 41 to 60 against 61 to 80: no harm reported, so the bounds stand.
+- The planted harm is reported, by walks and by sleep. It also brings more shared activities and fewer invitations, so it is a change that
+  the check sees and not a town in which everything got worse.
+- **Open, to be decided before margin 25 is run: sleep.** All 80 runs gave exactly 279.9 hours, so chance gives no bound, and one lost minute would
+  count as harm. Proposed: sleep is only reported, like a measure that is almost always 0. The planted harm is reported without it too.
+
 If one measure is outside its bound, A is switched on nowhere and the result goes back to the operator. **That 1 in 100 counts as
 chance is our choice, not a finding.** Six measures are looked at, so up to 6 comparisons in 100 would report harm by chance alone.
 The report gives every measure for each seed.
