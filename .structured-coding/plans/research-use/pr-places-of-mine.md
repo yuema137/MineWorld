@@ -2,9 +2,11 @@
 
 ## DESIGN FROZEN
 
+**Frozen 2026-12-26. Implemented: slice a in #953, slice b in #980 (2026-12-26 to 2026-12-28).**
+
 **Design revision:** r3 (2026-12-24), as two red-team reviews left it (§12). Scope, invariants, contracts and acceptance are frozen; progress and evidence stay writable.
 
-**Approved by / evidence:** the operator, 2026-12-26, relayed by the coordinator: yes to every question of §11, all as recommended.
+**Approved by / evidence:** the operator, 2026-12-26, relayed by the coordinator: yes to every question of §11, all as recommended (items 17a to 17f). On 2026-12-28 the operator granted the second replay (item 23, at most US$1.00), on whose three marks the merge depended.
 
 | Question | Ruling, 2026-12-26 |
 | --- | --- |
@@ -12,7 +14,7 @@
 | Q2 (17b) | Each pack may say what a person can do at the places that are their own, also when they are elsewhere |
 | Q3 (17c) | Wes reads that he can sleep at The Flats |
 | Q4 (17d) | `go` joins the acts that the rules name, in the same change |
-| Q5 (17e) | The replay of the final wording is granted, at most US$0.50. Its marks were fixed before the first call (§9, AC-5). Slice b was to be built only if it passes. **It failed one mark** (§9.1). A second replay, of the text the code writes, passed all three on 2026-12-28 (§9.2) |
+| Q5 (17e) | The replay of the final wording is granted, at most US$0.50. Its marks were fixed before the first call (§9, AC-5). Slice b was to be built only if it passes. **It failed one mark** (§9.1). A second replay, of the text the code writes, passed all three on 2026-12-28 (§9.2), with a small effect left at midday |
 | Q6 (17f) | The dialogue test reports how often memories are quoted and no longer fails because of it. Its results before and after cannot be compared |
 
 **Timing:** everything that changes the prompt lands before the paid comparison, in one step.
@@ -175,7 +177,7 @@ In Market Town and in the generated town of 30, `schedule` adds this to nobody b
 - **2D and 3D clients, human players:** the record reaches them and nothing is drawn. A list of my places could show it later without a rule in the client.
 - **Outside agents:** `inspect` on oneself shows disclosed records, so they can read it. The adapter's list of places can show it later.
 - **`rule`, `drive`, `motivated`:** no change in behaviour. `motivated` could later read this record instead of its copy of the tag.
-- **§23:** the line is perceivable information, said by the owner, in every arm and all day. It does not depend on the hour or on tiredness. The evidence that it does not push is one figure: at midday, rested, both changes moved going home by +1.3 points [0.0, 3.8]. AC-5 measures it again on the final text and AC-6 watches it in a run.
+- **§23:** the line is perceivable information, said by the owner, in every arm and all day. It does not depend on the hour or on tiredness. The evidence that it does not push is one figure: at midday, rested, both changes moved going home by +1.3 points [0.0, 3.8]. AC-5 measures it again on the final text and AC-6 watches it in a run. **AC-5's result (§9.2): +2.00 points [0.11, 4.75]. The effect is small and probably real, so "does not push" holds within the 5-point mark only.**
 - **Earlier decisions.** D-LDL-1: home is named and "the world still decides whether one may sleep there"; still true, and now said in advance. 2026-12-22: everybody knows the kind of a place, not who or what is in it; kept, since uses are told of one's own places only. `ARC-402`: unchanged.
 
 ## 7. Together with other work
@@ -253,7 +255,7 @@ The first five change in slice a, the others do not. Counted over the 11,915 req
 
 - **Midday is a narrow pass, and probably not zero.** The interval lies above 0. With the change 4 of 79 people set out for home in at least one answer, without it 1; one person did so in 5 of 6 answers. The mark says that the mean effect is below 5 points, not that there is none.
 - Reported without a mark: "nothing" falls by 34.35 points at night and by 11.92 at midday; speaking rises by 10.76 and 7.59. Setting out for work at midday: +0.63 [-1.69, 3.16]. Wes sets out for The Flats in 11.7 % of answers, before in none (5 people, [0.00, 25.00]).
-- The code merged with `main` at `193a12e74` writes both arms' prompts byte for byte as they were asked.
+- The code merged with `main` at `193a12e74` writes both arms' prompts byte for byte as they were asked. That `main` holds #979 and #1014; #1019, merged after it, changes only the 3D client. None of them changes what a model reads here. The stored prompts carry their memory with them, so for #979's change to how memory is read this rests on reading the code: it acts only for ties written before the world began.
 - Not shown: whether people sleep more in a running world (AC-6 to AC-8).
 
 ## 10. Commits
