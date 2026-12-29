@@ -8,7 +8,7 @@ extends SceneTree
 ## it belongs to, the place-local point a person's hips are drawn at (mm), and what is drawn there: the height of the
 ## surface above what the furnishing stands on, and how far the surface reaches from that point to the west, east, south
 ## and north (mm). The worlds are drawn from their recorded observations, as the running client draws them, and measured
-## again. A row fails when the height is off by more than HEIGHT_MM or a reach by more than REACH_MM.
+## again. A row fails when the height is off by more than HEIGHT_MM or an extent by more than EXTENT_MM.
 ##
 ## So a change of the drawing code, of a model or of a binding fails here exactly when it moves a seat, and one that
 ## moves none (a bread rack, a departures board) does not.
@@ -17,7 +17,7 @@ extends SceneTree
 
 const FIXTURE := "res://../../tools/cli/tests/fixtures/seat-surfaces.json"
 const HEIGHT_MM := 1.0
-const REACH_MM := 6.0
+const EXTENT_MM := 6.0
 ## The surface goes on while the next point, STEP_M further, is no more than LEVEL_M higher or lower.
 const STEP_M := 0.005
 const LEVEL_M := 0.02
@@ -60,7 +60,7 @@ static func _wrong(row: Dictionary, found: Dictionary) -> String:
 		return "no seat is drawn there"
 	var out := PackedStringArray()
 	for key: String in ["height_mm"] + WAYS.keys():
-		if absf(float(found[key]) - float(row.get(key, INF))) > (HEIGHT_MM if key == "height_mm" else REACH_MM):
+		if absf(float(found[key]) - float(row.get(key, INF))) > (HEIGHT_MM if key == "height_mm" else EXTENT_MM):
 			out.append("%s %.1f, was %.1f" % [key, found[key], row.get(key, INF)])
 	return ", ".join(out)
 
