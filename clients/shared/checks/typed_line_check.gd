@@ -46,7 +46,7 @@ func _run() -> void:
 	form.write(button)
 	_check(line.typed() == "xy", "the first topic's text comes back, held '%s'" % line.typed())
 	line.ask("someone else's question", PackedStringArray(), Callable())
-	await _type("talk")
+	await _type("hello")
 	line.cancel()
 	form.write(button)
 	_check(line.typed() == "xy", "another question's words are not taken for the notice, held '%s'" % line.typed())
