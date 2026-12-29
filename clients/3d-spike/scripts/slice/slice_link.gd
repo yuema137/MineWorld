@@ -25,19 +25,16 @@ const MOVE_ACTION := "move"
 
 ## THE REPORTING RULE (`PROTOCOL.md` sec.6.2): report a `move` before the body has
 ## travelled MAX_STRIDE (2 m) since the last position the server accepted. The
-## body is reported every REPORT_DIST of travel, a quarter of that bound: at the
-## controller's 3.10 m/s jog that is every ~0.16 s, against the rule's ~0.65 s.
+## cadence is `MineWorldKeyReports`, the same in both clients: at the
+## controller's 3.10 m/s jog a report every ~0.16 s, against the rule's ~0.65 s.
 ## It is a request cadence, not a rule this client enforces -- the server decides
-## every stride. A faster body (the keys at the time scale, `ARC-391`) reports
-## every eighth of a second of travel instead, never more than REPORT_MOST apart
-## (`PROTOCOL.md` sec.6.2): about 8.5 reports a second at 12x.
-const REPORT_DIST := 0.50
-const REPORT_MOST := 1.90
-const REPORTS_PER_S := 8.0
+## every stride.
+const REPORT_DIST := MineWorldKeyReports.LEAST_M
+const REPORT_MOST := MineWorldKeyReports.STRIDE_M
 const REPORT_TURN := deg_to_rad(20.0)
-## The shortest gap between two reports, so a body standing still and turning
-## does not flood the connection.
-const REPORT_GAP := 0.08
+## The shortest gap between two reports, so a body standing still and turning, or pressing into somebody, does not
+## flood the connection.
+const REPORT_GAP := MineWorldKeyReports.GAP_S
 ## A jump moves the body in height only (`Player.JUMP_HEIGHT`). Height is never
 ## reported: the world's places are floors, and reporting a body 0.45 m in the
 ## air would be reporting a rendered moment as a world fact. So a jump straight
@@ -725,8 +722,8 @@ func _physics_process(delta: float) -> void:
 	if _since >= REPORT_GAP and _rests_unreported(at):
 		report_position(at)
 		return
-	var report_at := minf(REPORT_MOST, maxf(REPORT_DIST, Vector2(player.velocity.x, player.velocity.z).length() / REPORTS_PER_S))
-	if _since < REPORT_GAP or (flat < report_at and turned < REPORT_TURN):
+	var speed := maxf(Vector2(player.velocity.x, player.velocity.z).length(), player.pressed_travel / _since)
+	if _since < REPORT_GAP or (flat < MineWorldKeyReports.travel_m(speed, delta) and turned < REPORT_TURN):
 		return
 	report_position(at)
 
@@ -757,7 +754,7 @@ func report_position(place := "") -> String:
 	_last_yaw = player.rotation.y
 	_since = 0.0
 	if player.press_dir != Vector3.ZERO:
-		p = player.intended_point()
+		p = player.intended_point(_press_room(place))
 		press_reports += 1
 		print("[link] pressing into someone or something: reporting the wished stride, %.2f m past the body"
 			% Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length())
@@ -768,6 +765,15 @@ func report_position(place := "") -> String:
 		_location(place, local))
 	_tokens[tok] = MOVE_ACTION
 	return tok
+
+
+## How far past the body a press may be reported, metres: the wished stride goes on growing while nothing is reported,
+## and all of it from where the world last had the body has to stay a stride (#1050).
+func _press_room(place: String) -> float:
+	if correction.baseline == Vector2.INF or correction.baseline_place != place:
+		return REPORT_DIST
+	var ahead := _mm(to_world(place, player.global_position)).distance_to(correction.baseline) / 1000.0
+	return maxf(0.0, REPORT_MOST - ahead)
 
 
 ## Where the world has the body, in the scene: the newest observation's own position.
