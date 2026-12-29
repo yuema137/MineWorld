@@ -13,8 +13,8 @@ opens the next, and an episode opened by a placeless record keeps the place of t
 counterparts are the union of its records', a record's being the fact's participants other than the seat. A
 record is `ambient` when it is another person's coming or going (F-P4-2) or walk (QFGb-6): an `arrived`,
 `person-entered-place`, `walk-started` or `walk-ended` fact whose `person` is not the seat. So is the seat's own
-`arrived`, except where it stood when the world began. So is a fact at genesis of a kind without words, and a name or
-a first acquaintance stated there, which stand on the page of themselves.
+`arrived`, except where it stood when the world began. So is a fact of a kind without words, unless
+an action stated it, and a name or a first acquaintance at genesis, which stand on the page of themselves.
 
 Checks:
 
@@ -35,7 +35,7 @@ from bisect import bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from mineworld_sdk.wire.contract import PerceivedEvent
+from mineworld_sdk.wire.contract import ActionCause, PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId
 
 DAY = 86_400
@@ -122,10 +122,10 @@ class OracleEpisode:
 
 
 def _ambient(fact: PerceivedEvent, me: EntityId) -> bool:
-    if fact.caused_by == "world_genesis":
-        unworded = fact.wording is None and fact.event_type not in TOLD_KINDS
-        if unworded or fact.event_type in STANDING_KINDS:
-            return True
+    if fact.wording is None and fact.event_type not in TOLD_KINDS:
+        return not isinstance(fact.caused_by, ActionCause)
+    if fact.caused_by == "world_genesis" and fact.event_type in STANDING_KINDS:
+        return True
     if fact.event_type not in AMBIENT_KINDS:
         return False
     body = fact.payload.payload
