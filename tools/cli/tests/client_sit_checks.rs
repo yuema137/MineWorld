@@ -216,11 +216,11 @@ fn a_change_of_gait_passes_the_limits_and_nothing_else_does() {
 }
 
 /// #699: the head lags behind the body by the game's time, by the reviewed length at any frame rate, and goes on from its
-/// pose after a seat.
+/// pose after a seat. At 90 frames a second its spans are no whole number of frames (#1139).
 #[test]
 #[ignore = "starts Godot"]
 fn the_heads_lag_goes_by_the_games_time() {
-    for fps in ["60", "144"] {
+    for fps in ["60", "90", "144"] {
         run_with(
             &["--fixed-fps", fps],
             THREE_D,
