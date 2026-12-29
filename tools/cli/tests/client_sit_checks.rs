@@ -221,6 +221,18 @@ fn the_heads_lag_goes_by_the_games_time() {
     }
 }
 
+/// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
+#[test]
+#[ignore = "starts Godot"]
+fn sitting_clips_are_played_from_the_seat_states_only() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/seat_clips_check.gd",
+        "seat_clips_check: PASS",
+    );
+}
+
 /// #1012: a low solid the world discloses stops the player's body, also from a step beside it, walking and jogging; the
 /// camera still meets it at its own height only.
 #[test]
