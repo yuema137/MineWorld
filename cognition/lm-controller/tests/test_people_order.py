@@ -61,9 +61,14 @@ from mineworld_cognition.controller.consult import (
 )
 from mineworld_cognition.controller.deadline import NEVER, Expired
 from mineworld_cognition.controller.homes import SeatHomes
-from mineworld_cognition.controller.log import replay_log
+from mineworld_cognition.controller.log import read_decisions, replay_log
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Trigger, build_request, shown_situation
+from mineworld_cognition.controller.prompt import (
+    Trigger,
+    build_request,
+    offer_text,
+    shown_situation,
+)
 from mineworld_cognition.controller.retry import RetryRegistry
 from mineworld_cognition.controller.seat import SeatRunner
 from mineworld_cognition.controller.situation import Offer, Person, Situation
@@ -301,10 +306,14 @@ def test_the_seat_runner_takes_the_switch_from_its_configuration(tmp_path: Path)
                 "entities": people,
                 "relations": [],
                 "events": [],
-                "affordances": [],
+                "affordances": [
+                    _affordance("order", None),
+                    *(_affordance("invite", str(20 + n)) for n in range(len(names))),
+                ],
             },
         }
     )
+    prompts: dict[str, str] = {}
     nothing = '{"act": "nothing", "to": null, "words": "", "offer": null, "recalls": []}'
 
     def asked(
@@ -364,6 +373,7 @@ def test_the_seat_runner_takes_the_switch_from_its_configuration(tmp_path: Path)
             await router.aclose()
 
         run(scenario())
+        prompts[store] = texts[0]
         return _user_lines(texts[0])[0]
 
     off, on = asked(False, "off"), asked(True, "on")
@@ -387,7 +397,39 @@ def test_the_seat_runner_takes_the_switch_from_its_configuration(tmp_path: Path)
 
     assert [entry.get("shuffle_people") for entry in logged("on")] == [True]
     assert [("shuffle_people" in entry) for entry in logged("off")] == [False]
-    report = run(replay_log(tmp_path / "record" / "alice.decisions.jsonl", cassette))
+    log = tmp_path / "record" / "alice.decisions.jsonl"
+    report = run(replay_log(log, cassette))
+    assert report.checked == 1 and report.mismatches == (), report
+
+    # Issue #1089: whoever looks an answer's number up in the row finds the offer the person read under it, and the
+    # people stand in the order they were read in.
+    for store in ("off", "record"):
+        (entry,) = logged(store)
+        given = Situation.model_validate(entry["situation"], strict=False)
+        rows = prompts[store].split("Offers:\n", 1)[1].splitlines()[: len(names) + 1]
+        assert [f"{offer.number}. {offer_text(offer)}" for offer in given.offers] == rows
+        here, talk = _user_lines(prompts[store])
+        assert "People here: " + ", ".join(person.label for person in given.present) == here
+        assert "I can talk to: " + (", ".join(given.talk_to) or "nobody") == talk
+    assert "as_shown" not in logged("off")[0], "without the switch a row reads as before"
+
+    # A row from before the mark holds the lists as they stood before the draw: it is still read, and replayed, as shown.
+    (decision,) = read_decisions(log)
+    (undrawn,) = read_decisions(tmp_path / "off" / "alice.decisions.jsonl")
+    assert undrawn.input.situation != decision.input.situation
+    older = decision.model_copy(
+        update={
+            "input": decision.input.model_copy(
+                update={"situation": undrawn.input.situation, "as_shown": False}
+            )
+        }
+    )
+    old_log = tmp_path / "older.jsonl"
+    old_log.write_text(older.model_dump_json() + "\n", encoding="utf-8")
+    assert "as_shown" not in old_log.read_text(encoding="utf-8")
+    (reread,) = read_decisions(old_log)
+    assert reread.input.shown(SEAT) == decision.input.shown(SEAT) == decision.input.situation
+    report = run(replay_log(old_log, cassette))
     assert report.checked == 1 and report.mismatches == (), report
 
 

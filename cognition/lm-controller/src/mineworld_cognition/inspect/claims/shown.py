@@ -8,7 +8,7 @@ from typing import Literal
 from mineworld_sdk.wire.ids import EntityKey
 
 from mineworld_cognition.controller.log import DecisionInput, DecisionRecord, refusal_notes
-from mineworld_cognition.controller.prompt import build_request, shown_situation
+from mineworld_cognition.controller.prompt import build_request
 from mineworld_cognition.inspect.claims.values import Value, values_of
 from mineworld_cognition.memory.retrieve import MemorySection
 
@@ -28,15 +28,10 @@ class Sources:
         given = decision.input
         self.language = given.locale
         seat = EntityKey(decision.seat)
-        people = (
-            shown_situation(seat, given.trigger, given.situation)
-            if given.shuffle_people
-            else given.situation
-        )
         request = build_request(
             seat,
             given.persona,
-            people,
+            given.shown(seat),
             MemorySection(lines=()),
             given.trigger.model_copy(update={"words": ""}),
             (),
