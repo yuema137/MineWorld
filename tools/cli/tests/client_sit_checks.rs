@@ -556,3 +556,15 @@ fn nobody_hangs_over_a_seat() {
         "seat_hang_check: PASS",
     );
 }
+
+/// #1169: whoever sits on a stool of the café has free legs and arms at the drinks ledge, the slab drawn there is the
+/// world's solid, and the stools face as the people on them (`clients/3d-spike/scripts/checks/stool_room_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn whoever_sits_at_the_drinks_ledge_has_room() {
+    run(
+        THREE_D,
+        "res://scripts/checks/stool_room_check.gd",
+        "stool_room_check: PASS",
+    );
+}

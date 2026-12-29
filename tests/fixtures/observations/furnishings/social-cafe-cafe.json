@@ -100,7 +100,7 @@
           "x": 3160,
           "y": 1660
         },
-        "facing": 0,
+        "facing": 180000,
         "key": "stool.1",
         "kind": "stool.bar"
       },
@@ -109,7 +109,7 @@
           "x": 4760,
           "y": 1660
         },
-        "facing": 354270,
+        "facing": 174270,
         "key": "stool.2",
         "kind": "stool.bar"
       },
@@ -118,7 +118,7 @@
           "x": 6360,
           "y": 1660
         },
-        "facing": 348541,
+        "facing": 168541,
         "key": "stool.3",
         "kind": "stool.bar"
       },
@@ -368,10 +368,10 @@
         }
       },
       {
-        "height": 765,
+        "height": 970,
         "max": {
           "x": 8020,
-          "y": 1290
+          "y": 1200
         },
         "min": {
           "x": 2360,

@@ -14,11 +14,14 @@
     ],
     "2026-12-29 (#1186)": [
       "clients/3d-spike/assets/characters/sit_zones.json: old pin 1a2c7a91d468.. equals the file at 318239c92 (before this recording); `cast.py sit-gates --zones --write` over every body, seated with the skin under its hips on the seat and no longer on the hem of its clothes, moved measured reaches by at most 20.8 mm (seat 0.45 m, leg_lateral_by_forward_m band 0.15, 0.2370 -> 0.2162 m) and trunk_back_by_height_m by at most 12.1 mm; no seat height, seat depth or drawing anchor is read from them"
+    ],
+    "2026-12-29 (#1169, the café's ledge)": [
+      "worlds/social-cafe/places/cafe.yaml, worlds/market-town/places/cafe.yaml: old pin 01ee513ea54c.. equals the files at 4b5945ce6; the three stools face the ledge (facing 0, 354270, 348541 -> 180000, 174270, 168541: turned by 180 degrees on the spot) and the ledge's solid is 970 high and 250 deep (765, 340 before); no seat's height, place or sit point changed"
     ]
   },
   "source_sha256": {
-    "worlds/social-cafe/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
-    "worlds/market-town/places/cafe.yaml": "01ee513ea54c10038a889b20c97ac6e3247d2fca1fbd692fbae3c2187249f218",
+    "worlds/social-cafe/places/cafe.yaml": "6beb430a3f36ba51226e61a4818ea94667a1d205098fd0039a42c4bda6a2c954",
+    "worlds/market-town/places/cafe.yaml": "6beb430a3f36ba51226e61a4818ea94667a1d205098fd0039a42c4bda6a2c954",
     "clients/3d-spike/assets/models/contact.json": "732ff8dfca0d3538007a57917cf2e5e486208688875d8b34543a2977085c0645",
     "clients/3d-spike/scripts/slice/dressing.gd": "d287550e7693ba914c96fa31797917e4283343a3a47c269a85a0670e17d36a3b",
     "clients/3d-spike/scripts/slice/settle.gd": "b1bceda65064507458c8689d9f4f96c63bbc5479030f9d696461eadb3c606f59",
