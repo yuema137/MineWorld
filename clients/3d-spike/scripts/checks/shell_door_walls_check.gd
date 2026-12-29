@@ -24,6 +24,9 @@ extends SceneTree
 ## `SliceShellDoors.rest_of` with two holes: each point of a box lies in exactly one piece, or in a hole and in
 ## none. Two doors opened at once in one wall leave it solid between and beside them, and both passages open.
 ##
+## The colliders of a drawn room's walls are the walls `SliceShells` draws, up to the lintels: with a street door near a
+## corner the wall round the corner stays whole (#1034), and a room drawn without walls gets none.
+##
 ## And in front of each door of the pack's place art stands a drawn step (`Build.STEP_GROUP`), as its builder
 ## put it there: the group is how the geometry probe tells it from a wall.
 ##
@@ -54,6 +57,8 @@ func _run() -> void:
 	_check_rest_of()
 	_check_two_doors()
 	_check_two_doorways()
+	_check_corner_doorway()
+	_check_no_walls()
 	for world in WORLDS:
 		await _check_world(world)
 	print("shell_door_walls_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -95,6 +100,8 @@ func _check_world(world: String) -> void:
 	for place in closed:
 		_compare("%s, place %s, a passage" % [world, place], layout.door_of(place), before[place], INF)
 	for place in closed:
+		# as `SliceLink` does: the place's own doorways are learned before it is drawn
+		layout.learn(by_place[place])
 		shells.observe(by_place[place], layout, drawn)
 	opener.observe(layout, shells, drawn)
 	await _settle()
@@ -264,31 +271,67 @@ func _check_two_doors() -> void:
 	stage.queue_free()
 
 
-## A drawn room of eight metres by six with its street door in the south and a second doorway in the east: colliders
-## stand for its walls, and both doorways are open.
+## A drawn room of eight metres by six with its street door in the south and a second doorway in the east.
 func _check_two_doorways() -> void:
+	_check_walls("two doorways", [{"x": 2000, "y": 400}, {"x": 7600, "y": 3000}])
+
+
+## The same room with its one door 0.7 m from the south-west corner: the west wall stays whole.
+func _check_corner_doorway() -> void:
+	_check_walls("a doorway 0.7 m from a corner", [{"x": 700, "y": 400}])
+
+
+## A drawn room of eight metres by six with doorways `here`: at every point of a grid through its walls, below the
+## lintels, a collider stands where a wall is drawn and nowhere else.
+func _check_walls(label: String, here: Array) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var layout := SliceLayout.new()
-	layout.passages = {"room": [{"here": {"x": 2000, "y": 400}}, {"here": {"x": 7600, "y": 3000}}]}
-	var room := AABB(Vector3(0.0, 0.0, -6.0), Vector3(8.0, 3.0, 6.0))
-	var open: Array[AABB] = [AABB(Vector3(1.0, 0.0, -0.4), Vector3(2.0, 3.0, 0.9)), room,
-		AABB(Vector3(7.6, 0.0, -4.0), Vector3(0.9, 3.0, 2.0))]
-	var opener := SliceShellDoors.new()
-	opener._room_walls(stage, layout, SliceShells.new(), "room", open.slice(0, 2))
-	var volume := 0.0
-	var clear := true
-	for n in stage.find_children("*", "CollisionShape3D", true, false):
-		var cs := n as CollisionShape3D
-		var size := (cs.shape as BoxShape3D).size
-		volume += size.x * size.y * size.z
-		clear = clear and not SliceShellDoors.meets(cs.global_transform * AABB(-size * 0.5, size), open)
-	# the ring round the floor, less two doorways, all as high as the disclosed walls
-	var thick := SliceClientBodies.WALL_THICKNESS
-	var want := ((8.0 + 2.0 * thick) * (6.0 + 2.0 * thick) - 48.0 - 2.0 * SliceClientBodies.DOOR_GAP * thick) * 3.0
-	_check(clear and absf(volume - want) < 1e-3, "the walls of a drawn room stand, %.2f m3, and leave its two doorways open" % want,
-		"%.2f m3, the doorways %s" % [volume, "open" if clear else "not open"])
+	layout.passages = {"room": here.map(func(p: Dictionary) -> Dictionary: return {"here": p})}
+	var shells := SliceShells.new()
+	var shape := {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 8000, "y": 6000}}}
+	var pictured := Node3D.new()
+	stage.add_child(pictured)
+	shells.build(pictured, shape, layout.passages["room"], Vector3.ZERO, shells.style_for([]))
+	var solid := Node3D.new()
+	stage.add_child(solid)
+	SliceShellDoors.new()._room_walls(solid, layout, shells, "room", AABB(Vector3(0.0, 0.0, -6.0), Vector3(8.0, 3.0, 6.0)))
+	var walls := _boxes(pictured, "MeshInstance3D")
+	var stops := _boxes(solid, "CollisionShape3D")
+	var wrong := []
+	var standing := 0
+	for x in 84:
+		for z in 64:
+			var p := Vector3(-0.2 + (x + 0.5) * 0.1, 1.0, -6.2 + (z + 0.5) * 0.1)
+			var has_wall := walls.any(func(b: AABB) -> bool: return b.has_point(p))
+			standing += 1 if has_wall else 0
+			if has_wall != stops.any(func(b: AABB) -> bool: return b.has_point(p)):
+				wrong.append("%s: %s" % [p, "a drawn wall that stops nothing" if has_wall else "stopped, and no wall is drawn"])
+	_check(standing > 0 and wrong.is_empty(), "%s: a collider at each of %d points of the drawn walls, and nowhere else"
+		% [label, standing], "%d points are wrong: %s" % [wrong.size(), "; ".join(PackedStringArray(wrong.slice(0, 3)))])
+	var low := stops.filter(func(b: AABB) -> bool: return absf(b.position.y) > SAME_M or absf(b.size.y - 3.0) > SAME_M)
+	_check(low.is_empty(), "%s: each collider is as high as the disclosed walls" % label, str(low.slice(0, 3)))
 	stage.queue_free()
+
+
+## A place whose style draws no walls gets no colliders for them.
+func _check_no_walls() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var shells := SliceShells.new()
+	shells.file = {"default": {"wall": null}}
+	SliceShellDoors.new()._room_walls(stage, SliceLayout.new(), shells, "yard", AABB(Vector3.ZERO, Vector3(8.0, 3.0, 6.0)))
+	var stops := _boxes(stage, "CollisionShape3D").size()
+	_check(stops == 0, "a place drawn without walls gets no colliders for them", "%d" % stops)
+	stage.queue_free()
+
+
+## The scene boxes of the nodes of `kind` under `top`.
+func _boxes(top: Node3D, kind: String) -> Array:
+	return top.find_children("*", kind, true, false).map(func(n: Node) -> AABB:
+		var bounds: AABB = (n as CollisionShape3D).shape.get_debug_mesh().get_aabb() if n is CollisionShape3D \
+			else (n as MeshInstance3D).get_aabb()
+		return (n as Node3D).global_transform * bounds)
 
 
 func _shapes(drawn: Node3D) -> int:

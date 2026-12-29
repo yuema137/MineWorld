@@ -357,6 +357,8 @@ A closed door a shell is bound behind is made a passage (`scripts/places/shell_d
 - Every art collider and occluder that meets the passage is switched off. The passage is the box from the
   door's sill to its in-point, the disclosed colliders' gap wide and their walls high. Once the shell is
   drawn, the same is done for the shell's room.
+- The room's drawn walls then stop the camera and the pointing ray in the art's place. Each is cut only at the
+  doorways that open in it, as it is drawn, so a door near a corner leaves the wall round the corner whole.
 - A threshold is drawn through the door's reveal: a `Build.step` from the sill to the room's inner face, its
   top at the drawn ground outside, walked onto from the room by its walk aid, in the shell's floor style.
 - The depiction's art drawn wholly inside the passage box is hidden: the leaf, its glazing and its reveal
