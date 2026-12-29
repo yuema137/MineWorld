@@ -5,8 +5,9 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/seat_clips_check.gd
 ##
-## Bodies: the reference body, the town's body and the first cast look of the default pack whose files are here (`SKIP` without any). Then
-## the reference body's machine is broken in each way the rule names, and the rule must say so every time.
+## Bodies: the reference body, the town's body and the first cast look of the default pack whose files are here (`SKIP`
+## without any). Then the reference body's machine is broken in each way the rule names, and the rule must say so every
+## time.
 
 var _fails := 0
 
