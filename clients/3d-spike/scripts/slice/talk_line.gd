@@ -12,7 +12,7 @@
 ## shared `MineWorldHeldLine` and shown as waiting, then sent exactly as typed at the first observation whose
 ## offer no longer says `busy`. Nothing here compares a time; a `busy` the server still answers is shown as
 ## every refusal is. A dropped connection forgets a held line and says so; when it ends for good the open line is closed
-## too, and words typed for somebody are said to be unsent. So are words sent while there is no connection.
+## too, and what was typed in it is said to be unsent. So are words sent while there is no connection.
 ##
 ## Opening and closing are signalled so `SliceMain` holds gameplay through its one input gate while the
 ## player types (D-3DS-5).
@@ -28,8 +28,8 @@ var line: MineWorldLineInput
 var target := ""
 ## The token of the last line sent, for the probes ("" when nothing was sent yet).
 var last_token := ""
-## Whether what is typed will be said to `target`, and not fill in another act.
-var _saying := false
+## The act that what is typed will fill in; empty when it will be said to `target`.
+var _filling := {}
 ## Lines typed while the world says the floor is held (PR CC-d).
 var held := MineWorldHeldLine.new(SliceIntents.TALK)
 
@@ -60,7 +60,7 @@ func _ready() -> void:
 ## Opens the line for `who`, pinned.
 func open_for(who: String) -> void:
 	target = who
-	_saying = true
+	_filling = {}
 	line.ask(MineWorldText.text("ui.talk.prompt", {"target": link.shown_label(who)}), PackedStringArray(),
 		_send.bind(who))
 
@@ -68,7 +68,7 @@ func open_for(who: String) -> void:
 ## Opens the line for an act chosen in a menu other than talk: its prompt and suggestions are `SliceIntents.INPUTS`'.
 ## The affordance is pinned as talk's person is, and what is typed is sent as typed.
 func ask_for(affordance: Dictionary) -> void:
-	_saying = false
+	_filling = affordance
 	var input: Dictionary = SliceIntents.INPUTS[String(affordance["action_type"])]
 	var who: Variant = affordance.get("target")
 	var suggestions := PackedStringArray()
@@ -114,10 +114,13 @@ func _forget() -> void:
 
 ## There is nobody left to send the open line to.
 func _close_at_the_end() -> void:
-	var who := target if _saying and is_open() and line.typed().strip_edges() != "" else ""
+	var typed := is_open() and line.typed().strip_edges() != ""
+	var who := target
 	line.cancel()
-	if who != "":
+	if typed and _filling.is_empty():
 		_not_said(who)
+	elif typed:
+		link.intents.given_up(_filling)
 
 
 func _not_said(who: String) -> void:

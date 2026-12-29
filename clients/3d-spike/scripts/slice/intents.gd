@@ -84,10 +84,18 @@ func talk(client: MineWorldClient, target: String, utterance: String,
 ## (`submit_affordance`, `ARC-34`). No action is named here: the affordance carries its own type.
 func submit_offered(client: MineWorldClient, affordance: Dictionary, actor_location: Dictionary) -> String:
 	var tok := client.submit_affordance(affordance, actor_location)
+	return _note(client, tok, _request_of(affordance))
+
+
+## What was being filled in for `affordance` when there was nobody left to send it to.
+func given_up(affordance: Dictionary) -> void:
+	unsent.emit(_request_of(affordance))
+
+
+static func _request_of(affordance: Dictionary) -> Dictionary:
 	var target: Variant = affordance.get("target")
-	return _note(client, tok, { "action": String(affordance.get("action_type", "")),
-		"target": "" if target == null else String(target),
-		"about": SliceOfferMenu.about_of(affordance) })
+	return { "action": String(affordance.get("action_type", "")), "target": "" if target == null else String(target),
+		"about": SliceOfferMenu.about_of(affordance) }
 
 
 ## Whether this file composes an incomplete affordance of `action` from words the player types (`INPUTS`): talk

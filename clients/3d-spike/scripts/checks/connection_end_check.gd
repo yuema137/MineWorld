@@ -15,12 +15,13 @@ extends SceneTree
 ## entered without a connection, are said to be unsent; 6. a line of talk already sent is told of like any other request, and
 ## its words are not repeated; 7. however long the status line gets, all of it is in the view, and no status line lies on another;
 ## 8. whatever is asked for without a connection, from a menu, the typing field (typed with real key events), a panel, a key
-## or a seat, is said to be unsent, once, after the end and while a reconnect runs (#1142).
+## or a seat, is said to be unsent, each time, after the end and while a reconnect runs (#1142): a second invitation too, in other
+## words; the line about the end does not grow by it; 9. what one connection's end was told with is not left for the next.
 ##
 ## Prints `[FAIL] …` lines and `connection_end_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## How many things the check judges: a script error that ends a part early must not read as a pass.
-const JUDGED := 276
+const JUDGED := 288
 const WHY := "The world has gone home."
 const SHOVE := {"action": SliceIntents.SHOVE, "target": "16", "about": ""}
 const STAND := {"action": SliceIntents.STAND, "target": "", "about": ""}
@@ -57,6 +58,7 @@ func _run() -> void:
 		await _end_while_typing(language, "words for another act", "coffee", true)
 		for again in [false, true]:
 			await _asked_without(language, again)
+		await _a_new_connection(language)
 		await _fits(language)
 	_check(_judged == JUDGED, "%d of %d things were judged" % [_judged, JUDGED])
 	print("connection_end_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -119,8 +121,9 @@ func _end_while_typing(language: String, what: String, typed: String, other: boo
 	_check(not talk.is_open(), "%s: the field is still open" % what)
 	var due := [MineWorldText.text("link.disconnected", {"reason": WHY})]
 	var unsent := MineWorldText.text("ui.talk.not-sent", {"target": link.shown_label("16")})
-	if typed != "" and not other:
-		due.append(unsent)
+	if typed != "":
+		due.append(MineWorldText.text("ui.result.not-sent", {"action": _worded({"action": _typed_act(), "target": "16"}, link)})
+			if other else unsent)
 	_judge(what, made["said"], due)
 	if typed == "":
 		# Somebody still drawn can be addressed after the end.
@@ -136,6 +139,7 @@ func _end_while_typing(language: String, what: String, typed: String, other: boo
 func _asked_without(language: String, trying: bool) -> void:
 	var menu := SliceOfferMenu.new()
 	var typed_act := _typed_act()
+	var words := ["tea", "walk"]
 	var answer := _panel_act(SliceIntents.TRADE_INPUTS, "incoming")
 	var follow := _panel_act(SliceIntents.BOARD_INPUTS, "unfollowed")
 	for one: Array in [
@@ -147,9 +151,11 @@ func _asked_without(language: String, trying: bool) -> void:
 		["words typed for another act", typed_act, "16", func(_link: SliceLink, talk: SliceTalkLine) -> void:
 			talk.ask_for({"action_type": typed_act, "target": "16"})
 			await process_frame
-			for letter in "tea":
+			var word: String = words.pop_front()
+			words.append(word)
+			for letter in word:
 				await _key(OS.find_keycode_from_string(letter.to_upper()), letter.unicode_at(0))
-			_check(talk.line.typed() == "tea", "%s: the keys typed '%s'" % [language, talk.line.typed()])
+			_check(talk.line.typed() == word, "%s: the keys typed '%s'" % [language, talk.line.typed()])
 			await _key(KEY_ENTER)
 			_check(not talk.is_open(), "%s: Enter did not send what was typed" % language)],
 		["an answer to a price", answer, "", func(link: SliceLink, _talk: SliceTalkLine) -> void:
@@ -176,7 +182,7 @@ func _asked_without(language: String, trying: bool) -> void:
 		for twice in 2:
 			await one[3].call(link, made["typing"])
 		_judge(what, made["said"], due)
-		_check(made["said"].size() == before + 1, "%s: it is said %d times" % [what, made["said"].size() - before])
+		_check(made["said"].size() == before + 2, "%s: asked for twice and said %d times" % [what, made["said"].size() - before])
 		_check(link.intents._pending.is_empty(), "%s: it is noted as sent: %s" % [what, link.intents._pending])
 		if trying:
 			# The line about the end takes the place of the one before, so what is asked for again is said again.
@@ -188,6 +194,27 @@ func _asked_without(language: String, trying: bool) -> void:
 		(made["stage"] as Node).queue_free()
 		await process_frame
 	menu.free()
+
+
+## The connection ends, a new one stands, and ends as well: the second end is told of like the first.
+func _a_new_connection(language: String) -> void:
+	var made := _start()
+	var link: SliceLink = made["link"]
+	var unsent := MineWorldText.text("ui.result.not-sent", {"action": _worded(SHOVE, link)})
+	var ended := MineWorldText.text("link.disconnected", {"reason": WHY})
+	link.client.disconnect_from_world(WHY)
+	link.intents.shove(link.client, "16", {})
+	_judge("%s, the first connection" % language, made["said"], [ended, unsent])
+	link._on_welcomed("visitor", "1", {})
+	link.client.reconnecting.emit(1)
+	link.intents.shove(link.client, "16", {})
+	_judge("%s, a new connection lost" % language, made["said"], [unsent])
+	link.client.state = MineWorldClient.State.SEATED
+	link.client.disconnect_from_world(WHY)
+	link.intents.shove(link.client, "16", {})
+	_judge("%s, a new connection ended" % language, made["said"], [ended, unsent])
+	(made["stage"] as Node).queue_free()
+	await process_frame
 
 
 ## An act of a panel whose button stands in a row of the kind `row`.
