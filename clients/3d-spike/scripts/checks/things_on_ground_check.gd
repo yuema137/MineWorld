@@ -11,6 +11,8 @@ extends SceneTree
 ## (the colliders of `Build.LAYER_WORLD`: terrain, decks, platforms and rooms' floors). It may lie no more
 ## than AIR_M above it. A furnishing's may lie no more than SUNK_M below it either; a scattered boulder is
 ## half buried on purpose. The three boulders of the shore must be among what was measured.
+## In a room the floor is flat: a furnishing there may lie no more than FLOOR_M off it (#1168), and no terrain may
+## come up through it.
 ##
 ## The box the camera meets for each solid (`SliceClientBodies`) begins where its piece stands. And on a made-up
 ## slope that falls in both directions a piece stands at the lowest corner of its solid.
@@ -21,6 +23,8 @@ const WORLD := "lakeside"
 const RECORDED := "res://../../tests/fixtures/observations/layout/%s.json"
 const AIR_M := 0.03
 const SUNK_M := 0.15
+## In a room.
+const FLOOR_M := 0.003
 ## The ray to the ground starts this far above the lowest vertex, and goes this far below it.
 const ABOVE_M := 1.0
 const BELOW_M := 5.0
@@ -33,6 +37,7 @@ class Slope extends SliceDepiction:
 
 var _fails := 0
 var _boulders := 0
+var _in_rooms := 0
 
 
 func _init() -> void:
@@ -83,6 +88,8 @@ func _run() -> void:
 			if furnishings.rows[place].any(func(r: Dictionary) -> bool: return r["key"] == s["furnishing"] and r["kind"] == "boulder"):
 				_fills(layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()),
 					float(furnishings.kinds["boulder"]["sunk_m"]))
+	_check(_in_rooms > 0, "furnishings in rooms were measured", "none")
+	_rooms(depiction)
 	_check(_boulders == 3, "the shore's three boulders were measured", str(_boulders))
 	var scattered := 0
 	for thing in drawn.find_child("Scatter", true, false).get_children():
@@ -155,8 +162,27 @@ func _stands(what: String, thing: Node3D, sunk: float) -> void:
 	var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
 		lowest + Vector3.UP * ABOVE_M, lowest + Vector3.DOWN * BELOW_M, Build.LAYER_WORLD))
 	var air: float = INF if hit.is_empty() else lowest.y - (hit["position"] as Vector3).y
-	_check(air <= AIR_M and air >= -sunk, "%s stands on the ground" % what,
-		"its lowest point lies %.2f m above it" % air)
+	var in_room: bool = not hit.is_empty() and (hit["collider"] as Node).name.begins_with("FloorGround")
+	_in_rooms += int(in_room)
+	_check(air <= (FLOOR_M if in_room else AIR_M) and air >= -(FLOOR_M if in_room else sunk),
+		"%s stands on the ground" % what, "its lowest point lies %.3f m above it" % air)
+
+
+## The terrain under every room's floor stays under it.
+func _rooms(d: SliceDataDepiction) -> void:
+	for b: Dictionary in d._section("buildings"):
+		if b.get("interior") == null:
+			continue
+		var plan := DepictionInteriors._plan(b, d, -SliceBoxDepiction.WALL_T * 0.5)
+		var box := Rect2(plan[0], Vector2.ZERO)
+		for p in plan:
+			box = box.expand(p)
+		var highest := -INF
+		for i in 21:
+			for j in 21:
+				var at := box.position + box.size * Vector2(i, j) / 20.0
+				highest = maxf(highest, d.terrain.height_at(at.x, at.y) - float(DepictionInteriors.floor_at([b], d, at.x, at.y)))
+		_check(highest < 0.0, "%s: no terrain comes up through the floor" % b["name"], "%.3f m" % highest)
 
 
 func _check(ok: bool, what: String, found: String) -> void:

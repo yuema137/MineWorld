@@ -421,6 +421,19 @@ fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
     );
 }
 
+/// #1170: a resident who has got up, or sets off from standing, turns as fast as a person does, never in one frame
+/// (`clients/3d-spike/scripts/checks/figure_turns_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_resident_turns_as_fast_as_a_person() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/figure_turns_check.gd",
+        "figure_turns_check: PASS",
+    );
+}
+
 /// #1149: on a slope a drawn rail falls with the ground, and so does what the camera meets of it
 /// (`clients/3d-spike/scripts/checks/rail_slope_check.gd`).
 #[test]
@@ -430,6 +443,17 @@ fn a_rail_on_a_slope_falls_with_the_ground() {
         THREE_D,
         "res://scripts/checks/rail_slope_check.gd",
         "rail_slope_check: PASS",
+    );
+}
+
+/// #1181: every seat the client draws lies where it was measured, whatever else its scripts, models and bindings change.
+#[test]
+#[ignore = "starts Godot"]
+fn every_seat_is_drawn_where_it_was_measured() {
+    run(
+        THREE_D,
+        "res://scripts/checks/seats_drawn_check.gd",
+        "seats_drawn_check: PASS",
     );
 }
 

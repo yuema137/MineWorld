@@ -126,6 +126,8 @@ var press_reports := 0
 var _unknown_said := false
 ## What the player was told of the connection's end, or null while it has not ended.
 var _ended: MineWorldText.Ref = null
+## The lines that [member _ended] holds, as worded: one said again is shown again and not added again.
+var _told := []
 ## EntityId string -> the label last shown for it, so someone heard after they
 ## have left view is still named as they were seen
 var _labels := {}
@@ -205,6 +207,7 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	client.refused.connect(_on_refused)
 	client.disconnected.connect(func(reason: String) -> void:
 		_ended = null
+		_told.clear()
 		_say_of_the_end("disconnected: %s" % reason, "link.disconnected", {"reason": _shown_reason(reason)})
 		_forget_pending())
 	things = SliceThings.new(self)
@@ -212,6 +215,7 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	client.closing.connect(func(reason: String, _detail: String) -> void:
 		_say("the server closed the connection: %s" % reason, "link.server_closed",
 			{"reason": _shown_reason(reason)}, true))
+	intents.unsent.connect(_on_unsent)
 	client.connect_to_world(address, seat, invite, nickname)
 	_say("connecting to %s as %s" % [address, seat], "link.connecting", {"address": address, "seat": seat})
 
@@ -226,11 +230,18 @@ func _say(log_line: String, key: String, args: Dictionary = {}, notice := false,
 
 
 ## What the player is told when the connection is lost. Once it has ended, each further line is added to the one that
-## says so (#1104): there is one place for a message, and none of them may hide another.
+## says so (#1104): there is one place for a message, and none of them may hide another. A line it holds already is not
+## added again: all of it is only shown again.
 func _say_of_the_end(log_line: String, key: String, args: Dictionary, log_detail := "") -> void:
 	if _ended != null:
-		args = {"said": _ended, "more": MineWorldText.ref(key, args)}
-		key = "link.disconnected.more"
+		var line := MineWorldText.text(key, args)
+		if _told.has(line):
+			key = _ended.key
+			args = _ended.args
+		else:
+			_told.append(line)
+			args = {"said": _ended, "more": MineWorldText.ref(key, args)}
+			key = "link.disconnected.more"
 	if _ended != null or key == "link.disconnected":
 		_ended = MineWorldText.ref(key, args)
 	_say(log_line, key, args, true, log_detail)
@@ -501,7 +512,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		if not seen.has(id):
 			gone[id] = (figures[id] as Node3D).global_position
 	var change := _figures.observe(seen)
-	seating.observe(obs, _figures, layout)
+	seating.observe(obs, _figures, layout, on_drawn_ground)
 	if player != null:
 		if not player.move_wished.is_connected(player_seat.move_wished):
 			player.move_wished.connect(player_seat.move_wished)
@@ -909,7 +920,7 @@ func say_held(target: String, words: Dictionary) -> void:
 	args["target"] = shown_label(target)
 	if args.has("who"):
 		args["who"] = shown_label(String(args["who"]))
-	if _ended != null:
+	if _ended != null or not client.is_seated():
 		_say_of_the_end("a line for %s was not sent" % display_label(target), words["key"], args, "target %s" % target)
 		return
 	_say("holding a line for %s: the world says talking is busy" % display_label(target), words["key"], args,
@@ -1036,10 +1047,22 @@ func _forget_pending() -> void:
 	player_seat.connection_lost()
 
 
+## Asked for without a connection: the player is told that it was not sent (#1142), each time. No request repeats itself:
+## a held key asks once.
+func _on_unsent(noted: Dictionary) -> void:
+	var req := _with_subject(noted)
+	_say_of_the_end("%s about %s: not sent, there is no connection" % [req["action"], req["about"]],
+		"ui.result.not-sent", {"action": _asked(req, false)})
+
+
+## What a key asked for is noted with its one subject, a person or a thing.
+static func _with_subject(noted: Dictionary) -> Dictionary:
+	return noted.merged({"about": noted["target"]})
+
+
 func _tell_unanswered() -> void:
 	for noted: Dictionary in intents.drop_pending():
-		# What a key asked for is noted with its one subject, a person or a thing.
-		var req := noted.merged({"about": noted["target"]})
+		var req := _with_subject(noted)
 		_say_of_the_end("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
 			"ui.result.unknown", {"action": _asked(req, false)})
 
