@@ -25,6 +25,9 @@ const NEAR_M := 0.8
 ## Off the ground: the foot course's own bound for a standing foot (`floor.float.planted`), metres.
 const OFF_M := 0.010
 const PUTS := 18
+## A foot that the body's new place put into the step comes out of it in two frames, and in the first may pass its top by
+## this much, metres: it is on its way to where the foot of the one who walked there stands. A little more than today (27 mm).
+const OUT_OF_IT_M := 0.030
 ## Slopes that are walked too, degrees, and for how long both feet may be off each in all, seconds: a foot is not in a step
 ## there (`FootGrounding._in_step`). Like MOST_OFF_S a little more than today, which is what it was before #1020.
 const RAMPS_DEG := {5.7: 1.75, 10.0: 0.90, 14.0: 0.55}
@@ -176,10 +179,13 @@ func _put_case(stage: Node3D) -> void:
 				put.global_position = Vector3(-1.0, _ground(at), at)
 				came.global_position = Vector3(1.0, _ground(at), at)
 				await process_frame
-				# A foot that the body's new place put into the step comes out of it in two frames, and passes the step's top
-				# by up to 27 mm in the first: it is on its way to where the other one's stands.
-				if _by[put]["off"] and not _by[came]["off"] and not was_in:
-					high = maxf(high, float(_by[put]["low"]))
+				if _by[put]["off"] and not _by[came]["off"]:
+					var low := float(_by[put]["low"])
+					if was_in and low <= OUT_OF_IT_M:
+						print("  put %.0f mm before the step, into it: coming out, the foot is %.0f mm above its top for a frame" % [
+							350.0 - 20.0 * k, low * 1000.0])
+					else:
+						high = maxf(high, low)
 				was_in = _by[put]["in"]
 			lifted += int(high > 0.0)
 			if high > 0.0:
