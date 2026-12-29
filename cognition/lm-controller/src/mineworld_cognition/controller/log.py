@@ -73,7 +73,7 @@ class DecisionInput(CognitionModel):
     persona: Persona
     situation: Situation
     """The situation the first prompt showed, each offer under the number the model read. A re-ask can show a later one,
-    which is not kept. `as_shown` tells the rows written before that; read the situation with `shown`."""
+    which is not kept. Rows from before #1089 (`shuffle_people`) hold another order; read the situation with `shown`."""
     memory: MemorySection
     trigger: Trigger
     observation: Observation
@@ -82,11 +82,13 @@ class DecisionInput(CognitionModel):
     )
     """Who I am and how I speak (S30-f §5.6); empty in a log written before them, and then left out."""
     shuffle_people: bool = Field(default=False, exclude_if=lambda value: not value)
-    """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
-    shuffle_people`, G-13). Left out when false, so a log without the switch reads as before."""
+    """Only in rows from before #1089, whose consult showed its people and person-targeted offers in a drawn order
+    (`[controller] shuffle_people`, G-13): `situation` holds the order **before** the draw, so the number of an answer
+    names another offer there. A reader of that time draws the order again when it finds this, so a row whose
+    `situation` is already drawn must never carry it: it would be drawn twice, and nothing would tell."""
     as_shown: bool = Field(default=False, exclude_if=lambda value: not value)
-    """With `shuffle_people`: `situation` is already in the drawn order (#1089). A row without the mark holds the order
-    before the draw, so the number of an answer names another offer there. Left out when false."""
+    """With `[controller] shuffle_people`: `situation` is in the drawn order, as the prompt showed it (#1089). Left out
+    when false, so a log without the switch reads as before."""
     open_choice: bool = Field(default=False, exclude_if=lambda value: not value)
     """Whether the rules left the choice to the person (`[controller] open_choice`). `situation`
     holds the places as the prompt listed them. Left out when false."""
@@ -112,7 +114,7 @@ class DecisionInput(CognitionModel):
 
     def shown(self, seat: EntityKey) -> Situation:
         """The situation as `seat`'s first prompt showed it, for a row of any age: a drawn one is not drawn again."""
-        if self.as_shown or not self.shuffle_people:
+        if not self.shuffle_people:
             return self.situation
         return shown_situation(seat, self.trigger, self.situation)
 

@@ -388,15 +388,17 @@ def test_the_seat_runner_takes_the_switch_from_its_configuration(tmp_path: Path)
     assert recorded == replayed == on
 
     # N3 (red team 768): each logged decision says whether the switch was on; off, the key is absent, so a log written
-    # without the switch reads byte for byte as before. And a logged consult with it on replays to the same keys.
+    # without the switch reads byte for byte as before. On, the key by which a reader of older rows draws the order
+    # again is absent, or it would draw twice (#1089). And a logged consult with it on replays to the same keys.
     def logged(store: str) -> list[dict[str, object]]:
         lines = (
             (tmp_path / store / "alice.decisions.jsonl").read_text(encoding="utf-8").splitlines()
         )
         return [json.loads(line)["input"] for line in lines if '"kind":"decision"' in line]
 
-    assert [entry.get("shuffle_people") for entry in logged("on")] == [True]
-    assert [("shuffle_people" in entry) for entry in logged("off")] == [False]
+    assert [entry.get("as_shown") for entry in logged("on")] == [True]
+    assert [("as_shown" in entry) for entry in logged("off")] == [False]
+    assert all("shuffle_people" not in entry for entry in (*logged("on"), *logged("off")))
     log = tmp_path / "record" / "alice.decisions.jsonl"
     report = run(replay_log(log, cassette))
     assert report.checked == 1 and report.mismatches == (), report
@@ -411,16 +413,19 @@ def test_the_seat_runner_takes_the_switch_from_its_configuration(tmp_path: Path)
         here, talk = _user_lines(prompts[store])
         assert "People here: " + ", ".join(person.label for person in given.present) == here
         assert "I can talk to: " + (", ".join(given.talk_to) or "nobody") == talk
-    assert "as_shown" not in logged("off")[0], "without the switch a row reads as before"
 
-    # A row from before the mark holds the lists as they stood before the draw: it is still read, and replayed, as shown.
+    # A row from before #1089 holds the lists as they stood before the draw: it is still read, and replayed, as shown.
     (decision,) = read_decisions(log)
     (undrawn,) = read_decisions(tmp_path / "off" / "alice.decisions.jsonl")
     assert undrawn.input.situation != decision.input.situation
     older = decision.model_copy(
         update={
             "input": decision.input.model_copy(
-                update={"situation": undrawn.input.situation, "as_shown": False}
+                update={
+                    "situation": undrawn.input.situation,
+                    "shuffle_people": True,
+                    "as_shown": False,
+                }
             )
         }
     )

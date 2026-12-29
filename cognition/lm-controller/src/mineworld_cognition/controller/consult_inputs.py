@@ -134,7 +134,6 @@ def prepare(
             trigger=trigger,
             observation=observation,
             attributes=attributes,
-            shuffle_people=controller.shuffle_people,
             as_shown=controller.shuffle_people,
             open_choice=controller.open_choice,
             speech_rule=SPEECH_RULE,
