@@ -197,8 +197,10 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
    `FootTilt` modifier turns the foot by the rotation from the vertical to the ground's normal (capped). The
    pipeline's G-4w gate still judges the asset, because it measures bodies with grounding off
    (`Human.foot_grounding = false` in the pose-sheet probe).
-5. **`LimitAngularVelocityModifier3D`**: holds the leg bones' turn rate, so a correction never pops.
-6. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5, PR S26-ad): the arms clear the body standing,
+   The raise bends the knee no faster than a person can (`max_joint_deg_per_s`), so a foot at a step's edge goes up over
+   some frames. The legs as a whole have no limit: one stood here until #1020, held a jogging leg back and let it go in
+   one frame. `scripts/checks/joint_speed_check.gd` holds every joint of a drawn person to the same number.
+5. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5, PR S26-ad): the arms clear the body standing,
    walking and jogging. The pipeline bakes, per body, per locomotion clip (`Stand`, `Walk`, `Jog_Fwd`) and per clip
    frame, the smallest shoulder abduction (and, where the forearm still meets the thigh, the smallest outward wrist
    offset) at which every arm query vertex is the contact tolerance outside the body core, on the drawn pose
@@ -210,7 +212,7 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
    approximation on the Stand ↔ Walk cross-fade, which the pipeline judges at the full contact bound. It turns the
    upper arm outward about the body's forward axis and moves the wrist outward only, never forward, back or up. A
    `LimitAngularVelocityModifier3D` after it holds the arm chains at `max_arm_deg_per_s`
-   (`assets/characters/arm_clearance.json`, a reference to `foot_grounding.json`'s `max_leg_deg_per_s`). A table
+   (`assets/characters/arm_clearance.json`, 720 °/s). A table
    whose clip block was baked from another recording is refused and logged, never applied; a body without a table
    (the town figure) is drawn as its clips. The protagonist's strap arm is `Posture`'s while she holds the strap
    (no `Stand` rows), and baked in `Walk` and `Jog_Fwd`, where her hand has let go. Its cost is three table lookups
@@ -218,8 +220,8 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
 
 Every tunable of step 4 is in `assets/characters/foot_grounding.json` with its reason; the bounds its probe
 (`tools/feet_course.gd`, judged by `cast.py feet`) is held to are in
-`tools/character_pipeline/contact_tolerances.json`. Seated (`Human.sit`), steps 3–5 stand down: the seat is the
-contact. Beyond `ik_distance_m` from the camera, steps 4–5 stand down and step 3 keeps working.
+`tools/character_pipeline/contact_tolerances.json`. Seated (`Human.sit`), steps 3–4 stand down: the seat is the
+contact. Beyond `ik_distance_m` from the camera, step 4 stands down and step 3 keeps working.
 
 The ground the rays meet is what is **drawn**: every drawn step (a kerbstone, a door step, a threshold) has its
 own collider on `LAYER_WORLD` (`Build.step`, PR S36-P4b). The slopes that let the player's capsule walk up a step

@@ -5,9 +5,9 @@ extends SceneTree
 ##
 ##   godot --headless --fixed-fps 144 --path clients/3d-spike --script res://scripts/checks/gait_order_check.gd
 ##
-## Defect it was written for: the limit on how fast a leg turns starts anew when the gait changes. The client's figures
+## Defect it was written for: a limit on how fast a leg turned (gone since #1020) started anew when the gait changes. The client's figures
 ## change the gait after the animation of that frame has run, so the limit started anew one frame too early, held the old
-## pose, and the feet were drawn 37 to 73 mm in the floor for about 8 frames. `gait_limit_check.gd` now guards that alone.
+## pose, and the feet were drawn 37 to 73 mm in the floor for about 8 frames. `gait_limit_check.gd` guards the arms' limit against that.
 ## What this one guards beside it is the client's own drawing of a start and a stop:
 ## 1. A figure's speed jumps from nothing to a walk in one frame. The legs follow it (`NPC.follow`), so no joint may turn
 ##    in a frame of a start or a stop by much more than it does in the walk itself.
@@ -117,7 +117,7 @@ func _case(label: String, cast: SliceCast, look: String, behind: bool, sink: flo
 	_check(_stops >= STRIDES - 2, "%s, %s: it stopped %d times, so nothing was tried" % [label, order, _stops])
 	_check(_least >= -sink, "%s, the gait changed %s the animation: a foot is %.1f mm in the floor" % [label, order,
 		-_least * 1000.0])
-	var most := 2.0 * float(FootGrounding.tunables()["max_leg_deg_per_s"])
+	var most := float(FootGrounding.tunables()["max_joint_deg_per_s"])
 	_check(_turn <= most, "%s, the gait changed %s the animation: a joint turns %.0f deg/s, more than %.0f" % [label, order,
 		_turn, most])
 	figures.queue_free()

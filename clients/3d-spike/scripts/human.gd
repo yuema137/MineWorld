@@ -843,16 +843,15 @@ func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := 
 	if _posture:
 		_posture.tweak_weight = clampf(blend / _walk_mps, 0.0, 1.0)
 		if _body == Body.REFERENCE:
-			# lets go of the strap as she sets off; see Posture.grip_weight
-			_posture.grip_weight = 1.0 - smoothstep(0.0, 0.5 * _walk_mps, blend)
+			# lets go of the strap as she sets off; see Posture.grip_goal
+			_posture.grip_goal = 1.0 - smoothstep(0.0, 0.5 * _walk_mps, blend)
+			_posture.time_lapse = lapse
 
 
-## The animation has written this frame's pose: a leg or arm limit waiting for a new gait's first pose starts from it.
+## The animation has written this frame's pose: an arm limit waiting for a new gait's first pose starts from it.
 func _on_animated() -> void:
 	if _arms:
 		_arms.animated()
-	if _feet:
-		_feet.animated()
 
 
 ## World position of a foot. Used by `--drive` to measure foot sliding directly

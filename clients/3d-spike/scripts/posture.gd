@@ -61,6 +61,17 @@ var tweak_weight := 1.0
 ## cloth (CHARACTER_ROUTE_D_PLUS.md §8.7).
 var grip_weight := 1.0
 
+## Where `grip_weight` is going. The hand takes REACH_S for the whole way, whatever the speed does meanwhile: at a stop the
+## speed's own share went from 0 to 1 in three frames, and the hand with it (#1020).
+var grip_goal := 1.0
+## Healthy adults reach for a glass, at a speed of their own choosing, in 1.01 s (SD 0.22; the 16 younger ones; PeerJ,
+## 2023, table 2, https://pmc.ncbi.nlm.nih.gov/articles/PMC10740664/).
+const REACH_S := 1.0
+## How many times faster than a real walk the body is played (`Human.set_gait`): the hand is too.
+var time_lapse := 1.0
+## How far along its way the hand is, 0..1; `grip_weight` starts and ends it gently.
+var _reached := 1.0
+
 ## Profile bone name -> 0..1, how far the animated rotation is pulled back
 ## toward the rest pose, scaled by `tweak_weight` (so standing is untouched).
 ## The reference body's pack is one surface with her back and rigid to the
@@ -219,6 +230,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
+	_reached = move_toward(_reached, grip_goal, delta * time_lapse / REACH_S)
+	grip_weight = smoothstep(0.0, 1.0, _reached)
 	for bone: String in absolute:
 		var i := sk.find_bone(bone)
 		if i >= 0:

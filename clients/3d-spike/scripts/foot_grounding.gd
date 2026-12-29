@@ -22,10 +22,9 @@
 ## 4. A foot is planted when its contact point drifts by at most `planted_drift_share` of the body's speed (G-8's
 ##    rule, read as S36-P2 reads it); standing, both are. Its IK influence moves toward 1 (planted) or 0 at
 ##    `influence_per_s`.
-## 5. `LimitAngularVelocityModifier3D` after the IK holds the leg bones under `max_leg_deg_per_s`. It is reset when
-##    the gait changes, so that it holds the IK's corrections and never the animation's own switch of clip: at the first
-##    pose the animation writes after the change ([method animated]), whether whoever changed it ran before the animation
-##    in that frame (the player's body) or after it (`SliceFigures`).
+## 5. The raise bends the knee by at most `max_joint_deg_per_s` in a frame, or by what the clip itself bends it
+##    ([method _eased]): a foot whose ground changes at once, at a step's edge, goes up over some frames. Nothing limits
+##    the leg as a whole: such a limit held a jogging leg back and let it go in one frame (#1020).
 ## 6. Beyond `ik_distance_m` from the active camera the IK and the rays stand down (`GroundContact` keeps working).
 ## 7. Two grounds more than `max_step_m` apart: the higher foot is not lifted, and the frame is `unreached`.
 ##
@@ -37,7 +36,7 @@ extends Node
 
 const DATA := "res://assets/characters/foot_grounding.json"
 const KEYS := ["ray_up_m", "ray_down_m", "max_step_m", "max_foot_tilt_deg", "planted_drift_share",
-	"influence_per_s", "max_leg_deg_per_s", "ik_distance_m", "max_planted_lower_m"]
+	"influence_per_s", "max_joint_deg_per_s", "ik_distance_m", "max_planted_lower_m"]
 const SIDES := ["left", "right"]
 ## Below this body speed a person is standing, and both feet are planted.
 const STANDING_MPS := 0.05
@@ -60,19 +59,10 @@ var enabled := true
 ## The body's speed over the ground, m/s (`Human.set_gait`): 0 from the frame it stops, whatever its legs still do.
 var body_speed := 0.0
 ## The speed the legs play, m/s (`Human.set_gait`). It follows `body_speed` at a start and a stop (`NPC.follow`).
-var gait_speed := 0.0:
-	set(v):
-		if absf(v - gait_speed) > 1e-4:
-			_switched = true
-		gait_speed = v
+var gait_speed := 0.0
 ## How many times faster than a real walk the gait is played (`Human.set_gait`; 1 at a time scale of 1). The two
-## tunables that are rates (`influence_per_s`, `max_leg_deg_per_s`) are a real walk's, so they grow with it.
-var time_lapse := 1.0:
-	set(v):
-		if v != time_lapse and _limit != null:
-			(_limit as LimitAngularVelocityModifier3D).max_angular_velocity = \
-				deg_to_rad(float(tunables()["max_leg_deg_per_s"])) * v
-		time_lapse = v
+## tunables that are rates (`influence_per_s`, `max_joint_deg_per_s`) are a real walk's, so they grow with it.
+var time_lapse := 1.0
 ## False while the animation itself moves the legs of a body that stays put (a seat transition, `Human.sit_on`):
 ## like a body in motion, last frame's residual then belongs to another pose and is not carried.
 var pose_still := true
@@ -108,9 +98,6 @@ var _ik := {}
 var _target := {}
 var _pole := {}
 var _tilt: FootTilt
-var _limit: SkeletonModifier3D
-## Whether the gait changed and the animation has not written a pose since ([method animated]).
-var _switched := false
 var _bones := {}
 var _pre_basis := {}
 var _rot := {}
@@ -149,7 +136,7 @@ static func check(doc: Variant) -> String:
 	return ""
 
 
-## Ground `h` (its skeleton and its `GroundContact`). Adds the IK, tilt and limit modifiers after the contact.
+## Ground `h` (its skeleton and its `GroundContact`). Adds the IK and tilt modifiers after the contact.
 static func for_body(h: Node3D, sk: Skeleton3D, gc: GroundContact) -> FootGrounding:
 	var problem := check(JSON.parse_string(FileAccess.get_file_as_string(DATA)))
 	if problem != "":
@@ -162,7 +149,7 @@ static func for_body(h: Node3D, sk: Skeleton3D, gc: GroundContact) -> FootGround
 	fg.contact = gc
 	for side: String in SIDES:
 		fg.feet[side] = {"hit": false, "y": 0.0, "p": Vector3.ZERO, "n": Vector3.UP, "planted": true,
-			"influence": 0.0, "unreached": false, "raise": 0.0, "last": Vector3.INF}
+			"influence": 0.0, "unreached": false, "raise": 0.0, "easing": false, "last": Vector3.INF}
 		var pre := "Left" if side == "left" else "Right"
 		fg._bones[side] = [sk.find_bone(pre + "UpperLeg"), sk.find_bone(pre + "LowerLeg"), sk.find_bone(pre + "Foot")]
 	if fg._bones["left"].has(-1) or fg._bones["right"].has(-1):
@@ -199,27 +186,6 @@ func _build_modifiers() -> void:
 	_tilt.name = "FootTilt"
 	_tilt.grounding = self
 	skeleton.add_child(_tilt)
-	var limit := LimitAngularVelocityModifier3D.new()
-	limit.name = "LegAngularLimit"
-	skeleton.add_child(limit)
-	_configure_limit(limit)
-	_limit = limit
-
-
-## The animation has written this frame's pose, before any modifier runs (`AnimationMixer.mixer_applied`).
-func animated() -> void:
-	if _switched and _limit != null:
-		(_limit as LimitAngularVelocityModifier3D).reset()
-	_switched = false
-
-
-func _configure_limit(limit: LimitAngularVelocityModifier3D) -> void:
-	limit.max_angular_velocity = deg_to_rad(float(tunables()["max_leg_deg_per_s"]))
-	limit.chain_count = 2
-	for i in 2:
-		var pre := "Left" if i == 0 else "Right"
-		limit.set_root_bone_name(i, pre + "UpperLeg")
-		limit.set_end_bone_name(i, pre + "Foot")
 
 
 ## Switch grounding on or off with `GroundContact` (seated, the seat is the contact).
@@ -228,13 +194,13 @@ func set_enabled(on: bool) -> void:
 	for side: String in SIDES:
 		(_ik[side] as SkeletonModifier3D).active = on
 	_tilt.active = on
-	_limit.active = on
 	if not on:
 		contact.ground_left = 0.0
 		contact.ground_right = 0.0
 		# what was carried belongs to the pose drawn before; it must not act on the next one
 		for side: String in SIDES:
 			feet[side]["bias"] = 0.0
+			feet[side].erase("bend")
 
 
 ## The support points a foot's rays go through: its lowest, and its extremes in eight horizontal directions (the
@@ -359,7 +325,6 @@ func _update_planted(delta: float) -> void:
 		f["planted"] = held or speed <= share * body_speed
 		var want := 1.0 if near and f["planted"] and not f["unreached"] else 0.0
 		f["influence"] = move_toward(f["influence"], want, t["influence_per_s"] * time_lapse * delta)
-		(_ik[side] as SkeletonModifier3D).influence = f["influence"]
 
 
 ## Called by `GroundContact` once per modification, after the hips' lift: aims each leg's IK at its foot's own
@@ -367,7 +332,8 @@ func _update_planted(delta: float) -> void:
 func _on_settled() -> void:
 	if not enabled:
 		return
-	_update_planted(step_s if step_s > 0.0 else get_process_delta_time())
+	var delta := step_s if step_s > 0.0 else get_process_delta_time()
+	_update_planted(delta)
 	var t := tunables()
 	var to_world := human.global_transform
 	var up_w := (to_world.basis * Vector3.UP).normalized()
@@ -421,6 +387,7 @@ func _on_settled() -> void:
 				raise = maxf(raise, -float(t["max_planted_lower_m"]))
 		if not f["hit"] or f["unreached"] or f["influence"] <= 0.0:
 			f["bias"] = 0.0
+		raise = _eased(side, hip, knee, ankle, up_w, raise, delta)
 		f["raise"] = raise
 		# seated on a seat lower than the take's own: the raised planted foot also steps forward along the floor, so
 		# the raise is shared between the shin tipping over the flat foot (ankle) and the knee rising (hip), in
@@ -439,6 +406,43 @@ func _on_settled() -> void:
 		var bend := knee - along
 		var dir := (bend + fwd_w * POLE_FORWARD_M).normalized()
 		(_pole[side] as Node3D).global_position = knee + dir * 0.5
+
+
+## The raise this frame draws, on its way to `raise`: the knee bends by at most `max_joint_deg_per_s` in a frame, or by as
+## much as the clip bends it (`knee` and `ankle` are the clip's). While it is on its way, the IK acts whole and its target
+## is what the eased raise says; otherwise the foot's influence shares the raise out, as it does the sole's turn. The seat
+## fit eases its own feet.
+func _eased(side: String, hip: Vector3, knee: Vector3, ankle: Vector3, up: Vector3, raise: float, delta: float) -> float:
+	var f: Dictionary = feet[side]
+	var ik: SkeletonModifier3D = _ik[side]
+	var thigh := hip.distance_to(knee)
+	var shin := knee.distance_to(ankle)
+	var goal: float = raise * float(f["influence"])
+	var clip := _bend(thigh, shin, hip.distance_to(ankle))
+	var want := _bend(thigh, shin, hip.distance_to(ankle + up * goal))
+	var bend := want
+	if f.has("bend") and seat_share <= 0.0:
+		var most := maxf(deg_to_rad(tunables()["max_joint_deg_per_s"]) * time_lapse * delta, absf(clip - f["clip_bend"]))
+		bend = move_toward(f["bend"], want, most)
+	var drawn := goal
+	if bend != want:
+		var line := hip - ankle
+		var high := line.dot(up)
+		var reach := thigh * thigh + shin * shin + 2.0 * thigh * shin * cos(bend)
+		drawn = high - sqrt(maxf(reach - (line.length_squared() - high * high), 0.0))
+		var last: float = f["drawn"]
+		drawn = clampf(drawn, minf(minf(goal, last), 0.0), maxf(maxf(goal, last), 0.0))
+	f["easing"] = not is_equal_approx(drawn, goal)
+	f["drawn"] = drawn
+	f["clip_bend"] = clip
+	f["bend"] = _bend(thigh, shin, hip.distance_to(ankle + up * drawn))
+	ik.influence = 1.0 if f["easing"] else f["influence"]
+	return drawn if f["easing"] else raise
+
+
+## The angle a knee is bent by, 0 straight, when the ankle is `reach` from the hip.
+static func _bend(thigh: float, shin: float, reach: float) -> float:
+	return PI - acos(clampf((thigh * thigh + shin * shin - reach * reach) / maxf(2.0 * thigh * shin, 1e-6), -1.0, 1.0))
 
 
 ## How far forward along the floor a planted foot raised by `r` moves so the shin keeps its posed direction
@@ -504,7 +508,7 @@ func _apply_tilt() -> void:
 	var to_floor_basis := (human.global_transform.affine_inverse() * skeleton.global_transform).basis
 	for side: String in SIDES:
 		var f: Dictionary = feet[side]
-		var w: float = f["influence"]
+		var w: float = (_ik[side] as SkeletonModifier3D).influence
 		if w <= 0.0 or not _pre_basis.has(side):
 			continue
 		var i: int = _bones[side][2]
@@ -524,7 +528,7 @@ func _apply_tilt() -> void:
 			continue
 		var left_under := _need(drawn[side], Basis(), Vector3.ZERO, f["planes"], f["reach"])
 		# only for a body standing still: in motion last frame's residual belongs to another pose
-		if maxf(body_speed, gait_speed) >= STANDING_MPS or not pose_still:
+		if maxf(body_speed, gait_speed) >= STANDING_MPS or not pose_still or f["easing"]:
 			f["bias"] = 0.0
 		elif left_under > -INF and (f["planted"] or left_under > 0.0):
 			f["bias"] = clampf(float(f.get("bias", 0.0)) + left_under, -BIAS_MAX_M, BIAS_MAX_M)
