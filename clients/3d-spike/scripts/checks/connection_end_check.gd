@@ -20,11 +20,11 @@ extends SceneTree
 ## How many things the check judges: a script error that ends a part early must not read as a pass.
 const JUDGED := 136
 const WHY := "The world has gone home."
-const SHOVE := {"action": "shove", "target": "16", "about": ""}
-const STAND := {"action": "stand", "target": "", "about": ""}
+const SHOVE := {"action": SliceIntents.SHOVE, "target": "16", "about": ""}
+const STAND := {"action": SliceIntents.STAND, "target": "", "about": ""}
 ## As the keys note them: a line of talk with its words, and a ball that is kicked.
-const TALK := {"action": "talk", "target": "16", "words": "good evening"}
-const KICK := {"action": "kick", "target": "31"}
+const TALK := {"action": SliceIntents.TALK, "target": "16", "words": "good evening"}
+const KICK := {"action": SliceIntents.KICK, "target": "31"}
 const NEED := "hunger: very hungry — 1849 / 2000 kcal (2100 kcal a day)"
 const VIEW := Vector2i(1600, 900)
 
@@ -68,7 +68,7 @@ func _end(language: String, what: String, asked: Array, typed: bool, again: bool
 	for i in asked.size():
 		link.intents._pending["t%d" % i] = asked[i]
 	if typed:
-		(made["talk"] as SliceTalkLine).held.hold("16", "good evening")
+		(made["typing"] as SliceTalkLine).held.hold("16", "good evening")
 	if again:
 		link.client.reconnecting.emit(1)
 	link.client.disconnect_from_world(WHY)
@@ -87,7 +87,7 @@ func _end_by_sending(language: String) -> void:
 	var made := _start()
 	var link: SliceLink = made["link"]
 	link.client.state = MineWorldClient.State.SEATED
-	link.intents.submit_offered(link.client, {"action_type": "shove", "target": "16", "payload": {}, "available": true}, {})
+	link.intents.submit_offered(link.client, {"action_type": SliceIntents.SHOVE, "target": "16", "payload": {}, "available": true}, {})
 	await process_frame
 	var what := "%s, the request that finds it dead" % language
 	var said: Array = made["said"]
@@ -105,9 +105,11 @@ func _end_while_typing(language: String, what: String, typed: String, other: boo
 	what = "%s, the typing field open, %s" % [language, what]
 	var made := _start()
 	var link: SliceLink = made["link"]
-	var talk: SliceTalkLine = made["talk"]
+	var talk: SliceTalkLine = made["typing"]
 	if other:
-		talk.ask_for({"action_type": "invite", "target": "16"})
+		# Any act but talk that is typed in the same field.
+		var typed_acts := SliceIntents.INPUTS.keys().filter(func(act: String) -> bool: return act != SliceIntents.TALK)
+		talk.ask_for({"action_type": typed_acts[0], "target": "16"})
 	else:
 		talk.open_for("16")
 	talk.line._line.text = typed
@@ -143,9 +145,9 @@ func _fits(language: String) -> void:
 	root.add_child(hud)
 	hud._toast = SliceHudMessage.new()
 	hud.add_child(hud._toast)
-	var place := hud.add_line("place: Brightwork Studio")
+	var place := hud.add_line(MineWorldText.text("hud.place", {"place": "-"}))
 	var world := hud.add_line("")
-	var looking := hud.add_line("looking at: -")
+	var looking := hud.add_line(MineWorldText.text("hud.looking_at", {"who": "-"}))
 	var need := hud.add_line(NEED)
 	var needs := SliceNeedsHud.new()
 	hud.add_child(needs)
@@ -160,7 +162,7 @@ func _fits(language: String) -> void:
 		var link: SliceLink = made["link"]
 		for i in asked.size():
 			link.intents._pending["t%d" % i] = asked[i]
-		(made["talk"] as SliceTalkLine).held.hold("16", "good evening")
+		(made["typing"] as SliceTalkLine).held.hold("16", "good evening")
 		link.client.disconnect_from_world(WHY)
 		var last: Dictionary = made["said"].back()
 		world.text = MineWorldText.text("hud.world", {"status": MineWorldText.text(last["key"], last["args"])})
@@ -182,7 +184,7 @@ func _fits(language: String) -> void:
 		print("FITS %s: %d lines, %s" % [what, world.get_line_count(), at])
 		(made["stage"] as Node).queue_free()
 	_check(least > 1, "%s: the longest line never needed a second one, so nothing was tried" % language)
-	world.text = "world: offline"
+	world.text = MineWorldText.text("hud.world.offline")
 	await _drawn()
 	_check([looking.global_position, need.global_position, bar.global_position] == stood,
 		"%s: the lines do not go back when the long one is gone" % language)
@@ -211,7 +213,7 @@ func _start() -> Dictionary:
 	var said := []
 	link.said.connect(func(key: String, args: Dictionary, notice: bool) -> void:
 		said.append({"key": key, "args": args, "notice": notice}))
-	return {"stage": stage, "link": link, "talk": talk, "said": said}
+	return {"stage": stage, "link": link, "typing": talk, "said": said}
 
 
 ## The last line said holds each of `due` once and nothing else.
