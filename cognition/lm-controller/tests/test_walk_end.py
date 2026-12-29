@@ -138,3 +138,32 @@ def test_hosted_a_fact_that_comes_after_i_saw_it_still_words_the_line_that_waits
     run(hosted.lives(then, **ON))
     assert model.happened[2] == f"{STUCK}. I am at Bakery.{WHY}"
     assert "stopped walking" not in model.prompts[2]
+
+
+def test_hosted_the_next_walk_to_the_same_place_is_not_told_with_the_last_ones_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The facts of the second walk come only after I have seen that it is over."""
+    model = Model(ONE_ACT, answer(ONE_ACT, "walk", TO_EAT), answer(ONE_ACT, "walk", TO_EAT))
+    hosted = Hosted(tmp_path, model, seen(20))
+
+    async def not_yet(*_facts: dict[str, Any]) -> None:
+        return None
+
+    async def then() -> None:
+        await hosted.hears(bob_says("2", 30))
+        await hosted.accept(31)
+        await hosted.sees(seen(40, walking=True))
+        await hosted.hears(_ended("150", 59, "stalled"))
+        await hosted.sees(seen(60))
+        with monkeypatch.context() as late:
+            late.setattr(hosted, "hears", not_yet)
+            await hosted.accept(61)
+        await hosted.sees(seen(70, walking=True))
+        await hosted.sees(seen(90, place=STREET))
+
+    run(hosted.lives(then, **ON))
+    assert model.happened[1:] == [
+        f"{STUCK}. I am at Bakery.{WHY}",
+        "I have arrived at High Street. I came to get something to eat.",
+    ]

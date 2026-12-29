@@ -57,6 +57,18 @@ fn answering(files: &[(String, String)]) -> Vec<&str> {
         .collect()
 }
 
+/// The codes a file refuses with, as it writes them: one for each `Rejection::` it builds, and one for each
+/// further code it names. A code handed on in a variable (`{ code, detail }`) reads as `code`.
+fn reasons(text: &str) -> Vec<&str> {
+    let built = text.split("Rejection::").skip(1).map(|rest| {
+        let fields = rest.split_once('{').map_or(rest, |(_, fields)| fields);
+        let first = fields.split([',', '}']).next().unwrap_or_default().trim();
+        first.strip_prefix("code: ").unwrap_or(first)
+    });
+    let named = text.split("RejectionCode::from_static(").skip(2);
+    built.chain(named).collect()
+}
+
 #[test]
 fn only_a_full_place_refuses_an_entry() {
     let root = systems();
@@ -77,12 +89,11 @@ fn only_a_full_place_refuses_an_entry() {
             .expect("there")
             .1
     };
-    let refusals: Vec<&str> = text(OCCUPANCY)
-        .split("code: ")
-        .skip(1)
-        .map(|rest| rest.split(',').next().unwrap_or_default().trim())
-        .collect();
-    assert_eq!(refusals, ["PLACE_FULL"], "occupancy refuses for one reason");
+    assert_eq!(
+        reasons(text(OCCUPANCY)),
+        ["PLACE_FULL"],
+        "occupancy refuses for one reason"
+    );
     let whole = text(RESOLVER)
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -108,4 +119,15 @@ fn another_packs_answer_is_seen() {
         ),
     ];
     assert_eq!(answering(&files), ["doors/src/lib.rs"]);
+}
+
+/// The negative control: a second reason is seen in either way of writing it.
+#[test]
+fn a_second_reason_of_occupancys_own_is_seen() {
+    let one = "Rejection::System { code: PLACE_FULL, detail: None }";
+    assert_eq!(reasons(one), ["PLACE_FULL"]);
+    let two = format!("{one} Rejection::System {{ code, detail }}");
+    assert_eq!(reasons(&two), ["PLACE_FULL", "code"]);
+    let codes = format!("{0}\"a\") {0}\"b\") {one}", "RejectionCode::from_static(");
+    assert_eq!(reasons(&codes).len(), 2);
 }

@@ -604,6 +604,7 @@ class LockstepSeat:
                 if request.action_type == daily.WALK_TO:
                     # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
                     self._daily = daily.armed(self._daily, request)
+                    self._walk_end = walk_end.before(self._walk_end, answer.result.accepted.events)
                 if self._reasons is not None and told is not None and purpose is not None:
                     events = answer.result.accepted.events
                     locale, number = self._controller.locale, self._consult_count + 1

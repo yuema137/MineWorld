@@ -704,6 +704,9 @@ class SeatRunner:
                 if isinstance(answer.result, Accepted):
                     if request.action_type == daily.WALK_TO:
                         self._daily = daily.armed(self._daily, request)
+                        self._walk_end = walk_end.before(
+                            self._walk_end, answer.result.accepted.events
+                        )
                     if self._reasons is not None and why is not None:
                         events, now = answer.result.accepted.events, self._observation()
                         locale = self._controller.locale
@@ -1029,6 +1032,7 @@ class SeatRunner:
                 if request.action_type == daily.WALK_TO:
                     # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
                     self._daily = daily.armed(self._daily, request)
+                    self._walk_end = walk_end.before(self._walk_end, answer.result.accepted.events)
             return answer
 
         # MA-3a: every model call of this consult is made for one world instant, the instant its recall is made
