@@ -14,7 +14,20 @@ T-16  fifteen ties and somebody met in the world who is here: that person has a 
 from __future__ import annotations
 
 import pytest
-from memory_fixtures import ALICE, BOB, CAFE, CAROL, DAY, HOUR, fact, named, seat_view, spoke
+from memory_fixtures import (
+    ALICE,
+    BOB,
+    CAFE,
+    CAROL,
+    DAY,
+    DEV,
+    HOUR,
+    INSTANCE,
+    fact,
+    named,
+    seat_view,
+    spoke,
+)
 from mineworld_sdk.wire.contract import Observation, PerceivedEvent, Wording
 from mineworld_sdk.wire.ids import EntityId, EntityKey, JsonValue
 from pydantic import ValidationError
@@ -27,9 +40,10 @@ from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.prompt import build_request
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.situation import ties_of
+from mineworld_cognition.memory.home import MemoryHome
 from mineworld_cognition.memory.ingest import ingest
 from mineworld_cognition.memory.names import NameBook
-from mineworld_cognition.memory.records import Citation
+from mineworld_cognition.memory.records import Citation, StoreIdentity
 from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE
 from mineworld_cognition.memory.retrieve import RecallQuery, retrieve
 from mineworld_cognition.memory.scopes.interface import SectionLine, Tie
@@ -144,6 +158,26 @@ def test_whoever_has_no_name_yet_has_no_line_and_takes_no_place() -> None:
     assert [line.split(":")[0] for line in before] == ["Carol"]
     assert after[0].startswith("Bob: I already knew Bob when day 1 began. I feel close to Bob.")
     assert [line.split(":")[0] for line in after] == ["Bob", "Carol"]
+
+
+def test_a_name_only_another_seat_of_the_home_knows_is_no_name_of_mine() -> None:
+    # Every seat of a session shares one memory home (#1183 review).
+    met = [
+        spoke(10, 9 * HOUR, BOB, ALICE, "Tea?", CAFE),
+        spoke(11, 9 * HOUR + 60, CAROL, ALICE, "Tea!", CAFE),
+    ]
+    carols_name = named(12, CAROL, "Carol")
+    with MemoryHome.open(":memory:", INSTANCE) as home:
+        alice, dev = (
+            home.seat(StoreIdentity(world_instance=INSTANCE, seat=EntityKey(key), self_entity=me))
+            for key, me in (("alice", ALICE), ("dev", DEV))
+        )
+        ingest(alice, met, met[-1].id)
+        NameBook.load(dev).learn(BOB, "Bob")
+        ingest(alice, [carols_name], carols_name.id)
+        assert [fact.entity for fact in stable_facts(alice, 1)] == [CAROL], "Bob takes no place"
+        lines = retrieve(alice, RecallQuery(at=10 * HOUR, counterparts=(BOB,))).lines
+    assert [line.text.split(":")[0] for line in lines if line.level == "L3"] == ["Carol"]
 
 
 def test_only_a_standing_tie_may_cite_nothing() -> None:
