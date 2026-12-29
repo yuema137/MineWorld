@@ -92,17 +92,12 @@ def quote(text: str) -> str:
 
 GENERIC_WITH_ME = 500
 GENERIC_WITHOUT_ME = 300
-"""The generic renderer's base importance: a notable fact I took part in, and one I did not. An `ambient` record of
-any renderer below is worth 50 or less."""
-GENERIC_GENESIS = 50
+"""The generic renderer's base importance: a notable fact I took part in, and one I did not. Every
+generic rendering is notable; an `ambient` record of any renderer below is worth 50 or less."""
 
 
 def generic(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
-    """`<event type> at <place>, with <people>`: the envelope only (I-9).
-
-    Without words of its own, a fact from the world's beginning says only that the world was being built: a street given
-    its shape, a shop its stock. That is nobody's day, so it is `ambient`: held and citable. What the world is like is
-    read in the present, and a pack that has something to tell from its beginning words the fact (`ARC-396`)."""
+    """`<event type> at <place>, with <people>`: the envelope only (I-9)."""
     who = counterparts(fact, me)
     gist = f"{fact.event_type} at {names.place(None if fact.place is None else fact.place.entity)}"
     together = names.people(who)
@@ -111,8 +106,6 @@ def generic(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         gist += f", with me and {together}" if together else ", with me"
     elif together:
         gist += f", with {together}"
-    if fact.caused_by == "world_genesis":
-        return Rendered(gist, who, "ambient", only_me(fact, me), GENERIC_GENESIS)
     importance = GENERIC_WITH_ME if involved else GENERIC_WITHOUT_ME
     return Rendered(gist, who, "notable", only_me(fact, me), importance)
 
@@ -161,11 +154,22 @@ RENDERERS: dict[str, Renderer] = _registry()
 """Event type → renderer. A pack's renderer is registered here; any other type renders generically."""
 
 
-STANDING: frozenset[str] = frozenset({"acquaintance-authored"})
-"""Facts that state how things already stood when the world began, whose owner also discloses that state to me
-(`ARC-400`). Held and citable, but `ambient`: the state is read where it stands, as it is now, and a line fixed at
-genesis would soon contradict it, or name "someone" whose name came later."""
+STANDING: frozenset[str] = frozenset({"acquaintance-authored", "named"})
+"""Facts that, at genesis, state how things already stood, and whose state I read elsewhere as it is now (`ARC-400`):
+a tie, and a name somebody already had. A line fixed at genesis would soon contradict a tie, or name "someone" whose
+name came later. A name is still taught to the `NameBook`."""
 STANDING_IMPORTANCE = 50
+
+
+def _stood_already(fact: PerceivedEvent) -> bool:
+    """Whether a fact says only how the world stood when it began: nobody's day, so `ambient`, held and citable.
+
+    `STANDING`, and any fact of the beginning that neither its pack nor a renderer has words for: a street given its
+    shape, a shop its stock. A pack with something to tell from the beginning words the fact (`ARC-396`)."""
+    if fact.caused_by != "world_genesis":
+        return False
+    unworded = fact.wording is None and fact.event_type not in RENDERERS
+    return unworded or fact.event_type in STANDING
 
 
 def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
@@ -177,9 +181,9 @@ def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         from mineworld_cognition.memory.render.worded import render_worded
 
         rendered = render_worded(fact, me, names)
-        if fact.event_type in STANDING:
-            rendered = replace(rendered, salience="ambient", importance=STANDING_IMPORTANCE)
     else:
         rendered = RENDERERS.get(fact.event_type, generic)(fact, me, names)
+    if _stood_already(fact):
+        rendered = replace(rendered, salience="ambient", importance=STANDING_IMPORTANCE)
     anchors = tuple(anchor for anchor in payload_anchors(fact) if anchor.entity != me)
     return replace(rendered, anchors=anchors)
