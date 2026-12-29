@@ -59,6 +59,13 @@ const AHEAD_IN_HAND := 3
 const WALL_SHY := 0.05
 ## How much of the newest tick's motion goes into the motion looked ahead with: a mouse does not turn evenly.
 const MOTION_SHARE := 0.5
+## The boom lengthens only to what looking ahead has allowed for this many ticks (0.15 s). The look can arrive in jerks:
+## at 30 frames a second it turns on every second tick, and looking ahead then sees an edge come and go.
+const HOLD_TICKS := 9
+## Where the wall beside a doorway is felt for: this far from the opening's edge, and from this far before the wall to as
+## far behind it (`_wall_beside`).
+const BESIDE_M := 0.2
+const FEEL_M := 0.3
 ## The boom is swept as a sphere of this radius, not a ray (what Godot's
 ## SpringArm3D does with a shape): a thin ray slips past a door jamb or a window
 ## mullion that the camera's near plane then cuts. Wider than the near plane's
@@ -99,6 +106,8 @@ var _probe := SphereShape3D.new()
 var _carry := Vector3.ZERO
 var _swing := Vector3.ZERO
 var _last_view := Vector3.ZERO
+## What looking ahead allowed the camera in use in the last HOLD_TICKS ticks.
+var _coming := PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -154,12 +163,14 @@ func snap() -> void:
 	_last_pivot = Vector3.INF
 	_carry = Vector3.ZERO
 	_swing = Vector3.ZERO
+	_coming.clear()
 
 
 ## Switch which of the three existing cameras the viewport draws from. This is
 ## the whole of a mode switch.
 func apply_mode(m: Mode) -> void:
 	mode = m
+	_coming.clear()
 	active().make_current()
 
 
@@ -226,15 +237,27 @@ func _place(cam: Camera3D, pivot: Vector3, away: Vector3, want: float, lift: flo
 	var dir := to_ideal / full
 
 	var allowed := _clear_length(pivot, dir, full)
-	# Pull in the instant something is in the way, a little sooner for what is coming; ease back out.
+	# Pull in the instant something is in the way, a little sooner for what is coming; ease back out. Only the camera in
+	# use looks ahead: nobody sees the others.
 	var used := allowed
 	if current < INF:
-		var wanted := minf(allowed, _length_ahead(pivot, dir, full))
+		var wanted := minf(allowed, _steady(_length_ahead(pivot, dir, full), current)) if cam == active() else allowed
 		used = minf(allowed, clampf(wanted, current - MEET_SPEED * delta, current + RETURN_SPEED * delta))
 
 	cam.global_position = pivot + dir * used
 	cam.look_at(cam.global_position + face, Vector3.UP)
 	return used
+
+
+## `ahead`, the length looking ahead allows now; but no lengthening beyond what it allowed in all of the last HOLD_TICKS.
+func _steady(ahead: float, current: float) -> float:
+	_coming.append(ahead)
+	if _coming.size() > HOLD_TICKS:
+		_coming.remove_at(0)
+	var least := ahead
+	for one in _coming:
+		least = minf(least, one)
+	return minf(ahead, maxf(least, current))
 
 
 ## The longest the boom may be now and still shorten at MEET_SPEED to what it will be allowed a moment later, for each
@@ -288,9 +311,10 @@ func _free_way(from: Vector3, dir: Vector3, length: float) -> float:
 
 ## How far along `dir` the camera may go before it leaves by a doorway the body stands beside: beside it, the opening
 ## is as closed to the camera as the wall it stands in, so the camera stays on the player's side. A body in front of the
-## opening looks through it freely. Every drawn door is in `SliceDoors.rows`; its opening is taken as wide as the
+## opening looks through it freely, and over a low fence beside a gate the camera looks as freely through the gate
+## (`_wall_beside`). Every drawn door is in `SliceDoors.rows`; its opening is taken as wide as the
 ## world's own walls leave it (`SliceClientBodies.DOOR_GAP`). A closed door changes nothing: its art stops the boom.
-static func _doorway_length(pivot: Vector3, dir: Vector3, full: float) -> float:
+func _doorway_length(pivot: Vector3, dir: Vector3, full: float) -> float:
 	var half := SliceClientBodies.DOOR_GAP * 0.5
 	var least := full
 	for door: Array in SliceDoors.rows:
@@ -305,6 +329,20 @@ static func _doorway_length(pivot: Vector3, dir: Vector3, full: float) -> float:
 		if gap <= 0.0 or gap >= full * toward or absf(from.dot(along)) < half:
 			continue
 		var hit := gap / toward
-		if absf(from.dot(along) + dir.dot(along) * hit) < half:
+		if absf(from.dot(along) + dir.dot(along) * hit) < half and _wall_beside(door, from.dot(along) > 0.0, before > 0.0,
+				pivot.y + dir.y * hit):
 			least = minf(least, clampf(hit - COLLISION_MARGIN, MIN_DISTANCE, full))
 	return least
+
+
+## Whether a wall stands beside `door`'s opening at the height `y`, on its side `right` or left, for a boom that comes
+## from outside or from inside.
+func _wall_beside(door: Array, right: bool, outside: bool, y: float) -> bool:
+	var yaw: float = door[1]
+	var out := Vector3(sin(yaw), 0.0, cos(yaw))
+	var along := Vector3(cos(yaw), 0.0, -sin(yaw)) * (1.0 if right else -1.0)
+	var feel := out * (FEEL_M if outside else -float(door[4]) - FEEL_M)
+	var from := (door[0] as Vector3) + along * (SliceClientBodies.DOOR_GAP * 0.5 + BESIDE_M) + feel
+	from.y = y
+	var through := float(door[4]) + 2.0 * FEEL_M
+	return _free_way(from, -out if outside else out, through) < through

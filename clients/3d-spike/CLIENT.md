@@ -149,9 +149,11 @@ be and the camera is pulled in to the first thing it hits, which keeps it out of
 walls, buildings and terrain. The sweep is repeated where the boom will be in the
 next half second if the player goes on moving and turning as now, so the camera
 starts to come in before it meets an edge instead of jumping. Standing still, or
-walking straight through a door, it changes nothing. Beside a doorway the opening
-counts as closed for the camera, so it stays on the player's side of the wall;
-in front of it the camera looks through freely.
+walking straight through a door, it changes nothing. The boom lengthens only to
+what this has allowed for 0.15 s, so an uneven hand or a low frame rate does not
+make the camera tremble. Beside a doorway the opening counts as closed for the
+camera, so it stays on the player's side of the wall; in front of it the camera
+looks through freely, and through a gate in a low fence it always does.
 
 **Known limitations**, stated plainly:
 

@@ -9,9 +9,10 @@ extends SceneTree
 ## room behind it, a body without a server is put on both sides of the wall and moved, at 60 ticks a second:
 ##
 ## 1. **Turning beside the door.** At each spot of SPOTS_M along the wall and OFF_M away from it where a body can stand
-##    with a wall before it, it turns once round, slowly and as fast as the turn keys do. After RUN_UP ticks neither
-##    boom shortens by more than STEP_M in a tick, and at no time is a camera more than SIDE_M beyond the wall's face
-##    inside the doorway.
+##    with a wall before it, it turns once round in each way of TURNS: slowly, as fast as the turn keys do, with an uneven
+##    hand, and as the look arrives at 30 frames a second, on every second tick. After RUN_UP ticks the boom in use
+##    shortens by no more than STEP_M in a tick and does not tremble (REVERSALS_A_SECOND), and at no time is its camera
+##    more than SIDE_M beyond the wall's face inside the doorway.
 ## 2. **Walking out through the door.** The rear camera follows at its full length until the body is 1 m outside: what
 ##    stands beside an open way does not draw it in.
 ## 3. **Stepping aside in front of the door** from a standstill, while the rear camera looks out through it: the boom
@@ -19,6 +20,8 @@ extends SceneTree
 ##
 ## 4. **Walking up to the wall beside the door** and stopping at it: the rear camera, with open ground behind the body,
 ##    keeps its full length.
+## 5. **Beside a gate in a low fence** (LOW_FENCED, in Lakeside) the camera looks out through the gate as freely as over
+##    the fence; beside that world's doors in walls it does not.
 ##
 ## A body that begins to turn right beside an edge gives no warning: there the boom still shortens at once, which RUN_UP
 ## leaves out. The numbers of the camera before #1143 are in the pull request.
@@ -30,7 +33,10 @@ extends SceneTree
 const WORLD := "social-cafe"
 const RECORDED := "res://../../tests/fixtures/observations/layout/%s.json"
 const TICK := 1.0 / 60.0
-const TURNS_DEG_PER_S: Array[float] = [60.0, 125.0]
+## [the camera in use, how the look arrives, degrees a second]
+const TURNS := [[CameraRig.Mode.THIRD_REAR, "evenly", 60.0], [CameraRig.Mode.THIRD_REAR, "evenly", 125.0],
+	[CameraRig.Mode.THIRD_REAR, "with an uneven hand", 90.0], [CameraRig.Mode.THIRD_REAR, "at 30 frames", 90.0],
+	[CameraRig.Mode.THIRD_FRONT, "evenly", 125.0], [CameraRig.Mode.THIRD_FRONT, "at 30 frames", 90.0]]
 const RUN_UP := 20
 const SPOTS_M: Array[float] = [-3.0, -2.4, -1.8, -1.4, 1.4, 1.8, 2.4, 3.0]
 const OFF_M: Array[float] = [0.4, 0.8, 1.4, 2.2]
@@ -44,6 +50,14 @@ const ASIDE_JOG_M := 1.1
 ## How far past the wall's face a camera may be: the boom is never shorter than `CameraRig.MIN_DISTANCE`, so a body
 ## that touches the wall has it a little inside the opening.
 const SIDE_M := 0.1
+## How often a second a turning body's boom may change between shortening and lengthening, on average over a door's spots.
+## A steady turn in the narrow Flower Room makes 1.6; a camera that looks ahead without `CameraRig.HOLD_TICKS` made 2.8 at
+## its best door and 17 at its worst.
+const REVERSALS_A_SECOND := 2.5
+## A change of length smaller than this is none.
+const STILL_M := 0.02
+const FENCED_WORLD := "lakeside"
+const LOW_FENCED := ["Cottages", "Square", "Shore", "Pier"]
 
 var _fails := 0
 ## The spots a body turned at.
@@ -59,6 +73,7 @@ func _init() -> void:
 
 func _run() -> void:
 	await _check_world(WORLD)
+	await _check_fences(FENCED_WORLD)
 	print("camera_doorway_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -78,6 +93,7 @@ func _check_world(world: String) -> void:
 		doors.size(), opened.size()], "both kinds are wanted")
 	var rig := CameraRig.new()
 	stage.add_child(rig)
+	rig.apply_mode(CameraRig.Mode.THIRD_REAR)
 	for door: Array in doors:
 		var label := "%s, %s at %.1f" % [world, door[2], (door[0] as Vector3).x]
 		for inside: bool in [true, false]:
@@ -125,6 +141,8 @@ func _check_turns(label: String, rig: CameraRig, door: Array, inside: bool) -> v
 	var spots := 0
 	var step := [0.0, ""]
 	var past := [0.0, ""]
+	var reversals := {}
+	var seconds := {}
 	for at in SPOTS_M:
 		for off in OFF_M:
 			var p := face + side * off + along * at
@@ -132,23 +150,36 @@ func _check_turns(label: String, rig: CameraRig, door: Array, inside: bool) -> v
 			if not _stands(p, face + side * maxf(off, 0.6)) or not _walled(p, -side, off):
 				continue
 			spots += 1
-			for turn in TURNS_DEG_PER_S:
+			for turn: Array in TURNS:
+				rig.apply_mode(turn[0])
 				_place(rig, p, 0.0)
-				var before := [INF, INF]
-				for t in roundi(360.0 / turn / TICK) + RUN_UP + 1:
-					rig.rotation.y = deg_to_rad(turn) * t * TICK
+				var rear: bool = turn[0] == CameraRig.Mode.THIRD_REAR
+				var hand := RandomNumberGenerator.new()
+				hand.seed = 1
+				var kind := "%s, %s" % ["rear" if rear else "front", turn[1]]
+				var before := INF
+				var last_way := 0.0
+				var yaw := 0.0
+				var ticks := roundi(360.0 / float(turn[2]) / TICK) + RUN_UP + 1
+				for t in ticks:
+					yaw += float(turn[2]) * TICK * _arrives(turn[1], t, hand)
+					rig.rotation.y = deg_to_rad(yaw)
 					rig.update(TICK)
-					var now := [rig._rear_len, rig._front_len]
-					var cameras := [rig.third_rear, rig.third_front]
-					for i in 2:
-						var where := "%.1f m beside it, %.1f m from the wall, %d degrees round at %d a second" % [at, off,
-							turn * t * TICK, turn]
-						if t >= RUN_UP and before[i] - now[i] > step[0]:
-							step = [before[i] - now[i], where]
-						var c: Vector3 = (cameras[i] as Camera3D).global_position - face
-						if absf(c.dot(along)) < SliceClientBodies.DOOR_GAP * 0.5 and -c.dot(side) > past[0]:
-							past = [-c.dot(side), where]
+					var now := rig._rear_len if rear else rig._front_len
+					var where := "%.1f m beside it, %.1f m from the wall, %d degrees round, %s" % [at, off, yaw, kind]
+					if t >= RUN_UP:
+						if before - now > step[0]:
+							step = [before - now, where]
+						if absf(now - before) > STILL_M:
+							if last_way == signf(before - now):
+								reversals[kind] = int(reversals.get(kind, 0)) + 1
+							last_way = signf(now - before)
+					var c := rig.active().global_position - face
+					if absf(c.dot(along)) < SliceClientBodies.DOOR_GAP * 0.5 and -c.dot(side) > past[0]:
+						past = [-c.dot(side), where]
 					before = now
+				seconds[kind] = float(seconds.get(kind, 0.0)) + (ticks - RUN_UP) * TICK
+	rig.apply_mode(CameraRig.Mode.THIRD_REAR)
 	if spots == 0:
 		return
 	_spots += spots
@@ -156,6 +187,62 @@ func _check_turns(label: String, rig: CameraRig, door: Array, inside: bool) -> v
 		step[0]], "%s" % step[1])
 	_check(past[0] <= SIDE_M, "%s: turning, no camera goes more than %.2f m into the doorway" % [label, past[0]],
 		"%s" % past[1])
+	var most := [0.0, ""]
+	for kind: String in reversals:
+		var rate := float(reversals[kind]) / float(seconds[kind])
+		if rate > most[0]:
+			most = [rate, kind]
+	_check(most[0] <= REVERSALS_A_SECOND, "%s: turning, a boom changes its way at most %.1f times a second" % [label,
+		most[0]], "it trembles: %s" % most[1])
+
+
+## How much of its steady pace a turn makes in tick `t`.
+func _arrives(how: String, t: int, hand: RandomNumberGenerator) -> float:
+	match how:
+		"with an uneven hand":
+			return hand.randf_range(0.5, 1.5)
+		"at 30 frames":
+			return 2.0 if t % 2 == 0 else 0.0
+	return 1.0
+
+
+## Beside each door of `world`, in every direction: is the boom shorter than what stands in its way makes it? Never
+## beside a gate in a low fence; somewhere beside a door in a wall.
+func _check_fences(world: String) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	SliceDoors.rows.clear()
+	var depiction := SliceWorlds.open(world) as SliceDataDepiction
+	depiction.build(stage, MineWorldFarField.load_for(SlicePack.select().dir, depiction.far_field_key(), "3d"), true)
+	await _settle()
+	var rig := CameraRig.new()
+	stage.add_child(rig)
+	var full := Vector2(CameraRig.REAR_DISTANCE, CameraRig.REAR_LIFT).length()
+	var fenced := 0
+	var in_walls := 0
+	for door: Array in SliceDoors.rows:
+		var out := Vector3(sin(float(door[1])), 0.0, cos(float(door[1])))
+		var shorter := 0.0
+		for off: float in [-2.0, -1.0, 1.0, 2.0]:
+			for at: float in [-1.8, -1.3, 1.3, 1.8]:
+				var p := (door[0] as Vector3) + out * off + Vector3(out.z, 0.0, -out.x) * at
+				var pivot := p + Vector3.UP * CameraRig.PIVOT_HEIGHT
+				for turned in range(0, 360, 5):
+					_place(rig, p, deg_to_rad(turned))
+					var way := (rig.third_rear.global_position - pivot).normalized()
+					var free := rig._free_way(pivot, way, full)
+					var allowed := full if free >= full else maxf(free - CameraRig.COLLISION_MARGIN, CameraRig.MIN_DISTANCE)
+					shorter = maxf(shorter, allowed - rig._rear_len)
+		if door[2] in LOW_FENCED:
+			fenced += 1
+			_check(shorter < 0.01, "%s, %s: over the fence and through its gate the camera looks alike" % [world, door[2]],
+				"through the gate it is %.2f m nearer" % shorter)
+		elif shorter > 0.5:
+			in_walls += 1
+	_check(fenced == LOW_FENCED.size() and in_walls >= 3, "%s: %d gates in low fences, %d doors in walls that are closed" % [
+		world, fenced, in_walls], "%d and at least 3 are wanted" % LOW_FENCED.size())
+	stage.queue_free()
+	await _settle()
 
 
 ## The rear camera of a body that walks straight out, from the door's in-point to 4 m into the street.
