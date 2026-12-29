@@ -54,7 +54,7 @@ fn inspect_reports_a_run_s_save_and_every_cause_in_it_resolves() {
     assert!(facts > 10_000, "a month of a busy world: {facts}");
     assert!(report.contains(
         "systems    presence v3, movement v5, conversation v8, group-activity v4, relationships v4, \
-         naming v1, schedule v1, bodies v13, persona v1, appearance v1, calendar v1, posture v2, \
+         naming v1, schedule v1, bodies v13, persona v1, appearance v1, calendar v1, posture v3, \
          home v1\n"
     ));
     for kind in [
