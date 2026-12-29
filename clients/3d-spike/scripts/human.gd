@@ -130,6 +130,17 @@ var _body := Body.TOWN
 var _walk_mps := WALK_CLIP_MPS
 var _jog_mps := JOG_CLIP_MPS
 
+## Healthy adults reach for a glass, at a speed of their own choosing, in 1.01 s (SD 0.22; the 16 younger ones; PeerJ,
+## 2023, table 2, https://pmc.ncbi.nlm.nih.gov/articles/PMC10740664/).
+const REACH_S := 1.0
+## Where the reference body's hand is going, 1 at the strap and 0 off it. It takes REACH_S for the whole way, whatever the
+## speed does meanwhile: with the speed's own share it was back at the strap within three frames of a stop (#1020).
+var _grip_goal := 1.0
+## How many times faster than a real walk the body is played: the hand is too.
+var _grip_lapse := 1.0
+## How far along its way the hand is; `Posture.grip_weight` starts and ends it gently.
+var _gripped := 1.0
+
 ## Blinking. The rig has no lid bones, so the lids close through the body
 ## mesh's `Blink` shape key (CharMorph's L3 Eyes_Closed, baked by
 ## `character_model.py`). Driven here rather than keyed in `Stand`, so a person
@@ -843,15 +854,18 @@ func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := 
 	if _posture:
 		_posture.tweak_weight = clampf(blend / _walk_mps, 0.0, 1.0)
 		if _body == Body.REFERENCE:
-			# lets go of the strap as she sets off; see Posture.grip_goal
-			_posture.grip_goal = 1.0 - smoothstep(0.0, 0.5 * _walk_mps, blend)
-			_posture.time_lapse = lapse
+			# lets go of the strap as she sets off; see [member _grip_goal]
+			_grip_goal = 1.0 - smoothstep(0.0, 0.5 * _walk_mps, blend)
+			_grip_lapse = lapse
 
 
 ## The animation has written this frame's pose: an arm limit waiting for a new gait's first pose starts from it.
 func _on_animated() -> void:
 	if _arms:
 		_arms.animated()
+	if _posture and _body == Body.REFERENCE:
+		_gripped = move_toward(_gripped, _grip_goal, get_process_delta_time() * _grip_lapse / REACH_S)
+		_posture.grip_weight = smoothstep(0.0, 1.0, _gripped)
 
 
 ## World position of a foot. Used by `--drive` to measure foot sliding directly
