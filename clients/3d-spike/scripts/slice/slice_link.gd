@@ -501,7 +501,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		if not seen.has(id):
 			gone[id] = (figures[id] as Node3D).global_position
 	var change := _figures.observe(seen)
-	seating.observe(obs, _figures, layout)
+	seating.observe(obs, _figures, layout, on_drawn_ground)
 	if player != null:
 		if not player.move_wished.is_connected(player_seat.move_wished):
 			player.move_wished.connect(player_seat.move_wished)
