@@ -5,6 +5,7 @@
 **Finding:** F-MT2-50 of [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) §11. **Owner:** `cognition/drive`.
 **Audit base:** `origin/main @ b28b263d8`. **Evidence date:** 2026-12-29. All figures are EXPLORATORY: recorded towns, no model, no pre-registration.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-9); `ARC-398`; D-MT2-8 with its three amendments.
+**Revision:** 2, after two reviews of 2026-12-29.
 **Lands:** after the last paid run of the current experiment, not together with [`pr-accepts-company.md`](pr-accepts-company.md), and **before #1008** (§6).
 **Decision record:** the next free `ARC` number when it is implemented.
 
@@ -15,7 +16,7 @@
 1. Today a hungry `drive` person treats every food as equal. A hash that never changes picks one, so a person whose hash says "apple" buys apples all day.
 2. New: of the foods in front of them they take the one that takes away most hunger. If two are equal, the hash decides as today.
 3. They already know how filling each food is: the world tells every person, for food they have eaten and for food they have not.
-4. The same order holds for eating, picking up and buying. No purchase is limited and no food is forbidden.
+4. The same order holds for eating, picking up and buying, each on its own: food in the hand or on the floor still comes before the shop, so an apple they hold is eaten before a loaf is bought. No purchase is limited and no food is forbidden.
 
 ## 2. The problem
 
@@ -52,7 +53,11 @@ Where an entry of the `food` list offers several kinds (`eat`, `drink`, `pick-up
 | juice | 120 kcal | 60 | $0.83 | store |
 | apple | 77 kcal | 39 | $0.79 | store |
 
-A sitting is at most 600 kcal, so a loaf is eaten in three. The rest stays in the hand, and `eat` stands before `buy` in the list: the next hunger is met from it, without a walk.
+A sitting is at most 600 kcal, so a loaf is eaten in three.
+
+The order goes by the **whole unit**, for eating too. By the sitting, a loaf (about 251) and a sandwich (260) would be equal in all but name; no shop here sells both. **A limit:** in a world with a large bag of small portions, the bag would come before a real meal. Then the number has to be divided by the portions, which the record also states.
+
+The rest of a loaf stays in the hand, and `eat` stands before `buy` in the list: the next hunger is met from it, without a walk.
 
 **No setting.** `rule` already ranks food by the same number. A world that wants the old behaviour has no reason we could name.
 
@@ -90,13 +95,14 @@ So yes: **somebody poor may spend almost everything on one meal, today and after
 | --- | --- | --- |
 | **MT-2, D-MT2-8** (frozen) | equal options are decided by the hash; food may be anything that nourishes | **Changes, for food.** Two foods are equal only if they fill the same |
 | **MT-2, `act_from: food 2`** (frozen) | a person acts on food from `hungry` | stays |
-| **Hunger that comes in waves** ([`pr-fn-felt-needs.md`](pr-fn-felt-needs.md), frozen) | only a meal of 200 kcal or more forms a habit | stays, but **its effect grows.** An apple, a juice or a milk forms no habit; a loaf or a sandwich does. `drive` people will learn meal times faster, and hunger will then ease more between them. Its free runs were made with the old choice, so the hours spent `very hungry` are measured again with waves on |
+| **Hunger that comes in waves** ([`pr-fn-felt-needs.md`](pr-fn-felt-needs.md), frozen) | only a meal of 200 kcal or more forms a habit | stays, but **its effect grows.** An apple, a juice or a milk forms no habit; a loaf or a sandwich does. `drive` people will learn meal times faster, and hunger will then ease more between them. Its free runs were made with the old choice and **have to be repeated** |
+| **#1065, Q-5** (draft, open) | shall people know how filling each food is, for example "Soup: a meal; Apple: a snack"? Recommended there: decide later | **Touches the same knowledge.** Q-5 is about showing it in words to people led by a language model. `drive`'s record already states it as a number. A yes here does not answer Q-5; a no there would raise the question whether `drive` may use it |
 | **#1010** (draft, what was in the shop) | nobody walks to a shop where nothing would feed them that they can pay for | stays: "would feed them" is still any food |
 | **#1066**, **#957** | the word for wanting company; a shove that wakes a sleeper | no contact with this design |
 
 ## 6. Why before #1008
 
-With the default list, `drive` people never walk to the store, because no place carries the word `grocery` (#1006). They eat in the café, where nothing is under 250 kcal. The apple days come from runs whose list named the store. #1008 opens the store for everybody. If it lands first, the apple days arrive with it.
+With the default list, `drive` people never walk to the store, because no place carries the word `grocery` (#1006). They eat in the café, where nothing is under 250 kcal. **So until #1008 lands the gain is small:** mostly the sandwich at $8.00 in place of a dish at $2.49 to $4.25. The apple days come from runs whose list named the store. #1008 opens the store for everybody. If it lands first, the apple days arrive with it.
 
 ## 7. How we see whether it worked
 
@@ -122,6 +128,6 @@ About 40 lines of code in one crate. No save break, no new record, no new word f
 
 ## 9. For the operator
 
-**Q-FF-1.** 饿了的人现在买吃的全靠抽签，而且每个人抽到的永远一样，所以有人一天买二十多个苹果还是饿。建议改成：在眼前买得起的东西里，拿最顶饱的；吃剩的面包带着，下一顿接着吃。代价：大家会吃得差不多，在咖啡馆都买三明治，在商店都买面包；口味和省钱以后再单独做。同意吗？
+**Q-FF-1.** 饿了的人现在买吃的全靠抽签，而且每个人抽到的永远一样，所以有人一天买二十多个苹果还是饿；建议改成拿眼前买得起的、最顶饱的那样，吃剩的带着下一顿吃。这会改动已定稿的 MT-2 设计里的一条（D-MT2-8，“一样好就抽签”那条），并且要赶在让大家去商店（#1008）之前做：在那之前他们只去咖啡馆，好处很小。代价：大家会吃得差不多，没钱的人可能把钱几乎全花在一个三明治上，三餐习惯会形成得更快，所以“饿一阵阵来”的免费模拟要重跑。另一个还没问您的问题（#1065 的 Q-5：要不要用文字告诉人每样东西有多顶饱）用到同样的知识，这里同意不等于那里也同意。
 
 **Recommended:** yes.
