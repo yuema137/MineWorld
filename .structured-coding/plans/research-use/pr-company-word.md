@@ -3,7 +3,7 @@
 ## DRAFT. Not frozen; nothing here is implemented.
 
 **Issue:** #1051. **Owner:** `motivation`. **Audit base:** `origin/main` at `2e4d29800` or later.
-**Revision:** r4, 2026-12-29, after the third review.
+**Revision:** r5, 2026-12-29, after the fourth review.
 **Evidence date:** 2026-12-29, one recorded smoke session (`da-arm2-s900`: 11 model people, one day). EXPLORATORY: one
 session, no comparison between arms.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-4); `ARC-398` (when a band changes, its person thinks); `ARC-401`;
@@ -146,7 +146,13 @@ nothing about what A does to talk. **The effect on talk stays open until a run w
 1. **Measure chance first.** Two free days of the town, everybody on `drive`, margin 0, seeds 1 to 40. Two sets of 20 seeds are
    drawn from them at random, 10,000 times. The bound for each measure is the difference between the two means that only 1 in 100
    draws exceeds in the harmful direction.
-2. **Check the check.** Seeds 1 to 20 against seeds 21 to 40, both at margin 0, must not report harm.
+   Beside each mean the bound is written in plain units, for example "invitations: harm is more than 9 above 41", before margin 25
+   is run.
+2. **Check the check, both ways.** Seeds 41 to 60 against seeds 61 to 80, both at margin 0, must not report harm. These seeds are new:
+   seeds 1 to 40 made the bounds and would pass by construction. If it reports harm, the bounds are made again from all 80 seeds,
+   once, and the report says so. And one planted harm must be reported: seeds 1 to 20 of a town in which everybody wants company at
+   half the usual mark (150 and 300 in place of 300 and 600), against margin 0 on the same seeds. If it is not reported, the check is too coarse and
+   margin 25 is not run.
 3. **Then run margin 25** with seeds 1 to 20 and compare it with margin 0 on the same seeds. One seed is no pair: after the first
    act that differs, two runs go their own ways. So the means are compared.
 
@@ -161,6 +167,12 @@ nothing about what A does to talk. **The effect on talk stays open until a run w
 
 Eating is judged by the hours `very hungry` of everybody and not by one person's meals: with no change at all, one person had 6, 9
 and 27 meals in three seeds. Conversations are not on the list, for the reason above.
+
+A measure that is 0 in almost every run of margin 0 (its bound would be 0, and one minute would count as harm) is only reported and
+decides nothing.
+
+**"No harm" means "no harm larger than the bound".** A true change as large as the bound is missed half of the time. So the report says
+for each measure how large a harm was not excluded.
 
 If one measure is outside its bound, A is switched on nowhere and the result goes back to the operator. **That 1 in 100 counts as
 chance is our choice, not a finding.** Six measures are looked at, so up to 6 comparisons in 100 would report harm by chance alone.
