@@ -495,9 +495,9 @@ async fn refusals_have_words_and_a_stale_notice_is_still_shown() {
 
 // ── #926: a publisher reads the board's limit and their own posts, in both clients ────────────────────
 
-/// Hana posts twelve times on `news.street` (96 notices in any 24 hours), once with the longest text there is,
-/// then opens the board in each client. The limit is the configured one and the posts the world's; every line
-/// stays inside the view. Vera, who may publish on nothing, is told neither.
+/// Hana posts twenty times on `news.street` (96 notices in any 24 hours), once with the longest text there is,
+/// then opens the board in each client. The limit is the configured one and the posts the world's; the
+/// board stays inside the view and scrolls to every line. Vera, who may publish on nothing, is told neither.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
 async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
@@ -510,8 +510,8 @@ async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
     let mut hana = Client::connect(world.address).await;
     let (me, _) = hana.join("hana").await;
     hana.observation().await;
-    for n in 1..=12 {
-        let text = if n == 12 {
+    for n in 1..=20 {
+        let text = if n == 20 {
             "The market opens late. ".repeat(12)
         } else {
             format!("Notice {n}.")
@@ -538,7 +538,10 @@ async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
         )
         .await;
         assert!(status.success(), "2D, {seat}: the drive ends cleanly");
-        board_fits("2D", &lines);
+        assert!(
+            board_fits("2D", &lines),
+            "2D, {seat}: twenty notices are taller than the view"
+        );
         told.push((seat, "2D", publishing(&lines)));
         seat_released(&world).await;
         let (status, lines) = godot3d::play(
@@ -552,7 +555,10 @@ async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
             status.success() && godot3d::passed(&lines),
             "3D, {seat}: the probe passes"
         );
-        board_fits("3D", &lines);
+        assert!(
+            board_fits("3D", &lines),
+            "3D, {seat}: twenty notices are taller than the view"
+        );
         told.push((seat, "3D", publishing(&lines)));
     }
     world.kill();
@@ -568,7 +574,7 @@ async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
         assert_eq!(said[0]["lines"][0], limit.as_str(), "{client}: {said}");
         let posts = said[0]["lines"][1].as_str().expect("a line");
         assert!(
-            posts.starts_with(&last) && posts.split(",  ").count() == 12,
+            posts.starts_with(&last) && posts.split(",  ").count() == 20,
             "{client}: when she posted: {posts}"
         );
     }
@@ -737,14 +743,26 @@ async fn a_publisher_writes_a_notice_from_the_3d_board() {
     world.kill();
 }
 
-/// The open board lies inside the view's width, however long its lines are.
-fn board_fits(client: &str, lines: &[String]) {
+/// The open board lies inside the view, however long it is, and each of its lines and buttons can be reached.
+/// Returns whether it had to scroll.
+fn board_fits(client: &str, lines: &[String]) -> bool {
     let boxed = tagged(lines, "BOARD_BOX ").pop().expect("the open board");
-    let edge = |key: &str| boxed[key].as_f64().expect("pixels");
+    let number = |value: &Value| value.as_f64().expect("pixels");
+    let within = |from: &str, to: &str, view: usize| {
+        number(&boxed[from]) >= 0.0
+            && number(&boxed[to]) > number(&boxed[from])
+            && number(&boxed[to]) <= number(&boxed["view"][view])
+    };
     assert!(
-        edge("left") >= 0.0 && edge("right") > edge("left") && edge("right") <= edge("view"),
+        within("left", "right", 0) && within("top", "bottom", 1),
         "{client}: the board leaves the view: {boxed}"
     );
+    assert!(boxed["lines"].as_u64() > Some(1), "{client}: {boxed}");
+    assert_eq!(
+        boxed["lines"], boxed["reached"],
+        "{client}: a line of the board cannot be reached: {boxed}"
+    );
+    number(&boxed["content"]) > number(&boxed["bottom"]) - number(&boxed["top"])
 }
 
 /// What the last `BOARD` report says of the topics the seat may publish on.

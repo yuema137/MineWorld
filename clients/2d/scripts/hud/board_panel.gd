@@ -26,6 +26,8 @@ var _latest: MineWorldObservation = null
 var _signature := ""
 var _box: PanelContainer
 var _column: VBoxContainer
+## Holds the lines: a board taller than the view scrolls (#1048).
+var scroll: MineWorldFittedScroll
 
 
 func _ready() -> void:
@@ -39,7 +41,8 @@ func _ready() -> void:
 	_box.position = Vector2(20, 150)
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 4)
-	_box.add_child(_column)
+	scroll = MineWorldFittedScroll.new(_column)
+	_box.add_child(scroll)
 	add_child(_box)
 	_box.visible = false
 

@@ -305,7 +305,7 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 			return await _write(i, step, link)
 		await _press(KEY_N)
 		await _hold(0.3)
-		_print_board_box()
+		await _print_board_box()
 		return ""
 	if step.has("hud"):
 		var shown: Dictionary = slice.price_boards.report() if slice.price_boards != null else {}
@@ -325,12 +325,15 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	return "unknown step %s" % JSON.stringify(step)
 
 
-## Reports where the open board is drawn and how large the view is.
+## Reports where the open board is drawn, how large the view is, and how many of its lines can be reached.
 func _print_board_box() -> void:
 	if slice.board_panel.is_open():
 		var box: Rect2 = slice.board_panel.box_rect()
-		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x,
-			"view": get_viewport().get_visible_rect().size.x}))
+		var view := get_viewport().get_visible_rect().size
+		var reach: Dictionary = await slice.board_panel.scroll.reach()
+		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x, "top": box.position.y,
+			"bottom": box.end.y, "view": [view.x, view.y], "content": slice.board_panel.scroll.content.size.y,
+			"lines": reach["lines"], "reached": reach["reached"]}))
 
 
 ## The trade steps (S31-e §5.12), 13b's format: the panel opens with B or Tab; a press goes through

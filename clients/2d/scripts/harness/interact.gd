@@ -54,7 +54,8 @@ extends Node
 ## ```text
 ## TRADE {subject, rows, t_ms}                    the trade panel's rows changed
 ## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}], badge, t_ms}
-## BOARD_BOX {left, right, view}                  where the open board is drawn, in pixels of the view's width
+## BOARD_BOX {left, right, top, bottom, view, content, lines, reached}   where the open board is drawn, in
+##                                                pixels, and how many of its lines scroll into sight
 ## HUD {money, badge, tags: [{subject, text}], boards: [{place, lines, fresh}], t_ms}
 ## FIELD {prompt, t_ms}                           a press asked for typed input that was not an amount
 ## ```
@@ -230,7 +231,7 @@ func _step(i: int, step: Dictionary) -> String:
 		app.board_panel.toggle()
 		app.status.show_state(app.latest, app.link, app.link.client.revision)
 		await drive._seconds(0.3)
-		_print_board_box()
+		await _print_board_box()
 		return ""
 	if step.has("hud"):
 		print("HUD ", JSON.stringify({"money": app.status.money_text, "badge": app.status.badge_text,
@@ -280,12 +281,15 @@ func _open(who: String) -> String:
 	return ""
 
 
-## Reports where the open board is drawn and how large the view is.
+## Reports where the open board is drawn, how large the view is, and how many of its lines can be reached.
 func _print_board_box() -> void:
 	if app.board_panel.is_shown():
 		var box: Rect2 = app.board_panel.box_rect()
-		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x,
-			"view": get_viewport().get_visible_rect().size.x}))
+		var view := get_viewport().get_visible_rect().size
+		var reach: Dictionary = await app.board_panel.scroll.reach()
+		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x, "top": box.position.y,
+			"bottom": box.end.y, "view": [view.x, view.y], "content": app.board_panel.scroll.content.size.y,
+			"lines": reach["lines"], "reached": reach["reached"]}))
 
 
 ## The trade steps (S31-e §5.12): the panel opens with the menu; a press goes through `trade_panel.press`, the

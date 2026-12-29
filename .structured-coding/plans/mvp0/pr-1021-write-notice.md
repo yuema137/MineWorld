@@ -57,12 +57,18 @@ The typed line can now close while the board stays open. `slice_main.gd` gave th
 only when the line was the last thing holding the game, and closing the board did not do it. The one input gate
 gives them back when it opens.
 
-## 8. Checks
+## 8. The board scrolls (issue #1048, added in the review of #1042)
+
+A board of about twelve notices is taller than the view, so the button could stand below its edge. Both boards draw
+their lines in `MineWorldFittedScroll` (`clients/shared/hud/fitted_scroll.gd`): Godot's `ScrollContainer`, as tall
+as its content until it reaches the bottom of the view. The publishing part stands above the notices.
+
+## 9. Checks
 
 | Check | Proves |
 | --- | --- |
 | `clients/shared/checks/trade_check.gd` | the button for a publisher of a text topic; none without the offer, without `may_publish` or on a `prices` topic; still there when the offer is unavailable; the form keeps a refused text and forgets an accepted one |
-| `tools/cli/tests/client_trade.rs` (real server, 2D and 3D) | a publisher posts from the board and a subscribed reader sees it; too long, a time out of range and one too many each show the server's reason; after a refusal the line opens with the text; the visitor has no button; in 3D the menu opens again afterwards |
+| `tools/cli/tests/client_trade.rs` (real server, 2D and 3D) | a publisher posts from the board and a subscribed reader sees it; too long, a time out of range and one too many each show the server's reason; after a refusal the line opens with the text; the visitor has no button; in 3D the menu opens again afterwards; a board taller than the view stays inside it, and each of its lines and buttons can be scrolled into sight |
 | `client_rules`, `client_text` | no rule in a client, no action type outside `intents.gd`, words complete in both languages |
 
 The `client_trade` test must fail with the client files of `main`.
