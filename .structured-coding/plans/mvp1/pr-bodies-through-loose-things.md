@@ -90,8 +90,8 @@ Seeds: 1 to 15 and 42 with the way shut; 1 to 39 and 42 as the world is; 1 to 11
 - **F6 was right.** Without its condition 34 of 128 pushes in Market Town, and 14 of 54 with the way shut, came in step 5
   just after somebody had stopped the walker. With it none does.
 - **Which step.** The rule's pushes in Market Town: 43 on ways of step 3, 34 on ways of step 5, 6 by chance, as today.
-- **Walks to a person** (§2, the exception) are few: 14 of 218 plans through a thing in Market Town, 40 of 632 with the way
-  shut, 1 of 117 in the café. Choosing the carton although another end point had a free way happened once, in the café.
+- **Walks to a person** (§2, the exception) are few: 14 of 218 plans through a thing in Market Town, 41 of 632 with the way
+  shut, 2 of 117 in the café. Choosing the carton although another end point had a free way happened once, in the café.
 - **Walks that ended `no-route`** barely change (666 and 713; 252 and 257; 343 and 335).
 
 **First trial** (hosted run 52565708076, 66 runs, without F6's condition). It compared step 5 alone with steps 3 and 5:
