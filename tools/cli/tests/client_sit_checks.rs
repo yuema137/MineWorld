@@ -8,7 +8,8 @@
 //!
 //! A check passes only when Godot exits cleanly AND prints its PASS line, and no script error was
 //! printed: a parse error can end a script run with exit code 0. A check that needs a cast body prints `SKIP` in a
-//! checkout without the cast's LFS files; where [`CAST_FETCHED`] is set, that is a failure.
+//! checkout without the cast's LFS files. In CI that is a failure (#720): a passing test's output is not shown, so a
+//! check that measured nothing would read as green. One real body, `nils-aaltonen`, is enough for all of them.
 //!
 //! ```text
 //! cargo test -p mineworld-cli --test client_sit_checks -- --ignored --test-threads=1
@@ -24,9 +25,6 @@ use std::process::Command;
 const SHARED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/shared");
 const TWO_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/2d");
 const THREE_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/3d-spike");
-
-/// Set by `.github/actions/cast-lfs` in every job that has checked the cast's files out.
-const CAST_FETCHED: &str = "MINEWORLD_CAST_FETCHED";
 
 /// Imports `project`, runs `script` in it headless and asserts the run printed `pass_line`.
 fn run(project: &str, script: &str, pass_line: &str) {
@@ -61,17 +59,28 @@ fn run_with(engine: &[&str], project: &str, script: &str, pass_line: &str) {
         "{script} printed a script error"
     );
     assert!(!out.contains("[FAIL]"), "{script} reported a failed case");
-    if std::env::var_os(CAST_FETCHED).is_some() {
-        let skipped: Vec<&str> = out.lines().filter(|l| l.starts_with("SKIP ")).collect();
-        assert!(
-            skipped.is_empty(),
-            "{script} skipped a case in a job that has the cast's files: {skipped:?}"
-        );
-    }
+    godot2d::no_skip(script, &out);
     assert!(
         out.lines().any(|l| l.starts_with(pass_line)),
         "{script} printed no `{pass_line}` line"
     );
+}
+
+/// #720: a skipped case fails in CI however the line is written, and only there; any other output passes.
+#[test]
+fn a_skipped_case_fails_in_ci_and_only_there() {
+    let judged = |out: &str, ci: bool| {
+        std::panic::catch_unwind(|| godot2d::judge_skips("a check", out, ci)).is_ok()
+    };
+    for skip in ["SKIP cast body: none", "SKIP: none", "  SKIPPED none"] {
+        let out = format!("a check: 1 case\n{skip}\na check: PASS");
+        assert!(!judged(&out, true), "{skip:?} passed in CI");
+        assert!(
+            judged(&out, false),
+            "{skip:?} failed on a developer's machine"
+        );
+    }
+    assert!(judged("a check: nothing to SKIP\na check: PASS", true));
 }
 
 #[test]
@@ -247,6 +256,18 @@ fn the_players_way_to_a_seat_and_back() {
     );
 }
 
+/// #1104: when the connection ends for good, the one line the player reads says so, and what became of each request and of a
+/// typed line that waited (`clients/3d-spike/scripts/checks/connection_end_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_player_is_told_what_the_end_of_the_connection_left_open() {
+    run(
+        THREE_D,
+        "res://scripts/checks/connection_end_check.gd",
+        "connection_end_check: PASS",
+    );
+}
+
 /// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
 #[test]
 #[ignore = "starts Godot"]
@@ -296,6 +317,43 @@ fn a_held_key_waits_before_a_refused_doorway_in_2d() {
         TWO_D,
         "res://scripts/harness/walker_doors_check.gd",
         "walker_doors_check: PASS",
+    );
+}
+
+/// #1108: while a menu is open the arrow keys move through its entries and do not walk the player; the letters do walk
+/// (`clients/2d/scripts/harness/menu_arrows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_arrow_keys_belong_to_an_open_menu_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/menu_arrows_check.gd",
+        "menu_arrows_check: PASS",
+    );
+}
+
+/// #1050: held keys walk on at every time scale the host offers, and ask within the server's published numbers
+/// (`clients/2d/scripts/harness/key_reports_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn held_keys_report_within_the_servers_numbers_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/key_reports_check.gd",
+        "key_reports_check: PASS",
+    );
+}
+
+/// #857: the 3D body's hold at a doorway, step by step without a server: a step out is taken back until it is let across,
+/// one request at a time; a new press asks at once, and a refusal of the press before does not count against it; after a
+/// connection lost meanwhile the same door is asked for again (`clients/3d-spike/scripts/checks/doorway_hold_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_body_waits_at_a_doorway_until_it_is_let_across() {
+    run(
+        THREE_D,
+        "res://scripts/checks/doorway_hold_check.gd",
+        "doorway_hold_check: PASS",
     );
 }
 
@@ -377,6 +435,18 @@ fn the_3d_panels_can_be_read_and_cover_no_status_line() {
     );
 }
 
+/// Every row of a long notice on the 2D board starts at the same place; the 3D board's case is in `hud_panels_check`
+/// (`clients/2d/scripts/checks/board_rows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_long_notice_is_set_in_evenly_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/checks/board_rows_check.gd",
+        "board_rows_check: PASS",
+    );
+}
+
 /// #1082: the status line repeats no word, no act is worded with a gap, and a place has the world's
 /// name (`clients/3d-spike/scripts/checks/hud_words_check.gd`).
 #[test]
@@ -401,6 +471,17 @@ fn enter_does_only_an_act_the_player_went_to() {
             "menu_keys_check: PASS",
         );
     }
+}
+
+/// The entries about a ballot say what is chosen, in both languages (`clients/shared/checks/ballot_words_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_ballots_choices_can_be_told_apart() {
+    run(
+        SHARED,
+        "res://checks/ballot_words_check.gd",
+        "ballot_words_check: PASS",
+    );
 }
 
 /// #1021: under real key events both questions of a notice take typing, one Esc closes the typed line, and what

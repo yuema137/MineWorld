@@ -123,9 +123,11 @@ const TRADE_INPUTS := {
 }
 
 ## What this client composes from the notice board (#1021, `clients/shared/TRADE.md` §5.7), as the shared trade
-## module reads it: a text notice on a topic I may publish on.
+## module reads it: a text notice on a topic I may publish on, and following a topic or no longer (#1045).
 const BOARD_INPUTS := {
 	"publish-notice": {"ask": ["text", "minutes"], "row": ["topic"]},
+	"subscribe": {"ask": [], "row": ["unfollowed"], "label": "board.follow"},
+	"unsubscribe": {"ask": [], "row": ["followed"], "label": "board.unfollow"},
 }
 
 
@@ -139,16 +141,18 @@ static func posts(action: String) -> bool:
 	return BOARD_INPUTS.has(action)
 
 
-## Composes a text notice from the board's `input` `{topic, text, minutes}`: the topic as the record names it
-## and the text as typed. The minutes as typed, in seconds (`MineWorldNoticeForm.seconds`). Sent whatever the observation says. Returns the token, or "" for another type.
-func compose_notice(client: MineWorldClient, affordance: Dictionary, input: Dictionary,
+## Composes what the board asks for from its `input`: `{topic}` as the record names it, and for a notice
+## `{text, minutes}` with the text as typed. The minutes as typed, in seconds (`MineWorldNoticeForm.seconds`). Sent whatever the observation says. Returns the token, or "" for another type.
+func compose_board(client: MineWorldClient, affordance: Dictionary, input: Dictionary,
 		actor_location: Dictionary) -> String:
 	var action := String(affordance.get("action_type", ""))
 	if not posts(action):
 		return ""
-	var tok := client.submit(action, affordance.get("target"), {"topic": input.get("topic"),
-		"body": {"text": input.get("text", "")},
-		"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}, actor_location)
+	var payload := {"topic": input.get("topic")}
+	if action == "publish-notice":
+		payload["body"] = {"text": input.get("text", "")}
+		payload["valid_for"] = MineWorldNoticeForm.seconds(String(input.get("minutes", "")))
+	var tok := client.submit(action, affordance.get("target"), payload, actor_location)
 	if tok != "":
 		_pending[tok] = {"action": action, "target": "", "about": ""}
 	return tok

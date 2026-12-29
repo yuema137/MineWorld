@@ -210,7 +210,7 @@ func _build(observation: MineWorldObservation, offered: Array) -> Array:
 		var walk: Dictionary = intents.offered_walk(observation)
 		if not walk.is_empty():
 			built.append(_entry(walk, "walk", Words.text("ui.walk-to", {"target": readers.person(subject)})))
-	built.append_array(_offer_entries(offered, _object))
+	built.append_array(_offer_entries(observation, offered, _object))
 	for i in built.size():
 		built[i]["index"] = i
 	return built
@@ -223,11 +223,11 @@ func entries_for(observation: MineWorldObservation, id: String, is_object := fal
 	var as_self := id == observation.observer() and not is_object
 	var offered: Array = about_object(observation, id) if is_object \
 		else observation.affordances("", "" if as_self else id)
-	return _offer_entries(offered, is_object)
+	return _offer_entries(observation, offered, is_object)
 
 
 ## One entry per offer, in the server's order; after an object's complete aiming offer, its "… at…".
-func _offer_entries(offered: Array, is_object: bool) -> Array:
+func _offer_entries(observation: MineWorldObservation, offered: Array, is_object: bool) -> Array:
 	var built: Array = []
 	for affordance in offered:
 		var type := String(affordance.get("action_type", ""))
@@ -243,7 +243,9 @@ func _offer_entries(offered: Array, is_object: bool) -> Array:
 			kind = "board"
 		elif intents.filled_by_world(type):
 			kind = "refused"
-		built.append(_entry(affordance, kind, Words.action(type, _names(affordance))))
+		var label := MineWorldBallotWords.label(affordance, func(component: String) -> Variant:
+			return observation.component_value(observation.observer(), component))
+		built.append(_entry(affordance, kind, label if label != "" else Words.action(type, _names(affordance))))
 		if is_object and kind == "complete" and aims:
 			built.append(_entry(affordance, "aim", Words.text("ui.throw-at", _names(affordance))))
 	return built

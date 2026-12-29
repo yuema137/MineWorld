@@ -127,6 +127,7 @@ wrote it.
 | `board_of` | `notice-board` (notices) | own | `[{id, topic, publisher, body, issued_at, valid_until}]`, in the record's order |
 | `has_board` | `notice-board` | own | whether a board is disclosed at all |
 | `topics_of` | `subscriptions` (notices) | own | `[topic]` |
+| `followable_of` | `topics` (notices) | own | `[{topic, followed}]`, in the record's order |
 
 ### 4.1 Shapes, as the server writes them
 
@@ -208,6 +209,7 @@ S31-e's entries, the same in both clients:
 | `shop_board(listing, currency)` | a shop's board: up to four `trade.tag` lines, then `trade.tag.rest` |
 | `board_rows(obs, currency, clock)` | one row per notice of the board record: `{id, topic, publisher, title, lines}`; a `text` body is one line, a `prices` body one `board.row.price` line per price line |
 | `publishing_rows(obs, clock)` | one row per topic of the `topics` record that the observer may publish on: `{topic, title, lines, available, buttons}`; the lines are the world's limit (`per_day` in any 24 hours) and the observer's own posts (`issued`), or that there are none. Empty for somebody who may publish on nothing. The buttons are §5.7's |
+| `following_rows(obs)` | one row per topic of the `topics` record: `{topic, followed, title, lines, available, buttons}` (§5.8) |
 | `report(rows)` | the rows as the `TRADE` report prints them: buttons as `{label, action_type, complete, ask}` |
 
 A row whose offer the server marked unavailable is worded with `ui.unavailable` and is **kept**: its
@@ -307,6 +309,22 @@ A client composes a text notice from its notice board, never from the menu, wher
   nothing. A text accepted while the line was open again with it is not kept once more. `reset()`, for another
   world, closes the line when the form's question stands in it and drops the texts.
 
+### 5.8 Following a topic (#1045)
+
+Below the notices the board lists every topic of the observer's `topics` record, in the record's order, with whether
+they follow it (`subscribed`). `following_rows(obs)` gives one row per topic: `{topic, followed, title, lines,
+available, buttons}`. The buttons are the offers `BOARD_INPUTS` tags `unfollowed` for a topic not followed, and
+`followed` for one that is:
+
+```text
+"subscribe":   { "ask": [], "row": ["unfollowed"], "label": "board.follow" }
+"unsubscribe": { "ask": [], "row": ["followed"],   "label": "board.unfollow" }
+```
+
+Nothing is asked: a press sends `{ topic }`, the topic as the record names it, through the form's `send`. An offer
+the server marked unavailable keeps its button, worded with the reason, and every answer is shown like the others. A
+world that gives a person no `topics` record shows no such part. A topic has no title of its own yet (#1022).
+
 ## 6. The scan that holds the boundary
 
 `tests/acceptance/tests/client_rules.rs` check **e**, over every client script it reads (2D, 3D, the shared
@@ -327,7 +345,8 @@ The harnesses of both clients print, for the real-client test `tools/cli/tests/c
 
 ```text
 TRADE {subject, rows: MineWorldTrade.report(rows), t_ms}
-BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}], badge, t_ms}
+BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}],
+       following: [{topic, followed, title, buttons}], badge, t_ms}
 NOTICE {opened_with, t_ms}      the text the line held when a `board: write` step opened it
 BOARD_BOX {left, right, top, bottom, view: [w, h], content, lines, reached}
                                 where the open board is drawn, how high its content is, and how many of its

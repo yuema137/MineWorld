@@ -205,6 +205,10 @@ not fit it. Rejected for that reason (I-34f-7).
   114_06 (Getting up from chair). Stool set: the same three from 13_01–13_03 or 14_27/14_28. C1 picks the
   take and the frame range of each by viewing them, records the choice and the reason in the ledger, and
   picks again only if C3's gates refuse the first choice. A take is never edited to pass a gate.
+  **Correction 2026-12-29 (#1058):** the stool's `SitIdle` is 635–731 of 13_03 played there and back (`there_and_back`),
+  no longer the closest pair inside 580–895: that pair's poses differ by 25.7° at the head, which jumped at each round.
+  Every frame is still a recorded one (I-34f-7). The chair's loop has the same fault (9.7°) and no stretch of its take
+  is still enough; what to do there is the operator's question.
 - **Conversion.** `stand_from_bvh.py` becomes one script, `clip_from_bvh.py`, that applies the same steps
   (A-23) to named frame ranges and writes named actions; `stand_lib.glb` is re-made by it byte-equivalent,
   as its regression. Output: `assets/characters/sit_lib.glb` (chair and stool actions), imported through

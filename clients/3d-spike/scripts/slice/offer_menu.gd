@@ -60,6 +60,9 @@ var _panel_signature := ""
 var _box: SliceHudPanel
 var _title: Label
 var _list: VBoxContainer
+## Hold the entries and what you have: a menu taller than the view scrolls (#1088).
+var _scroll: MineWorldFittedScroll
+var _have_scroll: MineWorldFittedScroll
 var _keys: MineWorldMenuKeys
 var _have: SliceHudPanel
 var _have_list: VBoxContainer
@@ -76,13 +79,17 @@ func _ready() -> void:
 	column.add_child(_title)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 0)
-	column.add_child(_list)
+	_scroll = MineWorldFittedScroll.new(_list)
+	column.add_child(_scroll)
+	_box.scrolls(_scroll)
 	_keys = MineWorldMenuKeys.new(_list)
 	add_child(_box)
 	_have = SliceHudPanel.new(func(_size: Vector2, _view: Vector2) -> Vector2: return _right_of(_box))
 	_have_list = VBoxContainer.new()
 	_have_list.add_theme_constant_override("separation", 2)
-	_have.add_child(_have_list)
+	_have_scroll = MineWorldFittedScroll.new(_have_list)
+	_have.add_child(_have_scroll)
+	_have.scrolls(_have_scroll)
 	add_child(_have)
 	_box.visible = false
 	_have.visible = false
@@ -123,6 +130,7 @@ func open(id: String) -> void:
 	_box.visible = true
 	_have.visible = _self
 	_keys.opened()
+	_scroll.scroll_vertical = 0
 	refresh(link.client.latest)
 	if is_open() and not was_open:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -164,7 +172,7 @@ func refresh(obs: MineWorldObservation) -> void:
 		close()
 		return
 	var offered: Array = obs.affordances("", "" if _self else subject)
-	entries = _build(offered)
+	entries = _build(obs, offered)
 	var signature := JSON.stringify(entries.map(func(e: Dictionary) -> Array:
 		return [e["label"], e["enabled"], e["available"]]))
 	if signature != _signature:
@@ -184,7 +192,7 @@ func refresh(obs: MineWorldObservation) -> void:
 ## views" report's `affordances` (PR 16e, `clients/protocol/ADOPTION.md` §7; 2D's `entries_for`).
 func entries_for(obs: MineWorldObservation, id: String) -> Array:
 	var as_self := id == link.client.observer
-	return _build(obs.affordances("", "" if as_self else id))
+	return _build(obs, obs.affordances("", "" if as_self else id))
 
 
 ## The player chose entry `index` (a click, Enter, or the harness -- one path). Reads no verdict.
@@ -211,7 +219,7 @@ func choose(index: int) -> String:
 
 ## Entries for the offers, in their order. Asks `intents` what it composes; reads no verdict itself
 ## (`_entry` does).
-func _build(offered: Array) -> Array:
+func _build(obs: MineWorldObservation, offered: Array) -> Array:
 	var built: Array = []
 	for affordance in offered:
 		var type := String(affordance.get("action_type", ""))
@@ -228,20 +236,23 @@ func _build(offered: Array) -> Array:
 			kind = "board"
 		elif SliceIntents.filled_by_world(type):
 			kind = "refused"
-		var entry := _entry(affordance, kind)
+		var entry := _entry(obs, affordance, kind)
 		entry["index"] = built.size()
 		built.append(entry)
 	return built
 
 
 ## One entry: what the affordance is, the server's verdict on it as data, and its label.
-func _entry(affordance: Dictionary, kind: String) -> Dictionary:
+func _entry(obs: MineWorldObservation, affordance: Dictionary, kind: String) -> Dictionary:
 	var type := String(affordance.get("action_type", ""))
 	var available := bool(affordance.get("available", false))
 	var reason: Variant = affordance.get("unavailable_reason")
 	var about := about_of(affordance)
 	var target: Variant = affordance.get("target")
-	var label := things.action_label(type, "" if target == null else String(target), about)
+	var label := MineWorldBallotWords.label(affordance,
+		func(component: String) -> Variant: return obs.component_value(obs.observer(), component))
+	if label == "":
+		label = things.action_label(type, "" if target == null else String(target), about)
 	var shown := label
 	if kind == "unsupported":
 		shown = MineWorldText.text("ui.unsupported", {"label": label})
@@ -278,6 +289,7 @@ static func about_of(affordance: Dictionary) -> String:
 
 func _draw() -> void:
 	_title.text = MineWorldText.text("ui.self") if _self else link.shown_text(subject)
+	var reading := _scroll.scroll_vertical
 	_keys.redraw()
 	for child in _list.get_children():
 		_list.remove_child(child)
@@ -303,8 +315,13 @@ func _draw() -> void:
 		var index: int = entry["index"]
 		button.pressed.connect(func() -> void: choose(index))
 		_list.add_child(button)
+		SliceHudPanel.wrap(button)
 		_keys.drew(button, entry)
 	_keys.drawn()
+	# After the focus, which scrolls to its line: the world's next answer must not take the player's place in the list.
+	# While the menu opens the focus leads: Enter must not do an act that is out of sight.
+	if not _keys.is_opening():
+		_scroll.set_deferred(&"scroll_vertical", reading)
 
 
 func _draw_panels() -> void:
@@ -312,9 +329,14 @@ func _draw_panels() -> void:
 		_have_list.remove_child(child)
 		child.queue_free()
 	for p in panels:
-		_have_list.add_child(_label(p["title"], TITLE_PX))
+		_add_wrapped(_label(p["title"], TITLE_PX))
 		for row in p["rows"]:
-			_have_list.add_child(_label("    " + row, ENTRY_PX))
+			_add_wrapped(MineWorldIndent.indented(_label(row, ENTRY_PX)))
+
+
+func _add_wrapped(line: Label) -> void:
+	_have_list.add_child(line)
+	SliceHudPanel.wrap(line)
 
 
 func _label(text: String, size: int) -> Label:
