@@ -819,9 +819,8 @@ honest picture of a fast-forwarded world. A `move` ends the walk (`walk-ended { 
 
 **A player's keys** remain client physics reported by `move`. A client that moves its player at
 `own speed_mm_s × time_scale` (`pr-research-parity.md` Q-RP-2 A) reports a `move` every
-`max(500 mm, drawn speed ÷ 8 per second)`, never more than 1 900 mm ahead of the last accepted position, and while a key
-is held never two strides within a tenth of a second (a report on release, or of a crossing, may follow sooner),
-so that every request stays within `MAX_STRIDE` and below a budget of 10 requests per second. With
+`max(500 mm, drawn speed ÷ 8 per second)`, never more than 1 900 mm ahead of the last accepted position, and never two
+within a tenth of a second, so that every request stays within `MAX_STRIDE` and below a budget of 10 requests per second. With
 `MAX_STRIDE` 2 m and that budget no budgeted client walks faster than 20 m/s of wall time. The reference clients
 (`MineWorldKeyReports`) go at most 1 900 mm in a tenth of a second and one frame, about 16 m/s at 60 frames a second (2D at 30
 frames: 13.5): above 12× (2D at 30 frames: above 10×), and with the run key from 6× on, the

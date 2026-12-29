@@ -844,8 +844,8 @@ class ExecutionTests(unittest.TestCase):
 
     def test_a_client_check_that_can_skip_is_judged_wherever_it_runs(self):
         """#720: every client script that prints a `SKIP` line is named only by tests that hand its output to
-        `godot2d::no_skip`, which fails on it in CI (its own test: `a_skipped_case_fails_in_ci_and_only_there`). The seat
-        probe's skips are ci_seat3d.py's to judge."""
+        `godot2d::no_skip` (on a line of its own, so not commented out), which fails on it in CI (its own test:
+        `a_skipped_case_fails_in_ci_and_only_there`). The seat probe's skips are ci_seat3d.py's to judge."""
         clients, tests = ci_layer.ROOT / "clients", ci_layer.ROOT / "tools" / "cli" / "tests"
         skips = {p.name for p in clients.rglob("*.gd")
                  if re.search(r'print\w*\(\s*"\s*SKIP(?!PED \{)', p.read_text(encoding="utf-8"))}
@@ -856,7 +856,7 @@ class ExecutionTests(unittest.TestCase):
         for script in sorted(skips):
             runs = [name for name, text in sources.items() if script in text]
             self.assertTrue(runs, f"{script} prints SKIP and no test runs it")
-            self.assertEqual([n for n in runs if "godot2d::no_skip(script, &out);" not in sources[n]], [], script)
+            self.assertEqual([n for n in runs if "\n    godot2d::no_skip(script, &out);\n" not in sources[n]], [], script)
         helper = (tests / "godot2d" / "mod.rs").read_text(encoding="utf-8")
         self.assertIn('    judge_skips(script, out, std::env::var_os("CI").is_some());\n', helper)
 
