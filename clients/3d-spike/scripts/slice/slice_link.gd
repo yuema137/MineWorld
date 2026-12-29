@@ -856,9 +856,7 @@ func press_e() -> void:
 ## Put the body where the world holds it, and take that as correction's baseline: on the first view, and after standing
 ## up, when the drawn body and the server's `at` differ on purpose (SD-34f-5).
 func _put_body(place: String, local: Variant) -> void:
-	player.global_position = to_scene(place, local) + Vector3(0, 0.02, 0)
-	player.velocity = Vector3.ZERO
-	player.end_glide()
+	player.put(on_drawn_ground(to_scene(place, local)))
 	doorway.forget()
 	_last_pos = player.global_position
 	# The facing it stands in is the baseline too: a body placed and never turned has nothing to report. Left at 0,

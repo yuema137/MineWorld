@@ -243,6 +243,18 @@ fn the_players_way_to_a_seat_and_back() {
     );
 }
 
+/// #1180: put somewhere by the world, the player stands on the ground drawn there in that very frame, soles and view.
+#[test]
+#[ignore = "starts Godot"]
+fn a_player_put_somewhere_stands_on_the_ground_there() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/player_placed_check.gd",
+        "player_placed_check: PASS",
+    );
+}
+
 /// #1070: a movement key held while the player gets up: no frame puts the player back, near a server and far from it, on a
 /// seat left by the recorded clip and on seats left in one frame.
 #[test]

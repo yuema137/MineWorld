@@ -847,6 +847,12 @@ func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := 
 			_posture.grip_weight = 1.0 - smoothstep(0.0, 0.5 * _walk_mps, blend)
 
 
+## This body was put `by` further in one go: its feet look for their ground there now, and not at the next physics tick.
+func moved(by: Vector3) -> void:
+	if _feet:
+		_feet.moved(by)
+
+
 ## The animation has written this frame's pose: a leg or arm limit waiting for a new gait's first pose starts from it.
 func _on_animated() -> void:
 	if _arms:
