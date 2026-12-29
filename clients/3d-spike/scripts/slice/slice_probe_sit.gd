@@ -234,8 +234,11 @@ func _sit_by_e(link: SliceLink, case: String, point: String, wait: float) -> boo
 		case, "the sitting-down never ended (%s)" % [link.player_seat.log])
 
 
-## The first-person eye as drawn in each frame of the near case's sit: [milliseconds, metres above the player].
-var _eyes: Array[Vector2] = []
+## The first-person eye as drawn in each frame of the near case's sit: [milliseconds, metres above the player, seconds the
+## engine gave the frame that drew it]. `process_frame` comes before the bodies are animated, so what is seen then was
+## drawn in the frame before, and moved for that frame's time, not for the time since the last look.
+var _eyes: Array[Vector3] = []
+var _frame_s := 0.0
 ## Meanwhile, drawn while held by the seat: the frames in which the body was measured, and the seconds until it had
 ## visibly begun to go down (-1: not yet).
 var _measured_frames := 0
@@ -244,7 +247,9 @@ var _down_after_s := -1.0
 
 
 func _watch_eye() -> void:
-	_eyes.append(Vector2(Time.get_ticks_msec(), player.rig.first_person.global_position.y - player.global_position.y))
+	_eyes.append(Vector3(Time.get_ticks_msec(), player.rig.first_person.global_position.y - player.global_position.y,
+		_frame_s))
+	_frame_s = get_process_delta_time()
 	if not player.held:
 		return
 	var seat: HumanSeat = player.body.body.seat
@@ -257,6 +262,7 @@ func _watch_eye() -> void:
 func _watch(on: bool) -> void:
 	if on:
 		_eyes.clear()
+		_frame_s = 0.0
 		_measured_frames = 0
 		_held_s = 0.0
 		_down_after_s = -1.0
@@ -279,8 +285,8 @@ func _eye_path(case: String, standing: float, seated: float, cut: bool) -> void:
 			why = "is off the way"
 		elif way * (e.y - far) < -EYE_OFF_M:
 			why = "turned back from %.3f m on the way" % far
-		elif absf(e.y - last.y) > EYE_OFF_M + speed * (e.x - last.x) / 1000.0:
-			why = "jumped from %.3f m in %d ms on the way" % [last.y, e.x - last.x]
+		elif absf(e.y - last.y) > EYE_OFF_M + speed * e.z:
+			why = "jumped from %.3f m in a frame of %d ms on the way" % [last.y, roundi(e.z * 1000.0)]
 		if not _sit_check(why == "", case, "the eye at %.3f m, %d ms after E, %s from %.3f m to %.3f m" % [e.y,
 				e.x - _eyes[0].x, why, standing, seated]):
 			return
