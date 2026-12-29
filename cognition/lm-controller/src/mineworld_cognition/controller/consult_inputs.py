@@ -65,7 +65,7 @@ def prepare(
     `holding`: the seat holds a decided line until the floor is free (the hosted seat, CC-d §4.4; `Situation.of`).
     `unmet` and `reasons`: as `ConsultInput`'s."""
     names = NameBook.load(store)
-    trigger = with_talking(store, trigger)
+    trigger = with_name(names, with_talking(store, trigger))
     situation = Situation.of(
         observation,
         names,
@@ -124,7 +124,7 @@ def prepare(
             persona=persona,
             situation=situation,
             memory=memory,
-            trigger=trigger,
+            trigger=trigger.logged(situation),
             observation=observation,
             attributes=attributes,
             shuffle_people=controller.shuffle_people,
@@ -141,6 +141,13 @@ def prepare(
         world_at=world_at,
         defects=tuple(recalled.defects),
     )
+
+
+def with_name(names: NameBook, trigger: Trigger) -> Trigger:
+    """`trigger` with the name I know its speaker by, when somebody spoke to me and I know it."""
+    if trigger.kind != "spoken_to" or trigger.speaker is None:
+        return trigger
+    return trigger.model_copy(update={"name": names.name(trigger.speaker)})
 
 
 def with_talking(store: SeatView, trigger: Trigger) -> Trigger:

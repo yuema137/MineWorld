@@ -69,7 +69,7 @@ from mineworld_cognition.controller.parts_choice import (
     parse_parts,
 )
 from mineworld_cognition.controller.parts_prompt import PartsNote, parts_request
-from mineworld_cognition.controller.prompt import offer_text, shown_situation
+from mineworld_cognition.controller.prompt import offer_text, shown_situation, unusable
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.validate import (
     Attempt,
@@ -275,7 +275,7 @@ class _Parts:
             half.tries += 1
             half.proposal = half.request = None
         if isinstance(choice, ContentFailure):
-            why = f"That answer was not usable: {choice.reason}: {choice.detail}."
+            why = unusable("That answer", choice.reason, choice.detail)
             for half in asked:
                 self._came_back(half, "content", from_content(choice), why)
             return
@@ -421,6 +421,7 @@ class _Parts:
             heard=self._input.trigger.words,
             locale=self._input.locale,
             names_in=self._names_in(),
+            gone=self._input.trigger.gone(self._shown),
         )
 
     def _settled(self, half: _Half, verdict: Judged | None) -> Proposal | None:
@@ -653,7 +654,7 @@ def _wanted(part: PartName, choice: PartsChoice, shown: Situation) -> str | None
 
 
 def _unusable(half: _Half, failure: ContentFailure) -> str:
-    return f"{NOUN[half.part]} was not usable: {failure.reason}: {failure.detail}."
+    return unusable(NOUN[half.part], failure.reason, failure.detail)
 
 
 def _action_type(half: _Half) -> ActionTypeId | None:
