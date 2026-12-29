@@ -243,6 +243,19 @@ fn the_players_way_to_a_seat_and_back() {
     );
 }
 
+/// #1070: a movement key held while the player gets up: no frame puts the player back, near a server and far from it, on a
+/// seat left by the recorded clip and on seats left in one frame.
+#[test]
+#[ignore = "starts Godot"]
+fn getting_up_with_a_key_held_never_goes_back() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/stand_up_check.gd",
+        "stand_up_check: PASS",
+    );
+}
+
 /// #1104: when the connection ends for good, the one line the player reads says so, and what became of each request and of a
 /// typed line that waited (`clients/3d-spike/scripts/checks/connection_end_check.gd`).
 #[test]
@@ -307,6 +320,18 @@ fn a_held_key_waits_before_a_refused_doorway_in_2d() {
     );
 }
 
+/// #1108: while a menu is open the arrow keys move through its entries and do not walk the player; the letters do walk
+/// (`clients/2d/scripts/harness/menu_arrows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_arrow_keys_belong_to_an_open_menu_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/menu_arrows_check.gd",
+        "menu_arrows_check: PASS",
+    );
+}
+
 /// #1050: held keys walk on at every time scale the host offers, and ask within the server's published numbers
 /// (`clients/2d/scripts/harness/key_reports_check.gd`).
 #[test]
@@ -356,6 +381,18 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
     );
 }
 
+/// The texts of a drawn sign stand apart, and a departures board's texts stay on it
+/// (`clients/3d-spike/scripts/checks/sign_lines_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn no_two_lines_of_a_sign_overlap() {
+    run(
+        THREE_D,
+        "res://scripts/checks/sign_lines_check.gd",
+        "sign_lines_check: PASS",
+    );
+}
+
 /// #1030: a person who is no longer perceived is no longer drawn, also in a world where a place has no drawn door;
 /// one who turns round in a doorway is drawn once (#1078)
 /// (`clients/3d-spike/scripts/checks/leave_view_check.gd`).
@@ -384,6 +421,31 @@ fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
     );
 }
 
+/// #1149: on a slope a drawn rail falls with the ground, and so does what the camera meets of it
+/// (`clients/3d-spike/scripts/checks/rail_slope_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_rail_on_a_slope_falls_with_the_ground() {
+    run(
+        THREE_D,
+        "res://scripts/checks/rail_slope_check.gd",
+        "rail_slope_check: PASS",
+    );
+}
+
+/// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
+/// boulder of Lakeside stands on the ground drawn under it
+/// (`clients/3d-spike/scripts/checks/things_on_ground_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn what_lakeside_draws_stands_on_the_ground_under_it() {
+    run(
+        THREE_D,
+        "res://scripts/checks/things_on_ground_check.gd",
+        "things_on_ground_check: PASS",
+    );
+}
+
 /// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
 /// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
 /// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).
@@ -394,6 +456,18 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
         THREE_D,
         "res://scripts/checks/shell_door_walls_check.gd",
         "shell_door_walls_check: PASS",
+    );
+}
+
+/// #1149: a piece drawn by repeating a model, as Lakeside's bread racks, stays on the footprint the world gives it, and
+/// what stands on it stands on a board (`clients/3d-spike/scripts/checks/furniture_runs_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_run_of_furniture_stays_on_its_footprint() {
+    run(
+        THREE_D,
+        "res://scripts/checks/furniture_runs_check.gd",
+        "furniture_runs_check: PASS",
     );
 }
 

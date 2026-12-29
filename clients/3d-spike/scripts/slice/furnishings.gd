@@ -8,7 +8,7 @@
 ##
 ##     kind bound              -> the bound model, centred on `at`, yaw = front - facing; with
 ##                                `repeat: true` copied along its solids' longer side to fill it
-##     kind bound to a `form`  -> a generic form (`table`, `hull`) built over its own solids in the
+##     kind bound to a `form`  -> a generic form (`table`, `hull`, `stone`) built over its own solids in the
 ##                                binding's material, for a piece the model library has no model of
 ##     a `.`-prefix bound      -> that binding (`chair.painted` -> `chair`)
 ##     nothing bound           -> a plain box over each of its solids, and an `unbound` row in the
@@ -81,7 +81,7 @@ func observe(obs: MineWorldObservation, layout: SliceLayout, world_root: Node3D)
 	# read through the shared sit module, the one client code that names the posture component (I-e-4)
 	var seats: Variant = MineWorldSitRule.disclosed_of(obs)
 	sit_points[here] = seats if typeof(seats) == TYPE_ARRAY else []
-	_build_into(world_root, here, shape, layout.to_scene(here, {"x": 0, "y": 0}))
+	_build_into(world_root, here, shape, layout.to_scene(here, {"x": 0, "y": 0}), layout.depiction)
 	return true
 
 
@@ -150,7 +150,8 @@ func draw_parsed(parent: Node3D, parsed: Dictionary, origin: Vector3) -> String:
 	return place
 
 
-func _build_into(parent: Node3D, place: String, shape: Dictionary, origin: Vector3) -> void:
+func _build_into(parent: Node3D, place: String, shape: Dictionary, origin: Vector3,
+		depiction: SliceDepiction = null) -> void:
 	if nodes.has(place) and is_instance_valid(nodes[place]):
 		(nodes[place] as Node).queue_free()
 	var root := parent.get_node_or_null(NODE_NAME) as Node3D
@@ -164,15 +165,17 @@ func _build_into(parent: Node3D, place: String, shape: Dictionary, origin: Vecto
 	nodes[place] = node
 	_built_from[place] = shape
 	_origins[place] = origin
-	rows[place] = build(node, place, shape, origin)
+	rows[place] = build(node, place, shape, origin, depiction)
 	var dir := dump_dir()
 	if dir != "":
 		dump(dir, place)
 
 
-## Draws every furnishing of `shape` under `node`, the place's frame origin at `origin`. Returns the
-## FURNISHED rows: { key, kind, bound, model, at (scene), yaw, unbound }.
-func build(node: Node3D, place: String, shape: Dictionary, origin: Vector3) -> Array:
+## Draws every furnishing of `shape` under `node`, the place's frame origin at `frame`. A place's floor
+## is flat and the terrain drawn there need not be: each piece stands on what `depiction` draws under
+## it (`foot_of`). Returns the FURNISHED rows: { key, kind, bound, model, at (scene), yaw, unbound }.
+func build(node: Node3D, place: String, shape: Dictionary, frame: Vector3,
+		depiction: SliceDepiction = null) -> Array:
 	var out := []
 	var list: Variant = shape.get("furnishings", [])
 	if typeof(list) != TYPE_ARRAY:
@@ -184,6 +187,7 @@ func build(node: Node3D, place: String, shape: Dictionary, origin: Vector3) -> A
 		var key := String(f.get("key", ""))
 		var kind := String(f.get("kind", ""))
 		var bound := resolve(kind)
+		var origin := Vector3(frame.x, foot_of(frame, shape, key, depiction), frame.z)
 		var at := origin + MineWorldSpace.to_3d(f.get("at", {}))
 		at.y = origin.y
 		var row := {"key": key, "kind": kind, "bound": bound, "at": at, "unbound": bound == ""}
@@ -226,6 +230,26 @@ func build(node: Node3D, place: String, shape: Dictionary, origin: Vector3) -> A
 	if out.any(func(r: Dictionary) -> bool: return String(r.get("model", "")).begins_with("piece:")):
 		SliceBatch.merge(node)
 	return out
+
+
+## The height (scene y) furnishing `key` of `shape` stands at, the place's frame origin at `frame`: the
+## lowest terrain `depiction` draws under its middle and its solids' corners, so that on a slope no side of
+## it hangs in the air. The place's floor where no terrain is drawn. It is the terrain in a room too: in a
+## world with terrain whose rooms' floors lie off it, this must learn the room's floor first (none does).
+static func foot_of(frame: Vector3, shape: Dictionary, key: String, depiction: SliceDepiction) -> float:
+	if depiction == null or is_nan(depiction.terrain_under(frame.x, frame.z)):
+		return frame.y
+	var under: Array[Vector3] = []
+	for f in shape.get("furnishings", []):
+		if typeof(f) == TYPE_DICTIONARY and String(f.get("key", "")) == key:
+			under.append(frame + MineWorldSpace.to_3d(f.get("at", {})))
+	for s in _named(shape.get("solids", []) if under.size() > 0 else [], key):
+		var box: Array = _solid_box(s, frame)
+		for x in [-0.5, 0.5]:
+			for z in [-0.5, 0.5]:
+				under.append((box[0] as Vector3) + Vector3(box[1] * x, 0.0, box[2] * z))
+	var heights := under.map(func(p: Vector3) -> float: return depiction.terrain_under(p.x, p.z))
+	return frame.y if heights.is_empty() else heights.min()
 
 
 ## The solids that name furnishing `key`.
@@ -274,6 +298,8 @@ func _repeat(node: Node3D, m: Node3D, b: Dictionary, own: Array, origin: Vector3
 ##   bench  the same, a backless seat: a sitter may face either side of it
 ##   hull   a boat's hull on a cradle: the solid's footprint tapered to a bow on the side it faces,
 ##          the cradle's two chocks `cradle_m` tall under it
+##   stone  a boulder that fills the solid from side to side and up to its height, `sunk_m` deep in the
+##          ground; each has a shape of its own, by its place
 ## Returns the node the piece hangs under.
 func _form(node: Node3D, form: String, b: Dictionary, own: Array, origin: Vector3, yaw: float) -> Node3D:
 	var piece := Node3D.new()
@@ -295,9 +321,23 @@ func _form(node: Node3D, form: String, b: Dictionary, own: Array, origin: Vector
 						Build.box(piece, at, Vector3(leg, h - top, leg), mat)
 			"hull":
 				_hull(piece, c, box[1], box[2], h, float(b.get("cradle_m", 0.3)), yaw, mat)
+			"stone":
+				_stone(piece, c, Vector3(box[1], h, box[2]), float(b.get("sunk_m", 0.1)), mat)
 			_:
 				Build.box(piece, c + Vector3(0, h * 0.5, 0), Vector3(box[1], h, box[2]), mat)
 	return piece
+
+
+## A stone over the footprint of `size` about `c`, as high as `size`, its foot `sunk` below `c`.
+static func _stone(g: Node3D, c: Vector3, size: Vector3, sunk: float, mat: Material) -> void:
+	var stone := MeshInstance3D.new()
+	stone.mesh = Props.boulder_mesh(roundi(c.x * 10.0) * 31 + roundi(c.z * 10.0))
+	stone.material_override = mat
+	var drawn := stone.mesh.get_aabb()
+	var fit := (size + Vector3.UP * sunk) / drawn.size
+	stone.transform = Transform3D(Basis.from_scale(fit), c + Vector3.UP * (size.y - sunk) * 0.5 - drawn.get_center() * fit)
+	g.add_child(stone)
+	Build.camera_hull(g, AABB(c - Vector3(size.x, 0.0, size.z) * 0.5, size))
 
 
 ## A hull over a footprint of `w` x `d` (scene x, z), `h` tall, standing on a cradle `cradle` tall; the
@@ -529,11 +569,13 @@ static func dump_dir() -> String:
 ## the indices of the disclosed solids that name it, its dressing likewise, and the shell solids.
 func dump(dir: String, place: String) -> void:
 	var shape: Dictionary = _built_from[place]
-	var origin: Vector3 = _origins[place]
+	var frame: Vector3 = _origins[place]
 	var node: Node3D = nodes[place]
 	var solids: Array = shape.get("solids", []) if typeof(shape.get("solids")) == TYPE_ARRAY else []
 	var pieces := []
 	for r in rows[place]:
+		# heights count from what the piece stands on (`foot_of`), as its solids' do
+		var origin := Vector3(frame.x, (r["at"] as Vector3).y, frame.z)
 		var named := []
 		for i in range(solids.size()):
 			if typeof(solids[i]) == TYPE_DICTIONARY and String(solids[i].get("furnishing", "")) == r["key"]:

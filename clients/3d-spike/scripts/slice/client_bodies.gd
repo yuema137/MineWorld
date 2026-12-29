@@ -93,8 +93,11 @@ static func build(where: String, shape: Dictionary, passages: Array, layout: Sli
 			# would probably slide over a solid, and this stops the body; the bundled worlds have none under 213 mm.
 			_box(root, where, layout, base_y, _mm(s.get("min", {})), _mm(s.get("max", {})), 0.0,
 				maxf(height, WALL_TALL), "Solid%d" % i)
-			# a solid is drawn (SliceFurnishings, I-FD-5), so the camera boom meets it, at its own height
-			_box(root, where, layout, base_y, _mm(s.get("min", {})), _mm(s.get("max", {})), 0.0, height,
+			# a solid is drawn (SliceFurnishings, I-FD-5), so the camera boom meets it, at its own height and where
+			# its piece is drawn: on the terrain, if there is one
+			var foot := SliceFurnishings.foot_of(layout.to_scene(where, {"x": 0, "y": 0}), shape,
+				String(s.get("furnishing", "")), layout.depiction)
+			_box(root, where, layout, foot, _mm(s.get("min", {})), _mm(s.get("max", {})), 0.0, height,
 				"Solid%dSeen" % i, Build.LAYER_CAMERA)
 			i += 1
 	return root

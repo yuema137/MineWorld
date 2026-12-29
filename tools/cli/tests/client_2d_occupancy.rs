@@ -252,15 +252,15 @@ async fn held_keys_walk_on_at_every_time_scale() {
         let walked = &evidence(&lines, "keys_walked")[0];
         let [m, s] = ["m", "s"].map(|key| walked[key].as_f64().expect("a number"));
         println!("MEASURED keys at {scale}x: {m:.2} m in {s:.2} s at {speed:.2} m/s");
-        assert!(
-            m >= (0.5 * speed * s).min(6.0),
-            "{scale}x: {m:.2} m in {s:.2} s at {speed:.2} m/s"
-        );
         let limited: Vec<Value> = tagged(&lines, "RESULT ")
             .into_iter()
             .filter(|answer| answer["refused"] == "rate_limited")
             .collect();
         assert!(limited.is_empty(), "{scale}x: {limited:?}");
+        assert!(
+            m >= (0.5 * speed * s).min(6.0),
+            "{scale}x: {m:.2} m in {s:.2} s at {speed:.2} m/s"
+        );
     }
 }
 
