@@ -373,6 +373,8 @@ func _hold_input(hold: bool) -> void:
 	player.scripted_look = _look_before[1]
 	if link != null:
 		link.set_process_unhandled_input(true)
+	if offer_menu != null:
+		offer_menu.set_process_unhandled_input(true)
 
 
 ## The menu in this client's light-on-dark HUD colours.
@@ -919,7 +921,7 @@ var _hud_badge: Label = null
 
 
 func _trade() -> void:
-	trade = MineWorldTrade.new(SliceIntents.TRADE_INPUTS, link.things.name_of,
+	trade = MineWorldTrade.new(SliceIntents.TRADE_INPUTS.merged(SliceIntents.BOARD_INPUTS), link.things.name_of,
 		func(reason: Variant) -> String:
 			var said: Variant = SliceThings.reason_words(reason)
 			return MineWorldText.text(said.key, said.args) if said is MineWorldText.Ref else String(said))
@@ -994,7 +996,9 @@ func _talk_line() -> void:
 		offer_menu.set_process_unhandled_input(false))
 	talk_line.closed.connect(func() -> void:
 		_hold_input(false)
-		if _holds == 0:
-			offer_menu.set_process_unhandled_input(true)
-			if player.look_enabled:
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+		if _holds == 0 and player.look_enabled:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	board_panel.form = MineWorldNoticeForm.new(talk_line.line, func(offered: Dictionary, input: Dictionary) -> String:
+		return link.intents.compose_notice(link.client, offered, input, link.actor_location()))
+	link.client.resolved.connect(func(token: String, _id: String, result: Variant) -> void:
+		board_panel.form.answered(token, result))

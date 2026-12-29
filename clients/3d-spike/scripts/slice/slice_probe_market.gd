@@ -228,7 +228,8 @@ func _wire(link: SliceLink, menu: SliceOfferMenu) -> void:
 			print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 				return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
 				"publishing": slice.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
-				return {"topic": r["topic"], "lines": Array(r["lines"])}),
+				return {"topic": r["topic"], "lines": Array(r["lines"]),
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 				"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -300,9 +301,11 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("trade"):
 		return await _trade(i, step, link, menu)
 	if step.has("board"):
+		if String(step["board"]) in ["write", "draft"]:
+			return await _write(i, step, link)
 		await _press(KEY_N)
 		await _hold(0.3)
-		_print_board_box()
+		await _print_board_box()
 		return ""
 	if step.has("hud"):
 		var shown: Dictionary = slice.price_boards.report() if slice.price_boards != null else {}
@@ -322,12 +325,15 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	return "unknown step %s" % JSON.stringify(step)
 
 
-## Reports where the open board is drawn and how large the view is.
+## Reports where the open board is drawn, how large the view is, and how many of its lines can be reached.
 func _print_board_box() -> void:
 	if slice.board_panel.is_open():
 		var box: Rect2 = slice.board_panel.box_rect()
-		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x,
-			"view": get_viewport().get_visible_rect().size.x}))
+		var view := get_viewport().get_visible_rect().size
+		var seen: Dictionary = await slice.board_panel.scroll.scrolled_into_sight()
+		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x, "top": box.position.y,
+			"bottom": box.end.y, "view": [view.x, view.y], "content": slice.board_panel.scroll.content.size.y,
+			"lines": seen["lines"], "reached": seen["reached"]}))
 
 
 ## The trade steps (S31-e §5.12), 13b's format: the panel opens with B or Tab; a press goes through
@@ -383,6 +389,61 @@ func _trade(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> 
 				"panels": _plain(link.things.panels(link.client.latest))}))
 			return ""
 	return "unknown trade step %s" % JSON.stringify(step)
+
+
+## Writes a notice from the open board through the button and the typed line, as a player does (#1021): the same
+## step as the 2D client's. Prints `NOTICE {opened_with, t_ms}`: the text the line held when it opened.
+func _write(i: int, step: Dictionary, link: SliceLink) -> String:
+	var line: MineWorldLineInput = slice.talk_line.line
+	var r: int = slice.board_panel.publishing.find_custom(func(row: Dictionary) -> bool: return row["topic"] == step["topic"])
+	slice.board_panel.press(r, 0)
+	if not line.is_open():
+		return "the board asks for no text on %s" % step["topic"]
+	print("NOTICE ", JSON.stringify({"opened_with": line.typed(), "t_ms": Time.get_ticks_msec()}))
+	var sent_before := _requests.size()
+	if String(step["board"]) == "draft":
+		line._line.text = String(step["text"])
+		return ""
+	if step.get("keys", false):
+		await _type_with_keys(line, String(step["text"]), String(step["minutes"]))
+	else:
+		line.type_and_send(String(step.get("text", line.typed())))
+		line.type_and_send(String(step["minutes"]))
+	if _requests.size() == sent_before:
+		return "nothing was sent"
+	var token: String = _requests[_requests.size() - 1]["token"]
+	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
+		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
+	var seen := _observations
+	await _until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
+
+
+## Both questions of a notice on a real keyboard: every letter a key down and up through the engine's input, a `d`
+## (a walk key) held for a second, Enter after each. Prints `TYPED {text, minutes, moved_mm, open}`: what the line
+## held before each Enter, how far the body went, and whether the line is still open after the second.
+func _type_with_keys(line: MineWorldLineInput, text: String, minutes: String) -> void:
+	var at := player.global_position
+	await _keyboard(text)
+	var first := line.typed()
+	await _press(KEY_ENTER)
+	await _keyboard(minutes)
+	var second := line.typed()
+	await _press(KEY_ENTER)
+	print("TYPED ", JSON.stringify({"text": first, "minutes": second,
+		"moved_mm": roundi(at.distance_to(player.global_position) * 1000.0), "open": line.is_open()}))
+
+
+func _keyboard(said: String) -> void:
+	for letter in said:
+		var code := OS.find_keycode_from_string(letter.to_upper())
+		_type_key(code, letter, true)
+		await _frames(1)
+		if letter == "d":
+			await _hold(1.0)
+		_type_key(code, letter, false)
+		await _frames(1)
 
 
 ## A key press and its release, through the engine's input, as a keyboard sends them.

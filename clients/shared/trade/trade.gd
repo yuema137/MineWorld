@@ -184,14 +184,17 @@ static func topics_of(observation: Object) -> PackedStringArray:
 	return out
 
 
-## The topics the observer may publish on, in the record's order: `[{topic, per_day, issued}]`. `per_day` is
-## the world's limit in any 24 hours; `issued` the observer's own posts it may still count, oldest first.
+## The topics the observer may publish on, in the record's order: `[{topic, body, valid_min, valid_max, per_day,
+## issued}]`. `body` is the kind of notice; `valid_min` and `valid_max` say how long one may stand, in seconds;
+## `per_day` is the world's limit in any 24 hours; `issued` the observer's own posts it may still count, oldest first.
 static func publishing_of(observation: Object) -> Array:
 	var out: Array = []
 	for line in _array(observation.own_component(TOPICS).get("topics")):
 		if typeof(line) == TYPE_DICTIONARY and typeof(line.get("may_publish")) == TYPE_BOOL and line["may_publish"] \
 				and typeof(line.get("per_day")) in [TYPE_INT, TYPE_FLOAT]:
-			out.append({"topic": str(line.get("topic", "")), "per_day": int(line["per_day"]),
+			out.append({"topic": str(line.get("topic", "")), "body": str(line.get("body", "")),
+				"valid_min": int(line.get("valid_min", 0)), "valid_max": int(line.get("valid_max", 0)),
+				"per_day": int(line["per_day"]),
 				"issued": _array(line.get("issued")).map(func(at: Variant) -> int: return int(at))})
 	return out
 
@@ -380,19 +383,35 @@ func board_rows(observation: Object, currency: Dictionary, clock: Callable) -> A
 	return rows
 
 
-## What the board tells a publisher, per topic: `{topic, title, lines}` with the world's limit and the
-## observer's own last posts, worded; empty for somebody who may publish on nothing. Facts only: whether
-## another notice is allowed is the server's to say, so nothing here counts the posts or reads a clock.
+## What the board tells a publisher, per topic: `{topic, title, lines, available, buttons}` with the world's
+## limit and the observer's own last posts, worded; empty for somebody who may publish on nothing. Facts only:
+## whether another notice is allowed is the server's to say, so nothing here counts the posts or reads a clock.
+## A topic of text notices has a button per offer the client's table tags `topic` (#1021), which stays when the
+## server marked the offer unavailable; for another kind a line says that this client cannot write it (#1022).
 func publishing_rows(observation: Object, clock: Callable) -> Array:
+	var offers := _incomplete(observation, "", "topic")
 	return publishing_of(observation).map(func(mine: Dictionary) -> Dictionary:
 		var posts := MineWorldText.text("board.publish.none")
 		if not mine["issued"].is_empty():
 			posts = MineWorldText.text("board.publish.last",
 				{"times": ",  ".join(mine["issued"].map(func(at: int) -> String: return clock.call(at)))})
-		return {"topic": mine["topic"],
-			"title": MineWorldText.text("board.publish.title", {"topic": mine["topic"]}),
-			"lines": PackedStringArray([
-				MineWorldText.text("board.publish.limit", {"count": mine["per_day"]}), posts])})
+		var lines := PackedStringArray([MineWorldText.text("board.publish.limit", {"count": mine["per_day"]}), posts])
+		var written: bool = mine["body"] == "text"
+		if not written and not offers.is_empty():
+			lines.append(MineWorldText.text("board.publish.not-here"))
+		var row := {"topic": mine["topic"], "available": null, "buttons": [], "lines": lines,
+			"title": MineWorldText.text("board.publish.title", {"topic": mine["topic"]})}
+		for offered in offers if written else []:
+			var label := _label(offered, "")
+			row["available"] = bool(offered.get("available", false))
+			if not row["available"]:
+				label = MineWorldText.text("ui.unavailable", {"label": label,
+					"reason": reasons.call(offered.get("unavailable_reason"))})
+			var button := _button(label, offered, {"topic": mine["topic"]}, _asks(offered, "topic"))
+			# How long a notice may stand, for the question to show: whole minutes inside the record's bounds.
+			button["minutes"] = [ceili(mine["valid_min"] / 60.0), floori(mine["valid_max"] / 60.0)]
+			row["buttons"].append(button)
+		return row)
 
 
 ## Every row of `rows` as a report shows it: no affordance bodies; each button as `{label, action_type,

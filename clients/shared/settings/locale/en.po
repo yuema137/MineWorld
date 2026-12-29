@@ -512,6 +512,9 @@ msgstr "I sell"
 msgid "ui.in-trade-panel"
 msgstr "{label} — in the panel beside"
 
+msgid "ui.on-board"
+msgstr "{label} — on the notice board"
+
 msgid "ui.row.holding"
 msgstr "{item} × {count}"
 
@@ -660,6 +663,15 @@ msgstr "Your last posts: {times}"
 
 msgid "board.publish.none"
 msgstr "You have not posted here yet"
+
+msgid "board.publish.text"
+msgstr "Your notice on {topic}:"
+
+msgid "board.publish.minutes"
+msgstr "For how many minutes should it stand? ({least} to {most})"
+
+msgid "board.publish.not-here"
+msgstr "This client cannot write this kind of notice yet"
 
 msgid "board.badge"
 msgstr "{count} new"
