@@ -3,9 +3,10 @@
 //!
 //! ```text
 //! inert       the place has no shape                                     → None
-//! obstacles   every solid's footprint, every loose object's (a ball as its bounding square), and
-//!             the person to avoid (a disc of PERSON_RADIUS, as its square) — each grown by
-//!             M = PERSON_RADIUS + GAP + PLAN_MARGIN on every side; the floor shrunk by M
+//! obstacles   every solid's footprint and every loose object's (a ball as its bounding square), each
+//!             grown by M = PERSON_RADIUS + GAP + PLAN_MARGIN on every side; the floor shrunk by M
+//! people      each person to go round, as the round body they are (`round`), 2 × PERSON_RADIUS + GAP from
+//!             their centre: the distance the resolver itself keeps two people apart
 //! goal        inside a grown box or outside the shrunk floor → the nearest free point of the 50 mm
 //!             lattice (distance, then y, then x: entry's E3 order); none → Unreachable
 //! start       not free (in a grown box or outside the shrunk floor) → the same snap: the route first
@@ -59,6 +60,10 @@ pub const WAYPOINTS_MAX: usize = 64;
 /// How far every obstacle is grown, and the floor shrunk: R + GAP + PLAN_MARGIN, 310 mm at R 250 (360
 /// at R 300).
 const GROWN: i32 = PERSON_RADIUS.value() + GAP.value() + PLAN_MARGIN.value();
+
+/// The nearest two people's centres may be, by the resolver's own rule: two radii and the gap, 510 mm at
+/// R 250.
+const APART: i32 = 2 * PERSON_RADIUS.value() + GAP.value();
 impl Wayfinder for BodiesSystem {
     fn wayfinder_of(&self) -> mineworld_contracts::SystemId {
         Self::ID
@@ -119,7 +124,7 @@ impl Wayfinder for BodiesSystem {
         let shape = world.component::<PlaceShape>(place.entity_id())?;
         let room = shape.room();
         let objects = objects_in(world, place);
-        let boxes = obstacles(&room, &objects, &[], GROWN);
+        let boxes = obstacles(&room, &objects, GROWN);
         let floor = grow(room.floor, -GROWN);
         if floor.min.x > floor.max.x || floor.min.y > floor.max.y {
             return None;
@@ -161,7 +166,7 @@ fn as_planned(placed: &Placed) -> (BodyShape, LocalPosition) {
 }
 
 /// The most seated people one plan goes round: the nearest the walker first. Bounds the plan's cost
-/// (each adds a box and four corners to the visibility graph) however many sit in a place.
+/// (each adds two boxes and their corners to the visibility graph) however many sit in a place.
 const SEATED_MAX: usize = 16;
 
 /// Where the people held in place (`anchoring.rs`: seated, today) stand in the leg's place near its
@@ -218,7 +223,8 @@ pub fn route_in(
     route_among(shape, objects, from, to, avoid.as_slice())
 }
 
-/// [`route_in`], planning round every person standing at one of `avoid`.
+/// [`route_in`], planning round every person standing at one of `avoid`, as close as the resolver lets
+/// two people be: that is how a person gets out between others (ARC-75 amendment 3).
 fn route_among(
     shape: &PlaceShape,
     objects: &[(BodyShape, LocalPosition)],
@@ -227,7 +233,8 @@ fn route_among(
     avoid: &[LocalPosition],
 ) -> RouteAnswer {
     let room = shape.room();
-    let boxes = obstacles(&room, objects, avoid, GROWN);
+    let mut boxes = obstacles(&room, objects, GROWN);
+    boxes.extend(avoid.iter().flat_map(|at| round(point(*at), APART)));
     let floor = grow(room.floor, -GROWN);
     let height = to.z();
     let Some(path) = plan(&room, floor, &boxes, point(from), point(to)) else {
@@ -334,7 +341,7 @@ impl<'a> Starts<'a> {
                 self.objects.iter().map(as_planned).collect();
             (
                 grow(self.room.floor, -GROWN),
-                obstacles(self.room, &objects, &[], GROWN),
+                obstacles(self.room, &objects, GROWN),
             )
         });
         floor.min.x <= floor.max.x
@@ -344,14 +351,9 @@ impl<'a> Starts<'a> {
     }
 }
 
-/// Every obstacle of the plan, each grown by `by` on every side: the place's solids, its loose objects
-/// (a ball as its bounding square) and the person to avoid (a square of PERSON_RADIUS).
-fn obstacles(
-    room: &Room,
-    objects: &[(BodyShape, LocalPosition)],
-    avoid: &[LocalPosition],
-    by: i32,
-) -> Vec<Area> {
+/// Every thing in the way of the plan, each grown by `by` on every side: the place's solids and its
+/// loose objects (a ball as its bounding square).
+fn obstacles(room: &Room, objects: &[(BodyShape, LocalPosition)], by: i32) -> Vec<Area> {
     let square = |centre: Point, hx: i32, hy: i32| Area {
         min: Point::new(centre.x - hx, centre.y - hy),
         max: Point::new(centre.x + hx, centre.y + hy),
@@ -365,11 +367,26 @@ fn obstacles(
         let (hx, hy) = object.half_footprint();
         grow(square(point(*at), hx, hy), by)
     }));
-    for at in avoid.iter().copied() {
-        let r = PERSON_RADIUS.value();
-        boxes.push(grow(square(point(at), r, r), by));
-    }
     boxes
+}
+
+/// The disc of radius `clearance` round `at`, where a walker's centre may not be, covered by two boxes:
+///
+/// ```text
+///      ┌──┐       each reaches `clearance` one way and clearance ÷ √2, rounded up, the other way.
+///   ┌──┼──┼──┐    A point of the disc is within ÷ √2 of the centre on one axis at least, so one of
+///   │  │  │  │    the two holds it: no route comes nearer than `clearance`. The farthest corner is
+///   └──┼──┼──┘    √1.5 × clearance out (625 mm at 510), where a square's is √2 × (721 mm).
+///      └──┘
+/// ```
+fn round(at: Point, clearance: i32) -> [Area; 2] {
+    let half = (i64::from(clearance).pow(2) + 1) / 2;
+    let near = i32::try_from(ceil_length(half)).expect("shorter than the clearance");
+    let reaching = |x: i32, y: i32| Area {
+        min: Point::new(at.x - x, at.y - y),
+        max: Point::new(at.x + x, at.y + y),
+    };
+    [reaching(clearance, near), reaching(near, clearance)]
 }
 
 /// A position's ground point.
@@ -557,6 +574,104 @@ mod tests {
         assert!(!blocks(&c, start, Point::new(-500, 500)), "away, west");
         assert!(!blocks(&c, start, Point::new(100, 2_000)), "along its edge");
         assert!(blocks(&c, start, Point::new(1_500, 500)), "across");
+    }
+
+    /// The café's window side as Market Town has it, with one person at each of two window stools and a
+    /// third between them who wants to leave by the door (#920). Taken as squares with the margin, the
+    /// person at the stool and the chair behind them overlap, and every such walk was Unreachable; between
+    /// the round body and the chair a walker fits.
+    #[test]
+    fn a_way_out_past_a_round_body_is_found_where_a_square_shuts_it() {
+        let shape: PlaceShape = serde_json::from_value(serde_json::json!({
+            "floor": { "min": { "x": 0, "y": 0 }, "max": { "x": 8_320, "y": 10_320 } },
+            "solids": [
+                { "min": { "x": 2_360, "y": 950 }, "max": { "x": 8_020, "y": 1_290 }, "height": 765 },
+                { "min": { "x": 2_938, "y": 1_436 }, "max": { "x": 3_382, "y": 1_884 }, "height": 751 },
+                { "min": { "x": 4_517, "y": 1_415 }, "max": { "x": 5_003, "y": 1_905 }, "height": 751 },
+                { "min": { "x": 3_908, "y": 2_823 }, "max": { "x": 4_492, "y": 3_297 }, "height": 975 },
+                { "min": { "x": 4_443, "y": 2_743 }, "max": { "x": 5_277, "y": 3_577 }, "height": 716 },
+            ],
+        }))
+        .expect("a shape");
+        let at =
+            |x: i32, y: i32| LocalPosition::on_ground(Millimetres::new(x), Millimetres::new(y));
+        let others = [at(3_160, 2_144), at(4_760, 2_165)];
+        let (start, door) = (at(3_640, 2_470), at(1_610, 400));
+        let RouteAnswer::Waypoints(route) = route_among(&shape, &[], start, door, &others) else {
+            panic!("there is a way out between the person at the stool and the chair");
+        };
+        assert_eq!(route.points().last(), Some(&door), "it ends at the door");
+        let mut from = point(start);
+        for next in route.points().iter().copied().map(point) {
+            for other in others.map(point) {
+                assert!(
+                    segment_clear_of(from, next, other, APART),
+                    "{from:?} to {next:?} comes nearer than {APART} mm to {other:?}"
+                );
+            }
+            from = next;
+        }
+    }
+
+    /// By true distance, millimetre by millimetre: no point nearer the person than the clearance is left
+    /// open, and none farther than 1.25 times the clearance is shut (a square shuts up to 1.41 times).
+    #[test]
+    fn the_boxes_round_a_person_hold_the_whole_disc_and_little_more() {
+        let at = Point::new(3_160, 2_144);
+        for clearance in [APART, 300] {
+            let boxes = round(at, clearance);
+            for dx in -750..=750 {
+                for dy in -750..=750 {
+                    let p = Point::new(at.x + dx, at.y + dy);
+                    let shut = boxes.iter().any(|area| inside(area, p));
+                    let apart2 = i64::from(dx * dx + dy * dy);
+                    let far = i64::from(clearance * 5 / 4);
+                    assert!(
+                        shut || apart2 >= i64::from(clearance).pow(2),
+                        "({dx}, {dy}) is open, nearer than {clearance}"
+                    );
+                    assert!(
+                        !shut || apart2 <= far * far,
+                        "({dx}, {dy}) is shut, farther than {far}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A route passes a person exactly as near as the resolver lets two people be, and never nearer.
+    #[test]
+    fn a_route_passes_a_person_where_two_bodies_fit_and_not_a_millimetre_less() {
+        let at =
+            |x: i32, y: i32| LocalPosition::on_ground(Millimetres::new(x), Millimetres::new(y));
+        // A person on the middle of a floor 6 m long; the walker passes from end to end.
+        let nearest = |width: i32| {
+            let shape: PlaceShape = serde_json::from_value(serde_json::json!({
+                "floor": { "min": { "x": 0, "y": 0 }, "max": { "x": 6_000, "y": width } },
+                "solids": [],
+            }))
+            .expect("a shape");
+            let (start, person) = (at(1_000, 400), at(3_000, 400));
+            let RouteAnswer::Waypoints(route) =
+                route_among(&shape, &[], start, at(5_000, 400), &[person])
+            else {
+                return None;
+            };
+            let points: Vec<Point> = std::iter::once(start)
+                .chain(route.points().iter().copied())
+                .map(point)
+                .collect();
+            (1..=2_000).rev().find(|apart| {
+                points
+                    .windows(2)
+                    .all(|leg| segment_clear_of(leg[0], leg[1], point(person), *apart))
+            })
+        };
+        // The narrowest floor on which a corner that far from the person lies inside the shrunk floor.
+        let past = |clearance: i32| 400 + clearance + GROWN + 1;
+        assert_eq!(nearest(3_000), Some(510), "room to spare");
+        assert_eq!(nearest(past(510)), Some(510), "just room for two bodies");
+        assert_eq!(nearest(past(509)), None, "no room");
     }
 
     /// M-3 (E-NW4): the café's front corner as 12d draws it — the bench's seat slab (2 360 … 8 020,

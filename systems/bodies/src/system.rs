@@ -82,10 +82,12 @@ impl System for BodiesSystem {
     /// refused too. Version 13: a place may carry an occupancy limit, an entry into one that holds it is
     /// refused `place-full` (a resident always admitted home), and its capacity holds `min(reach, limit +
     /// residents)` (`ARC-394`), which changes vocabulary and results, so a version-12 save is refused
-    /// too. A Rapier upgrade also
+    /// too. Version 14: a route goes round a person as a round body, as close as the resolver
+    /// allows (`ARC-75` amendment 3), which changes results, so a
+    /// version-13 save is refused too. A Rapier upgrade also
     /// changes results, so it bumps this version with it (`DEP-13`; `tests/rapier_pin.rs` holds the
     /// two together).
-    const VERSION: SystemVersion = SystemVersion::new(13);
+    const VERSION: SystemVersion = SystemVersion::new(14);
 
     /// Depends on presence (where people are, and the seam this pack resolves through); owns the
     /// shapes of places and objects and where the objects lie; provides `kick`, `throw` and `shove`;
