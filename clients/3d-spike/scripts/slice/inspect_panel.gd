@@ -27,6 +27,10 @@ func _ready() -> void:
 	_box.visible = false
 
 
+func boxes() -> Array[SliceHudPanel]:
+	return [_box]
+
+
 ## Shows `lines` under `title`; nothing to show hides the panel.
 func present(title: String, lines: PackedStringArray) -> void:
 	var wanted := not lines.is_empty()
