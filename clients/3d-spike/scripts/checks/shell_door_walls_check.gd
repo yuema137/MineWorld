@@ -27,6 +27,8 @@ extends SceneTree
 ## The colliders of a drawn room's walls are the walls `SliceShells` draws, up to the lintels: with a street door near a
 ## corner the wall round the corner stays whole (#1034), and a room drawn without walls gets none.
 ##
+## Nothing of the house's own art is drawn in such a room, and after `forget` all of it is drawn as at first (#1146).
+##
 ## And in front of each door of the pack's place art stands a drawn step (`Build.STEP_GROUP`), as its builder
 ## put it there: the group is how the geometry probe tells it from a wall.
 ##
@@ -80,7 +82,11 @@ func _check_world(world: String) -> void:
 	for frame in recorded:
 		var o := MineWorldObservation.new(frame)
 		by_place[o.place()] = o
+	# as `SliceMain` does: what is drawn before anything is added
+	depiction.art.assign(drawn.get_children())
+	var art := _faces(depiction)
 	var layout := SliceLayout.new()
+	layout.depiction = depiction
 	for place in by_place:
 		var alone := SliceLayout.new()
 		alone.learn(by_place[place])
@@ -109,6 +115,7 @@ func _check_world(world: String) -> void:
 		_compare("%s, place %s, its room drawn" % [world, place], layout.door_of(place), before[place],
 			FROM_M + float(layout.door_of(place)[4]))
 	_check_rooms("%s, the rooms drawn" % world, closed, layout, shells, drawn)
+	_check_brick(world, closed, shells, art)
 	# no frame between: the room's part of each wall is cut again with the passage
 	opener.forget()
 	opener.observe(layout, shells, drawn)
@@ -121,6 +128,8 @@ func _check_world(world: String) -> void:
 	await _settle()
 	for place in closed:
 		_compare("%s, place %s, forgotten" % [world, place], layout.door_of(place), before[place])
+	var now := _faces(depiction)
+	_check(now == art, "%s: every mesh of the art is as it was" % world, "not all")
 	_check(_shapes(drawn) == shapes, "%s: %d art collision shapes, as many as before the doors opened" % [world, shapes],
 		str(_shapes(drawn)))
 	stage.queue_free()
@@ -140,6 +149,72 @@ func _check_rooms(label: String, closed: Array, layout: SliceLayout, shells: Sli
 				standing.append("place %s: %s" % [place, body.name])
 	_check(standing.is_empty(), "%s: no art collider in %d passages and rooms" % [label, closed.size()],
 		"%d stand there: %s" % [standing.size(), "; ".join(PackedStringArray(standing.slice(0, 3)))])
+
+
+## The mesh of every drawn piece of the depiction's art.
+func _faces(depiction: SliceDataDepiction) -> Dictionary:
+	var out := {}
+	for top in depiction.art:
+		for n: MeshInstance3D in ([top] if top is MeshInstance3D else []) + top.find_children("*", "MeshInstance3D", true, false):
+			out[n] = [n.mesh, n.visible]
+	return out
+
+
+## No face of the house's art is drawn in the room, and what stands outside every room is all still there.
+func _check_brick(world: String, closed: Array, shells: SliceShells, art: Dictionary) -> void:
+	for place in closed:
+		var room := shells.interior(place).grow(-SliceShellDoors.INSET - SAME_M)
+		var standing := {}
+		for n: MeshInstance3D in art:
+			if n.mesh == null or not n.is_visible_in_tree() or not room.intersects(n.global_transform * n.get_aabb()):
+				continue
+			for face in _triangles(n):
+				if _area(_within(face, room)) > 1e-6:
+					standing[n.name] = standing.get(n.name, 0) + 1
+		_check(standing.is_empty(), "%s, place %s: nothing of the house is drawn in the room" % [world, place],
+			"%d pieces are, faces of each: %s" % [standing.size(), str(standing).left(200)])
+	var rooms: Array = closed.map(func(p: String) -> AABB: return shells.interior(p).grow(-SliceShellDoors.INSET))
+	var outside := func(face: Array) -> float:
+		return _area(PackedVector3Array(face)) - rooms.reduce(func(sum: float, room: AABB) -> float: return sum + _area(_within(face, room)), 0.0)
+	var wrong := []
+	for n: MeshInstance3D in art:
+		if n.mesh == art[n][0] or art[n][0] == null:
+			continue
+		var before := 0.0
+		var after := 0.0
+		for face in _triangles(n):
+			after += outside.call(face)
+		var whole := MeshInstance3D.new()
+		whole.mesh = art[n][0]
+		for face in _triangles(whole):
+			before += outside.call(face.map(func(p: Vector3) -> Vector3: return n.global_transform * p))
+		whole.free()
+		if absf(before - after) > 0.001 * maxf(before, 1.0):
+			wrong.append("%s: %.2f m2, before %.2f" % [n.name, after, before])
+	_check(wrong.is_empty(), "%s: outside the rooms the cut pieces are as large as before" % world, "; ".join(PackedStringArray(wrong)))
+
+
+static func _triangles(n: MeshInstance3D) -> Array:
+	var points := n.mesh.get_faces()
+	var at := n.global_transform if n.is_inside_tree() else Transform3D.IDENTITY
+	return range(0, points.size(), 3).map(func(i: int) -> Array: return [at * points[i], at * points[i + 1], at * points[i + 2]])
+
+
+## What of `face` lies in `room`: its corners, cut by the room's six sides; fewer than three when nothing does.
+static func _within(face: Array, room: AABB) -> PackedVector3Array:
+	var left := PackedVector3Array(face)
+	for side: Plane in [Plane(Vector3.LEFT, -room.position.x), Plane(Vector3.RIGHT, room.end.x), Plane(Vector3.DOWN, -room.position.y),
+			Plane(Vector3.UP, room.end.y), Plane(Vector3.FORWARD, -room.position.z), Plane(Vector3.BACK, room.end.z)]:
+		if left.size() >= 3:
+			left = Geometry3D.clip_polygon(left, side)
+	return left
+
+
+static func _area(points: PackedVector3Array) -> float:
+	var out := 0.0
+	for k in range(1, points.size() - 1):
+		out += (points[k] - points[0]).cross(points[k + 1] - points[0]).length() * 0.5
+	return out
 
 
 ## Every door of the place art has a drawn step in front of its sill.
