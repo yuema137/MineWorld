@@ -26,6 +26,10 @@ independently of the model, **and tied to what is actually said**.
 > **Dated note, 2026-12-24.** For words said to somebody, the refusals of §§3 to 5 no longer apply: the checks still run and are recorded, and no line is refused, asked again or handed to the fallback for its
 > citations or its numbers ([`pr-spoken-claims.md`](../research-use/pr-spoken-claims.md), DESIGN FROZEN 2026-12-24, `ARC-404`). They still judge a `fill`. The text below is kept as it was frozen.
 
+> **Dated note, 2026-12-28 (#785), proposed: it changes a check of the frozen text, so it holds once the operator agrees.** Before C1 to C3, a person the fact names in full is written by first name where the line or the
+> words do so ("Grace Liu" as "Grace"), if exactly one person on the page has that first name (`memory/short_names.py`). C4, the digit safety rule, codes, places, the outcome names and the texts of a re-ask are unchanged.
+> Issue #785's second proposal ("Ms Liu", or "you" for the person addressed) is not taken up.
+
 ## 1. Answer schema
 
 `recalls` items change from `{"quote": "<words>"}` (DM-20261128-4 A2′) to:

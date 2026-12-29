@@ -15,7 +15,8 @@ with token sets from one function, `value_words`:
 Normalization is deliberately small and symmetric (§2): `normal_words`, then the clitic fragments are dropped and one
 trailing plural `s` is removed from a token of four or more letters without a digit. Spelling variants, inflection
 beyond that `s`, hyphen and space variants, and numbers written as words are not normalized: they fail closed, so a
-value must be said as it is remembered.
+value must be said as it is remembered. A person's name is the one exception, and it is made before these functions:
+`memory.short_names` writes "Grace Liu" in the fact as "Grace" where the text does and only one Grace is known (#785).
 
 The functions are pure and know nothing of prompts, seats or models; `controller/validate.py` applies them to an
 answer. They are also the shared piece for MA-4's quote-anchored beliefs (`research-use/memory-architecture.md`):

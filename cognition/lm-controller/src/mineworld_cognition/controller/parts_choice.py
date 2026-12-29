@@ -36,9 +36,10 @@ from mineworld_cognition.controller.choice import (
 )
 from mineworld_cognition.controller.fill.base import Fillable
 from mineworld_cognition.controller.situation import Offer, Situation
-from mineworld_cognition.controller.validate import Proposal, Unattributed, validate
+from mineworld_cognition.controller.validate import Proposal, Unattributed, people_on, validate
 from mineworld_cognition.memory.attribution import FactWords, missing, value_words
 from mineworld_cognition.memory.retrieve import MemorySection
+from mineworld_cognition.memory.short_names import ShortNames
 
 type Judged = Proposal | ContentFailure | Unattributed
 
@@ -185,7 +186,10 @@ def judged(
 
     speaks = choice.talk in ("say", "end")
     fills = choice.act == "fill"
-    mine, others = _shared(choice, heard, locale) if speaks and fills else (choice.recalls, [])
+    names = people_on(situation, memory)
+    mine, others = (
+        _shared(choice, heard, locale, names) if speaks and fills else (choice.recalls, [])
+    )
     words = act = None
     if choice.talk == "say" or choice.talk == "end":
         words = alone(
@@ -207,24 +211,26 @@ def judged(
         )
         act = alone(part)
         if fills and speaks:
-            also = _stated(mine, _delivered(act), heard, locale)
+            also = _stated(mine, _delivered(act), heard, locale, names)
             if also:
                 act = alone(part.model_copy(update={"recalls": [*others, *also]}))
     return words, act
 
 
 def _shared(
-    choice: PartsChoice, heard: str, locale: str
+    choice: PartsChoice, heard: str, locale: str, names: ShortNames
 ) -> tuple[list[JsonValue], list[JsonValue]]:
     """The recalls the words are judged by, and those left to the fill beside them: a fact the words do not state is
     the fill's. A recall of no usable shape stays with the words, whose check names it."""
-    mine = _stated(choice.recalls, choice.words, heard, locale)
+    mine = _stated(choice.recalls, choice.words, heard, locale, names)
     shapeless = [recall for recall in choice.recalls if _fact(recall) is None]
     rest = [recall for recall in choice.recalls if recall not in mine and recall not in shapeless]
     return [*mine, *shapeless], rest
 
 
-def _stated(recalls: list[JsonValue], text: str | None, heard: str, locale: str) -> list[JsonValue]:
+def _stated(
+    recalls: list[JsonValue], text: str | None, heard: str, locale: str, names: ShortNames
+) -> list[JsonValue]:
     if text is None:
         return []
     said = value_words(text)
@@ -232,7 +238,7 @@ def _stated(recalls: list[JsonValue], text: str | None, heard: str, locale: str)
         recall
         for recall in recalls
         if (fact := _fact(recall)) is not None
-        and not missing(FactWords.of(fact, value_words(heard), locale), said)
+        and not missing(FactWords.of(names.shorten(fact, text), value_words(heard), locale), said)
     ]
 
 
