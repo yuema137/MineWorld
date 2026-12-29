@@ -261,7 +261,7 @@ file.
 | `DEP-144`: the solver "corrects millimetres, never centimetres" | It lifts a swinging foot over a kerb and moves a landing by up to 220 mm. `DEP-144` gets a dated note with the reason. | A, B |
 | **Q-S36-P4-5** (operator: no foot locking for the jog; repair its speed first) | Kept. The jog's landing is not moved or held. | none |
 | **Q-S36-P4b-1** (operator: repair the jog clip's timing first; foot locking last) | Kept, for the same reason | none |
-| **Q-S36-P4-3** (operator: the course becomes a gate after the stair and kerb clips) | Only if the operator says yes to §13, question 2 | after B |
+| **Q-S36-P4-3** (operator: the course becomes a gate after a follow-up with stair and kerb clips, **or with a placement that steps the body**) | Not changed: this is such a placement. Which stretches become a gate, and when, is §13, question 2 | after B |
 | **Q-S36-P4b-2** (operator: the street's straddles become a gate together with the courses) | The same | after B |
 
 ## 9. Commits
@@ -347,9 +347,10 @@ does not change.
 
 *Recommended: yes, before we look for recorded stair walks.*
 
-**Q-P7-2. May bad feet stop a change from being merged earlier than you decided in October?**
-You decided: only after we have recorded stair walks. We propose earlier, for level ground and kerbs only, each as soon
-as it has no errors. Kerbs will get there only with part 2. Stairs and bumpy ground are still only recorded.
+**Q-P7-2. Where may bad feet stop a change from being merged, and from when?**
+You decided in October: after a follow-up that either records stair walks or places the feet on the steps. This work is the
+second of the two. We propose level ground and kerbs only, each as soon as it has no errors. Kerbs will get there only
+with part 2. Stairs and bumpy ground are still only recorded.
 
 *Price:* a change that makes feet worse there has to wait until it is repaired. If you say no, such a change can be
 merged and we only see it in the report.
