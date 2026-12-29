@@ -75,10 +75,12 @@ func _run() -> void:
 	for l: Array in looks:
 		for behind: bool in [true, false]:
 			await _case(l[0], l[1], l[2], behind, sink)
-		await _step_case(l[0], l[1], l[2], sink)
+		for jog: bool in [false, true]:
+			await _step_case(l[0], l[1], l[2], sink, jog)
 		await _jog_case(l[0], l[1], l[2])
 		await _sit_case(l[0], l[1], l[2])
-	await _player_case(sink)
+	for jog: bool in [false, true]:
+		await _player_case(sink, jog)
 	print("gait_order_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -125,19 +127,22 @@ func _case(label: String, cast: SliceCast, look: String, behind: bool, sink: flo
 	await process_frame
 
 
-## A person walks up to a step and stops before it, one foot over it or not: the step's edge is another STEP_EVERY_M from
+## A person walks or jogs up to a step and stops before it, one foot over it or not: the step's edge is another STEP_EVERY_M from
 ## where they stand each time, so the walk is caught in other phases too. The legs still move for a moment, so a foot may
 ## come over the edge while the person stands; it may be in the step only for the time the grounding takes to find the
 ## ground (once a physics tick) and to hold a foot (`influence_per_s`). The same while the person sets off again and the
 ## legs are still far behind (`GAIT_PER_S`); a foot that swings through an edge at a full walk is not asked about here.
-func _step_case(label: String, cast: SliceCast, look: String, sink: float) -> void:
+func _step_case(label: String, cast: SliceCast, look: String, sink: float, jog: bool) -> void:
+	var pace := "jogging" if jog else "walking"
+	var speed := Player.JOG_SPEED if jog else 0.0
+	var way := Player.JOG_SPEED if jog else STRIDE_M
 	var held_s := 1.0 / float(FootGrounding.tunables()["influence_per_s"]) + 1.0 / Engine.physics_ticks_per_second
 	_longest = 0.0
 	_over = 0
 	for k in STEPS:
 		var stage := Node3D.new()
 		var figures := _stage(stage, cast)
-		var stop := STRIDE_M * (1.0 + 0.1 * k)
+		var stop := way * (1.0 + 0.1 * k)
 		var edge := stop + STEP_EVERY_M * k
 		Build.box(stage, Vector3(0.0, -0.05, 0.0), Vector3(8.0, 0.1, 12.0), StandardMaterial3D.new(), 0.0, true, Build.LAYER_WORLD)
 		Build.box(stage, Vector3(0.0, STEP_M * 0.5, edge + 1.0), Vector3(4.0, STEP_M, 2.0), StandardMaterial3D.new(), 0.0, true, Build.LAYER_WORLD)
@@ -145,7 +150,7 @@ func _step_case(label: String, cast: SliceCast, look: String, sink: float) -> vo
 		for i in 30:
 			await process_frame
 		var n: NPC = figures.nodes["7"]
-		_see(figures, look, stop)
+		_see(figures, look, stop, speed)
 		_edge = INF
 		_in_step = {"left": 0.0, "right": 0.0}
 		n.body.skeleton.skeleton_updated.connect(_measure_step.bind(n.body, sink))
@@ -156,7 +161,7 @@ func _step_case(label: String, cast: SliceCast, look: String, sink: float) -> vo
 			still = still + root.get_process_delta_time() if n.global_position.z == z and z > 0.0 else 0.0
 			z = n.global_position.z
 			_edge = edge if still > 0.0 else INF
-		_see(figures, look, stop + STRIDE_M)
+		_see(figures, look, stop + way, speed)
 		var off := 0.0
 		while off < 1.0 / NPC.GAIT_PER_S:
 			await process_frame
@@ -164,30 +169,31 @@ func _step_case(label: String, cast: SliceCast, look: String, sink: float) -> vo
 		figures.queue_free()
 		stage.queue_free()
 		await process_frame
-	print("%s at a step, stopping and setting off: a foot was in it for at most %.0f ms, %.0f are allowed" % [label, _longest * 1000.0,
+	print("%s, %s, at a step, stopping and setting off: a foot was in it for at most %.0f ms, %.0f are allowed" % [label, pace, _longest * 1000.0,
 		held_s * 1000.0])
-	_check(_over > 0, "%s: no foot stood over the step, so nothing was tried" % label)
-	_check(_longest <= held_s, "%s at a step, stopping or setting off: a foot stays in it for %.0f ms" % [label, _longest * 1000.0])
+	_check(_over > 0, "%s, %s: no foot stood over the step, so nothing was tried" % [label, pace])
+	_check(_longest <= held_s, "%s, %s, at a step, stopping or setting off: a foot stays in it for %.0f ms" % [label, pace, _longest * 1000.0])
 
 
 ## The player's own body does the same: it walks by its key, lets go, and stands before a step it does not reach. Each try
 ## is walked twice, first without the step, to know where the body comes to stand.
-func _player_case(sink: float) -> void:
+func _player_case(sink: float, jog: bool) -> void:
+	var pace := "jogging" if jog else "walking"
 	var held_s := 1.0 / float(FootGrounding.tunables()["influence_per_s"]) + 1.0 / Engine.physics_ticks_per_second
 	_longest = 0.0
 	_over = 0
 	for k in PLAYER_TRIES:
-		var stood := await _walk_and_stand(0.9 + 0.05 * k, INF, sink)
-		var again := await _walk_and_stand(0.9 + 0.05 * k, stood + CAPSULE_M, sink)
+		var stood := await _walk_and_stand(0.9 + 0.05 * k, INF, sink, jog)
+		var again := await _walk_and_stand(0.9 + 0.05 * k, stood + CAPSULE_M, sink, jog)
 		_check(absf(again - stood) < 0.02, "the player: stood %.2f m further on with the step there" % (again - stood))
-	print("the player at a step, stopping: a foot was in it for at most %.0f ms, %.0f are allowed" % [_longest * 1000.0,
+	print("the player, %s, at a step, stopping: a foot was in it for at most %.0f ms, %.0f are allowed" % [pace, _longest * 1000.0,
 		held_s * 1000.0])
-	_check(_over > 0, "the player: no foot stood over the step, so nothing was tried")
-	_check(_longest <= held_s, "the player at a step, stopping: a foot stays in it for %.0f ms" % (_longest * 1000.0))
+	_check(_over > 0, "the player, %s: no foot stood over the step, so nothing was tried" % pace)
+	_check(_longest <= held_s, "the player, %s, at a step, stopping: a foot stays in it for %.0f ms" % [pace, _longest * 1000.0])
 
 
-## Walks the player's body for `secs`, lets the key go, and gives where it stands; a step begins at `edge`.
-func _walk_and_stand(secs: float, edge: float, sink: float) -> float:
+## Walks or jogs the player's body for `secs`, lets the key go, and gives where it stands; a step begins at `edge`.
+func _walk_and_stand(secs: float, edge: float, sink: float, jog: bool) -> float:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	Build.box(stage, Vector3(0.0, -0.05, 0.0), Vector3(8.0, 0.1, 12.0), StandardMaterial3D.new(), 0.0, true, Build.LAYER_WORLD)
@@ -205,10 +211,13 @@ func _walk_and_stand(secs: float, edge: float, sink: float) -> float:
 	_edge = INF
 	_in_step = {"left": 0.0, "right": 0.0}
 	player.body.body.skeleton.skeleton_updated.connect(_measure_step.bind(player.body.body, sink))
+	if jog:
+		Input.action_press("jog")
 	Input.action_press("move_forward")
 	for i in roundi(secs * Engine.physics_ticks_per_second):
 		await physics_frame
 	Input.action_release("move_forward")
+	Input.action_release("jog")
 	var t := 0.0
 	while t < STAND_S:
 		await process_frame

@@ -7,8 +7,9 @@ extends SceneTree
 ## The player and another person stand, walk or jog, and stand again, on level ground and beside a step. In every frame
 ## each joint but the fingers' may turn by `max_joint_deg_per_s` (`foot_grounding.json`: the fastest knee measured in 79
 ## sprinters), or by as much as the clip itself turns it in that frame, if that is more. So what the drawing adds to the
-## clip never makes a jump. Nor may a leg stay behind the pose it goes to for longer than HELD_S: a limit that holds a
-## leg back through a jog stores up a jump, however slowly it is then let go. A clip that is faster than a person is printed (`CLIP …`), not failed: the jog is, #1068.
+## clip never makes a jump. Nor may a leg on level ground stay behind the pose it goes to for longer than HELD_S:
+## a limit that holds a leg back through a jog stores up a jump, however slowly it is then let go. At a step the raise itself
+## takes time; how long a foot may then be in the step is `gait_order_check`'s. A clip that is faster than a person is printed (`CLIP …`), not failed: the jog is, #1068.
 ##
 ## Defects it was written for, each in one frame: a limit on the legs held the jogging leg back and let it go when the
 ## speed changed (46 deg); a foot whose ground changed at a step's edge was raised at once (61 deg); the player's hand
@@ -19,7 +20,7 @@ extends SceneTree
 ## Rounding of rotations read back from the skeleton.
 const ROUNDING_DEG := 0.3
 const STEP_M := 0.12
-## As long as a foot may be in a step (`gait_order_check`).
+## As long as a foot may be in a step (`gait_order_check`). The limit this replaced held a jogging leg for 217 ms.
 const HELD_S := 0.05
 ## The player's body stands this far from the step before it and behind it: its own radius, and a little.
 const CAPSULE_M := 0.26
@@ -230,7 +231,7 @@ func _end(who: String, jog: bool, step: bool) -> void:
 	print("%s: %d frames, nearest to the limit %s: %.1f deg in a frame (the clip %.1f, a person can %.1f)" % [case, _frames,
 		_worst["bone"], _worst["turn"], _worst["clip"], _worst["may"]])
 	print("HELD %s: a leg is behind its pose by %.1f deg at most, for %.0f ms at most" % [case, _furthest, _longest * 1000.0])
-	if _longest > HELD_S + 0.001:
+	if not step and _longest > HELD_S + 0.001:
 		_fail("%s: a leg stays behind its pose for %.0f ms, %.0f are allowed" % [case, _longest * 1000.0, HELD_S * 1000.0])
 	var limit := float(FootGrounding.tunables()["max_joint_deg_per_s"])
 	if float(_fastest_clip["speed"]) > limit:
