@@ -9,6 +9,7 @@ extends SceneTree
 ## 2. **Getting up.** The body is at the sit point in the moment the seat lets it go. The observation that puts it there
 ##    comes later, by up to 0.1 s and more on a slow connection; until then the player would see it on the seat.
 ## 3. **A cancel.** Once the player has asked to stand, the body goes no further, and it is not moved when it is let go.
+## 4. **A seat taken in one frame.** The hips are on it at once; the view goes there over the time of the pose's cross-fade.
 ##
 ## Prints `[FAIL] …` lines and `seat_way_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -93,6 +94,7 @@ func _approach() -> void:
 func _run() -> void:
 	await _way()
 	await _cancel()
+	await _cut()
 	print("seat_way_check: %s" % ("PASS" if fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if fails == 0 else 1)
 
@@ -149,6 +151,35 @@ func _cancel() -> void:
 	_check(here.distance_to(player.global_position) < 0.001, "the cancel jumped %.0f mm" % (here.distance_to(player.global_position) * 1000))
 	_check(link.asked == ["keep"], "after a cancel asked %s" % [link.asked])
 	print("CANCEL %.0f mm from the point, asked %s" % [here.distance_to(POINT) * 1000, link.asked])
+	stage.queue_free()
+	link.free()
+	await physics_frame
+
+
+## 4.
+func _cut() -> void:
+	await _begin()
+	player.hold()
+	player.global_position = PELVIS
+	player.view_seat_from(POINT - PELVIS)
+	var human: Human = player.body.body
+	var was := player.rig.first_person.global_position
+	_check(Vector2(was.x - POINT.x, was.z - POINT.z).length() < 0.001, "the view left the sit point with the body")
+	var ticks := 0
+	var most := 0.0
+	while Vector2(was.x - PELVIS.x, was.z - PELVIS.z).length() > 0.001 and ticks < 60:
+		human.seat.share = 1.0  # what `HumanSeat` says of such a seat from its first frame on
+		await physics_frame
+		human.seat.share = 1.0
+		ticks += 1
+		var now := player.rig.first_person.global_position
+		most = maxf(most, Vector2(now.x - was.x, now.z - was.z).length())
+		was = now
+	var even := PELVIS.z - POINT.z
+	even /= Human.SEAT_XFADE_S * Engine.physics_ticks_per_second
+	print("CUT ticks %d, most %.1f mm a tick, %.1f mm at an even pace" % [ticks, most * 1000, even * 1000])
+	_check(ticks < 60, "the view never came to the seat")
+	_check(most < even * 1.5, "the view jumped %.0f mm to a seat taken in one frame" % (most * 1000))
 	stage.queue_free()
 	link.free()
 	await physics_frame
