@@ -4,7 +4,7 @@
 
 **Audit base:** `origin/main @ 2e4d29800`. **Evidence date:** 2026-12-29. All figures are EXPLORATORY.
 **Owner:** `movement`. **Closes when built:** #1043. **Not closed by it:** #943 (why people get shut in), #972 (cartons).
-**Revision:** r3, 2026-12-29, after the second review.
+**Revision:** r4, 2026-12-29, after the third review.
 **Binding:** `ENGINEERING_RULES.md` §23; `ARC-75` (walks), `ARC-398` (premise P5), `ARC-396` (the owner words its facts), `ARC-405`.
 **Decision record:** one new record, numbered when the design is frozen; `ARC-398` gets a dated note.
 
@@ -26,8 +26,8 @@ When a walk ends `stalled`, `no-route` on the way, or `turned-away`, movement ke
 barred   on a Person, disclosed to that Person only; at most 32 entries, the oldest goes first
   { destination, stood, by }
     destination   a place, or a person I was walking up to
-    stood         where I stood when a walk of mine last failed, and how far I have been pushed since
-    by            at most 8 of: a person, where they stood, and how far they have been pushed since · a thing and where it lay · the place that was full
+    stood         where I stood when a walk of mine last failed, and my own part of what I moved since
+    by            at most 8 of: a person, where they stood, and their own part of what they moved since · a thing and where it lay · the place that was full
                   empty when nobody and nothing can be named: a wall
 ```
 
@@ -45,23 +45,37 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 | The entry ends when | Counted from |
 | --- | --- |
 | **I leave the place.** Always: I no longer see who stands there | |
-| a person in `by` has moved, by their own act or by a walk that got there | 50 mm from where they stood |
-| a person in `by` is pushed, or is still on a walk, or their walk failed | one stride |
+| a person in `by` has moved by their own act | **own** distance: 50 mm |
+| a person in `by` is somewhere else, whatever moved them | **carried** distance: one stride |
 | a person in `by` leaves the place | |
 | a thing in `by` lies elsewhere, or is gone: pushed, picked up, used up | 50 mm |
 | the person I was walking up to has moved | as for a person in `by` |
 | somebody comes out of the full place into mine | |
-| I stand elsewhere, by my own act or by a walk that got there | 50 mm from `stood` |
-| I am pushed | one stride |
-| nobody and nothing is named (a wall), and a failed walk of mine carried me on | one stride |
+| I have moved by my own act | **own** distance from `stood`: 50 mm |
+| I am somewhere else, whatever moved me | **carried** distance from `stood`: one stride |
 
-**A push moves the remembered spot along.** So does a walk that failed. What was pushed is summed on its own, and only that sum counts towards the stride; only what somebody does themselves counts towards the 50 mm. Somebody pushed 200 mm who then shifts 1 mm has moved 1 mm by their own act, and the entry stays. Without this, a push would open the entry after all, one small act later.
+**Two distances are kept from the spot where somebody stood.** The spot itself does not move along.
 
-**My own failed walk ends none of my entries that name somebody or something.** When it ends, `stood` is taken again for them. Otherwise the walker who tries a second place moves a little, forgets the first, and goes round for ever.
+- **Own:** how far their own acts have brought them, all put together: 30 mm out and 30 mm back is nothing. 50 mm ends the entry.
+- **Carried:** how far they are now from the spot, in a straight line, whatever moved them. One stride ends the entry.
 
-**An entry that names nobody is different.** Nobody else can end it, so a failed walk of mine counts there like a push: after one stride it ends. Otherwise somebody whom a failed walk carried five metres would keep "I could not get there" from the old spot, and with every way barred like this they might stand there for good.
+| What moves them | Own | Carried |
+| --- | --- | --- |
+| a `move` of their own | counts | counts |
+| a push | does not | counts |
+| a walk that is still going on | not yet | counts |
+| a walk that arrived, was given up for another walk (`replaced`), or was ended by their own `move` (`stopped`) | counts, when it ends | counts |
+| a walk that failed: `stalled`, `no-route`, `turned-away` | does not | counts |
 
-**Why these two distances.** 50 mm is `STALL_PROGRESS`: movement already calls less than that "got nowhere". It is measured from the remembered spot, so many small steps of one's own add up. A push or a failed walk moves people without opening anything: a push is at most 260 mm. If it counted, two people who want past each other would free each other's entries in turn, and three could do so in a ring. One stride is the walker's own (`gait`), about 1.3 m: whoever is that far away has gone. No number is new.
+- Pushed 200 mm and then 1 mm by a `move`: own 1 mm, carried 201 mm. The entry stays. If the push counted as an act, it would open the entry after all, one small act later.
+- Pushed 200 mm to and fro seven times: carried nothing or 200 mm. The entry stays, because they still stand there. A sum of the pushes would be 1.4 m and would free two people who push each other in turn.
+- Carried five metres by a walk that then fails: the entry ends on the way, after the first stride. They have gone.
+
+**My own failed walk ends none of my entries that name somebody or something.** When it ends, `stood` is taken again for them, and both my distances start again from nothing. While that walk goes on, my carried distance ends none of them either. Otherwise the walker who tries a second place moves a little, forgets the first, and goes round for ever.
+
+**An entry that names nobody is different.** Nobody else can end it, so there `stood` is not taken again, and my carried distance counts during a failed walk too: after one stride it ends. Otherwise somebody whom a failed walk carried five metres would keep "I could not get there" from the old spot, and with every way barred like this they might stand there for good.
+
+**Why these two distances.** 50 mm is `STALL_PROGRESS`: movement already calls less than that "got nowhere". Many small steps of one's own in one direction add up. A push or a failed walk moves people without opening anything: a push is at most 260 mm. If it counted as an act, two people who want past each other would free each other's entries in turn, and three could do so in a ring. One stride is the walker's own (`gait`), about 1.3 m: whoever is that far away has gone. No number is new.
 
 **Things.** Movement does not know where things lie: `bodies` does, and it builds on movement. So movement asks, as it asks for a route: the `Wayfinder` catalog gets one more pure question, "where does this thing lie?", answered by the pack that owns it, or "nowhere". An entry that names a thing holds while the answer is the old spot. It is asked when the walker looks, so nothing has to be reported. That covers "picked up" by anybody, the walker included.
 
@@ -79,7 +93,7 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 | seed 7 | 5 | 0 | 5 | 0 |
 | seed 42 | 4 | 0 | 4 | 0 |
 
-**Felix goes on once Wes leaves.** The second prototype has the rules of r2 for people. That a push moves the remembered spot along, that an entry without a name ends after a stride by a failed walk, and one `way-cleared` for several ways are newer and were not run. It was run from the moment Felix is stuck (seed 1, second day, 17:00). `drive` decides for Felix; Wes stands still for six minutes and then does one thing:
+**Felix goes on once Wes leaves.** The second prototype has the rules of r2 for people. The two distances as they are defined now, that an entry without a name ends after a stride by a failed walk, and one `way-cleared` for several ways are newer and were not run. It was run from the moment Felix is stuck (seed 1, second day, 17:00). `drive` decides for Felix; Wes stands still for six minutes and then does one thing:
 
 | Wes | Felix |
 | --- | --- |
@@ -142,8 +156,8 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 | Id | Test | Must catch |
 | --- | --- | --- |
 | T-1 | **Written first, fails on main:** one person on `drive`, shut in by another who stays, sets out once for each place they want to go to, and then does their next act, which the test names | the entry is not kept, or not read |
-| T-1b | The same with two places behind one person, for an hour: two tries. Two doors with a person at each: two tries. Two people who want past each other: a fixed number of tries. Also: the other person is pushed 200 mm and then shifts 1 mm by a `move` of their own: no new try | Two rules, each taken out on its own: "my own failed walk ends no entry" and "a push does not count as an act". Each time at least one of the rooms must loop. If no room can be made to loop without one of them, that rule has no evidence: this is reported and decided before the merge, and the rule is not kept silently |
-| T-2 | The other person leaves, in four ways: steps aside by `move`, walks out through the door, goes through the door by one `move`, walks to the other end of the room. Each time the walker sets out again within two seconds and arrives | the entry never ends; nothing makes the walker think |
+| T-1b | The same with two places behind one person, for an hour: two tries. Two doors with a person at each: two tries. Two people who want past each other: a fixed number of tries. Also: the other person is pushed 200 mm and then shifts 1 mm by a `move` of their own: no new try. The other person is pushed 200 mm to and fro seven times: no new try | Two rules, each taken out on its own: "my own failed walk ends no entry" and "a push does not count as an act". Each time at least one of the rooms must loop. If no room can be made to loop without one of them, that rule has no evidence: this is reported and decided before the merge, and the rule is not kept silently. Also caught: the straight distance replaced by the sum of the pushes |
+| T-2 | The other person leaves, in five ways: steps aside by `move`, walks out through the door, goes through the door by one `move`, walks to the other end of the room, sets out for the far end and is stopped for good after three metres. Each time the walker sets out again within two seconds and arrives | the entry never ends; nothing makes the walker think |
 | T-3 | A wall and nobody in the way, and people walk about: no new try. The walker is moved a stride away: one new try. A walk towards a second place fails at a wall after carrying the walker five metres: the first place is tried once more, from there | "anything in the room"; an entry without a name that never ends |
 | T-4 | A carton in the way: one try. Then, each on its own: somebody pushes it aside, somebody picks it up, the walker picks it up, somebody uses it up. The walker sets out again | things are left out, or their entry never ends |
 | T-4b | A walk stopped by a person, then by a wall, then given up: the person is named. A passer-by who has gone on is not. All have gone on: no entry | the last stop is taken for the cause |
