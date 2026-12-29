@@ -141,6 +141,7 @@ func _on_settled(phase: String, offset: Vector3, id: String) -> void:
 	if phase == "up":
 		if n != null:
 			n.global_position += offset
+			n.set_meta("got_up", true)
 		_seated.erase(id)
 		print("[figures] STOOD %s" % id)
 	elif phase == "down":
@@ -152,7 +153,7 @@ func _approach(id: String, n: NPC, s: Dictionary, delta: float) -> void:
 	if not _walk(n, s["point"], maxf(float(_goal[id]["speed"]) if _goal.has(id) else 0.0, Player.WALK_SPEED),
 			delta, s["yaw"]):
 		return
-	if absf(angle_difference(n.rotation.y, float(s["yaw"]))) > deg_to_rad(5.0):
+	if not is_zero_approx(angle_difference(n.rotation.y, float(s["yaw"]))):
 		return
 	s["state"] = "seated"
 	n.global_position = s["at"]
@@ -266,21 +267,37 @@ func _process(delta: float) -> void:
 
 ## One frame of walking toward `to`; true once the figure stands on it.
 ## `rest_yaw` (or null) is the facing it turns to when it stands there.
+##
+## A figure that stands turns as fast as a person does (`Player.TURN_DEG_PER_S`) before it sets off, and goes the way as
+## far as it faces it (#1170); on its way it faces where it goes. Only the short step from where a getting-up clip ends
+## onto the sit point (`got_up`) does not turn it.
 func _walk(n: NPC, to: Vector3, speed: float, delta: float, rest_yaw: Variant) -> bool:
 	var d := _flat(to - n.global_position)
 	var dist := d.length()
+	var scale := maxi(1, time_scale)
+	var turn := deg_to_rad(Player.TURN_DEG_PER_S) * scale * delta
 	if dist <= ON_GOAL:
+		n.set_meta("on_its_way", false)
+		n.set_meta("got_up", false)
 		n.global_position = to
 		if rest_yaw != null:
-			n.rotation.y = lerp_angle(n.rotation.y, float(rest_yaw), minf(1.0, delta * 8.0))
-		n.follow(delta, 0.0, float(maxi(1, time_scale)))
+			n.rotation.y = rotate_toward(n.rotation.y, float(rest_yaw), turn)
+		n.follow(delta, 0.0, float(scale))
 		return true
 	var v := minf(maxf(Player.JOG_SPEED, speed), maxf(speed, dist / CATCH_UP))
+	var way := atan2(d.x, d.z)
+	if n.get_meta("on_its_way", false):
+		n.rotation.y = way
+	elif not n.get_meta("got_up", false) or dist > Player.CAPSULE_RADIUS:
+		n.set_meta("got_up", false)
+		n.rotation.y = rotate_toward(n.rotation.y, way, turn)
+		var off := angle_difference(n.rotation.y, way)
+		n.set_meta("on_its_way", is_zero_approx(off))
+		v *= maxf(0.0, cos(off))
 	var m := minf(v * delta, dist)
 	var p := n.global_position + d / dist * m
 	n.global_position = Vector3(p.x, to.y, p.z)
-	n.rotation.y = atan2(d.x, d.z)
-	n.follow(delta, m / delta, float(maxi(1, time_scale)))
+	n.follow(delta, m / delta, float(scale))
 	return m >= dist
 
 
