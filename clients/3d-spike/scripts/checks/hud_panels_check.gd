@@ -1,0 +1,346 @@
+extends SceneTree
+
+## The panels over the game view can be read, and cover no status line (#1074), headless and deterministic:
+##
+##   godot --headless --path clients/3d-spike --script res://scripts/checks/hud_panels_check.gd
+##
+## The real panels (`SliceBoardPanel`, `SliceOfferMenu`, `SliceTradePanel`, `SliceInspectPanel`) over the real
+## status lines (`ControlsHud`), filled with made-up rows, in a 1600 x 900 view:
+##
+## 1. Contrast. Every text in a panel, in every state a button has, reaches 4.5:1 against what it stands on:
+##    WCAG 2.2 success criterion 1.4.3 (https://www.w3.org/TR/WCAG22/#contrast-minimum), with its definitions of
+##    contrast ratio and relative luminance. The colours are taken from the drawn nodes: the view, then the
+##    panel's box, then the button's own box, then the text, blended in sRGB as Godot's 2D renderer does. The view
+##    is the worst of white (a sunlit wall, the brightest a pixel can be), a bright sky and black. The text's
+##    shadow, which only helps, is left out. The criterion exempts disabled buttons; ours say why an act cannot
+##    be done, so they are held to it too.
+## 2. Places. No visible panel covers a status line or its bar, leaves the view, or covers a panel that is open
+##    with it: for short, wide and many status lines, for a line that grows, and for short and long panels. The
+##    panels are arranged as the slice arranges them (`SliceMain.arrange`), and once placed they stay put.
+##
+## Prints `[FAIL] …` lines and `hud_panels_check: PASS|FAIL`; exits non-zero on a failure.
+
+const VIEW := Vector2i(1600, 900)
+const LEAST_CONTRAST := 4.5
+const VIEWS := {"white": Color(1, 1, 1), "bright sky": Color(0.53, 0.81, 0.98), "black": Color(0, 0, 0)}
+const ME := "9"
+const GRACE := "16"
+const NEED := "hunger: very hungry — 1849 / 2000 kcal (2100 kcal a day)"
+const LINES := {
+	"short": ["place: Brightwork Studio", "world: seated as Hana Sato", "looking at: -", "", "Thu 8 Oct 2026, 7:00 AM",
+		"E  talk   ·   Tab  their menu   ·   B  you", "Money: $25,000.00  ·  worth $25,000.00 (2 not valued)",
+		"New notices: 1  ·  N  read"],
+	"wide": ["place: Brightwork Studio", "world: seated as Hana Sato",
+		"looking at: Grace Liu  —  talk [E]  ·  shove [R] (not now)  ·  propose an activity (not now)  ·  give (not now)  ·  "
+			+ "sell her something (not now)  ·  ask her to come along (not now)",
+		"a woman in her forties with short dark hair and round glasses, a green apron over a grey shirt, flour on both "
+			+ "sleeves, looking tired and in a hurry",
+		"Thu 8 Oct 2026, 7:00 AM", "Money: $25,000.00"],
+}
+
+var _fails := 0
+var _hud: ControlsHud
+
+
+class FakeLink:
+	extends SliceLink
+
+	func shown_text(id: String) -> String:
+		return "You" if id == ME else "Grace Liu"
+
+
+func _init() -> void:
+	# Deferred: during _init the root is not yet in the tree, so a node added to it would not get its _ready.
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.size = VIEW
+	root.content_scale_size = VIEW
+	for lines: String in LINES:
+		for needs in [0, 7]:
+			_hud = ControlsHud.new()
+			root.add_child(_hud)
+			_status(LINES[lines], needs)
+			await _each_panel("%s status lines, %d needs" % [lines, needs])
+			_hud.free()
+	_same_look()
+	print("hud_panels_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
+
+
+## The status lines as `ControlsHud` stacks them, with the first two it makes itself and a bar for each need.
+func _status(lines: Array, needs: int) -> void:
+	_hud._line("W A S D  move     Shift  jog     Space  jump     V  camera     Esc  menu", Vector2(18, 14), 15)
+	for text: String in ["camera: first person"] + lines:
+		_hud.add_line(text)
+	var rows := SliceNeedsHud.new()
+	_hud.add_child(rows)
+	rows._hud = _hud
+	for i in needs:
+		var line := _hud.add_line(NEED)
+		rows._show_bar(i, 600, 1000, line)
+
+
+func _each_panel(where: String) -> void:
+	var link := FakeLink.new()
+	link.client = MineWorldClient.new()
+	link.client.latest = _seen()
+	link.client.observer = ME
+	link.things = SliceThings.new(link)
+	var trade := MineWorldTrade.new({}, func(id: String) -> String: return id, func(code: Variant) -> String: return str(code))
+	for rows in [3, 80]:
+		var board := SliceBoardPanel.new()
+		board.link = link
+		board.trade = trade
+		root.add_child(board)
+		board._box.visible = true
+		board.publishing = [{"title": "news.street  ·  you may publish here", "lines": ["You have not posted here yet"],
+			"available": false, "buttons": [{"label": "Post a notice"}]}]
+		board.rows = _notices(rows)
+		board._draw(link.client.latest)
+		await _judge("%s: the board with %d notices" % [where, rows], [board._box])
+		var looking: Label = _hud.get_child(4)
+		var before := looking.text
+		looking.text = LINES["wide"][2]
+		await _judge("%s: the board with %d notices, when a line grows" % [where, rows], [board._box])
+		looking.text = before
+		board.free()
+	for rows in [3, 20]:
+		var inspect := SliceInspectPanel.new()
+		root.add_child(inspect)
+		var said := PackedStringArray()
+		for i in rows:
+			said.append("line %d: a woman in her forties with short dark hair and round glasses" % i)
+		inspect.present("Grace Liu", said)
+		await _judge("%s: the inspect panel with %d lines" % [where, rows], [inspect._box])
+		inspect.free()
+	for about in [ME, GRACE]:
+		for rows in [3, 14]:
+			var menu := SliceOfferMenu.new()
+			menu.link = link
+			menu.things = link.things
+			root.add_child(menu)
+			var shop := SliceTradePanel.new()
+			shop.link = link
+			shop.menu = menu
+			shop.trade = trade
+			root.add_child(shop)
+			SliceHudPanel.give_way(menu.boxes() + shop.boxes())
+			_fill(menu, shop, about, rows)
+			await _judge("%s: the menu of %s with %d entries, and the shop panel" % [where, link.shown_text(about), rows],
+				[menu._box, menu._have, shop._box])
+			if about == ME:
+				shop._waiting = {"row": shop.rows[0], "button": 0, "values": {"amount": "x"}, "need": "amount", "error": true}
+				shop._draw(link.client.latest)
+				await _judge("%s: the price field" % where, [menu._box, menu._have, shop._box])
+			shop.free()
+			menu.free()
+	await _together(where, link, trade)
+	link.client.free()
+	link.free()
+
+
+## Panels open at the same time: N, B or Tab, and the inspect key do not shut each other out.
+func _together(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
+	for about: String in ["", ME, GRACE]:
+		for notices in [2, 6, 80]:
+			var menu := SliceOfferMenu.new()
+			menu.link = link
+			menu.things = link.things
+			var shop := SliceTradePanel.new()
+			shop.link = link
+			shop.menu = menu
+			shop.trade = trade
+			var board := SliceBoardPanel.new()
+			board.link = link
+			board.trade = trade
+			var inspect := SliceInspectPanel.new()
+			for panel: Node in [menu, shop, board, inspect]:
+				root.add_child(panel)
+			SliceMain.arrange(menu, shop, board, inspect)
+			var boxes := [menu._box, menu._have, shop._box, board._box, inspect._box]
+			for box: SliceHudPanel in boxes:
+				if box.clear_of.any(func(other: SliceHudPanel) -> bool: return other == box or other.clear_of.has(box)):
+					_fail("%s: two panels make way for each other" % where)
+			board._box.visible = true
+			board.rows = _notices(notices)
+			board._draw(link.client.latest)
+			var what := "%s: the board with %d notices" % [where, notices]
+			if about != "":
+				_fill(menu, shop, about, 11)
+				what += " and the menu of %s" % link.shown_text(about)
+				await _judge(what, boxes, false)
+			inspect.present("Grace Liu", PackedStringArray(["in her forties", "short dark hair", "round glasses", "she/her"]))
+			await _judge(what + " and the inspect panel", boxes, false)
+			await _still(what, boxes)
+			for panel: Node in [inspect, board, shop, menu]:
+				panel.free()
+
+
+## Nothing moves once it has its place.
+func _still(what: String, boxes: Array) -> void:
+	var rects := func() -> Array: return boxes.map(func(box: SliceHudPanel) -> Rect2: return box.get_global_rect())
+	var before: Array = rects.call()
+	for i in 8:
+		await process_frame
+		if rects.call() != before:
+			_fail("%s: the panels go on moving: %s, then %s" % [what, before, rects.call()])
+			return
+
+
+func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int) -> void:
+	menu.subject = about
+	menu._self = about == ME
+	menu.entries = []
+	for i in rows:
+		menu.entries.append({"index": i, "label": "Give something (not now: too far away)  ·  needs 1.5 m",
+			"enabled": i % 3 != 2, "available": i % 3 == 0})
+	menu.panels = [{"title": "What you have", "rows": ["Bread × 3", "Coffee × 1 (2 of 4 portions left)", "Tulips × 12"]}]
+	menu._box.visible = true
+	menu._have.visible = menu._self
+	menu._draw()
+	menu._draw_panels()
+	shop.subject = about
+	shop._self = menu._self
+	shop.rows = []
+	for i in 4:
+		shop.rows.append({"text": "Bread  ·  $2.80", "available": i % 2 == 0, "item": "41", "amount": 280,
+			"buttons": [{"label": "Buy"}, {"label": "Offer another price"}]})
+	shop._draw(menu.link.client.latest)
+
+
+## Lets the layout settle, then holds the open panels among `boxes` to both rules, or, without `contrast`, to the places.
+func _judge(what: String, boxes: Array, contrast := true) -> void:
+	for i in 6:
+		await process_frame
+	var fails := _fails
+	var open := boxes.filter(func(box: SliceHudPanel) -> bool: return box.visible)
+	var view := Rect2(Vector2.ZERO, Vector2(VIEW))
+	for i in open.size():
+		var box: SliceHudPanel = open[i]
+		var at := box.get_global_rect()
+		if not view.encloses(at):
+			_fail("%s: panel %d leaves the view: %s" % [what, i, at])
+		# The lines and bars themselves, not the group the panels ask: one that is missing there must be seen.
+		for node in _hud.get_children():
+			if not (node is Label or node is ProgressBar):
+				continue
+			var line := node as Control
+			var drawn := Rect2(line.global_position, line.get_combined_minimum_size())
+			if line.is_visible_in_tree() and not (line is Label and (line as Label).text == "") and drawn.intersects(at):
+				_fail("%s: panel %d at %s covers a status line at %s" % [what, i, at, drawn])
+		for other: SliceHudPanel in open.slice(i + 1):
+			if other.get_global_rect().intersects(at):
+				_fail("%s: panel %d at %s covers another at %s" % [what, i, at, other.get_global_rect()])
+		if not contrast:
+			if fails == _fails:
+				print("[PASS] %s: panel %d at %s" % [what, i, at])
+			continue
+		var least := _least_contrast(box)
+		if least["ratio"] < LEAST_CONTRAST:
+			_fail("%s: %.2f:1 for %s over a %s view" % [what, least["ratio"], least["text"], least["view"]])
+		elif fails == _fails:
+			print("[PASS] %s: panel %d at %s, least contrast %.2f:1" % [what, i, at, least["ratio"]])
+
+
+## The settings menu and the talk line stand on the same colour.
+func _same_look() -> void:
+	var menu := SliceHudPanel.THEME.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
+	var hud := SliceHudPanel.THEME.get_stylebox("panel", "HudPanel") as StyleBoxFlat
+	if menu.bg_color != hud.bg_color:
+		_fail("the menus' and the panels' colours differ: %s, %s" % [menu.bg_color, hud.bg_color])
+
+
+## The text of `box` that is hardest to read: {ratio, text, view}.
+func _least_contrast(box: SliceHudPanel) -> Dictionary:
+	var worst := {"ratio": INF, "text": "", "view": ""}
+	var style := box.get_theme_stylebox("panel") as StyleBoxFlat
+	for view: String in VIEWS:
+		var ground: Color = (VIEWS[view] as Color).blend(style.bg_color)
+		for node in box.find_children("*", "Control", true, false):
+			var control := node as Control
+			for state in _states(control):
+				var dim := _dim(control, box)
+				var on := ground
+				if state["style"] is StyleBoxFlat:
+					on = on.blend(_dimmed((state["style"] as StyleBoxFlat).bg_color, dim))
+				var ratio := _ratio(on.blend(_dimmed(state["color"], dim)), on)
+				if ratio < worst["ratio"]:
+					worst = {"ratio": ratio, "text": state["name"], "view": view}
+	return worst
+
+
+## How `control` can show its text: `[{name, color, style}]`.
+func _states(control: Control) -> Array:
+	if control is Label:
+		return [{"name": "\"%s\"" % (control as Label).text.strip_edges(), "color": control.get_theme_color("font_color"), "style": null}]
+	if control is LineEdit:
+		var field := control.get_theme_stylebox("normal")
+		return [{"name": "typed text", "color": control.get_theme_color("font_color"), "style": field},
+			{"name": "the field's hint", "color": control.get_theme_color("font_placeholder_color"), "style": field}]
+	if not control is Button:
+		return []
+	var button := control as Button
+	var out := []
+	var states := {"disabled": "font_disabled_color"} if button.disabled else {"normal": "font_color",
+		"hover": "font_hover_color", "pressed": "font_pressed_color", "focus": "font_focus_color"}
+	for state: String in states:
+		# A flat button draws no box at rest; with the focus it draws the box of its state under an outline.
+		var box := "normal" if state == "focus" else state
+		var drawn: StyleBox = null if button.flat and box in ["normal", "disabled"] else button.get_theme_stylebox(box)
+		out.append({"name": "button \"%s\", %s" % [button.text, state], "color": button.get_theme_color(states[state]),
+			"style": drawn})
+	return out
+
+
+## The dimming of `control` and of everything it stands in, up to `box`.
+func _dim(control: Control, box: Control) -> Color:
+	var dim := control.self_modulate
+	var node: Node = control
+	while node is CanvasItem and node != box.get_parent():
+		dim *= (node as CanvasItem).modulate
+		node = node.get_parent()
+	return dim
+
+
+static func _dimmed(color: Color, dim: Color) -> Color:
+	return color * dim
+
+
+## WCAG 2.2's contrast ratio of two opaque colours.
+static func _ratio(a: Color, b: Color) -> float:
+	var la := _luminance(a)
+	var lb := _luminance(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## WCAG 2.2's relative luminance: 0.2126 R + 0.7152 G + 0.0722 B of the linear channels.
+static func _luminance(c: Color) -> float:
+	return 0.2126 * _linear(c.r) + 0.7152 * _linear(c.g) + 0.0722 * _linear(c.b)
+
+
+static func _linear(channel: float) -> float:
+	return channel / 12.92 if channel <= 0.04045 else pow((channel + 0.055) / 1.055, 2.4)
+
+
+func _notices(count: int) -> Array:
+	var out := []
+	for i in count:
+		out.append({"id": str(i), "title": "news.street  ·  Hana Sato  ·  until day 1  9:00 AM",
+			"lines": ["Notice %d. Fresh tulips today, until they are gone." % i]})
+	return out
+
+
+func _seen() -> MineWorldObservation:
+	var here := {"place": {"entity": "1", "entity_type": "place"}, "local": {"x": 0, "y": 0, "z": 0}, "facing": null}
+	var entities := []
+	for id in [ME, GRACE]:
+		entities.append({"id": id, "entity_type": "person", "location": here, "tags": [], "components": []})
+	return MineWorldObservation.new({"observer": ME, "at": 100, "self_location": here, "entities": entities,
+		"relations": [], "events": [], "affordances": []})
+
+
+func _fail(said: String) -> void:
+	_fails += 1
+	print("[FAIL] " + said)

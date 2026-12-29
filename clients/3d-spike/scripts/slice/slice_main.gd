@@ -333,7 +333,7 @@ func _menu() -> void:
 	var caps := PackedStringArray([MineWorldDisplay.CAP_RENDER_SCALE, MineWorldControlsTab.CAP_MOUSE_LOOK])
 	if clock.hosted_here:
 		caps.append(MineWorldSettingsMenu.CAP_HOSTED_HERE)
-	settings_menu.setup(settings_store, caps, _menu_theme())
+	settings_menu.setup(settings_store, caps, SliceHudPanel.THEME)
 	settings_menu.add_tab("ui.settings.tab.controls", MineWorldControlsTab.new(settings_menu,
 		PackedStringArray([MineWorldControlsTab.CAP_MOUSE_LOOK]), key_rows()))
 	settings_menu.applied.connect(func(value: MineWorldSettings) -> void:
@@ -375,19 +375,6 @@ func _hold_input(hold: bool) -> void:
 		link.set_process_unhandled_input(true)
 	if offer_menu != null:
 		offer_menu.set_process_unhandled_input(true)
-
-
-## The menu in this client's light-on-dark HUD colours.
-static func _menu_theme() -> Theme:
-	var theme := Theme.new()
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(0.08, 0.09, 0.11, 0.92)
-	panel.set_corner_radius_all(10)
-	panel.set_content_margin_all(22)
-	theme.set_stylebox("panel", "PanelContainer", panel)
-	theme.set_color("font_color", "Label", Color(1, 1, 1, 0.92))
-	theme.set_font_size("font_size", "Label", 15)
-	return theme
 
 
 ## The Controls tab's key map (`clients/shared/SETTINGS.md` §7.1; SET-b): this client's own InputMap actions,
@@ -920,6 +907,16 @@ var _hud_money: Label = null
 var _hud_badge: Label = null
 
 
+## Which panel makes way for which when they are open together: the menu for none, the shop panel for the menu, the
+## board for both, and the inspect panel, there only while its key is held, for all. `inspect` is null without a HUD.
+static func arrange(menu: SliceOfferMenu, shop: SliceTradePanel, board: SliceBoardPanel,
+		inspect: SliceInspectPanel) -> void:
+	var panels := menu.boxes() + shop.boxes() + board.boxes()
+	if inspect != null:
+		panels += inspect.boxes()
+	SliceHudPanel.give_way(panels)
+
+
 func _trade() -> void:
 	trade = MineWorldTrade.new(SliceIntents.TRADE_INPUTS.merged(SliceIntents.BOARD_INPUTS), link.things.name_of,
 		func(reason: Variant) -> String:
@@ -945,6 +942,7 @@ func _trade() -> void:
 	board_panel.link = link
 	board_panel.trade = trade
 	add_child(board_panel)
+	arrange(offer_menu, trade_panel, board_panel, _inspect)
 	link.client.observed.connect(board_panel.refresh)
 	board_panel.opened.connect(func() -> void: _hold_input(true))
 	board_panel.closed.connect(func() -> void: _hold_input(false))
@@ -987,7 +985,7 @@ func _show_money(obs: MineWorldObservation) -> void:
 ## report and every action key, B and Tab included, so typing "wasd" walks nowhere; the mouse is free
 ## to reach the line and is captured again when it closes.
 func _talk_line() -> void:
-	talk_line = SliceTalkLine.new(link, _menu_theme())
+	talk_line = SliceTalkLine.new(link, SliceHudPanel.THEME)
 	talk_line.name = "TalkLine"
 	add_child(talk_line)
 	talk_line.opened.connect(func() -> void:

@@ -187,6 +187,7 @@ func _show_bar(index: int, level: int, maximum: int, line: Label) -> void:
 		bar.step = 200
 		bar.show_percentage = false
 		bar.custom_minimum_size = BAR_SIZE
+		bar.add_to_group(SliceHudPanel.STATUS)
 		_hud.add_child(bar)
 		_bars[index] = bar
 	var shown := _bars[index] as ProgressBar
