@@ -62,7 +62,7 @@
     "source_file": "greta-novak.gltf",
     "source_sha256": "214ac28930a82562c729c1a5af9fe46cd0f98b31d583c2aa915d48a9606e9456",
     "source_bin_sha256": "35e5b3954b79fa7d01d5f4ccf43eec759324234c30807bdb9dd4495ef03b5fa1",
-    "pose_sha256": "1f517d6ee59aaf707eaf7ed39250ab9b452020c3ebb643a407d446fe2c309c3b",
+    "pose_sha256": "25e46f5b173d897527f6ed7f9a7c099fb7e8b56535d659f659a78139065f39ba",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -75,7 +75,7 @@
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
     },
-    "arm_table_sha256": "04e32307898c5b27bff83fa78e3b129b3b417f6119988cfd079508f4d2ac9594"
+    "arm_table_sha256": "4faa2efa7935b76ec0541d03d7fbaff6ad88f268b2d50c89c4045bd8ad099874"
   },
   "license": {
     "redistribution_allowed": true,
