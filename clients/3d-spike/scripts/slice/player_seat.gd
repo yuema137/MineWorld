@@ -12,7 +12,8 @@
 ##   does not move until an observation shows the player standing. Nothing is predicted.
 ## - **The player's own body** is drawn seated only from the observer's disclosed `posture-state` (I-34f-2), on the
 ##   same pose the figures use (`SliceSeating.pose_of`), with the same recorded clips and the same `cut` rule
-##   (`Human.seat_cut`, `SliceSeating.slide_of`). While seated or rising the body is held: the controller does not
+##   (`Human.seat_cut`, `SliceSeating.slide_of`). First it goes to the sit point and turns to the seat's facing, as
+##   figures do (#930). From then until it has stood the body is held: the controller does not
 ##   move it, the link reports no `move` (a `move` would stand it on the server) and the correction rule is
 ##   suspended, because the drawn pelvis and the server's `at` differ on purpose (ARC-50). On standing the body is
 ##   put back where the world holds it and correction resumes from there.
@@ -29,7 +30,8 @@ var link: SliceLink
 var chain := MineWorldSitChain.new(SliceIntents.SIT, SliceIntents.STAND)
 ## The point the observer is disclosed seated at and drawn seated on, or "".
 var seated_point := ""
-## "" standing, "seated" (sitting down or seated), "rising" (the recorded getting-up playing).
+## "" standing, "approach" (going to the sit point and turning), "seated" (sitting down or seated), "rising" (the recorded
+## getting-up playing).
 var phase := ""
 ## Lines a scripted run reads (`SEATED`, `STOOD`, ...), also printed.
 var log: Array[String] = []
@@ -40,6 +42,8 @@ var _stand_sent := false
 ## The seat drawn: its depth (the recorded slide, `SliceSeating.slide_of`) and whether it is `cut` for this body.
 var _depth := 0.0
 var _cut := false
+## The seat being approached: { at (the pelvis point), point (the sit point), yaw, height }.
+var _seat := {}
 ## Whether an observation has shown the player standing in a place with sit points: a sit after one is seen
 ## happening and plays the recorded clip; a player first seen seated is drawn seated at once (SD-34f-4's rule).
 var _seen_standing := false
@@ -49,7 +53,7 @@ var _unseen_since_ms := -1
 var _settled_bound := false
 
 
-## Whether the player's body is held by the seat (seated, or rising): no `move` report and no correction.
+## Whether the player's body is held by the seat (going to it, seated, or rising): no `move` report and no correction.
 func holds() -> bool:
 	return phase != ""
 
@@ -80,7 +84,7 @@ func press_e(aim: Dictionary) -> bool:
 ## A movement key was pressed while the body is held (`Player.move_wished`): the offered `stand` goes once.
 func move_wished() -> void:
 	var obs: MineWorldObservation = link.client.latest if link.client != null else null
-	if obs != null and phase == "seated":
+	if obs != null and phase in ["approach", "seated"]:
 		_stand_once(obs)
 
 
@@ -155,7 +159,8 @@ func _stand_once(obs: MineWorldObservation) -> void:
 	_carry_out(answer)
 
 
-## The observer is disclosed seated at `point`: the body sits there, by the same pose and clips as a figure.
+## The observer is disclosed seated at `point`: the body goes there and sits, by the same pose and clips as a figure. One
+## first seen seated is drawn seated at once.
 func _sit(obs: MineWorldObservation, point: String) -> void:
 	var pose: Dictionary = link.seating.pose_of(MineWorldSitRule.tags_of(obs), MineWorldSitRule.disclosed_of(obs),
 		point)
@@ -163,28 +168,61 @@ func _sit(obs: MineWorldObservation, point: String) -> void:
 	if pose.is_empty() or human == null:
 		return
 	var here := obs.place()
-	var at := link.on_drawn_ground(link.layout.to_scene(here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y}))
-	var height := float(pose["seat_height_m"])
-	var depth := SliceSeating.slide_of(pose)
 	var seen_sitting := _seen_standing and phase == ""
+	_seat = {
+		"at": link.on_drawn_ground(link.layout.to_scene(here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y})),
+		"point": link.on_drawn_ground(link.layout.to_scene(here, {"x": pose["at"].x, "y": pose["at"].y})),
+		# the body is turned PI inside the controller (`Player._make_body`): the controller faces the seat's facing
+		"yaw": MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}),
+		"height": float(pose["seat_height_m"]),
+	}
+	_depth = SliceSeating.slide_of(pose)
+	_cut = human.seat_cut(_seat["height"]) or _depth <= 0.0
 	seated_point = point
-	phase = "seated"
+	phase = "approach"
 	_stand_sent = false
 	chain.cancel()
 	_walking = false
-	link.player.held = true
-	link.player.velocity = Vector3.ZERO
-	link.player.global_position = at
-	# the body is turned PI inside the controller (`Player._make_body`): the controller faces the seat's facing
-	link.player.rotation.y = MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]})
-	link.player.end_glide()  # `Player._held_step` would do it a tick later: no frame beside the seat
-	var cut := human.seat_cut(height) or depth <= 0.0
-	_depth = depth
-	_cut = cut
-	_log_line("SEATED %s%s" % [point, " CUT" if cut else ""])
+	link.player.hold()
+	# the world has the person at the sit point already, and this observation's correction put the body there: it goes on
+	# from where it is drawn
+	link.player.global_position = link.player.drawn_at()
+	link.player.end_glide()
+	if not seen_sitting:
+		_sit_down(false)
+
+
+## One tick on the way to the seat: the body goes to the sit point as the keys walk it, while it turns to the seat's facing.
+## Once the player has asked to stand, it goes no further.
+func _physics_process(delta: float) -> void:
+	if phase != "approach":
+		return
+	var player := link.player
+	var here := player.global_position
+	var scale := maxi(1, player.time_scale)
+	if _stand_sent:
+		player.body.follow(delta, 0.0, float(scale))
+		return
+	var to: Vector3 = _seat["point"]
+	player.global_position = here.move_toward(to, minf(player.world_speed * scale, Player.KEY_CEILING) * delta)
+	player.turn_held(rotate_toward(player.held_yaw, _seat["yaw"], deg_to_rad(Player.TURN_DEG_PER_S) * scale * delta))
+	player.body.follow(delta, player.global_position.distance_to(here) / delta, float(scale))
+	if player.global_position.is_equal_approx(to) and is_zero_approx(angle_difference(player.held_yaw, _seat["yaw"])):
+		_sit_down(true)
+
+
+## The body sits on the seat, from its sit point by the recorded clip, or at once.
+func _sit_down(seen: bool) -> void:
+	var player := link.player
+	var human := _human()
+	phase = "seated"
+	player.global_position = _seat["at"]
+	player.turn_held(_seat["yaw"])
+	player.view_seat_from(_seat["point"] - _seat["at"] if seen else Vector3.ZERO)
+	_log_line("SEATED %s%s" % [seated_point, " CUT" if _cut else ""])
 	_bind_settled(human)
 	human.seat.waits_for_copy = false
-	human.sit_on(height, seen_sitting and not cut, depth)
+	human.sit_on(_seat["height"], seen and not _cut, _depth)
 
 
 ## The observer is no longer disclosed seated: the recorded getting-up clip, then the body is put where the world
@@ -216,12 +254,20 @@ func _on_settled(which: String, _offset: Vector3) -> void:
 
 
 func _release() -> void:
+	# the world stands a person up at the sit point. One that never got there goes on from where it is: its next `move`
+	# says so. The others are put there; the next observation, which does it exactly, may be a while off
+	var sat := phase != "approach"
+	if sat:
+		link.player.global_position = _seat["point"]
 	phase = ""
 	_stand_sent = false
 	_seen_standing = true
 	link.player.release_hold()
 	_log_line("STOOD")
-	link.adopt_server_position()
+	if sat:
+		link.adopt_server_position()
+	else:
+		link.keep_drawn_position()
 
 
 func _human() -> Human:

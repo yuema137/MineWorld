@@ -206,6 +206,34 @@ fn a_change_of_gait_passes_the_limits_and_nothing_else_does() {
     );
 }
 
+/// #699: the head lags behind the body by the game's time, by the reviewed length at any frame rate, and goes on from its
+/// pose after a seat.
+#[test]
+#[ignore = "starts Godot"]
+fn the_heads_lag_goes_by_the_games_time() {
+    for fps in ["60", "144"] {
+        run_with(
+            &["--fixed-fps", fps],
+            THREE_D,
+            "res://scripts/checks/head_lag_check.gd",
+            "head_lag_check: PASS",
+        );
+    }
+}
+
+/// #930: the player's body walks to a seat and turns before it sits, stops when the player asks to stand, and is at the sit
+/// point in the moment it is let go.
+#[test]
+#[ignore = "starts Godot"]
+fn the_players_way_to_a_seat_and_back() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/seat_way_check.gd",
+        "seat_way_check: PASS",
+    );
+}
+
 /// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
 #[test]
 #[ignore = "starts Godot"]
@@ -245,6 +273,19 @@ fn the_2d_bubble_lasts_its_line_and_a_held_line_waits_for_the_offer() {
     );
 }
 
+/// #858: the 2D walker at a doorway, a real key held, against a stand-in server that answers after a delay: let in at the
+/// first request, asking every few seconds when refused, drawn outside meanwhile, slantwise too
+/// (`clients/2d/scripts/harness/walker_doors_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_held_key_waits_before_a_refused_doorway_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/walker_doors_check.gd",
+        "walker_doors_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5: the 3D caption of a heard line lasts its speaking time at the clock's scale, and the talk line
 /// holds a line while talk is offered `busy` (`clients/3d-spike/scripts/checks/caption_check.gd`).
 #[test]
@@ -254,6 +295,19 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
         THREE_D,
         "res://scripts/checks/caption_check.gd",
         "caption_check: PASS",
+    );
+}
+
+/// #1030: a person who is no longer perceived is no longer drawn, also in a world where a place has no drawn door
+/// (`clients/3d-spike/scripts/checks/leave_view_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_person_who_leaves_the_view_is_gone_in_every_world() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/leave_view_check.gd",
+        "leave_view_check: PASS",
     );
 }
 

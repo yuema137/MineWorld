@@ -234,6 +234,16 @@ func _sit_by_e(link: SliceLink, case: String, point: String, wait: float) -> boo
 		case, "the sitting-down never ended (%s)" % [link.player_seat.log])
 
 
+## What the view may do between two frames of a sit ([method _view_path], #930): turn as a person turns
+## (`Player.TURN_DEG_PER_S`) and go along the ground at twice a walk, each with one physics tick more than the
+## frame lasted. A seat taken in one frame is reached within its cross-fade.
+const VIEW_M_S := 2.0 * Player.WALK_SPEED
+
+## The first-person camera in each frame of the near case's sit: [seconds, yaw in degrees, x, z]. The seconds are the
+## engine's, added up: the ticks that moved the body since the last look, or the longer of the two frames that moved the
+## view (see `_eyes`), whichever is more. By the clock a step of the right speed can read as a jump on an uneven machine (#1023).
+var _views: Array[Vector4] = []
+var _ticks := 0
 ## The first-person eye as drawn in each frame of the near case's sit: [milliseconds, metres above the player, seconds the
 ## engine gave the frame that moved most of it]. That is the engine's time for the frame before the last one, not the time
 ## since the last look. What `process_frame` sees was drawn in the last frame, but there `HumanSeat._fit_seat` runs before
@@ -244,7 +254,7 @@ func _sit_by_e(link: SliceLink, case: String, point: String, wait: float) -> boo
 var _eyes: Array[Vector3] = []
 ## The engine's time for the last frame (x) and for the one before it (y).
 var _frames_s := Vector2.ZERO
-## Meanwhile, drawn while held by the seat: the frames in which the body was measured, and the seconds until it had
+## Meanwhile, from when the body has reached the seat: the frames in which the body was measured, and the seconds until it had
 ## visibly begun to go down (-1: not yet).
 var _measured_frames := 0
 var _held_s := 0.0
@@ -252,10 +262,17 @@ var _down_after_s := -1.0
 
 
 func _watch_eye() -> void:
-	_eyes.append(Vector3(Time.get_ticks_msec(), player.rig.first_person.global_position.y - player.global_position.y,
-		_frames_s.y))
+	var ticks := Engine.get_physics_frames()
+	var gone := 0.0
+	if not _views.is_empty():
+		gone = maxf(float(ticks - _ticks) / Engine.physics_ticks_per_second, maxf(_frames_s.x, _frames_s.y))
+	_ticks = ticks
+	var camera := player.rig.first_person
+	_views.append(Vector4((_views[-1].x if not _views.is_empty() else 0.0) + gone, rad_to_deg(player.global_rotation.y),
+		camera.global_position.x, camera.global_position.z))
+	_eyes.append(Vector3(Time.get_ticks_msec(), camera.global_position.y - player.global_position.y, _frames_s.y))
 	_frames_s = Vector2(get_process_delta_time(), _frames_s.x)
-	if not player.held:
+	if slice.link.player_seat.phase != "seated":
 		return
 	var seat: HumanSeat = player.body.body.seat
 	_measured_frames += int(seat.measuring)
@@ -267,6 +284,7 @@ func _watch_eye() -> void:
 func _watch(on: bool) -> void:
 	if on:
 		_eyes.clear()
+		_views.clear()
 		_frames_s = Vector2.ZERO
 		_measured_frames = 0
 		_held_s = 0.0
@@ -274,6 +292,27 @@ func _watch(on: bool) -> void:
 		get_tree().process_frame.connect(_watch_eye)
 	elif get_tree().process_frame.is_connected(_watch_eye):
 		get_tree().process_frame.disconnect(_watch_eye)
+
+
+## Whether the view never jumped on the way to the seat, along the ground or in its direction (#930).
+func _view_path(case: String, seat: Dictionary, cut: bool) -> void:
+	var speed := VIEW_M_S
+	if cut:
+		speed = maxf(speed, 2.0 * (seat["pelvis"] as Vector3).distance_to(seat["at"]) / Human.SEAT_XFADE_S)
+	var turned := 0.0
+	var gone := 0.0
+	var last := _views[0]
+	for v in _views:
+		var secs := v.x - last.x + 1.0 / Engine.physics_ticks_per_second
+		var turn := absf(rad_to_deg(angle_difference(deg_to_rad(last.y), deg_to_rad(v.y))))
+		var step := Vector2(v.z - last.z, v.w - last.w).length()
+		turned += turn
+		gone += step
+		if not _sit_check(turn <= Player.TURN_DEG_PER_S * secs + 0.1 and step <= speed * secs + 0.001, case,
+				"the view jumped %.2f s after E: %.1f deg and %.3f m in %.3f s" % [v.x, turn, step, v.x - last.x]):
+			return
+		last = v
+	print("VIEW-PATH %s: %d frames, turned %.0f deg, went %.2f m" % [case, _views.size(), turned, gone])
 
 
 ## Whether the eye went from `standing` to `seated` without leaving the way there, turning back on it or jumping.
@@ -350,6 +389,74 @@ func _copy_done(link: SliceLink) -> void:
 	_sit_check(t < COPY_WAIT_S, "late", "no hidden copy measured the player's look within %.0f s of joining" % COPY_WAIT_S)
 
 
+## On the way to the seat the view stays the player's (#930): once they look round, only they turn it, while the body goes
+## on turning to the seat; and seated, they look round without turning the body on its seat.
+func _case_round(link: SliceLink, point: String) -> void:
+	var case := "look round %s" % point
+	await _face_seat(link, _seat(link, point))
+	link.player_seat.log.clear()
+	if not await _on_the_way(link, case, point):
+		return
+	player.look(Vector2(120.0, 0.0))
+	var view := player.rotation.y
+	var forced := 0.0
+	var t := 0.0
+	while t < CASE_WAIT and link.player_seat.phase == "approach":
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		forced = maxf(forced, absf(angle_difference(view, player.rotation.y)))
+	var body := player.body.global_rotation.y
+	player.look(Vector2(300.0, 0.0))
+	await _hold(0.2)
+	var spun := absf(angle_difference(body, player.body.global_rotation.y))
+	var off := absf(angle_difference(body, float(link.player_seat._seat["yaw"]) + PI))
+	print("LOOK-ROUND %s: the view was turned %.2f deg, the seated body %.2f deg, it is %.2f deg off its seat" % [point,
+		rad_to_deg(forced), rad_to_deg(spun), rad_to_deg(off)])
+	if _sit_check(link.player_seat.phase == "seated", case, "never sat down") \
+			and _sit_check(forced < 0.001, case, "the view turned %.1f deg against the player" % rad_to_deg(forced)) \
+			and _sit_check(spun < 0.001 and off < 0.001, case, "looking round turned the body on its seat"):
+		print("PASS %s" % case)
+	await _press_e()
+	await _wait_stood(link, case)
+
+
+## A movement key on the way to the seat: the player never sits, and walks on from where they are, with no jump (#930).
+func _case_cancel(link: SliceLink, point: String) -> void:
+	var case := "cancel %s" % point
+	var seat := _seat(link, point)
+	await _face_seat(link, seat)
+	link.player_seat.log.clear()
+	_watch(true)
+	if not await _on_the_way(link, case, point):
+		_watch(false)
+		return
+	await _hold(0.2)
+	Input.action_press("move_back")
+	var stood := await _wait_stood(link, case)
+	var from := player.global_position
+	await _hold(1.0)
+	Input.action_release("move_back")
+	await _hold(0.5)
+	_watch(false)
+	_view_path(case, seat, false)
+	var sat := link.player_seat.log.has("SEATED %s" % point) or link.player_seat.log.has("SEATED %s CUT" % point)
+	var gone := from.distance_to(player.global_position)
+	print("CANCEL %s: walked %.2f m from where the key was pressed" % [point, gone])
+	if stood and _sit_check(not sat, case, "the player sat down") \
+			and _sit_check(gone > 0.2, case, "the player walked only %.2f m" % gone):
+		print("PASS %s" % case)
+
+
+## E on the seat, until the body is on its way there.
+func _on_the_way(link: SliceLink, case: String, point: String) -> bool:
+	await _press_e()
+	var t := 0.0
+	while t < CASE_WAIT and not (link.player_seat.seated_point == point and link.player_seat.phase == "approach"):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	return _sit_check(t < CASE_WAIT, case, "never went to the seat (%s)" % [link.player_seat.log])
+
+
 ## The player changes their mind while the body is still being measured on the seat: the player stands and walks, the
 ## body is shown, and no half-made measurement is kept; then a first sit as in the near case. Every measurement is
 ## forgotten first, once the hidden copy is done, so that the player's own body is the only one measuring.
@@ -382,6 +489,8 @@ func _case_early(link: SliceLink, point: String) -> void:
 				and _sit_check(from.distance_to(player.global_position) > 0.2, case, "the player did not walk") \
 				and _sit_check(human.seat_flexion(float(seat["height"])) == -INF, case, "half a measurement was kept"):
 			print("PASS %s" % case)
+	await _case_round(link, point)
+	await _case_cancel(link, point)
 	await _case_near(link, point)
 	for at: float in AGAIN_S:
 		await _case_again(link, point, at)
@@ -430,7 +539,7 @@ func _case_again(link: SliceLink, point: String, at: float) -> void:
 func _seated_by_e(link: SliceLink, case: String, point: String) -> bool:
 	await _press_e()
 	var t := 0.0
-	while t < CASE_WAIT and link.player_seat.seated_point != point:
+	while t < CASE_WAIT and not (link.player_seat.seated_point == point and link.player_seat.phase == "seated"):
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	return _sit_check(t < CASE_WAIT, case, "never seated (%s)" % [link.player_seat.log])
@@ -459,6 +568,7 @@ func _case_near(link: SliceLink, point: String, late := false) -> void:
 	var view := await _seated_view(case, eye)
 	_watch(false)
 	_eye_path(case, eye, float(view["eye_seated"]), cut)
+	_view_path(case, seat, cut)
 	if late:
 		print("LATE %s: %d frames measured, down after %.2f s" % [case, _measured_frames, _down_after_s])
 		_sit_check(_measured_frames == 0, case, "measured the body for %d frames, though its copy had" % _measured_frames)
@@ -485,6 +595,7 @@ func _case_near(link: SliceLink, point: String, late := false) -> void:
 	# a `cut` seat is left in one frame, the eye with it
 	if stood and not cut:
 		_eye_path("%s, standing up" % case, float(view["eye_seated"]), eye, false)
+		_view_path("%s, standing up" % case, seat, false)
 	var sent := _sent.slice(sent_before)
 	view.merge({"case": "near", "point": point, "sent": sent, "moved_before_standing_m": moved,
 		"log": link.player_seat.log})
