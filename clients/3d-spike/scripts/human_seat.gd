@@ -160,6 +160,7 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 		_seat_phase = "down"
 		_seat_left_move = false
 		h._play("%s_down" % _seat_set, false)
+		_fit_seat()   # at the clip's start in this very frame: the node is on the seat already
 	else:
 		# placed in one frame (a cut seat, a person first seen seated): the state machine's own `move` -> seated-loop
 		# transition cross-fades into the loop over `SEAT_XFADE_S`, as every other seat transition does, and the fit's
@@ -861,11 +862,18 @@ func _fit_seat() -> void:
 		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
 		var path: Array = Human.sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])
 		if path.size() >= 2:
-			var here := _path_at(path, playback.get_current_play_position())
+			# the clip's own time: until the machine has entered the clip, its position is the standing or the seated
+			# loop's, and the body was drawn standing in the chair for one frame (#1121)
+			var in_clip := state == "%s_%s" % [_seat_set, _seat_phase]
+			var here := _path_at(path, playback.get_current_play_position() if in_clip else 0.0)
 			var end: Array = path[0] if _seat_phase == "down" else path[path.size() - 1]
 			var far := -float(end[2]) * h_rest   # the take's own forward distance at the far end, h.skeleton units
 			var k := _seat_depth / far if far > 1e-3 else 0.0
-			pos.x = here.x * h_rest
+			# the stool's take begins 66 mm beside the seat: the body goes there over the cross-fade, as its pose does
+			var entered := 1.0
+			if _seat_phase == "down":
+				entered = clampf(playback.get_current_play_position() / Human.SEAT_XFADE_S, 0.0, 1.0) if in_clip else 0.0
+			pos.x = here.x * h_rest * entered
 			pos.z = -here.y * h_rest * k
 	h._inst.position = pos
 	still_to_rise = (y_seat - pos.y) * h.scale.y
