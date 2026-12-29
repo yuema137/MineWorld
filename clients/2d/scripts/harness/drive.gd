@@ -350,22 +350,36 @@ func _strides(n: int) -> void:
 ## The longest frame, in seconds, that the client may draw short of its speed. It is written here and not read from
 ## `walker.gd`: a client with a wrong limit would otherwise choose which of its own frames are judged.
 const LONGEST_FRAME_S := 1.0 / 30.0
+## A frame longer than this, in seconds, is not compared with the engine's own time, nor is the one after it ([method _drawn_walk]).
+const GAP_S := 0.1
 
 
-## Follows the walk under way to its end, sampling the drawn body every frame against the wall clock, and
-## prints `EVIDENCE {"drawn_walk": …}`: the drawn speed, which is the metres of the frames the body moved over
-## their wall seconds, beside the speed the world disclosed and the time scale (`pr-research-parity.md` §4.6:
-## drawn speed = disclosed speed × time scale; `client_2d.rs` holds it to ±5 %).
+## Follows the walk under way to its end, sampling the drawn body every frame, and prints `EVIDENCE {"drawn_walk": …}`:
+## the drawn speed in metres per second of the wall clock, beside the speed the world disclosed and the time scale
+## (`pr-research-parity.md` §4.6: drawn speed = disclosed speed × time scale; `client_2d.rs` holds it to ±5 %).
 ##
-## `process_frame` comes before the nodes' `_process`, so the step seen here was drawn in the frame before, and for the
-## time that had passed when that frame began: `took` of the round before, not of this one. Pairing it with this round
-## is what made an even walk look uneven on an uneven runner. A frame longer than `LONGEST_FRAME_S` is drawn slower on
-## purpose: those are left out and counted (`stalls`), and `client_2d.rs` fails when they are the larger part.
+## The speed is a product of two parts, because the engine's time for one frame is not the wall time between two reads of
+## a clock here: the engine evens its frame times out and catches up later, so on an uneven machine a long step can meet a
+## short reading. Over the whole walk the two agree.
+## - The metres of the frames drawn whole, over the engine's time for just those frames. `process_frame` comes before the
+##   nodes' `_process`, so the step seen here was drawn in the frame before, with that frame's time.
+## - The engine's time over the wall clock's, for the whole walk: an engine that runs fast or slow is seen here. The engine
+##   drops time in a frame over 0.13 s, and gives the rest of a long frame to the next one, so a frame over `GAP_S` and
+##   the one after it are left out of this part; `client_2d.rs` fails when what is left is the smaller part of the walk.
+## A frame longer than `LONGEST_FRAME_S` is drawn slower on purpose: those are left out of the first part and counted
+## (`stalls`), and `client_2d.rs` fails when they are the larger part.
+## What a long frame draws is judged by its step alone: no step, however long its frame, is longer than the speed allows in
+## `LONGEST_FRAME_S` (`longest_m`). A client too fast in long frames only, or without that limit, is seen there.
 func _drawn_walk() -> void:
-	var speeds: Array[float] = []
 	var metres := 0.0
-	var seconds := 0.0
+	var drawn_s := 0.0
+	var frames := 0
 	var stalls := 0
+	var longest := 0.0
+	var engine_s := 0.0
+	var wall_s := 0.0
+	var gap_s := 0.0
+	var after_gap := false
 	var before := 0.0
 	var world_speed := 0.0
 	var last: Vector2 = app.walker.body_plan
@@ -375,25 +389,35 @@ func _drawn_walk() -> void:
 		await get_tree().process_frame
 		var here: Vector2 = app.walker.body_plan
 		var now_us := Time.get_ticks_usec()
+		var wall := float(now_us - last_us) / 1e6
+		var step := get_process_delta_time()
+		if wall > GAP_S or after_gap:
+			gap_s += wall
+		else:
+			engine_s += step
+			wall_s += wall
+		after_gap = wall > GAP_S
 		var moved := here.distance_to(last)
+		# Shorter than the walker's own jump to a world far ahead (`Walker.JUMP_M`, or half a second of walking).
+		if before > 0.0 and moved < maxf(3.0, app.walker.world_speed() * float(app.walker.time_scale) * 0.5):
+			longest = maxf(longest, moved)
 		# A frame whose step ended on the position the world gave (`move_toward` arrived) is short of a
 		# whole frame of walking, and a jump is no walk: neither is a sample.
 		if moved > 1e-6 and moved < 1.0 and before > 0.0 and here.distance_to(app.walker._goal) > 1e-4:
 			if before <= LONGEST_FRAME_S:
-				speeds.append(moved / before)
+				frames += 1
 				metres += moved
-				seconds += before
+				drawn_s += before
 			else:
 				stalls += 1
 		if app.walker._pacing:
 			world_speed = app.walker.world_speed()
 		last = here
-		before = float(now_us - last_us) / 1e6
+		before = step
 		last_us = now_us
-	speeds.sort()
-	var median: float = speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
-	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"speed_m_s": metres / maxf(seconds, 1e-6),
-		"seconds": seconds, "median_m_s": median, "frames": speeds.size(), "stalls": stalls,
+	var rate := engine_s / maxf(wall_s, 1e-6)
+	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"speed_m_s": metres / maxf(drawn_s, 1e-6) * rate,
+		"seconds": drawn_s, "engine_per_wall": rate, "wall_s": wall_s, "gap_s": gap_s, "frames": frames, "stalls": stalls, "longest_m": longest,
 		"world_speed_m_s": world_speed, "time_scale": app.walker.time_scale}}))
 
 
