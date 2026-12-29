@@ -228,7 +228,8 @@ func _wire(link: SliceLink, menu: SliceOfferMenu) -> void:
 			print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 				return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
 				"publishing": slice.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
-				return {"topic": r["topic"], "lines": Array(r["lines"])}),
+				return {"topic": r["topic"], "lines": Array(r["lines"]),
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 				"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -300,6 +301,8 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("trade"):
 		return await _trade(i, step, link, menu)
 	if step.has("board"):
+		if String(step["board"]) == "write":
+			return await _write(i, step, link)
 		await _press(KEY_N)
 		await _hold(0.3)
 		return ""
@@ -374,6 +377,29 @@ func _trade(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> 
 				"panels": _plain(link.things.panels(link.client.latest))}))
 			return ""
 	return "unknown trade step %s" % JSON.stringify(step)
+
+
+## Writes a notice from the open board through the button and the typed line, as a player does (#1021): the same
+## step as the 2D client's. Prints `NOTICE {opened_with, t_ms}`: the text the line held when it opened.
+func _write(i: int, step: Dictionary, link: SliceLink) -> String:
+	var line: MineWorldLineInput = slice.talk_line.line
+	var r: int = slice.board_panel.publishing.find_custom(func(row: Dictionary) -> bool: return row["topic"] == step["topic"])
+	slice.board_panel.press(r, 0)
+	if not line.is_open():
+		return "the board asks for no text on %s" % step["topic"]
+	print("NOTICE ", JSON.stringify({"opened_with": line.typed(), "t_ms": Time.get_ticks_msec()}))
+	var sent_before := _requests.size()
+	line.type_and_send(String(step.get("text", line.typed())))
+	line.type_and_send(String(step["minutes"]))
+	if _requests.size() == sent_before:
+		return "nothing was sent"
+	var token: String = _requests[_requests.size() - 1]["token"]
+	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
+		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
+	var seen := _observations
+	await _until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
 
 
 ## A key press and its release, through the engine's input, as a keyboard sends them.

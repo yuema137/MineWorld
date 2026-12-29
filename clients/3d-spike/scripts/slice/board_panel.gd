@@ -4,7 +4,7 @@
 ## worded by the shared trade module, in the HUD's light-on-dark panel. The record is the authority on what
 ## is current: nothing here reads a clock against a notice. While it is open it holds the game through the
 ## slice's one input gate, like the menus (D-16d-9). Below the notices, for each topic you may publish on,
-## stand the world's limit and your own last posts (#926).
+## stand the world's limit and your own last posts (#926), and a button to write a text notice (#1021).
 ##
 ## The badge counts the notices the record holds that were not there when the board was last opened; that
 ## set is presentation memory, dropped when the world is another one.
@@ -19,9 +19,12 @@ signal shown(rows: Array, badge: int)
 const PANEL_BG := Color(0, 0, 0, 0.45)
 const ROW_PX := 15
 const TITLE_PX := 18
+const UNAVAILABLE_ALPHA := 0.55
 
 var link: SliceLink
 var trade: MineWorldTrade
+## Asks for the text and the time of a notice, and sends it through `SliceIntents`.
+var form: MineWorldNoticeForm
 var rows: Array = []
 ## What the world tells me of the topics I may publish on (`MineWorldTrade.publishing_rows`).
 var publishing: Array = []
@@ -97,18 +100,27 @@ func refresh(obs: MineWorldObservation) -> void:
 	if instance != _instance:
 		_instance = instance
 		_seen.clear()
+		form.reset()
 	rows = trade.board_rows(obs, MineWorldMoney.currency_of(obs),
 		func(at: int) -> String: return MineWorldClockFormat.day_time(at))
 	publishing = trade.publishing_rows(obs, func(at: int) -> String: return MineWorldClockFormat.day_time(at))
 	if is_open():
 		for row in rows:
 			_seen[row["id"]] = true
-	var signature := JSON.stringify([is_open(), rows, publishing, badge()])
+	var signature := JSON.stringify([is_open(), rows, MineWorldTrade.report(publishing), badge()])
 	if signature == _signature:
 		return
 	_signature = signature
 	_draw(obs)
 	shown.emit(rows, badge())
+
+
+
+## The player pressed button `b` of publishing row `r` (a click, or the harness): the form asks for the rest.
+func press(r: int, b: int) -> void:
+	if r < 0 or r >= publishing.size() or b < 0 or b >= publishing[r]["buttons"].size():
+		return
+	form.write(publishing[r]["buttons"][b])
 
 
 func _draw(obs: MineWorldObservation) -> void:
@@ -120,10 +132,25 @@ func _draw(obs: MineWorldObservation) -> void:
 	_column.add_child(_label(MineWorldText.text("panel.board"), TITLE_PX))
 	if not MineWorldTrade.has_board(obs) or rows.is_empty():
 		_column.add_child(_label(MineWorldText.text("board.empty"), ROW_PX))
-	for row in rows + publishing:
-		_column.add_child(_label(row["title"], ROW_PX))
-		for line in row["lines"]:
-			_column.add_child(_label("    " + line, ROW_PX))
+	for row in rows:
+		_draw_row(row)
+	for r in publishing.size():
+		_draw_row(publishing[r])
+		for b in publishing[r]["buttons"].size():
+			var button := Button.new()
+			button.text = publishing[r]["buttons"][b]["label"]
+			button.add_theme_font_size_override("font_size", ROW_PX)
+			# The server's verdict, shown: dimmed, never hidden and never disabled.
+			if publishing[r]["available"] == false:
+				button.modulate = Color(1, 1, 1, UNAVAILABLE_ALPHA)
+			button.pressed.connect(press.bind(r, b))
+			_column.add_child(button)
+
+
+func _draw_row(row: Dictionary) -> void:
+	_column.add_child(_label(row["title"], ROW_PX))
+	for line in row["lines"]:
+		_column.add_child(_label("    " + line, ROW_PX))
 
 
 func _label(said: String, size: int) -> Label:

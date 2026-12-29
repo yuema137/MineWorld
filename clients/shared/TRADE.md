@@ -39,6 +39,7 @@ The client-rules scan holds the first three structurally (`tests/acceptance/test
 clients/shared/trade/
   money.gd     MineWorldMoney   format and parse amounts in a disclosed currency (§3)
   trade.gd     MineWorldTrade   readers of the trade records (§4); the row model both clients draw (§5)
+  notice_form.gd  MineWorldNoticeForm   the two questions a text notice needs, and the text kept (§5.7)
 clients/shared/checks/
   money_check.gd, trade_check.gd   headless checks of the module over hand-built frames
 clients/2d/mineworld_trade        -> ../shared/trade   (symlink, res://mineworld_trade)
@@ -206,7 +207,7 @@ S31-e's entries, the same in both clients:
 | `tag_of(obs, person, currency)` | a person's price tag: the first ask, `trade.tag` or `trade.tag.sold-out`, then `trade.tag.more` for more; `""` for none |
 | `shop_board(listing, currency)` | a shop's board: up to four `trade.tag` lines, then `trade.tag.rest` |
 | `board_rows(obs, currency, clock)` | one row per notice of the board record: `{id, topic, publisher, title, lines}`; a `text` body is one line, a `prices` body one `board.row.price` line per price line |
-| `publishing_rows(obs, clock)` | one row per topic of the `topics` record that the observer may publish on: `{topic, title, lines}`; the lines are the world's limit (`per_day` in any 24 hours) and the observer's own posts (`issued`), or that there are none. Empty for somebody who may publish on nothing |
+| `publishing_rows(obs, clock)` | one row per topic of the `topics` record that the observer may publish on: `{topic, title, lines, available, buttons}`; the lines are the world's limit (`per_day` in any 24 hours) and the observer's own posts (`issued`), or that there are none. Empty for somebody who may publish on nothing. The buttons are §5.7's |
 | `report(rows)` | the rows as the `TRADE` report prints them: buttons as `{label, action_type, complete, ask}` |
 
 A row whose offer the server marked unavailable is worded with `ui.unavailable` and is **kept**: its
@@ -276,6 +277,29 @@ S31-h adds rows without changing this model; `answer_rows` gains an optional `cl
 3. `intents` maps `proposal` from `fill` into the payload (`{ proposal }`), and `propose-price`'s `{ item, price }`;
    the request's target is the offer's own (the seller, or the buyer for an accept).
 
+### 5.7 Writing a notice (#1021)
+
+A client composes a text notice from its notice board, never from the menu, where the offer is worded with
+`ui.on-board`. Its `intents.gd` keeps the action in a second table, `BOARD_INPUTS`, merged into the `inputs` of
+§5.2, with the row kind `topic`:
+
+```text
+"publish-notice": { "ask": ["text", "minutes"], "row": ["topic"] }
+```
+
+- **The button.** `publishing_rows` gives a topic whose record says `may_publish` and `body: "text"` one button per
+  offer tagged `topic`, with `fill = { topic }` and `minutes: [least, most]`, the record's `valid_min` and
+  `valid_max` in whole minutes inside those bounds, to be shown only. An unavailable offer keeps its button, worded
+  with the reason. A topic of another kind gets the line `board.publish.not-here` instead (#1022).
+- **The questions.** Each board panel's `press(row, button)` goes to `MineWorldNoticeForm.write`, which opens the
+  client's `MineWorldLineInput` for the text and then for the minutes.
+- **The request.** `intents.gd` alone builds `{ topic, body: { text }, valid_for }`: the text as typed, `valid_for`
+  the minutes times 60, and 0 for a line that is not a whole number. Nothing is measured, counted or compared with a
+  bound; the server's refusal is shown like every other.
+- **The kept text.** An entered text is kept per topic until the world accepts a notice with it, so after a refusal
+  or an Esc at the second question the next press opens the line with it. `reset()` drops the texts for another
+  world.
+
 ## 6. The scan that holds the boundary
 
 `tests/acceptance/tests/client_rules.rs` check **e**, over every client script it reads (2D, 3D, the shared
@@ -296,7 +320,8 @@ The harnesses of both clients print, for the real-client test `tools/cli/tests/c
 
 ```text
 TRADE {subject, rows: MineWorldTrade.report(rows), t_ms}
-BOARD {notices: [{id, topic, publisher, lines}], badge, t_ms}
+BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}], badge, t_ms}
+NOTICE {opened_with, t_ms}      the text the line held when a `board: write` step opened it
 HUD   {money, tags: [{subject, text}], t_ms}
 ```
 

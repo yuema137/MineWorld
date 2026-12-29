@@ -93,12 +93,14 @@ func _ready() -> void:
 
 
 ## Asks for a line: shows `prompt`, offers `suggestions`, and calls `on_done` with the text when the
-## player presses Enter. A line already open is replaced (its `on_done` is never called).
-func ask(prompt: String, suggestions: PackedStringArray, on_done: Callable) -> void:
+## player presses Enter. A line already open is replaced (its `on_done` is never called). `initial` is a text
+## the player typed before, to edit.
+func ask(prompt: String, suggestions: PackedStringArray, on_done: Callable, initial: String = "") -> void:
 	var was_open := is_open()
 	_on_done = on_done
 	_prompt.text = prompt
-	_line.text = ""
+	_line.text = initial
+	_line.caret_column = initial.length()
 	for child in _suggestions.get_children():
 		child.queue_free()
 	for suggestion in suggestions:

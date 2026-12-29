@@ -208,6 +208,8 @@ func _build(offered: Array) -> Array:
 			kind = "composed"
 		elif SliceIntents.trades(type):
 			kind = "trade"
+		elif SliceIntents.posts(type):
+			kind = "board"
 		var entry := _entry(affordance, kind)
 		entry["index"] = built.size()
 		built.append(entry)
@@ -229,6 +231,8 @@ func _entry(affordance: Dictionary, kind: String) -> Dictionary:
 		shown = MineWorldText.text("ui.by-body", {"label": label})
 	elif kind == "trade":
 		shown = MineWorldText.text("ui.in-trade-panel", {"label": label})
+	elif kind == "board":
+		shown = MineWorldText.text("ui.on-board", {"label": label})
 	elif not available:
 		shown = MineWorldText.text("ui.unavailable", {"label": label,
 			"reason": SliceThings.reason_words(reason)})

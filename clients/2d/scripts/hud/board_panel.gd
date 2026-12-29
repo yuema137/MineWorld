@@ -3,7 +3,8 @@ extends CanvasLayer
 ## The notice board, toggled by N (S31-e §5.9; `clients/shared/TRADE.md` §5.5): the current notices of the
 ## topics I follow or publish, exactly as the `notice-board` record lists them, worded by the shared trade
 ## module. The record is the authority on what is current: nothing here reads a clock against a notice.
-## Below them, for each topic I may publish on, the world's limit and my own last posts (#926).
+## Below them, for each topic I may publish on, the world's limit and my own last posts (#926), and a button to
+## write a text notice (#1021).
 ##
 ## The badge counts the notices in the record that were not there when the board was last opened; that set
 ## is presentation memory, dropped when the world is another one.
@@ -14,6 +15,8 @@ const Words := preload("res://scripts/hud/words.gd")
 signal shown(rows: Array, badge: int)
 
 var trade: MineWorldTrade
+## Asks for the text and the time of a notice, and sends it through `intents`.
+var form: MineWorldNoticeForm
 var rows: Array = []
 ## What the world tells me of the topics I may publish on (`MineWorldTrade.publishing_rows`).
 var publishing: Array = []
@@ -50,6 +53,7 @@ func reset(instance: String) -> void:
 	if instance != _instance:
 		_instance = instance
 		_seen.clear()
+		form.reset()
 
 
 ## N: shows or hides the board; showing it marks every notice in it as seen.
@@ -77,12 +81,20 @@ func refresh(observation: MineWorldObservation) -> void:
 	if _box.visible:
 		for row in rows:
 			_seen[row["id"]] = true
-	var signature := JSON.stringify([_box.visible, rows, publishing, badge()])
+	var signature := JSON.stringify([_box.visible, rows, MineWorldTrade.report(publishing), badge()])
 	if signature == _signature:
 		return
 	_signature = signature
 	_draw(observation)
 	shown.emit(rows, badge())
+
+
+
+## The player pressed button `b` of publishing row `r` (a click, or the harness): the form asks for the rest.
+func press(r: int, b: int) -> void:
+	if r < 0 or r >= publishing.size() or b < 0 or b >= publishing[r]["buttons"].size():
+		return
+	form.write(publishing[r]["buttons"][b])
 
 
 func _draw(observation: MineWorldObservation) -> void:
@@ -93,10 +105,24 @@ func _draw(observation: MineWorldObservation) -> void:
 	_column.add_child(_label(Words.text("panel.board"), 15, Color("6b4e2e")))
 	if not MineWorldTrade.has_board(observation) or rows.is_empty():
 		_column.add_child(_label(Words.text("board.empty"), 13, Color("7a6650")))
-	for row in rows + publishing:
-		_column.add_child(_label(row["title"], 13, Color("6b4e2e")))
-		for line in row["lines"]:
-			_column.add_child(_label("    " + line, 13, Color("3b2c1e")))
+	for row in rows:
+		_draw_row(row)
+	for r in publishing.size():
+		_draw_row(publishing[r])
+		for b in publishing[r]["buttons"].size():
+			var button := Button.new()
+			button.text = publishing[r]["buttons"][b]["label"]
+			# The server's verdict, shown: greyed, never hidden and never disabled.
+			if publishing[r]["available"] == false:
+				button.modulate = Color(1, 1, 1, 0.55)
+			button.pressed.connect(press.bind(r, b))
+			_column.add_child(button)
+
+
+func _draw_row(row: Dictionary) -> void:
+	_column.add_child(_label(row["title"], 13, Color("6b4e2e")))
+	for line in row["lines"]:
+		_column.add_child(_label("    " + line, 13, Color("3b2c1e")))
 
 
 static func _label(said: String, size: int, colour: Color) -> Label:

@@ -45,13 +45,15 @@ extends Node
 ## {"trade": "press", "row": {kind, item}, "button": n, "amount": "<typed>", "item": "<id>"}
 ##                                                press a row's button through the panel's one path (S31-e)
 ## {"board": "open"}                              press N
+## {"board": "write", "topic": t, "text": "<typed>", "minutes": "<typed>"}   post from the open board; without
+##                                                "text" the text the line opened with is sent (#1021)
 ## {"hud": true}                                  report the money line, the badge, the tags and the boards
 ## ```
 ##
 ## S31-e adds, from the trade module's rows (`clients/shared/TRADE.md` §7):
 ## ```text
 ## TRADE {subject, rows, t_ms}                    the trade panel's rows changed
-## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines}], badge, t_ms}
+## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}], badge, t_ms}
 ## HUD {money, badge, tags: [{subject, text}], boards: [{place, lines, fresh}], t_ms}
 ## FIELD {prompt, t_ms}                           a press asked for typed input that was not an amount
 ## ```
@@ -117,7 +119,8 @@ func _ready() -> void:
 		print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 			return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
 			"publishing": app.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
-			return {"topic": r["topic"], "lines": Array(r["lines"])}),
+			return {"topic": r["topic"], "lines": Array(r["lines"]),
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 			"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -221,6 +224,8 @@ func _step(i: int, step: Dictionary) -> String:
 	if step.has("trade"):
 		return await _trade(i, step)
 	if step.has("board"):
+		if String(step["board"]) == "write":
+			return await _write(i, step)
 		app.board_panel.toggle()
 		app.status.show_state(app.latest, app.link, app.link.client.revision)
 		await drive._seconds(0.3)
@@ -334,6 +339,25 @@ func _press(i: int, step: Dictionary) -> String:
 		await drive._until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
 	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before,
 		"panels": _plain_panels(app.panels.current), "people": _people()}))
+	return ""
+
+
+## Writes a notice from the open board through the button and the typed line, as a player does (#1021). Prints
+## `NOTICE {opened_with, t_ms}`: the text the line held when it opened.
+func _write(i: int, step: Dictionary) -> String:
+	var r: int = app.board_panel.publishing.find_custom(func(row: Dictionary) -> bool: return row["topic"] == step["topic"])
+	app.board_panel.press(r, 0)
+	if not app.talk_line.is_open():
+		return "the board asks for no text on %s" % step["topic"]
+	print("NOTICE ", JSON.stringify({"opened_with": app.talk_line.typed(), "t_ms": Time.get_ticks_msec()}))
+	var sent_before: int = _requests.size()
+	app.talk_line.type_and_send(String(step.get("text", app.talk_line.typed())))
+	app.talk_line.type_and_send(String(step["minutes"]))
+	if not await drive._until(func() -> bool: return app.intents.pending.is_empty(), STEP_LIMIT_S):
+		return "the world did not answer within %d s" % STEP_LIMIT_S
+	var seen := _observations
+	await drive._until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
 	return ""
 
 
