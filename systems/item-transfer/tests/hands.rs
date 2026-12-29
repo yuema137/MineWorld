@@ -168,7 +168,8 @@ fn a_pick_up_is_refused_with_a_reason_and_writes_nothing() {
 #[test]
 fn of_two_who_choose_the_last_one_the_second_is_told_it_is_gone() {
     let mut town = Town::begun(true, &[("bob", "{ apple: 1 }")]);
-    put_down(&mut town, "bob", "apple", 1);
+    let down = put_down(&mut town, "bob", "apple", 1);
+    assert!(matches!(down.result(), ActionResult::Accepted { .. }));
     let offered = |town: &Town, who: &str, at: i64| {
         let seen = town.observation(who, t(at));
         let mut offers = seen.affordances().iter();
