@@ -21,6 +21,7 @@
 ##                                     typed into and sent with Enter (16g1's line); with "keys": true
 ##                                     on real keys, each `d` (a walk key) held for 1 s (#1082)
 ## {"walk_near": "<object or person id>"}     (PR 16e) walk the body until NEAR_M short of it
+##   [, "jog": true]                   with the run key held
 ## {"hold_into_doorway": {"tag": t, "seconds": s}}  (#857) hold W into the doorway to a place tagged t
 ##                                     and sample every frame (`doorway_probe.gd`)
 ## {"open_object": "<object id>"}       (PR 16e) aim the reticle at the drawn object (it must meet it),
@@ -281,7 +282,12 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("open_object"):
 		return await _open_object(String(step["open_object"]), link, menu)
 	if step.has("walk_near"):
-		return await _walk_near(String(step["walk_near"]), link)
+		if not step.get("jog", false):
+			return await _walk_near(String(step["walk_near"]), link)
+		Input.action_press("jog")
+		var walked := await _walk_near(String(step["walk_near"]), link)
+		Input.action_release("jog")
+		return walked
 	if step.has("hold_into_doorway"):
 		var into: Dictionary = step["hold_into_doorway"]
 		return await DoorwayProbe.new().hold(link, player, _walk_to, String(into["tag"]), float(into["seconds"]))

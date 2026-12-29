@@ -17,12 +17,9 @@ extends CharacterBody3D
 
 const WALK_SPEED := 1.45
 const JOG_SPEED := 3.10
-## The keys' ceiling, metres per wall second: MAX_STRIDE's 1.9 m a report at a budget of 10 reports a second
-## (`PROTOCOL.md` §6.2; `pr-research-parity.md` §4.6 N2). Above it a budgeted client would be refused.
-const KEY_CEILING := 19.0
 ## How fast the world walks me, metres per world second (my disclosed `gait`; movement's default 1.34 m/s), and
 ## the time scale (`ARC-69`): the keys move me at their product, as the world draws everyone else (`ARC-391`,
-## Q-RP-2 A), never above KEY_CEILING. The link sets both.
+## Q-RP-2 A), never faster than its strides can be reported (`MineWorldKeyReports`). The link sets both.
 var world_speed := 1.34
 var time_scale := 1
 const ACCEL := 9.0
@@ -284,7 +281,7 @@ func _physics_process(delta: float) -> void:
 	wishes_to_move = wish != Vector3.ZERO
 
 	var base := world_speed * (JOG_SPEED / WALK_SPEED) if (driving and Input.is_action_pressed("jog")) else world_speed
-	var target_speed := minf(base * float(maxi(1, time_scale)), KEY_CEILING)
+	var target_speed := minf(base * float(maxi(1, time_scale)), MineWorldKeyReports.fastest(delta))
 	var target := wish * target_speed
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rate := ACCEL if wish.length() > 0.01 else DECEL
@@ -501,11 +498,11 @@ func _press_through(wish: Vector3, step: float) -> void:
 
 
 ## The point the input wished the body at: a capsule cast from the body along
-## `press_dir` for `pressed_travel`, against walls only (`PRESS_CAST_MASK`).
-func intended_point() -> Vector3:
+## `press_dir` for `pressed_travel`, at most `most` metres, against walls only (`PRESS_CAST_MASK`).
+func intended_point(most: float) -> Vector3:
 	if press_dir == Vector3.ZERO or pressed_travel <= 0.0:
 		return global_position
-	var wished := press_dir * pressed_travel
+	var wished := press_dir * minf(pressed_travel, most)
 	return global_position + wished * _clear_share(wished, PRESS_CAST_MASK | (ART_LAYER if art_blocks else 0))
 
 
