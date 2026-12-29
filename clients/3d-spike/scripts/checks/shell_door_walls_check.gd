@@ -32,6 +32,13 @@ extends SceneTree
 ## And in front of each door of the pack's place art stands a drawn step (`Build.STEP_GROUP`), as its builder
 ## put it there: the group is how the geometry probe tells it from a wall.
 ##
+## What is drawn of the house in a drawn room is gone (#1146). That is judged by the room's own floor, height and edges
+## (`SliceShells.interior`), never by the box the cut was made with, and a second time by lines of its own through each
+## doorway and through the room, close over the floor too, against the drawn triangles. What a cut leaves of a face keeps
+## its picture and its light: `SliceCutMesh` alone, on one triangle.
+##
+## A part that stops with a script error fails the check: each says when it is through.
+##
 ## Prints `[FAIL] …` lines and `shell_door_walls_check: PASS|FAIL`; exits non-zero on a failure.
 
 const WORLDS := ["social-cafe", "market-town"]
@@ -46,8 +53,17 @@ const LONG_M := 3.0
 const SAME_M := 0.01
 ## A step stands this close in front of its door's sill.
 const STEP_NEAR_M := 0.5
+## The cut may reach this far past a room's edge, and leave this much over its floor and under its top.
+const RIM_M := 0.03
+const SKIN_M := 0.005
+## Heights over the room's floor of the lines through it, and how far apart they run.
+const LINES_M := [0.01, 0.1, 1.0, 2.0, 2.9]
+const APART_M := 0.15
+## Lines through a doorway lower than this start behind its sill: before it lies the drawn step.
+const STEP_TOP_M := 0.45
 
 var _fails := 0
+var _through := 0
 
 
 func _init() -> void:
@@ -56,13 +72,12 @@ func _init() -> void:
 
 
 func _run() -> void:
-	_check_rest_of()
-	_check_two_doors()
-	_check_two_doorways()
-	_check_corner_doorway()
-	_check_no_walls()
+	for part: Callable in [_check_rest_of, _check_two_doors, _check_two_doorways, _check_corner_doorway, _check_no_walls, _check_cut]:
+		part.call()
 	for world in WORLDS:
 		await _check_world(world)
+	var parts := 6 + WORLDS.size()
+	_check(_through == parts, "all %d parts of the check came to their end" % parts, "%d did" % _through)
 	print("shell_door_walls_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -134,6 +149,7 @@ func _check_world(world: String) -> void:
 		str(_shapes(drawn)))
 	stage.queue_free()
 	await _settle()
+	_through += 1
 
 
 ## No enabled art collider meets a passage or the drawn room behind it.
@@ -163,16 +179,22 @@ func _faces(depiction: SliceDataDepiction) -> Dictionary:
 ## No face of the house's art is drawn in the room, and what stands outside every room is all still there.
 func _check_brick(world: String, closed: Array, layout: SliceLayout, shells: SliceShells, art: Dictionary) -> void:
 	for place in closed:
-		var room := SliceShellDoors.cleared(shells.interior(place)).grow(-SAME_M)
+		var room := shells.interior(place)
+		room.position.y += SKIN_M
+		# the storey above may begin exactly on the room's top
+		room.size.y -= SKIN_M * 2.0
+		var near: Array = []
 		var standing := {}
 		for n: MeshInstance3D in art:
 			if n.mesh == null or not n.is_visible_in_tree() or not room.intersects(n.global_transform * n.get_aabb()):
 				continue
 			for face in _triangles(n):
+				near.append([n.name, face])
 				if _area(_within(face, room)) > 1e-6:
 					standing[n.name] = standing.get(n.name, 0) + 1
 		_check(standing.is_empty(), "%s, place %s: nothing of the house is drawn in the room" % [world, place],
 			"%d pieces are, faces of each: %s" % [standing.size(), str(standing).left(200)])
+		_check_lines("%s, place %s" % [world, place], shells.interior(place), layout.door_of(place), near)
 		# the way in, as wide as a body, from the sill to a step into the room, over the door step and under the lintel
 		var door := layout.door_of(place)
 		var sill: Vector3 = door[0]
@@ -190,7 +212,9 @@ func _check_brick(world: String, closed: Array, layout: SliceLayout, shells: Sli
 				across[n.name] = snappedf(area, 0.01)
 		_check(across.is_empty(), "%s, place %s: nothing of the house is drawn across its doorway" % [world, place],
 			"%s (m2)" % across)
-	var rooms: Array = closed.map(func(p: String) -> AABB: return SliceShellDoors.cleared(shells.interior(p)))
+	var rooms: Array = closed.map(func(p: String) -> AABB:
+		var room := shells.interior(p)
+		return AABB(room.position - Vector3(RIM_M, 0.0, RIM_M), room.size + Vector3(RIM_M, 0.0, RIM_M) * 2.0))
 	var outside := func(face: Array) -> float:
 		return _area(PackedVector3Array(face)) - rooms.reduce(func(sum: float, room: AABB) -> float: return sum + _area(_within(face, room)), 0.0)
 	var wrong := []
@@ -209,6 +233,68 @@ func _check_brick(world: String, closed: Array, layout: SliceLayout, shells: Sli
 		if absf(before - after) > 0.001 * maxf(before, 1.0):
 			wrong.append("%s: %.2f m2, before %.2f" % [n.name, after, before])
 	_check(wrong.is_empty(), "%s: outside the rooms the cut pieces are as large as before" % world, "; ".join(PackedStringArray(wrong)))
+
+
+## Straight lines through the room from wall to wall, and from a metre out in the street through its doorway: none meets a face of `near`,
+## the house's faces around the room.
+func _check_lines(label: String, room: AABB, door: Array, near: Array) -> void:
+	var lines := []
+	for up: float in LINES_M:
+		for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+			var side := Vector3.AXIS_Z if axis == Vector3.AXIS_X else Vector3.AXIS_X
+			for k in range(1, int(room.size[side] / APART_M)):
+				var from := room.position + Vector3(0.0, up, 0.0)
+				from[side] += k * APART_M
+				var to := from
+				to[axis] += room.size[axis]
+				lines.append([from, to])
+	var across := lines.size()
+	var out := _outward(door)
+	var along := Vector3(out.z, 0.0, -out.x)
+	for i in range(-4, 5):
+		for j in 20:
+			var at: Vector3 = (door[0] as Vector3) + along * (i * 0.1)
+			var up := 0.01 + j * 0.1
+			at.y = room.position.y + up
+			lines.append([at + out * (1.0 if up > STEP_TOP_M else -SAME_M), at - out * (float(door[4]) + 2.0)])
+	var met := {}
+	for line in lines:
+		for entry in near:
+			var face: Array = entry[1]
+			if Geometry3D.segment_intersects_triangle(line[0], line[1], face[0], face[1], face[2]) != null:
+				met[entry[0]] = met.get(entry[0], 0) + 1
+	_check(met.is_empty(), "%s: %d lines through the room and %d through its doorway meet nothing of the house (%d faces near)"
+		% [label, across, lines.size() - across, near.size()], "met, by piece: %s" % met)
+
+
+## One triangle, turned and moved, with a box cut out of its middle: at each corner of what is left, the picture's point
+## and the light's direction are those the whole triangle had there.
+func _check_cut() -> void:
+	var corners := PackedVector3Array([Vector3(-2.0, 0.0, 0.0), Vector3(2.0, 0.0, 0.0), Vector3(0.0, 3.0, 0.0)])
+	var normals := PackedVector3Array([Vector3(-0.6, 0.0, 0.8), Vector3(0.6, 0.0, 0.8), Vector3(0.0, 0.6, 0.8)])
+	var picture := PackedVector2Array([Vector2(0.0, 1.0), Vector2(3.0, 0.5), Vector2(1.0, -2.0)])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = picture
+	var whole := ArrayMesh.new()
+	whole.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var at := Transform3D(Basis(Vector3.UP, 0.7), Vector3(5.0, 1.0, -3.0))
+	var hole := AABB(at * Vector3(0.0, 1.0, 0.0), Vector3.ZERO).grow(0.4)
+	var rest := SliceCutMesh.without(whole, at, hole)
+	var left := rest.surface_get_arrays(0) if rest != null else arrays
+	var points: PackedVector3Array = left[Mesh.ARRAY_VERTEX]
+	var wrong := []
+	for k in points.size():
+		var share := Geometry3D.get_triangle_barycentric_coords(points[k], corners[0], corners[1], corners[2])
+		var uv := picture[0] * share.x + picture[1] * share.y + picture[2] * share.z
+		var normal := (normals[0] * share.x + normals[1] * share.y + normals[2] * share.z).normalized()
+		if uv.distance_to(left[Mesh.ARRAY_TEX_UV][k]) > 0.001 or normal.distance_to(left[Mesh.ARRAY_NORMAL][k]) > 0.01:
+			wrong.append(points[k])
+	_check(rest != null and points.size() > 3 and wrong.is_empty(),
+		"a cut triangle keeps its picture and its light at all %d corners" % points.size(), "wrong at %s" % [wrong.slice(0, 3)])
+	_through += 1
 
 
 static func _triangles(n: MeshInstance3D) -> Array:
@@ -337,6 +423,7 @@ func _check_rest_of() -> void:
 						wrong.append("%s in %d pieces, not %d" % [p, inside, want])
 		_check(wrong.is_empty(), "a box less %s: %d points, each in one piece or in a hole" % [name, points],
 			"%d are not: %s" % [wrong.size(), "; ".join(PackedStringArray(wrong.slice(0, 3)))])
+	_through += 1
 
 
 func _check_two_doors() -> void:
@@ -361,6 +448,7 @@ func _check_two_doors() -> void:
 	_check(clear and absf(volume - want) < 1e-3, "two doors opened at once in one wall leave the rest of it, %.2f m3" % want,
 		"%.2f m3, the passages %s" % [volume, "open" if clear else "not open"])
 	stage.queue_free()
+	_through += 1
 
 
 ## A drawn room of eight metres by six with its street door in the south and a second doorway in the east.
@@ -404,6 +492,7 @@ func _check_walls(label: String, here: Array) -> void:
 	var low := stops.filter(func(b: AABB) -> bool: return absf(b.position.y) > SAME_M or absf(b.size.y - 3.0) > SAME_M)
 	_check(low.is_empty(), "%s: each collider is as high as the disclosed walls" % label, str(low.slice(0, 3)))
 	stage.queue_free()
+	_through += 1
 
 
 ## A place whose style draws no walls gets no colliders for them.
@@ -416,6 +505,7 @@ func _check_no_walls() -> void:
 	var stops := _boxes(stage, "CollisionShape3D").size()
 	_check(stops == 0, "a place drawn without walls gets no colliders for them", "%d" % stops)
 	stage.queue_free()
+	_through += 1
 
 
 ## The scene boxes of the nodes of `kind` under `top`.

@@ -30,6 +30,8 @@ extends RefCounted
 
 ## A region is pulled in by this much on every side, so art that only touches it is left alone.
 const INSET := 0.02
+## The cut of a room (`cleared`) begins this far above its floor: the ground there stays, and no wall keeps a foot.
+const FLOOR_SKIN := 0.002
 
 ## place id -> how far it has been opened: 1 the passage only, 2 the passage and the drawn room.
 var opened := {}
@@ -127,8 +129,8 @@ func _clear_room(art: Array, room: AABB) -> void:
 ## its face closes the doorway; the ground under it stays.
 static func cleared(room: AABB) -> AABB:
 	var box := room.grow(INSET)
-	box.position.y += INSET * 2.0
-	box.size.y -= INSET * 3.0
+	box.position.y = room.position.y + FLOOR_SKIN
+	box.size.y = room.size.y - FLOOR_SKIN
 	return box
 
 

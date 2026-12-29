@@ -1,4 +1,5 @@
 ## A drawn mesh with a box cut out of it: what of its faces lies in the box is gone, and the rest is drawn as before.
+## Levels of detail, shadow meshes, bones, blend shapes and custom channels are not carried over; the houses' art has none.
 class_name SliceCutMesh
 extends RefCounted
 
