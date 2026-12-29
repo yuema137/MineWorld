@@ -40,8 +40,8 @@ KNOWN_FAILING: dict[str, tuple[str, str]] = {
         ("#730", r"^FAIL .*(?:AC-Nc3-1 sleep per person per day|AC-Nc3-3 nobody famished)"),
     "rhythm::motivated_keeps_the_atus_rhythm_and_the_agenda":
         ("#920", r'^failed acceptance criteria: \["AC-DLb-4"\]'),
-    "fx24::agendas_stay_feasible_at_24_12_and_6_times": ("#920", r"^FX-24 fails at \["),
-    "punctuality::market_town_walks_seldom_stall": ("#920", r"^seed 7: (?:9|1[0-2]) stalled$"),
+    "fx24::agendas_stay_feasible_at_24_12_and_6_times": ("#920", r"^FX-24 fails at \[[\d, ]+\]"),
+    "punctuality::market_town_walks_seldom_stall": ("#920", r"^stalled more than 8 times: seed 7: (?:9|1[0-2])$"),
     "station_visit::people_meet_at_the_station": ("#920", r"day \d+: someone speaks at the station$"),
     "bodies_yard::thirty_days_of_bodies_yard_at_seeds_7_8_and_9":
         ("#920", r"no stopped-short by an object in bucket \d+ over the seeds$"),
@@ -52,6 +52,7 @@ runs are seeded: seed 7 stalls 9 times where 8 are allowed, so 13, or another se
 nightly runs them without counting these failures, and its report names each issue every night, so a known cause does not
 hide the next failure and is not forgotten either. Anything else fails the step: a crash, a time-out or another assertion
 is a new failure, and one that passes belongs in ci_layer.py's ACCEPTANCE."""
+STALLS = "punctuality::market_town_walks_seldom_stall"
 BY_HAND_SAVES = "compares or reads long saves made by hand, named by environment variables"
 RECORDS = "writes fixtures or prints numbers for a person to read; it checks nothing"
 NOT_RUN: dict[str, str] = {
@@ -311,10 +312,8 @@ STATUS = re.compile(r"\s+(?!SLOW\b)([A-Z][A-Z0-9 +-]*?) \[ *[0-9.]+s\] (?:\([^)]
 PASSES, AS_KNOWN, DIFFERENT = "PASSES NOW", "still fails", "FAILS DIFFERENTLY"
 
 
-def states(lines: list[str]) -> dict[str, str]:
-    """Each known failure's state, from nextest's status lines and the output it prints after each. LEAK is a pass (the
-    test passed and left a process); any status but FAIL, such as TIMEOUT or SIGSEGV, is another failure. A test without
-    a status line has no state."""
+def results(lines: list[str]) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """Each test's status, from nextest's status lines, and the output it prints after each."""
     status: dict[str, str] = {}
     output: dict[str, list[str]] = {}
     current = None
@@ -324,6 +323,20 @@ def states(lines: list[str]) -> dict[str, str]:
             status.setdefault(current, found[1])
         elif current:
             output.setdefault(current, []).append(line.strip())
+    return status, output
+
+
+def matched(lines: list[str]) -> dict[str, str]:
+    """The words of each known failure's output that its pattern matches, for the log and the night's report."""
+    _, output = results(lines)
+    return {test: "; ".join(dict.fromkeys(found[0] for line in output.get(test, []) if (found := re.search(words, line))))
+            for test, (_, words) in KNOWN_FAILING.items()}
+
+
+def states(lines: list[str]) -> dict[str, str]:
+    """Each known failure's state. LEAK is a pass (the test passed and left a process); any status but FAIL, such as
+    TIMEOUT or SIGSEGV, is another failure. A test without a status line has no state."""
+    status, output = results(lines)
     return {test: PASSES if status[test] in ("PASS", "LEAK")
             else AS_KNOWN if status[test] == "FAIL"
             and any(re.search(words, line) for line in output.get(test, []))
@@ -331,8 +344,9 @@ def states(lines: list[str]) -> dict[str, str]:
             else DIFFERENT for test, (_, words) in KNOWN_FAILING.items() if test in status}
 
 
-def summary(found: dict[str, str]) -> list[str]:
-    """The night's notes, short because its table cuts a row at 500 characters: what needs a hand, then the issues."""
+def summary(found: dict[str, str], words: dict[str, str]) -> list[str]:
+    """The night's notes, short because its table cuts a row at 500 characters: what needs a hand, then the issues, then
+    the matched `words` of a failure that has room to get worse (STALLS), so that a rise is seen."""
     def named(state: str) -> list[str]:
         return [test for test in sorted(found) if found[test] == state]
 
@@ -340,7 +354,8 @@ def summary(found: dict[str, str]) -> list[str]:
     counts = ", ".join(f"{issue} ({failing.count(issue)})" for issue in sorted(set(failing)))
     return ([f"{test} passes now ({KNOWN_FAILING[test][0]}): move it to ACCEPTANCE" for test in named(PASSES)]
             + [f"{test} fails differently from {KNOWN_FAILING[test][0]}: read it" for test in named(DIFFERENT)]
-            + ([f"known failures, run and not counted: {counts}"] if counts else []))
+            + ([f"known failures, run and not counted: {counts}"] if counts else [])
+            + ([f"{STALLS}: {words[STALLS]}"] if found.get(STALLS) == AS_KNOWN else []))
 
 
 def known_failing(command: list[str], notes: Path) -> int:
@@ -352,10 +367,11 @@ def known_failing(command: list[str], notes: Path) -> int:
         lines.append(raw.decode("utf-8", "replace"))
         print(lines[-1], end="", flush=True)
     process.wait()
-    found = states(lines)
+    found, words = states(lines), matched(lines)
     for test, (issue, _) in KNOWN_FAILING.items():
-        print(f"[known failing] {test} ({issue}): {found.get(test, 'DID NOT RUN')}", flush=True)
-    said = summary(found)
+        print(f"[known failing] {test} ({issue}): {found.get(test, 'DID NOT RUN')}"
+              + (f": {words[test]}" if found.get(test) == AS_KNOWN else ""), flush=True)
+    said = summary(found, words)
     print("\n".join(f"[known failing] {line}" for line in said), flush=True)
     notes.parent.mkdir(parents=True, exist_ok=True)
     with open(notes, "a", encoding="utf-8", newline="\n") as out:
@@ -367,7 +383,7 @@ def exit_code_cases() -> list[tuple[str, bool]]:
     """`known_failing` on a program that prints what nextest would, for each way a night can go."""
     said = {"needs_town": "FAIL market-town seed 1 (motivated): AC-Nc3-1 sleep per person per day in [7.0 h, 9.5 h]: 9.72 h",
             "rhythm": 'failed acceptance criteria: ["AC-DLb-4"]', "fx24": "FX-24 fails at [24, 12, 6]x",
-            "punctuality": "seed 7: 9 stalled", "station_visit": "lakeside day 1: someone speaks at the station",
+            "punctuality": "stalled more than 8 times: seed 7: 9", "station_visit": "lakeside day 1: someone speaks at the station",
             "bodies_yard": "AO-2 (a): no stopped-short by an object in bucket 1 over the seeds"}
     first = next(iter(KNOWN_FAILING))
 
@@ -452,11 +468,13 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
                          "#[ignore]\nfn c() {}\n") == ({"t::a", "t::c"}, [])),
         ("an #![ignore] inside its fn is an error, never the fn after it",
          ignored_in("t", "#[test]\nfn a() {\n    #![ignore]\n    fn helper() {}\n}\n") == (set(), [3])),
-        ("a known failure that got much worse is another failure",
-         [states([f"        FAIL [  9.0s] (1/1) {CLI}::punctuality market_town_walks_seldom_stall\n", f"    {said}\n"])
-          == {"punctuality::market_town_walks_seldom_stall": state} for said, state in (
-              ("seed 7: 9 stalled", AS_KNOWN), ("seed 7: 900 stalled", DIFFERENT), ("seed 1: 9 stalled", DIFFERENT))]
-         == [True] * 3),
+        ("stalled walks are the known failure at seed 7 alone and up to 12, and the night's notes give the number",
+         [summary(states(night), matched(night)) for said in ("7: 9", "7: 12", "7: 13", "42: 9", "7: 9, seed 42: 40")
+          for night in [[f"        FAIL [  9.0s] (1/1) {CLI}::punctuality market_town_walks_seldom_stall\n",
+                         f"    stalled more than 8 times: seed {said}\n"]]]
+         == [*([known, f"{STALLS}: stalled more than 8 times: seed 7: {n}"] for n in (9, 12)
+               for known in ["known failures, run and not counted: #920 (1)"]),
+             *[[f"{STALLS} fails differently from #920: read it"]] * 3]),
         ("a command runs its own crate's test only",
          [run_by(["cargo", "test", *crate, "--test", "t", "--", "--ignored"], {"t::a", "other/t::a"})
           for crate in (["-p", CLI], ["-p", "other"], [])]
@@ -478,11 +496,11 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
          [run_in_layers({"x": [KNOWN_FAILING_COMMAND]}, used, set(KNOWN_FAILING), set()) for used in ({"x"}, set())]
          == [set(KNOWN_FAILING), set()]),
         ("a known failure's state is read from nextest's lines, and one that passes is said first",
-         summary(states(["        \x1b[31mFAIL\x1b[0m [  23.5s] (15/20) mineworld-cli::station_visit people_meet_at_the_station\n",
+         summary(states(told := ["        \x1b[31mFAIL\x1b[0m [  23.5s] (15/20) mineworld-cli::station_visit people_meet_at_the_station\n",
                          "    lakeside day 1: someone speaks at the station\n",
                          "     TIMEOUT [ 600.001s] (16/20) mineworld-cli::punctuality market_town_walks_seldom_stall\n",
                          "        PASS [ 196.892s] ( 2/20) mineworld-cli::fx24 agendas_stay_feasible_at_24_12_and_6_times\n",
-                         "        SLOW [>300.000s] (---) mineworld-cli::rhythm motivated_keeps_the_atus_rhythm_and_the_agenda\n"]))
+                         "        SLOW [>300.000s] (---) mineworld-cli::rhythm motivated_keeps_the_atus_rhythm_and_the_agenda\n"]), matched(told))
          == ["fx24::agendas_stay_feasible_at_24_12_and_6_times passes now (#920): move it to ACCEPTANCE",
              "punctuality::market_town_walks_seldom_stall fails differently from #920: read it",
              "known failures, run and not counted: #920 (1)"]),
