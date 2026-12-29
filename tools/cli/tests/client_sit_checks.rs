@@ -320,8 +320,8 @@ fn held_keys_report_within_the_servers_numbers_in_2d() {
 }
 
 /// #857: the 3D body's hold at a doorway, step by step without a server: a step out is taken back until it is let across,
-/// one request at a time; a new press asks at once, and a refusal of the press before does not count against it
-/// (`clients/3d-spike/scripts/checks/doorway_hold_check.gd`).
+/// one request at a time; a new press asks at once, and a refusal of the press before does not count against it; after a
+/// connection lost meanwhile the same door is asked for again (`clients/3d-spike/scripts/checks/doorway_hold_check.gd`).
 #[test]
 #[ignore = "starts Godot"]
 fn the_3d_body_waits_at_a_doorway_until_it_is_let_across() {
