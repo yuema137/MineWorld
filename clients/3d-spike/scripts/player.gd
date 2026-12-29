@@ -363,10 +363,7 @@ func _hold_view(delta: float) -> void:
 
 
 func _place_view() -> void:
-	# a seat stands at its place's height, and the street's pavement is drawn higher: who stands there sees from over it
-	var stands := _stands_at(global_position)
-	var over := 0.0 if is_nan(stands) else stands - global_position.y
-	rig.position = (global_transform.basis.inverse() * view_from + Vector3.UP * over) * (1.0 - _view_share)
+	rig.position = global_transform.basis.inverse() * view_from * (1.0 - _view_share)
 
 
 ## The `Head` bone's height above this node (metres) as the body was last drawn, or NAN without a skinned body.
@@ -526,31 +523,6 @@ const GLIDE_UP_TO := 1.0
 ## From the body to where it is drawn, and the wall seconds until it is drawn where it is.
 var _trail := Vector3.ZERO
 var _glide_time := 0.0
-
-
-## How far above or below the point it is put at the body looks for its ground: twice the highest kerb (0.15 m).
-const PUT_SEARCH_M := 0.3
-
-
-## The world put this person at `at`, at once: on what a body stands on there, for the world names no height (#1180). Where
-## nothing is found it falls from a little above `at`.
-func put(at: Vector3) -> void:
-	var human: Human = body.body if body != null else null
-	var was := human.global_position if human != null else Vector3.ZERO
-	var stands := _stands_at(at)
-	global_position = at + Vector3.UP * 0.02 if is_nan(stands) else Vector3(at.x, stands, at.z)
-	velocity = Vector3.ZERO
-	end_glide()
-	if human != null:
-		human.moved(human.global_position - was)
-
-
-## The height of what a body stands on at `at`, no further than PUT_SEARCH_M above or below it; NAN for nothing.
-func _stands_at(at: Vector3) -> float:
-	var up := Vector3.UP * PUT_SEARCH_M
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + up, at - up,
-		Build.LAYER_WORLD | Build.LAYER_WALK_AID))
-	return NAN if hit.is_empty() else (hit["position"] as Vector3).y
 
 
 ## Move the body to `target` (only x and z; the floor keeps its height). True if the drawing went with it at once.

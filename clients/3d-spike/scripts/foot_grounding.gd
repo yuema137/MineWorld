@@ -267,14 +267,6 @@ func _physics_process(_delta: float) -> void:
 	find_ground()
 
 
-## The body was put `by` further in one go: the pose last drawn stands there now, on another ground.
-func moved(by: Vector3) -> void:
-	for side: String in SIDES:
-		var drawn: PackedVector3Array = contact.last_points_world[side]
-		contact.last_points_world[side] = Transform3D(Basis(), by) * drawn
-	find_ground()
-
-
 ## The ground under each foot, from the points of the pose last drawn.
 func find_ground() -> void:
 	if not enabled or contact == null or not contact.active:
