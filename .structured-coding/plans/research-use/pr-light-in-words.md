@@ -1,7 +1,7 @@
 # PR design: a person reads how light it is outside, and the weather (LW)
 
 **Lifecycle:** `DRAFT` r2 (red team's findings on r1 worked in; the weather of #1093 added). Not approved. It changes every page a model reads in a world with a calendar, so the operator decides.
-It is built only after the running paid comparison has been counted.
+It is built only after the running paid comparison has been counted and #1087 is merged, whose words for the weather it takes over.
 **Requested by:** #1167 (the light) and #1093 (nobody learns that the fog has lifted).
 **Audit base:** `origin/main @ ae81da691`.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1 … E-9); `ARC-396` (the owner words its own), `ARC-400` (a worded entry in a disclosed
@@ -48,6 +48,7 @@ Who uses the two records today:
 | --- | --- |
 | 3D client | the light's phase, for the sky's brightness, and the sun's place for the key light |
 | 2D client | the sun's place, from `calendar-day` |
+| Both clients, the weather | **nothing**: neither draws fog, rain or cloud |
 | Client for outside agents | the light as `calendar.light` (`night`) and the weather as `weather` |
 | Model controller | **nothing** |
 
@@ -67,7 +68,8 @@ So a room's light is a later design of its own: a System Pack that owns lamps an
 off. This line stays true when that pack exists.
 
 **Limit.** Somebody in a room without a window is told too, and so would be somebody underground, if a world had such a
-place. The world discloses the record to them today, and the rule does not change here. A person who sleeps perceives nothing and gets no page.
+place. The world discloses both records, the light and the weather, to them
+today, and the rule does not change here. A person who sleeps perceives nothing and gets no page.
 
 ### 3.2 The same facts for everybody, each worded by its owner
 
@@ -76,7 +78,10 @@ place. The world discloses the record to them today, and the rule does not chang
 
 - The model controller prints the sentences behind the time, the light first. It knows no phase and no kind of weather.
 - The client for outside agents shows the same words beside the values it shows today, which stay.
-- The 2D and the 3D client draw what they draw today and need no words. They ignore the new fields.
+- The 2D and the 3D client draw the light, so they need no words for it. They ignore the new fields.
+- **A human player does not learn the weather today, and will not by this design.** Neither client reads `weather-now`. With the
+  switch on, a person run by a model knows that it is raining, and a human player in the same street does not. Drawing the weather
+  is planned client work of its own (`TW-f`).
 
 **These are two public records with a new field, and outside agents receive it whether the switch of §3.6 is on or off.**
 
@@ -197,7 +202,7 @@ the observation before.
 
 | | Question | Recommendation |
 | --- | --- | --- |
-| Q1 | Should people read beside the time how light it is outside and what the weather is? Two public records, the light and the weather, get a new field with the sentence. Outside agents receive it at once, whatever the switch says | Yes |
+| Q1 | Should people read beside the time how light it is outside and what the weather is? Two public records, the light and the weather, get a new field with the sentence. Outside agents receive it at once, whatever the switch says. Human players see the light in the picture, but the weather is not drawn yet, so they would know less than a person run by a model | Yes |
 | Q2 | Is it enough to say it of the sky, and to leave lamps and dark rooms to a later design? | Yes: the world knows neither today |
 | Q3 | For people run by a model: off at first, and switched on for a whole comparison? | Yes |
 
@@ -206,3 +211,5 @@ the observation before.
 - r1, red team, 2026-12-29: the direction of twilight was read from noon, which fails in Reykjavik and Fairbanks for about 80 days a
   year (§3.3); which worlds, and a person in no place (§§2, 3.4); the public record (§3.2, Q1); "almost dark" in the morning (§3.3);
   no memory line (§3.4). All five are worked in.
+- r2, red team, 2026-12-29: neither client shows the weather (§§2, 3.2, Q1); #1087 is a condition; the limit holds for the weather
+  too (§3.1). Worked in.
