@@ -285,8 +285,8 @@ fn motivated_residents_do_not_haunt_closed_shops() {
     let _ = keeps_hours("motivated", &facts, &printed, &shops(&facts), 2);
 }
 
-/// Two days of `pack` with every seat on `drive`: the defaults, with this town's word for a food shop beside the
-/// usual two.
+/// Two days of `pack` with every seat on `drive`. The food list is fixed here on purpose, so that a change of the default
+/// list does not move this test: it has this town's word for a food shop, and it leaves out `make-room` and `pick-up`.
 fn run_drive(pack: &MarketCopy, save: &Path) -> String {
     let decisions = Path::new(pack.path()).with_file_name("drive.yaml");
     std::fs::write(
@@ -387,12 +387,12 @@ fn drive_residents_stay_out_of_a_cafe_that_closes_by_day() {
 /// in more than once a day, and the café sells again from 14:00. (Under `motivated` no seat buys anything
 /// in Market Town at all, base content included, so this encounter can only be driven by `rule`.)
 ///
-/// Ignored since CC-d (#862): with a line's speaking time, `rule`'s agenda heading walks a resident back into the
-/// café while it is still closed for lunch, a second entry in one closed interval. `rule` is the legacy baseline,
-/// which the operator ruled stays as it is (no more tuning); the `drive` controller keeps N1-I7
-/// (`drive_residents_stay_out_of_a_cafe_that_closes_by_day`, #863). Run it with `--ignored` to see the legacy behaviour.
+/// It failed under CC-d (#862): with a line's speaking time, `rule`'s agenda heading walked a resident back into the
+/// café while it was still closed for lunch, a second entry in one closed interval. It passed again on 2026-12-24, and
+/// the nightly's acceptance layer runs it. The `drive` controller has a test of its own
+/// (`drive_residents_stay_out_of_a_cafe_that_closes_by_day`, #863).
 #[test]
-#[ignore = "legacy rule baseline violates N1-I7 under CC-d timing; the drive controller keeps it (#863)"]
+#[ignore = "run by the nightly's acceptance layer; it failed under CC-d timing (#862) and passes again (#863)"]
 fn residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it() {
     let pack = MarketCopy::with_hours(
         "shop-hours-lunch-pack",
