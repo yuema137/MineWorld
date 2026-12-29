@@ -5,7 +5,7 @@ renders them. Expected lines are written by hand from the design's sentence tabl
 
 ```text
 T-12  the line under "People I know", before any fact names the person and after they talked; never "met on day 1",
-      never "someone", whichever of the two was seeded first (M-17, M-18)
+      never "someone", whichever of the two was seeded first (M-17, M-18); no line at all until I know the name (#995)
 T-15  no tie: the section is today's, whoever is present (M-21's half in cognition)
 T-16  fifteen ties and somebody met in the world who is here: that person has a line (M-22)
 ```
@@ -21,12 +21,14 @@ from pydantic import ValidationError
 from reporter_fixtures import dollar, settings
 from reporter_harness import due
 
+from mineworld_cognition.compress.stable import stable_facts
 from mineworld_cognition.config import ControllerConfig
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.prompt import build_request
 from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.situation import ties_of
 from mineworld_cognition.memory.ingest import ingest
+from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import Citation
 from mineworld_cognition.memory.retention.selection import DEFAULT_CHOICE
 from mineworld_cognition.memory.retrieve import RecallQuery, retrieve
@@ -102,16 +104,46 @@ def test_the_genesis_fact_is_not_a_second_and_frozen_telling_of_the_tie() -> Non
     assert "close" not in prompt and "someone" not in prompt
 
 
-def test_a_tie_no_fact_names_yet_shows_the_words_alone_and_cites_nothing() -> None:
+def test_a_tie_no_fact_involves_yet_shows_the_words_alone_and_cites_nothing() -> None:
     with seat_view() as store:
-        ingest(store, [named(1, CAROL, "Carol")], named(1, CAROL, "Carol").id)
+        NameBook.load(store).learn(BOB, "Bob")
         section = retrieve(store, RecallQuery(at=HOUR, ties=(_tie(BOB),)))
-    (line,) = [line for line in section.lines if "already knew" in line.text]
-    assert line.text == (
-        "someone: I already knew someone when day 1 began. I feel close to someone."
-    )
+    (line,) = section.lines
+    assert line.text == "Bob: I already knew Bob when day 1 began. I feel close to Bob."
     assert line.citation == Citation.of()
     assert line.render() == line.text
+
+
+SHOP = EntityId("7300000000")
+
+
+def test_whoever_has_no_name_yet_has_no_line_and_takes_no_place() -> None:
+    # #995: a tie to a stranger, and a shop, which is a counterpart of every purchase and has no name to learn.
+    sales = [
+        fact(
+            20 + n,
+            (9 + n) * HOUR,
+            "sold",
+            {},
+            subjects=[ALICE, SHOP],
+            participants=[ALICE, SHOP],
+            place=CAFE,
+        )
+        for n in range(3)
+    ]
+    named_later = named(40, BOB, "Bob")
+    query = RecallQuery(at=20 * HOUR, counterparts=(BOB, SHOP), ties=(_tie(BOB),))
+    with seat_view() as store:
+        ingest(store, [named(1, CAROL, "Carol"), *sales], sales[-1].id)
+        before = [line.text for line in retrieve(store, query).lines if line.level == "L3"]
+        assert [fact.entity for fact in stable_facts(store, 1)] == [CAROL], (
+            "the shop fills no place"
+        )
+        ingest(store, [named_later], named_later.id)
+        after = [line.text for line in retrieve(store, query).lines if line.level == "L3"]
+    assert [line.split(":")[0] for line in before] == ["Carol"]
+    assert after[0].startswith("Bob: I already knew Bob when day 1 began. I feel close to Bob.")
+    assert [line.split(":")[0] for line in after] == ["Bob", "Carol"]
 
 
 def test_only_a_standing_tie_may_cite_nothing() -> None:

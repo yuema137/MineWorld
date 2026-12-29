@@ -68,6 +68,13 @@ from the code before that change, and records the commit here.
   `567c9780031fec56c3fb5ac59dd2d7131d13b25f86b24d44f0294a4930955279`. Only the 227 `sections` digests and the
   three samples' texts moved (longer lines are no longer cut); every point, `through`, trigger, pass and forced
   removal is unchanged.
+- **Whoever I know no name of has no line, 2026-12-29 (#995).** `People I know` leaves out a counterpart without a known
+  name; these streams have some on purpose (`STRANGERS`). Computed by this change's own code with the scratch writer
+  described above; macOS, CPython 3.14 through `uv`. sha256:
+  `7faba868d6e80f5dffd98dd3a58e05bd558001b294ecfaf384b7dba69ad7a4ea`. Of the 227 `sections` digests 212 moved, and the
+  three samples' texts; every point, trigger, pass and forced removal is unchanged. All 45 600 sections behind the
+  digests were compared with those of the code before: 3 000 are the same, 19 000 lose their nameless lines and nothing
+  else, and 26 600 also gain lines of named people, who take the free places. No other line differs.
 
 # Parity evidence of PR S28-b: where `s28b_parity.json` comes from
 

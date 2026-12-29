@@ -76,6 +76,25 @@ def session(tmp_path_factory: pytest.TempPathFactory) -> Session:
     return _lived(tmp_path_factory.mktemp("teller"), 1, 2, settings="think_every_minutes = 60\n")
 
 
+def test_a_shop_i_bought_from_is_nobody_i_know(session: Session) -> None:
+    """#995: the seller of a shop is a counterpart of the purchase and has no name. It was "someone: met on day 1"."""
+    for seat, stream in session.streams.items():
+        bought = [
+            fact
+            for line in stream.read_text(encoding="utf-8").splitlines()
+            if (fact := json.loads(line)).get("event_type") == "sold"
+        ]
+        assert bought, f"{seat} saw nothing sold, so this says nothing"
+        known = [
+            line["text"]
+            for decision in session.raw(seat)
+            for line in decision["input"]["memory"]["lines"]
+            if line["level"] == "L3"
+        ]
+        assert known, "somebody has a line"
+        assert [text for text in known if text.startswith("someone")] == []
+
+
 def _run(
     streams: Iterable[Path], logs: Iterable[Path], *more: str
 ) -> subprocess.CompletedProcess[str]:
