@@ -143,6 +143,11 @@ const ACTION_LITERALS: [(&str, &str, &str); 42] = [
     ),
     (
         "clients/2d/scripts/intents.gd",
+        "publish-notice",
+        "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
         "throw",
         "composed by the 2D client's only submitter as the offered complete throw with `toward` set to \
          the clicked floor point (S12 PR 13d, ARC-342); the server decides the throw",
@@ -241,6 +246,11 @@ const ACTION_LITERALS: [(&str, &str, &str); 42] = [
         client_3d!("scripts/slice/intents.gd"),
         "withdraw-proposal",
         "composed by the client's only submitter from the answer row's proposal (S31-h §5.13)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "publish-notice",
+        "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
     ),
     (
         client_3d!("scripts/human.gd"),
