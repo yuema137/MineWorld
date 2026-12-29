@@ -6,6 +6,9 @@
 ##
 ##   opened   the first entry that can be chosen gets the focus
 ##   redrawn  the act that had it gets it back; nobody does when that act is gone or the focus was elsewhere
+##   arrow    while nobody has it, an arrow key gives it to the first entry that can be chosen, and does nothing else
+##
+## Two offers may differ in their payload alone, as "yes" and "no" to one ballot do, so the payload is part of the act.
 class_name MineWorldMenuKeys
 extends RefCounted
 
@@ -37,7 +40,7 @@ func redraw() -> void:
 
 ## `button` was drawn for `entry`, a menu's record of one act.
 func drew(button: Button, entry: Dictionary) -> void:
-	var act := [entry["action_type"], entry["target"], entry["about"], entry["kind"] == "aim"]
+	var act := [entry["action_type"], entry["target"], entry["affordance"].get("payload"), entry["kind"] == "aim"]
 	button.set_meta(ACT, act)
 	if _next == null and (entry["enabled"] if _opening else act == _act):
 		_next = button
@@ -49,6 +52,18 @@ func drawn() -> void:
 		MineWorldLateFocus.give(_next)
 	# With the focus, not before it: a second redraw in this frame still has to know.
 	_settle.call_deferred()
+
+
+## Whether `event` was an arrow key that gave the focus to an entry. Godot moves the focus only from what has it.
+func arrow(event: InputEvent) -> bool:
+	if not (event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up")) \
+			or _list.get_viewport().gui_get_focus_owner() != null:
+		return false
+	for child in _list.get_children():
+		if child is Button and not child.disabled and not child.is_queued_for_deletion():
+			child.grab_focus()
+			return true
+	return false
 
 
 func _settle() -> void:
