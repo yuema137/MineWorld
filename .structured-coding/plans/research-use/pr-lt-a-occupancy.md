@@ -1019,6 +1019,12 @@ MERGE AUTHORITY:         never without explicit authorization
   the keys are held). **DEV-a-2** — it had no issue; opened #857 (3D client: hold the body at a doorway until the
   crossing is accepted). **RP-a interaction** — recorded in this design's §10 and in `pr-research-parity.md` §9:
   whichever of RP-a and LT-a lands second moves `turned_away`, M-a1, M-a2 and M-a6 into `clock.rs`.
+- 2026-12-28, **N1 done** (#858): the 2D client's held keys ask for a refused crossing once; again after a release, or
+  after the body went away from that doorway and back. `client_2d_occupancy` (macOS, by hand): PASS, one request and
+  one toast over the 20 s hold (before: about 200), and two requests for a new press with a walk away and back. The
+  drawn body is never past the doorway's own point (`beyond_door_m` ≤ 0), which takes the place of the footprint
+  measure left INCONCLUSIVE in C4: in this fixture the shop's footprint covers the street in front of its door, so the
+  body holds about 1.8 m short of it. The reason of the refusal is not looked at, and no rule is in the client.
 
 - 2026-12-14, **DEV-a-9 implementation — people passing through may cross (§3.3a, `ARC-394` note).**
   `systems/bodies/src/occupancy.rs`: `admits` reads the walker's route from movement's `Walking::legs` (by type, as

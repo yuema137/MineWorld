@@ -2,7 +2,8 @@
 //! review #835 N1): a player's key-walk into the doorway of a place that holds its limit is refused
 //! `place-full` by the server, the client says why from the shared catalog, and **the body holds at the
 //! door**: at no sampled frame is it drawn in the far place, and it never comes closer than two radii and
-//! the clearance to another drawn person.
+//! the clearance to another drawn person. The held keys ask for the crossing **once** (#858): again only when
+//! they are pressed anew, or have taken the body away from the door and back.
 //!
 //! World: `tests/worlds/occupancy-town`, hosted. Two protocol clients walk sam and sid into the shop
 //! (limit 2) through the server's own walk; then the scripted 2D player on sue holds the keys toward the
@@ -62,6 +63,7 @@ async fn a_key_walk_into_a_full_shop_holds_at_the_door() {
 
     let steps = json!([
         { "hold_into_doorway": { "tag": "shop", "seconds": 20 } },
+        { "hold_into_doorway": { "tag": "shop", "seconds": 2, "away_and_back": 3 } },
         { "self": true },
     ]);
     let (drive, _dir) = start(world.address, PLAYER, "2d-occupancy", &steps, &[]);
@@ -71,9 +73,9 @@ async fn a_key_walk_into_a_full_shop_holds_at_the_door() {
         "the drive passes:\n{}",
         lines.join("\n")
     );
-    let hold = evidence(&lines, "door_hold")
-        .pop()
-        .expect("a door-hold report");
+    let mut holds = evidence(&lines, "door_hold").into_iter();
+    let hold = holds.next().expect("a door-hold report");
+    let again = holds.next().expect("a second door-hold report");
     assert!(
         hold["frames"].as_u64().unwrap_or(0) > 300,
         "the hold was sampled for its 20 s: {hold}"
@@ -96,9 +98,22 @@ async fn a_key_walk_into_a_full_shop_holds_at_the_door() {
         .map(|said| said.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
     assert!(
-        toasts.iter().any(|said| said.contains(PLACE_FULL_EN)),
-        "the refusal is said in the shared catalog's words: {toasts:?}"
+        toasts.len() == 1 && toasts[0].contains(PLACE_FULL_EN),
+        "the refusal is said once, in the shared catalog's words: {toasts:?}"
     );
+    assert_eq!(
+        hold["crossings_asked"].as_u64(),
+        Some(1),
+        "a held key asks once: {hold}"
+    );
+    for held in [&hold, &again] {
+        let beyond = held["beyond_door_m"].as_f64().expect("a distance");
+        assert!(beyond <= 0.0, "drawn {beyond} m past the doorway: {held}");
+    }
+    // A new press asks anew, and so does walking away and back without letting go; neither gets in.
+    assert_eq!(again["crossings_asked"].as_u64(), Some(2), "{again}");
+    assert_eq!(again["frames_elsewhere"].as_u64(), Some(0), "{again}");
+    assert_eq!(again["observed_place"], again["place"], "{again}");
     let closest = hold["closest_other_m"].as_f64().unwrap_or(-1.0);
     assert!(
         !(0.0..CLEARANCE_M).contains(&closest),
