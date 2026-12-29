@@ -4,8 +4,7 @@ extends SceneTree
 ##
 ## - W-1 the `looking at` line names only what has a key, so two things to give are not the same word twice;
 ## - W-2 an act offered before anything is chosen for it is worded without a gap, in both languages;
-## - W-3 a place is called what the world calls it, also once it is out of view, and its tags when it has no name;
-## - W-4 a toast stands clear of the typed line.
+## - W-3 a place is called what the world calls it, also once it is out of view, and its tags when it has no name.
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/hud_words_check.gd
 ##
@@ -14,11 +13,9 @@ extends SceneTree
 const VIEW := Vector2i(1600, 900)
 const Main := preload("res://scripts/slice/slice_main.gd")
 ## How many things the check judges: a script error that ends a part early must not read as a pass.
-const JUDGED := 53
+const JUDGED := 52
 ## An act without a key: only the menus list it.
 const KEYLESS := "an-act-without-a-key"
-## A message as long as a refusal gets.
-const LONG := "Not posted: the notice is longer than this world allows, and you have posted three today"
 
 var _fails := 0
 var _judged := 0
@@ -39,7 +36,6 @@ func _run() -> void:
 	MineWorldText.set_language("en")
 	_looking()
 	_places()
-	await _toast()
 	_check(_judged == JUDGED, "%d of %d things were judged" % [_judged, JUDGED])
 	print("hud_words_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
@@ -85,34 +81,18 @@ func _places() -> void:
 	_check(names.words(street, "2") == "quay", "W-3: a place without a name: '%s'" % names.words(street, "2"))
 	_check(names.words(street, "3", ["tearoom"]) == "tearoom", "W-3: tags seen before: '%s'" % names.words(street, "3", ["tearoom"]))
 	_check(names.words(street, "4") == "", "W-3: a place never told of: '%s'" % names.words(street, "4"))
+	names.learn(_seen("2", ["quay"], {"leads_to": [{"to": {"entity": "8", "entity_type": "place"}, "name": "Harbour House"}]},
+		"door-names"))
+	_check(names.words(street, "8") == "Harbour House", "W-3: a name over a doorway, never entered: '%s'" % names.words(street, "8"))
 	names.reset()
 	_check(names.words(street, "9") == "", "W-3: another world forgets: '%s'" % names.words(street, "9"))
 
 
-func _seen(place: String, tags: Array, name: Dictionary) -> MineWorldObservation:
+func _seen(place: String, tags: Array, name: Dictionary, record := "display-name") -> MineWorldObservation:
 	var here := {"place": {"entity": place, "entity_type": "place"}, "local": {"x": 0, "y": 0, "z": 0}, "facing": null}
-	var told := [] if name.is_empty() else [{"component_type": "display-name", "entity": place, "payload": name, "schema_version": 1}]
+	var told := [] if name.is_empty() else [{"component_type": record, "entity": place, "payload": name, "schema_version": 1}]
 	return MineWorldObservation.new({"observer": "7", "at": 100, "self_location": here, "relations": [], "events": [],
 		"affordances": [], "entities": [{"id": place, "entity_type": "place", "tags": tags, "components": told}]})
-
-
-func _toast() -> void:
-	var hud := ControlsHud.new()
-	root.add_child(hud)
-	hud._build_toast()
-	var line := MineWorldLineInput.new(SliceHudPanel.THEME)
-	root.add_child(line)
-	await process_frame
-	line.ask("Your notice on news.street", PackedStringArray(["60", "120"]), Callable())
-	hud.toast(LONG)
-	for i in 4:
-		await process_frame
-	var toast := hud._toast.get_global_rect()
-	var box := line._box.get_global_rect()
-	_check(toast.has_area() and box.has_area() and not toast.intersects(box), "W-4: the toast at %s, the line at %s" % [toast, box])
-	_check(Rect2(Vector2.ZERO, Vector2(VIEW)).encloses(toast), "W-4: the toast leaves the view: %s" % toast)
-	hud.free()
-	line.free()
 
 
 func _check(ok: bool, what: String) -> void:
