@@ -40,6 +40,8 @@ var drawn: Dictionary = {}
 
 var _version := -1
 var _dressing: Array[Node2D] = []
+## The roles already said to have no picture, role -> true: each is said once, not at every rebuild.
+var _said_missing: Dictionary = {}
 ## One label per drawn doorway of a room, naming where it leads (meta `to`).
 var _door_labels: Array[Label] = []
 ## Which way a room seen only from inside runs from its door, fixed when it is first drawn: the
@@ -345,7 +347,7 @@ func _draw_doorway(hub: String, p: Dictionary, extent: Rect2, doors: PackedVecto
 	if not outdoor.is_empty():
 		entry["kind"] = "lawn"
 		for item in outdoor.get("dressing", []):
-			_dressing.append(_prop(item, door, in_dir, right))
+			_dress(_prop(item, door, in_dir, right))
 	elif far:
 		entry["kind"] = "facade"
 		entry["node"] = _facade(place, place_tags, door, in_dir)
@@ -362,7 +364,7 @@ func _draw_doorway(hub: String, p: Dictionary, extent: Rect2, doors: PackedVecto
 			entry["lights"].append(door + right * float(light.get("along_m", 0.0)) + in_dir * float(light.get("in_m", 0.0)))
 	drawn[place] = entry
 	for item in _facade_dressing(place_tags):
-		_dressing.append(_prop(item, door, in_dir, right))
+		_dress(_prop(item, door, in_dir, right))
 
 
 ## The first place stood in before the hub is known: a room around its own doorway.
@@ -446,6 +448,12 @@ func _facade_dressing(place_tags: PackedStringArray) -> Array:
 	return out
 
 
+## Keeps a drawn decoration for the next rebuild; one the pack has no picture for is left out (#719).
+func _dress(node: Node2D) -> void:
+	if node != null:
+		_dressing.append(node)
+
+
 ## One fitting or dressing item, placed from a doorway. A fitting of `place` that names a `state` or a
 ## `label` is handed to `fittings`, which follows the disclosed state (pr-s29f §5.6).
 func _prop(item: Dictionary, door: Vector2, in_dir: Vector2, right: Vector2, place := "") -> Node2D:
@@ -474,6 +482,9 @@ func _fitting_node(role: String, item: Dictionary) -> Node2D:
 	var node: Node2D = sprites.make(presentation.sprite(role), false, bool(item.get("flip", false)))
 	if node == null:
 		if not presentation.is_plain():
+			if role != "" and not _said_missing.has(role):
+				_said_missing[role] = true
+				push_warning("[mineworld-2d] the pack has no picture for the role %s: it is left out" % role)
 			return null
 		node = Sprites.plain("prop", Vector2(4, 4))
 	node.position.y -= projection.height_px(float(item.get("lift_m", 0.0)))
@@ -506,9 +517,7 @@ func _edges(paved: Rect2) -> void:
 				if _in_any_footprint(at):
 					continue
 				var role := String(roles[(n * 7 + row * 3) % roles.size()])
-				var node := _prop({"role": role}, at, Vector2(0, -1), Vector2(1, 0))
-				if node != null:
-					_dressing.append(node)
+				_dress(_prop({"role": role}, at, Vector2(0, -1), Vector2(1, 0)))
 
 
 func _in_any_footprint(at: Vector2) -> bool:
