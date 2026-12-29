@@ -4,7 +4,7 @@
 
 **Audit base:** `origin/main @ 2e4d29800`. **Evidence date:** 2026-12-29. All figures are EXPLORATORY.
 **Owner:** `movement`. **Closes when built:** #1043. **Not closed by it:** #943 (why people get shut in), #972 (cartons).
-**Revision:** r2, 2026-12-29, after the first review.
+**Revision:** r3, 2026-12-29, after the second review.
 **Binding:** `ENGINEERING_RULES.md` §23; `ARC-75` (walks), `ARC-398` (premise P5), `ARC-396` (the owner words its facts), `ARC-405`.
 **Decision record:** one new record, numbered when the design is frozen; `ARC-398` gets a dated note.
 
@@ -26,8 +26,8 @@ When a walk ends `stalled`, `no-route` on the way, or `turned-away`, movement ke
 barred   on a Person, disclosed to that Person only; at most 32 entries, the oldest goes first
   { destination, stood, by }
     destination   a place, or a person I was walking up to
-    stood         where I stood when a walk of mine last failed
-    by            at most 8 of: a person and where they stood · a thing and where it lay · the place that was full
+    stood         where I stood when a walk of mine last failed, and how far I have been pushed since
+    by            at most 8 of: a person, where they stood, and how far they have been pushed since · a thing and where it lay · the place that was full
                   empty when nobody and nothing can be named: a wall
 ```
 
@@ -53,14 +53,19 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 | somebody comes out of the full place into mine | |
 | I stand elsewhere, by my own act or by a walk that got there | 50 mm from `stood` |
 | I am pushed | one stride |
+| nobody and nothing is named (a wall), and a failed walk of mine carried me on | one stride |
 
-**My own failed walk ends none of my entries.** When it ends, `stood` is taken again for all of them. Otherwise the walker who tries a second place moves a little, forgets the first, and goes round for ever.
+**A push moves the remembered spot along.** So does a walk that failed. What was pushed is summed on its own, and only that sum counts towards the stride; only what somebody does themselves counts towards the 50 mm. Somebody pushed 200 mm who then shifts 1 mm has moved 1 mm by their own act, and the entry stays. Without this, a push would open the entry after all, one small act later.
 
-**Why these two distances.** 50 mm is `STALL_PROGRESS`: movement already calls less than that "got nowhere". It is measured from the remembered spot, so many small steps add up. A push or a failed walk moves people without opening anything: a push is at most 260 mm. If it counted, two people who want past each other would free each other's entries in turn, and three could do so in a ring. One stride is the walker's own (`gait`), about 1.3 m: whoever is that far away has gone. No number is new.
+**My own failed walk ends none of my entries that name somebody or something.** When it ends, `stood` is taken again for them. Otherwise the walker who tries a second place moves a little, forgets the first, and goes round for ever.
+
+**An entry that names nobody is different.** Nobody else can end it, so a failed walk of mine counts there like a push: after one stride it ends. Otherwise somebody whom a failed walk carried five metres would keep "I could not get there" from the old spot, and with every way barred like this they might stand there for good.
+
+**Why these two distances.** 50 mm is `STALL_PROGRESS`: movement already calls less than that "got nowhere". It is measured from the remembered spot, so many small steps of one's own add up. A push or a failed walk moves people without opening anything: a push is at most 260 mm. If it counted, two people who want past each other would free each other's entries in turn, and three could do so in a ring. One stride is the walker's own (`gait`), about 1.3 m: whoever is that far away has gone. No number is new.
 
 **Things.** Movement does not know where things lie: `bodies` does, and it builds on movement. So movement asks, as it asks for a route: the `Wayfinder` catalog gets one more pure question, "where does this thing lie?", answered by the pack that owns it, or "nowhere". An entry that names a thing holds while the answer is the old spot. It is asked when the walker looks, so nothing has to be reported. That covers "picked up" by anybody, the walker included.
 
-**What makes the walker think again.** Most of these are facts they hear. Two are not: people left behind do not hear somebody go through a door by a direct `move`, and an entry can end by a fact that names only the other person. So movement tells the walker, and nobody else, `way-cleared { person, destination }` when an entry ends because of somebody else. It is a perceived change (E-4), stated once for each entry that ends.
+**What makes the walker think again.** Most of these are facts they hear. Two are not: people left behind do not hear somebody go through a door by a direct `move`, and an entry can end by a fact that names only the other person. So movement tells the walker, and nobody else, `way-cleared { person, destinations }` when entries end because of somebody else. It is a perceived change (E-4). One fact names all the ways that open in the same second.
 
 **There is no waiting time, no count of tries and no limit.**
 
@@ -74,7 +79,7 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 | seed 7 | 5 | 0 | 5 | 0 |
 | seed 42 | 4 | 0 | 4 | 0 |
 
-**Felix goes on once Wes leaves.** The second prototype has the rules above for people. It was run from the moment Felix is stuck (seed 1, second day, 17:00). `drive` decides for Felix; Wes stands still for six minutes and then does one thing:
+**Felix goes on once Wes leaves.** The second prototype has the rules of r2 for people. That a push moves the remembered spot along, that an entry without a name ends after a stride by a failed walk, and one `way-cleared` for several ways are newer and were not run. It was run from the moment Felix is stuck (seed 1, second day, 17:00). `drive` decides for Felix; Wes stands still for six minutes and then does one thing:
 
 | Wes | Felix |
 | --- | --- |
@@ -96,6 +101,7 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 - A push of less than a stride that does open the way is not noticed until somebody moves.
 - A full place whose guest leaves by another door stays "full" to somebody who waits at this one. They see nobody come out, so they cannot know. Leaving the place ends the entry.
 - **Two rooms.** Somebody barred at a door here, who then goes to a second place through another room and is barred there, has forgotten the first when they changed rooms. They may walk back and find out again. Each round is a real walk with new things to see, not a try every four seconds, but it can repeat while both stand still.
+- An entry that names nobody can end by the walker's own failed walk. Somebody who is carried a stride or more each time between two walls tries both in turn. Each try is a real walk of more than a stride.
 - If the person in the way keeps shifting by more than 50 mm of their own will, each shift costs a try.
 
 ## 4. Who does what with it
@@ -120,7 +126,7 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 
 - **Saves.** Every older save of a world with `movement` is refused once. A save holds the whole declaration of each system, so naming the new component is already enough. The version goes from 5 to 6 as well, so that the message names the cause. `turned-away` and walks to people are in from the start, so that this happens once.
 - **Committed saves.** `visitor-in-flats` (both worlds) holds `movement` and is recorded again by the steps in its `SOURCE.md`. `before-own-will` holds only `presence` and `governance`: it is not touched and its test stays as it is.
-- **Together with others.** If another change that refuses older saves is ready at that time, both merge together. None is waited for. Never between the arms of a study.
+- **Together with others.** This lands in the one save window, with #1066 and the other changes that refuse older saves, so that there is one break. Never between the arms of a study.
 - **Paid runs.** The sentence changes text that a language model reads. It lands after the last paid run that is planned now.
 - **Size.** About 200 lines in `movement`, ten in `drive`, one answer in `bodies`, one sentence with its translation, and one line of text in each client.
 
@@ -136,13 +142,13 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 | Id | Test | Must catch |
 | --- | --- | --- |
 | T-1 | **Written first, fails on main:** one person on `drive`, shut in by another who stays, sets out once for each place they want to go to, and then does their next act, which the test names | the entry is not kept, or not read |
-| T-1b | The same with two places behind one person, for an hour: two tries. Two doors with a person at each: two tries. Two people who want past each other: a fixed number of tries | my own failed walk, or a push, ends an entry. The test must loop with that rule taken out |
+| T-1b | The same with two places behind one person, for an hour: two tries. Two doors with a person at each: two tries. Two people who want past each other: a fixed number of tries. Also: the other person is pushed 200 mm and then shifts 1 mm by a `move` of their own: no new try | Two rules, each taken out on its own: "my own failed walk ends no entry" and "a push does not count as an act". Each time at least one of the rooms must loop. If no room can be made to loop without one of them, that rule has no evidence: this is reported and decided before the merge, and the rule is not kept silently |
 | T-2 | The other person leaves, in four ways: steps aside by `move`, walks out through the door, goes through the door by one `move`, walks to the other end of the room. Each time the walker sets out again within two seconds and arrives | the entry never ends; nothing makes the walker think |
-| T-3 | A wall and nobody in the way, and people walk about: no new try. The walker is moved a stride away: one new try | "anything in the room" |
-| T-4 | A carton in the way: one try. Then, each on its own: somebody pushes it aside, somebody picks it up, the walker picks it up. The walker sets out again | things are left out, or their entry never ends |
+| T-3 | A wall and nobody in the way, and people walk about: no new try. The walker is moved a stride away: one new try. A walk towards a second place fails at a wall after carrying the walker five metres: the first place is tried once more, from there | "anything in the room"; an entry without a name that never ends |
+| T-4 | A carton in the way: one try. Then, each on its own: somebody pushes it aside, somebody picks it up, the walker picks it up, somebody uses it up. The walker sets out again | things are left out, or their entry never ends |
 | T-4b | A walk stopped by a person, then by a wall, then given up: the person is named. A passer-by who has gone on is not. All have gone on: no entry | the last stop is taken for the cause |
 | T-5 | Stopped and resumed at any second in between, the run is the same | the entry, or the list in `walking`, is not saved |
-| T-6 | Only the walker is told; a stranger in the way is not named; `way-cleared` is heard by the walker alone | disclosure to others; a name nobody gave |
+| T-6 | Only the walker is told; a stranger in the way is not named; `way-cleared` is heard by the walker alone, and once when eight ways open in one second | disclosure to others; a name nobody gave |
 | T-7 | A person driven by `rule` or `motivated` does the same acts at the same instants as before. The only new facts are `way-cleared` | their choice changed |
 | T-8 | The language-model page shows one sentence while it is true and none after, with five barred ways too | a sentence that stays; one sentence each |
 | T-9 | The two days of §1, seeds 1, 7 and 42: seeds 7 and 42 as before, seed 1 without the loop | |
