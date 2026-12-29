@@ -37,7 +37,7 @@ CASSETTE = Path(__file__).resolve().parent / "cassettes" / "lm-summarise.jsonl"
 SEED = 11
 DAYS = 12
 DAY = 86_400
-DIGEST = "1ff21d62985e8f5d9b97a8dcc5f27de55332e31a83b11fbdaf81367c83ed3bc8"
+DIGEST = "8037dc26f717b67ccebe6ad792cd91a03c35303b31ab0d1adcf109f5925b3a0d"
 """AFGc-4 (b): the sha256 of the committed cassette's replayed dump (ledger §14.4), set at C4. Reset by
 FG-b2 (pr-fg-b2-size-trigger.md §12.4 F-FGb2-4): schema v3 adds `trigger` and `cause` to every pass-log row
 and `meta.schema` reads 3. Reset by S28-a (pr-s28a-memory-home.md AC-a-13; was `c3624e03…a106a4`): the dump
@@ -56,7 +56,8 @@ log's `prose_contradictions`. Re-pinned only after the replay ran with zero `Cas
 Reset by S28-d (pr-s28d-anchored-scope.md C3; was `a4237686…5e9ca4`): schema 6's `meta.schema` line and each
 held fact's `access_anchor` lines; replayed with zero `CassetteMiss`, the cassette unchanged, and
 `test_home_golden.py` still equal to the golden. Reset 2026-12-29 (was `d08c8167…de8f19`): my own `arrived` reads
-"I was at X" (`golden/SOURCE.md`); the cassette is unchanged and no `CassetteMiss`."""
+"I was at X" (`golden/SOURCE.md`), and the cassette is recorded again. Before it, 4 of the 10 passes had come to miss
+their recordings and fell back, which this digest had pinned; a miss now fails the test."""
 
 
 def _facts() -> list[PerceivedEvent]:
@@ -117,7 +118,9 @@ def test_the_committed_cassette_replays_to_the_recorded_digest() -> None:
     # AFGc-4 (b): the committed cassette holds every request of the 12-day stream and replays to the digest
     # recorded in the ledger. A changed request template or key scheme is a CassetteMiss, not a silent drift.
     assert DIGEST, "the digest is recorded at C4, after the one recording"
-    assert hashlib.sha256(_replayed(CASSETTE, 256)).hexdigest() == DIGEST
+    dump = _replayed(CASSETTE, 256)
+    assert b"CassetteMiss" not in dump, "a miss falls back quietly: record again (LMS_RECORD=1)"
+    assert hashlib.sha256(dump).hexdigest() == DIGEST
 
 
 def test_no_committed_answer_names_a_known_name_of_its_stream() -> None:
@@ -130,7 +133,7 @@ def test_no_committed_answer_names_a_known_name_of_its_stream() -> None:
         entry = json.loads(line)
         if "completion" in entry:
             summaries.append(str(json.loads(entry["completion"]["text"])["summary"]))
-    assert len(summaries) == 179  # the file's 180 lines less its header
+    assert len(summaries) == 153  # the file's 154 lines less its header
     assert [s for s in summaries if known.found(s)] == []
 
 

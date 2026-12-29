@@ -132,3 +132,6 @@ keeps is a design change; it re-captures from the code before that change and re
 - **`arrived` is a position and not a coming, 2026-12-29.** The same change of sentence as in `s28a_renders.json` above;
   17 `views` moved, by `--write` on this change's own code. With only the old sentence put back, that code gives the
   file from before it, byte for byte, and the old `DIGEST` of `test_lm_summarise_replay.py`.
+- **The summary cassette was recorded again, 2026-12-29** (`LMS_RECORD=1`, a scripted answerer, no model). The older
+  code already missed 4 of the 10 passes' recordings, and the change of sentence above missed all 10: each fell back to
+  `consolidate`, quietly. The `fgc` arm of `s28a_renders.json` and `DIGEST` are captured from the new recording.
