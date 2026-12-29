@@ -8,9 +8,10 @@
 ##
 ## ```text
 ## complete      enabled; chosen -> sent exactly as offered (intents.submit_offered)
-## composed      enabled; chosen -> the talk line asks for the words (talk, Q-16d-7; PR 16g1)
+## composed      enabled; chosen -> the typed line asks for the words (talk, Q-16d-7, PR 16g1; invite, sleep, #1082)
 ## body          the offer the body answers by walking (SliceLink.MOVE_ACTION); listed, never chosen
 ## unsupported   listed disabled, "not supported by this client", never sent
+## refused       listed disabled with the server's reason: an act the world fills in, refused now (#1082)
 ## unavailable   greyed but still choosable, with the server's reason and declared range, unevaluated
 ## ```
 ##
