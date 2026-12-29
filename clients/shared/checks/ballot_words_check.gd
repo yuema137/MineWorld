@@ -19,12 +19,12 @@ func _init() -> void:
 	var seen := func(component: String) -> Variant: return records.get(component)
 	var none := func(_component: String) -> Variant: return null
 	for row: Array in [
-		[seen, {"ballot": 1, "choice": "yes"}, "Vote yes: \"Fines for being late\" comes into force", "投赞成票：让“Fines for being late”生效"],
-		[seen, {"ballot": 1, "choice": "no"}, "Vote no: \"Fines for being late\" does not come into force", "投反对票：不让“Fines for being late”生效"],
-		[seen, {"ballot": 2, "choice": "yes"}, "Vote yes: \"quiet hours\" is repealed", "投赞成票：废除“quiet hours”"],
-		[seen, {"ballot": 2, "choice": "no"}, "Vote no: \"quiet hours\" stays in force", "投反对票：保留“quiet hours”"],
-		[seen, {"provision": "late-fines", "change": "enact"}, "Propose a vote: \"Fines for being late\" comes into force", "提议表决：让“Fines for being late”生效"],
-		[seen, {"provision": "quiet-hours", "change": "repeal"}, "Propose a vote: \"quiet hours\" is repealed", "提议表决：废除“quiet hours”"],
+		[seen, {"ballot": 1, "choice": "yes"}, "Vote yes: \"Fines for being late\" should come into force", "投赞成票：“Fines for being late”应当生效"],
+		[seen, {"ballot": 1, "choice": "no"}, "Vote no: \"Fines for being late\" should not come into force", "投反对票：“Fines for being late”不应生效"],
+		[seen, {"ballot": 2, "choice": "yes"}, "Vote yes: \"quiet hours\" should be repealed", "投赞成票：“quiet hours”应当废除"],
+		[seen, {"ballot": 2, "choice": "no"}, "Vote no: \"quiet hours\" should stay in force", "投反对票：“quiet hours”应当保留"],
+		[seen, {"provision": "late-fines", "change": "enact"}, "Propose a vote: \"Fines for being late\" should come into force", "提议表决：“Fines for being late”应当生效"],
+		[seen, {"provision": "quiet-hours", "change": "repeal"}, "Propose a vote: \"quiet hours\" should be repealed", "提议表决：“quiet hours”应当废除"],
 		# A ballot the world tells me nothing about: the choice, and no more.
 		[none, {"ballot": 3, "choice": "no"}, "Vote no", "投反对票"],
 		# An offer about something else, and one the player still has to fill in.

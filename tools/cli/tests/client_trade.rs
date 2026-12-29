@@ -936,8 +936,8 @@ fn voted(client: &str, lines: &[String]) {
     assert_eq!(
         labels(&menus[0], "propose"),
         [
-            "Propose a vote: \"Fines for being late\" comes into force",
-            "Propose a vote: \"quiet hours\" is repealed",
+            "Propose a vote: \"Fines for being late\" should come into force",
+            "Propose a vote: \"quiet hours\" should be repealed",
         ],
         "{client}"
     );
@@ -949,10 +949,10 @@ fn voted(client: &str, lines: &[String]) {
     assert_eq!(
         both_open,
         [
-            "Vote yes: \"Fines for being late\" comes into force",
-            "Vote no: \"Fines for being late\" does not come into force",
-            "Vote yes: \"quiet hours\" is repealed",
-            "Vote no: \"quiet hours\" stays in force",
+            "Vote yes: \"Fines for being late\" should come into force",
+            "Vote no: \"Fines for being late\" should not come into force",
+            "Vote yes: \"quiet hours\" should be repealed",
+            "Vote no: \"quiet hours\" should stay in force",
         ],
         "{client}"
     );

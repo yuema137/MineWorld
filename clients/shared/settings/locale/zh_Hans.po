@@ -779,16 +779,16 @@ msgid "action.vote.no"
 msgstr "投反对票"
 
 msgid "action.vote.yes.enact"
-msgstr "投赞成票：让“{rule}”生效"
+msgstr "投赞成票：“{rule}”应当生效"
 
 msgid "action.vote.no.enact"
-msgstr "投反对票：不让“{rule}”生效"
+msgstr "投反对票：“{rule}”不应生效"
 
 msgid "action.vote.yes.repeal"
-msgstr "投赞成票：废除“{rule}”"
+msgstr "投赞成票：“{rule}”应当废除"
 
 msgid "action.vote.no.repeal"
-msgstr "投反对票：保留“{rule}”"
+msgstr "投反对票：“{rule}”应当保留"
 
 msgid "action.vote.done"
 msgstr "你投了票"
@@ -797,10 +797,10 @@ msgid "action.propose"
 msgstr "提议表决"
 
 msgid "action.propose.enact"
-msgstr "提议表决：让“{rule}”生效"
+msgstr "提议表决：“{rule}”应当生效"
 
 msgid "action.propose.repeal"
-msgstr "提议表决：废除“{rule}”"
+msgstr "提议表决：“{rule}”应当废除"
 
 msgid "action.propose.done"
 msgstr "你提议了表决"

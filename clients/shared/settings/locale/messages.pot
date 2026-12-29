@@ -1028,19 +1028,19 @@ msgstr ""
 msgid "action.vote.no"
 msgstr ""
 
-#. Vote yes: "{rule}" comes into force
+#. Vote yes: "{rule}" should come into force
 msgid "action.vote.yes.enact"
 msgstr ""
 
-#. Vote no: "{rule}" does not come into force
+#. Vote no: "{rule}" should not come into force
 msgid "action.vote.no.enact"
 msgstr ""
 
-#. Vote yes: "{rule}" is repealed
+#. Vote yes: "{rule}" should be repealed
 msgid "action.vote.yes.repeal"
 msgstr ""
 
-#. Vote no: "{rule}" stays in force
+#. Vote no: "{rule}" should stay in force
 msgid "action.vote.no.repeal"
 msgstr ""
 
@@ -1052,11 +1052,11 @@ msgstr ""
 msgid "action.propose"
 msgstr ""
 
-#. Propose a vote: "{rule}" comes into force
+#. Propose a vote: "{rule}" should come into force
 msgid "action.propose.enact"
 msgstr ""
 
-#. Propose a vote: "{rule}" is repealed
+#. Propose a vote: "{rule}" should be repealed
 msgid "action.propose.repeal"
 msgstr ""
 
