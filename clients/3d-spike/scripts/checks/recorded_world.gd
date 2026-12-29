@@ -17,6 +17,7 @@ var furnishings: SliceFurnishings
 static func draw(world: String, parent: Node, far_field := "") -> RecordedWorld:
 	var w := RecordedWorld.new()
 	parent.add_child(w.stage)
+	SliceDoors.rows.clear()   # a client draws one world; these are the doors of the world drawn before
 	w.depiction = SliceWorlds.open(world)
 	var pack: String = SlicePack.select().dir
 	var far := MineWorldFarField.load_for(pack, w.depiction.far_field_key(), "3d")

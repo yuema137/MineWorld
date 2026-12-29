@@ -1,6 +1,7 @@
 extends SceneTree
 
-## What Lakeside draws stands on the ground drawn under it (#1149), headless:
+## What Lakeside draws stands on the ground drawn under it (#1149), and in every world the floor that is drawn is the
+## ground feet stand on (#1009), headless:
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/things_on_ground_check.gd
 ##
@@ -17,14 +18,30 @@ extends SceneTree
 ## The box the camera meets for each solid (`SliceClientBodies`) begins where its piece stands. And on a made-up
 ## slope that falls in both directions a piece stands at the lowest corner of its solid.
 ##
+## In every world of WORLDS, where a body can stand (each place's floor but its solids, a point every STEP_M), the
+## drawn floor and the ground are one surface (#1009). The drawn meshes are measured, not their colliders. A piece
+## counts when it is at least a foot's length wide both ways (SPAN):
+##   a drawn floor lying FLOOR_M to STEP_UP_M above the ground: feet sink into it;
+##   ground with nothing drawn within FLOOR_M under it: feet stand on air.
+## What is drawn higher than STEP_UP_M is no floor but a thing in the way, and the geometry probe's matter.
+##
 ## Prints `[FAIL] …` lines and `things_on_ground_check: PASS|FAIL`; exits non-zero on a failure.
 
 const WORLD := "lakeside"
-const RECORDED := "res://../../tests/fixtures/observations/layout/%s.json"
+const WORLDS := [WORLD, "social-cafe", "market-town", "commute-town", "bodies-yard"]
+## The far field of a world the pack has none for (a world of the tests): its plain ground is drawn from this one's.
+const PLAIN_FAR_FIELD := "bodies-yard"
 const AIR_M := 0.03
 const SUNK_M := 0.15
-## In a room.
+## In a room, and between a drawn floor and the ground.
 const FLOOR_M := 0.003
+## The highest a floor may be drawn above the ground and still be one: twice a kerb.
+const STEP_UP_M := 0.3
+const STEP_M := 0.1
+## A piece of floor holds a square of this many points each way: 0.3 m, a foot's length. Its neighbouring points
+## differ by no more than LEVEL_M.
+const SPAN := 3
+const LEVEL_M := 0.02
 ## The ray to the ground starts this far above the lowest vertex, and goes this far below it.
 const ABOVE_M := 1.0
 const BELOW_M := 5.0
@@ -47,26 +64,20 @@ func _init() -> void:
 
 func _run() -> void:
 	_on_a_slope()
-	var stage := Node3D.new()
-	root.add_child(stage)
-	var depiction := SliceWorlds.open(WORLD)
-	var far := MineWorldFarField.load_for(SlicePack.select().dir, depiction.far_field_key(), "3d")
-	var drawn := depiction.build(stage, far, true)
-	var layout := SliceLayout.new()
-	layout.depiction = depiction
-	var seen: Array[MineWorldObservation] = []
-	for frame in JSON.parse_string(FileAccess.get_file_as_string(RECORDED % WORLD)):
-		seen.append(MineWorldObservation.new(frame))
-	# A place is drawn once a neighbour's passage has told where it lies, so the list is gone through until
-	# nothing new can come.
-	for i in seen.size():
-		for o in seen:
-			layout.learn(o)
-	var furnishings := SliceFurnishings.load_pack(SlicePack.select().dir)
-	for o in seen:
-		furnishings.observe(o, layout, drawn)
-	for i in 3:
-		await physics_frame
+	for world: String in WORLDS:
+		var w := RecordedWorld.draw(world, root, PLAIN_FAR_FIELD)
+		for i in 3:
+			await physics_frame
+		_floors_are_ground(world, w)
+		if world == WORLD:
+			_things_stand(w)
+		w.stage.free()
+	print("things_on_ground_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
+
+
+func _things_stand(w: RecordedWorld) -> void:
+	var furnishings := w.furnishings
 	for place: String in furnishings.nodes:
 		# `SliceBatch` merges a place's pieces built from primitives: they are measured together
 		var merged := false
@@ -83,22 +94,210 @@ func _run() -> void:
 				_stands("place %s, %s" % [place, key], thing, SUNK_M)
 		if merged:
 			_stands("place %s, its benches" % place, furnishings.nodes[place], SUNK_M)
-		_camera_boxes(seen, layout, place, furnishings.rows[place])
-		for s: Dictionary in _solids(seen, place):
+		_camera_boxes(w.seen, w.layout, place, furnishings.rows[place])
+		for s: Dictionary in _solids(w.seen, place):
 			if furnishings.rows[place].any(func(r: Dictionary) -> bool: return r["key"] == s["furnishing"] and r["kind"] == "boulder"):
-				_fills(layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()),
+				_fills(w.layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()),
 					float(furnishings.kinds["boulder"]["sunk_m"]))
 	_check(_in_rooms > 0, "furnishings in rooms were measured", "none")
-	_rooms(depiction)
+	_rooms(w.depiction)
 	_check(_boulders == 3, "the shore's three boulders were measured", str(_boulders))
 	var scattered := 0
-	for thing in drawn.find_child("Scatter", true, false).get_children():
+	for thing in w.drawn.find_child("Scatter", true, false).get_children():
 		if thing is MeshInstance3D:
 			scattered += 1
 			_stands("scattered boulder %d" % scattered, thing, INF)
 	_check(scattered > 0, "scattered boulders were measured", "none")
-	print("things_on_ground_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
-	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
+
+
+# --- the drawn floor and the ground -------------------------------------------------------------------------------
+
+## The points of one place's floor a body can stand on, and what is drawn there.
+class Ground:
+	var place := ""
+	## The corner with the least x and z, its height the place's floor.
+	var corner := Vector3.ZERO
+	var nx := 0
+	var nz := 0
+	## At each point: the ground's height, NAN in a solid, -INF where there is none.
+	var ground := PackedFloat32Array()
+	## The lowest drawn surface more than FLOOR_M above the ground (INF: none up to STEP_UP_M), and its mesh.
+	var over := PackedFloat32Array()
+	var mesh_over: Array[String] = []
+	## The highest drawn surface that is not over it (-INF: none).
+	var under := PackedFloat32Array()
+
+	func at(k: int) -> Vector2:
+		@warning_ignore("integer_division")
+		return Vector2(corner.x + (k / nz + 0.5) * STEP_M, corner.z + (k % nz + 0.5) * STEP_M)
+
+
+func _floors_are_ground(world: String, w: RecordedWorld) -> void:
+	var places := _grounds(w)
+	var layout := w.layout
+	if places.is_empty():
+		# a world whose places have no shape has no floor to draw: its people stand on the plain ground
+		_check(layout.passages.keys().all(func(p: String) -> bool: return layout.drawn_as.get(p, "") == SliceLayout.SHELL)
+			and w.depiction is SlicePlainDepiction, "%s: only its plain ground is drawn" % world, "no floor was measured")
+		return
+	for mesh: MeshInstance3D in w.stage.find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh != null and mesh.is_visible_in_tree():
+			_lay(mesh, String(w.stage.get_path_to(mesh)), places)
+	for g: Ground in places:
+		var what := "%s, place %s %s" % [world, g.place, layout.tags.get(g.place, [])]
+		var bare := PackedFloat32Array()
+		var points := 0
+		for k in g.ground.size():
+			var on := g.ground[k]
+			points += int(not is_nan(on))
+			g.over[k] = g.over[k] - on if g.over[k] < INF else NAN
+			# nothing at the ground's height, and no floor over it
+			bare.append(NAN if is_nan(on) or not is_nan(g.over[k]) or (on > -INF and g.under[k] >= on - FLOOR_M)
+				else maxf(g.under[k] - on, -BELOW_M) if on > -INF else -BELOW_M)
+		_check(points > 0, "%s: %d points measured" % [what, points], "none")
+		_none(what, "the drawn floor is ground", g, g.over)
+		_none(what, "on the ground a floor is drawn", g, bare)
+
+
+## No piece of `off` (at each point a height off the ground, NAN where nothing is wrong) is a floor's size.
+func _none(what: String, right: String, g: Ground, off: PackedFloat32Array) -> void:
+	var found := []
+	var done := PackedByteArray()
+	done.resize(off.size())
+	for first in off.size():
+		if done[first] or is_nan(off[first]):
+			continue
+		done[first] = 1
+		var piece := {first: true}
+		var next := [first]
+		while not next.is_empty():
+			var k: int = next.pop_back()
+			@warning_ignore("integer_division")
+			var i := k / g.nz
+			var j := k % g.nz
+			for n: int in [k - g.nz if i > 0 else -1, k + g.nz if i < g.nx - 1 else -1, k - 1 if j > 0 else -1,
+					k + 1 if j < g.nz - 1 else -1]:
+				if n >= 0 and not done[n] and not is_nan(off[n]) and absf(off[n] - off[k]) <= LEVEL_M:
+					done[n] = 1
+					piece[n] = true
+					next.append(n)
+		if piece.size() >= SPAN * SPAN and _wide(piece, g.nz):
+			found.append(_told(piece, g, off))
+	_check(found.is_empty(), "%s: %s" % [what, right], "; ".join(found))
+
+
+## Whether `piece` holds a square of SPAN points each way.
+func _wide(piece: Dictionary, nz: int) -> bool:
+	for k: int in piece:
+		if k % nz > nz - SPAN:
+			continue
+		var whole := true
+		for i in SPAN:
+			for j in SPAN:
+				whole = whole and piece.has(k + i * nz + j)
+		if whole:
+			return true
+	return false
+
+
+func _told(piece: Dictionary, g: Ground, off: PackedFloat32Array) -> String:
+	var low := INF
+	var high := -INF
+	var meshes := {}
+	for k: int in piece:
+		low = minf(low, off[k])
+		high = maxf(high, off[k])
+		if g.mesh_over[k] != "":
+			meshes[g.mesh_over[k]] = true
+	return "%.2f m2 about %s, %.1f to %.1f mm %s" % [piece.size() * STEP_M * STEP_M,
+		g.at(piece.keys()[piece.size() >> 1]), low * 1000.0, high * 1000.0, ", ".join(meshes.keys().slice(0, 4))]
+
+
+## Every place's points, with the height of the ground there: the first collider of `Build.LAYER_WORLD` from
+## STEP_UP_M above where a body stands.
+func _grounds(w: RecordedWorld) -> Array[Ground]:
+	var layout := w.layout
+	var depiction := w.depiction
+	var space := root.get_world_3d().direct_space_state
+	var out: Array[Ground] = []
+	for o: MineWorldObservation in w.seen:
+		var place := o.place()
+		var shape: Variant = o.component_value(place, "place-shape")
+		if typeof(shape) != TYPE_DICTIONARY or out.any(func(g: Ground) -> bool: return g.place == place):
+			continue
+		var box := _scene_box(layout, place, shape["floor"])
+		var g := Ground.new()
+		g.place = place
+		g.corner = box.position
+		g.nx = int(box.size.x / STEP_M)
+		g.nz = int(box.size.z / STEP_M)
+		g.ground.resize(g.nx * g.nz)
+		g.over.resize(g.ground.size())
+		g.over.fill(INF)
+		g.under.resize(g.ground.size())
+		g.under.fill(-INF)
+		g.mesh_over.resize(g.ground.size())
+		var solids: Array = shape.get("solids", []).map(func(s: Dictionary) -> Rect2:
+			var over := _scene_box(layout, place, s)
+			return Rect2(over.position.x, over.position.z, over.size.x, over.size.z))
+		for k in g.ground.size():
+			var p := g.at(k)
+			if solids.any(func(s: Rect2) -> bool: return s.has_point(p)):
+				g.ground[k] = NAN
+				continue
+			var stands := depiction.terrain_under(p.x, p.y)
+			if is_nan(stands):
+				stands = g.corner.y
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, stands + STEP_UP_M, p.y),
+				Vector3(p.x, stands - BELOW_M, p.y), Build.LAYER_WORLD))
+			g.ground[k] = -INF if hit.is_empty() else (hit["position"] as Vector3).y
+		out.append(g)
+	return out
+
+
+func _scene_box(layout: SliceLayout, place: String, rect: Dictionary) -> AABB:
+	return AABB(layout.to_scene(place, rect["min"]), Vector3.ZERO).expand(layout.to_scene(place, rect["max"]))
+
+
+## Enters every face of `mesh` that looks up into the points it covers.
+func _lay(mesh: MeshInstance3D, path: String, places: Array[Ground]) -> void:
+	var bounds := mesh.global_transform * mesh.get_aabb()
+	for g in places:
+		if not bounds.intersects(AABB(g.corner - Vector3(0.0, BELOW_M, 0.0),
+				Vector3(g.nx * STEP_M, BELOW_M * 2.0, g.nz * STEP_M))):
+			continue
+		var faces := mesh.global_transform * mesh.mesh.get_faces()
+		for f in range(0, faces.size(), 3):
+			var a := faces[f]
+			var b := faces[f + 1]
+			var c := faces[f + 2]
+			var up := (c - a).cross(b - a)
+			if up.y <= 0.7 * up.length():
+				continue
+			for i in range(maxi(0, ceili((minf(a.x, minf(b.x, c.x)) - g.corner.x) / STEP_M - 0.5)),
+					mini(g.nx, floori((maxf(a.x, maxf(b.x, c.x)) - g.corner.x) / STEP_M - 0.5) + 1)):
+				for j in range(maxi(0, ceili((minf(a.z, minf(b.z, c.z)) - g.corner.z) / STEP_M - 0.5)),
+						mini(g.nz, floori((maxf(a.z, maxf(b.z, c.z)) - g.corner.z) / STEP_M - 0.5) + 1)):
+					_enter(g, i * g.nz + j, a, b, c, up.y, path)
+
+
+## Enters the face a, b, c, whose doubled area seen from above is `area`, at point `k` when it covers it.
+func _enter(g: Ground, k: int, a: Vector3, b: Vector3, c: Vector3, area: float, path: String) -> void:
+	var on := g.ground[k]
+	if is_nan(on):
+		return
+	var p := g.at(k)
+	var u := ((p.x - c.x) * (b.z - c.z) - (p.y - c.z) * (b.x - c.x)) / area
+	var v := ((p.x - a.x) * (c.z - a.z) - (p.y - a.z) * (c.x - a.x)) / area
+	if u < -0.0001 or v < -0.0001 or u + v > 1.0001:
+		return
+	var y := u * a.y + v * b.y + (1.0 - u - v) * c.y
+	if y > on + FLOOR_M:
+		if y <= on + STEP_UP_M and y < g.over[k]:
+			g.over[k] = y
+			g.mesh_over[k] = path
+	else:
+		g.under[k] = maxf(g.under[k], y)
 
 
 ## A box of 2 m by 1 m about (3, -4) in the scene: its corner to the south-east, (4, -3.5), lies lowest.

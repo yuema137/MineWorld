@@ -258,6 +258,19 @@ fn the_heads_lag_goes_by_the_games_time() {
     }
 }
 
+/// #1121: no drawn frame moves a person's hips or hands by a jump while they sit down on a chair or a stool, sit and get
+/// up: the body starts where the clip starts, and the arms' standing correction goes with the cross-fade.
+#[test]
+#[ignore = "starts Godot"]
+fn sitting_down_and_getting_up_draws_no_jump() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/sit_jumps_check.gd",
+        "sit_jumps_check: PASS",
+    );
+}
+
 /// #930: the player's body walks to a seat and turns before it sits, stops when the player asks to stand, and is at the sit
 /// point in the moment it is let go. A `stand` that is refused or lost is asked again at the next press (#1071).
 #[test]
@@ -268,6 +281,31 @@ fn the_players_way_to_a_seat_and_back() {
         THREE_D,
         "res://scripts/checks/seat_way_check.gd",
         "seat_way_check: PASS",
+    );
+}
+
+/// #1199, #1180: begun in any place and walked through from there, each recorded world and a town with doors at three heights
+/// has every place at the same point, and the street's floor on its drawn ground.
+#[test]
+#[ignore = "starts Godot"]
+fn every_place_lies_at_one_point_in_every_game() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/same_places_check.gd",
+        "same_places_check: PASS",
+    );
+}
+
+/// #1180: put on the street's pavement or on a slope by the world, the player stands on the ground drawn there at once.
+#[test]
+#[ignore = "starts Godot"]
+fn a_player_put_somewhere_stands_on_the_ground_there() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/player_placed_check.gd",
+        "player_placed_check: PASS",
     );
 }
 
@@ -486,7 +524,8 @@ fn every_seat_is_drawn_where_it_was_measured() {
 }
 
 /// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
-/// boulder of Lakeside stands on the ground drawn under it
+/// boulder of Lakeside stands on the ground drawn under it. #1009: in five worlds, wherever a body can stand, the floor
+/// that is drawn is the ground, within 3 mm
 /// (`clients/3d-spike/scripts/checks/things_on_ground_check.gd`).
 #[test]
 #[ignore = "starts Godot"]

@@ -75,7 +75,12 @@ func _on_reconciled(place: String, plan: Vector2) -> void:
 	_reconcile = {"place": place, "plan": plan, "frames": 0}
 
 
+## The walker's last accepted position, as of the frame before.
+var _accepted := Vector2.INF
+
+
 func _process(_delta: float) -> void:
+	_accepted = app.walker.accepted_plan
 	if not _reconcile.is_empty():
 		var drawn: Variant = app.people.drawn_plan(app.people.observer)
 		if drawn != null and (drawn as Vector2).distance_to(_reconcile["plan"]) <= POSITION_BOUND_M:
@@ -482,6 +487,11 @@ func _key_walk(hold: float) -> void:
 			best = combo
 	print("EVIDENCE ", JSON.stringify({"keys": {"time_scale": app.walker.time_scale,
 		"drawn_speed": app.walker.drawn_speed()}}))
+	var seen := {"put_back": 0, "messages": 0}
+	# a wall the body slides along also moves it, to somewhere new; a refused stride puts it back where it already was
+	app.walker.reconciled.connect(func(_place: String, plan: Vector2) -> void:
+		seen["put_back"] += int(plan.distance_to(_accepted) < 0.002))
+	app.toasts.toasted.connect(func(_record: Dictionary) -> void: seen["messages"] += 1)
 	var from: Vector2 = app.walker.body_plan
 	var pressed := _now()
 	for action in best:
@@ -491,6 +501,7 @@ func _key_walk(hold: float) -> void:
 	for action in best:
 		Input.action_release(action)
 	await _seconds(SETTLE_S)
+	print("EVIDENCE ", JSON.stringify({"keys_seen": seen}))
 	_report_self()
 
 
