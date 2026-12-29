@@ -34,12 +34,18 @@ from mineworld_cognition.memory.records import event_key
 from mineworld_cognition.memory.render import worded
 
 OWN_ACT = "an act whose doer knows of it"
+MOVED = (
+    "worded so that it can be remembered; the thoughts it would raise are not counted yet (#1156)"
+)
 LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
     {
         ITEMS_TRANSFERRED: "getting an item is `received`'s",
         SOLD: "getting an item is `received`'s",
         "shift-started": "the day's plan tells it, and it is not on the approved list (2026-12-24)",
         "acquaintance-authored": "it is how the world began, and `memory` says it as it stands now (`ARC-400`)",
+        "gave-way": MOVED,
+        "object-moved": MOVED,
+        "person-shoved": MOVED,
         "listed": OWN_ACT,
         "price-set": OWN_ACT,
         "voted": OWN_ACT,
