@@ -335,7 +335,10 @@ func _bind_anchor(place: String, shaped := false) -> void:
 	var o := _candidate(p["to_tags"])
 	if o >= 0 and _entries()[o]["drawn_as"] != STREET:
 		var other: Dictionary = _entries()[o]
-		_bind(p["to"], other["drawn_as"], other["volume"], other["door"], out_point(d) - _flat(p["there"]))
+		var at := out_point(d) - _flat(p["there"])
+		if other["door"] >= 0:
+			at.y = in_point(_doors()[other["door"]]).y   # its floor, as from the side its own door is on
+		_bind(p["to"], other["drawn_as"], other["volume"], other["door"], at)
 		return
 	var s := _street_entry(p["to"])
 	if s < 0:
@@ -347,8 +350,9 @@ func _bind_anchor(place: String, shaped := false) -> void:
 		_street_at(_entries()[s]) if _entries()[s]["origin"] != null else out_point(d) - _flat(p["there"]))
 
 
-## Where the street with a declared frame lies: there, at the height of the lowest sill of the drawn doors. The frame's own
-## height is the carriageway's, and people come out of the doors onto the pavement (#1199).
+## Where the street with a declared frame lies: there, at the height of the lowest sill of all the doors this depiction
+## draws. They are drawn before the first place is learned, so the height never changes. The frame's own height is the
+## carriageway's, and people come out of the doors onto the pavement; a higher sill has steps before it (#1199).
 func _street_at(e: Dictionary) -> Vector3:
 	var at: Vector3 = e["origin"]
 	var sill := INF
