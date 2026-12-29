@@ -236,7 +236,7 @@ func _step(i: int, step: Dictionary) -> String:
 		await _print_board_box()
 		return ""
 	if step.has("hud"):
-		print("HUD ", JSON.stringify({"money": app.status.money_text, "badge": app.status.badge_text,
+		print("HUD ", JSON.stringify({"place": app.status._who.text, "money": app.status.money_text, "badge": app.status.badge_text,
 			"tags": app.people.tags(), "boards": app.places.board_report(), "t_ms": Time.get_ticks_msec()}))
 		return ""
 	if step.has("shoot"):

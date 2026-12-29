@@ -325,7 +325,8 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
 }
 
 /// #1074: every text in the 3D panels reaches WCAG 2.2's 4.5:1 over the brightest view, and no panel covers a
-/// status line, leaves the view or covers another (`clients/3d-spike/scripts/checks/hud_panels_check.gd`).
+/// status line, leaves the view or covers another, and the message gives way to all of them
+/// (`clients/3d-spike/scripts/checks/hud_panels_check.gd`).
 #[test]
 #[ignore = "starts Godot"]
 fn the_3d_panels_can_be_read_and_cover_no_status_line() {
@@ -333,6 +334,18 @@ fn the_3d_panels_can_be_read_and_cover_no_status_line() {
         THREE_D,
         "res://scripts/checks/hud_panels_check.gd",
         "hud_panels_check: PASS",
+    );
+}
+
+/// #1082: the status line repeats no word, no act is worded with a gap, and a place has the world's
+/// name (`clients/3d-spike/scripts/checks/hud_words_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_words_name_things_and_leave_no_gap() {
+    run(
+        THREE_D,
+        "res://scripts/checks/hud_words_check.gd",
+        "hud_words_check: PASS",
     );
 }
 

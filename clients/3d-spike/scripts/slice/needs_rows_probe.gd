@@ -32,6 +32,6 @@ func _init() -> void:
 				await SliceQuit.when_drained(self, 1)
 				return
 			var observation := MineWorldObservation.new(parsed)
-			var rows := NeedsHud.rows(observation, Callable(NeedsHud, "place_tags"))
+			var rows := NeedsHud.rows(observation, Callable(NeedsHud, "place_here"))
 			print("ROWS %s %s %s" % [fixture, locale, JSON.stringify(Array(rows))])
 	await SliceQuit.when_drained(self, 0)

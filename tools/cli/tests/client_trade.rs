@@ -606,7 +606,8 @@ fn writing() -> Value {
         write(None, "60"),
         { "board": "open" },
         { "open": "self" },
-        { "sleep": 1 }
+        { "sleep": 1 },
+        { "hud": true }
     ])
 }
 
@@ -683,6 +684,19 @@ fn wrote(client: &str, lines: &[String]) {
             .iter()
             .any(|e| e["action_type"] == "publish-notice" && e["kind"] == "board"),
         "{client}: her menu points to the board: {menu}"
+    );
+    // #1082: she may put something up for sale and walk somewhere, both offered before anything is chosen.
+    for entry in menu["entries"].as_array().expect("entries") {
+        let label = entry["label"].as_str().expect("a label");
+        assert!(
+            !label.replace("  ·  ", "").contains("  "),
+            "{client}: a gap in {label:?}"
+        );
+    }
+    let place = hud(lines)["place"].as_str().expect("a place").to_owned();
+    assert!(
+        place.contains("Brightwork Studio"),
+        "{client}: the place has the name Market Town gave it: {place:?}"
     );
 }
 

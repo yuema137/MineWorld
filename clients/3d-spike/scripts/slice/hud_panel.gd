@@ -13,6 +13,8 @@ signal moved
 const THEME := preload("res://scripts/slice/hud_panels.tres")
 ## The status lines and their bars: whatever is in this group is never covered.
 const STATUS := &"hud_status"
+## What lies over the game view while it is open, the panels, the typed line and what people say: the message gives way to it.
+const OVER := &"hud_over"
 ## An act the world does not grant now, and one this client cannot send: dimmed, and still readable.
 const UNAVAILABLE_ALPHA := 0.7
 const DISABLED_ALPHA := 0.55
@@ -42,9 +44,12 @@ func _init(a_wanted: Callable) -> void:
 static func give_way(panels: Array[SliceHudPanel]) -> void:
 	for i in panels.size():
 		panels[i].clear_of = panels.slice(0, i)
+		# Placed after them in each frame, whichever was made first: it reads where they stand now.
+		panels[i].process_priority = i
 
 
 func _ready() -> void:
+	add_to_group(OVER)
 	visibility_changed.connect(place, CONNECT_DEFERRED)
 
 

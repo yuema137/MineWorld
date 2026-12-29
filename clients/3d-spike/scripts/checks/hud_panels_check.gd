@@ -18,6 +18,9 @@ extends SceneTree
 ##    with it: for short, wide and many status lines, for a line that grows, and for short and long panels. The
 ##    panels are arranged as the slice arranges them (`SliceMain.arrange`), and once placed they stay put.
 ##
+## 3. The message at the bottom centre (#1082): with menus and shop open, with the typed line open, and with both at
+##    once, all of it can be read. It is the message that gives way, and it stands at its old place when nothing is there.
+##
 ## Prints `[FAIL] …` lines and `hud_panels_check: PASS|FAIL`; exits non-zero on a failure.
 
 const VIEW := Vector2i(1600, 900)
@@ -62,6 +65,8 @@ func _run() -> void:
 			_hud = ControlsHud.new()
 			root.add_child(_hud)
 			_status(LINES[lines], needs)
+			_hud._toast = SliceHudMessage.new()
+			_hud.add_child(_hud._toast)
 			await _each_panel("%s status lines, %d needs" % [lines, needs])
 			_hud.free()
 	_same_look()
@@ -137,6 +142,8 @@ func _each_panel(where: String) -> void:
 			shop.free()
 			menu.free()
 	await _together(where, link, trade)
+	await _each_frame(where, link, trade)
+	await _message(where, link, trade)
 	link.client.free()
 	link.free()
 
@@ -176,6 +183,106 @@ func _together(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
 			await _still(what, boxes)
 			for panel: Node in [inspect, board, shop, menu]:
 				panel.free()
+
+
+## An answer comes while the menu it answers is open, and the typed line may be asking for the next one.
+func _message(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
+	var menu := SliceOfferMenu.new()
+	menu.link = link
+	menu.things = link.things
+	var shop := SliceTradePanel.new()
+	shop.link = link
+	shop.menu = menu
+	shop.trade = trade
+	var board := SliceBoardPanel.new()
+	board.link = link
+	board.trade = trade
+	var talk := SliceTalkLine.new(link, SliceHudPanel.THEME)
+	var message: Label = _hud.find_children("*", "SliceHudMessage", false, false)[0]
+	for part: Node in [menu, shop, board, talk]:
+		root.add_child(part)
+	SliceHudPanel.give_way(menu.boxes() + shop.boxes() + board.boxes())
+	var over := [menu._box, menu._have, shop._box, board._box, talk.line._box]
+	for said: String in ["You bought Bread", "Not bought: they are too far away from you now",
+			"Not posted: the notice is longer than this world allows, and you have posted three today"]:
+		for open: String in ["", "the menu of Grace, 8 entries", "my menu, 8 entries", "my menu, 14 entries", "a long board"]:
+			for typing in [false, true]:
+				_hud.toast(said)
+				if open.contains("menu"):
+					_fill(menu, shop, GRACE if open.contains("Grace") else ME, 14 if open.contains("14") else 8)
+				board._box.visible = open.contains("board")
+				board.rows = _notices(80)
+				board._draw(link.client.latest)
+				if typing:
+					talk.line.ask("Your notice on news.street:", PackedStringArray(["60", "120"]), Callable())
+				var what := "%s: '%s' with %s%s" % [where, said.left(20), open if open != "" else "no panel",
+					" and the typed line" if typing else ""]
+				for i in 6:
+					await process_frame
+				_message_reads(what, message, over)
+				if open == "" and not typing and absf(message.get_global_rect().end.y - (VIEW.y - 120.0)) > 1.0:
+					_fail("%s: it left its place: %s" % [what, message.get_global_rect()])
+				talk.line.cancel()
+				menu.close()
+				shop.close()
+				board._box.visible = false
+	for part: Node in [talk, board, shop, menu]:
+		part.free()
+
+
+## All of `message` is in the view, shown, and under nothing of `over` that is open.
+func _message_reads(what: String, message: Label, over: Array) -> void:
+	var at := message.get_global_rect()
+	var bad := "" if message.modulate.a > 0.9 and at.has_area() else "is not shown"
+	if not Rect2(Vector2.ZERO, Vector2(VIEW)).encloses(at):
+		bad = "leaves the view"
+	for box: Control in over:
+		if box.is_visible_in_tree() and box.get_global_rect().intersects(at):
+			bad = "is covered by a box at %s" % box.get_global_rect()
+	if bad != "":
+		_fail("%s: the message at %s %s" % [what, at, bad])
+	else:
+		print("[PASS] %s: the message at %s" % [what, at])
+
+
+## Every frame drawn is right, also the first after a change: with the inspect panel open, which the slice makes
+## before the others, the board opens, grows, shrinks, is pushed and closes, and the panel's own lines change (#1084, N1).
+func _each_frame(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
+	var inspect := SliceInspectPanel.new()
+	var menu := SliceOfferMenu.new()
+	menu.link = link
+	menu.things = link.things
+	var shop := SliceTradePanel.new()
+	shop.link = link
+	shop.menu = menu
+	shop.trade = trade
+	var board := SliceBoardPanel.new()
+	board.link = link
+	board.trade = trade
+	for panel: Node in [inspect, menu, shop, board]:
+		root.add_child(panel)
+	SliceMain.arrange(menu, shop, board, inspect)
+	var boxes := [menu._box, menu._have, shop._box, board._box, inspect._box]
+	var show_board := func(notices: int) -> void:
+		board._box.visible = notices > 0
+		board.rows = _notices(notices)
+		board._draw(link.client.latest)
+	var looking: Label = _hud.get_child(4)
+	inspect.present("Grace Liu", PackedStringArray(["in her forties", "short dark hair", "round glasses"]))
+	await _judge("%s: the inspect panel alone" % where, boxes, false)
+	for change: Array in [["the board opens", show_board.bind(2)], ["the board grows", show_board.bind(80)],
+			["the board shrinks", show_board.bind(2)],
+			["a line grows and pushes the board", looking.set_text.bind(LINES["wide"][2])],
+			["the line shrinks", looking.set_text.bind(looking.text)],
+			["the board closes", show_board.bind(0)],
+			["other lines", inspect.present.bind("Hana Sato", PackedStringArray(["tall", "in her thirties", "a long grey coat and a scarf"]))]]:
+		(change[1] as Callable).call()
+		await process_frame
+		var what := "%s, the inspect panel open: %s" % [where, change[0]]
+		await _still(what + ", first frame", boxes)
+		await _judge(what, boxes, false)
+	for panel: Node in [board, shop, menu, inspect]:
+		panel.free()
 
 
 ## Nothing moves once it has its place.
@@ -224,7 +331,7 @@ func _judge(what: String, boxes: Array, contrast := true) -> void:
 			_fail("%s: panel %d leaves the view: %s" % [what, i, at])
 		# The lines and bars themselves, not the group the panels ask: one that is missing there must be seen.
 		for node in _hud.get_children():
-			if not (node is Label or node is ProgressBar):
+			if not (node is Label or node is ProgressBar) or node is SliceHudMessage:
 				continue
 			var line := node as Control
 			var drawn := Rect2(line.global_position, line.get_combined_minimum_size())
