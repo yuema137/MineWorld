@@ -62,6 +62,7 @@ var last := {}
 ## Per side: [UpperArm, LowerArm, Hand] bone indices, for every side some clip baked.
 var _bones := {}
 var _limit: LimitAngularVelocityModifier3D
+var _switched := false
 ## How many times faster than a real walk the gait is played (`Human.set_gait`): the rate limit grows with it.
 var time_lapse := 1.0:
 	set(v):
@@ -182,10 +183,17 @@ func _build_limit(sk: Skeleton3D) -> void:
 	_limit = limit
 
 
-## Reset the rate limit, so that it holds this correction's changes and never a switch of clip (`Human.set_gait`).
+## The clip is switched (`Human.set_gait`): the rate limit holds this correction's changes and never that switch, so it
+## starts anew at the first pose the animation has written after it ([method animated]).
 func reset_limit() -> void:
-	if _limit != null:
+	_switched = true
+
+
+## The animation has written this frame's pose, before any modifier runs (`AnimationMixer.mixer_applied`).
+func animated() -> void:
+	if _switched and _limit != null:
 		_limit.reset()
+	_switched = false
 
 
 ## Clip `clip`'s θ (degrees) and s (metres) for `side` at clip time `t`, linearly between frames, cyclic; zero when
