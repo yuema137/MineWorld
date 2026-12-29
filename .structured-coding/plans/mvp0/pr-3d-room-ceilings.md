@@ -39,6 +39,10 @@ one. Lakeside's cottages (place 3) are drawn as a yard, not by `SliceShells`; th
 - **C-3 The camera stops under it.** One collider on the layer the camera and the pointing ray meet, as the room's walls have. The
   body needs none: a person of 1.77 m who jumps 0.45 m reaches 2.22 m.
 - **C-4 The house is cut to the slab's top**, so none of its faces lies in the slab.
+- **C-5 No slot between wall and house.** #1147 cuts the house up to 3.0 m over the room's floor (3.14 m in the scene), but the drawn
+  walls end at 2.7 m (2.84 m). Through those 0.3 m one sees into the house: from the east of house 3 at 2.8 m, and from high
+  behind it; not from the street (review of #1147). Walls of 3.0 m (C-1) close it. A place without a ceiling, such as the park
+  behind house 3, needs the taller walls just the same, and its cut stays at their top.
 
 ## 4. Camera
 
@@ -66,6 +70,7 @@ One box and one collider per room; a probe, if chosen, is rendered once. Not mea
 - With the camera behind the player and in front, at every pitch in 5° steps, in the middle and in a corner of each room, the camera
   stays under the slab and the body stays visible.
 - `shell_door_walls_check` expects the slab's colliders and the higher cut.
+- Around every cut room, seen from outside at 2.8 m and from above, no line of sight enters between the drawn wall and the house.
 - Pictures in the running game, before and after, from inside, from the street and from above. **Pending: a prototype is queued on a
   runner.** This page is not ready to freeze before they are here.
 
