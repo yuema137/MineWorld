@@ -766,8 +766,8 @@
             "right_foot_mm": [
               0.0,
               86,
-              0.2,
-              82
+              0.1,
+              85
             ],
             "right_hip_abduction": [
               0.6,
@@ -1066,7 +1066,7 @@
             "leg_right_mm": [
               178.2,
               0,
-              198.3,
+              198.6,
               14
             ],
             "right_ankle_dorsiflexion": [
@@ -1084,8 +1084,8 @@
             "right_foot_mm": [
               -0.2,
               9,
-              0.0,
-              11
+              0.1,
+              6
             ],
             "right_hip_abduction": [
               2.8,
@@ -1109,7 +1109,7 @@
               85.8,
               0,
               87.5,
-              10
+              9
             ],
             "seat_contact_mm": [
               1.1,
@@ -1249,8 +1249,8 @@
             "right_foot_mm": [
               -0.4,
               56,
-              0.0,
-              1
+              0.1,
+              2
             ],
             "right_hip_abduction": [
               0.7,
@@ -1274,7 +1274,7 @@
               19.1,
               56,
               87.3,
-              3
+              0
             ],
             "spine_flexion": [
               -10.7,
@@ -1306,17 +1306,17 @@
       {
         "clips": {
           "SitIdle.placed": {
-            "frames": 50,
+            "frames": 16,
             "left_clavicle_elevation": [
               0.0,
               0,
-              3.4,
-              49
+              2.0,
+              11
             ],
             "right_clavicle_elevation": [
-              -2.4,
-              49,
-              -0.2,
+              -1.8,
+              10,
+              0.1,
               0
             ]
           }
@@ -1328,7 +1328,7 @@
           "chair": 0.461356,
           "stool": 0.465262
         },
-        "set": "stool",
+        "set": "chair",
         "sets_by_take": [
           "chair",
           "stool"

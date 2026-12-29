@@ -993,7 +993,7 @@
             ],
             "left_ankle_dorsiflexion": [
               -5.4,
-              12,
+              11,
               -4.4,
               0
             ],
@@ -1007,7 +1007,7 @@
               -0.3,
               10,
               0.1,
-              7
+              6
             ],
             "left_hip_abduction": [
               1.3,
@@ -1036,7 +1036,7 @@
             "leg_forward_mm": [
               458.4,
               0,
-              480.7,
+              480.5,
               13
             ],
             "leg_front_bins": {
@@ -1306,16 +1306,16 @@
       {
         "clips": {
           "SitIdle.placed": {
-            "frames": 50,
+            "frames": 16,
             "left_clavicle_elevation": [
               0.0,
               0,
-              3.5,
-              49
+              1.9,
+              10
             ],
             "right_clavicle_elevation": [
-              -2.1,
-              49,
+              -1.7,
+              9,
               0.1,
               0
             ]
@@ -1328,7 +1328,7 @@
           "chair": 0.460892,
           "stool": 0.487164
         },
-        "set": "stool",
+        "set": "chair",
         "sets_by_take": [
           "chair",
           "stool"

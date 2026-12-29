@@ -285,13 +285,13 @@ func _run() -> void:
 			var names := ["reach chair", "reach stool", "hips over seat", "hip flexion"]
 			var bounds := [OVER_EQUAL_M, OVER_EQUAL_M, OVER_EQUAL_M, FLEX_EQUAL_DEG]
 			for i in 4:
-				# a seat the legs reach from neither set is not measured (-1, -inf) in both, which is agreement
+				# on a seat out of the legs' reach no clip is played: no flexion (-inf) in both, which is agreement
 				if not (float(a[i]) == float(b[i]) or absf(float(a[i]) - float(b[i])) <= float(bounds[i])):
 					_fails += 1
 					print("[FAIL] %s, seat %.4f m: %s %.4f where the gate's surroundings give %.4f (equal within %s)" % [
 						kind, height, names[i], b[i], a[i], bounds[i]])
 	# a seat within the body's reach: only there is every part measured
-	var reached: Array = heights.filter(func(height: float) -> bool: return float(gate[height][2]) > 0.0)
+	var reached: Array = heights.filter(func(height: float) -> bool: return is_finite(gate[height][3]))
 	if reached.is_empty():
 		_fail("no seat is within the body's reach")
 	else:

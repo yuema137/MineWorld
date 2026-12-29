@@ -864,7 +864,7 @@
                   87
                 ],
                 "leg_forward_mm": [
-                  152.2,
+                  151.6,
                   0,
                   577.7,
                   2
@@ -914,7 +914,7 @@
                 "right_foot_mm": [
                   0.0,
                   87,
-                  11.1,
+                  11.2,
                   0
                 ],
                 "right_hip_abduction": [
@@ -1098,7 +1098,7 @@
                   94.7,
                   0,
                   96.4,
-                  8
+                  9
                 ],
                 "seat_contact_mm": [
                   -2.6,
@@ -1236,8 +1236,8 @@
                   56
                 ],
                 "right_foot_mm": [
-                  0.0,
-                  56,
+                  -0.1,
+                  1,
                   0.0,
                   40
                 ],
@@ -1295,16 +1295,16 @@
           {
             "clips": {
               "SitIdle.placed": {
-                "frames": 50,
+                "frames": 16,
                 "left_clavicle_elevation": [
                   0.0,
                   0,
-                  3.4,
-                  49
+                  1.9,
+                  10
                 ],
                 "right_clavicle_elevation": [
-                  -2.1,
-                  49,
+                  -1.7,
+                  10,
                   0.1,
                   0
                 ]
@@ -1317,7 +1317,7 @@
               "chair": 0.495083,
               "stool": 0.528899
             },
-            "set": "stool",
+            "set": "chair",
             "sets_by_take": [
               "chair",
               "stool"

@@ -1084,8 +1084,8 @@
             "right_foot_mm": [
               -0.4,
               8,
-              0.0,
-              12
+              0.1,
+              6
             ],
             "right_hip_abduction": [
               3.9,
@@ -1250,7 +1250,7 @@
               0.0,
               55,
               0.1,
-              2
+              1
             ],
             "right_hip_abduction": [
               0.9,
@@ -1306,16 +1306,16 @@
       {
         "clips": {
           "SitIdle.placed": {
-            "frames": 50,
+            "frames": 16,
             "left_clavicle_elevation": [
               0.0,
               0,
-              3.4,
-              49
+              1.8,
+              10
             ],
             "right_clavicle_elevation": [
-              -2.0,
-              49,
+              -1.6,
+              10,
               0.1,
               0
             ]
@@ -1328,7 +1328,7 @@
           "chair": 0.525226,
           "stool": 0.539422
         },
-        "set": "stool",
+        "set": "chair",
         "sets_by_take": [
           "chair",
           "stool"
