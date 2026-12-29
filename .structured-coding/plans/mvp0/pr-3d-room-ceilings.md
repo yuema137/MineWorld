@@ -31,20 +31,24 @@ House 1 gets an authored hall later (Q-UP-2, 3D-UP-2). Ceiling and lamps there a
 
 ## 3. The slab
 
-- **C-1 The room's height** is the greatest of the ceiling's own `height_m`, the walls' `height_m` and the tallest solid the place
-  discloses, furnished ones included. Walls and slab both go to it: the slab lies on the walls, 0.1 m thick, over their thickness.
-  A place without a ceiling keeps its walls' `height_m`. The walls become 3.0 m instead of 2.7 m, as the world's own walls are
-  (`SliceClientBodies.WALL_TALL`), in all four places that say 2.7: the default pack, the greybox pack, the client's fallback
-  (`SliceShells._plain` and `build`) and `PRESENTATION.md` §6. So house 1, with a solid of 3.0 m, gets 3.0 m. The café drawn plainly
-  by the greybox pack has solids of 3.3 m and gets 3.3 m.
+- **C-1 The room's height** is the ceiling's own `height_m`, else the walls'. It is raised to the tallest solid the place discloses,
+  furnished ones included, if that is higher. Walls and slab both go to it, also when the ceiling is asked for lower than the walls:
+  the slab lies on the walls, 0.1 m thick, over their thickness. A place without a ceiling keeps its walls' `height_m`. The walls
+  become 3.0 m instead of 2.7 m, as the world's own walls are (`SliceClientBodies.WALL_TALL`), in all four places that say 2.7: the
+  default pack, the greybox pack, the client's fallback (`SliceShells._plain` and `build`) and `PRESENTATION.md` §6. So house 1, with
+  a solid of 3.0 m, gets 3.0 m. The café drawn plainly by the greybox pack has solids of 3.3 m and gets 3.3 m.
 - **C-2 Two new parts of a style, only where a file asks for them.** `ceiling` and `lamps` stand beside `wall`, `floor`, `opening` and
   `solid` in `places/shells.yaml` (§3.1). **Without an entry there is no ceiling and there are no lamps**, so a place whose tags a
-  pack does not know keeps its sky.
+  pack does not know keeps its sky. For these two parts **`null` under any of the place's tags wins**, whichever tag gives the place
+  the rest of its style: tags arrive in alphabetical order, and a terrace tagged `cafe` and `outdoor` must not get a roof.
 - **C-3 The camera meets what is drawn: walls, lintels and slab.** `SliceShells` gives each a box collider on `Build.LAYER_ART`, open at
   the drawn doorways; the camera and the pointing ray meet that layer, the body does not. Today only a room cut out of a house front
   has wall colliders (`SliceShellDoors._room_walls`, #1025). The hall in bodies-yard has none: no level ray of 72 stops at its walls,
   the camera gets 3.10 m outside, and with a slab alone it would look at the ceiling from above (review of a84bf58b5). `_room_walls`
-  goes; one place builds walls and colliders. The body needs no slab: a person of 1.77 m who jumps 0.45 m reaches 2.22 m.
+  goes; one place builds walls and colliders. From then on the camera could jump beside the passage between hall and court as it did
+  beside a house door (#1143). The rule of #1165 reads the drawn doors (`SliceDoors.rows`), and such a passage is none. It gets a
+  list of its own that the rule reads as well; not a row, because the layout matches places to rows (`SliceLayout`). The body needs no
+  slab: a person of 1.77 m who jumps 0.45 m reaches 2.22 m.
 - **C-4 The house is cut to the slab's top** (`SliceShells.interior` gives the room's height, not a constant), so none of
   its faces lies in the slab.
 - **C-5 No slot between wall and house.** #1147 cuts the house up to 3.0 m over the room's floor (3.14 m in the scene), but the drawn
@@ -68,32 +72,38 @@ House 1 gets an authored hall later (Q-UP-2, 3D-UP-2). Ceiling and lamps there a
 | `ceiling.form` | `flat` (the default); later `sloped`, with `pitch_deg` | only `flat` |
 | `lamps.kind` | `ceiling` (the default); later `hanging`, `wall`, `standing` | only `ceiling` |
 | `lamps.spacing_m` | wanted distance between lamps, 1 to 20 | drawn |
-| `lamps.up_m` | height over the floor; absent: 0.3 m under the ceiling | drawn |
+| `lamps.up_m` | height over the floor, at most 0.1 m under the ceiling; absent: 0.3 m under it | drawn |
 | `lamps.colour`, `lamps.energy`, `lamps.range_m` | as the lamps of a drawn room have them (`depictions/<world>.yaml`) | drawn |
 | `lamps.shadow` | whether the lamp throws shadows; absent: `true` | drawn |
-| `"ceiling": null`, `"lamps": null` | none, where a tag takes away what the default gives | drawn |
+| `"ceiling": null`, `"lamps": null` | none; wins under any of the place's tags (C-2) | drawn |
 
 - `spacing_m`, `colour`, `energy` and `range_m` must be given with `lamps`; every other field may be left out.
 - `mineworld packs validate` checks each style as it is used, the default merged with the tag. Refused: a form or kind that is not drawn
-  yet (the message names those that are); a ceiling over `"wall": null` (nothing carries it); a ceiling lower than 2.3 m by the
+  yet (the message names those that are); a ceiling over `"wall": null` (nothing carries it; the message names the
+  tag, since a pack with a ceiling in its default must then write `"ceiling": null` there); a ceiling lower than 2.3 m by the
   walls' `height_m`; lamps of kind `ceiling` without a ceiling. The client draws none in these cases.
 - Unknown keys are refused already, so an older `mineworld` refuses a file with the new parts. There is no stable version yet, so the
   format stays 1 (`ENGINEERING_STANDARDS.md`: no early compatibility debt).
 - **How many lamps.** Along each side of the floor: its length divided by `spacing_m`, rounded, at least one; the lamps stand evenly.
   With 5 m: house 1 (8 by 6 m) and the office (9 by 7 m) get two, as in the trial, the hall (12 by 9 m) four. At most eight in a
-  room; a larger one spaces them wider. A lamp that would stand in a solid is left out.
+  room: in a larger one the spacing grows until the same rule gives eight or fewer. A lamp that would stand in a solid moves to the
+  nearest point 0.3 m clear of every solid.
 
 ### 3.2 What the two shipped packs ask for
 
-| Pack | Tags that get `ceiling` and `lamps` |
+Both packs, `mineworld-default` and `mineworld-greybox`, bind the same tags:
+
+| Tags | `ceiling` and `lamps` |
 |---|---|
-| `mineworld-default` | `indoor`, `apartments`, `workplace`, `hall` |
-| `mineworld-greybox` | the same, and `cafe`, `store`, `ticket-office`: it has no drawings of its own, so it draws these plainly too |
+| `indoor`, `apartments`, `workplace`, `hall`, `cafe`, `store`, `station`, `ticket-office` | asked for |
+| `outdoor`, `street` | `null` |
 
 - They ask by tag, not in the default, for the reason of C-2. `indoor` is the word a world's author can use for any other room
   (Lakeside's bakery has it). `PRESENTATION.md` says so.
-- Not bound: `residential`, which Lakeside's yard has too, and `station`, which the open platform has too. So the
-  greybox pack's station hall stays open to the sky. The greybox pack binds no `outdoor`; its park gets no roof because nothing asks.
+- The default pack has drawings of its own for some of these, but per world: a café in somebody's new world is drawn plainly with it
+  too. A drawn café is not touched.
+- `station` gives a hall its ceiling and leaves the platforms open: every platform of the bundled worlds is `outdoor` too.
+- `residential` is not bound: Lakeside's yard has it.
 
 ### 3.3 `ARC-52` is amended
 
@@ -103,7 +113,8 @@ The build adds a dated note to `docs/decisions/ARC-52.md`, which changes three s
 - point 4: a style has the parts `ceiling` and `lamps` as well;
 - the note of 2026-12-25: its known limitation (#976) ended with #1025 for rooms behind a house front, and with this for every shell.
 
-`PRESENTATION.md` §6, "A shell builds no collider but its floor", changes with it.
+`PRESENTATION.md` §6 changes with it: "A shell builds no collider but its floor", and the table of fields. `MODULE_SPEC.md` §6.1 only
+points there and stays as it is.
 
 ## 4. Camera
 
@@ -125,10 +136,14 @@ house 1 is 1 of 255. So the rooms need a light of their own.
 - **C-8 Lamps never say anything about the world.** They burn day and night, as in the authored rooms. They never follow who is in,
   opening hours or sleep: the world knows no lamps, and a lamp that went out would show something it did not say. So people sleep in
   a lit house.
-- **C-9 Only rooms that can be seen are lit.** A shell stays drawn until the world changes (`ARC-45` point 2), so thirty visited rooms
-  would keep thirty probes and sixty shadow lamps. Lamps, shadows and probe are on for the room one is in and for every room into
-  which the camera has a free line through an open doorway. This depends on the camera only, and nobody can see a room that is off.
-  The light such a room throws through its door onto the street is missing while the door itself is out of sight.
+- **C-9 Only light that can be seen is lit.** A shell stays drawn until the world changes (`ARC-45` point 2), so thirty visited rooms
+  would keep thirty probes and sixty shadow lamps. Lamps, shadows and probe are on for:
+  - the room one is in;
+  - every room into which the camera has a free line through a doorway, or through two in a row;
+  - every room whose light on the ground before its doorway can be seen, that is, where the camera sees a point of that ground
+    within the lamps' `range_m`. Otherwise the patch before a door would spring on when the door comes into view.
+  This depends on the camera only. Lamps come and go over 0.5 s, and go only after one second out of sight, so that nothing
+  flickers at the edge of the view.
 - **Q-CEIL-1, the strength.** The reference: 10 to 20 foot-candles (108 to 215 lux) for living rooms, 20 to 50 (215 to 538 lux) for a
   home office, the Illuminating Engineering Society's figures as quoted by Penn State, EGEE 102, §8.3
   (<https://courses.ems.psu.edu/egee102/node/2363>). The trial compared 100 and 300 lux.
@@ -148,22 +163,23 @@ house 1 is 1 of 255. So the rooms need a light of their own.
 
   Recommended: 300 lux. At 100 lux people with their back to the lamp are hard to read in the evening. For house 1 this is our choice
   for readable faces: the source gives a living room 108 to 215 lux.
-- **C-10 Light through a neighbour's wall.** The office's wall has a bright spot on its inside without any of the new lamps. It comes from
-  the lamp behind each closed shop window (`town.gd`: range 7.5 m, no shadow, 1.1 m inside). That lamp gets a shorter range, so that
-  it ends before the next room; a shadow on each would cost more. The shop window itself must look as it did.
+- **C-10 Light through a neighbour's wall.** The office's wall has a bright spot on its inside without any of the new lamps. It comes
+  from the lamp behind each closed shop window (`town.gd`: range 7.5 m, no shadow, 1.1 m inside). That lamp gets a shorter range, so
+  that it ends before the next room; a shadow on each would cost more. The shop window itself must look as it did.
 
 ## 6. Cost
 
 Per room: five boxes more on the collision layer (more where doorways split a wall), a probe that is rendered once, and its
-lamps with a shadow each. Not measured; for scale, switching off the shadows of five such lamps saved 971 draw calls (E-B2-4). The bounds are those
-in force: frame time p95 at most 16.7 ms, video memory at most 2,048 MB (`overall.md`, RL-b M-6). They are measured before review
-in a test world of thirty such rooms on one street, all visited: from the street and from inside one, at 08:00 and 19:00. If a bound
-is broken, the rooms lit through a doorway are limited to the nearest ones first, and lose their shadows second.
+lamps with a shadow each. Not measured; for scale, switching off the shadows of five such lamps saved 971 draw calls (E-B2-4). The
+bounds are those in force: frame time p95 at most 16.7 ms, video memory at most 2,048 MB (`overall.md`, RL-b M-6). They are measured
+before review in a test world of thirty such rooms on one street, all visited: from the street and from inside one, at 08:00 and
+19:00. If a bound is broken, the rooms lit through a doorway are limited to the nearest ones first, and lose their shadows second.
 
 ## 7. Acceptance
 
 - Every shell place whose style has a ceiling is covered at all 400 points at its room's height; the park, the court and streets at
-  none. With the greybox pack the same, the café at 3.3 m. A file without the two parts draws no ceiling and no lamp.
+  none. With the greybox pack the same, the café at 3.3 m and the station hall covered. A file without the two parts draws no ceiling
+  and no lamp.
 - Colliders of a shell: in every bundled world, with both packs, every level ray from the middle of a room ends at a wall or before
   it, except through a doorway. Wherever the player stands in the room, the camera never stands above the slab, and never outside the
   walls unless its boom runs through a doorway.
@@ -174,11 +190,14 @@ is broken, the rooms lit through a doorway are limited to the nearest ones first
 - `shell_door_walls_check` expects the slab's colliders and the higher cut.
 - Around every cut room, seen from outside at 2.8 m and from above, no line of sight enters between the drawn wall and the house.
 - From below, no line of sight enters the house over the park (C-6).
-- `packages/tests/shells.rs`: one refused file for each case of §3.1, and one good file with every field.
+- `packages/tests/shells.rs`: one refused file for each case of §3.1, and one good file with every field. A place tagged
+  `cafe` and `outdoor` gets no ceiling with either pack.
 - Lamps: their number and places follow §3.1, none stands in a solid; none changes when people come, go or sleep, or a shop closes.
 - Every room whose style has lamps is lit at 19:00 at the strength decided, also one entered at 08:00 (the probe is rendered once).
 - No lamp lights the inside of a room next door, tried with every neighbour of every closed shop window (C-10).
-- With thirty visited rooms, only the rooms of C-9 have lamps and probe on, and the bounds of §6 hold.
+- With thirty visited rooms, only the rooms of C-9 have lamps and probe on, and the bounds of §6 hold. Walking along the street at
+  19:00, no patch of light before a door springs on. A room looks the same after its lamps and probe were off and on again.
+- `camera_doorway_check` (#1165) also passes at the passage between hall and court in bodies-yard.
 - Pictures in the running game, before and after, from inside, from the street, from behind and from above.
 
 **The trial, 2026-12-29** (running game, macOS, on #1147 with walls at 3.0 m; not committed). Rooms 1 and 9 with the slab, at 08:00 and
