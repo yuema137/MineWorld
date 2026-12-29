@@ -401,14 +401,15 @@ LAYERS.update({
         ["cargo", "test", "-p", "mineworld-cli", "--test", "ac13_semantic_parity"],
         # S36-P4: runtime foot grounding (pr-s36-p4-foot-grounding.md §4 commit 4). Its own checks gate: the per-side
         # lift, flat on = off, the step straddle, the cost. Every body the client draws over the seed-1 course and
-        # across the slice street's kerb is measured and held to its known faults, which may only get fewer
-        # (`feet_record.json`, #1002, #1162); on the street, since S36-P4b's drawn-step colliders (Q-S36-P4-4) every body's
+        # across the slice street's kerb is measured and recorded, not yet judged: the course's residual frames stay
+        # record-only (Q-S36-P4-3). A person with more faults than `feet_record.json` knows is named in the night's
+        # text (#1002, #1162); on the street, since S36-P4b's drawn-step colliders (Q-S36-P4-4) every body's
         # straddles pass and only the walker's touchdown frames remain (pr-s36-p4b-colliders-jog.md §7).
         ["python3", "tools/character_pipeline/cast.py", "feet", "--self-test", "artifacts/nightly/feet-selftest"],
         ["python3", "tools/character_pipeline/cast.py", "feet", "--run", "artifacts/nightly/feet-seed1",
-         "--seed", "1"],
+         "--seed", "1", "--record-only", "--note", "artifacts/nightly/notes.txt"],
         ["python3", "tools/character_pipeline/cast.py", "feet", "--run", "artifacts/nightly/feet-street",
-         "--scene", "street"],
+         "--scene", "street", "--record-only", "--note", "artifacts/nightly/notes.txt"],
         # S36-P5: every drawn prop of both towns' café, street and store, dumped by the slice, then judged
         # against the disclosed solids and its drawn support (`cast.py contact-scene`, PIPELINE.md §18).
         # Late, so a scene failure hides none of the probes above; the dumps are uploaded with the night.

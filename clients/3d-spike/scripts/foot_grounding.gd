@@ -28,7 +28,7 @@
 ## 6. A foot that comes to a step is raised before it is there: the ground is also asked where each ray point will be when the
 ##    IK can hold it ([method _ground_ahead], #1020). A slope is not a step: only ground above the plane the foot is on
 ##    counts, and only in the direction the body goes: a standing foot that slips back a little is not on its way there.
-##    A foot that is in a step all the same ([constant STEP_DEEP_M]) is raised out of it, whether it stands or swings.
+##    A foot that is in a step all the same ([method _in_step]) is raised out of it, whether it stands or swings.
 ## 7. Beyond `ik_distance_m` from the active camera the IK and the rays stand down (`GroundContact` keeps working).
 ## 8. Two grounds more than `max_step_m` apart: the higher foot is not lifted, and the frame is `unreached`.
 ##
@@ -58,8 +58,8 @@ var _root_was := Vector3.INF
 const LEAP_M := 0.05
 ## Rounding: ground this little higher is the same ground.
 const AHEAD_MIN_M := 0.001
-## A swinging foot this deep in the ground is in a step, not in a slope, metres: a 0.3 m foot over the foot course's steepest
-## ramp (10 degrees) is 0.05 m in it. On slopes both feet would leave the ground if the swinging one were raised (#1020).
+## A swinging foot this deep in the ground is in a step, metres, beyond what a slope between the two feet puts it there
+## ([method _in_step]): both feet would leave a slope if the swinging one were raised (#1020).
 const STEP_DEEP_M := 0.06
 
 static var _tunables: Dictionary = {}
@@ -368,6 +368,24 @@ func _need_ahead(side: String) -> float:
 	return need
 
 
+## Whether the foot was drawn in a step: deeper than STEP_DEEP_M under its ground, once the rise is taken off that the
+## slope it is over has between the two feet. A step's top is level, so there is nothing to take off there.
+func _in_step(side: String) -> bool:
+	var f: Dictionary = feet[side]
+	var n: Vector3 = f["n"]
+	var apart := _middle(side) - _middle("right" if side == "left" else "left")
+	var rise := -(n.x * apart.x + n.z * apart.z) / maxf(n.y, 0.1)
+	return f["need"] - maxf(rise, 0.0) > STEP_DEEP_M
+
+
+func _middle(side: String) -> Vector3:
+	var sum := Vector3.ZERO
+	var pts: PackedVector3Array = contact.last_points[side]
+	for p in pts:
+		sum += p
+	return sum / maxf(pts.size(), 1.0)
+
+
 ## Planted and influence, once per drawn frame (the animation advances once per frame, not once per physics tick,
 ## so a foot's speed is measured between frames). G-8's rule as S36-P2 reads it: the foot's **contact point** (its
 ## lowest support point, the same vertex compared across frames) drifts by at most `planted_drift_share` of the
@@ -418,8 +436,8 @@ func _update_planted(delta: float) -> void:
 		f["need_ahead"] = _need_ahead(side) if near else 0.0
 		# once raised for a step, it is held up until it is over it; one that is in a step already is raised out of it,
 		# also while it swings
-		var deep := AHEAD_MIN_M if f.get("meets", false) else STEP_DEEP_M
-		f["meets"] = near and (f["need_ahead"] > AHEAD_MIN_M or f["need"] > deep)
+		f["meets"] = near and (f["need_ahead"] > AHEAD_MIN_M or _in_step(side)
+			or (f.get("meets", false) and f["need"] > AHEAD_MIN_M))
 		var want := 1.0 if near and (f["planted"] or f["meets"]) and not f["unreached"] else 0.0
 		f["influence"] = move_toward(f["influence"], want, t["influence_per_s"] * time_lapse * delta)
 		(_ik[side] as SkeletonModifier3D).influence = f["influence"]

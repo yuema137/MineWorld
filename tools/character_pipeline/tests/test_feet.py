@@ -188,6 +188,14 @@ def test_known_faults_are_held_exactly_and_the_record_is_never_raised(
     assert "PASS, with the known faults" in capsys.readouterr().out
     assert feet("bob", 3) == 1
     assert "FAIL worse than recorded: bob: 9 failing frames, 6 are recorded" in capsys.readouterr().out
+    note = tmp_path / "notes.txt"
+    assert feet("bob", 2, "--record-only", "--note", str(note)) == 0
+    assert not note.exists()
+    assert feet("bob", 3, "--record-only", "--note", str(note)) == 0
+    assert note.read_text(encoding="utf-8") == (
+        "3D feet, course, seed 1, not a gate: bob: 9 failing frames, 6 are recorded\n"
+    )
+    capsys.readouterr()
     assert feet("bob", 3, "--write-record") == 1
     assert "not raised" in capsys.readouterr().err
     assert feet("bob", 1) == 1

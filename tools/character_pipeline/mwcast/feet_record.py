@@ -10,6 +10,9 @@ deterministic, so the numbers are compared exactly:
 - `--write-record` lowers a number and enters a body or a scene that is not in the file. It never raises
   one: that is a hand edit of the file, with its reason, in a reviewed change.
 
+The nightly runs with `--record-only` until the course becomes a gate (Q-S36-P4-3): there nothing fails, and
+`--note` puts whoever got worse into the night's text.
+
 A body, seed or scene that is not in the file, and a run without the grounding, is held to no fault at all.
 
 Standard library only.

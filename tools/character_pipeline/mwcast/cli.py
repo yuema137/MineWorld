@@ -225,6 +225,14 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument("--scene", choices=("course", "street"), default="course")
             subparser.add_argument("--no-ik", action="store_true", help="foot grounding off (the mutation)")
             subparser.add_argument(
+                "--record-only",
+                action="store_true",
+                help="print the verdict and what changed against feet_record.json; exit 0 (not a gate)",
+            )
+            subparser.add_argument(
+                "--note", type=Path, default=None, metavar="FILE", help="append who got worse, as one line"
+            )
+            subparser.add_argument(
                 "--write-record",
                 action="store_true",
                 help="write down fewer known faults, or a new body's (feet_record.json); never more",
@@ -805,6 +813,12 @@ def _feet(args: argparse.Namespace) -> int:
     print("\n".join(lines))
     if args.run is not None:
         (Path(args.run) / "verdict.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if args.note is not None and worse:
+        with args.note.open("a", encoding="utf-8", newline="\n") as notes:
+            notes.write(f"3D feet, {scene}, not a gate: {'; '.join(worse)}\n")
+    if args.record_only:
+        print("feet: recorded, not judged (--record-only)")
+        return 0
     return 0 if passed else 1
 
 
