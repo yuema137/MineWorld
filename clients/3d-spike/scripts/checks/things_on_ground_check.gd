@@ -31,7 +31,6 @@ const WORLD := "lakeside"
 const WORLDS := [WORLD, "social-cafe", "market-town", "commute-town", "bodies-yard"]
 ## The far field of a world the pack has none for (a world of the tests): its plain ground is drawn from this one's.
 const PLAIN_FAR_FIELD := "bodies-yard"
-const RECORDED := "res://../../tests/fixtures/observations/layout/%s.json"
 const AIR_M := 0.03
 const SUNK_M := 0.15
 ## In a room, and between a drawn floor and the ground.
@@ -66,50 +65,19 @@ func _init() -> void:
 func _run() -> void:
 	_on_a_slope()
 	for world: String in WORLDS:
-		var made := await _draw(world)
-		_floors_are_ground(world, made)
+		var w := RecordedWorld.draw(world, root, PLAIN_FAR_FIELD)
+		for i in 3:
+			await physics_frame
+		_floors_are_ground(world, w)
 		if world == WORLD:
-			_things_stand(made)
-		(made["stage"] as Node3D).free()
+			_things_stand(w)
+		w.stage.free()
 	print("things_on_ground_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
-## Draws `world` as the running client does: its depiction (or plain ground), its places and its furnishings.
-func _draw(world: String) -> Dictionary:
-	var stage := Node3D.new()
-	root.add_child(stage)
-	var depiction := SliceWorlds.open(world)
-	var pack: String = SlicePack.select().dir
-	var far := MineWorldFarField.load_for(pack, depiction.far_field_key(), "3d")
-	if not far.ok():
-		far = MineWorldFarField.load_for(pack, PLAIN_FAR_FIELD, "3d")
-	var drawn := depiction.build(stage, far, true)
-	var layout := SliceLayout.new()
-	layout.depiction = depiction
-	var seen: Array[MineWorldObservation] = []
-	for frame in JSON.parse_string(FileAccess.get_file_as_string(RECORDED % world)):
-		seen.append(MineWorldObservation.new(frame))
-	# A place is drawn once a neighbour's passage has told where it lies, so the list is gone through until
-	# nothing new can come.
-	for i in seen.size():
-		for o in seen:
-			layout.learn(o)
-	var shells := SliceShells.load_pack(pack)
-	var furnishings := SliceFurnishings.load_pack(pack)
-	for o in seen:
-		shells.observe(o, layout, drawn)
-		furnishings.observe(o, layout, drawn)
-	for i in 3:
-		await physics_frame
-	return {"stage": stage, "depiction": depiction, "drawn": drawn, "layout": layout, "seen": seen,
-		"furnishings": furnishings}
-
-
-func _things_stand(made: Dictionary) -> void:
-	var layout: SliceLayout = made["layout"]
-	var seen: Array[MineWorldObservation] = made["seen"]
-	var furnishings: SliceFurnishings = made["furnishings"]
+func _things_stand(w: RecordedWorld) -> void:
+	var furnishings := w.furnishings
 	for place: String in furnishings.nodes:
 		# `SliceBatch` merges a place's pieces built from primitives: they are measured together
 		var merged := false
@@ -126,16 +94,16 @@ func _things_stand(made: Dictionary) -> void:
 				_stands("place %s, %s" % [place, key], thing, SUNK_M)
 		if merged:
 			_stands("place %s, its benches" % place, furnishings.nodes[place], SUNK_M)
-		_camera_boxes(seen, layout, place, furnishings.rows[place])
-		for s: Dictionary in _solids(seen, place):
+		_camera_boxes(w.seen, w.layout, place, furnishings.rows[place])
+		for s: Dictionary in _solids(w.seen, place):
 			if furnishings.rows[place].any(func(r: Dictionary) -> bool: return r["key"] == s["furnishing"] and r["kind"] == "boulder"):
-				_fills(layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()),
+				_fills(w.layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()),
 					float(furnishings.kinds["boulder"]["sunk_m"]))
 	_check(_in_rooms > 0, "furnishings in rooms were measured", "none")
-	_rooms(made["depiction"])
+	_rooms(w.depiction)
 	_check(_boulders == 3, "the shore's three boulders were measured", str(_boulders))
 	var scattered := 0
-	for thing in (made["drawn"] as Node3D).find_child("Scatter", true, false).get_children():
+	for thing in w.drawn.find_child("Scatter", true, false).get_children():
 		if thing is MeshInstance3D:
 			scattered += 1
 			_stands("scattered boulder %d" % scattered, thing, INF)
@@ -164,17 +132,17 @@ class Ground:
 		return Vector2(corner.x + (k / nz + 0.5) * STEP_M, corner.z + (k % nz + 0.5) * STEP_M)
 
 
-func _floors_are_ground(world: String, made: Dictionary) -> void:
-	var places := _grounds(made)
-	var layout: SliceLayout = made["layout"]
+func _floors_are_ground(world: String, w: RecordedWorld) -> void:
+	var places := _grounds(w)
+	var layout := w.layout
 	if places.is_empty():
 		# a world whose places have no shape has no floor to draw: its people stand on the plain ground
 		_check(layout.passages.keys().all(func(p: String) -> bool: return layout.drawn_as.get(p, "") == SliceLayout.SHELL)
-			and made["depiction"] is SlicePlainDepiction, "%s: only its plain ground is drawn" % world, "no floor was measured")
+			and w.depiction is SlicePlainDepiction, "%s: only its plain ground is drawn" % world, "no floor was measured")
 		return
-	for mesh: MeshInstance3D in (made["stage"] as Node3D).find_children("*", "MeshInstance3D", true, false):
+	for mesh: MeshInstance3D in w.stage.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh != null and mesh.is_visible_in_tree():
-			_lay(mesh, String((made["stage"] as Node3D).get_path_to(mesh)), places)
+			_lay(mesh, String(w.stage.get_path_to(mesh)), places)
 	for g: Ground in places:
 		var what := "%s, place %s %s" % [world, g.place, layout.tags.get(g.place, [])]
 		var bare := PackedFloat32Array()
@@ -247,12 +215,12 @@ func _told(piece: Dictionary, g: Ground, off: PackedFloat32Array) -> String:
 
 ## Every place's points, with the height of the ground there: the first collider of `Build.LAYER_WORLD` from
 ## STEP_UP_M above where a body stands.
-func _grounds(made: Dictionary) -> Array[Ground]:
-	var layout: SliceLayout = made["layout"]
-	var depiction: SliceDepiction = made["depiction"]
+func _grounds(w: RecordedWorld) -> Array[Ground]:
+	var layout := w.layout
+	var depiction := w.depiction
 	var space := root.get_world_3d().direct_space_state
 	var out: Array[Ground] = []
-	for o: MineWorldObservation in made["seen"]:
+	for o: MineWorldObservation in w.seen:
 		var place := o.place()
 		var shape: Variant = o.component_value(place, "place-shape")
 		if typeof(shape) != TYPE_DICTIONARY or out.any(func(g: Ground) -> bool: return g.place == place):

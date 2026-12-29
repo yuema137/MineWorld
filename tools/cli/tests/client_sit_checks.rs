@@ -216,11 +216,11 @@ fn a_change_of_gait_passes_the_limits_and_nothing_else_does() {
 }
 
 /// #699: the head lags behind the body by the game's time, by the reviewed length at any frame rate, and goes on from its
-/// pose after a seat.
+/// pose after a seat. At 90 frames a second its spans are no whole number of frames (#1139).
 #[test]
 #[ignore = "starts Godot"]
 fn the_heads_lag_goes_by_the_games_time() {
-    for fps in ["60", "144"] {
+    for fps in ["60", "90", "144"] {
         run_with(
             &["--fixed-fps", fps],
             THREE_D,
@@ -433,6 +433,17 @@ fn a_rail_on_a_slope_falls_with_the_ground() {
     );
 }
 
+/// #1181: every seat the client draws lies where it was measured, whatever else its scripts, models and bindings change.
+#[test]
+#[ignore = "starts Godot"]
+fn every_seat_is_drawn_where_it_was_measured() {
+    run(
+        THREE_D,
+        "res://scripts/checks/seats_drawn_check.gd",
+        "seats_drawn_check: PASS",
+    );
+}
+
 /// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
 /// boulder of Lakeside stands on the ground drawn under it. #1009: in five worlds, wherever a body can stand, the floor
 /// that is drawn is the ground, within 3 mm
@@ -457,6 +468,19 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
         THREE_D,
         "res://scripts/checks/shell_door_walls_check.gd",
         "shell_door_walls_check: PASS",
+    );
+}
+
+/// #1143: beside a doorway the third-person cameras stay on the player's side of the wall, and shorten their boom in
+/// small steps when the player turns or walks towards an edge
+/// (`clients/3d-spike/scripts/checks/camera_doorway_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_camera_beside_a_doorway_stays_with_the_player() {
+    run(
+        THREE_D,
+        "res://scripts/checks/camera_doorway_check.gd",
+        "camera_doorway_check: PASS",
     );
 }
 
