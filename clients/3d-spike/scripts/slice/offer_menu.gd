@@ -8,9 +8,10 @@
 ##
 ## ```text
 ## complete      enabled; chosen -> sent exactly as offered (intents.submit_offered)
-## composed      enabled; chosen -> the talk line asks for the words (talk, Q-16d-7; PR 16g1)
+## composed      enabled; chosen -> the typed line asks for the words (talk, Q-16d-7, PR 16g1; invite, sleep, #1082)
 ## body          the offer the body answers by walking (SliceLink.MOVE_ACTION); listed, never chosen
 ## unsupported   listed disabled, "not supported by this client", never sent
+## refused       listed disabled with the server's reason: an act the world fills in, refused now (#1082)
 ## unavailable   greyed but still choosable, with the server's reason and declared range, unevaluated
 ## ```
 ##
@@ -59,6 +60,7 @@ var _panel_signature := ""
 var _box: SliceHudPanel
 var _title: Label
 var _list: VBoxContainer
+var _keys: MineWorldMenuKeys
 var _have: SliceHudPanel
 var _have_list: VBoxContainer
 
@@ -75,6 +77,7 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 0)
 	column.add_child(_list)
+	_keys = MineWorldMenuKeys.new(_list)
 	add_child(_box)
 	_have = SliceHudPanel.new(func(_size: Vector2, _view: Vector2) -> Vector2: return _right_of(_box))
 	_have_list = VBoxContainer.new()
@@ -91,6 +94,9 @@ func is_open() -> bool:
 
 ## B and Tab, as a player presses them. Held, like every gameplay key, while the settings menu is open.
 func _unhandled_input(event: InputEvent) -> void:
+	if is_open() and _keys.arrow(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo) or link == null \
 			or link.client == null or link.client.latest == null:
 		return
@@ -116,6 +122,7 @@ func open(id: String) -> void:
 	_panel_signature = ""
 	_box.visible = true
 	_have.visible = _self
+	_keys.opened()
 	refresh(link.client.latest)
 	if is_open() and not was_open:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -194,8 +201,11 @@ func choose(index: int) -> String:
 		"complete":
 			return link.intents.submit_offered(link.client, affordance, link.actor_location())
 		"composed":
-			# The words are the player's: the talk line opens for this person, and sends what is typed.
-			link.wants_words.emit(target)
+			# The words are the player's: the typed line opens, for this person when it is talk, and sends them.
+			if entry["action_type"] == SliceIntents.TALK:
+				link.wants_words.emit(target)
+			else:
+				link.wants_line.emit(affordance)
 	return ""
 
 
@@ -216,6 +226,8 @@ func _build(offered: Array) -> Array:
 			kind = "trade"
 		elif SliceIntents.posts(type):
 			kind = "board"
+		elif SliceIntents.filled_by_world(type):
+			kind = "refused"
 		var entry := _entry(affordance, kind)
 		entry["index"] = built.size()
 		built.append(entry)
@@ -266,12 +278,12 @@ static func about_of(affordance: Dictionary) -> String:
 
 func _draw() -> void:
 	_title.text = MineWorldText.text("ui.self") if _self else link.shown_text(subject)
+	_keys.redraw()
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
 	if entries.is_empty():
 		_list.add_child(_label(MineWorldText.text("ui.menu.empty"), ENTRY_PX))
-	var first: Button = null
 	for entry in entries:
 		var button := Button.new()
 		button.text = entry["label"]
@@ -291,10 +303,8 @@ func _draw() -> void:
 		var index: int = entry["index"]
 		button.pressed.connect(func() -> void: choose(index))
 		_list.add_child(button)
-		if first == null and entry["enabled"]:
-			first = button
-	if first != null:
-		first.grab_focus.call_deferred()
+		_keys.drew(button, entry)
+	_keys.drawn()
 
 
 func _draw_panels() -> void:

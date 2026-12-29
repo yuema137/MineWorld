@@ -376,6 +376,20 @@ fn the_3d_words_name_things_and_leave_no_gap() {
     );
 }
 
+/// #1082: a menu that draws itself anew takes no key from a line or a price that is being typed, and Enter does
+/// only an act the player went to (`scripts/checks/menu_keys_check.gd` in each client).
+#[test]
+#[ignore = "starts Godot"]
+fn enter_does_only_an_act_the_player_went_to() {
+    for client in [TWO_D, THREE_D] {
+        run(
+            client,
+            "res://scripts/checks/menu_keys_check.gd",
+            "menu_keys_check: PASS",
+        );
+    }
+}
+
 /// #1021: under real key events both questions of a notice take typing, one Esc closes the typed line, and what
 /// was typed is kept (`clients/shared/checks/typed_line_check.gd`).
 #[test]

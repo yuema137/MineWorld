@@ -1436,6 +1436,14 @@ msgstr ""
 msgid "ui.notice.missed-shift"
 msgstr ""
 
+#. Invite {target} to (an activity, in your words):
+msgid "ui.invite.prompt"
+msgstr ""
+
+#. coffee, chat, walk
+msgid "suggest.invite-kind"
+msgstr ""
+
 #. Sleep for how many minutes?
 msgid "ui.prompt.sleep"
 msgstr ""

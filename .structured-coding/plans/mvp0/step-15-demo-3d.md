@@ -3141,6 +3141,9 @@ Lifecycle           FROZEN
 **Rulings (primary session, 2026-10-09):**
 
 - **Accepted as recommended:** Q-16d-1, Q-16d-4, Q-16d-5, Q-16d-7, Q-16d-8, Q-16d-10, Q-16d-11, Q-16d-12.
+- **Since #1082 (2026-12-29, coordinator):** `sleep` and `invite` are composed in 3D too, from the shared typed line and by the
+  2D client's requests, so Q-16d-6 and the "only `talk`" of D-16d-3 no longer hold for these two. An offer whose payload the
+  world fills in (`sleep-until`) is listed as `refused`, with the world's reason, while it comes without one.
 - **Q-16d-2 (keys E / Tab / B), Q-16d-9 (look and placement), Q-16d-13 (zh_Hans wording):** the
   recommendations are the defaults. The operator judges them hands-on at the milestone play-test through
   OC-1 … OC-8; a change afterwards is a bounded follow-up, not a reopening of this design.
