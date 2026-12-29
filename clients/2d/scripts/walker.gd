@@ -77,6 +77,9 @@ var facing := Vector2(0, 1)
 var placed := false
 ## World seconds per wall second, from the welcome and the `clock` frames (`ARC-69`): the app sets it.
 var time_scale := 1
+## A typed line is open: the letters typed are not steps. A walk already asked for goes on. Apart from the
+## settings menu's stop of the whole walker, so that closing one does not free the other.
+var typing := false
 
 ## The request in flight, if any (one at a time), and what it was: `{kind, place?, plan?, crossing?}`,
 ## kind "walk" (the walk asked for) or "stride" (a key-driven move).
@@ -417,6 +420,8 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 
 
 func _keys() -> Vector2:
+	if typing:
+		return Vector2.ZERO
 	return Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_down") - Input.get_action_strength("move_up"))

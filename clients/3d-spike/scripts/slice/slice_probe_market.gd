@@ -408,8 +408,11 @@ func _write(i: int, step: Dictionary, link: SliceLink) -> String:
 	if String(step["board"]) == "draft":
 		line._line.text = String(step["text"])
 		return ""
-	line.type_and_send(String(step.get("text", line.typed())))
-	line.type_and_send(String(step["minutes"]))
+	if step.get("keys", false):
+		await _type_with_keys(line, String(step["text"]), String(step["minutes"]))
+	else:
+		line.type_and_send(String(step.get("text", line.typed())))
+		line.type_and_send(String(step["minutes"]))
 	if _requests.size() == sent_before:
 		return "nothing was sent"
 	var token: String = _requests[_requests.size() - 1]["token"]
@@ -419,6 +422,32 @@ func _write(i: int, step: Dictionary, link: SliceLink) -> String:
 	await _until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
 	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
 	return ""
+
+
+## Both questions of a notice on a real keyboard: every letter a key down and up through the engine's input, a `d`
+## (a walk key) held for a second, Enter after each. Prints `TYPED {text, minutes, moved_mm, open}`: what the line
+## held before each Enter, how far the body went, and whether the line is still open after the second.
+func _type_with_keys(line: MineWorldLineInput, text: String, minutes: String) -> void:
+	var at := player.global_position
+	await _keyboard(text)
+	var first := line.typed()
+	await _press(KEY_ENTER)
+	await _keyboard(minutes)
+	var second := line.typed()
+	await _press(KEY_ENTER)
+	print("TYPED ", JSON.stringify({"text": first, "minutes": second,
+		"moved_mm": roundi(at.distance_to(player.global_position) * 1000.0), "open": line.is_open()}))
+
+
+func _keyboard(said: String) -> void:
+	for letter in said:
+		var code := OS.find_keycode_from_string(letter.to_upper())
+		_type_key(code, letter, true)
+		await _frames(1)
+		if letter == "d":
+			await _hold(1.0)
+		_type_key(code, letter, false)
+		await _frames(1)
 
 
 ## A key press and its release, through the engine's input, as a keyboard sends them.

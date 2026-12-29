@@ -317,6 +317,8 @@ func _hud() -> void:
 	add_child(toasts)
 	talk_line = MineWorldLineInput.new()
 	add_child(talk_line)
+	talk_line.opened.connect(func() -> void: walker.typing = true)
+	talk_line.closed.connect(func() -> void: walker.typing = false)
 	menu = Menu.new()
 	menu.intents = intents
 	menu.walker = walker

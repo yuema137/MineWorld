@@ -46,7 +46,8 @@ extends Node
 ##                                                press a row's button through the panel's one path (S31-e)
 ## {"board": "open"}                              press N
 ## {"board": "write", "topic": t, "text": "<typed>", "minutes": "<typed>"}   post from the open board; without
-##                                                "text" the text the line opened with is sent (#1021)
+##                                                "text" the text the line opened with is sent (#1021);
+##                                                with "keys": true typed on real keys, each `d` held for 1 s
 ## {"board": "draft", "topic": t, "text": "<typed>"}   leaves the text in the open line, not entered
 ## {"hud": true}                                  report the money line, the badge, the tags and the boards
 ## ```
@@ -369,14 +370,53 @@ func _write(i: int, step: Dictionary) -> String:
 	if String(step["board"]) == "draft":
 		app.talk_line._line.text = String(step["text"])
 		return ""
-	app.talk_line.type_and_send(String(step.get("text", app.talk_line.typed())))
-	app.talk_line.type_and_send(String(step["minutes"]))
+	if step.get("keys", false):
+		await _type_with_keys(String(step["text"]), String(step["minutes"]))
+	else:
+		app.talk_line.type_and_send(String(step.get("text", app.talk_line.typed())))
+		app.talk_line.type_and_send(String(step["minutes"]))
 	if not await drive._until(func() -> bool: return app.intents.pending.is_empty(), STEP_LIMIT_S):
 		return "the world did not answer within %d s" % STEP_LIMIT_S
 	var seen := _observations
 	await drive._until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
 	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
 	return ""
+
+
+## Both questions of a notice on a real keyboard: every letter a key down and up through the engine's input, a `d`
+## (a walk key) held for a second, Enter after each. Opening and closing the settings menu meanwhile frees
+## nothing. Prints `TYPED {text, minutes, moved_mm, open}`: what the line held before each Enter, how far the body
+## went, and whether the line is still open after the second.
+func _type_with_keys(text: String, minutes: String) -> void:
+	var at: Vector2 = app.walker.body_plan
+	app.settings_menu.opened.emit()
+	app.settings_menu.closed.emit()
+	await _keyboard(text)
+	var first: String = app.talk_line.typed()
+	await _key(KEY_ENTER, 0)
+	await _keyboard(minutes)
+	var second: String = app.talk_line.typed()
+	await _key(KEY_ENTER, 0)
+	print("TYPED ", JSON.stringify({"text": first, "minutes": second,
+		"moved_mm": roundi(at.distance_to(app.walker.body_plan) * 1000.0), "open": app.talk_line.is_open()}))
+
+
+func _keyboard(said: String) -> void:
+	for letter in said:
+		await _key(OS.find_keycode_from_string(letter.to_upper()), letter.unicode_at(0), 1.0 if letter == "d" else 0.0)
+
+
+func _key(code: Key, unicode: int, held_s := 0.0) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.unicode = unicode if down else 0
+		event.pressed = down
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+		if down and held_s > 0.0:
+			await drive._seconds(held_s)
 
 
 ## Opens the first drawn person the newest observation offers `want.offered` against — not the observer,

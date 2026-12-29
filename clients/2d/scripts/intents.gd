@@ -155,11 +155,9 @@ func compose(affordance: Dictionary, input: Variant) -> String:
 			var given: Dictionary = input if typeof(input) == TYPE_DICTIONARY else {}
 			payload = {"proposal": int(given.get("proposal", 0))}
 		"publish-notice":
-			# The topic as the record names it and the text as typed (#1021). The minutes as typed; a line that is
-			# not a whole number is 0 and the server refuses it by its bound.
-			var minutes := String(input.get("minutes", ""))
+			# The topic as the record names it and the text as typed (#1021). The minutes as typed, in seconds.
 			payload = {"topic": input.get("topic"), "body": {"text": input.get("text", "")},
-				"valid_for": (minutes.to_int() if minutes.is_valid_int() else 0) * 60}
+				"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}
 		"talk":
 			payload = {"utterance": String(input)}
 		"invite":

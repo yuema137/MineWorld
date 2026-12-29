@@ -281,3 +281,15 @@ fn the_3d_panels_can_be_read_and_cover_no_status_line() {
         "hud_panels_check: PASS",
     );
 }
+
+/// #1021: under real key events both questions of a notice take typing, one Esc closes the typed line, and what
+/// was typed is kept (`clients/shared/checks/typed_line_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_typed_line_takes_real_keys() {
+    run(
+        SHARED,
+        "res://checks/typed_line_check.gd",
+        "typed_line_check: PASS",
+    );
+}
