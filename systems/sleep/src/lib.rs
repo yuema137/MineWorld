@@ -39,6 +39,7 @@ mod advance;
 mod codec;
 mod offer;
 mod place;
+mod wording;
 
 pub mod action;
 pub mod component;

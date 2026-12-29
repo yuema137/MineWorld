@@ -4,6 +4,8 @@ shows it.
 
 - Whoever may speak to somebody they are not talking with tells them of the newest price in the section. Alice says it
   as it stands and quotes the line; Bob says a dollar more and quotes nothing.
+- In an even hour Alice tells the newest price of something she bought herself, when the section has one. So the day
+  holds tellings of her own acts and of what she saw, whatever the town happens to do.
 - Everything else is the daily model's: it eats, buys, works and sleeps, so the rows are of its own life.
 """
 
@@ -13,7 +15,7 @@ import json
 import re
 import sys
 
-from lockstep_daily import daily
+from lockstep_daily import NOW, daily
 from lockstep_polite import ME
 from milestone_d_cognition import talk_to
 
@@ -42,10 +44,13 @@ def teller(request: CompletionRequest) -> Completion:
     )
     if listener is None or not prices or found is None or "I am asleep since" in user:
         return daily(request)
+    alice = found.group(1) == ALICE
+    now = NOW.search(user)
+    if alice and now is not None and int(now.group(1)) % 2 == 0:
+        prices = [each for each in prices if ": I bought " in each[0]] or prices
     line, price = prices[0]
     true = told(price["whole"], price["cents"], price["what"])
     false = told(str(int(price["whole"]) + 1), price["cents"], price["what"])
-    alice = found.group(1) == ALICE
     text = json.dumps(
         {
             "act": "say",

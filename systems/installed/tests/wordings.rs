@@ -1,11 +1,12 @@
 //! The wording gate (`ARC-396`; PR FR-1 C2, invariant I-FR-6): every kind of fact an installed pack can state to a
-//! Person is worded by its owner, or is on the frozen, shrinking pending list, or is declared internal (and then the
+//! Person is worded by its owner, or is on the frozen, shrinking pending list, or is on the untold list with the reason
+//! why its owner has nothing to tell of it (`wordings-untold.txt`), or is declared internal (and then the
 //! kernel refuses any emission of it that is not `SystemInternal`).
 //!
 //! "Worded" is tested, not declared: the owner's own sample of the fact (`SystemPack::wording_samples`) must be
 //! worded for its actor **and** for one other perceiver (N2), with different text where the sample says the
-//! perspectives differ. The pending list must equal exactly what is neither internal nor worded, so a kind leaves
-//! it only by being worded (M1, M2, M17).
+//! perspectives differ. The two lists together must equal exactly what is neither internal nor worded, and share no
+//! kind, so a kind leaves the pending list only by being worded or judged (M1, M2, M17).
 //!
 //! The gate also writes the **wording fingerprint** (the PR design's §9.4): every sample's wording, one line per
 //! `(pack, kind, perspective)`, sorted, in `wordings.fingerprint`. A wording is a language-model seat's input, so a
@@ -20,12 +21,21 @@ use mineworld_sdk::__private::ProviderContexts;
 use mineworld_sdk::wording::wording_faults;
 
 const PENDING: &str = include_str!("wordings-pending.txt");
+const UNTOLD: &str = include_str!("wordings-untold.txt");
 const FINGERPRINT: &str = include_str!("wordings.fingerprint");
 
 /// `pack<TAB>kind<TAB>phase` per line; `#` starts a comment.
 fn pending() -> BTreeSet<(String, String)> {
-    PENDING
-        .lines()
+    listed(PENDING, |phase| phase.starts_with("FR-"))
+}
+
+/// `pack<TAB>kind<TAB>reason` per line.
+fn untold() -> BTreeSet<(String, String)> {
+    listed(UNTOLD, |reason| !reason.trim().is_empty())
+}
+
+fn listed(list: &str, third: impl Fn(&str) -> bool) -> BTreeSet<(String, String)> {
+    list.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| {
@@ -33,8 +43,8 @@ fn pending() -> BTreeSet<(String, String)> {
             let pack = fields.next().unwrap_or_default().to_owned();
             let kind = fields.next().unwrap_or_default().to_owned();
             assert!(
-                fields.next().is_some_and(|phase| phase.starts_with("FR-")),
-                "each pending line names the FR phase that words it: {line:?}"
+                fields.next().is_some_and(&third),
+                "each line names the FR phase that words it, or why there is nothing to tell: {line:?}"
             );
             (pack, kind)
         })
@@ -146,16 +156,20 @@ fn every_person_perceivable_kind_is_worded_pending_or_internal() {
             unworded.insert(key);
         }
     }
-    let listed = pending();
+    let (pending, untold) = (pending(), untold());
+    for (pack, kind) in pending.intersection(&untold) {
+        problems.push(format!("{pack} {kind}: both pending and untold"));
+    }
+    let listed: BTreeSet<_> = pending.union(&untold).cloned().collect();
     for (pack, kind) in listed.difference(&unworded) {
         problems.push(format!(
-            "{pack} {kind}: on the pending list, but it is worded, internal or no longer emitted — remove it"
+            "{pack} {kind}: listed as pending or untold, but it is worded, internal or no longer emitted — remove it"
         ));
     }
     for (pack, kind) in unworded.difference(&listed) {
         problems.push(format!(
             "{pack} {kind}: a person can perceive it, and it is neither worded (no sample worded for both \
-             perspectives), nor declared internal, nor on the pending list"
+             perspectives), nor declared internal, nor listed as pending or untold"
         ));
     }
     assert_eq!(
