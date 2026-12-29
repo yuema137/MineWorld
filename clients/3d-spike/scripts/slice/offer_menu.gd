@@ -78,7 +78,6 @@ func _ready() -> void:
 	column.add_child(_list)
 	add_child(_box)
 	_have = SliceHudPanel.new(func(_size: Vector2, _view: Vector2) -> Vector2: return _right_of(_box))
-	_have.clear_of = [_box]
 	_have_list = VBoxContainer.new()
 	_have_list.add_theme_constant_override("separation", 2)
 	_have.add_child(_have_list)
@@ -127,7 +126,7 @@ func open(id: String) -> void:
 		opened_on.emit(subject)
 
 
-## The menu's box and the box of what you have (the trade panel stands clear of both).
+## The menu's box and the box of what you have.
 func boxes() -> Array[SliceHudPanel]:
 	return [_box, _have]
 

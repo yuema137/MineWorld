@@ -15,7 +15,8 @@ extends SceneTree
 ##    shadow, which only helps, is left out. The criterion exempts disabled buttons; ours say why an act cannot
 ##    be done, so they are held to it too.
 ## 2. Places. No visible panel covers a status line or its bar, leaves the view, or covers a panel that is open
-##    with it: for short, wide and many status lines, for a line that grows, and for short and long panels.
+##    with it: for short, wide and many status lines, for a line that grows, and for short and long panels. The
+##    panels are arranged as the slice arranges them (`SliceMain.arrange`), and once placed they stay put.
 ##
 ## Prints `[FAIL] …` lines and `hud_panels_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -125,6 +126,7 @@ func _each_panel(where: String) -> void:
 			shop.menu = menu
 			shop.trade = trade
 			root.add_child(shop)
+			SliceHudPanel.give_way(menu.boxes() + shop.boxes())
 			_fill(menu, shop, about, rows)
 			await _judge("%s: the menu of %s with %d entries, and the shop panel" % [where, link.shown_text(about), rows],
 				[menu._box, menu._have, shop._box])
@@ -134,8 +136,57 @@ func _each_panel(where: String) -> void:
 				await _judge("%s: the price field" % where, [menu._box, menu._have, shop._box])
 			shop.free()
 			menu.free()
+	await _together(where, link, trade)
 	link.client.free()
 	link.free()
+
+
+## Panels open at the same time: N, B or Tab, and the inspect key do not shut each other out.
+func _together(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
+	for about: String in ["", ME, GRACE]:
+		for notices in [2, 6, 80]:
+			var menu := SliceOfferMenu.new()
+			menu.link = link
+			menu.things = link.things
+			var shop := SliceTradePanel.new()
+			shop.link = link
+			shop.menu = menu
+			shop.trade = trade
+			var board := SliceBoardPanel.new()
+			board.link = link
+			board.trade = trade
+			var inspect := SliceInspectPanel.new()
+			for panel: Node in [menu, shop, board, inspect]:
+				root.add_child(panel)
+			SliceMain.arrange(menu, shop, board, inspect)
+			var boxes := [menu._box, menu._have, shop._box, board._box, inspect._box]
+			for box: SliceHudPanel in boxes:
+				if box.clear_of.any(func(other: SliceHudPanel) -> bool: return other == box or other.clear_of.has(box)):
+					_fail("%s: two panels make way for each other" % where)
+			board._box.visible = true
+			board.rows = _notices(notices)
+			board._draw(link.client.latest)
+			var what := "%s: the board with %d notices" % [where, notices]
+			if about != "":
+				_fill(menu, shop, about, 11)
+				what += " and the menu of %s" % link.shown_text(about)
+				await _judge(what, boxes, false)
+			inspect.present("Grace Liu", PackedStringArray(["in her forties", "short dark hair", "round glasses", "she/her"]))
+			await _judge(what + " and the inspect panel", boxes, false)
+			await _still(what, boxes)
+			for panel: Node in [inspect, board, shop, menu]:
+				panel.free()
+
+
+## Nothing moves once it has its place.
+func _still(what: String, boxes: Array) -> void:
+	var rects := func() -> Array: return boxes.map(func(box: SliceHudPanel) -> Rect2: return box.get_global_rect())
+	var before: Array = rects.call()
+	for i in 8:
+		await process_frame
+		if rects.call() != before:
+			_fail("%s: the panels go on moving: %s, then %s" % [what, before, rects.call()])
+			return
 
 
 func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int) -> void:
@@ -159,8 +210,8 @@ func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int
 	shop._draw(menu.link.client.latest)
 
 
-## Lets the layout settle, then holds the open panels among `boxes` to both rules.
-func _judge(what: String, boxes: Array) -> void:
+## Lets the layout settle, then holds the open panels among `boxes` to both rules, or, without `contrast`, to the places.
+func _judge(what: String, boxes: Array, contrast := true) -> void:
 	for i in 6:
 		await process_frame
 	var fails := _fails
@@ -182,6 +233,10 @@ func _judge(what: String, boxes: Array) -> void:
 		for other: SliceHudPanel in open.slice(i + 1):
 			if other.get_global_rect().intersects(at):
 				_fail("%s: panel %d at %s covers another at %s" % [what, i, at, other.get_global_rect()])
+		if not contrast:
+			if fails == _fails:
+				print("[PASS] %s: panel %d at %s" % [what, i, at])
+			continue
 		var least := _least_contrast(box)
 		if least["ratio"] < LEAST_CONTRAST:
 			_fail("%s: %.2f:1 for %s over a %s view" % [what, least["ratio"], least["text"], least["view"]])

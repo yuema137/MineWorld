@@ -36,8 +36,6 @@ var _field: LineEdit
 func _ready() -> void:
 	layer = 21
 	_box = SliceHudPanel.new(_beside_the_menu)
-	if menu != null:
-		_box.clear_of = menu.boxes()
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 2)
 	_box.add_child(_column)
@@ -47,6 +45,10 @@ func _ready() -> void:
 
 func is_open() -> bool:
 	return _box.visible
+
+
+func boxes() -> Array[SliceHudPanel]:
+	return [_box]
 
 
 ## The menu opened about `id` (the observer for your own).
