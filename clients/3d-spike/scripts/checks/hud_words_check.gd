@@ -13,11 +13,11 @@ extends SceneTree
 
 const VIEW := Vector2i(1600, 900)
 const Main := preload("res://scripts/slice/slice_main.gd")
-## A message as long as a refusal gets.
 ## How many things the check judges: a script error that ends a part early must not read as a pass.
 const JUDGED := 53
 ## An act without a key: only the menus list it.
 const KEYLESS := "an-act-without-a-key"
+## A message as long as a refusal gets.
 const LONG := "Not posted: the notice is longer than this world allows, and you have posted three today"
 
 var _fails := 0
