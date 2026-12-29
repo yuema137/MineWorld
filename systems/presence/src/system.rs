@@ -15,7 +15,6 @@ use crate::codec;
 use crate::component::Presence;
 use crate::event::{Arrived, PersonEnteredPlace, admit, entered_place};
 use crate::interaction::PerceptionProvider;
-use crate::uses::PlaceUses;
 
 /// Where people are, and what each of them perceives.
 ///
@@ -97,7 +96,6 @@ impl System for PresenceSystem {
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
             .owning::<Presence>()
-            .owning::<PlaceUses>()
             .emitting::<Arrived>()
             .emitting::<PersonEnteredPlace>()
             .subscribing_to::<Arrived>()
@@ -105,9 +103,6 @@ impl System for PresenceSystem {
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
         tables.component::<Presence>()?;
-        // Declared to say whose record it is. No row is ever written: it is joined when it is disclosed
-        // (`src/uses.rs`).
-        tables.component::<PlaceUses>()?;
         tables.relation(present_in_declaration())
     }
 

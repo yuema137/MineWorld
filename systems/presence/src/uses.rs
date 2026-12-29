@@ -94,6 +94,9 @@ impl Use {
 /// and never stored (`ARC-417`). Ascending by place, at most [`DISCLOSED_PLACES`] places with
 /// [`DISCLOSED_USES`] uses each. Neither the place the person stands in, whose offers speak already, nor a
 /// place without a use is listed. Not a permission: the act is still judged when it is attempted.
+///
+/// Presence does not declare it: what a system declares is compared when a save is opened, so a declaration
+/// would refuse every save made before it, for a record that no save holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct PlaceUses(pub Vec<UsesOfPlace>);
