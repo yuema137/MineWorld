@@ -86,7 +86,9 @@ LAYERS: dict[str, list[list[str]]] = {
     "core-archive": [["python3", "scripts/ci_archive.py", "build"]],
     "fast": [
         ["cargo", "fmt", "--all", "--check"],
+        ["python3", "scripts/check_doc_headings.py", "--self-test"],
         ["python3", "scripts/check_doc_headings.py"],
+        ["python3", "scripts/check_decision_ids.py", "--self-test"],
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/check_ci_pins.py"],
         ["python3", "scripts/check_scratch.py", "scan"],
@@ -166,7 +168,9 @@ LAYERS: dict[str, list[list[str]]] = {
     # commands that read the audited docs set, plus the classifier's own self-test. Pure Python and the
     # standard library, run on the bare runner in `fast`'s place; no toolchain, no container.
     "docs": [
+        ["python3", "scripts/check_doc_headings.py", "--self-test"],
         ["python3", "scripts/check_doc_headings.py"],
+        ["python3", "scripts/check_decision_ids.py", "--self-test"],
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/ci_changes.py", "--self-test"],
     ],

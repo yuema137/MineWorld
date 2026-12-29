@@ -64,7 +64,7 @@ func observe(layout: SliceLayout, shells: SliceShells, root: Node3D) -> bool:
 			regions.append(room)
 		var counts := _switch_off(root, regions, float(layout.door_of(place)[1]))
 		if room.has_volume():
-			_room_walls(root, layout, shells, place, regions)
+			_room_walls(root, layout, shells, place, room)
 		var hidden := 0
 		if not opened.has(place):
 			_threshold_floor(root, layout, shells, place)
@@ -102,26 +102,36 @@ func _hide_leaf(art: Array, box: AABB) -> int:
 	return hidden
 
 
-## Colliders for the drawn walls of `place`'s room, on the art's layer (#976). The art's solid mass, which is taken
+## Colliders for the drawn walls of `place`'s `room`, on the art's layer (#976). The art's solid mass, which is taken
 ## out of the room, also stood behind the front's windows, and those are holes in the front's collider: without the
-## walls, the camera and the pointing ray went through them. `regions`: the door's passage and the room. Every
-## doorway of the room stays open, as wide as the disclosed colliders leave it. A place drawn plainly in a scene
-## without art gets none: nothing was taken out there.
-func _room_walls(root: Node3D, layout: SliceLayout, shells: SliceShells, place: String, regions: Array[AABB]) -> void:
+## walls, the camera and the pointing ray went through them. Each wall is cut as it is drawn (`SliceShells`) and
+## disclosed (`SliceClientBodies`): at the doorways that open in that wall and in no other, however near a corner
+## they are (#1034), as wide as the disclosed colliders leave them. A place whose style draws no walls gets none.
+func _room_walls(root: Node3D, layout: SliceLayout, shells: SliceShells, place: String, room: AABB) -> void:
 	if shells.style_for(layout.tags.get(place, []))["wall"] == null:
 		return
-	var room := regions[1]
-	var thick := Vector3(SliceClientBodies.WALL_THICKNESS, 0.0, SliceClientBodies.WALL_THICKNESS)
-	var gap := Vector3(SliceClientBodies.DOOR_GAP, room.size.y, SliceClientBodies.DOOR_GAP)
-	var holes: Array[AABB] = regions.duplicate()
+	var doors := []
 	for p in layout.passages.get(place, []):
 		var at := layout.to_scene(place, p["here"])
-		holes.append(AABB(Vector3(at.x - gap.x * 0.5, room.position.y, at.z - gap.z * 0.5), gap))
+		doors.append(Vector2(at.x, at.z))
 	var node := Node3D.new()
 	node.name = "ShellWalls_%s" % place.validate_node_name()
 	root.add_child(node)
-	for piece in rest_of(AABB(room.position - thick, room.size + thick * 2.0), holes):
-		Build.box_blocker(node, node.to_local(piece.get_center()), piece.size)
+	var thick := SliceClientBodies.WALL_THICKNESS
+	for along in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		var across := Vector3.AXIS_Z if along == Vector3.AXIS_X else Vector3.AXIS_X
+		# the walls along x fill the corners, those along z stand between them
+		var corner := thick if along == Vector3.AXIS_X else 0.0
+		for line in [room.position[across], room.end[across]]:
+			var centres := SliceSpans.openings(doors, along == Vector3.AXIS_X, line, SliceClientBodies.DOOR_EDGE)
+			for piece in SliceSpans.split(room.position[along] - corner, room.end[along] + corner, centres,
+					SliceClientBodies.DOOR_GAP):
+				var box := AABB(room.position, room.size)
+				box.position[along] = piece[0]
+				box.size[along] = piece[1] - piece[0]
+				box.position[across] = line - (thick if line == room.position[across] else 0.0)
+				box.size[across] = thick
+				Build.box_blocker(node, node.to_local(box.get_center()), box.size)
 	_walls.append(node)
 
 
