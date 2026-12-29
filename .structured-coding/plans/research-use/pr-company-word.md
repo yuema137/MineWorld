@@ -141,7 +141,12 @@ one second. A free `drive` run before and after must show the count of conversat
 **What counts as harm, fixed before that run.** Two days, seeds 1, 7 and 42, margin 0 against 25. A is not switched on anywhere,
 and the result goes back to the operator, if the mean number of conversations, of invitations or of walks per day is more than a
 quarter above margin 0, or if a person sleeps or eats less than at margin 0 on the mean of the three seeds by more than a tenth.
-Both shares are authored. A smaller change is reported, not judged.
+A smaller change is reported, not judged.
+
+**Both shares are our choice, not a finding.** No source says how much more talk is too much. Three seeds are few, and a quarter may
+lie within what one seed differs from another. So the report gives every measure for each seed, and beside it the spread at
+margin 0 (the highest seed less the lowest, as a share of the mean). Where that spread is larger than the bound, the run is
+INCONCLUSIVE for this measure: it shows neither harm nor its absence.
 
 ### 4.1 Saves
 
