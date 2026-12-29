@@ -71,8 +71,13 @@ func _body(at := Vector3.ZERO) -> NPC:
 	return n
 
 
+## How many frames FRAMES_S is, or 0 with a failure when a frame takes no time, as before the first one is drawn.
 func _frames() -> int:
-	return roundi(FRAMES_S / root.get_process_delta_time())
+	var delta := root.get_process_delta_time()
+	if delta <= 0.0:
+		_fail("a frame takes no time, so no number of frames can be reckoned")
+		return 0
+	return roundi(FRAMES_S / delta)
 
 
 func _head(n: NPC) -> Quaternion:
@@ -87,6 +92,8 @@ func _clock() -> void:
 	var frames := _frames()
 	var fast := await _heads(0, frames)
 	var slow := await _heads(HOLD_MS, frames)
+	if frames == 0 or fast.size() < frames or slow.size() < frames:
+		return
 	var apart := 0.0
 	var moved := 0.0
 	for i in fast.size():
@@ -108,10 +115,14 @@ func _heads(hold_ms: int, frames: int) -> Array[Quaternion]:
 		await process_frame
 	var out: Array[Quaternion] = []
 	n.body.skeleton.skeleton_updated.connect(func() -> void: out.append(_head(n)))
-	while out.size() < frames:
+	for i in MOST_FRAMES:
+		if out.size() >= frames:
+			break
 		n.follow(root.get_process_delta_time(), WALK_MPS)
 		OS.delay_msec(hold_ms)
 		await process_frame
+	if out.size() < frames:
+		_fail("the body was drawn only %d times in %d frames" % [out.size(), MOST_FRAMES])
 	n.queue_free()
 	await process_frame
 	return out.slice(0, frames)
