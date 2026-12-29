@@ -46,7 +46,7 @@ pub enum PersistError {
     /// The world being resumed is not composed as the saved one was: another system, another
     /// declaration, another enabled state, or another registration order.
     #[error(
-        "the save's composition differs at position {position}: saved {saved:?}, running {running:?}"
+        "the save's composition differs from this world's at position {position}: {difference}"
     )]
     CompositionDiffers {
         /// The registration position of the first difference.
@@ -55,6 +55,8 @@ pub enum PersistError {
         saved: Option<SystemId>,
         /// The system the running world has there.
         running: Option<SystemId>,
+        /// What differs, in words.
+        difference: String,
     },
 
     /// The save was written by a newer version of a system than the one running.
