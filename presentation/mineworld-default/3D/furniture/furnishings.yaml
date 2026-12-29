@@ -91,6 +91,6 @@
     "well": { "model": "planter_pot_clay", "front_md": 0, "tint": [0.92, 0.92, 0.90] },
     "pump": { "model": "wooden_crate_01", "front_md": 0, "tint": [0.80, 0.82, 0.84] },
     "boat": { "model": "wooden_crate_01", "front_md": 0, "tint": [1.02, 0.94, 0.86] },
-    "boulder": { "form": "boulder", "material": "stone_brick_wall_001", "tint": [1.05, 1.02, 0.96], "sunk_m": 0.1 }
+    "boulder": { "form": "boulder", "material": "concrete", "tint": [0.72, 0.70, 0.66], "sunk_m": 0.1 }
   }
 }
