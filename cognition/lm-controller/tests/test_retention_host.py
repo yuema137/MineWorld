@@ -132,7 +132,8 @@ def test_a_pass_never_moves_the_cursor_or_the_newest_key() -> None:
     # fact: they differ.
     facts = list(stream(SEED, 12, per_day=80))
     kept = _drop_everything()
-    frames_ = list(days(facts))
+    # Alice does not perceive the fact after each day's first, so an id is left to acknowledge.
+    frames_ = [frame[1:] for frame in days(facts)]
     with seat_view() as store:
         passes = ahead = 0
         # Every frame but the first and the last ends at a day's first fact (`days`).
