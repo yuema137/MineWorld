@@ -2,8 +2,8 @@
 ##
 ## `{"hold_into_doorway": {"tag": t, "seconds": s}}`: walks to START_M in front of the doorway that leads to a
 ## place tagged `t`, faces it and holds "walk forward" for `s` seconds. Prints one line,
-## `EVIDENCE {"door_hold": {place, to, frames, frames_waiting, past_edge_waiting_m, past_edge_on_accept_m, closest_other_m, in_solids,
-## crossings_asked, crossings_accepted, observed_place}}`:
+## `EVIDENCE {"door_hold": {place, to, frames, frames_waiting, past_edge_waiting_m, past_edge_on_accept_m,
+## closest_other_m, in_solids, crossings_asked, crossings_accepted, observed_place}}`:
 ##
 ##   past_edge_waiting_m  the farthest the drawn body or the body itself came past this place's disclosed floor
 ##                        edge at that doorway, over the frames before a crossing was accepted
@@ -74,7 +74,8 @@ func hold(link: SliceLink, player: Player, walk_to: Callable, tag: String, secon
 	link.client.submitted_request.disconnect(_on_sent)
 	link.client.resolved.disconnect(_on_answered)
 	print("EVIDENCE ", JSON.stringify({"door_hold": {"place": _here, "to": door["to"], "frames": frames,
-		"frames_waiting": waiting, "past_edge_waiting_m": past, "past_edge_on_accept_m": _stepped, "closest_other_m": -1.0 if closest == INF else closest,
+		"frames_waiting": waiting, "past_edge_waiting_m": past, "past_edge_on_accept_m": _stepped,
+		"closest_other_m": -1.0 if closest == INF else closest,
 		"in_solids": in_solids, "crossings_asked": _asked.size(), "crossings_accepted": _accepted,
 		"observed_place": link.client.latest.place()}}))
 	return ""
