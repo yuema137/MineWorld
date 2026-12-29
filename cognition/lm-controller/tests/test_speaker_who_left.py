@@ -9,24 +9,30 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
 from memory_fixtures import BOB, CAROL, open_view, seat_view
 from memory_fixtures import named as learned
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId
+from reporter_fixtures import settings
 from test_conversation_guard import TALK_BOB, observation
 from test_words_and_act import NOTHING, QUIET, World, answer
 
+from mineworld_cognition.config import ControllerConfig
 from mineworld_cognition.controller.consult import ConsultInput
-from mineworld_cognition.controller.consult_inputs import with_name
+from mineworld_cognition.controller.consult_inputs import prepare, with_name
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request
+from mineworld_cognition.controller.provenance import SaidFrom
 from mineworld_cognition.controller.situation import Person, Situation
+from mineworld_cognition.controller.validate import End, SocialChoice, validate
 from mineworld_cognition.memory.ingest import ingest
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.retrieve import MemorySection
+from mineworld_cognition.memory.scopes.stack import MemoryStack
 
 ERIN = EntityId("7000000014")
 OTTO = EntityId("7000000019")
-GONE = "Erin Walsh is not here any more and did not hear me."
+GONE = "I did not say it: Erin Walsh is not here."
 TO_ERIN = {"talk": "say", "to": "Erin Walsh", "words": "Enjoy your breakfast."}
 TO_BOB = {"talk": "say", "to": "Bob", "words": "Enjoy your breakfast."}
 
@@ -58,8 +64,7 @@ def _happened(trigger: Trigger, situation: Situation) -> str:
 def test_who_spoke_is_named_although_they_are_gone_and_the_page_says_that_they_are() -> None:
     situation = Situation.of(observation(TALK_BOB), NameBook.load(open_view()))
     assert _happened(_heard(), situation) == (
-        "Erin Walsh said to me: <<<heard>>>I am off to eat.<<<end>>>\n"
-        "Erin Walsh is not here any more."
+        "Erin Walsh said to me: <<<heard>>>I am off to eat.<<<end>>>\nErin Walsh is not here."
     )
     assert _happened(_heard(None), situation).startswith("Someone said to me: ")
     bob = Trigger(event=EventId("11"), kind="spoken_to", speaker=BOB, words="Hi.", name="Robert")
@@ -89,6 +94,48 @@ def test_a_farewell_to_somebody_who_left_is_told_the_same() -> None:
     assert world.log == ["ask", "ask"] and GONE in world.told()
 
 
+def test_a_namesake_who_is_here_can_be_told_goodbye() -> None:
+    # The Erin who spoke is gone; another Erin, with whom I am talking, is here.
+    from test_words_and_act import _two_part  # pyright: ignore[reportPrivateUsage]
+
+    page = _with(_two_part(), Person(label="Erin Walsh", entity=OTTO)).situation
+    page = page.model_copy(update={"end_with": (*page.end_with, "Erin Walsh")})
+    choice = SocialChoice(act="end", to="Erin Walsh", words="", offer=None, recalls=[])
+    ended = validate(choice, page, MemorySection(lines=()), gone="Erin Walsh")
+    assert isinstance(ended, End) and ended.to == OTTO
+
+
+@pytest.mark.parametrize("here", [False, True])
+def test_a_real_decision_knows_who_spoke_and_logs_the_name_only_when_they_are_not_here(
+    here: bool,
+) -> None:
+    seen = observation(TALK_BOB)
+    speaker = BOB if here else ERIN
+    spoken = _heard(None).model_copy(update={"speaker": speaker})
+    with seat_view() as store:
+        ingest(store, [learned(1, ERIN, "Erin Walsh"), learned(2, BOB, "Bob")], EventId("2"))
+        ready = prepare(
+            seat=EntityKey("carol"),
+            store=store,
+            stack=MemoryStack(seat=EntityKey("carol"), scopes=()),
+            controller=ControllerConfig(),
+            fill_config=settings(),
+            said_from=SaidFrom(),
+            observation=seen,
+            trigger=spoken,
+            heard_at=seen.at,
+        )
+    asked = ready.consult
+    page = _happened(asked.trigger, asked.situation)
+    if here:
+        assert page.startswith("Bob said to me: ") and "not here" not in page
+        assert asked.trigger.name == "Bob", "he may leave while I think"
+        assert "name" not in ready.decision.trigger.model_dump(mode="json")
+    else:
+        assert page.startswith("Erin Walsh said to me: ") and "Erin Walsh is not here." in page
+        assert ready.decision.trigger.name == "Erin Walsh"
+
+
 def test_the_person_may_still_choose_to_speak_to_somebody_else() -> None:
     world = World([answer(TO_ERIN, NOTHING), answer(TO_BOB)])
     _consult(world)
@@ -100,7 +147,7 @@ def test_somebody_who_is_here_and_cannot_be_talked_to_is_not_called_gone() -> No
     otto = Person(label="Otto Brandt", entity=OTTO)
     world = World([answer(TO_ERIN | {"to": "Otto Brandt"}, NOTHING), answer(QUIET)])
     _consult(world, otto)
-    assert "Otto Brandt is here, but I cannot talk to them now." in world.told()
+    assert "I did not say it: Otto Brandt is here, but I cannot talk to them now." in world.told()
 
 
 def test_a_name_that_nobody_bears_is_not_repeated_as_a_person_who_left() -> None:

@@ -30,6 +30,7 @@ from mineworld_cognition.controller.choice import (
     SocialChoice,
 )
 from mineworld_cognition.controller.fill.base import Fillable
+from mineworld_cognition.controller.prompt import not_here
 from mineworld_cognition.controller.said import identifier_in, invented_name
 from mineworld_cognition.controller.situation import Offer, Situation
 from mineworld_cognition.memory.attribution import (
@@ -277,12 +278,12 @@ def _unsayable(
 def _nobody(
     label: str | None, situation: Situation, gone: str | None, detail: str
 ) -> ContentFailure:
-    """The words reached nobody, and why, as far as I can see it: who spoke to me is gone, or `label` is here and cannot
-    be talked to. Any other name is not repeated: I may have made it up. Whom to speak to next is mine to choose."""
+    """I did not say it, and why, as far as I can see it: who spoke to me is not here, or `label` is here and cannot be
+    talked to. Any other name is not repeated: I may have made it up. Whom to speak to next is mine to choose."""
     if label is not None and label == gone:
-        detail = f"{label} is not here any more and did not hear me"
+        detail = f"I did not say it: {not_here(label)}"
     elif any(person.label == label for person in situation.present):
-        detail = f"{label} is here, but I cannot talk to them now"
+        detail = f"I did not say it: {label} is here, but I cannot talk to them now"
     return ContentFailure(reason="unknown_person", detail=detail)
 
 
@@ -291,7 +292,9 @@ def _say(choice: SocialChoice, situation: Situation, gone: str | None) -> Say | 
     # CC-d §4.4: a person the world refuses `talk` only while a line is in flight (`talk_after`, the hosted seat) may
     # be answered; the line is held until the floor is free (`hold`), then built against the world's re-offer.
     if label is None or (label not in situation.talk_to and label not in situation.talk_after):
-        return _nobody(label, situation, gone, "the person is not one I can talk to")
+        return _nobody(
+            label, situation, gone, "I did not say it: the person is not one I can talk to"
+        )
     entity = next((person.entity for person in situation.present if person.label == label), None)
     if entity is None:
         return ContentFailure(reason="unknown_person", detail="the person is not here")
@@ -307,7 +310,7 @@ def _end(choice: SocialChoice, situation: Situation, gone: str | None) -> End | 
     """`end` names a person conversation offers me `end-conversation` with; its words may be empty (a wordless
     farewell), and otherwise are checked as `say`'s are."""
     label = choice.to
-    if label is not None and label == gone:
+    if label is not None and label == gone and label not in situation.end_with:
         return _nobody(label, situation, gone, "")
     if not situation.end_with:
         return ContentFailure(

@@ -124,7 +124,7 @@ def prepare(
             persona=persona,
             situation=situation,
             memory=memory,
-            trigger=trigger,
+            trigger=trigger.logged(situation),
             observation=observation,
             attributes=attributes,
             shuffle_people=controller.shuffle_people,

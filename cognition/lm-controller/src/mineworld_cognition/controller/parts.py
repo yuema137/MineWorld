@@ -275,7 +275,7 @@ class _Parts:
             half.tries += 1
             half.proposal = half.request = None
         if isinstance(choice, ContentFailure):
-            why = f"That answer was not usable: {choice.reason}: {choice.detail}."
+            why = unusable("That answer", choice.reason, choice.detail)
             for half in asked:
                 self._came_back(half, "content", from_content(choice), why)
             return
