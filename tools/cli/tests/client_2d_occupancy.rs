@@ -81,7 +81,7 @@ async fn a_key_walk_into_a_full_shop_holds_at_the_door() {
     walk_into_the_shop(world.address, "sid", &shop).await;
 
     let steps = json!([
-        { "hold_into_doorway": { "tag": "shop", "seconds": 20 } },
+        { "hold_into_doorway": { "tag": "shop", "seconds": 17 } },
         { "hold_into_doorway": { "tag": "shop", "seconds": 1, "away_and_back": 1.6 } },
         { "self": true },
     ]);
@@ -97,7 +97,7 @@ async fn a_key_walk_into_a_full_shop_holds_at_the_door() {
     let again = holds.next().expect("a second door-hold report");
     assert!(
         hold["frames"].as_u64().unwrap_or(0) > 300,
-        "the hold was sampled for its 20 s: {hold}"
+        "the hold was sampled for its 17 s: {hold}"
     );
     assert_eq!(
         hold["frames_elsewhere"].as_u64(),
@@ -125,7 +125,7 @@ async fn a_key_walk_into_a_full_shop_holds_at_the_door() {
         Some(toasts.len() as u64),
         "every answer is shown: {hold}"
     );
-    assert!(repeats(&hold, 20), "asked every few seconds: {hold}");
+    assert!(repeats(&hold, 17), "asked every few seconds: {hold}");
     for held in [&hold, &again] {
         let beyond = held["beyond_door_m"].as_f64().expect("a distance");
         assert!(beyond <= 0.0, "drawn {beyond} m past the doorway: {held}");
@@ -159,6 +159,20 @@ async fn held_keys_do_not_flood_a_full_shop_in_a_fast_world() {
     assert_eq!(hold["frames_elsewhere"].as_u64(), Some(0), "{hold}");
 }
 
+/// A shop with room lets a held key in at the first request.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_occupancy -- --ignored"]
+async fn a_held_key_goes_into_a_shop_with_room_at_once() {
+    let world = World::start(&["server", TOWN], None).await;
+    let steps = json!([{ "hold_into_doorway": { "tag": "shop", "seconds": 4 } }]);
+    let (drive, _dir) = start(world.address, PLAYER, "2d-occupancy-open", &steps, &[]);
+    let (status, lines) = drive.finish().await;
+    assert!(status.success() && passed(&lines), "{}", lines.join("\n"));
+    let hold = evidence(&lines, "door_hold").pop().expect("a report");
+    assert_eq!(hold["asked_to_get_in"].as_u64(), Some(1), "{hold}");
+    assert_eq!(hold["toasts"], json!([]), "{hold}");
+}
+
 /// Somebody leaves the full shop while the player holds the key: the player walks in without letting go.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_occupancy -- --ignored"]
@@ -182,11 +196,20 @@ async fn a_held_key_goes_in_when_somebody_leaves() {
     let (status, lines) = drive.finish().await;
     assert!(status.success() && passed(&lines), "{}", lines.join("\n"));
     let hold = evidence(&lines, "door_hold").pop().expect("a report");
-    assert!(repeats(&hold, 20), "refused first, then let in: {hold}");
+    // Counted up to the way in: the key stays down, and in this town, whose shop is drawn over the street before its
+    // door, going on the same way leads out again.
+    let refusals = hold["toasts"].as_array().expect("the toasts");
+    assert!(
+        (1..=4).contains(&refusals.len())
+            && refusals.iter().all(|said| said
+                .as_str()
+                .is_some_and(|said| said.contains(PLACE_FULL_EN))),
+        "refused because it was full, and for nothing else: {hold}"
+    );
     assert_eq!(
-        hold["observed_place"].as_str(),
-        Some(places["shop"].as_str()),
-        "the held key brings the body in: {hold}"
+        hold["asked_to_get_in"].as_u64(),
+        Some(refusals.len() as u64 + 1),
+        "the first request with room brings the body in: {hold}"
     );
 }
 

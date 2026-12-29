@@ -26,6 +26,8 @@ const SHOP := "shop"
 const CATALOGUE := "item-catalogue"
 const BOARD := "notice-board"
 const SUBSCRIPTIONS := "subscriptions"
+## Every topic the world declares, with what the observer may do on it (S31-b2, `notices`).
+const TOPICS := "topics"
 ## S31-h: economy's offers to buy at a price, about the observer (`incoming`, `outgoing`).
 const PROPOSALS := "proposals"
 ## How many rows a shop's board shows before "+n" (S31-e §5.8).
@@ -179,6 +181,18 @@ static func topics_of(observation: Object) -> PackedStringArray:
 	var out := PackedStringArray()
 	for topic in _array(observation.own_component(SUBSCRIPTIONS).get("topics")):
 		out.append(str(topic))
+	return out
+
+
+## The topics the observer may publish on, in the record's order: `[{topic, per_day, issued}]`. `per_day` is
+## the world's limit in any 24 hours; `issued` the observer's own posts it may still count, oldest first.
+static func publishing_of(observation: Object) -> Array:
+	var out: Array = []
+	for line in _array(observation.own_component(TOPICS).get("topics")):
+		if typeof(line) == TYPE_DICTIONARY and typeof(line.get("may_publish")) == TYPE_BOOL and line["may_publish"] \
+				and typeof(line.get("per_day")) in [TYPE_INT, TYPE_FLOAT]:
+			out.append({"topic": str(line.get("topic", "")), "per_day": int(line["per_day"]),
+				"issued": _array(line.get("issued")).map(func(at: Variant) -> int: return int(at))})
 	return out
 
 
@@ -364,6 +378,21 @@ func board_rows(observation: Object, currency: Dictionary, clock: Callable) -> A
 				"publisher": _name(notice["publisher"]), "time": clock.call(notice["valid_until"])}),
 			"lines": lines})
 	return rows
+
+
+## What the board tells a publisher, per topic: `{topic, title, lines}` with the world's limit and the
+## observer's own last posts, worded; empty for somebody who may publish on nothing. Facts only: whether
+## another notice is allowed is the server's to say, so nothing here counts the posts or reads a clock.
+func publishing_rows(observation: Object, clock: Callable) -> Array:
+	return publishing_of(observation).map(func(mine: Dictionary) -> Dictionary:
+		var posts := MineWorldText.text("board.publish.none")
+		if not mine["issued"].is_empty():
+			posts = MineWorldText.text("board.publish.last",
+				{"times": ",  ".join(mine["issued"].map(func(at: int) -> String: return clock.call(at)))})
+		return {"topic": mine["topic"],
+			"title": MineWorldText.text("board.publish.title", {"topic": mine["topic"]}),
+			"lines": PackedStringArray([
+				MineWorldText.text("board.publish.limit", {"count": mine["per_day"]}), posts])})
 
 
 ## Every row of `rows` as a report shows it: no affordance bodies; each button as `{label, action_type,

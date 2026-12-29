@@ -51,7 +51,8 @@ extends Node
 ## S31-e adds, from the trade module's rows (`clients/shared/TRADE.md` §7):
 ## ```text
 ## TRADE {subject, rows, t_ms}                    the trade panel's rows changed
-## BOARD {notices: [{id, topic, publisher, lines}], badge, t_ms}
+## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines}], badge, t_ms}
+## BOARD_BOX {left, right, view}                  where the open board is drawn, in pixels of the view's width
 ## HUD {money, badge, tags: [{subject, text}], boards: [{place, lines, fresh}], t_ms}
 ## FIELD {prompt, t_ms}                           a press asked for typed input that was not an amount
 ## ```
@@ -116,6 +117,8 @@ func _ready() -> void:
 	app.board_panel.shown.connect(func(rows: Array, badge: int) -> void:
 		print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 			return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
+			"publishing": app.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
+			return {"topic": r["topic"], "lines": Array(r["lines"])}),
 			"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -222,6 +225,7 @@ func _step(i: int, step: Dictionary) -> String:
 		app.board_panel.toggle()
 		app.status.show_state(app.latest, app.link, app.link.client.revision)
 		await drive._seconds(0.3)
+		_print_board_box()
 		return ""
 	if step.has("hud"):
 		print("HUD ", JSON.stringify({"money": app.status.money_text, "badge": app.status.badge_text,
@@ -269,6 +273,14 @@ func _open(who: String) -> String:
 	if app.menu.subject != id:
 		return "a click on %s opened the menu of %s" % [id, app.menu.subject]
 	return ""
+
+
+## Reports where the open board is drawn and how large the view is.
+func _print_board_box() -> void:
+	if app.board_panel.is_shown():
+		var box: Rect2 = app.board_panel.box_rect()
+		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x,
+			"view": get_viewport().get_visible_rect().size.x}))
 
 
 ## The trade steps (S31-e §5.12): the panel opens with the menu; a press goes through `trade_panel.press`, the

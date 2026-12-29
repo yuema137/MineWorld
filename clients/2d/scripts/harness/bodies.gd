@@ -19,7 +19,7 @@ extends Node
 ## ```
 ##
 ## Output: `EVIDENCE {"wall": {solid, observed, drawn, body}}` after a hold; `EVIDENCE {"self": …}`;
-## `EVIDENCE {"door_hold": {place, frames, frames_elsewhere, closest_other_m, toasts, beyond_door_m, crossings_asked, observed_place}}`
+## `EVIDENCE {"door_hold": {place, frames, frames_elsewhere, closest_other_m, toasts, beyond_door_m, crossings_asked, asked_to_get_in, observed_place}}`
 ## after a doorway hold (ARC-394, LT-a §3.6: a key-walk at a full door holds at the door).
 
 ## How far short of an object a `walk_near` stops, in metres: clear of a body's 250 mm radius plus a
@@ -62,7 +62,8 @@ func step(s: Dictionary) -> Variant:
 ##
 ## With `away_and_back` > 0 the held keys then lead away from the doorway for that many seconds and back for a
 ## little longer, with no frame without a key. `beyond_door_m` is the farthest the drawn body came past the
-## doorway's own point, on the way in. `crossings_asked` counts the crossings the walker asked for.
+## doorway's own point, on the way in. `crossings_asked` counts the crossings the walker asked for, and
+## `asked_to_get_in` those up to the first that was accepted, 0 when none was.
 func _hold_into_doorway(tag: String, seconds: float, away_and_back: float) -> String:
 	var here: String = app.walker.body_place
 	var door: Dictionary = {}
@@ -93,6 +94,7 @@ func _hold_into_doorway(tag: String, seconds: float, away_and_back: float) -> St
 		seconds += away_and_back * 2.2
 	var frames := 0
 	var elsewhere := 0
+	var asked_to_get_in := 0
 	var closest_other := INF
 	var beyond := -INF
 	var deadline: float = drive._now() + seconds
@@ -111,6 +113,8 @@ func _hold_into_doorway(tag: String, seconds: float, away_and_back: float) -> St
 			continue
 		if app.walker.body_place != here:
 			elsewhere += 1
+			if asked_to_get_in == 0:
+				asked_to_get_in = app.walker.crossings_asked - asked_before
 		if (far_box as Rect2).has_point(drawn):
 			in_footprint += 1
 		beyond = maxf(beyond, ((drawn as Vector2) - at).dot(toward))
@@ -129,6 +133,7 @@ func _hold_into_doorway(tag: String, seconds: float, away_and_back: float) -> St
 		"frames_elsewhere": elsewhere, "frames_in_far_footprint": in_footprint,
 		"in_far_footprint_at_rest": footprint_at_rest, "closest_other_m": -1.0 if closest_other == INF else closest_other,
 		"beyond_door_m": beyond, "crossings_asked": app.walker.crossings_asked - asked_before,
+		"asked_to_get_in": asked_to_get_in,
 		"toasts": said, "observed_place": app.latest.place()}}))
 	return ""
 

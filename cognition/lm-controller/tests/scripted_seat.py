@@ -37,12 +37,13 @@ def welcome(
     took_over: str = "none",
     instance: str = INSTANCE,
     observer: str = OBSERVER,
+    time_scale: int = 1,
 ) -> str:
     world: dict[str, Any] = {
         "protocol": 2,
         "instance": instance,
         "at": 0,
-        "time_scale": 1,
+        "time_scale": time_scale,
         "paused": False,
         "entities": 3,
         "systems": [],

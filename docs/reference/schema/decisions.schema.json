@@ -817,6 +817,16 @@
                     },
                     "type": "object"
                   },
+                  "pick-up": {
+                    "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
                   "walk-to": {
                     "additionalProperties": false,
                     "description": "`walk-to`'s filters. A place matches when every one that is written holds.",
@@ -861,7 +871,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -906,6 +916,16 @@
                     },
                     "type": "object"
                   },
+                  "pick-up": {
+                    "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
                   "walk-to": {
                     "additionalProperties": false,
                     "description": "`walk-to`'s filters. A place matches when every one that is written holds.",
@@ -950,7 +970,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -995,6 +1015,16 @@
                     },
                     "type": "object"
                   },
+                  "pick-up": {
+                    "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
                   "walk-to": {
                     "additionalProperties": false,
                     "description": "`walk-to`'s filters. A place matches when every one that is written holds.",
@@ -1039,7 +1069,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         },
@@ -1084,6 +1114,16 @@
                     },
                     "type": "object"
                   },
+                  "pick-up": {
+                    "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                    "properties": {
+                      "nourishes": {
+                        "description": "Always `true`: only what nourishes me.",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
                   "walk-to": {
                     "additionalProperties": false,
                     "description": "`walk-to`'s filters. A place matches when every one that is written holds.",
@@ -1128,7 +1168,7 @@
                 "type": "object"
               }
             ],
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`."
           },
           "type": "array"
         }
