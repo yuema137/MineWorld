@@ -1,7 +1,8 @@
 //! A person whose controller was away knows what happened to them meanwhile, in words (#1091; `ARC-396`).
 //!
-//! The real program serves Market Town. Alice's controller joins, takes in what it is sent, and stops. Nobody
-//! drives her, so she misses her shift with no connection to tell. Her next controller presents the old cursor.
+//! The real program serves Market Town. Ivan begins the day on the street and works at the station. His
+//! controller joins, takes in what it is sent, and stops. Nobody drives him, so he is late with no connection
+//! to tell. His next controller presents the old cursor.
 //! Before #1091 the lateness reached it as a bare `late-for-shift`, without its pack's words.
 
 mod support;
@@ -15,11 +16,11 @@ use support::{Client, SaveDir, Server};
 const MARKET: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/market-town");
 const LIMIT: Duration = Duration::from_secs(90);
 
-/// Joins Alice after `since` and reads her backfill, up to her first observation: its facts and its cursor.
+/// Joins Ivan after `since` and reads his backfill, up to his first observation: its facts and its cursor.
 async fn missed(server: &Server, since: Value) -> (Vec<Value>, Value) {
     let mut client = Client::connect(server.address).await;
     let join = json!({ "t": "join", "protocol": 2, "invite": support::INVITE, "nickname": "again",
-        "seat": "alice", "perceived": { "since": since } });
+        "seat": "ivan", "perceived": { "since": since } });
     let welcome = client.join_as(join).await;
     assert!(
         matches!(welcome, ServerFrame::Welcome { .. }),
@@ -44,7 +45,7 @@ async fn missed(server: &Server, since: Value) -> (Vec<Value>, Value) {
 }
 
 #[tokio::test]
-async fn a_missed_shift_is_known_in_words_to_a_controller_that_comes_back() {
+async fn a_late_shift_is_known_in_words_to_a_controller_that_comes_back() {
     let save = SaveDir::new("words-after-a-gap");
     let server = Server::start(&[
         "server",
@@ -63,7 +64,7 @@ async fn a_missed_shift_is_known_in_words_to_a_controller_that_comes_back() {
     // Each time with the first cursor: a controller that never stored what it was sent since.
     let deadline = Instant::now() + LIMIT;
     let (facts, late) = loop {
-        assert!(Instant::now() < deadline, "Alice missed no shift");
+        assert!(Instant::now() < deadline, "Ivan was not late");
         tokio::time::sleep(Duration::from_secs(1)).await;
         let (facts, _) = missed(&server, cursor.clone()).await;
         let late = facts
@@ -76,7 +77,7 @@ async fn a_missed_shift_is_known_in_words_to_a_controller_that_comes_back() {
     let text = late["wording"]["text"].as_str().unwrap_or_default();
     assert!(
         text.starts_with("I ") && text.contains("my shift at"),
-        "she knows it in her employer's words: {late}"
+        "he knows it in his employer's words: {late}"
     );
     let ids: Vec<u64> = facts
         .iter()
