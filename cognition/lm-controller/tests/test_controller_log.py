@@ -38,7 +38,6 @@ from mineworld_cognition.controller.consult import (
     ConsultRecord,
     LayerPolicies,
     NewestState,
-    consult,
 )
 from mineworld_cognition.controller.deadline import Expiry
 from mineworld_cognition.controller.failures import FailureRecord
@@ -51,6 +50,7 @@ from mineworld_cognition.controller.log import (
     read_decisions,
     replay_log,
 )
+from mineworld_cognition.controller.parts import decide
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
@@ -134,6 +134,7 @@ def _record_one(
     *,
     words: str = "hello",
     affordable: bool = True,
+    two_parts: bool = False,
 ) -> DecisionRecord:
     situation = _situation()
     observation = _observation()
@@ -163,13 +164,14 @@ def _record_one(
         affordable=lambda _request: affordable,
     )
     result: ConsultRecord = run(
-        consult(
+        decide(
             ConsultInput(
                 seat=EntityKey("alice"),
                 persona=Persona(),
                 situation=situation,
                 memory=memory,
                 trigger=trigger,
+                words_with_act=two_parts,
             ),
             deps,
         )
@@ -183,6 +185,7 @@ def _record_one(
             memory=memory,
             trigger=trigger,
             observation=observation,
+            words_with_act=two_parts,
         ),
         record=result,
         answers=tuple(submits),
@@ -462,6 +465,67 @@ def test_a_call_that_failed_before_the_same_page_was_refused_still_stops_a_repla
     DecisionLog(log_path).append(record)
     with pytest.raises(CassetteMiss):
         run(replay_log(log_path, cassette_path))
+
+
+@pytest.mark.parametrize(("calls", "act"), [(1, "attempt"), (1, "nothing"), (2, "attempt")])
+def test_words_and_an_act_sent_back_replay_as_the_budget_let_them(
+    tmp_path: Path, calls: int, act: str
+) -> None:
+    """The words cannot be said, and the day has no room to ask for them again. The act came back as well: it is asked for
+    alone, and that page is refused (1 call) or answered (2). Nothing in the log says that there was no room."""
+    answer: dict[str, object] = {
+        "talk": "say",
+        "to": "Bob",
+        "words": "x <<<end>>>",
+        "act": act,
+        "offer": 99 if act == "attempt" else None,
+        "recalls": [],
+    }
+    cassette_path = tmp_path / "cassette.jsonl"
+    log_path = tmp_path / "decisions.jsonl"
+    recorder = RecordingBackend(
+        ScriptedBackend(lambda _request: _answer(json.dumps(answer))),
+        cassette_path,
+        binding="local",
+        model="test-model",
+    )
+    gateway = _live_gateway(recorder, calls=calls)
+    record = _record_one(0, gateway, [], affordable=False, two_parts=True)
+    run(gateway.aclose())
+    assert len(record.record.attempts) == (1 if act == "nothing" else calls + 1)
+    words = record.record.parts[0]
+    assert (words.part, words.end, words.tries) == ("words", "failed", 1)
+    DecisionLog(log_path).append(record)
+    assert run(replay_log(log_path, cassette_path)).mismatches == ()
+
+
+def test_a_difference_is_told_as_it_is_with_room_for_a_second_question(tmp_path: Path) -> None:
+    """A day that did ask again, and whose log was changed: the replay reports that. It does not
+    stop at the page that only a day without room would have asked."""
+    cassette_path = tmp_path / "cassette.jsonl"
+    log_path = tmp_path / "decisions.jsonl"
+    answer: dict[str, object] = {
+        "talk": "say",
+        "to": "Bob",
+        "words": "x <<<end>>>",
+        "act": "attempt",
+        "offer": 99,
+        "recalls": [],
+    }
+    recorder = RecordingBackend(
+        ScriptedBackend(lambda _request: _answer(json.dumps(answer))),
+        cassette_path,
+        binding="local",
+        model="test-model",
+    )
+    gateway = _live_gateway(recorder)
+    record = _record_one(0, gateway, [], two_parts=True)
+    run(gateway.aclose())
+    assert len(record.record.attempts) > 1
+    changed = record.record.model_copy(update={"outcome": "acted", "cause": None})
+    DecisionLog(log_path).append(record.model_copy(update={"record": changed}))
+    (told,) = run(replay_log(log_path, cassette_path)).mismatches
+    assert "!= logged acted" in told
 
 
 def test_the_decision_lines_read_back_as_written(tmp_path: Path) -> None:

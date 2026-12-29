@@ -17,7 +17,7 @@ import json
 import operator
 import os
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Annotated, Literal, cast
 
@@ -58,7 +58,7 @@ from mineworld_cognition.gateway import Budget, Completed, GateOutcome, ModelGat
 from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
-from mineworld_cognition.record import Cassette, ReplayBackend
+from mineworld_cognition.record import Cassette, CassetteMiss, ReplayBackend
 
 MIB = 1024 * 1024
 ROTATE_BYTES = 8 * MIB
@@ -447,8 +447,7 @@ async def replay_log(
     try:
         for logged in read_decisions(log_path):
             checked += 1
-            replayed = await _replay_one(gateway, logged)
-            problem = _differs(logged.record, replayed)
+            problem = await _problem(gateway, logged)
             if problem is not None:
                 mismatches.append(f"consult {logged.consult} of {logged.seat}: {problem}")
     finally:
@@ -463,7 +462,50 @@ class _Frozen:
         return int(REPLAY_CLOCK_S)
 
 
-async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultRecord:
+async def _problem(gateway: ModelGateway, logged: DecisionRecord) -> str | None:
+    """How the replayed consult differs from the logged one, or `None`.
+
+    Words that nobody may say are asked for once more only when the budget has room (`ConsultDeps.affordable`), and the
+    log does not say when it had none. So a consult that does not come out as logged with room is replayed without, and
+    fits if that gives the log. If neither does, the difference with room is reported or raised. A day that did not ask
+    because the rule for asking was another one then looks the same."""
+    asked = False
+    given: _Given = {}
+
+    async def replayed(room: bool) -> str | None:
+        def affordable(_request: CompletionRequest) -> bool:
+            nonlocal asked
+            asked = True
+            return room
+
+        return _differs(logged.record, await _replay_one(gateway, logged, affordable, given))
+
+    async def fits_without_room() -> bool:
+        try:
+            return asked and await replayed(False) is None
+        except CassetteMiss:
+            return False
+
+    try:
+        problem = await replayed(True)
+    except CassetteMiss:
+        if await fits_without_room():
+            return None
+        raise
+    return None if problem is None or await fits_without_room() else problem
+
+
+_Given = dict[tuple[str, int], GateOutcome]
+"""What the recording answered to a page of the consult, the first time, the second and so on. It gives each answer once,
+and a consult replayed again needs the same ones."""
+
+
+async def _replay_one(
+    gateway: ModelGateway,
+    logged: DecisionRecord,
+    affordable: Callable[[CompletionRequest], bool],
+    given: _Given,
+) -> ConsultRecord:
     answers = iter(logged.answers)
     seat = EntityKey(logged.seat)
     inputs = logged.input
@@ -473,8 +515,10 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
 
     async def ask(request: CompletionRequest, timeout: float) -> GateOutcome:
         outcome = budget.refuses(request)
+        page = budget.page(request)
         if outcome is None:
-            outcome = await gateway.complete(seat, request, timeout_s=timeout)
+            outcome = given.get(page) or await gateway.complete(seat, request, timeout_s=timeout)
+            given[page] = outcome
         words.asked(request, outcome)
         return outcome
 
@@ -522,7 +566,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
         sleep=_no_sleep,
         policies=_bundled(),
         limits=ConsultLimits(expiry=Expiry.after(REPLAY_CLOCK_S, REPLAY_DEADLINE_S), max_calls=5),
-        affordable=budget.asked_again,
+        affordable=affordable,
     )
     return await decide(
         ConsultInput(
@@ -603,10 +647,10 @@ class _LoggedBudget:
         limit = cast(Limit, self._refused.reason)
         return Refused(BudgetRefusal(limit=limit, spent=0, asked=0, ceiling=0))
 
-    def asked_again(self, _request: CompletionRequest) -> bool:
-        """Whether the log holds a page not asked yet. Where the budget had no room for a re-ask, the consult ended without
-        one and without a refusal (`ConsultDeps.affordable`)."""
-        return any(key not in self._asked for key in self._keys)
+    def page(self, request: CompletionRequest) -> tuple[str, int]:
+        """The page asked last, and the how-manieth time it was."""
+        key = str(cassette_key(request))
+        return key, self._asked[key]
 
 
 async def _no_sleep(seconds: float) -> None:
