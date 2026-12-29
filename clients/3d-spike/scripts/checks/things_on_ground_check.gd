@@ -12,6 +12,9 @@ extends SceneTree
 ## than AIR_M above it. A furnishing's may lie no more than SUNK_M below it either; a scattered boulder is
 ## half buried on purpose. The three boulders of the shore must be among what was measured.
 ##
+## The box the camera meets for each solid (`SliceClientBodies`) begins where its piece stands. And on a made-up
+## slope that falls in both directions a piece stands at the lowest corner of its solid.
+##
 ## Prints `[FAIL] …` lines and `things_on_ground_check: PASS|FAIL`; exits non-zero on a failure.
 
 const WORLD := "lakeside"
@@ -21,6 +24,12 @@ const SUNK_M := 0.15
 ## The ray to the ground starts this far above the lowest vertex, and goes this far below it.
 const ABOVE_M := 1.0
 const BELOW_M := 5.0
+
+## A made-up ground: it falls by a fifth to the east and by a tenth to the south.
+class Slope extends SliceDepiction:
+	func terrain_under(x: float, z: float) -> float:
+		return -0.2 * x - 0.1 * z
+
 
 var _fails := 0
 var _boulders := 0
@@ -32,6 +41,7 @@ func _init() -> void:
 
 
 func _run() -> void:
+	_on_a_slope()
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var depiction := SliceWorlds.open(WORLD)
@@ -68,6 +78,7 @@ func _run() -> void:
 				_stands("place %s, %s" % [place, key], thing, SUNK_M)
 		if merged:
 			_stands("place %s, its benches" % place, furnishings.nodes[place], SUNK_M)
+		_camera_boxes(seen, layout, place, furnishings.rows[place])
 		for s: Dictionary in _solids(seen, place):
 			if furnishings.rows[place].any(func(r: Dictionary) -> bool: return r["key"] == s["furnishing"] and r["kind"] == "boulder"):
 				_fills(layout, place, s, furnishings.nodes[place].get_node(String(s["furnishing"]).validate_node_name()))
@@ -80,6 +91,34 @@ func _run() -> void:
 	_check(scattered > 0, "scattered boulders were measured", "none")
 	print("things_on_ground_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
+
+
+## A box of 2 m by 1 m about (3, -4) in the scene: its corner to the south-east, (4, -3.5), lies lowest.
+func _on_a_slope() -> void:
+	var shape := {"furnishings": [{"key": "box", "kind": "box", "at": {"x": 3000, "y": 4000}, "facing": 0}],
+		"solids": [{"min": {"x": 2000, "y": 3500}, "max": {"x": 4000, "y": 4500}, "height": 500, "furnishing": "box"}]}
+	var foot := SliceFurnishings.foot_of(Vector3.ZERO, shape, "box", Slope.new())
+	_check(absf(foot - -0.45) < 0.001, "on a slope a box stands at its lowest corner, -0.45 m", "%.3f m" % foot)
+
+
+## The camera's box of each solid of `place` begins at the height its piece stands at.
+func _camera_boxes(seen: Array[MineWorldObservation], layout: SliceLayout, place: String, rows: Array) -> void:
+	var at := seen.find_custom(func(o: MineWorldObservation) -> bool: return o.place() == place)
+	var shape: Dictionary = seen[at].component_value(place, "place-shape")
+	var boxes := SliceClientBodies.build(place, shape, layout.passages.get(place, []), layout)
+	var off := []
+	var met := 0
+	for i in shape["solids"].size():
+		var solid: Dictionary = shape["solids"][i]
+		var box := boxes.get_node("Solid%dSeen" % i) as StaticBody3D
+		var foot := box.position.y - ((box.get_child(0) as CollisionShape3D).shape as BoxShape3D).size.y * 0.5
+		for row: Dictionary in rows:
+			if row["key"] == solid.get("furnishing", ""):
+				met += 1
+				if absf(foot - (row["at"] as Vector3).y) > 0.001:
+					off.append("%s: %.2f m, its piece %.2f m" % [row["key"], foot, (row["at"] as Vector3).y])
+	boxes.free()
+	_check(off.is_empty(), "place %s: the camera's %d boxes begin where their pieces stand" % [place, met], str(off))
 
 
 ## The world's solids of `place` that belong to a furnishing.

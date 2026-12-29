@@ -173,7 +173,7 @@ func _build_into(parent: Node3D, place: String, shape: Dictionary, origin: Vecto
 
 ## Draws every furnishing of `shape` under `node`, the place's frame origin at `frame`. A place's floor
 ## is flat and the terrain drawn there need not be: each piece stands on what `depiction` draws under
-## it (`_stand`). Returns the FURNISHED rows: { key, kind, bound, model, at (scene), yaw, unbound }.
+## it (`foot_of`). Returns the FURNISHED rows: { key, kind, bound, model, at (scene), yaw, unbound }.
 func build(node: Node3D, place: String, shape: Dictionary, frame: Vector3,
 		depiction: SliceDepiction = null) -> Array:
 	var out := []
@@ -187,8 +187,7 @@ func build(node: Node3D, place: String, shape: Dictionary, frame: Vector3,
 		var key := String(f.get("key", ""))
 		var kind := String(f.get("kind", ""))
 		var bound := resolve(kind)
-		var origin := _stand(frame, f,
-			_named(solids if typeof(solids) == TYPE_ARRAY else [], key), depiction)
+		var origin := Vector3(frame.x, foot_of(frame, shape, key, depiction), frame.z)
 		var at := origin + MineWorldSpace.to_3d(f.get("at", {}))
 		at.y = origin.y
 		var row := {"key": key, "kind": kind, "bound": bound, "at": at, "unbound": bound == ""}
@@ -233,23 +232,24 @@ func build(node: Node3D, place: String, shape: Dictionary, frame: Vector3,
 	return out
 
 
-## `frame` at the height furnishing `f` stands at: the lowest terrain drawn under its middle and the
-## corners of its solids `own`, so that on a slope no side of it hangs in the air. `frame` itself where
-## no terrain is drawn.
-static func _stand(frame: Vector3, f: Dictionary, own: Array, depiction: SliceDepiction) -> Vector3:
-	if depiction == null:
-		return frame
-	var middle := frame + MineWorldSpace.to_3d(f.get("at", {}))
-	var low := depiction.terrain_under(middle.x, middle.z)
-	if is_nan(low):
-		return frame
-	for s in own:
+## The height (scene y) furnishing `key` of `shape` stands at, the place's frame origin at `frame`: the
+## lowest terrain `depiction` draws under its middle and its solids' corners, so that on a slope no side of
+## it hangs in the air. The place's floor where no terrain is drawn. It is the terrain in a room too: in a
+## world with terrain whose rooms' floors lie off it, this must learn the room's floor first (none does).
+static func foot_of(frame: Vector3, shape: Dictionary, key: String, depiction: SliceDepiction) -> float:
+	if depiction == null or is_nan(depiction.terrain_under(frame.x, frame.z)):
+		return frame.y
+	var under: Array[Vector3] = []
+	for f in shape.get("furnishings", []):
+		if typeof(f) == TYPE_DICTIONARY and String(f.get("key", "")) == key:
+			under.append(frame + MineWorldSpace.to_3d(f.get("at", {})))
+	for s in _named(shape.get("solids", []) if under.size() > 0 else [], key):
 		var box: Array = _solid_box(s, frame)
 		for x in [-0.5, 0.5]:
 			for z in [-0.5, 0.5]:
-				var corner: Vector3 = (box[0] as Vector3) + Vector3(box[1] * x, 0.0, box[2] * z)
-				low = minf(low, depiction.terrain_under(corner.x, corner.z))
-	return Vector3(frame.x, low, frame.z)
+				under.append((box[0] as Vector3) + Vector3(box[1] * x, 0.0, box[2] * z))
+	var heights := under.map(func(p: Vector3) -> float: return depiction.terrain_under(p.x, p.z))
+	return frame.y if heights.is_empty() else heights.min()
 
 
 ## The solids that name furnishing `key`.
@@ -574,7 +574,7 @@ func dump(dir: String, place: String) -> void:
 	var solids: Array = shape.get("solids", []) if typeof(shape.get("solids")) == TYPE_ARRAY else []
 	var pieces := []
 	for r in rows[place]:
-		# heights count from what the piece stands on (`_stand`), as its solids' do
+		# heights count from what the piece stands on (`foot_of`), as its solids' do
 		var origin := Vector3(frame.x, (r["at"] as Vector3).y, frame.z)
 		var named := []
 		for i in range(solids.size()):
