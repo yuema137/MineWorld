@@ -21,6 +21,8 @@ checked on their own.
 - `hud/` — the one-line text box both clients open when the player types something to say: talk in 2D
   and 3D, invite in 2D. Chinese is typed through your system's input method. A client takes it as
   `res://mineworld_hud`.
+- `doors/` — a doorway the world refused, and when a key that is still held asks for it again. Why the world
+  refused is never looked at. A client takes it as `res://mineworld_doors`.
 - `sitting/` — who is drawn seated where: the one sit decision both clients make, from what the world
   disclosed, plus the shared pelvis pose and one-shot walk-then-sit chain. Clients supply action
   types and submit the chain’s returned offers unchanged. Format-2 seat depictions may add a
