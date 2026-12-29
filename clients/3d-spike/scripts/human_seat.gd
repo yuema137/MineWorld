@@ -673,9 +673,10 @@ func _measure_seat(kind: String) -> float:
 
 
 ## The body's reach in its current (seated, unfitted) pose ([method seat_reach]): its lowest seat vertex over its
-## lowest sole, world metres; -1 where either cannot be measured.
+## lowest sole, world metres; -1 where either cannot be measured. The whole thighs count here, not only the skin under the
+## hips: half standing the thighs slope down in front of the hips, and a seat between the two heights would be inside them.
 func _reach_now() -> float:
-	var seat := SeatContact.lowest(h)
+	var seat := SeatContact.lowest(h, SeatContact.AROUND_M)
 	if h._ground == null or seat == INF:
 		return -1.0
 	var sole := h._ground.lowest()

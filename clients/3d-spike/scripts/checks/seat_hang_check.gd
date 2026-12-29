@@ -10,16 +10,17 @@ extends SceneTree
 ## depiction files of all worlds give, it must be on the seat within G-13's bound (`seat_contact` of the ranges file).
 ##
 ## A seat out of the legs' reach is taken in the lowest take: in the higher one, half standing, most of the cast hung
-## 3 to 13 cm over the stool even with their feet raised, though not the two bodies here. The feet then
+## 3 to 13 cm over the stool even with their feet raised, though not the town's figure and the one in trousers here. The feet then
 ## hang where an ordinary chair's floor would be, or higher. Back on its feet the body stands as high as before it sat.
 ##
-## Bodies: the town's figure and one of the cast, `nils-aaltonen` (`SKIP` without its files), who wears trousers: the hem
-## of a skirt or an apron hangs beside the thighs and would be taken for the skin under them.
+## Bodies: the town's figure and three of the cast (`SKIP` without their files): one in trousers, one in a pleated skirt
+## and one in a long apron. The hem hangs below the thighs, and taken for the skin under them it held those two 5 to 7 cm
+## over every seat (#1186).
 
 ## How far in front of the hips joint the skin still counts as under it: half a thigh's thickness, no thigh's length.
 const UNDER_HIPS_M := 0.05
 const STANDING_M := 0.01
-const CAST_BODY := "nils-aaltonen"
+const CAST_BODIES := ["nils-aaltonen", "hana-sato", "alba-ferreira"]
 
 var _fails := 0
 var _hung := 0
@@ -53,7 +54,7 @@ func _heights() -> Dictionary:
 
 func _bodies() -> Array:
 	var got := SliceProbeSeat.requested_bodies(SliceCast.load_pack(SlicePack.select().dir),
-		PackedStringArray(["town-figure", CAST_BODY]))
+		PackedStringArray(["town-figure"] + CAST_BODIES))
 	for m: Array in got["missing"]:
 		print("SKIP %s: %s" % m)
 	return got["bodies"]
@@ -94,7 +95,7 @@ func _seat(h: Human, what: String, height: float, bound: float) -> void:
 	await h.seat_settled_pose()
 	var under := SeatContact.lowest(h, UNDER_HIPS_M)
 	var over := under - height
-	_apart = maxf(_apart, under - SeatContact.lowest(h))
+	_apart = maxf(_apart, under - SeatContact.lowest(h, SeatContact.AROUND_M))
 	var sole := await _sole(h)
 	print("SEAT %s: %s set, %.1f mm over the seat, soles %.3f m over the floor" % [
 		what, h.seat_set(), over * 1000.0, sole])
