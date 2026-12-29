@@ -12,7 +12,8 @@ the previous record by at most 1 800 s, falls on the episode's day (`at // 86 40
 opens the next, and an episode opened by a placeless record keeps the place of the episode it closes. Its
 counterparts are the union of its records', a record's being the fact's participants other than the seat. A
 record is `ambient` when it is another person's coming or going (F-P4-2) or walk (QFGb-6): an `arrived`,
-`person-entered-place`, `walk-started` or `walk-ended` fact whose `person` is not the seat.
+`person-entered-place`, `walk-started` or `walk-ended` fact whose `person` is not the seat. So is the seat's own
+`arrived`, except where it stood when the world began.
 
 Checks:
 
@@ -105,7 +106,9 @@ def _ambient(fact: PerceivedEvent, me: EntityId) -> bool:
     body = fact.payload.payload
     person = body.get("person") if isinstance(body, dict) else None
     entity = person.get("entity") if isinstance(person, dict) else None
-    return isinstance(entity, str) and entity != me
+    if entity == me:
+        return fact.event_type == "arrived" and fact.caused_by != "world_genesis"
+    return isinstance(entity, str)
 
 
 def episodes(facts: Sequence[PerceivedEvent], me: EntityId) -> list[OracleEpisode]:
