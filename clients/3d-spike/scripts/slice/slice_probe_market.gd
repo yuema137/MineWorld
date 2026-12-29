@@ -18,7 +18,8 @@
 ##                                     straight toward the menu's person until 1.2 m short (13b's
 ##                                     APPROACH_M, a destination, not a range; D-16d-11)
 ## {"choose": {selector}, "input": "<text>"}  (PR 16e) a composed entry: the talk line it opens is
-##                                     typed into and sent with Enter (16g1's line)
+##                                     typed into and sent with Enter (16g1's line); with "keys": true
+##                                     on real keys, each `d` (a walk key) held for 1 s (#1082)
 ## {"walk_near": "<object or person id>"}     (PR 16e) walk the body until NEAR_M short of it
 ## {"hold_into_doorway": {"tag": t, "seconds": s}}  (#857) hold W into the doorway to a place tagged t
 ##                                     and sample every frame (`doorway_probe.gd`)
@@ -286,7 +287,8 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 				and not menu.entries.any(func(e: Dictionary) -> bool: return _matches(e, step["choose"])):
 			menu.close()
 			return ""
-		return await _choose(i, step["choose"], link, menu, String(step.get("input", "")))
+		return await _choose(i, step["choose"], link, menu, String(step.get("input", "")),
+			step.get("keys", false))
 	if step.has("await"):
 		return await _await_component(step["await"], link)
 	if step.has("advance"):
@@ -587,7 +589,8 @@ static func _flat_distance(a: Vector3, b: Vector3) -> float:
 ## Resolves a selector against the built entries by their data, presses that entry, and waits until
 ## the world has answered what it sent and the panels have had time to follow. After `open_object`,
 ## only the entries about that object are candidates. `input`: the words typed for a composed entry.
-func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu, input := "") -> String:
+func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu, input := "",
+		keys := false) -> String:
 	if not menu.is_open():
 		return "no menu is open"
 	var sent_before := _requests.size()
@@ -619,7 +622,7 @@ func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu
 			# and sent with Enter, as a player does.
 			if line == null or not await _until(func() -> bool: return line.is_open(), 5.0):
 				return "choosing %s opened no talk line" % JSON.stringify(selector)
-			var typed := await _type_line(line, line.target, input)
+			var typed := await _type_line(line, line.target, input, keys)
 			if typed["failure"] != "":
 				return typed["failure"]
 			token = typed["token"]
@@ -746,9 +749,17 @@ func _say_step(i: int, step: Dictionary, link: SliceLink) -> String:
 ## saying a line the client holds the typed one (`ARC-393`), so this waits until the client itself lets it
 ## go, which it does at the world's word and at no time of the probe's. A line that is let go unsent is a
 ## failure.
-func _type_line(line: SliceTalkLine, who: String, said: String) -> Dictionary:
+func _type_line(line: SliceTalkLine, who: String, said: String, keys := false) -> Dictionary:
 	line.last_token = ""
-	line.line.type_and_send(said)
+	if keys:
+		var at := player.global_position
+		await _keyboard(said)
+		var typed := line.line.typed()
+		await _press(KEY_ENTER)
+		print("TYPED ", JSON.stringify({"text": typed, "open": line.is_open(),
+			"moved_mm": roundi(at.distance_to(player.global_position) * 1000.0)}))
+	else:
+		line.line.type_and_send(said)
 	var held := line.held.waiting(who)
 	if held and not await _until(func() -> bool: return not line.held.waiting(who), STEP_LIMIT_S):
 		return {"failure": "the client still holds the line for %s after %d s" % [who, STEP_LIMIT_S]}
