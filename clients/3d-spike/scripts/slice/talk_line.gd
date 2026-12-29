@@ -49,6 +49,7 @@ func _ready() -> void:
 	link.observed.connect(_release)
 	if link.client != null:
 		link.client.reconnecting.connect(func(_attempt: int) -> void: _forget())
+		link.client.disconnected.connect(func(_reason: String) -> void: _forget())
 
 
 ## Opens the line for `who`, pinned.
