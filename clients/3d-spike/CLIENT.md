@@ -89,6 +89,8 @@ The board, the menus, the shop panel and the inspect panel are all `SliceHudPane
 other open panel (`SliceMain.arrange` says which makes way for which). `scripts/checks/hud_panels_check.gd` computes both; a new panel uses the same class.
 The message at the bottom centre (`scripts/slice/hud_message.gd`) gives way to all of them and to the typed line: while
 one is in its place it stands at the free place nearest to it.
+A status line wider than the view wraps, and the ones below it make room; `scripts/checks/connection_end_check.gd` checks it with
+the longest line there is, the one that says what the end of the connection left open.
 
 A menu, what you have, the shop panel, the board and the inspect panel scroll when they are taller than the view
 (`SliceHudPanel.scrolls`), and a line wider than 480 pixels wraps. The wheel scrolls all of them; the arrow keys go from

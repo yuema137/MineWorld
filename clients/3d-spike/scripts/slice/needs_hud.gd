@@ -192,7 +192,8 @@ func _show_bar(index: int, level: int, maximum: int, line: Label) -> void:
 		bar.show_percentage = false
 		bar.custom_minimum_size = BAR_SIZE
 		bar.add_to_group(SliceHudPanel.STATUS)
-		_hud.add_child(bar)
+		# The line's own, so that it goes where the line goes when one above it takes more room.
+		line.add_child(bar)
 		_bars[index] = bar
 	var shown := _bars[index] as ProgressBar
 	# Beside the row's text, never over it: a reserve row ("… 1849 / 2000 kcal …") is wider than a word row.
@@ -201,8 +202,7 @@ func _show_bar(index: int, level: int, maximum: int, line: Label) -> void:
 	var font := line.get_theme_font("font")
 	var size := line.get_theme_font_size("font_size")
 	var width := font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var text_end := line.position.x + width + BAR_GAP
-	shown.position = Vector2(maxf(BAR_X, text_end), line.position.y + BAR_Y_OFFSET)
+	shown.position = Vector2(maxf(BAR_X - line.position.x, width + BAR_GAP), BAR_Y_OFFSET)
 	shown.max_value = maximum
 	shown.value = level
 	shown.visible = true
