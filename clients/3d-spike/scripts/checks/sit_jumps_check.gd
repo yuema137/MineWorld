@@ -7,8 +7,9 @@ extends SceneTree
 ## A cast body whose arms are held off its trunk while it stands (`ArmClearance`) stands on the sit point, sits down on
 ## a chair and on a stool as `SliceFigures` makes it, sits, and gets up. It has stood and sat for longer than the clips
 ## last: a clip's path read at the standing or the seated loop's time then shows, and it put the body into the chair for
-## one frame. Every frame is read as it was drawn, when the next one begins: the hips over the floor, and each hand
-## against the hips.
+## one frame. It is also told to get up while it is still going down, at once and some time into the clip, as a player who
+## presses a key does (`PlayerSeat`'s calls) and as a resident the world stands up (`SliceFigures`). Every frame is read as it was drawn, when the next one begins: the hips over the floor, and each hand
+## against the hips, as the body faces. How fast a resident turns once it is up is `SliceFigures._walk`'s and is not read.
 
 const BODY := "nils-aaltonen"
 ## A seat of each recorded set; this body's legs reach the floor from a stool up to 0.536 m, and a higher one is taken in
@@ -17,12 +18,18 @@ const SEATS_M := {"chair": 0.45, "stool": 0.53}
 const DEPTH_M := 0.45
 const STOOD_S := 5.0
 const SAT_S := 4.0
+## Told to get up so many seconds after it began to sit down; WHOLE: it sits first.
+const WHOLE := -1.0
+const BROKEN_OFF_S := [0.0, 0.05, 0.6, 1.5]
+const WHO := "check-person"
 ## A line between the measured states, at 60 frames a second: the hips went 447 mm in one frame, and 70 mm sideways onto
 ## the stool's clip. They still go 16 to 30 mm where one clip hands the body to the next.
 const HIPS_MM := 40.0
 ## The same for a hand: 130 mm, and 53 mm now (the right hand swings forward as getting up from a stool fades into
 ## standing).
 const HAND_MM := 80.0
+## Up again it stands by the sit point: the stool's clip ends 66 mm beside it. Without the clip's end it stays in the seat.
+const ON_POINT_M := 0.1
 ## The arms' correction while standing, or nothing was tried.
 const HELD_OFF_DEG := 10.0
 
@@ -51,19 +58,24 @@ func _run() -> void:
 	else:
 		process_frame.connect(_drawn)
 		for kind: String in SEATS_M:
-			await _seat(kind, spec)
+			await _seat(kind, spec, WHOLE, false)
+			for after: float in BROKEN_OFF_S:
+				for resident in [false, true]:
+					await _seat(kind, spec, after, resident)
 	print("sit_jumps_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
-func _seat(kind: String, spec: Dictionary) -> void:
+func _seat(kind: String, spec: Dictionary, after: float, resident: bool) -> void:
+	var case := kind if after == WHOLE else "%s, %s told to get up after %.2f s" % [kind, "a resident" if resident else "a player", after]
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("sit-jumps")
 	_n = NPC.make_body(rng, NPC.Pose.PUPPET, 0.0, spec)
 	stage.add_child(_n)
-	_n.global_position = Vector3(0.0, 0.0, DEPTH_M)   # a puppet: its heading does not drift while it stands
+	var point := Vector3(0.0, 0.0, DEPTH_M)
+	_n.global_position = point   # a puppet: its heading does not drift while it stands
 	var body := _n.body
 	body.skeleton.skeleton_updated.connect(_pose)
 	await body.premeasure([SEATS_M[kind]])
@@ -77,28 +89,48 @@ func _seat(kind: String, spec: Dictionary) -> void:
 	await process_frame
 	# timers fire after every node's own step: this frame is drawn with nothing but what `sit_on` itself does
 	await create_timer(0.0).timeout
-	_n.global_position = Vector3.ZERO
-	await body.sit_on(SEATS_M[kind], true, DEPTH_M)
+	var figures: SliceFigures = null
+	if resident:
+		figures = SliceFigures.new()
+		figures.nodes[WHO] = _n
+		figures._goal[WHO] = {"at": point, "yaw": 0.0, "speed": 0.0, "changed": 0.0}
+		stage.add_child(figures)
+		figures.seat(WHO, Vector3.ZERO, 0.0, SEATS_M[kind], point, DEPTH_M)
+		await _until(func() -> bool: return body.seat._seat_phase == "down")
+	else:
+		_n.global_position = Vector3.ZERO
+		await body.sit_on(SEATS_M[kind], true, DEPTH_M)
 	if body.seat._seat_was_cut:
 		_fail("the %s is cut for this body (reach %.3f m), so nothing was tried" % [kind, body.seat_reach(kind)])
 	elif body.seat._seat_set != kind:
 		_fail("the %s: the body sits as on a %s" % [kind, body.seat._seat_set])
-	await _until(func() -> bool: return body.seat._seat_phase == "idle")
-	await _wait(SAT_S)
-	var stand_by := func(_which: String, offset: Vector3) -> void: _n.global_position += offset
-	body.seat_settled.connect(stand_by)
-	body.stand(true, DEPTH_M)
+	if after == WHOLE:
+		await _until(func() -> bool: return body.seat._seat_phase == "idle")
+		await _wait(SAT_S)
+	else:
+		await _wait(after)
+		if body.seat._seat_phase != "down":
+			_fail("the %s: the body no longer goes down (%s), so nothing was tried" % [case, body.seat._seat_phase])
+	if resident:
+		figures.unseat(WHO)
+	else:
+		var stand_by := func(_which: String, offset: Vector3) -> void: _n.global_position += offset
+		body.seat_settled.connect(stand_by)
+		body.stand(true, DEPTH_M)
 	await _until(func() -> bool: return not body.is_sitting())
 	await _wait(1.0)
 	_watching = false
+	var off := _n.global_position.distance_to(point)
+	if off > ON_POINT_M:
+		_fail("the %s: up again, it stands %.0f mm from the sit point" % [case, off * 1000.0])
 	for part: String in _most:
 		var bound := HIPS_MM if part == "hips" else HAND_MM
 		var row: Array = _most[part]
-		print("SIT_JUMPS %s: one frame moves the %s by at most %.1f mm (%s)" % [kind, part, row[0], row[1]])
+		print("SIT_JUMPS %s: one frame moves the %s by at most %.1f mm (%s)" % [case, part, row[0], row[1]])
 		if float(row[0]) > bound:
-			_fail("the %s: one frame moves the %s by %.0f mm (%s), more than %.0f" % [kind, part, row[0], row[1], bound])
+			_fail("the %s: one frame moves the %s by %.0f mm (%s), more than %.0f" % [case, part, row[0], row[1], bound])
 	if _most.size() != 3:
-		_fail("the %s: no frame was read" % kind)
+		_fail("the %s: no frame was read" % case)
 	body.skeleton.skeleton_updated.disconnect(_pose)
 	stage.queue_free()
 	await process_frame
@@ -116,9 +148,9 @@ func _drawn() -> void:
 	if not _watching or _posed.is_empty():
 		return
 	var xf := _n.body.skeleton.global_transform
-	var hips: Vector3 = xf * (_posed["hips"] as Vector3)
-	var now := {"hips": hips, "left hand": xf * (_posed["left hand"] as Vector3) - hips,
-		"right hand": xf * (_posed["right hand"] as Vector3) - hips}
+	var hips: Vector3 = _posed["hips"]
+	var now := {"hips": xf * hips, "left hand": (_posed["left hand"] as Vector3) - hips,
+		"right hand": (_posed["right hand"] as Vector3) - hips}
 	var phase := _n.body.seat._seat_phase
 	for part: String in now:
 		if _last.has(part):

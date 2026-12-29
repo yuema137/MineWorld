@@ -265,7 +265,8 @@ func seat_loop_start() -> bool:
 
 ## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
 ## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
-## body stands at once on the node. While the sit is still being measured nobody has seen it sit: it stands at once,
+## body stands at once on the node. Asked for while the body is still going down, the sitting-down clip plays on to its
+## end first (the machine has no other way out of it) and the getting-up clip follows. While the sit is still being measured nobody has seen it sit: it stands at once,
 ## `depth_m` in front as if it had got up, and an `animate` caller hears that standing ended (a player once stayed held
 ## for good, waiting for it).
 func stand(animate := false, depth_m := 0.0) -> void:
@@ -277,6 +278,13 @@ func stand(animate := false, depth_m := 0.0) -> void:
 			h.seat_settled.emit("up", h.global_transform.basis * Vector3(0.0, 0.0, depth_m / maxf(h.scale.y, 0.01)))
 		return
 	if not _sitting:
+		return
+	if animate and _seat_phase == "down" and not _seat_left_move:
+		# the machine has not begun the clip: asked on, it would take its way through the seated loop. Nobody has seen
+		# the body go down
+		_leave_seat()
+		h._play(Human.MOVE_STATE, true)
+		h.seat_settled.emit("up", h.global_transform.basis * Vector3(0.0, 0.0, depth_m / maxf(h.scale.y, 0.01)))
 		return
 	if animate and h._tree != null and _seat_phase in ["idle", "down"] and not _seat_was_cut:
 		_seat_depth = depth_m / maxf(h.scale.y, 0.01)
@@ -818,6 +826,9 @@ func _fit_seat() -> void:
 		return
 	if state == "%s_down" % _seat_set:
 		_seat_left_move = true
+	# the transition whose clip is drawn: a stand asked for while the body goes down leaves the machine in the sitting-down
+	# clip to its end, and the getting-up path put the body into the seat by up to 47 cm in one frame (#1121)
+	var plays := "down" if _seat_phase == "up" and state == "%s_down" % _seat_set else _seat_phase
 	var hi := h.skeleton.find_bone("Hips")
 	var h_rest := h._rest_hips_y()
 	var h_seat: float = _seat_hips.get(_seat_set, h_rest)
@@ -848,30 +859,30 @@ func _fit_seat() -> void:
 	if h._feet:
 		h._feet.seat_share = blend
 		var w := 1.0
-		if _seat_phase == "down":
+		if plays == "down":
 			w = clampf(playback.get_current_play_position() / Human.SEAT_XFADE_S, 0.0, 1.0) \
 				if state == "%s_down" % _seat_set else 0.0
-		elif _seat_phase == "up" and state == "%s_up" % _seat_set:
+		elif plays == "up" and state == "%s_up" % _seat_set:
 			var left := playback.get_current_length() - playback.get_current_play_position()
 			w = clampf((left - Human.SEAT_XFADE_S) / Human.SEAT_XFADE_S, 0.0, 1.0)
 		h._feet.seat_advance_weight = w
 		# not where the legs reach the floor from neither set (D-s4-1, a `cut`): lowering the feet onto it there would
 		# pull the legs, and the pelvis with them, into the seat
 		h._feet.seat_feet_on_floor = bool(Human.SIT_FEET_ON_FLOOR.get(_seat_set, false)) and not seat_unreached(_seat_surface)
-	if _seat_phase in ["down", "up"] and _seat_depth > 0.0:
-		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
+	if plays in ["down", "up"] and _seat_depth > 0.0:
+		var clip := "SitDown" if plays == "down" else "StandUp"
 		var path: Array = Human.sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])
 		if path.size() >= 2:
 			# the clip's own time: until the machine has entered the clip, its position is the standing or the seated
 			# loop's, and the body was drawn standing in the chair for one frame (#1121)
-			var in_clip := state == "%s_%s" % [_seat_set, _seat_phase]
+			var in_clip := state == "%s_%s" % [_seat_set, plays]
 			var here := _path_at(path, playback.get_current_play_position() if in_clip else 0.0)
-			var end: Array = path[0] if _seat_phase == "down" else path[path.size() - 1]
+			var end: Array = path[0] if plays == "down" else path[path.size() - 1]
 			var far := -float(end[2]) * h_rest   # the take's own forward distance at the far end, h.skeleton units
 			var k := _seat_depth / far if far > 1e-3 else 0.0
 			# the stool's take begins 66 mm beside the seat: the body goes there over the cross-fade, as its pose does
 			var entered := 1.0
-			if _seat_phase == "down":
+			if plays == "down":
 				entered = clampf(playback.get_current_play_position() / Human.SEAT_XFADE_S, 0.0, 1.0) if in_clip else 0.0
 			pos.x = here.x * h_rest * entered
 			pos.z = -here.y * h_rest * k
