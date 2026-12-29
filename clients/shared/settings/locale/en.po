@@ -1124,6 +1124,12 @@ msgstr "{employer}: you were {minutes} min late for your shift. That is {level} 
 msgid "ui.notice.missed-shift"
 msgstr "{employer}: you missed your shift. That is {level} ({count} lately)."
 
+msgid "ui.invite.prompt"
+msgstr "Invite {target} to (an activity, in your words):"
+
+msgid "suggest.invite-kind"
+msgstr "coffee, chat, walk"
+
 msgid "ui.prompt.sleep"
 msgstr "Sleep for how many minutes?"
 
