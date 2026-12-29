@@ -5,7 +5,8 @@ Status:     DRAFT. Not frozen. No code before the operator has answered §7.
 Issue:      #1082, the last act with a target that the 3D menu shows grey ("Subscribe" stays grey too, #1045; it
             has a topic and no target)
 Touches:    clients/3d-spike, clients/2d, clients/protocol (the shared rule that ends a walk), clients/shared
-            (texts). No server, contract, protocol or pack change.
+            (texts). No server, contract, protocol or pack change. This draft brings three tests of what
+            the server does today (§4).
 Read from:  origin/main d5befd088, #1099 at 3419147dd, #1096 at 2d622a0a3
 ```
 
@@ -34,8 +35,8 @@ The 3D client already sends `walk-to` in one case: E on a seat that is too far a
    adds to what the world offers for Grace (§8, D-16d-3). It is left out where the menus are compared with the
    offers, as in 2D (`entries_for`).
    **The player's own menu** goes on listing `walk-to`, because the world offers it there. Today it says "not
-   supported by this client", which will be false. It then says "Walk to…: choose it at the person". It cannot
-   be chosen, because a destination is missing. 2D shows the same line.
+   supported by this client", which will be false. It then says "Walk to…: choose it at the person" and cannot be
+   chosen, because a destination is missing. 2D keeps its own line there ("Walk to a place", by a click on the floor).
 2. The player chooses it. The menu closes. The client sends one request, the one 2D sends:
    `walk-to { "to": { "person": <Grace> } }`. It contains no route and no distance.
 3. The server plans the way round walls, tables and counters and walks the person, one stride a world second
@@ -51,7 +52,7 @@ The walk is over when the player's own `walking` record is gone. The world's `wa
 | Cause | What the player sees |
 | --- | --- |
 | Arrived | The body stands beside Grace. No message. The menu is not opened again, and nobody starts to talk |
-| A movement key is pressed | The walk ends at once and the key moves the body. No message |
+| A movement key is pressed (`replaced`, §4) | The walk ends at once and the key moves the body. No message |
 | The request is refused (`no-route`, `too_far_away`) | The body does not move. The server's reason |
 | `stalled`: something was in the way for too long | "You could not get through to Grace" |
 | `no-route` on the way, or Grace left the place | "There is no way to Grace now" |
@@ -70,23 +71,22 @@ reads the fact and shows them as well.
 
 ## 4. Keys, and the body during the walk
 
-- **A key pressed during the walk ends it, at every speed of the world.** Only an *accepted* `move` ends a walk;
-  one refused as `too_far_away` leaves it going on. A `move` from where the body is drawn is therefore not enough:
-  at 12 times real speed the walk covers 16 m a second, that is 1.6 m between two observations, and the body is
-  drawn behind that. The rule is:
-  1. On the key press the body stops where it is drawn, and the client stops following the walk.
-  2. With the next observation (100 ms at most) the client sends a `move` to the position **that this observation
-     gives**. It names no other point. It is sent on arrival, so only the way to the server and the server's
-     next stride lie between the two positions. That is one stride (1.34 m) when the message takes less than
-     one world second to arrive: 1 s at normal speed, 83 ms at 12 times.
-  3. If the answer is `too_far_away`, because the way is longer than that, the client sends `walk-to` to the position in
-     the newest observation. The server plans that walk itself, so no distance refuses it. The world
-     ends the old walk with `replaced`, walks the few metres back, and the person stands still.
-  4. From then on the held key reports by the rule both clients share since #1096 (`MineWorldKeyReports`), measured
-     from that position. If the body is drawn elsewhere, it goes there first, by the existing correction rule.
+- **A key pressed during the walk ends it, at every speed of the world**, with one request:
+  `walk-to { "to": { "place": <the player's own place, no position> } }`. That means "stay where you are". It names no
+  point, so no distance refuses it. The world ends the old walk with `replaced` at once and the new one with
+  `arrived` one world second later, without a stride; the held key's own `move`, if it comes sooner, ends that one with
+  `stopped`. `ARC-75` has a place without a position since the beginning, so
+  there is no new action. Tested on the server for a standing, a walking and a seated person, and at 12 times
+  (`systems/movement/tests/walk.rs`, `systems/posture/tests/seated_routing.rs`, `tools/cli/tests/walking_pace.rs`).
+  - On the key press the body stops where it is drawn, and the client stops following the walk.
+  - The `walking` record of the new walk stays for up to one world second. The client does not follow it, and it shows
+    no reason for either end.
+  - The held key goes on from the position in the first observation that reflects the request (`acted_through`). If
+    the body is drawn elsewhere, it goes there first, by the existing correction rule. From then on the key
+    reports by the rule both clients share since #1096 (`MineWorldKeyReports`).
+  - A `move` cannot do this. Only an *accepted* `move` ends a walk, and at 12 times the walk covers 1.6 m between
+    two observations, so a `move` from the drawn body is often further than the 2 m the server accepts.
 
-  The delay is 100 ms at most in the ordinary case. Step 3 costs a second message and at most a few
-  strides, 0.2 to 0.3 s at 12 times. It should be seen on a slow connection only.
   **2D has the same fault**, as far as the code shows: it reports its first stride from the drawn body
   (`walker.gd`, `_walk_keys`) and goes on asking after a refusal, so the walk ends only when one report happens to
   be near enough. Both clients therefore use one rule, a small class beside `key_reports.gd` in
@@ -103,11 +103,16 @@ reads the fact and shows them as well.
 - **The walk to a far seat uses the same code.** This repairs both faults of §1.
 - **A player who is sitting** can choose the entry too. The server stands the person up when the walk starts
   (`posture` hears `walk-started`), so the observation shows them standing and walking at once. The client first
-  plays the recorded getting-up clip and holds the body on the seat meanwhile, as for "Stand up" and as it does
-  for other people. Then the body follows the world's positions, up to one and a half times as fast as the walk
-  until it has caught up. If it is more than 3 m behind by then, as in a fast world, it is put there at once, by
-  the rule above. A key pressed while the body gets up ends the walk at once in the world; the body moves when
-  the clip is over.
+  plays the recorded getting-up clip and holds the body at the seat meanwhile, as for "Stand up" and as it does
+  for other people. The clip lasts **2.0 s from a chair or a bench and 1.4 s from a high stool** (240 and 170 frames
+  at 120 a second), at every speed of the world.
+  - At normal speed the world has taken two strides by then, or three with the delay of the messages: 2.7 to 4.0 m.
+    The body then goes through the positions the world gave, in their order, one and a half times as fast as the walk,
+    until it has caught up (4 to 6 s) or has arrived. **While it catches up, the limit is 4.5 m instead of 3 m**, so
+    that the usual case has no jump.
+  - Further behind than 4.5 m, as in a fast world (32 m at 12 times, so usually already beside Grace), the body
+    is put where the world has it, in one jump, when the clip is over.
+  - A key pressed while the body gets up ends the walk in the world at once. The body moves when the clip is over.
 
 **Doorways.** A walk to a person never leaves the place, because the server refuses a person who is elsewhere.
 The rule for refused doorways (`MineWorldRefusedDoors`, #858) concerns held keys only and is not touched. If
@@ -175,20 +180,21 @@ menu entry and the line in the own menu; the texts; the record lines of §8.
 Checks, in the real 3D client against a real server:
 1. The entry is chosen with real key events. The request equals the one the 2D client sends for the same person
    (compared as recorded, not written by hand). The server's save shows the walk and the arrival.
-2. During the walk no drawn frame moves the body further than its drawn speed allows, at x1 and at x12. The same
+2. During the walk no drawn frame moves the body further than its drawn speed allows, at x1 and at x12. That is the
+   speed of the walk, or one and a half times that speed while the body catches up after getting up. The same
    for the walk to a far seat. On today's code this check must fail.
-3. A real key press during the walk, **at x1 and at x12, in 3D and in 2D**: the save shows the walk ended by the
-   key (`stopped`), the person stands within two strides of where the walk was, and the held key goes on from there.
-   Once more at x12 with every answer delayed by 200 ms: the walk ends too (`replaced`), and nobody walks on to
-   Grace. On today's 2D code the x12 cases are run first, to measure the fault.
+3. A real key press during the walk, **at x1 and at x12, in 3D and in 2D**, and once more at x12 with every answer
+   delayed by 200 ms: one request; the save shows `replaced`, then `arrived` or `stopped`, and no stride between the
+   request and the key's own first `move`; the held key goes on from there. On today's 2D code the x12 case is run first, to
+   measure the fault.
 4. A key held since before the choice does not end the walk.
 5. A destination with no way to it: the server's reason is shown and the body stays. Grace leaves the place during
    the walk: the text for it is shown once, in both clients.
 6. A mouse movement during the walk leaves the view where the player put it.
-7. The player sits and chooses "Walk to Grace": the getting-up clip is drawn to its end, the body then catches up
-   without a jump at x1, and arrives. A key during the clip ends the walk.
+7. The player sits on a chair and chooses "Walk to Grace". The getting-up clip is drawn to its end. At x1 the body
+   then catches up without a jump, by check 2, and arrives. At x12 there is at most one jump, when the clip ends, and it
+   leads to where the world has the body. A key during the clip ends the walk.
 8. The player's own menu lists `walk-to` with the new words, and it cannot be chosen.
 
 Planted faults: the key does not end the walk (3 must fail); the body is put at each position at once (2 must
-fail); the first `move` names the drawn position (3 must fail at x12); no second attempt after a refusal (3
-must fail with the delay).
+fail); the key sends a `move` from the drawn body instead (3 must fail at x12).
