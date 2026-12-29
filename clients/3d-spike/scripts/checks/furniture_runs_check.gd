@@ -1,6 +1,6 @@
 ## Furnishings drawn by repeating a model (`repeat` in the pack's `furniture/furnishings.yaml`), in every bundled world, from
-## its recorded observations: the copies stay on the footprint of the solids the world gives the piece, and every prop on
-## them stands on a drawn board and in no upright (#1149: Lakeside's bread racks stood across their run and through the wall).
+## its recorded observations: the copies fill the footprint of the solids the world gives the piece and stay on it, and every
+## prop on them stands on a drawn board and in no upright (#1149: Lakeside's bread racks stood across their run and through the wall).
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/furniture_runs_check.gd
 extends SceneTree
@@ -9,6 +9,8 @@ const WORLDS := ["bodies-yard", "lakeside", "market-town", "social-cafe"]
 const RECORDED := "res://../../tests/fixtures/observations/layout/%s.json"
 ## A model may reach this far past its solid: the edge of a board, not a turned piece.
 const OVER_M := 0.05
+## A run may end this far short of its solid at either end: less than a model fits there.
+const SHORT_M := 0.25
 ## A prop's underside this near to a board stands on it.
 const ON_M := 0.01
 
@@ -56,6 +58,9 @@ func _place(world: String, place: String, shape: Dictionary, furnishings: SliceF
 		var over := maxf(maxf(footprint.position.x - drawn.position.x, drawn.end.x - footprint.end.x),
 			maxf(footprint.position.z - drawn.position.z, drawn.end.z - footprint.end.z))
 		_check(over <= OVER_M, "%s: %d copies stay on their footprint" % [label, copies.size()], "%.2f m past it" % over)
+		var along := footprint.get_longest_axis_index()
+		var short := maxf(drawn.position[along] - footprint.position[along], footprint.end[along] - drawn.end[along])
+		_check(short <= SHORT_M, "%s: %d copies fill its length" % [label, copies.size()], "%.2f m bare at an end" % short)
 		var faces := []
 		for copy in copies:
 			for mesh: MeshInstance3D in copy.find_children("*", "MeshInstance3D", true, false):
