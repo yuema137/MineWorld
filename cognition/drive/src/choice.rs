@@ -137,7 +137,7 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
                 // less directly, may walk me away. Without this I pass the door for ever.
                 staying = filters.matches_here(view);
             }
-            if let Some(act) = option(entry, seed, me, view) {
+            if let Some(act) = option(entry, list, seed, me, view) {
                 return Some(act);
             }
         }
@@ -207,8 +207,8 @@ fn awaiting(choice: &Choice, view: &View) -> Option<Motive> {
     strongest(choice, view, |entry| matches!(entry, Entry::Invite(_)))
 }
 
-/// The option `entry` names that is open to me now, if any.
-fn option(entry: &Entry, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
+/// The option `entry` of `list` names that is open to me now, if any.
+fn option(entry: &Entry, list: &[Entry], seed: Seed, me: EntityId, view: &View) -> Option<Act> {
     match entry {
         Entry::Offered(act) => {
             let feeding = matches!(act.as_str(), "eat" | "drink");
@@ -216,10 +216,10 @@ fn option(entry: &Entry, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
                 !feeding || item.is_some_and(|item| view.nourishing.contains(&item))
             })
         }
-        Entry::Buy => offered("buy", seed, me, view, |item| {
+        Entry::PickUp | Entry::Buy => offered(entry.act(), seed, me, view, |item| {
             item.is_some_and(|item| view.nourishing.contains(&item))
         }),
-        Entry::MakeRoom if view.hands_full && view.shops.values().any(|open| *open) => {
+        Entry::MakeRoom if view.hands_full && a_free_hand_would_feed_me(list, view) => {
             let held = |item| view.held.get(&item).copied().unwrap_or(0);
             let open = view.offers.iter().filter(|offer| offer.act == "put-down");
             let most = open
@@ -262,6 +262,11 @@ fn option(entry: &Entry, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
             .map(Act::WalkTo)
         }
     }
+}
+
+/// Whether food waits for a free hand: some shop is open, or some lies here and my list takes it.
+fn a_free_hand_would_feed_me(list: &[Entry], view: &View) -> bool {
+    view.shops.values().any(|open| *open) || (view.food_lies_here && list.contains(&Entry::PickUp))
 }
 
 /// The offer of `act` to take: complete, and naming a kind that passes.
