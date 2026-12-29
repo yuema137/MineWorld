@@ -19,7 +19,8 @@ extends SceneTree
 ##
 ## Then the budget itself, as published and smaller, with a key held and with two keys tapped in turn twelve times a second
 ## (#1158): a stride the budget refuses is held back. The body is never put back for it, nothing is asked before the server
-## said it would admit a request, and once the keys are let go the world has the body where it is drawn.
+## said it would admit a request, and once the keys are let go the world has the body where it is drawn, also when it is the
+## last report that was refused.
 
 const Town := preload("res://scripts/town.gd")
 const PlainProjection := preload("res://scripts/projection.gd")
@@ -228,6 +229,18 @@ func _budgets() -> void:
 	for case in held:
 		refused += case.refused.size()
 	_check(refused > 0, "no budget refused anything, so nothing was tried")
+	# the last report of a short press meets an empty budget; no key is held any more to send another
+	var before: Array[int] = []
+	Input.action_press("move_right")
+	for frame in 3:
+		await process_frame
+	Input.action_release("move_right")
+	for case in held:
+		before.append(case.refused.size())
+		case._in_hand = -1.0
+	await _rest(held, "the last report refused")
+	for i in held.size():
+		_check(held[i].refused.size() > before[i], "%s: the last report was not refused, so nothing was tried" % _named(held[i]))
 
 
 ## The keys are let go: soon after, the world has every body where it is drawn, and none was put back.
