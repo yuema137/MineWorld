@@ -59,6 +59,8 @@ async fn walk_to(address: std::net::SocketAddr, seat: &str, place: &str, at: (i3
         "{seat} sets out: {walked:?}"
     );
     client.walk_ended(me).await;
+    // Left, not dropped: the seat can be taken again at once.
+    client.leave().await;
 }
 
 /// Whether keys held for `seconds` at a refused doorway asked again, and at most every REPEAT_S.
