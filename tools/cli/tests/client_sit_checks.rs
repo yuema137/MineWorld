@@ -459,6 +459,19 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
     );
 }
 
+/// #1143: beside a doorway the third-person cameras stay on the player's side of the wall, and shorten their boom in
+/// small steps when the player turns or walks towards an edge
+/// (`clients/3d-spike/scripts/checks/camera_doorway_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_camera_beside_a_doorway_stays_with_the_player() {
+    run(
+        THREE_D,
+        "res://scripts/checks/camera_doorway_check.gd",
+        "camera_doorway_check: PASS",
+    );
+}
+
 /// #1149: a piece drawn by repeating a model, as Lakeside's bread racks, stays on the footprint the world gives it, and
 /// what stands on it stands on a board (`clients/3d-spike/scripts/checks/furniture_runs_check.gd`).
 #[test]
