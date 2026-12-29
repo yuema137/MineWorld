@@ -26,10 +26,10 @@ jobs:
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
         with: { version: "0.12.5", python-version: "3.12", enable-cache: false }
       - run: uv sync --locked --all-packages
-      - name: A name that matches nothing must fail this job (expected to be refused)
+      - name: A name that matches nothing must fail this job (it alone is reported)
         run: |
-          if uv run --locked --all-packages python named.py --collect tests/test_scope_selection.py::test_that_does_not_exist; then echo "::error::the check let a missing name through"; exit 1; fi
-          if uv run --locked --all-packages python named.py --collect tests/test_that_does_not_exist.py::test_x; then echo "::error::the check let a missing file through"; exit 1; fi
+          uv run --locked --all-packages python named.py --must-miss tests/test_scope_selection.py::test_that_does_not_exist
+          uv run --locked --all-packages python named.py --must-miss tests/test_that_does_not_exist.py::test_x
           uv run --locked --all-packages python named.py --collect
       - run: rustup toolchain install
       - run: cargo build --locked -p mineworld-cli
