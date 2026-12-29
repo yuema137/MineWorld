@@ -230,6 +230,19 @@ fn the_heads_lag_goes_by_the_games_time() {
     }
 }
 
+/// #1121: no drawn frame moves a person's hips or hands by a jump while they sit down on a chair or a stool, sit and get
+/// up: the body starts where the clip starts, and the arms' standing correction goes with the cross-fade.
+#[test]
+#[ignore = "starts Godot"]
+fn sitting_down_and_getting_up_draws_no_jump() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/sit_jumps_check.gd",
+        "sit_jumps_check: PASS",
+    );
+}
+
 /// #930: the player's body walks to a seat and turns before it sits, stops when the player asks to stand, and is at the sit
 /// point in the moment it is let go. A `stand` that is refused or lost is asked again at the next press (#1071).
 #[test]
