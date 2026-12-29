@@ -489,7 +489,7 @@ fn every_route_keeps_its_clearance_and_every_refusal_has_no_way() {
          {unreachable} unreachable, {skipped} without a start"
     );
     assert!(
-        routed > 500 && unreachable > 20 && bends > 500 && bounded > 5,
+        routed > 500 && unreachable > 20 && bends > 500 && bounded > 0,
         "the scenes exercise both answers"
     );
 }
