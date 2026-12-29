@@ -269,10 +269,11 @@ impl Room {
     /// no scene is built (step-11 SD-B6 step 2). Clear means: the centre's whole segment keeps a radius
     /// and a gap from the floor's edge (both ends do, and the shrunk floor is convex); the segment
     /// meets the open interior of no solid's footprint grown by a radius and a gap — the route
-    /// planner's own test (`blocks`), with a smaller margin than the planner's, so that every routed
-    /// stride is clear (`ARC-333` R3: an axis-aligned box round the segment made a diagonal stride past
-    /// a corner "not clear", and the sweep then stopped it a few millimetres short); and every other
-    /// person keeps two radii and a gap from the segment. This is the definition of the clear case, not
+    /// planner's own test (`blocks`), with a smaller margin than the planner's (`ARC-333` R3: an
+    /// axis-aligned box round the segment made a diagonal stride past a corner "not clear", and the
+    /// sweep then stopped it a few millimetres short); and every other person keeps two radii and a gap
+    /// from the segment, the same distance the planner keeps from a person it goes round (`ARC-75`
+    /// amendment 3). So a routed stride is clear of everything the plan knew. This is the definition of the clear case, not
     /// an approximation of the sweep: a stride that is not clear is swept.
     pub(crate) fn corridor_clear(&self, from: Point, to: Point, others: &[Point]) -> bool {
         let margin = PERSON_RADIUS.value() + GAP.value();

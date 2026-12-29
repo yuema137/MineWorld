@@ -674,6 +674,57 @@ mod tests {
         assert_eq!(nearest(past(509)), None, "no room");
     }
 
+    /// A new plan after a stop begins beside the person who stopped the walker, inside their boxes, and has
+    /// somebody else to go round behind them. From every side of the first person: one short step out that
+    /// touches nobody, then no leg nearer to either of the two than two bodies may be.
+    #[test]
+    fn a_walker_stopped_beside_one_person_goes_round_two() {
+        let at =
+            |x: i32, y: i32| LocalPosition::on_ground(Millimetres::new(x), Millimetres::new(y));
+        let shape: PlaceShape = serde_json::from_value(serde_json::json!({
+            "floor": { "min": { "x": 0, "y": 0 }, "max": { "x": 6_000, "y": 3_000 } },
+            "solids": [],
+        }))
+        .expect("a shape");
+        let (stopper, second, goal) = (at(2_500, 1_500), at(3_900, 1_500), at(5_400, 1_500));
+        for (dx, dy) in [(508, 0), (469, 195), (359, 359), (195, 469), (0, 508)] {
+            for (east, north) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let start = at(2_500 + east * dx, 1_500 + north * dy);
+                for people in [[stopper, second], [second, stopper]] {
+                    let RouteAnswer::Waypoints(route) =
+                        route_among(&shape, &[], start, goal, &people)
+                    else {
+                        panic!("there is a way round both from {start:?}");
+                    };
+                    let points: Vec<Point> = route.points().iter().copied().map(point).collect();
+                    assert_eq!(points.last(), Some(&point(goal)), "from {start:?}");
+                    assert!(
+                        length2(point(start), points[0]) <= i64::from(GROWN).pow(2),
+                        "a short step out: {start:?} to {:?}",
+                        points[0]
+                    );
+                    for person in people.map(point) {
+                        assert!(
+                            segment_clear_of(
+                                point(start),
+                                points[0],
+                                person,
+                                2 * PERSON_RADIUS.value()
+                            ),
+                            "the step out from {start:?} touches {person:?}"
+                        );
+                        for leg in points.windows(2) {
+                            assert!(
+                                segment_clear_of(leg[0], leg[1], person, APART),
+                                "{leg:?} comes nearer than {APART} mm to {person:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// M-3 (E-NW4): the café's front corner as 12d draws it — the bench's seat slab (2 360 … 8 020,
     /// 460 … 900) and the open door leaf (751 … 1 153, 0 … 746) against the front wall — with a person
     /// left by the resolver at (2 194, 260): R + GAP from the wall and from the bench's corner, inside

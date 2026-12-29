@@ -169,8 +169,13 @@ runs of 30 days it ended more walks `stalled` than 510 mm alone (32 against 25, 
 repair of how people choose seats). Eight runs do not show which is better; they show that the second try gains
 nothing here, so the simpler rule stands.
 
-**Not changed.** A walk whose end is where somebody already is still ends `stalled`; a walker with no way between the
-others is still shut in. `BodiesSystem` 14: routes change, and so the facts of every world where people walk
+**Still shut.** The two boxes reach farther than the disc between their arms, so a gap that a body fits through can stay
+shut. One such place is known: the seats at (3160, 2144) and (3648, 3060) of Market Town's café are 1,037 mm apart,
+two people need 1,020 there, and the boxes overlap. Of the walks that still ended `stalled` with a free end, a round
+body had a way in 3 of 4, and in 15 of 20 with the trial repair of the seats, all of them there (red team,
+2026-12-29). More boxes would not solve this in general; moving the table does (#943).
+
+**Not changed.** A walk whose end is where somebody already is still ends `stalled` (#1106). `BodiesSystem` 14: routes change, and so the facts of every world where people walk
 round each other; a save of version 13 is refused by name.
 
 **Evidence.** `systems/bodies/src/route.rs` `a_way_out_past_a_round_body_is_found_where_a_square_shuts_it`;
