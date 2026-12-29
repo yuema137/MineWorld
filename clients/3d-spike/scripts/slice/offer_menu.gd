@@ -300,7 +300,7 @@ func _draw() -> void:
 		if first == null and entry["enabled"]:
 			first = button
 	if first != null:
-		first.grab_focus.call_deferred()
+		MineWorldLateFocus.give(first)
 
 
 func _draw_panels() -> void:
