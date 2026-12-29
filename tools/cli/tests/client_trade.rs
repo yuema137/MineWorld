@@ -838,7 +838,7 @@ fn followed(client: &str, lines: &[String]) {
 async fn a_topic_is_followed_and_left_from_the_2d_board() {
     let (_variant, _save, mut world) = follower_of_nothing("trade-1045-2d").await;
     let steps = following();
-    let (status, lines) = play(world.address, "visitor", "trade-1045-2d", &steps, &[]).await;
+    let (status, lines) = play(world.address, "visitor", "trade-1045-2d-vera", &steps, &[]).await;
     assert!(status.success(), "the drive ends cleanly");
     followed("2D", &lines);
     world.kill();
@@ -849,7 +849,8 @@ async fn a_topic_is_followed_and_left_from_the_2d_board() {
 async fn a_topic_is_followed_and_left_from_the_3d_board() {
     let (_variant, _save, mut world) = follower_of_nothing("trade-1045-3d").await;
     let steps = following();
-    let (status, lines) = godot3d::play(world.address, "visitor", "trade-1045-3d", &steps, &[]);
+    let (status, lines) =
+        godot3d::play(world.address, "visitor", "trade-1045-3d-vera", &steps, &[]);
     assert!(
         status.success() && godot3d::passed(&lines),
         "the probe passes"
