@@ -183,28 +183,34 @@ async fn the_2d_walker_with_the_keys_submits_a_few_requests_a_second() {
             "{scale}x: no rate_limited under 10/80: {limited:?}"
         );
         // Every key `move` lies within STRIDE_M (1.9 m) of the one before it: the run-ahead clamp, under
-        // the server's MAX_STRIDE of 2 m (`PROTOCOL.md` §6.2).
-        let moves: Vec<(String, i64, i64)> = answers
+        // the server's MAX_STRIDE of 2 m (`PROTOCOL.md` §6.2). One the world refused (at the street's end) is no
+        // place the body was at: the next one starts where the world has it, so that pair is not measured.
+        let moves: Vec<(String, i64, i64, bool)> = answers
             .iter()
-            .filter_map(|(_, r)| requests.get(r["token"].as_str()?))
-            .filter(|request| request["action_type"] == "move")
-            .map(|request| {
+            .filter_map(|(_, r)| {
+                let accepted = r["result"].get("accepted").is_some();
+                Some((requests.get(r["token"].as_str()?)?, accepted))
+            })
+            .filter(|(request, _)| request["action_type"] == "move")
+            .map(|(request, accepted)| {
                 let to = &request["payload"]["payload"]["to"];
                 (
                     to["place"]["entity"].as_str().expect("a place").to_owned(),
                     to["local"]["x"].as_i64().expect("x"),
                     to["local"]["y"].as_i64().expect("y"),
+                    accepted,
                 )
             })
             .collect();
+        let measured: Vec<_> = moves
+            .windows(2)
+            .filter(|pair| pair[0].0 == pair[1].0 && pair[0].3)
+            .collect();
         assert!(
-            moves.len() >= 2,
-            "{scale}x: the keys reported moves: {moves:?}"
+            measured.len() >= 3,
+            "{scale}x: the keys walked on after accepted moves: {moves:?}"
         );
-        for pair in moves.windows(2) {
-            if pair[0].0 != pair[1].0 {
-                continue;
-            }
+        for pair in measured {
             let apart = ((pair[1].1 - pair[0].1) as f64).hypot((pair[1].2 - pair[0].2) as f64);
             assert!(
                 apart <= 1_901.0,

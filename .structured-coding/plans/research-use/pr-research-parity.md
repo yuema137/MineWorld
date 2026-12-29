@@ -343,6 +343,9 @@ record, as today.
     wall second, above ARC-97's sustained budget `R = 10` wherever a budget is set.
   - a5 therefore makes the report distance `max(0.5 m, drawn speed / 8 per s)`, capped at 1.9 m. At 12× that is about
     1.9 m and 8.5 requests per second: within `R`, and each request within `MAX_STRIDE`.
+  - Corrected by #1050: the body moves in steps, 0.27 m each at 12×, so a report asked for at 1.9 m came at up to 2.1 m
+    in 3D and was refused, and in 2D the run-ahead clamp dropped the step and the body stood still. The report now comes
+    before 1.9 m: at 1.7 m at the latest in 2D, one step short of 1.9 m in 3D.
   - **The ceiling this exposes:** with `MAX_STRIDE` 2 m per request and `R` 10 per second, no budgeted client can walk
     faster than 20 m/s of wall time. At 24× (32 m/s) the player's keys are therefore capped below everyone else's
     speed: about 0.8 m/s of world time.

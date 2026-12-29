@@ -436,11 +436,11 @@ func _press_through(wish: Vector3, step: float) -> void:
 
 
 ## The point the input wished the body at: a capsule cast from the body along
-## `press_dir` for `pressed_travel`, against walls only (`PRESS_CAST_MASK`).
-func intended_point() -> Vector3:
+## `press_dir` for `pressed_travel`, at most `most` metres, against walls only (`PRESS_CAST_MASK`).
+func intended_point(most: float) -> Vector3:
 	if press_dir == Vector3.ZERO or pressed_travel <= 0.0:
 		return global_position
-	var wished := press_dir * pressed_travel
+	var wished := press_dir * minf(pressed_travel, most)
 	return global_position + wished * _clear_share(wished, PRESS_CAST_MASK | (ART_LAYER if art_blocks else 0))
 
 

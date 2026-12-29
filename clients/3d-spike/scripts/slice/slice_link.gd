@@ -685,7 +685,9 @@ func _physics_process(delta: float) -> void:
 	if _since >= REPORT_GAP and _rests_unreported(at):
 		report_position(at)
 		return
-	var report_at := minf(REPORT_MOST, maxf(REPORT_DIST, Vector2(player.velocity.x, player.velocity.z).length() / REPORTS_PER_S))
+	var speed := maxf(Vector2(player.velocity.x, player.velocity.z).length(), player.pressed_travel / _since)
+	# One step short of the longest report: the body is a step farther when it is next asked about (#1050).
+	var report_at := minf(REPORT_MOST - speed * delta, maxf(REPORT_DIST, speed / REPORTS_PER_S))
 	if _since < REPORT_GAP or (flat < report_at and turned < REPORT_TURN):
 		return
 	report_position(at)
@@ -717,7 +719,7 @@ func report_position(place := "") -> String:
 	_last_yaw = player.rotation.y
 	_since = 0.0
 	if player.press_dir != Vector3.ZERO:
-		p = player.intended_point()
+		p = player.intended_point(_press_room(place))
 		press_reports += 1
 		print("[link] pressing into someone or something: reporting the wished stride, %.2f m past the body"
 			% Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length())
@@ -728,6 +730,15 @@ func report_position(place := "") -> String:
 		_location(place, local))
 	_tokens[tok] = MOVE_ACTION
 	return tok
+
+
+## How far past the body a press may be reported, metres: the wished stride goes on growing while nothing is reported,
+## and all of it from where the world last had the body has to stay a stride (#1050).
+func _press_room(place: String) -> float:
+	if correction.baseline == Vector2.INF or correction.baseline_place != place:
+		return REPORT_DIST
+	var ahead := _mm(to_world(place, player.global_position)).distance_to(correction.baseline) / 1000.0
+	return maxf(0.0, REPORT_MOST - ahead)
 
 
 ## Every request this connection sends, as the protocol module sent it: the
