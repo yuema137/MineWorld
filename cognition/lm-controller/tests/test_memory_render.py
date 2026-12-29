@@ -11,6 +11,7 @@ from memory_fixtures import (
     CAFE,
     CAROL,
     DEV,
+    PARK,
     arrived,
     conversation_ended,
     entered,
@@ -21,13 +22,14 @@ from memory_fixtures import (
     seat_view,
     spoke,
 )
-from mineworld_sdk.wire.contract import Observation, PerceivedEvent
-from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue
+from mineworld_sdk.wire.contract import Observation, PerceivedEvent, ProcessCause
+from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue, ProcessId
 
 from mineworld_cognition.controller.attributes import SelfAttributes
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.memory.ingest import IngestReport, ingest
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.retrieve import RecallQuery, retrieve
 
 
 def _rows(dump: bytes, table: str) -> list[dict[str, object]]:
@@ -151,6 +153,36 @@ def test_presence_of_others_is_ambient_and_mine_is_notable() -> None:
         "notable",
         1,
     )
+
+
+def _stride(event: int, at: int, place: EntityId) -> PerceivedEvent:
+    """Where a step of a walk took me: movement states one `arrived` a stride."""
+    walk = ProcessCause(process=ProcessId("46"))
+    return arrived(event, at, ALICE, place).model_copy(update={"caused_by": walk})
+
+
+def test_a_walk_across_a_place_is_one_line_and_not_one_for_each_stride() -> None:
+    # Entering is `person-entered-place`, stated once; where I stood at the start has no such fact.
+    with seat_view() as store:
+        ingest(store, names_of_everyone(), EventId("4"))
+        walk = [_stride(12 + n, 101 + n, PARK) for n in range(16)]
+        facts = [
+            arrived(5, 0, ALICE, CAFE),
+            _stride(10, 100, PARK),
+            entered(11, 100, ALICE, CAFE, PARK),
+            *walk,
+        ]
+        ingest(store, facts, EventId("27"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        held = [r for r in _rows(store.dump(), "l0") if int(str(r["event_id"])) >= 5]
+    assert [(str(r["event_id"]), str(r["gist"])) for r in held if r["salience"] == "notable"] == [
+        ("5", "I was at somewhere"),
+        ("11", "I went to somewhere"),
+    ]
+    assert len(held) == len(facts), "every fact is still held and citable"
+    day = [line.render() for line in page.lines if line.level == "L0"]
+    assert sum("I went to somewhere" in line for line in day) == 1, day
+    assert not any("arrived" in line for line in day), day
 
 
 def test_an_event_type_no_code_knows_is_remembered_generically() -> None:

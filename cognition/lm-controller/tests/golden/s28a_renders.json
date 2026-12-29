@@ -30,37 +30,37 @@
    {
     "point": 2,
     "through": "1563",
-    "sections": "c8ddf82e7e744014bf235a378ebcaa358e64a6b153087b4705338f85125c2334"
+    "sections": "34d909b2608d50f4fee107f68e359710e15cc18f5e4ae08ae83bec943870c02c"
    },
    {
     "point": 3,
     "through": "1743",
-    "sections": "ce6738347c06d15572e3f70835634d15afe51558527493434b02cf7c1cb18acd"
+    "sections": "698dc1bac9314fcb9fc2cc75ed0c805b1d317d0e6877caab940b56945ccee3c0"
    },
    {
     "point": 4,
     "through": "1890",
-    "sections": "12f7b0c911a40715d70a77fccc798989598465c4a524e96c1fa39144b3c56568"
+    "sections": "5a57360d807455cfe7e2d0700e04723964a684a4daeeb61fdf0c3c517cf6c77a"
    },
    {
     "point": 5,
     "through": "2083",
-    "sections": "da0e79f2a9c43a2cb64d629b5254d14168c0bdbeb1f9111feb3592a7a5bcd253"
+    "sections": "192889a1c201de004cad0c918880706f5d0e1b5f828a8de0ae8d1bd47b3a34c4"
    },
    {
     "point": 6,
     "through": "2248",
-    "sections": "f5b1688d9fe914c5780114d027adc59fe718a0cea9bc48ddecf68fd7d46060d0"
+    "sections": "2ce22ec668f791699532c8855fca867b3bd4cd6ea24afeb472010cf18a7583ad"
    },
    {
     "point": 7,
     "through": "2417",
-    "sections": "9a98bfe33fa95b13dcb332e814ed4ef89620128ae5a9c15ad414662d19075e67"
+    "sections": "342341e5134b65d6f13f2447bbe716c3b4b51bdef47260abb5e27787755c0838"
    },
    {
     "point": 8,
     "through": "2603",
-    "sections": "acccb32efe091f16fecd2148ce94bfc13eeb3594fa1c48ab4bed2967fcfbd783"
+    "sections": "b875349dff04f0d8129218544fc12d42de42b3fc004d58da99c575add3338845"
    }
   ],
   "bob": [
@@ -107,24 +107,24 @@
    {
     "point": 8,
     "through": "2606",
-    "sections": "00956d7be2c9c2beae9f13512311a7ea8ad7b9cb1e3558093257f986b40c945e"
+    "sections": "8873841192cf17056e4bf611e4a9a6b7f1a4e768aff63e9fc3381155cb33ea7a"
    }
   ],
   "carol": [
    {
     "point": 0,
     "through": "1196",
-    "sections": "57fa806be259d7f9280458b88a029f843c23d23fdd73f048507b8be876137945"
+    "sections": "5e94435586cb817f3e9cc56d64abdc4fdcdef68fdd42f55c3ee83ea822df3200"
    },
    {
     "point": 1,
     "through": "1360",
-    "sections": "c58a38741305cfdadf3cd81c4f53b9d01abac8a6cdff1adabb0869de615dc679"
+    "sections": "46b98d619cbf54041c94686a47421065121d10b6b8370f2c088f578e385b49d1"
    },
    {
     "point": 2,
     "through": "1552",
-    "sections": "c6782717606c9dbc9a147bce56fb91b37b0fd36d9f40a32ddc986b464e883df5"
+    "sections": "c0de4abbfa5d564ee4271a51ecc9516fa06f0bd3623ab90597508bf19d478937"
    },
    {
     "point": 3,
@@ -149,49 +149,49 @@
    {
     "point": 7,
     "through": "2425",
-    "sections": "2f146a879869305c90799861e7f91319b7e9c28658d84641b145bbae1b1a9db6"
+    "sections": "0291b26f7a085baebf63892b17458c97bb1561004081eba22f6905c764c5830e"
    },
    {
     "point": 8,
     "through": "2603",
-    "sections": "b0c77921955e13215ba8a291bb6d715c6907ef7e726efe19c97694566074eab1"
+    "sections": "4c391236e954ee4e85e1d851497d0f424ffab986fc366239135ba3baa51f059e"
    }
   ],
   "dev": [
    {
     "point": 0,
     "through": "1196",
-    "sections": "c670e80abd5e4b3200dcc564e37798dc648baf9b8a8e320b1cd689db72235633"
+    "sections": "b935195428aaa5b6ffc815cf890fd03ef14f04ef95cb5547650b2471cff8634b"
    },
    {
     "point": 1,
     "through": "1360",
-    "sections": "a8c9250f2b689251e2c96410761398d65af867b529d50d0e96a04e19abc4099e"
+    "sections": "d1cd74720d26477d8550b5a71d4b31ec605e9c9c4465b37837cd0b4b7ee74219"
    },
    {
     "point": 2,
     "through": "1560",
-    "sections": "3d4798bbfe35d66b74c316f08c3509c6ba8772d86b6ed0ad5873911396312058"
+    "sections": "50a42cf8d81321bbf3d85163183c35eeb8faeee3d95884de58e871972df5b9a7"
    },
    {
     "point": 3,
     "through": "1725",
-    "sections": "b56dcbce24848ee721e5e0b61ddcbfd37b5e0a1fd6589edcf426c1655b3ecdd2"
+    "sections": "1591b3ab6130d1d90ffb2e1a71564872e9ba2f422760c1cb23a407ff12acce4a"
    },
    {
     "point": 4,
     "through": "1890",
-    "sections": "b05eb4ac6d4f8e4389366b6294923a378600dab8cfe23ecdae1808569d3adf4b"
+    "sections": "0d8ad48ef614175bf26989d0292ead61f57a6aeb7bb6fb37f94f1883e966a513"
    },
    {
     "point": 5,
     "through": "2077",
-    "sections": "7937e6e66f17055c7acf9abc38189529f17328282ecd1d65608067e111ea40ea"
+    "sections": "dfcce60e1a80fce16e128f70300d373e421c30350e6617ad79403022d841b0a4"
    },
    {
     "point": 6,
     "through": "2248",
-    "sections": "13b75d5cd0fe5c60715438cdc193edb023daf544873714fcd7be95e0a9fbae25"
+    "sections": "e91a7a3c02d556b45a04b2ffa972f45c10743991301cc7da86652ff00c551684"
    },
    {
     "point": 7,
@@ -201,7 +201,7 @@
    {
     "point": 8,
     "through": "2603",
-    "sections": "a3e6d73ff2ab2fd4fb2ed44e3fb8c59d33f3434f5a29e4a480af1c4311c64a6d"
+    "sections": "489f902ab98fa02c8564ddb39d45c84cc07cc9457725f2b69a939bc0fd84a1fa"
    }
   ],
   "erin": [
@@ -228,12 +228,12 @@
    {
     "point": 4,
     "through": "1890",
-    "sections": "d70fa5de6222217a118c92c7011ddc4571a37e87012c7f5a8c99c2fed18d5412"
+    "sections": "2aa5cd7644741dace0c765db96de040a818381815a9523e06dae9e5823ac286c"
    },
    {
     "point": 5,
     "through": "2083",
-    "sections": "f29ac89e5f11537ada1f8c9423a49f98b1220df5347ee2e9e0991cd7e1e47631"
+    "sections": "b7e5cfd524fc744d0a78b391634fd137bba96a861751f2a9fed57415f755cae3"
    },
    {
     "point": 6,
@@ -243,24 +243,24 @@
    {
     "point": 7,
     "through": "2421",
-    "sections": "5d5680a27eec5ce948f16a5f00b2647ae5499f9c90ba516bc61abbb38e665e3c"
+    "sections": "bd8e815396bf342819a804eef3f84af427f90c7aa63adada4fe02114e8d60f64"
    },
    {
     "point": 8,
     "through": "2595",
-    "sections": "722160dd2e0880f01ad2e8e8c81a96b9e10a5598b25997b36fc22aa90f771aeb"
+    "sections": "afb8b59e1e3b48b31ef1706e721ed40d2d95794060b797dd21245f59154d6710"
    }
   ],
   "felix": [
    {
     "point": 0,
     "through": "1196",
-    "sections": "26212f14c67f6d89ea780835d5393ef7b493dadc43188f0060739ca86a489193"
+    "sections": "15bb58bb5285d93f979450dbaba646b901a50cbc400ada53ddbe0fb6c15f775b"
    },
    {
     "point": 1,
     "through": "1360",
-    "sections": "1d856e0d76ab43c99f641eb2634d64c886194d782b262fedd378a12fcf21c3f0"
+    "sections": "b005f8da07044f92c135bf410d4d4ed5aca0f3a69447532fbfd3e3e5d0b0920e"
    },
    {
     "point": 2,
@@ -275,39 +275,39 @@
    {
     "point": 4,
     "through": "1890",
-    "sections": "2ca47c9689466d5d4b36a64a522f3c14cfa94359ed56122482b7e04ad145e261"
+    "sections": "502e3e048d0a6fffe92d9ab001fc3f4b4018b58090e4ea0e80d5a7ee0264957c"
    },
    {
     "point": 5,
     "through": "2083",
-    "sections": "1dacfbae9fa5bf38eacb4705d1d49498299bd0f69e47f5c5f2fc55f3b3fd7855"
+    "sections": "88d7343b34e1c8486deda4ebf47cf84b99c773d8e8f4f60c1224d3026f61afe0"
    },
    {
     "point": 6,
     "through": "2239",
-    "sections": "0c36e3619cdf960570a49bf77384782a155f2baf19906e3e51179ea1bd508321"
+    "sections": "d174e451b035f53e5921b1daaa460bf04f1fa87df3f28b6ed7e706e77176e3dd"
    },
    {
     "point": 7,
     "through": "2417",
-    "sections": "34df8b6ca486558edab9c7ae75b2f773a988572987a3b090756c1242bbc309b2"
+    "sections": "6e670d0edb59ca2987b3be74385d1a758ccd1e6f9bb36e454ef4bc0e16cfb9e4"
    },
    {
     "point": 8,
     "through": "2603",
-    "sections": "64373645c80782a7e45e14fe378668a9c3e857fa5aee8a6c9a22b24032c97459"
+    "sections": "27ddd99e9d42986d604cce783a3cc5a20658f7d74606be12a284a07408cdb913"
    }
   ],
   "grace": [
    {
     "point": 0,
     "through": "1201",
-    "sections": "b1f3b47f47f51ebec85efcc6c385ca61b021371bb654ffcd88c2246abe008bac"
+    "sections": "54ee2ffc13c37c3c6d8fb86516a3d8af83f8ab2aa65b4fc03d2c11ea896131a0"
    },
    {
     "point": 1,
     "through": "1360",
-    "sections": "8f91e104188f921e9e4956b32b3468083470fa83e80457399ae9b6760766a832"
+    "sections": "a813d32469d5f500139854fc5c8d5d5a069f75acd2f32c6693d7a44dba0d9a00"
    },
    {
     "point": 2,
@@ -322,12 +322,12 @@
    {
     "point": 4,
     "through": "1890",
-    "sections": "5856a0de9025178b2daa1bf45da6bc6622c4c384364886edccece5327f68467a"
+    "sections": "9b305e7c34f2719d4add2bf4c3bb7e231749486554ffda092b510499f18005ba"
    },
    {
     "point": 5,
     "through": "2078",
-    "sections": "16f9b00b0c1528d0ee00d2668b1014b9477a9ba6eb9d17c52ac4efd76db3dde2"
+    "sections": "ce3ee65383e6c01543fe04ef7d2370a5d54bc5ce62c5f6e344528df68d355b8e"
    },
    {
     "point": 6,
@@ -349,12 +349,12 @@
    {
     "point": 0,
     "through": "1201",
-    "sections": "9c2b43e7cf8124e42e97768bd826ba070c2d6fbcb0b0e4dc44b575bdc678c317"
+    "sections": "cbf4ea26ed67af60da66e9aa2e37d1676327ca51b0a65a6a25c055783e429713"
    },
    {
     "point": 1,
     "through": "1360",
-    "sections": "cf4938d577d6aa7c7eee87a7f50545fcfbe0d8845823b96189bcb88059126aea"
+    "sections": "23526faea6dc5e87709344acbcd7769e3c369b9dae9dd45640d4e608638d150b"
    },
    {
     "point": 2,
@@ -379,12 +379,12 @@
    {
     "point": 6,
     "through": "2250",
-    "sections": "5a4475104f6e570c0ea68f60426357c75caf5d0a19b681b887f4199775bf1947"
+    "sections": "bb6abf495ae2a1929dd101944ad9d80a289d5bdeaae0cffff255c11db55a38f6"
    },
    {
     "point": 7,
     "through": "2421",
-    "sections": "af5385311ec0e5bff0e97d6a10dbd3164c5e91145c0fd88c22f961a3e0d33e3d"
+    "sections": "1863d45478762833ae7175601575825816a945f12e0f4aada73ad7d2d5288fa2"
    },
    {
     "point": 8,
@@ -401,22 +401,22 @@
    {
     "point": 1,
     "through": "1364",
-    "sections": "2c96ef075fd7aeda4d7b0949ce509471b5bf32f17b41b255e56d998c89b189af"
+    "sections": "9066747370585a091ab2c579edd88e50c669f2d6e907d20e6bef7107690f50dd"
    },
    {
     "point": 2,
     "through": "1560",
-    "sections": "ebeb876265401d4a9050f26daf5b1b419adcb221b3f29f2944b7c083c95056b4"
+    "sections": "be8fde9c3355e5824bd791b4d9a1ea7f97292aa28f181d6231603737496b1189"
    },
    {
     "point": 3,
     "through": "1725",
-    "sections": "8bccac13f42a427a6cce2482c221a322b5846e1ee60a459c108105292f3b3bde"
+    "sections": "8d2a5b1861e99543ea64725ed38e67e89aef24d834e4b00a0f1a51cd5faff785"
    },
    {
     "point": 4,
     "through": "1890",
-    "sections": "0e92349dd8024d028cecd2a5cc0728b9cadb0ddb0cf36e62a7bf48908d6769ae"
+    "sections": "69b68e1e67a85caccf93130f3e0e6a5e2bde3ff753421afa35baea35ff0f4359"
    },
    {
     "point": 5,
@@ -426,17 +426,17 @@
    {
     "point": 6,
     "through": "2248",
-    "sections": "31737eaff8e6d0209740537e0ab94183434a21da70232341b6c8bcafb55946c3"
+    "sections": "0575fed8605d84a3e3542c97d5d256b1ed3af7078e22fea5a63e738d59a7a6bc"
    },
    {
     "point": 7,
     "through": "2417",
-    "sections": "26aaff423182df9c7d01419583c424e4262ab80f7f6719c2b72baefa298ce985"
+    "sections": "c3d2753d00fb60908c184c404db2bb54b489e6d457a6cd8c1e789101a7e4770c"
    },
    {
     "point": 8,
     "through": "2603",
-    "sections": "19e7e77b71dd7e9323564f27101870a0c253dc681d6da22eb22f3ea0c3c1e173"
+    "sections": "f1fa281a0bb2a3e6387f55e5a311f48ddd4b3d27432eaa0a7eb9749ec7c9485b"
    }
   ],
   "jun": [
@@ -448,7 +448,7 @@
    {
     "point": 1,
     "through": "1378",
-    "sections": "f031c13274eec70f383b035f4a12fec748aeb47e1e21b7c70d75be21ebe3b313"
+    "sections": "e080c567beb945b0b5fdcd970b81de25681b65b708d89e3651e15865efa962d2"
    },
    {
     "point": 2,
@@ -463,7 +463,7 @@
    {
     "point": 4,
     "through": "1890",
-    "sections": "5c415c2b23a3daa1b7cea7275dcb38e08d1ed8f62190fd3afa2841ce1b51b16e"
+    "sections": "e3f3b8a6cfcd3590bda6a9f5089d7a2475b3995df345a40e67d3be4a3ed11f85"
    },
    {
     "point": 5,
@@ -473,17 +473,17 @@
    {
     "point": 6,
     "through": "2248",
-    "sections": "c943672e3bd9cd64f3b5bb7a126bc49434ef56cb41304677215cd187ddbd4216"
+    "sections": "580ef0b2781e50248dfa82dfd5902f9804c709514dff004ace1d7d4e14838810"
    },
    {
     "point": 7,
     "through": "2417",
-    "sections": "60f642e13a9d3b6bcb058a015dfcd356d12fa33f6b53da9ca640d549595dacbc"
+    "sections": "a10d3506859763317e63b051392c416a1395e4ab6781afcdee1b67999a49ef3b"
    },
    {
     "point": 8,
     "through": "2603",
-    "sections": "0903185a807118c418f088eed402d73f4ce506d9275e41eeb5ab3ae727e0c29a"
+    "sections": "cf15a07f15bef19127627656391c3d3f0a7e22115eddc1c8e74e6eb05981e26e"
    }
   ],
   "kofi": [
@@ -505,12 +505,12 @@
    {
     "point": 3,
     "through": "1736",
-    "sections": "7a5deaff8b05854f9eebed61b447b8e8dace2ff505339282c20ab91e88b18218"
+    "sections": "3dfeead0e9fa3ccf80cd7ea487c8b9072b599056de1a28e0e3b36e7db2de43c0"
    },
    {
     "point": 4,
     "through": "1890",
-    "sections": "59834ada1b528f5e14b6ecf099b6f25f1896a05dd58f7c36b0ce8b15662525f3"
+    "sections": "775ba9b2351edf1b20f1422625cef031bc1affacbf9ac349f73d609d6ab5045c"
    },
    {
     "point": 5,
@@ -520,17 +520,17 @@
    {
     "point": 6,
     "through": "2250",
-    "sections": "e9f881cc04d5c8bfe045ec879490d2fedb8975af668d8e27c197d55f67663147"
+    "sections": "5ec9722606627dcac30fe4422db9f9de0592b6e46ea9025d70cc4a31405d2454"
    },
    {
     "point": 7,
     "through": "2421",
-    "sections": "16b77fc4d9c3b6814330e5166d3fcffa4e425ba5fe13db923d88b46df1a0edfa"
+    "sections": "1c1e11b3fb04f6cf957f8045c2ccc7a39b006fa0a7403a62fd69c3ac90f13b67"
    },
    {
     "point": 8,
     "through": "2603",
-    "sections": "6b5d14eb8ea295e2b3fba6054eff5446090f8b04950965d33074b6d30ad5566d"
+    "sections": "93b15cdb3972f60175c028eaf3da11bac8d80ae1b483d453fcd4c451ce5914a4"
    }
   ],
   "lena": [
@@ -542,42 +542,42 @@
    {
     "point": 1,
     "through": "1360",
-    "sections": "ac83ad080d96da5da83d8ca34a1d53b24fa028d8f99c428739b5ce8af6b8d1a7"
+    "sections": "a531fd7b664aece670f40b95b3424d2754427fa4ad8e53aab19e5477fc73ddef"
    },
    {
     "point": 2,
     "through": "1552",
-    "sections": "c4435a66dba89731f5975b9d9a4ff94e3c1c788fed8de8ab5f90588ed4211b46"
+    "sections": "330b80f968b59684bf2000bfabf38be58f8bd942170596c972fd029a6ee6666a"
    },
    {
     "point": 3,
     "through": "1725",
-    "sections": "be1ed014deca970d7db52e7652ea7f1b15ef85c11371e47005424804b8e058be"
+    "sections": "f173d53297c704fb05609e6a277b4fc803bae868ecf9b60cb9f8fa4edbc63d43"
    },
    {
     "point": 4,
     "through": "1890",
-    "sections": "2ce9f0652dc10ac51e5fab7d2edb22c76e20aad38c56f80d162b7a83183ea57d"
+    "sections": "25310ecd2b02e7ce4ba655c7eb480859e9046ddcf1d1c064e80f86ab3d8f6975"
    },
    {
     "point": 5,
     "through": "2077",
-    "sections": "b021e14e0ff27d54bfabe237ae6372e298828fd56febe010e0f169f6c2057b98"
+    "sections": "3920b5ff393c43d783932b2539fdba12798974cfe922039382cb73f532107d04"
    },
    {
     "point": 6,
     "through": "2248",
-    "sections": "8745c1cb4b54bbd921bbc93d648cf89002539246aeec8326211d5ff7bec333e9"
+    "sections": "d842af90cd4efc557cea12fc4b806b581439c06a74bb85687424730015fa421d"
    },
    {
     "point": 7,
     "through": "2421",
-    "sections": "bc8902438a0644722dac8f74bd2fd2061ed84d690873eae691e747fe8695a33a"
+    "sections": "6589cf96978127af0c73883ef8ac6c32ee9bfc6cbae15837977d3e1783930f61"
    },
    {
     "point": 8,
     "through": "2606",
-    "sections": "f570466549fbfd444922b060fcf139a83c1d657d4c72424186a957d0040bac22"
+    "sections": "122c3350a561060d26a74ecdd69bd19d40c4621827258ae8a03abe5d711c5032"
    }
   ]
  },
@@ -644,7 +644,7 @@
     "trigger": "end",
     "passes": 0,
     "forced": 0,
-    "sections": "d24bff9069364cf933e4cda6d5ac01b9fb371b6b62b69db2d31975750c7deceb"
+    "sections": "4bf8fff927bd4fb58c2c70ea44243c95bfd2b0d66d178a03d66d33a70650d7f7"
    }
   ],
   "bob": [
@@ -709,7 +709,7 @@
     "trigger": "end",
     "passes": 0,
     "forced": 0,
-    "sections": "2c340020b6a8327c75e9e36ed7f11cd73ca8eaf17bcfdf56fcdd8f5aaf293cda"
+    "sections": "87d006cd242aafc809d3f5b0314bdcfc488128df47d526a1b3b53bbb92d01d37"
    }
   ],
   "carol": [
@@ -783,21 +783,21 @@
     "trigger": "00000000000000001196",
     "passes": 1,
     "forced": 0,
-    "sections": "3fe972cf272d1e2bca6a0f50c5cd5376dec228e9eb4760e82aa572dd9668fc5e"
+    "sections": "195c89d1215a00c1c4f9cd241a8f774fda6327460650067879bc477489cbfa8c"
    },
    {
     "point": 1,
     "trigger": "00000000000000001360",
     "passes": 1,
     "forced": 0,
-    "sections": "5ff90282dc4b43bf555f7924596d030a77ae4d73c06ed707ef891391696e1fb9"
+    "sections": "626c8ded23b3611642ed9ff823015d45855ff44b8d6864a498dd4543e9fa69da"
    },
    {
     "point": 2,
     "trigger": "00000000000000001560",
     "passes": 1,
     "forced": 0,
-    "sections": "f77aa6a78ee6e7c5b0345ab98ed2dad6206ef31eea2817539248890e2b754fba"
+    "sections": "35f4a471b9b5d225d589719078cb19e52f09bed73dfd52015ba8f5c3e6efc655"
    },
    {
     "point": 3,
@@ -839,7 +839,7 @@
     "trigger": "end",
     "passes": 0,
     "forced": 0,
-    "sections": "f118ca324ebd84064a3577c6fd474476ac95dafd8dc36463f9c1cf13d3b59873"
+    "sections": "2be8fc5ac33f4ffdea47c10a3c271ff53284320ac90823081e04989209e4982d"
    }
   ],
   "erin": [
@@ -969,7 +969,7 @@
     "trigger": "end",
     "passes": 0,
     "forced": 0,
-    "sections": "db7a513a3a28dc6ab64a20d31bf9d0188f2964c9ea18544dcc19c4bad1660dbd"
+    "sections": "117083c2dfbc93facbc61ab2969c220b741525bec63d713acac2b3b9b3d7c39a"
    }
   ],
   "grace": [
@@ -1201,7 +1201,7 @@
     "trigger": "00000000000000001890",
     "passes": 1,
     "forced": 0,
-    "sections": "e53a9c3bcf2fc3f522b1f225db5ad02e19b741296f96083e2c48d46f9eac71a2"
+    "sections": "e6a24daaed206f11a7f5206e1047891097f58295f72bd545172cbc614172d77b"
    },
    {
     "point": 5,
@@ -1229,7 +1229,7 @@
     "trigger": "end",
     "passes": 0,
     "forced": 0,
-    "sections": "b6eed3ce7da6b31e028182288ba6055673265441636ee064a09f37fd53cf546e"
+    "sections": "d4bdb28d1f5f91c1d1f035f1fa99dda1862b6c9345722c0888652063c5c40234"
    }
   ],
   "kofi": [
@@ -1359,7 +1359,7 @@
     "trigger": "end",
     "passes": 0,
     "forced": 0,
-    "sections": "2d85fc253ab06f24014cf10a13fa9f1e04e6c7d38e6372d968037d7cf9d767e4"
+    "sections": "bf8e488a1293d903cd4549e065d7e9c03ce85f11eb9f21d503d4379c0c0873d4"
    }
   ]
  },
@@ -1369,94 +1369,94 @@
    "trigger": "00000000000000001834",
    "passes": 1,
    "forced": 0,
-   "sections": "a61d645e43f67012702ddec5cfb8ec3b3f7f46abb18a01ee84ae21a25d425e16"
+   "sections": "27aa9f9ddb668f01af89721be890bfc0cfdf401e504af7f26091af34bb26de7e"
   },
   {
    "point": 1,
    "trigger": "00000000000000002642",
    "passes": 1,
    "forced": 0,
-   "sections": "13ce29352f3c66935ecb46f7b310db4b300311f77e54da92128b3b63577baff5"
+   "sections": "6bfa2c2918bc77b9fc7565c9738fb6a08e02b61981f47b916417d3395c715180"
   },
   {
    "point": 2,
    "trigger": "00000000000000003452",
    "passes": 1,
    "forced": 0,
-   "sections": "4f4e6aa1418a485f2afce40d7ed7ae90147e919cd31799c5d9fd77cb0570cc76"
+   "sections": "09c5c5b102e8db98b21c96b43275133e258118fb6438f7bddf93c81650b0e4ba"
   },
   {
    "point": 3,
    "trigger": "00000000000000004237",
    "passes": 1,
    "forced": 0,
-   "sections": "700b384c8ca53c1db1b371422cc9da2dada9b64ccf6a78a05e175574cb4733db"
+   "sections": "f999fb4ea4e34148cc55ba2398deebefd27698276eb21b9bb30b7c5f12fe87c6"
   },
   {
    "point": 4,
    "trigger": "00000000000000005109",
    "passes": 1,
    "forced": 0,
-   "sections": "13ca65356488f36854db4f361e377a334336fb026025049d2af85ab8a1cec43b"
+   "sections": "8dcea24c2df19c04904179b38a2294473eee528d82e2b8c0c08e51bb2937abec"
   },
   {
    "point": 5,
    "trigger": "00000000000000005915",
    "passes": 1,
    "forced": 0,
-   "sections": "84ed9d5f393e9b120ce36f03537f16a7f94ebaf3f8bdca1863c577c6134a22b1"
+   "sections": "268d71036f19e403c7fc1ee7f895f4cb31f74d1522436e1c085828903d63f658"
   },
   {
    "point": 6,
    "trigger": "00000000000000006699",
    "passes": 1,
    "forced": 0,
-   "sections": "7d4a20cf16645ba80f51caa7bfbcfb7d6dc616093dc02d1a5e722dc071fba512"
+   "sections": "89cb7d0cb19371dd2a298180ebbaf35b8d2853a3822fed7de86c82be16a28c2e"
   },
   {
    "point": 7,
    "trigger": "00000000000000007511",
    "passes": 1,
    "forced": 0,
-   "sections": "cad6d6b8afbc8cdf734d08445058140f5e051e0ff973ced02cec09f26cf48c6f"
+   "sections": "c7f718cba192573bb75037e1e34b85dd85be91f07bdf2cfba1b8fbf9ec3b42b3"
   },
   {
    "point": 8,
    "trigger": "00000000000000008307",
    "passes": 1,
    "forced": 0,
-   "sections": "fc817c6cb00514f346550ea398319cdb87ce95066ebf2129f941315b6be9f7ce"
+   "sections": "83c11fae3c0669684f89cc4274d7b86a489ff9d2fa204fc4af65d43d4b4027f6"
   },
   {
    "point": 9,
    "trigger": "00000000000000009120",
    "passes": 1,
    "forced": 0,
-   "sections": "9e38feda06a5ef470465277ba26b068073a448b83838f0391aca8b4ab1cc7b4a"
+   "sections": "bac5a41071eb1b56c1fc30486a48bc84f29221077dece176314f441431740d3b"
   },
   {
    "point": 999,
    "trigger": "end",
    "passes": 0,
    "forced": 0,
-   "sections": "bec05360b40c80c707b2d66f9c06fe19cd969703d7729495ba0cd662d6689a1f"
+   "sections": "a32db652669c1aabfa5ad0132f9531a09909d35f11aeafcc89c6d4d52f74879d"
   }
  ],
  "samples": [
   {
    "seat": "alice",
    "query": "0",
-   "text": "People I know:\nHana: met on day 1, last seen day 10, met 30 times, 3 exchanges. [#1008,#2595]\nDev: met on day 1, last seen day 10, met 28 times, 4 exchanges. [#1004,#2572]\nCarol: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1003,#2555]\nJun: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1010,#2575]\nKofi: met on day 1, last seen day 10, met 25 times, 10 exchanges. [#1011,#2461]\nLena: met on day 1, last seen day 10, met 25 times, 5 exchanges. [#1012,#2602]\nErin: met on day 1, last seen day 10, met 23 times, 3 exchanges. [#1005,#2584]\nFelix: met on day 1, last seen day 10, met 23 times, 6 exchanges, friend. [#1006,#2398,#2603]\nBob: met on day 1, last seen day 10, met 21 times, 6 exchanges. [#1002,#2603]\nGrace: met on day 1, last seen day 10, met 21 times, 6 exchanges, friendly. [#1007,#1442,#2600]\nIvan: met on day 1, last seen day 10, met 16 times, 2 exchanges. [#1009,#2602]\nOona: met on day 3, last seen day 10, met 7 times, 5 exchanges, close friend. [#1364,#1603,#2557]\nQuinn: met on day 1, last seen day 10, met 5 times, 2 exchanges. [#1029,#2584]\nNils: met on day 1, last seen day 10, met 5 times, 1 exchange. [#1179,#2595]\nMara: met on day 2, last seen day 8, met 5 times, 2 exchanges. [#1228,#2128]\nsomeone: met on day 1, last seen day 9, met 4 times, 1 exchange. [#1037,#2356]\nRecent weeks:\nWeek 1: 54 episodes, mostly at somewhere; most often with Dev (23), Hana (22), Felix (19); first met Bob, Carol, Dev and others. [#1001-2074]\nEpisodes I remember:\nDay 10, 13:32–14:42, somewhere: with Lena, Erin, Jun; 2 notable moments, 0 mine; 1 other came and went; Jun said to Lena: «été tomorrow garden letter market été coffee garden noon été river 雨 umbrella coffee tomorrow music…» [#2506-2528]\nDay 9, 11:26–12:36, somewhere: with Erin, Hana, Lena and someone else; 3 notable moments, 0 mine; 2 others came and went; Lena started talking with Grace [#2296-2306]\nDay 9, 10:16–10:44, somewhere: with Bob, Dev; 2 notable moments, 0 mine; Bob said to Dev: «café river rain tomorrow noon letter umbrella été coffee bread market tomorrow umbrella été market…» [#2280-2288]\nDay 8, 19:50–20:46, somewhere: with Bob, Carol, Hana; 3 notable moments, 1 mine; Carol started talking with Hana [#2225-2238]\nDay 8, 17:30–17:30, somewhere: with Dev, Felix; 1 notable moment, 0 mine; Dev said to Felix: «bread 雨 garden music café music lamp été rain garden umbrella zeppelin coffee coffee letter café ca…» [#2205]\nDay 8, 16:34–16:48, somewhere: with Grace, Hana; 2 notable moments, 0 mine; Hana said to Grace: «lamp garden zeppelin bread market zeppelin coffee lamp été noon tomorrow rain letter umbrella marke…» [#2188-2192]\nDay 8, 15:52–15:52, somewhere: with Jun, Kofi; 1 notable moment, 0 mine; Jun said to Kofi: «bread lamp umbrella été 雨 lamp music letter umbrella market été garden café market coffee river riv…» [#2183]\nThe last day:\nDay 10 19:50: fished at somewhere, with Hana, Lena, Nils [#2595]\nDay 10 19:22: lamp-lit at somewhere [#2590]\nDay 10 19:08: Felix said to me: «coffee coffee market lamp garden umbrella zeppelin coffee lamp letter music été river lamp music ga…» [#2585]\nDay 10 18:54: fished at somewhere, with Erin, Grace, Quinn [#2584]\nDay 10 18:26: fished at somewhere, with Jun, Ivan, Nils [#2575]\nDay 10 18:12: Bob now feels close friend towards Dev [#2572]\nDay 10 17:44: I learned the name Nils [#2563]\nDay 10 16:48: I learned the name Oona [#2557]\nDay 10 16:34: Carol now feels friendly towards Jun [#2555]\nDay 10 16:20: Hana started talking with Felix [#2552]\nDay 10 15:24: lamp-lit at somewhere [#2541]\nDay 10 12:50: I arrived at somewhere [#2501]\nDay 10 12:08: Bob said to Erin: «rain garden umbrella» [#2492]\nDay 10 11:54: Carol said to Ivan: «river market été bread letter river lamp bread music music bread river music river river été music…» [#2488]\n"
+   "text": "People I know:\nHana: met on day 1, last seen day 10, met 30 times, 3 exchanges. [#1008,#2595]\nDev: met on day 1, last seen day 10, met 28 times, 4 exchanges. [#1004,#2572]\nCarol: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1003,#2555]\nJun: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1010,#2575]\nKofi: met on day 1, last seen day 10, met 25 times, 10 exchanges. [#1011,#2461]\nLena: met on day 1, last seen day 10, met 25 times, 5 exchanges. [#1012,#2602]\nErin: met on day 1, last seen day 10, met 23 times, 3 exchanges. [#1005,#2584]\nFelix: met on day 1, last seen day 10, met 23 times, 6 exchanges, friend. [#1006,#2398,#2603]\nBob: met on day 1, last seen day 10, met 21 times, 6 exchanges. [#1002,#2603]\nGrace: met on day 1, last seen day 10, met 21 times, 6 exchanges, friendly. [#1007,#1442,#2600]\nIvan: met on day 1, last seen day 10, met 16 times, 2 exchanges. [#1009,#2602]\nOona: met on day 3, last seen day 10, met 7 times, 5 exchanges, close friend. [#1364,#1603,#2557]\nQuinn: met on day 1, last seen day 10, met 5 times, 2 exchanges. [#1029,#2584]\nNils: met on day 1, last seen day 10, met 5 times, 1 exchange. [#1179,#2595]\nMara: met on day 2, last seen day 8, met 5 times, 2 exchanges. [#1228,#2128]\nsomeone: met on day 1, last seen day 9, met 4 times, 1 exchange. [#1037,#2356]\nRecent weeks:\nWeek 1: 54 episodes, mostly at somewhere; most often with Dev (23), Hana (22), Felix (19); first met Bob, Carol, Dev and others. [#1001-2074]\nEpisodes I remember:\nDay 10, 13:32–14:42, somewhere: with Lena, Erin, Jun; 2 notable moments, 0 mine; 1 other came and went; Jun said to Lena: «été tomorrow garden letter market été coffee garden noon été river 雨 umbrella coffee tomorrow music…» [#2506-2528]\nDay 9, 11:26–12:36, somewhere: with Erin, Hana, Lena and someone else; 3 notable moments, 0 mine; 2 others came and went; Lena started talking with Grace [#2296-2306]\nDay 9, 10:16–10:44, somewhere: with Bob, Dev; 2 notable moments, 0 mine; Bob said to Dev: «café river rain tomorrow noon letter umbrella été coffee bread market tomorrow umbrella été market…» [#2280-2288]\nDay 8, 19:50–20:46, somewhere: with Bob, Carol, Hana; 3 notable moments, 1 mine; Carol started talking with Hana [#2225-2238]\nDay 8, 17:30–17:30, somewhere: with Dev, Felix; 1 notable moment, 0 mine; Dev said to Felix: «bread 雨 garden music café music lamp été rain garden umbrella zeppelin coffee coffee letter café ca…» [#2205]\nDay 8, 16:34–16:48, somewhere: with Grace, Hana; 2 notable moments, 0 mine; Hana said to Grace: «lamp garden zeppelin bread market zeppelin coffee lamp été noon tomorrow rain letter umbrella marke…» [#2188-2192]\nDay 8, 15:52–15:52, somewhere: with Jun, Kofi; 1 notable moment, 0 mine; Jun said to Kofi: «bread lamp umbrella été 雨 lamp music letter umbrella market été garden café market coffee river riv…» [#2183]\nThe last day:\nDay 10 19:50: fished at somewhere, with Hana, Lena, Nils [#2595]\nDay 10 19:22: lamp-lit at somewhere [#2590]\nDay 10 19:08: Felix said to me: «coffee coffee market lamp garden umbrella zeppelin coffee lamp letter music été river lamp music ga…» [#2585]\nDay 10 18:54: fished at somewhere, with Erin, Grace, Quinn [#2584]\nDay 10 18:26: fished at somewhere, with Jun, Ivan, Nils [#2575]\nDay 10 18:12: Bob now feels close friend towards Dev [#2572]\nDay 10 17:44: I learned the name Nils [#2563]\nDay 10 16:48: I learned the name Oona [#2557]\nDay 10 16:34: Carol now feels friendly towards Jun [#2555]\nDay 10 16:20: Hana started talking with Felix [#2552]\nDay 10 15:24: lamp-lit at somewhere [#2541]\nDay 10 12:50: I was at somewhere [#2501]\nDay 10 12:08: Bob said to Erin: «rain garden umbrella» [#2492]\nDay 10 11:54: Carol said to Ivan: «river market été bread letter river lamp bread music music bread river music river river été music…» [#2488]\n"
   },
   {
    "seat": "alice",
    "query": "1",
-   "text": "People I know:\nHana: met on day 1, last seen day 10, met 30 times, 3 exchanges. [#1008,#2595]\nDev: met on day 1, last seen day 10, met 28 times, 4 exchanges. [#1004,#2572]\nCarol: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1003,#2555]\nJun: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1010,#2575]\nKofi: met on day 1, last seen day 10, met 25 times, 10 exchanges. [#1011,#2461]\nLena: met on day 1, last seen day 10, met 25 times, 5 exchanges. [#1012,#2602]\nErin: met on day 1, last seen day 10, met 23 times, 3 exchanges. [#1005,#2584]\nFelix: met on day 1, last seen day 10, met 23 times, 6 exchanges, friend. [#1006,#2398,#2603]\nBob: met on day 1, last seen day 10, met 21 times, 6 exchanges. [#1002,#2603]\nGrace: met on day 1, last seen day 10, met 21 times, 6 exchanges, friendly. [#1007,#1442,#2600]\nIvan: met on day 1, last seen day 10, met 16 times, 2 exchanges. [#1009,#2602]\nOona: met on day 3, last seen day 10, met 7 times, 5 exchanges, close friend. [#1364,#1603,#2557]\nQuinn: met on day 1, last seen day 10, met 5 times, 2 exchanges. [#1029,#2584]\nNils: met on day 1, last seen day 10, met 5 times, 1 exchange. [#1179,#2595]\nMara: met on day 2, last seen day 8, met 5 times, 2 exchanges. [#1228,#2128]\nsomeone: met on day 1, last seen day 9, met 4 times, 1 exchange. [#1037,#2356]\nRecent weeks:\nWeek 1: 54 episodes, mostly at somewhere; most often with Dev (23), Hana (22), Felix (19); first met Bob, Carol, Dev and others. [#1001-2074]\nEpisodes I remember:\nDay 9, 16:20–16:34, somewhere: with Kofi, Hana and someone else; 1 notable moment, 0 mine; fished at somewhere, with Kofi, Hana and someone else [#2355-2356]\nDay 6, 18:40–19:22, somewhere: with Bob, Erin, Ivan and others; 4 notable moments, 0 mine; Lena said to Felix: «雨 zeppelin coffee music river umbrella coffee été music market lamp garden lamp rain zeppelin 雨 zep…» [#1862-1871]\nDay 3, 09:48–10:16, somewhere: with Lena, Erin, Felix and others; 3 notable moments, 0 mine; I learned the name Tove [#1405-1410]\nDay 1, 07:14–09:20, somewhere: with Jun, Grace, Erin and others; 6 notable moments, 1 mine; Dev started talking with Erin [#1018-1048]\nThe last day:\nDay 9 20:32: I got to know Carol [#2408]\nDay 9 20:18: I arrived at somewhere [#2403]\nDay 9 20:04: I now feel friend towards Felix [#2398]\nDay 9 19:22: Dev got to know Ivan [#2394]\nDay 9 19:08: I arrived at somewhere [#2392]\nDay 9 18:40: lamp-lit at somewhere [#2383]\nDay 9 18:12: fished at somewhere, with Carol, Erin, Nils [#2379]\nDay 9 17:44: I arrived at somewhere [#2373]\nDay 9 17:30: I learned the name Tove [#2369]\nDay 9 15:38: fished at somewhere, with me and Lena and someone else [#2347]\nDay 9 15:10: Erin now feels acquaintance towards Carol [#2339]\nDay 9 13:04: Felix said to Carol: «tomorrow lamp music letter river lamp music river tomorrow rain tomorrow tomorrow letter river 雨 la…» [#2315]\nDay 9 12:50: I said to Kofi: «market river café zeppelin zeppelin letter zeppelin tomorrow letter lamp bread rain market music ca…» [#2310]\nDay 9 12:22: Lena started talking with Grace [#2305]\nDay 9 12:08: lamp-lit at somewhere [#2303]\n"
+   "text": "People I know:\nHana: met on day 1, last seen day 10, met 30 times, 3 exchanges. [#1008,#2595]\nDev: met on day 1, last seen day 10, met 28 times, 4 exchanges. [#1004,#2572]\nCarol: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1003,#2555]\nJun: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1010,#2575]\nKofi: met on day 1, last seen day 10, met 25 times, 10 exchanges. [#1011,#2461]\nLena: met on day 1, last seen day 10, met 25 times, 5 exchanges. [#1012,#2602]\nErin: met on day 1, last seen day 10, met 23 times, 3 exchanges. [#1005,#2584]\nFelix: met on day 1, last seen day 10, met 23 times, 6 exchanges, friend. [#1006,#2398,#2603]\nBob: met on day 1, last seen day 10, met 21 times, 6 exchanges. [#1002,#2603]\nGrace: met on day 1, last seen day 10, met 21 times, 6 exchanges, friendly. [#1007,#1442,#2600]\nIvan: met on day 1, last seen day 10, met 16 times, 2 exchanges. [#1009,#2602]\nOona: met on day 3, last seen day 10, met 7 times, 5 exchanges, close friend. [#1364,#1603,#2557]\nQuinn: met on day 1, last seen day 10, met 5 times, 2 exchanges. [#1029,#2584]\nNils: met on day 1, last seen day 10, met 5 times, 1 exchange. [#1179,#2595]\nMara: met on day 2, last seen day 8, met 5 times, 2 exchanges. [#1228,#2128]\nsomeone: met on day 1, last seen day 9, met 4 times, 1 exchange. [#1037,#2356]\nRecent weeks:\nWeek 1: 54 episodes, mostly at somewhere; most often with Dev (23), Hana (22), Felix (19); first met Bob, Carol, Dev and others. [#1001-2074]\nEpisodes I remember:\nDay 9, 16:20–16:34, somewhere: with Kofi, Hana and someone else; 1 notable moment, 0 mine; fished at somewhere, with Kofi, Hana and someone else [#2355-2356]\nDay 6, 18:40–19:22, somewhere: with Bob, Erin, Ivan and others; 4 notable moments, 0 mine; Lena said to Felix: «雨 zeppelin coffee music river umbrella coffee été music market lamp garden lamp rain zeppelin 雨 zep…» [#1862-1871]\nDay 3, 09:48–10:16, somewhere: with Lena, Erin, Felix and others; 3 notable moments, 0 mine; I learned the name Tove [#1405-1410]\nDay 1, 07:14–09:20, somewhere: with Jun, Grace, Erin and others; 6 notable moments, 1 mine; Dev started talking with Erin [#1018-1048]\nThe last day:\nDay 9 20:32: I got to know Carol [#2408]\nDay 9 20:18: I was at somewhere [#2403]\nDay 9 20:04: I now feel friend towards Felix [#2398]\nDay 9 19:22: Dev got to know Ivan [#2394]\nDay 9 19:08: I was at somewhere [#2392]\nDay 9 18:40: lamp-lit at somewhere [#2383]\nDay 9 18:12: fished at somewhere, with Carol, Erin, Nils [#2379]\nDay 9 17:44: I was at somewhere [#2373]\nDay 9 17:30: I learned the name Tove [#2369]\nDay 9 15:38: fished at somewhere, with me and Lena and someone else [#2347]\nDay 9 15:10: Erin now feels acquaintance towards Carol [#2339]\nDay 9 13:04: Felix said to Carol: «tomorrow lamp music letter river lamp music river tomorrow rain tomorrow tomorrow letter river 雨 la…» [#2315]\nDay 9 12:50: I said to Kofi: «market river café zeppelin zeppelin letter zeppelin tomorrow letter lamp bread rain market music ca…» [#2310]\nDay 9 12:22: Lena started talking with Grace [#2305]\nDay 9 12:08: lamp-lit at somewhere [#2303]\n"
   },
   {
    "seat": "alice",
    "query": "2",
-   "text": "People I know:\nHana: met on day 1, last seen day 10, met 30 times, 3 exchanges. [#1008,#2595]\nDev: met on day 1, last seen day 10, met 28 times, 4 exchanges. [#1004,#2572]\nCarol: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1003,#2555]\nJun: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1010,#2575]\nKofi: met on day 1, last seen day 10, met 25 times, 10 exchanges. [#1011,#2461]\nLena: met on day 1, last seen day 10, met 25 times, 5 exchanges. [#1012,#2602]\nErin: met on day 1, last seen day 10, met 23 times, 3 exchanges. [#1005,#2584]\nFelix: met on day 1, last seen day 10, met 23 times, 6 exchanges, friend. [#1006,#2398,#2603]\nBob: met on day 1, last seen day 10, met 21 times, 6 exchanges. [#1002,#2603]\nGrace: met on day 1, last seen day 10, met 21 times, 6 exchanges, friendly. [#1007,#1442,#2600]\nIvan: met on day 1, last seen day 10, met 16 times, 2 exchanges. [#1009,#2602]\nOona: met on day 3, last seen day 10, met 7 times, 5 exchanges, close friend. [#1364,#1603,#2557]\nQuinn: met on day 1, last seen day 10, met 5 times, 2 exchanges. [#1029,#2584]\nNils: met on day 1, last seen day 10, met 5 times, 1 exchange. [#1179,#2595]\nMara: met on day 2, last seen day 8, met 5 times, 2 exchanges. [#1228,#2128]\nsomeone: met on day 1, last seen day 9, met 4 times, 1 exchange. [#1037,#2356]\nRecent weeks:\nWeek 1: 54 episodes, mostly at somewhere; most often with Dev (23), Hana (22), Felix (19); first met Bob, Carol, Dev and others. [#1001-2074]\nEpisodes I remember:\nDay 9, 17:16–17:44, somewhere: with Tove; 2 notable moments, 1 mine; 1 other came and went; I learned the name Tove [#2366-2373]\nDay 8, 18:12–19:08, somewhere: with Jun, Tove, Carol and someone else; 3 notable moments, 1 mine; Carol started talking with Erin [#2211-2217]\nDay 3, 09:48–10:16, somewhere: with Lena, Erin, Felix and others; 3 notable moments, 0 mine; I learned the name Tove [#1405-1410]\nDay 2, 13:18–15:38, somewhere: with Dev, Jun, Nils and others; 5 notable moments, 0 mine; 1 other came and went; fished at somewhere, with Dev, Kofi and someone else [#1273-1299]\nDay 10, 13:32–14:42, somewhere: with Lena, Erin, Jun; 2 notable moments, 0 mine; 1 other came and went; Jun said to Lena: «été tomorrow garden letter market été coffee garden noon été river 雨 umbrella coffee tomorrow music…» [#2506-2528]\nDay 10, 11:12–12:08, somewhere: with Carol, Ivan, Bob and someone else; 3 notable moments, 1 mine; Bob said to Erin: «rain garden umbrella» [#2480-2492]\nDay 10, 08:52–09:34, somewhere: with Kofi, Lena, Jun and someone else; 3 notable moments, 1 mine; Jun said to Hana: «tomorrow tomorrow été rain rain letter bread river café lamp zeppelin zeppelin market noon umbrella…» [#2445-2454]\nDay 9, 11:26–12:36, somewhere: with Erin, Hana, Lena and someone else; 3 notable moments, 0 mine; 2 others came and went; Lena started talking with Grace [#2296-2306]\nThe last day:\nDay 9 20:32: I got to know Carol [#2408]\nDay 9 20:18: I arrived at somewhere [#2403]\nDay 9 20:04: I now feel friend towards Felix [#2398]\nDay 9 19:22: Dev got to know Ivan [#2394]\nDay 9 19:08: I arrived at somewhere [#2392]\nDay 9 18:40: lamp-lit at somewhere [#2383]\nDay 9 18:12: fished at somewhere, with Carol, Erin, Nils [#2379]\nDay 9 16:34: fished at somewhere, with Kofi, Hana and someone else [#2356]\nDay 9 15:38: fished at somewhere, with me and Lena and someone else [#2347]\nDay 9 15:10: Erin now feels acquaintance towards Carol [#2339]\nDay 9 13:04: Felix said to Carol: «tomorrow lamp music letter river lamp music river tomorrow rain tomorrow tomorrow letter river 雨 la…» [#2315]\nDay 9 12:50: I said to Kofi: «market river café zeppelin zeppelin letter zeppelin tomorrow letter lamp bread rain market music ca…» [#2310]\n"
+   "text": "People I know:\nHana: met on day 1, last seen day 10, met 30 times, 3 exchanges. [#1008,#2595]\nDev: met on day 1, last seen day 10, met 28 times, 4 exchanges. [#1004,#2572]\nCarol: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1003,#2555]\nJun: met on day 1, last seen day 10, met 27 times, 2 exchanges. [#1010,#2575]\nKofi: met on day 1, last seen day 10, met 25 times, 10 exchanges. [#1011,#2461]\nLena: met on day 1, last seen day 10, met 25 times, 5 exchanges. [#1012,#2602]\nErin: met on day 1, last seen day 10, met 23 times, 3 exchanges. [#1005,#2584]\nFelix: met on day 1, last seen day 10, met 23 times, 6 exchanges, friend. [#1006,#2398,#2603]\nBob: met on day 1, last seen day 10, met 21 times, 6 exchanges. [#1002,#2603]\nGrace: met on day 1, last seen day 10, met 21 times, 6 exchanges, friendly. [#1007,#1442,#2600]\nIvan: met on day 1, last seen day 10, met 16 times, 2 exchanges. [#1009,#2602]\nOona: met on day 3, last seen day 10, met 7 times, 5 exchanges, close friend. [#1364,#1603,#2557]\nQuinn: met on day 1, last seen day 10, met 5 times, 2 exchanges. [#1029,#2584]\nNils: met on day 1, last seen day 10, met 5 times, 1 exchange. [#1179,#2595]\nMara: met on day 2, last seen day 8, met 5 times, 2 exchanges. [#1228,#2128]\nsomeone: met on day 1, last seen day 9, met 4 times, 1 exchange. [#1037,#2356]\nRecent weeks:\nWeek 1: 54 episodes, mostly at somewhere; most often with Dev (23), Hana (22), Felix (19); first met Bob, Carol, Dev and others. [#1001-2074]\nEpisodes I remember:\nDay 9, 17:16–17:44, somewhere: with Tove; 2 notable moments, 1 mine; 1 other came and went; I learned the name Tove [#2366-2373]\nDay 8, 18:12–19:08, somewhere: with Jun, Tove, Carol and someone else; 3 notable moments, 1 mine; Carol started talking with Erin [#2211-2217]\nDay 3, 09:48–10:16, somewhere: with Lena, Erin, Felix and others; 3 notable moments, 0 mine; I learned the name Tove [#1405-1410]\nDay 2, 13:18–15:38, somewhere: with Dev, Jun, Nils and others; 5 notable moments, 0 mine; 1 other came and went; fished at somewhere, with Dev, Kofi and someone else [#1273-1299]\nDay 10, 13:32–14:42, somewhere: with Lena, Erin, Jun; 2 notable moments, 0 mine; 1 other came and went; Jun said to Lena: «été tomorrow garden letter market été coffee garden noon été river 雨 umbrella coffee tomorrow music…» [#2506-2528]\nDay 10, 11:12–12:08, somewhere: with Carol, Ivan, Bob and someone else; 3 notable moments, 1 mine; Bob said to Erin: «rain garden umbrella» [#2480-2492]\nDay 10, 08:52–09:34, somewhere: with Kofi, Lena, Jun and someone else; 3 notable moments, 1 mine; Jun said to Hana: «tomorrow tomorrow été rain rain letter bread river café lamp zeppelin zeppelin market noon umbrella…» [#2445-2454]\nDay 9, 11:26–12:36, somewhere: with Erin, Hana, Lena and someone else; 3 notable moments, 0 mine; 2 others came and went; Lena started talking with Grace [#2296-2306]\nThe last day:\nDay 9 20:32: I got to know Carol [#2408]\nDay 9 20:18: I was at somewhere [#2403]\nDay 9 20:04: I now feel friend towards Felix [#2398]\nDay 9 19:22: Dev got to know Ivan [#2394]\nDay 9 19:08: I was at somewhere [#2392]\nDay 9 18:40: lamp-lit at somewhere [#2383]\nDay 9 18:12: fished at somewhere, with Carol, Erin, Nils [#2379]\nDay 9 16:34: fished at somewhere, with Kofi, Hana and someone else [#2356]\nDay 9 15:38: fished at somewhere, with me and Lena and someone else [#2347]\nDay 9 15:10: Erin now feels acquaintance towards Carol [#2339]\nDay 9 13:04: Felix said to Carol: «tomorrow lamp music letter river lamp music river tomorrow rain tomorrow tomorrow letter river 雨 la…» [#2315]\nDay 9 12:50: I said to Kofi: «market river café zeppelin zeppelin letter zeppelin tomorrow letter lamp bread rain market music ca…» [#2310]\nDay 9 10:44: Bob said to Dev: «café river rain tomorrow noon letter umbrella été coffee bread market tomorrow umbrella été market…» [#2288]\n"
   }
  ],
  "cafe12_schema3": {

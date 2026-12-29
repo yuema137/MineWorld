@@ -388,7 +388,8 @@ generic value, so I-9 holds.
 | --- | --- | --- |
 | `conversation` `spoke` | addressed to me / by me / overheard | 700 / 600 / 200 |
 | `conversation` `conversation-started` | I am a participant / not | 400 / 150 |
-| `presence` `arrived`, `person-entered-place` | mine / ambient | 100 / 50 |
+| `presence` `person-entered-place` | mine / ambient | 100 / 50 |
+| `presence` `arrived` (2026-12-29: a position, stated at every stride, not a coming) | mine at genesis / any other, `ambient` also when mine | 100 / 50 |
 | `relationships` `became-acquainted`, `relationship-changed` | concerning me / not | 800 / 300 |
 | `naming` `named` | — | 500 |
 | `movement` (QFGb-6) `walk-started`, `walk-ended` | mine / ambient | 80 / 30 |
