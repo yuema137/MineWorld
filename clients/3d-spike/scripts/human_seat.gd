@@ -687,6 +687,7 @@ func _reach_now() -> float:
 ## after the pelvis has been moved to the seat; a body sitting is still, so both feet count as planted.
 func _enter_seat() -> void:
 	_sitting = true
+	h.set_gait(0.0)  # nothing steps a seated body: a leg speed left over would wait for it to stand up
 	if h._posture:
 		h._posture.active = false
 	_ground_feet(true)
@@ -703,8 +704,6 @@ func _ground_feet(seated: bool) -> void:
 		return
 	h._ground.active = true
 	h._ground.lift_hips = not seated
-	if seated:
-		h._feet.body_speed = 0.0
 	h._feet.set_enabled(true)
 
 
