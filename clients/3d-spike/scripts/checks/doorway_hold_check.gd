@@ -47,7 +47,7 @@ func _run() -> void:
 	_player.queue_free()
 	await process_frame
 	print("doorway_hold_check: ", "PASS" if _fails == 0 else "FAIL")
-	quit(1 if _fails else 0)
+	await SliceQuit.when_drained(self, 1 if _fails else 0)
 
 
 func _step(to: Vector3, place: String, wishes := true) -> bool:
