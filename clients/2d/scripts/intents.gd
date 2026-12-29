@@ -15,7 +15,7 @@ extends Node
 
 ## The action types this client composes. `scripts/check_client_rules.py` reads this list: no other
 ## script may hold one of these as a string literal.
-const COMPOSED := ["move", "walk-to", "talk", "invite", "accept-invitation", "decline-invitation", "join-group-activity", "leave-group-activity", "sleep", "throw", "list-for-sale", "set-price", "withdraw", "propose-price", "accept-proposal", "decline-proposal", "withdraw-proposal"]
+const COMPOSED := ["move", "walk-to", "talk", "invite", "accept-invitation", "decline-invitation", "join-group-activity", "leave-group-activity", "sleep", "throw", "list-for-sale", "set-price", "withdraw", "propose-price", "accept-proposal", "decline-proposal", "withdraw-proposal", "publish-notice"]
 
 ## The seller actions this client composes from the trade panel (S31-e §5.4, `clients/shared/TRADE.md` §5.2):
 ## what the player supplies, which rows of the panel each serves, and the wording of its button. The shared
@@ -29,6 +29,12 @@ const TRADE_INPUTS := {
 	"accept-proposal": {"ask": [], "row": ["incoming"], "label": "trade.accept"},
 	"decline-proposal": {"ask": [], "row": ["incoming"], "label": "trade.decline"},
 	"withdraw-proposal": {"ask": [], "row": ["outgoing"], "label": "trade.withdraw-offer"},
+}
+
+## What this client composes from the notice board (#1021, `clients/shared/TRADE.md` §5.7), as the shared trade
+## module reads it: a text notice on a topic I may publish on.
+const BOARD_INPUTS := {
+	"publish-notice": {"ask": ["text", "minutes"], "row": ["topic"]},
 }
 
 ## The posture actions the walk-then-sit chain names (S34-e §5.2, `clients/shared/sitting/sit_chain.gd`): both are
@@ -58,6 +64,9 @@ const INPUTS := {
 	"sleep": {"prompt": "ui.prompt.sleep", "suggest": ["suggest.sleep.nap", "suggest.sleep.night"]},
 }
 
+## The acts whose payload the world fills in: without one the world refuses the act now, and there is nothing to send.
+const FILLED_BY_WORLD := ["sleep-until"]
+
 ## The link whose `MineWorldClient` the requests go through.
 var link: Node
 
@@ -81,12 +90,22 @@ func walk_to(destination: Dictionary) -> String:
 
 ## Whether this client knows how to ask for an incomplete affordance of `action_type` from the menu.
 func composes(action_type: String) -> bool:
-	return COMPOSED.has(action_type) and not TRADE_INPUTS.has(action_type)
+	return COMPOSED.has(action_type) and not TRADE_INPUTS.has(action_type) and not BOARD_INPUTS.has(action_type)
 
 
 ## Whether `action_type` is composed from the trade panel beside the menu (S31-e).
 func trades(action_type: String) -> bool:
 	return TRADE_INPUTS.has(action_type)
+
+
+## Whether `action_type` is composed from the notice board (#1021).
+func posts(action_type: String) -> bool:
+	return BOARD_INPUTS.has(action_type)
+
+
+## Whether the world itself fills in `action_type`, so that an offer without a payload is a refusal, not a question.
+func filled_by_world(action_type: String) -> bool:
+	return FILLED_BY_WORLD.has(action_type)
 
 
 ## What the player supplies for `action_type`: `{}` (nothing: a choice is enough), `{point: true}`, or
@@ -143,6 +162,10 @@ func compose(affordance: Dictionary, input: Variant) -> String:
 			# The proposal the answer row names, from the `proposals` record (S31-h §5.4).
 			var given: Dictionary = input if typeof(input) == TYPE_DICTIONARY else {}
 			payload = {"proposal": int(given.get("proposal", 0))}
+		"publish-notice":
+			# The topic as the record names it and the text as typed (#1021). The minutes as typed, in seconds.
+			payload = {"topic": input.get("topic"), "body": {"text": input.get("text", "")},
+				"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}
 		"talk":
 			payload = {"utterance": String(input)}
 		"invite":

@@ -512,6 +512,9 @@ msgstr "I sell"
 msgid "ui.in-trade-panel"
 msgstr "{label} — in the panel beside"
 
+msgid "ui.on-board"
+msgstr "{label} — on the notice board"
+
 msgid "ui.row.holding"
 msgstr "{item} × {count}"
 
@@ -661,6 +664,15 @@ msgstr "Your last posts: {times}"
 msgid "board.publish.none"
 msgstr "You have not posted here yet"
 
+msgid "board.publish.text"
+msgstr "Your notice on {topic}:"
+
+msgid "board.publish.minutes"
+msgstr "For how many minutes should it stand? ({least} to {most})"
+
+msgid "board.publish.not-here"
+msgstr "This client cannot write this kind of notice yet"
+
 msgid "board.badge"
 msgstr "{count} new"
 
@@ -671,6 +683,9 @@ msgstr "Walk"
 
 msgid "action.walk-to"
 msgstr "Walk to {target}"
+
+msgid "action.walk-to.unnamed"
+msgstr "Walk to a place"
 
 msgid "action.walk-to.done"
 msgstr "You set off towards {target}"
@@ -784,8 +799,38 @@ msgstr "Penalize {target}"
 msgid "action.vote"
 msgstr "Vote"
 
+msgid "action.vote.yes"
+msgstr "Vote yes"
+
+msgid "action.vote.no"
+msgstr "Vote no"
+
+msgid "action.vote.yes.enact"
+msgstr "Vote yes: \"{rule}\" should come into force"
+
+msgid "action.vote.no.enact"
+msgstr "Vote no: \"{rule}\" should not come into force"
+
+msgid "action.vote.yes.repeal"
+msgstr "Vote yes: \"{rule}\" should be repealed"
+
+msgid "action.vote.no.repeal"
+msgstr "Vote no: \"{rule}\" should stay in force"
+
+msgid "action.vote.done"
+msgstr "You voted"
+
 msgid "action.propose"
 msgstr "Propose a vote"
+
+msgid "action.propose.enact"
+msgstr "Propose a vote: \"{rule}\" should come into force"
+
+msgid "action.propose.repeal"
+msgstr "Propose a vote: \"{rule}\" should be repealed"
+
+msgid "action.propose.done"
+msgstr "You proposed a vote"
 
 msgid "action.pick-up"
 msgstr "Pick up {item}"
@@ -808,17 +853,26 @@ msgstr "You looked over the prices"
 msgid "action.list-for-sale"
 msgstr "Put {item} up for sale"
 
+msgid "action.list-for-sale.unnamed"
+msgstr "Put something up for sale"
+
 msgid "action.list-for-sale.done"
 msgstr "You put it up for sale"
 
 msgid "action.set-price"
 msgstr "Change the price of {item}"
 
+msgid "action.set-price.unnamed"
+msgstr "Change a price"
+
 msgid "action.set-price.done"
 msgstr "You changed the price"
 
 msgid "action.withdraw"
 msgstr "Stop selling {item}"
+
+msgid "action.withdraw.unnamed"
+msgstr "Stop selling something"
 
 msgid "action.withdraw.done"
 msgstr "You stopped selling it"
@@ -1099,6 +1153,12 @@ msgstr "{employer}: you were {minutes} min late for your shift. That is {level} 
 
 msgid "ui.notice.missed-shift"
 msgstr "{employer}: you missed your shift. That is {level} ({count} lately)."
+
+msgid "ui.invite.prompt"
+msgstr "Invite {target} to (an activity, in your words):"
+
+msgid "suggest.invite-kind"
+msgstr "coffee, chat, walk"
 
 msgid "ui.prompt.sleep"
 msgstr "Sleep for how many minutes?"

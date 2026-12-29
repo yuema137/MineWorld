@@ -725,7 +725,7 @@ fn a_save_of_another_format_or_another_composition_is_refused_by_name() {
     missing.install(Ledger).expect("installs");
     assert!(matches!(
         PersistentWorld::resume(open(&scratch), missing),
-        Err(PersistError::CompositionDiffers { position: 1, saved: Some(saved), running: None })
+        Err(PersistError::CompositionDiffers { position: 1, saved: Some(saved), running: None, .. })
             if saved == Echo::ID
     ));
     let mut swapped = World::new();

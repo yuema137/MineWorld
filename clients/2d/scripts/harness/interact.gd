@@ -26,7 +26,8 @@ extends Node
 ##                                                observation offers that type against, waiting for one
 ##                                                (13f: a test chooses from disclosure)
 ## {"open": "last"}                               the person the latest `offered` open chose
-## {"choose": {selector}, "input": "<text>"}      selector: action_type, about, target, walk: true, aim: true
+## {"choose": {selector}, "input": "<text>"}      selector: action_type, about, target, payload (the fields it must
+##                                                hold), walk: true, aim: true
 ## {"open_object": "<object id>" | "nearest"}     click the drawn object; the menu must be about it (13d)
 ## {"click_floor": {"x": mm, "y": mm}}            a left click on the floor of the observer's place
 ## {"key": "esc"}                                 a key press, through the viewport
@@ -45,14 +46,19 @@ extends Node
 ## {"trade": "press", "row": {kind, item}, "button": n, "amount": "<typed>", "item": "<id>"}
 ##                                                press a row's button through the panel's one path (S31-e)
 ## {"board": "open"}                              press N
+## {"board": "write", "topic": t, "text": "<typed>", "minutes": "<typed>"}   post from the open board; without
+##                                                "text" the text the line opened with is sent (#1021);
+##                                                with "keys": true typed on real keys, each `d` held for 1 s
+## {"board": "draft", "topic": t, "text": "<typed>"}   leaves the text in the open line, not entered
 ## {"hud": true}                                  report the money line, the badge, the tags and the boards
 ## ```
 ##
 ## S31-e adds, from the trade module's rows (`clients/shared/TRADE.md` §7):
 ## ```text
 ## TRADE {subject, rows, t_ms}                    the trade panel's rows changed
-## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines}], badge, t_ms}
-## BOARD_BOX {left, right, view}                  where the open board is drawn, in pixels of the view's width
+## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}], badge, t_ms}
+## BOARD_BOX {left, right, top, bottom, view, content, lines, reached}   where the open board is drawn, in
+##                                                pixels, and how many of its lines scroll into sight
 ## HUD {money, badge, tags: [{subject, text}], boards: [{place, lines, fresh}], t_ms}
 ## FIELD {prompt, t_ms}                           a press asked for typed input that was not an amount
 ## ```
@@ -118,7 +124,8 @@ func _ready() -> void:
 		print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 			return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
 			"publishing": app.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
-			return {"topic": r["topic"], "lines": Array(r["lines"])}),
+			return {"topic": r["topic"], "lines": Array(r["lines"]),
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 			"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -222,13 +229,15 @@ func _step(i: int, step: Dictionary) -> String:
 	if step.has("trade"):
 		return await _trade(i, step)
 	if step.has("board"):
+		if String(step["board"]) in ["write", "draft"]:
+			return await _write(i, step)
 		app.board_panel.toggle()
 		app.status.show_state(app.latest, app.link, app.link.client.revision)
 		await drive._seconds(0.3)
-		_print_board_box()
+		await _print_board_box()
 		return ""
 	if step.has("hud"):
-		print("HUD ", JSON.stringify({"money": app.status.money_text, "badge": app.status.badge_text,
+		print("HUD ", JSON.stringify({"place": app.status._who.text, "money": app.status.money_text, "badge": app.status.badge_text,
 			"tags": app.people.tags(), "boards": app.places.board_report(), "t_ms": Time.get_ticks_msec()}))
 		return ""
 	if step.has("shoot"):
@@ -275,12 +284,15 @@ func _open(who: String) -> String:
 	return ""
 
 
-## Reports where the open board is drawn and how large the view is.
+## Reports where the open board is drawn, how large the view is, and how many of its lines can be reached.
 func _print_board_box() -> void:
 	if app.board_panel.is_shown():
 		var box: Rect2 = app.board_panel.box_rect()
-		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x,
-			"view": get_viewport().get_visible_rect().size.x}))
+		var view := get_viewport().get_visible_rect().size
+		var seen: Dictionary = await app.board_panel.scroll.scrolled_into_sight()
+		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x, "top": box.position.y,
+			"bottom": box.end.y, "view": [view.x, view.y], "content": app.board_panel.scroll.content.size.y,
+			"lines": seen["lines"], "reached": seen["reached"]}))
 
 
 ## The trade steps (S31-e §5.12): the panel opens with the menu; a press goes through `trade_panel.press`, the
@@ -345,6 +357,67 @@ func _press(i: int, step: Dictionary) -> String:
 	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before,
 		"panels": _plain_panels(app.panels.current), "people": _people()}))
 	return ""
+
+
+## Writes a notice from the open board through the button and the typed line, as a player does (#1021). Prints
+## `NOTICE {opened_with, t_ms}`: the text the line held when it opened.
+func _write(i: int, step: Dictionary) -> String:
+	var r: int = app.board_panel.publishing.find_custom(func(row: Dictionary) -> bool: return row["topic"] == step["topic"])
+	app.board_panel.press(r, 0)
+	if not app.talk_line.is_open():
+		return "the board asks for no text on %s" % step["topic"]
+	print("NOTICE ", JSON.stringify({"opened_with": app.talk_line.typed(), "t_ms": Time.get_ticks_msec()}))
+	var sent_before: int = _requests.size()
+	if String(step["board"]) == "draft":
+		app.talk_line._line.text = String(step["text"])
+		return ""
+	if step.get("keys", false):
+		await _type_with_keys(String(step["text"]), String(step["minutes"]))
+	else:
+		app.talk_line.type_and_send(String(step.get("text", app.talk_line.typed())))
+		app.talk_line.type_and_send(String(step["minutes"]))
+	if not await drive._until(func() -> bool: return app.intents.pending.is_empty(), STEP_LIMIT_S):
+		return "the world did not answer within %d s" % STEP_LIMIT_S
+	var seen := _observations
+	await drive._until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
+
+
+## Both questions of a notice on a real keyboard: every letter a key down and up through the engine's input, a `d`
+## (a walk key) held for a second, Enter after each. Opening and closing the settings menu meanwhile frees
+## nothing. Prints `TYPED {text, minutes, moved_mm, open}`: what the line held before each Enter, how far the body
+## went, and whether the line is still open after the second.
+func _type_with_keys(text: String, minutes: String) -> void:
+	var at: Vector2 = app.walker.body_plan
+	app.settings_menu.opened.emit()
+	app.settings_menu.closed.emit()
+	await _keyboard(text)
+	var first: String = app.talk_line.typed()
+	await _key(KEY_ENTER, 0)
+	await _keyboard(minutes)
+	var second: String = app.talk_line.typed()
+	await _key(KEY_ENTER, 0)
+	print("TYPED ", JSON.stringify({"text": first, "minutes": second,
+		"moved_mm": roundi(at.distance_to(app.walker.body_plan) * 1000.0), "open": app.talk_line.is_open()}))
+
+
+func _keyboard(said: String) -> void:
+	for letter in said:
+		await _key(OS.find_keycode_from_string(letter.to_upper()), letter.unicode_at(0), 1.0 if letter == "d" else 0.0)
+
+
+func _key(code: Key, unicode: int, held_s := 0.0) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.unicode = unicode if down else 0
+		event.pressed = down
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+		if down and held_s > 0.0:
+			await drive._seconds(held_s)
 
 
 ## Opens the first drawn person the newest observation offers `want.offered` against — not the observer,
@@ -428,7 +501,10 @@ func _matches(entry: Dictionary, selector: Dictionary) -> bool:
 		return false
 	if selector.has("target") and entry["target"] != selector["target"]:
 		return false
-	return true
+	# Offers of one type may differ in their payload alone, as the choices of a ballot do.
+	var wanted: Dictionary = selector.get("payload", {})
+	return wanted.is_empty() or (entry["affordance"].get("payload") as Dictionary).merged(wanted, true) \
+		== entry["affordance"].get("payload")
 
 
 func _await(condition: Dictionary) -> String:

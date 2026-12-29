@@ -172,6 +172,13 @@ func observe(seen: Dictionary) -> Dictionary:
 		var s: Dictionary = seen[id]
 		var at: Vector3 = s["at"]
 		var n: NPC = nodes.get(id)
+		if n == null and _going.has(id):
+			# back in view on the way to the door: the same figure walks on from where it is drawn (#1078)
+			n = _going[id]["node"]
+			nodes[id] = n
+			_goal[id] = {"at": at, "yaw": s["yaw"], "speed": _going[id]["speed"], "changed": now}
+			_going.erase(id)
+			arrived.append(id)
 		if n == null:
 			n = _build(id, s)
 			nodes[id] = n
@@ -277,7 +284,7 @@ func _walk(n: NPC, to: Vector3, speed: float, delta: float, rest_yaw: Variant) -
 	return m >= dist
 
 
-## A person no longer perceived: into the nearest bound door if one is close,
+## A person no longer perceived: into the nearest drawn door bound to a place, if one is close,
 ## else gone now.
 func _leave(id: String) -> void:
 	unseat(id)
@@ -290,7 +297,9 @@ func _leave(id: String) -> void:
 	var label := ""
 	var bound: Dictionary = layout.doors if layout != null else {}
 	for place in bound:
-		var door: Array = SliceDoors.rows[layout.doors[place]]
+		var door := layout.door_of(place)
+		if door.is_empty():
+			continue   # bound to no drawn door: a street in its own frame, or a place drawn plainly (#1030)
 		var points := [SliceLayout.out_point(door)]
 		if door.size() > 3 and door[3] != "":
 			points.append(SliceLayout.in_point(door))
@@ -301,6 +310,8 @@ func _leave(id: String) -> void:
 	if best != Vector3.INF and _flat(best - last).length() <= DOOR_WALK:
 		_going[id] = {"node": n, "to": best, "door": label, "speed": speed}
 		return
+	# a getting-up clip that `unseat` started ends with its figure: whoever comes back is not still rising (#1080)
+	_seated.erase(id)
 	leaves.append({"id": id, "at": n.global_position, "door": "", "walked": false})
 	n.queue_free()
 

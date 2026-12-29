@@ -55,6 +55,7 @@ var _observer := ""
 var _signature := ""
 var _box: PanelContainer
 var _list: VBoxContainer
+var _keys: MineWorldMenuKeys
 var _title: Label
 var _glance: Label
 var _inspect: VBoxContainer
@@ -89,6 +90,7 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 1)
 	column.add_child(_list)
+	_keys = MineWorldMenuKeys.new(_list)
 	_inspect = VBoxContainer.new()
 	_inspect.add_theme_constant_override("separation", 0)
 	column.add_child(_inspect)
@@ -98,6 +100,11 @@ func _ready() -> void:
 
 func is_open() -> bool:
 	return subject != ""
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_open() and _keys.arrow(event):
+		get_viewport().set_input_as_handled()
 
 
 ## Opens the menu about `id` (a perceived person, the observer for its own menu, or with `is_object` a
@@ -110,6 +117,7 @@ func open(id: String, observation: MineWorldObservation, at: Vector2, is_object 
 	_signature = ""
 	_box.position = at + Vector2(14, -10)
 	_box.visible = true
+	_keys.opened()
 	refresh(observation)
 	if is_open():
 		opened.emit(id)
@@ -202,7 +210,7 @@ func _build(observation: MineWorldObservation, offered: Array) -> Array:
 		var walk: Dictionary = intents.offered_walk(observation)
 		if not walk.is_empty():
 			built.append(_entry(walk, "walk", Words.text("ui.walk-to", {"target": readers.person(subject)})))
-	built.append_array(_offer_entries(offered, _object))
+	built.append_array(_offer_entries(observation, offered, _object))
 	for i in built.size():
 		built[i]["index"] = i
 	return built
@@ -215,11 +223,11 @@ func entries_for(observation: MineWorldObservation, id: String, is_object := fal
 	var as_self := id == observation.observer() and not is_object
 	var offered: Array = about_object(observation, id) if is_object \
 		else observation.affordances("", "" if as_self else id)
-	return _offer_entries(offered, is_object)
+	return _offer_entries(observation, offered, is_object)
 
 
 ## One entry per offer, in the server's order; after an object's complete aiming offer, its "… at…".
-func _offer_entries(offered: Array, is_object: bool) -> Array:
+func _offer_entries(observation: MineWorldObservation, offered: Array, is_object: bool) -> Array:
 	var built: Array = []
 	for affordance in offered:
 		var type := String(affordance.get("action_type", ""))
@@ -231,7 +239,13 @@ func _offer_entries(offered: Array, is_object: bool) -> Array:
 			kind = "point" if intents.input_for(type).has("point") else "composed"
 		elif intents.trades(type):
 			kind = "trade"
-		built.append(_entry(affordance, kind, Words.action(type, _names(affordance))))
+		elif intents.posts(type):
+			kind = "board"
+		elif intents.filled_by_world(type):
+			kind = "refused"
+		var label := MineWorldBallotWords.label(affordance, func(component: String) -> Variant:
+			return observation.component_value(observation.observer(), component))
+		built.append(_entry(affordance, kind, label if label != "" else Words.action(type, _names(affordance))))
 		if is_object and kind == "complete" and aims:
 			built.append(_entry(affordance, "aim", Words.text("ui.throw-at", _names(affordance))))
 	return built
@@ -246,6 +260,8 @@ func _entry(affordance: Dictionary, kind: String, label: String) -> Dictionary:
 		shown = Words.text("ui.unsupported", {"label": label}) if kind == "unsupported" else label
 	elif kind == "trade":
 		shown = Words.text("ui.in-trade-panel", {"label": label})
+	elif kind == "board":
+		shown = Words.text("ui.on-board", {"label": label})
 	elif not available:
 		shown = Words.text("ui.unavailable", {"label": label, "reason": Words.reason(reason)})
 		var declared: Variant = affordance.get("requirement")
@@ -257,7 +273,7 @@ func _entry(affordance: Dictionary, kind: String, label: String) -> Dictionary:
 	return {"action_type": String(affordance.get("action_type", "")), "kind": kind,
 		"target": null if target == null else String(target), "about": _about(affordance),
 		"complete": MineWorldObservation.is_complete(affordance), "available": available,
-		"reason": reason, "label": shown, "enabled": kind != "unsupported" and kind != "point" and kind != "trade",
+		"reason": reason, "label": shown, "enabled": not kind in ["unsupported", "point", "trade", "board", "refused"],
 		"affordance": affordance}
 
 
@@ -305,6 +321,7 @@ func _draw() -> void:
 			row.add_theme_font_size_override("font_size", 12)
 			row.add_theme_color_override("font_color", Color("3b2c1e"))
 			_inspect.add_child(row)
+	_keys.redraw()
 	for child in _list.get_children():
 		child.queue_free()
 	if entries.is_empty():
@@ -316,7 +333,6 @@ func _draw() -> void:
 	# A separator where the kind of thing offered changes between neighbours: presentation only, the
 	# order stays the server's.
 	var previous := ""
-	var first: Button = null
 	for entry in entries:
 		var group: String = "\n" if entry["kind"] == "walk" else entry["action_type"]
 		if previous != "" and group != previous:
@@ -335,10 +351,8 @@ func _draw() -> void:
 		var index: int = entry["index"]
 		button.pressed.connect(func() -> void: choose(index))
 		_list.add_child(button)
-		if first == null and entry["enabled"]:
-			first = button
-	if first != null:
-		first.grab_focus.call_deferred()
+		_keys.drew(button, entry)
+	_keys.drawn()
 	_keep_on_screen.call_deferred()
 
 

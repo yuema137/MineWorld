@@ -11,6 +11,7 @@
 ## (step-11 §22 SD-E6): each looks for the complete offer that matches and
 ## submits it unchanged; when none matches, it builds the same request by name
 ## and submits it anyway, so the server says why (`too_far_away`, `unavailable`).
+## #1082 adds `invite` and `sleep`, composed from the typed line as the 2D client composes them.
 ## PR 16d sends every complete affordance a menu offers unchanged (`submit_offered`), naming none of them.
 class_name SliceIntents
 extends RefCounted
@@ -20,6 +21,17 @@ const KICK := "kick"
 const THROW := "throw"
 const SHOVE := "shove"
 const WALK_TO := "walk-to"
+
+## What the player types for an act chosen in a menu (#1082): the wording keys of the line's prompt and of its
+## suggestions, as in the 2D client's `intents.gd`. What each payload holds is `compose`'s.
+const INPUTS := {
+	TALK: {"prompt": "ui.talk.prompt"},
+	"invite": {"prompt": "ui.invite.prompt", "suggest": ["suggest.invite-kind"]},
+	"sleep": {"prompt": "ui.prompt.sleep", "suggest": ["suggest.sleep.nap", "suggest.sleep.night"]},
+}
+
+## The acts whose payload the world fills in: without one the world refuses the act now, and there is nothing to send.
+const FILLED_BY_WORLD := ["sleep-until"]
 ## The posture pack's two actions, the action types S34-e's shared chain is given (`MineWorldSitChain.new`), as
 ## the 2D client gives its own (`clients/2d/scripts/intents.gd`). The chain sends their offers as offered.
 const SIT := "sit"
@@ -69,11 +81,32 @@ func submit_offered(client: MineWorldClient, affordance: Dictionary, actor_locat
 	return tok
 
 
-## Whether this file composes an incomplete affordance of `action`: talk only (Q-16d-7), its words typed
-## by the player in the talk line (PR 16g1) and sent by `talk`. The seller actions are composed from the
+## Whether this file composes an incomplete affordance of `action` from words the player types (`INPUTS`): talk
+## (Q-16d-7, PR 16g1; sent by `talk`), invite and sleep (#1082). The seller actions are composed from the
 ## trade panel (`trades`); anything else incomplete is listed by the menus as not supported and never sent.
 static func composes(action: String) -> bool:
-	return action == TALK
+	return INPUTS.has(action)
+
+
+## Whether the world itself fills in `action`, so that an offer without a payload is a refusal, not a question.
+static func filled_by_world(action: String) -> bool:
+	return FILLED_BY_WORLD.has(action)
+
+
+## Composes an act the player typed `said` for, exactly as typed, whatever the observation says about it. Minutes that
+## are no number are 0, which the server refuses by its bound. Returns the token, or "" for another type.
+func compose(client: MineWorldClient, affordance: Dictionary, said: String, actor_location: Dictionary) -> String:
+	var payload: Dictionary
+	match String(affordance.get("action_type", "")):
+		"invite":
+			payload = {"kind": said}
+		"sleep":
+			payload = {"for": said.to_int()}
+		_:
+			return ""
+	var filled := affordance.duplicate()
+	filled["payload"] = payload
+	return submit_offered(client, filled, actor_location)
 
 
 ## S31-e: the seller actions this client composes from the trade panel, as the shared trade module reads
@@ -89,10 +122,36 @@ const TRADE_INPUTS := {
 	"withdraw-proposal": {"ask": [], "row": ["outgoing"], "label": "trade.withdraw-offer"},
 }
 
+## What this client composes from the notice board (#1021, `clients/shared/TRADE.md` §5.7), as the shared trade
+## module reads it: a text notice on a topic I may publish on.
+const BOARD_INPUTS := {
+	"publish-notice": {"ask": ["text", "minutes"], "row": ["topic"]},
+}
+
 
 ## Whether `action` is composed from the trade panel beside the menus.
 static func trades(action: String) -> bool:
 	return TRADE_INPUTS.has(action)
+
+
+## Whether `action` is composed from the notice board (#1021).
+static func posts(action: String) -> bool:
+	return BOARD_INPUTS.has(action)
+
+
+## Composes a text notice from the board's `input` `{topic, text, minutes}`: the topic as the record names it
+## and the text as typed. The minutes as typed, in seconds (`MineWorldNoticeForm.seconds`). Sent whatever the observation says. Returns the token, or "" for another type.
+func compose_notice(client: MineWorldClient, affordance: Dictionary, input: Dictionary,
+		actor_location: Dictionary) -> String:
+	var action := String(affordance.get("action_type", ""))
+	if not posts(action):
+		return ""
+	var tok := client.submit(action, affordance.get("target"), {"topic": input.get("topic"),
+		"body": {"text": input.get("text", "")},
+		"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}, actor_location)
+	if tok != "":
+		_pending[tok] = {"action": action, "target": "", "about": ""}
+	return tok
 
 
 ## Composes a seller action from the trade panel's `input` `{item, price, shop}`: the item reference exactly
