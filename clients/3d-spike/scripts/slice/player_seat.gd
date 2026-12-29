@@ -266,7 +266,7 @@ func _on_settled(which: String, _offset: Vector3) -> void:
 
 func _release() -> void:
 	# the world stands a person up at the sit point. One that never got there goes on from where it is: its next `move`
-	# says so. The others are put there; the next observation, which does it exactly, may be a while off
+	# says so. The others are put there, and exactly where the newest observation has them
 	var sat := phase != "approach"
 	if sat:
 		link.player.global_position = _seat["point"]

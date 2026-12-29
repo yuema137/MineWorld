@@ -194,6 +194,10 @@ func ground_height(x: float, z: float) -> float:
 	return terrain.height_at(x, z) if terrain != null else o.y
 
 
+func terrain_under(x: float, z: float) -> float:
+	return ground_height(x, z) if terrain != null else NAN
+
+
 ## The index in `places()` of the one place `tags` name (ARC-179): the place whose tags are exactly
 ## these, else the only place carrying them all; -1 when none does, or several do and none exactly.
 func place_index(tags: Array) -> int:

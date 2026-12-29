@@ -25,7 +25,7 @@ const STAND := {"action": SliceIntents.STAND, "target": "", "about": ""}
 ## As the keys note them: a line of talk with its words, and a ball that is kicked.
 const TALK := {"action": SliceIntents.TALK, "target": "16", "words": "good evening"}
 const KICK := {"action": SliceIntents.KICK, "target": "31"}
-const NEED := "hunger: very hungry — 1849 / 2000 kcal (2100 kcal a day)"
+const NEED := "a need: in its words — 1849 / 2000 kcal (2100 kcal a day)"
 const VIEW := Vector2i(1600, 900)
 
 var _fails := 0

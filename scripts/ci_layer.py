@@ -118,6 +118,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # checker's own planted cases.
         ["python3", "scripts/check_client_rules.py", "--self-test"],
         ["python3", "scripts/check_client_rules.py", "--check-packs"],
+        # The plain scan of the client scripts, here too: a change to the checker alone runs only `fast` (#1103).
+        ["python3", "scripts/check_client_rules.py"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
         # `python` (the `entities` area); the copy without every optional pack, in the nightly.
