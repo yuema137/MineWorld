@@ -74,6 +74,7 @@ func _init() -> void:
 	_stall(trade)
 	_shelf(trade)
 	_board(trade)
+	_publishing(trade)
 	_answers()
 	_proposals(trade)
 	_opened()
@@ -166,6 +167,28 @@ func _board(trade: MineWorldTrade) -> void:
 	seen.records = {}
 	_check(not MineWorldTrade.has_board(seen) and trade.board_rows(seen, CROWN, func(at: int) -> String: return "").is_empty(),
 		"no board record, no board")
+
+
+## #926: a publisher reads the limit and their own posts from their `topics` record; nobody else does.
+func _publishing(trade: MineWorldTrade) -> void:
+	var clock := func(at: int) -> String: return "t%d" % at
+	var seen := Seen.new()
+	seen.records = {"1": {"topics": {"topics": [
+		{"topic": "news.street", "per_day": 2, "may_publish": true, "issued": [30, 40, 50]},
+		{"topic": "news.other", "per_day": 7, "may_publish": false},
+		{"topic": "prices.street", "per_day": 5, "may_publish": true}]}}}
+	var rows := trade.publishing_rows(seen, clock)
+	_check(rows.map(func(r: Dictionary) -> String: return r["topic"]) == ["news.street", "prices.street"],
+		"only the topics I may publish on", str(rows))
+	if rows.size() == 2:
+		_check(rows[0]["title"] == "news.street  ·  you may publish here", "the topic is named", rows[0]["title"])
+		# Three posts under a limit of two (the record was made before a day passed): shown as they are.
+		_check(rows[0]["lines"] == PackedStringArray(["At most 2 per person in any 24 hours",
+			"Your last posts: t30,  t40,  t50"]), "the limit and my posts", str(rows[0]["lines"]))
+		_check(rows[1]["lines"] == PackedStringArray(["At most 5 per person in any 24 hours",
+			"You have not posted here yet"]), "no posts yet", str(rows[1]["lines"]))
+	seen.records = {}
+	_check(trade.publishing_rows(seen, clock).is_empty(), "no topics record, nothing said")
 
 
 ## A hand-built `answer` row (S31-h's, §5.6) goes through the report like any other, with any buttons.
