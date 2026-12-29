@@ -182,7 +182,7 @@ func _scrolling() -> void:
 		SliceMain.arrange(menu, shop, board, inspect)
 		_fill(menu, shop, about, 40)
 		for i in [1, 39]:
-			menu.entries[i]["label"] = LONG
+			menu.entries[i]["label"] = "%d. %s" % [i, LONG]
 		menu.panels[0]["rows"].append(LONG)
 		for i in 60:
 			menu.panels[0]["rows"].append("Tulips × %d" % i)
@@ -220,7 +220,7 @@ func _opens_on_a_late_entry(what: String, menu: SliceOfferMenu) -> void:
 	menu.subject = menu.link.client.observer
 	menu.entries = []
 	for i in 40:
-		menu.entries.append({"index": i, "label": "Give something", "enabled": i >= 24, "available": true,
+		menu.entries.append({"index": i, "label": "Give something, %d" % i, "enabled": i >= 24, "available": true,
 			"action_type": "act-%d" % i, "target": null, "about": "", "kind": "complete", "affordance": {}})
 	menu._box.visible = true
 	menu._keys.opened()
@@ -495,7 +495,7 @@ func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int
 	menu._self = about == ME
 	menu.entries = []
 	for i in rows:
-		menu.entries.append({"index": i, "label": "Give something (not now: too far away)  ·  needs 1.5 m",
+		menu.entries.append({"index": i, "label": "Give something %d (not now: too far away)  ·  needs 1.5 m" % i,
 			"enabled": i % 3 != 2, "available": i % 3 == 0, "action_type": "act-%d" % i, "target": null, "about": "",
 			"kind": "complete", "affordance": {}})
 	menu.panels = [{"title": "What you have", "rows": ["Bread × 3", "Coffee × 1 (2 of 4 portions left)", "Tulips × 12"]}]
