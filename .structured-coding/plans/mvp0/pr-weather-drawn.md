@@ -35,7 +35,7 @@ Not used: temperature, and the day's sums. Missing in the record: how far one se
   field that is wrong. `scripts/check_client_rules.py` checks it as it checks `daylight.json`, and `scripts/package.py` lists it and the
   skies in `PACK_2D_PARTS` and `PACK_3D_PARTS`; otherwise a released client would draw no weather.
 - **D-4 The word.** The HUD shows the condition beside the clock ("Rain"), translated by the catalogs, indoors too. A person run by a
-  model is to read it there as well; it is the same decision as question 1 of #1176 and is asked once, there.
+  model is to read it there as well; it is one decision with question 1 of #1176, to be asked once for both.
 
 ## 3. Ready-made solutions
 
@@ -46,7 +46,7 @@ measured by us.**
 | For | Option | Licence | Renderers | What speaks for and against it | Verdict |
 |---|---|---|---|---|---|
 | Sky | **More photographed skies** (Poly Haven), faded by cloud cover | CC0 | all | Same kind of sky as the accepted one, which stays pixel for pixel in clear weather. An overcast 2k file is 4.3 MB. The clouds stand still. Godot cannot fade between two: a sky shader of about 30 lines is ours. | **Recommended** |
-| Sky | [Sky3D](https://github.com/TokisanGames/Sky3D) 2.1.0 | MIT; its star map has its own | all | Mature (1,021 stars, pushed this month). Moving clouds, moon, stars; no rain. Clouds cost its author 1.3 to 1.5 ms. Step 19 already meant to drive it from outside, its clock off. New since then: the accepted golden hour, which would have to be matched anew under its light. | Kept for the night sky; see §6 |
+| Sky | [Sky3D](https://github.com/TokisanGames/Sky3D) 2.1.0 | MIT; its star map has its own | all | Mature (1,021 stars, pushed this month). Moving clouds, moon, stars; no rain. Clouds cost its author 1.3 to 1.5 ms. Step 19 already meant to drive it from outside, its clock off. Its light would have to be matched to the accepted golden hour: work, and a risk to a look already accepted. The far view, built after step 19, takes its hills' colour from the photographed sky (`ARC-102`, `ARC-290`). | Kept for the night sky; see §6 |
 | All | [Overcast](https://github.com/alanfischer/overcast) | MIT | all | Closest to the whole wish: clouds, fog by visibility, rain kept from under roofs, wet ground. But eight weeks old, 2 stars, one human author, no release. Wet ground needs every material swapped; it brings its own sun, and parts that call weather services on the net if switched on. Its rain floor is measured from *colliders*; ours are not all that is drawn. | Not now; the one to look at again |
 | All | [GameSpice Weather](https://github.com/gamespice-platform/weather) | MIT | all for snow; rest not stated | Weather as a document, near to our table. Drawing rain and fog needs three more addons of the same author. Ten weeks old, one contributor. | No |
 | All | [TCA Weather System](https://github.com/kS222138/TCA_Weather_System) | MIT | not stated | Own day and night, own weather changes; 41 stars, quiet since April. | No: it decides weather |
@@ -116,7 +116,7 @@ shapes of the rooms that are drawn open, up to the tops of their far walls. Clos
 
 | What | How |
 |---|---|
-| Step 19 §3.4, "Adopt Sky3D for the 3D client" | **Changed**, if Q-WX-1 is answered as recommended, for the sake of the golden hour accepted since: photographed skies now, Sky3D again for the moon and stars. Rain by the engine's own means stays as ruled there. |
+| Step 19 §3.4, "Adopt Sky3D for the 3D client" | **Changed**, if Q-WX-1 is answered as recommended, to spare the accepted golden hour and because the far view, built later, takes its colours from the photographed sky: photographed skies now, Sky3D again for the moon and stars. Rain by the engine's own means stays as ruled there. |
 | "Always a far view", `ART_DIRECTION.md` | Touched by thick fog: Q-WX-2. |
 | Step 19 §8.4 and TW-f | Kept: one mapping for both clients, content in the pack. Put off: wet ground and the comparison of light methods (`VOXEL`, `SDFGI`). |
 | `ARC-270` point 3 | Its "until TW-f" ends: the sky changes with clouds. Clear weather keeps every value. |
@@ -162,5 +162,5 @@ clouds, fog and the word then still tell the weather.
   in ten the horizon is closed. With 4 km the street is hazy and the hills remain. Recommended: 4 km, since the record does
   not say how thick it was and a far view belongs to every world; decided on the pictures.
 
-Not asked: the word beside the clock (#1176, question 1); lightning, sound and wet ground come later (§4); whether the other worlds
+Asked together with question 1 of #1176, once its text names it: the word beside the clock. Not asked: lightning, sound and wet ground come later (§4); whether the other worlds
 get weather is an issue of its own, since it changes their records.
