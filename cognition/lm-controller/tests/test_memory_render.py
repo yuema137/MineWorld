@@ -16,6 +16,7 @@ from memory_fixtures import (
     conversation_ended,
     entered,
     fact,
+    named,
     names_of_everyone,
     relationship_changed,
     rows,
@@ -187,6 +188,35 @@ def test_a_walk_across_a_place_is_one_line_and_not_one_for_each_stride() -> None
     day = [line.render() for line in page.lines if line.level == "L0"]
     assert sum("I went to somewhere" in line for line in day) == 1, day
     assert not any("arrived" in line for line in day), day
+
+
+def test_the_building_of_the_world_is_no_line_of_my_day() -> None:
+    # A fact of the beginning that nobody has words for: the street's shape, my own starting stock. The same kind of fact
+    # in play is a moment, and so is one of the beginning that has words, here a name.
+    def unworded(event: int, kind: str, who: list[EntityId], *, genesis: bool) -> PerceivedEvent:
+        subjects = who or [CAFE]
+        return fact(
+            event, 100, kind, None, subjects=subjects, participants=who, place=CAFE, genesis=genesis
+        )
+
+    facts = [
+        unworded(10, "place-shaped", [], genesis=True),
+        unworded(11, "stocked", [ALICE], genesis=True),
+        named(12, DEV, "Dev Raman"),
+        unworded(13, "place-shaped", [], genesis=False),
+    ]
+    with seat_view() as store:
+        ingest(store, names_of_everyone(), EventId("4"))
+        ingest(store, facts, EventId("13"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        held = {
+            str(r["event_id"]): (r["salience"], r["importance"]) for r in _rows(store.dump(), "l0")
+        }
+    assert (held["10"], held["11"]) == (("ambient", 50), ("ambient", 50)), "held and citable"
+    assert (held["12"][0], held["13"]) == ("notable", ("notable", 300))
+    shown = [line.render() for line in page.lines if line.level == "L0"]
+    assert sum("place-shaped" in line for line in shown) == 1, shown
+    assert not any("stocked" in line for line in shown), shown
 
 
 def test_an_event_type_no_code_knows_is_remembered_generically() -> None:

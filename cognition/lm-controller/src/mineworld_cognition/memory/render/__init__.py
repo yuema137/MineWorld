@@ -92,12 +92,17 @@ def quote(text: str) -> str:
 
 GENERIC_WITH_ME = 500
 GENERIC_WITHOUT_ME = 300
-"""The generic renderer's base importance: a notable fact I took part in, and one I did not. Every
-generic rendering is notable; an `ambient` record of any renderer below is worth 50 or less."""
+"""The generic renderer's base importance: a notable fact I took part in, and one I did not. An `ambient` record of
+any renderer below is worth 50 or less."""
+GENERIC_GENESIS = 50
 
 
 def generic(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
-    """`<event type> at <place>, with <people>`: the envelope only (I-9)."""
+    """`<event type> at <place>, with <people>`: the envelope only (I-9).
+
+    Without words of its own, a fact from the world's beginning says only that the world was being built: a street given
+    its shape, a shop its stock. That is nobody's day, so it is `ambient`: held and citable. What the world is like is
+    read in the present, and a pack that has something to tell from its beginning words the fact (`ARC-396`)."""
     who = counterparts(fact, me)
     gist = f"{fact.event_type} at {names.place(None if fact.place is None else fact.place.entity)}"
     together = names.people(who)
@@ -106,6 +111,8 @@ def generic(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         gist += f", with me and {together}" if together else ", with me"
     elif together:
         gist += f", with {together}"
+    if fact.caused_by == "world_genesis":
+        return Rendered(gist, who, "ambient", only_me(fact, me), GENERIC_GENESIS)
     importance = GENERIC_WITH_ME if involved else GENERIC_WITHOUT_ME
     return Rendered(gist, who, "notable", only_me(fact, me), importance)
 
