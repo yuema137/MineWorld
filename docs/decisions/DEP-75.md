@@ -17,6 +17,6 @@
 
 **Limitation accepted.** Every part must have the same joint names and rest poses. Godot renames `mixamorig:` to `mixamorig_` at import, so every lookup uses the imported names.
 
-**Consequences.** S32-c was to build it. `ARC-138` rejected the character route it was for, as built, on 2026-10-19, and says that S32-c waits. No client code uses it today.
+**Consequences.** S32-c was to build it. `ARC-138` rejected the character route it was for, as built, on 2026-10-19, and says that S32-c waits. No client code uses it today. The pilot S32-p did commit a prototype, `tools/character_pipeline/godot/wardrobe/fit_at_load.gd`, and it differs from the choice above: it fits a garment at load, and each part reuses the body's own `Skin`, so no bone name is resolved at all (D-p-2 in [`pr-s32p-wardrobe-pilot.md`](../../.structured-coding/plans/mvp0/pr-s32p-wardrobe-pilot.md)). Whoever builds S32-c should choose between the two on purpose.
 
 **Revisit** when `ARC-138` has a new verdict.

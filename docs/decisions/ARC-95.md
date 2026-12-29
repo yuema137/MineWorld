@@ -6,8 +6,8 @@
 
 **Choice.**
 
-1. The range is widened. Each person's skin, hair and features are chosen in that person's brief, from their biography, and never inferred mechanically from a surname.
-2. The operator reviews every brief at the casting gate, before anything is generated.
+1. The range is widened. Each person's skin, hair and features are chosen in that person's brief, from their biography, and never inferred mechanically from a surname. What the biography does not fix, a seeded sampler assigns from the population profile, and the brief records which attributes came from which (step-26 §7.4a item 5, 2026-10-15).
+2. The operator reviews every brief at the casting gate, with its 2 to 4 generated reference images, before any mesh is generated.
 3. Features are diverse in the way of the real world's distributions, in one art style, precision and method (the operator, 2026-10-15; step-26 §7.4a, which governs where it is stricter than §7.2). The population profile's authored casting conventions, for example its skin tones, cite this record and are never presented as data.
 4. Gate G-4 checks a brief's stature against the profile's band for that sex and age, mean ± 2 SD. The fixed windows of step-26 §7.2 remain the default only where no profile is named (F-CAST-5).
 
