@@ -346,9 +346,10 @@ walls (`ARC-52`).
 
 | Case | Binding |
 | --- | --- |
+| the street, where its entry has a declared frame (`frame.origin_m`) | at that frame, at the height of the lowest sill of all the doors the depiction draws, whichever place is seen first and whichever doorway leads to it. A first place whose door sign names another drawn room (a platform behind its station's hall) binds that room, not the street. So every place lies at the same point in every game (#1199, `scripts/checks/same_places_check.gd`) |
 | a doorway that lands on no drawn door | a SHELL glued at the passage: origin = origin(from) + here − there (16f-b) |
 | a doorway that lands on a drawn **closed** door (a `doors` row with no room behind it, §8) | a SHELL with its doorway on the door's in-point, exactly as an enterable door's room: origin = in_point(door) − there (R-1) |
-| the seat's **first** place is one no entry is a candidate for | the depiction's one STREET entry with a declared frame binds the street at that frame, through the passage whose door sign names it. The place is then bound from the street side by the two rows above (R-2). With no framed street, or no passage to it, the place anchors at the scene's origin as a SHELL |
+| the seat's **first** place is one no entry is a candidate for | the depiction's one STREET entry with a declared frame binds the street as above, through the passage whose door sign names it. The place is then bound from the street side by the two rows above (R-2). With no framed street, or no passage to it, the place anchors at the scene's origin as a SHELL |
 | a place that discloses no `place-shape` | not drawn: the player's loading layer ends on the worded `link.in_place_undrawn` state (`SliceLink.is_known`), and the body is placed by the first observation of a drawn place |
 
 A closed door a shell is bound behind is made a passage (`scripts/places/shell_doors.gd`,

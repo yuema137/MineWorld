@@ -10,7 +10,8 @@ extends SceneTree
 ## After every step
 ##   each place known so far has the origin, and the drawn room, door or street, that it has from the first beginning (a
 ##   world whose depiction draws no entry begins at the scene's origin: there all may be shifted by the same), and
-##   at the end every place is drawn, and the ground drawn at the street's doorways and seats is its floor, within GROUND_M.
+##   at the end every place is drawn, and the ground drawn in the street is its floor: at its seats within GROUND_M, and at
+##   its doorways too or up to one doorstep (STEP_M) higher.
 ##
 ## Prints `[FAIL] …` lines and `same_places_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -19,6 +20,8 @@ const RECORDED_DIR := "../../tests/fixtures/observations/layout"
 const PLAIN_FAR_FIELD := "bodies-yard"
 const SAME_M := 0.001
 const GROUND_M := 0.03
+## The highest doorstep drawn at a doorway: the café's, 0.15 m.
+const STEP_M := 0.16
 ## How far above and below a point its ground is looked for.
 const LOOK_M := 1.0
 
@@ -30,29 +33,29 @@ class StepsTown extends SliceDepiction:
 	var _rows := [
 		[Vector3(0, PAVEMENT, -0.4), 0.0, "low house", "low", 0.2, 0.1],
 		[Vector3(10, 0.55, -0.4), 0.0, "high house", "high", 0.2, 0.0],
-		[Vector3(20, 0.25, -0.4), 0.0, "hall", "hall", 0.2, 0.05],
-		[Vector3(20, 0.45, -11.4), 0.0, "platform", "platform", 0.2, 0.0]]
+		[Vector3(20, 0.25, -0.4), 0.0, "lobby", "lobby", 0.2, 0.05],
+		[Vector3(20, 0.45, -11.4), 0.0, "track", "track", 0.2, 0.0]]
 
 	func doors() -> Array:
 		return _rows
 
 	func depictions() -> Array[Dictionary]:
-		var street := PackedStringArray(["street"])
-		return [SliceDepiction.entry(street, "street", SliceLayout.STREET, -1, Vector3.ZERO),
+		var road := PackedStringArray(["road"])
+		return [SliceDepiction.entry(road, "road", SliceLayout.STREET, -1, Vector3.ZERO),
 			SliceDepiction.entry(PackedStringArray(["low"]), "low", SliceLayout.ROOM, 0),
 			SliceDepiction.entry(PackedStringArray(["high"]), "high", SliceLayout.ROOM, 1),
-			SliceDepiction.entry(PackedStringArray(["hall"]), "hall", SliceLayout.ROOM, 2),
-			SliceDepiction.entry(PackedStringArray(["platform"]), "platform", SliceLayout.ROOM, 3)]
+			SliceDepiction.entry(PackedStringArray(["lobby"]), "lobby", SliceLayout.ROOM, 2),
+			SliceDepiction.entry(PackedStringArray(["track"]), "track", SliceLayout.ROOM, 3)]
 
 	## What a person standing in each place perceives of it. A room's own doorway is its frame's origin.
 	static func seen() -> Array[MineWorldObservation]:
 		return [
-			_place("street", [[0, 0, "low", 0, 0], [10, 0, "high", 0, 0], [20, 0, "hall", 0, 0], [-9, 5, "park", 0, 0]]),
-			_place("low", [[0, 0, "street", 0, 0]]),
-			_place("high", [[0, 0, "street", 10, 0]]),
-			_place("hall", [[0, 0, "street", 20, 0], [0, 10, "platform", 0, 0]]),
-			_place("platform", [[0, 0, "hall", 0, 10]]),
-			_place("park", [[0, 0, "street", -9, 5]])]
+			_place("road", [[0, 0, "low", 0, 0], [10, 0, "high", 0, 0], [20, 0, "lobby", 0, 0], [-9, 5, "green", 0, 0]]),
+			_place("low", [[0, 0, "road", 0, 0]]),
+			_place("high", [[0, 0, "road", 10, 0]]),
+			_place("lobby", [[0, 0, "road", 20, 0], [0, 10, "track", 0, 0]]),
+			_place("track", [[0, 0, "lobby", 0, 10]]),
+			_place("green", [[0, 0, "road", -9, 5]])]
 
 	static func _place(id: String, ways: Array) -> MineWorldObservation:
 		var leads := ways.map(func(w: Array) -> Dictionary: return {"to": {"entity": w[2], "entity_type": "place"},
@@ -86,8 +89,8 @@ func _run() -> void:
 	if worlds == 0:
 		_fail("no recorded world was found")
 	var steps := _world("the town with steps", StepsTown.new(), StepsTown.seen())
-	if absf(steps.origins["street"].y - StepsTown.PAVEMENT) > SAME_M:
-		_fail("the town with steps: the street lies at %.3f m, its pavement at %.3f" % [steps.origins["street"].y,
+	if absf(steps.origins["road"].y - StepsTown.PAVEMENT) > SAME_M:
+		_fail("the town with steps: the street lies at %.3f m, its pavement at %.3f" % [steps.origins["road"].y,
 			StepsTown.PAVEMENT])
 	print("same_places_check: %s" % ("PASS" if fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if fails == 0 else 1)
@@ -152,18 +155,18 @@ func _compare(wrong: Dictionary, first: SliceLayout, layout: SliceLayout, start:
 
 
 func _on_ground(from: String, layout: SliceLayout, w: RecordedWorld) -> void:
-	var points: Array = layout.passages[layout.street].map(func(p: Dictionary) -> Dictionary: return p["here"])
-	points.append_array(w.furnishings.sit_points.get(layout.street, []).map(func(p: Dictionary) -> Dictionary: return p["at"]))
-	var worst := 0.0
-	for p: Dictionary in points:
-		var at := layout.to_scene(layout.street, p)
-		var hit := w.stage.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-			at + Vector3.UP * LOOK_M, at + Vector3.DOWN * LOOK_M, Build.LAYER_WORLD | Build.LAYER_WALK_AID))
-		var off: float = INF if hit.is_empty() else hit["position"].y - at.y
-		if absf(off) > absf(worst):
-			worst = off
-	if absf(worst) > GROUND_M:
-		_fail("%s: the ground drawn in the street lies %.0f mm over its floor" % [from, worst * 1000.0])
+	for p: Dictionary in layout.passages[layout.street]:
+		_ground_at("%s: the doorway to %s" % [from, p["to"]], layout.to_scene(layout.street, p["here"]), STEP_M, w)
+	for p: Dictionary in w.furnishings.sit_points.get(layout.street, []):
+		_ground_at("%s: %s" % [from, p["key"]], layout.to_scene(layout.street, p["at"]), GROUND_M, w)
+
+
+func _ground_at(what: String, at: Vector3, highest: float, w: RecordedWorld) -> void:
+	var hit := w.stage.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+		at + Vector3.UP * LOOK_M, at + Vector3.DOWN * LOOK_M, Build.LAYER_WORLD | Build.LAYER_WALK_AID))
+	var off: float = INF if hit.is_empty() else hit["position"].y - at.y
+	if off < -GROUND_M or off > highest:
+		_fail("%s: the ground is drawn %.0f mm above the street's floor" % [what, off * 1000.0])
 
 
 func _fail(why: String) -> void:

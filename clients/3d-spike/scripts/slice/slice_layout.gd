@@ -19,7 +19,7 @@
 ##                same way from the street side: through its first passage
 ##                whose door sign (`to_tags`, `ARC-82`) names a drawn door's
 ##                entry (`_bind_street_anchor`).
-##   the street   an entry with a declared frame puts the street there, at the height of the sills of the drawn doors
+##   the street   an entry with a declared frame puts the street there, at the height of the lowest sill of the drawn doors
 ##                ([method _street_at]), whichever place is seen first and whichever doorway leads to it (#1199). So
 ##                every place lies where it lies in every game.
 ##   the rest     standing in a bound place, every passage it discloses binds

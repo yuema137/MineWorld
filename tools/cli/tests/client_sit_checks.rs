@@ -243,12 +243,25 @@ fn the_players_way_to_a_seat_and_back() {
     );
 }
 
-/// #1180: put somewhere by the world, the player stands on the ground drawn there in that very frame, soles and view.
+/// #1199, #1180: begun in any place and walked through from there, each recorded world and a town with doors at three heights
+/// has every place at the same point, and the street's floor on its drawn ground.
+#[test]
+#[ignore = "starts Godot"]
+fn every_place_lies_at_one_point_in_every_game() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/same_places_check.gd",
+        "same_places_check: PASS",
+    );
+}
+
+/// #1180: put on the street's pavement or on a slope by the world, the player stands on the ground drawn there at once.
 #[test]
 #[ignore = "starts Godot"]
 fn a_player_put_somewhere_stands_on_the_ground_there() {
     run_with(
-        &["--fixed-fps", "60"],
+        &[],
         THREE_D,
         "res://scripts/checks/player_placed_check.gd",
         "player_placed_check: PASS",
