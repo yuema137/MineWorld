@@ -16,18 +16,23 @@ record can still be written into the wrong file or the old log, so the rules are
 3. `docs/DECISIONS.md` holds no record any more; an entry added there by a branch made before the
    split is reported, so it is moved instead of lost.
 4. `docs/decisions/INDEX.md` is exactly what `--write-index` generates from the records.
+5. Every id a tracked Markdown file cites has a record (`ARC-61/62` cites two). Not read: `.structured-coding/`, whose
+   plans name ids that are reserved, unused or still to be written. A citation that waits for its record is listed in
+   `AWAITED`, file by file, and an entry that no longer applies fails too.
 
 A duplicate is not a formatting complaint. `CLAUDE.md` §2.1 makes the decision log the authority a
 specification cites by identifier; an identifier that names two decisions makes the citation
 unresolvable, which is the defect §2.1(4) describes.
 
-Exits non-zero and names every problem. `--write-index` rewrites the index, then checks.
+Exits non-zero and names every problem. `--write-index` rewrites the index, then checks. `--self-test` runs the citation
+rule's own cases.
 """
 
 from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -39,6 +44,35 @@ STUB = ROOT / "docs" / "DECISIONS.md"
 # No leading zero, so `ARC-07.md` cannot stand beside `ARC-7.md` as a second spelling of one id.
 NAME = re.compile(r"^((ARC|DEP)-([1-9]\d*))\.md$")
 HEADING = re.compile(r"^## ((?:ARC|DEP)-\d+)\b(.*)$")
+CITED = re.compile(r"\b(ARC|DEP)-(\d+(?:/\d+)*)\b")
+PLANS = ".structured-coding/"
+AWAITED: dict[str, tuple[str, ...]] = {
+    # The cast's client manifest (S26-c1) and the casting convention (S26): built, but the records were never written.
+    "ARC-93": (
+        "clients/3d-spike/ASSETS.md",
+        "clients/3d-spike/PRESENTATION.md",
+        "docs/decisions/DEP-141.md",
+        "docs/decisions/DEP-146.md",
+    ),
+    "ARC-95": (
+        "docs/MODULE_SPEC.md",
+        "docs/decisions/ARC-120.md",
+        "docs/decisions/ARC-123.md",
+        "docs/decisions/DEP-68.md",
+        "presentation/mineworld-default/3D/characters/cast/CASTING.md",
+        "presentation/mineworld-default/3D/characters/cast/CASTING_NOTES.md",
+    ),
+    # Character sources and the casting config (step-26 §§5.6, 7.4b.2): S26-src and S26-src2 write them.
+    "ARC-130": ("docs/MODULE_SPEC.md",),
+    "ARC-134": ("docs/MODULE_SPEC.md",),
+    # Reserved for people who enter and leave a running world (A-1).
+    "ARC-381": ("docs/decisions/ARC-382.md",),
+    # The body's skin weights (S26-b2) and the wardrobe's runtime in the engine (S32-c).
+    "DEP-53": ("docs/decisions/DEP-55.md", "docs/decisions/DEP-72.md", "docs/decisions/DEP-73.md"),
+    "DEP-75": ("docs/decisions/DEP-74.md",),
+}
+"""The ids cited before their record exists, and where. Not a place for a new citation: write the record first."""
+
 KINDS = {
     "ARC": "Architectural routes",
     "DEP": "Dependencies, and building our own instead",
@@ -89,6 +123,77 @@ def collect(problems: list[str]) -> list[tuple[str, int, str]]:
     return entries
 
 
+def citations(text: str) -> list[tuple[int, str]]:
+    """Each id a text cites, with its line; an id in a code fence or a link counts as any other."""
+    return [
+        (number, f"{match.group(1)}-{digits}")
+        for number, line in enumerate(text.splitlines(), start=1)
+        for match in CITED.finditer(line)
+        for digits in match.group(2).split("/")
+    ]
+
+
+def dangling(
+    texts: dict[str, str], records: set[str], awaited: dict[str, tuple[str, ...]]
+) -> list[str]:
+    """The citations in `texts` (path to content) of an id without a record, and the entries of `awaited` that no
+    longer say what is so."""
+    problems = []
+    waiting = {(key, path) for key, paths in awaited.items() for path in paths}
+    met = set()
+    for path, text in sorted(texts.items()):
+        for number, key in citations(text):
+            if key in records:
+                continue
+            if (key, path) in waiting:
+                met.add((key, path))
+            else:
+                problems.append(f"{path}:{number}: {key} is cited, but docs/decisions/{key}.md does not exist")
+    problems += [
+        f"scripts/check_decision_ids.py: AWAITED lists {key} in {path}, which cites no missing {key}; remove the entry"
+        for key, path in sorted(waiting - met)
+    ]
+    return problems
+
+
+def cited_texts() -> dict[str, str]:
+    """Every tracked Markdown file outside the plans, by its path in the repository."""
+    listed = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "-z", "--", "*.md"], capture_output=True, check=True
+    ).stdout.decode("utf-8")
+    return {
+        name: (ROOT / name).read_text(encoding="utf-8")
+        for name in listed.split("\0")
+        if name and not name.startswith(PLANS) and (ROOT / name).is_file()
+    }
+
+
+def self_test() -> int:
+    """The citation rule on written cases: a planted dangling id is named with its file and line."""
+    records = {"ARC-1", "ARC-2", "DEP-1"}
+    missing = "docs/A.md:2: ARC-9999 is cited, but docs/decisions/ARC-9999.md does not exist"
+    slash = "docs/A.md:1: ARC-3 is cited, but docs/decisions/ARC-3.md does not exist"
+    stale = "AWAITED lists ARC-9 in docs/A.md, which cites no missing ARC-9; remove the entry"
+    cases: list[tuple[str, str, dict[str, tuple[str, ...]], list[str]]] = [
+        ("every id has a record", "`ARC-1`, [DEP-1](decisions/DEP-1.md), ARC-1/2", {}, []),
+        ("a planted dangling id", "ARC-1\nsee `ARC-9999`.", {}, [missing]),
+        ("the second id of a pair", "ARC-1/3", {}, [slash]),
+        ("another kind of the same number", "DEP-2", {}, ["docs/A.md:1: DEP-2 is cited"]),
+        ("an awaited id", "ARC-9", {"ARC-9": ("docs/A.md",)}, []),
+        ("an awaited id cited in another file", "ARC-9", {"ARC-9": ("docs/B.md",)}, ["docs/A.md:1: ARC-9", "in docs/B.md"]),
+        ("an entry nothing cites", "ARC-1", {"ARC-9": ("docs/A.md",)}, [stale]),
+        ("no id", "SPARC-9, ARC-n, ARC-", {}, []),
+    ]
+    failures = 0
+    for name, text, awaited, expected in cases:
+        found = dangling({"docs/A.md": text}, records, awaited)
+        if len(found) != len(expected) or any(want not in got for want, got in zip(expected, found)):
+            failures += 1
+            print(f"self-test: {name}: expected {expected}, found {found}", file=sys.stderr)
+    print(f"check_decision_ids self-test: {len(cases) - failures} of {len(cases)} cases hold")
+    return 1 if failures else 0
+
+
 def render(entries: list[tuple[str, int, str]]) -> str:
     """The index. One row per record and nothing that changes when another row does — no count, no
     note tally — so two branches that each add a record touch disjoint lines, and the `union` merge
@@ -113,7 +218,10 @@ def render(entries: list[tuple[str, int, str]]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check the decision records and their index.")
     parser.add_argument("--write-index", action="store_true", help="regenerate INDEX.md first")
+    parser.add_argument("--self-test", action="store_true", help="run the citation rule's own cases")
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
 
     if not DIRECTORY.is_dir():
         print(f"{relative(DIRECTORY)}: not found", file=sys.stderr)
@@ -142,11 +250,16 @@ def main() -> int:
             "and commit the result"
         )
 
+    texts = cited_texts()
+    records = {f"{kind}-{number}" for kind, number, _ in entries}
+    problems += dangling(texts, records, AWAITED)
+
     if problems:
         for problem in problems:
             print(problem, file=sys.stderr)
         return 1
-    print(f"{len(entries)} decision ids, all distinct; index current")
+    print(f"{len(entries)} decision ids, all distinct; index current; "
+        f"citations in {len(texts)} documents resolve, {len(AWAITED)} ids await their record")
     return 0
 
 
