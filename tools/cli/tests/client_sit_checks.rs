@@ -409,6 +409,18 @@ fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
     );
 }
 
+/// #1149: on a slope a drawn rail falls with the ground, and so does what the camera meets of it
+/// (`clients/3d-spike/scripts/checks/rail_slope_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_rail_on_a_slope_falls_with_the_ground() {
+    run(
+        THREE_D,
+        "res://scripts/checks/rail_slope_check.gd",
+        "rail_slope_check: PASS",
+    );
+}
+
 /// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
 /// boulder of Lakeside stands on the ground drawn under it
 /// (`clients/3d-spike/scripts/checks/things_on_ground_check.gd`).
