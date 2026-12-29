@@ -1,8 +1,9 @@
 # PR: when no way leads round a loose thing, people walk through it and push it aside (#972)
 
 ```text
-Design revision:   2 (2026-12-29), after the red team's findings F1 to F5
-Lifecycle:         DRAFT, not frozen; waits for #1105 on main and the operator's answers (§8)
+Design revision:   3 (2026-12-29), after the red team's findings F1 to F6
+Lifecycle:         DRAFT, not frozen; waits for #1105's last form, the counts taken again on it, and the operator's
+                   answers (§8)
 Origin:            issue #972, found while looking for the cause of #943
 Order:             after #1105, which changes how a person is planned round in the same file
 Owner:             bodies (the route planner). Movement, presence and every controller stay as they are
@@ -33,6 +34,17 @@ The planner tries in this order and takes the first route it finds. Step 3 and s
 
 The person who has just stopped the walker is planned round in every step, as today.
 
+**Steps 3 and 5 are tried only when the question names nobody to avoid** (F6). After a stop, `movement` asks twice: first
+round the person who stopped the walker, and, when that finds no way, once more without them (`ARC-330` R3), because a
+person who is not walking steps aside. If bodies answered the first question with a way through a carton, the second would
+never be asked, and the walker would push the carton where today a bystander makes room. So the first question gets
+today's answers only, and the carton's turn comes with the second. A sitter who stopped the walker is still planned round
+there, like every sitter near the line. No contract changes.
+
+**Squeezing past a person comes before pushing.** #1105 may get a further attempt: a wide way round people first, and the
+narrowest the resolver allows (510 mm between two centres) only when there is no other. All its attempts come before
+steps 3 and 5, because nothing is moved. This is to be measured on #1105's last form.
+
 - **"Through" means that the plan leaves the thing out.** The walk itself is unchanged: a stride that ends on the thing
   pushes it straight away from the walker, if there is room.
 - **Only things that rest on the floor are left out.** One on a table or a counter stays an obstacle, as its table does.
@@ -51,44 +63,58 @@ The person who has just stopped the walker is planned round in every step, as to
 round every loose thing (`Starts`, `arrival_spot`). Nobody is put down in a pocket on the ground that they could push
 their way out.
 
-## 3. Trial
+## 3. Trials
 
-Hosted run 52565708076 (Linux): commit `71a2e6209`, which is #1105's head `10eacd650` with an environment switch for the
-rule (`2914e11ce`; thrown away, never merged). 30 days, 66 runs, 0 faults in all. Market Town with seeds 7, 1, 42, 2, 3, 4,
-5 and 6; the two other worlds with seeds 7, 1 and 42. "Step 5 only" is the rule without step 3. The two rows "today" of
-Market Town give the same counts as #1105's own run.
+Both ran on Linux, on #1105's head `10eacd650` with an environment switch for the rule (thrown away, never merged), 30 days
+a run, 0 faults in every run. They are to be taken again on #1105's last form.
 
-Walks that ended `stalled`:
+**Second trial, the rule as it stands in §2** (hosted run 52572475302, 204 runs). Walks that ended `stalled`; the difference
+is the mean per run, with its standard error:
 
-| World | Rule | Each seed | Sum | Worst day |
+| World | Runs | Today, with #1105 | Without F6's condition | **The rule** | The rule minus today, a run |
+| --- | --- | --- | --- | --- | --- |
+| Market Town, carton at (6600, 3650), which shuts the way | 16 | 653 | 102 | **92** | -35.1 ± 3.7 |
+| Market Town, carton where the world puts it | 40 | 275 | 186 | **182** | -2.3 ± 1.5 |
+| Social Café | 12 | 114 | 69 | **70** | -3.7 ± 2.8 |
+
+Seeds: 1 to 15 and 42 with the way shut; 1 to 39 and 42 as the world is; 1 to 11 and 42 in the café.
+
+- **With the way shut, six of seven stalled walks are gone**, and every one of the 16 seeds is better.
+- **In Market Town as it is, nothing shows that the rule does harm.** The first trial's 25 and 35 were chance. Of 40 seeds
+  11 are worse, 9 better, 20 equal. The gain comes from three seeds (15, 27 and 28) in which a way was shut by itself: 118
+  stalled walks there today, 16 with the rule. The other 37 seeds have 157 and 166: no difference that can be told from
+  chance.
+- **The Social Café** shows the same: the gain comes from two seeds (1 and 7), the others are equal but for a few walks.
+- **People do not start to shove things about.** In Market Town as it is 83 pushes in 40 runs, about two a month; today 8.
+  With the way shut 40 in 16 runs, in the café 39 in 12 (today 5 and 4).
+- **F6 was right.** Without its condition 34 of 128 pushes in Market Town, and 14 of 54 with the way shut, came in step 5
+  just after somebody had stopped the walker. With it none does.
+- **Which step.** The rule's pushes in Market Town: 43 on ways of step 3, 34 on ways of step 5, 6 by chance, as today.
+- **Walks to a person** (§2, the exception) are few: 14 of 218 plans through a thing in Market Town, 40 of 632 with the way
+  shut, 1 of 117 in the café. Choosing the carton although another end point had a free way happened once, in the café.
+- **Walks that ended `no-route`** barely change (666 and 713; 252 and 257; 343 and 335).
+
+**First trial** (hosted run 52565708076, 66 runs, without F6's condition). It compared step 5 alone with steps 3 and 5:
+
+| World | Seeds | Today, with #1105 | Step 5 only | Steps 3 and 5 |
 | --- | --- | --- | --- | --- |
-| Market Town, carton where the world puts it | today, with #1105 | 1, 5, 2, 0, 4, 5, 6, 2 | 25 | 4 |
-| | step 5 only | 3, 5, 11, 0, 4, 5, 8, 2 | 38 | 4 |
-| | **steps 3 and 5** | 3, 5, 8, 0, 4, 5, 8, 2 | **35** | 4 |
-| Market Town, carton at (6600, 3650), which shuts the way | today, with #1105 | 35, 52, 29, 50, 42, 66, 30, 42 | 346 | 11 |
-| | step 5 only | 36, 29, 8, 33, 36, 33, 30, 36 | 241 | 10 |
-| | **steps 3 and 5** | 4, 4, 2, 3, 11, 19, 6, 8 | **57** | 5 |
-| Social Café | today, with #1105 | 25, 41, 1 | 67 | 12 |
-| | step 5 only | 7, 5, 1 | 13 | 2 |
-| | **steps 3 and 5** | 7, 12, 1 | **20** | 7 |
-| Bodies Yard | all three | 0, 0, 0 | 0 | 0 |
+| Market Town, the way shut | 7, 1, 42, 2 to 6 | 346 | 241 | 57 |
+| Market Town as it is | the same | 25 | 38 | 35 |
+| Social Café | 7, 1, 42 | 67 | 13 | 20 |
+| Bodies Yard | 7, 1, 42 | 0 | 0 | 0 |
 
-- **With the way shut, stalled walks fall from 346 to 57**, in every seed. Without step 3 most of them stay (241): a sitter
-  and the carton shut the way together.
+- **Step 3 is needed.** Without it most stalled walks stay: a sitter and the carton shut the way together. On the same eight
+  seeds the rule as it stands leaves 52.
 - **It happens without our help.** In the Social Café the carton starts where the world puts it. In seed 1 somebody threw
   it to (6577, 3656), the very spot that shuts the way, and 41 walks stalled; with the rule 12 do.
-- **In Market Town as it is there are ten more, not fewer** (25, then 35, in 240 days and 70,000 walks). Three seeds are
-  worse, none is better. A changed walk changes everything that follows in a run, so this may be chance; it may also be the
-  price of a carton that moves.
-- **People do not start to shove things about.** With steps 3 and 5: 33, 26 and 11 pushes in Market Town, Market Town with
-  the way shut, and the Social Café; today 1, 2 and 0.
-- **Walks that ended `no-route`** barely change (122 and 130; 124 and 143; 86 and 88).
+- Worst day: 11 stalled walks with the way shut today, 5 with steps 3 and 5. In Bodies Yard, 22 pushes today and 30 with
+  the rule.
 
-An earlier trial on main at `babb88081`, before #1105, had 850, 155 and 64 with the way shut and 60, 80 and 52 as the world
-is (run 52555755887). More than half of that gain belongs to #1105.
+An earlier trial on main at `babb88081`, before #1105, had 850 stalled walks with the way shut (run 52555755887). More than
+half of the gain since then belongs to #1105.
 
-**What the trial does not show:** the motivated or model controllers, the planning time, and why the 35 and 57 remaining
-walks stall.
+**What the trials do not show:** the motivated or model controllers, the planning time, why the remaining walks stall, the
+worst day under the rule as it stands (not counted), and whether squeezing past at 510 mm changes any of this.
 
 ## 4. Consequences
 
@@ -123,7 +149,8 @@ walks stall.
 | `S34-b` amendment A1, item 1 (the operator, 2026-11-27): no way round the sitters, then plan without them | step 3 comes in between |
 | `ARC-75`, and #1105's note on it: what is tried, and in which order, stays as it is | the order gets steps 3 and 5; what a person takes up (#1105) is unchanged |
 
-Unchanged: SD-N9 (plan round the person who stopped you), a blocked stride plans again (`ARC-75`).
+Unchanged: SD-N9 (plan round the person who stopped you), `ARC-330` R3 (ask a second time without them; see §2), a
+blocked stride plans again (`ARC-75`).
 
 ## 5. Not in this PR
 
@@ -131,8 +158,8 @@ Unchanged: SD-N9 (plan round the person who stopped you), a blocked stride plans
   It is a new action and needs its own design.
 - **Telling the person in words that they pushed something.** The event names them and everybody there receives it, but no
   pack words it (#1156). Wording for the one who pushed: "You pushed a cardboard box aside as you walked." For the others:
-  "Bob pushed a cardboard box aside as he walked." With this rule it becomes an ordinary event, so #1156 should land soon
-  after this PR.
+  "Bob pushed a cardboard box aside as he walked." With this rule it becomes an ordinary event, so #1156 lands with this PR
+  or before it.
 - **The café's table** (#943). That layout is better with or without this rule.
 - **Choosing the thing that is easiest to push** when several stand in the way. The shortest route wins.
 
@@ -149,14 +176,16 @@ is asked.
 | AC-2 | The carton shuts the only way: the walker arrives, and the carton lies elsewhere. And a straight passage of 3 m, just wide enough for a person, the carton on its middle line: the first walk pushes it at least 2 m and ends `stalled`; asked again, the walker gets through | scenario tests with real strides |
 | AC-3 | A sitter shuts one way and the carton the other: the walker goes the carton's way and arrives. Fails when step 3 is taken out | scenario test |
 | AC-4 | The carton is wedged: the walk ends `stalled`, nobody overlaps anything, and the thing lies where it lay. A thing on a table is never planned through | scenario tests |
-| AC-5 | Market Town, eight seeds, 30 days, carton at (6600, 3650): at most 90 stalled walks in all, and at most 10 on any day. At the end of each run no loose thing lies so that a doorway of its place cannot be reached | hosted run, the numbers in the PR |
-| AC-6 | Market Town as it is, the same seeds: at most 50 stalled walks in all; Social Café, 30 days, seeds 7, 1 and 42: at most 40; Bodies Yard, the same seeds: none | hosted run |
+| AC-5 | Market Town, 16 seeds, 30 days, carton at (6600, 3650): stalled walks in all, and on the worst day, within the limits below. At the end of each run no loose thing lies so that a doorway of its place cannot be reached | hosted run, the numbers in the PR |
+| AC-6 | Market Town as it is, 40 seeds: stalled walks within the limits below; Social Café, 30 days, twelve seeds: the same; Bodies Yard, seeds 7, 1 and 42: none | hosted run |
 | AC-7 | A run saved and resumed in the middle ends as the unbroken run does, with a push before and after the break | persistence test |
 | AC-8 | The planning time of a walk step in Market Town, middle and slowest of a hundred, before and after | measured, no bound |
 | AC-9 | A carton pushed onto a door point: a second person can still go out through that door, and another can come in | scenario test |
 
-The limits leave room for chance above the trial's 57, 35 and 20, and lie far below what the fault costs today (346 and
-67). They are proposals, not measured spreads.
+**How the limits are computed.** The numbers are filled in from the last trial, on #1105's last form, by this rule and no
+other: the trial's sum, plus twice the spread between its seeds (standard deviation) times the root of their number,
+rounded up to the next ten. The worst day: twice the trial's. Market Town as it is has a second condition: over at least 40
+seeds, the mean difference per run, this PR minus the main it lands on, is not above twice its standard error.
 
 **Commits:** C1 the planner's order with AC-1 to AC-4 and AC-9, and the notes on
 `ARC-75` and `ARC-39`; C2 AC-5 to AC-8 with the numbers. About 30
@@ -166,16 +195,20 @@ file of their own, `route/attempts.rs`.
 ## 8. Questions for the operator
 
 - **Q1.** 没有别的路时，人能不能边走边把地上的东西（例如纸箱）推开？以前定的是：走路一律绕开地上的东西。*建议：可以。*
-  代价：东西会离开原来的位置，也可能被推进角落卡住；旧存档不能继续用。不会撞到人，也不会穿过人。
+  好处：纸箱挡住路时，走不下去的情况少了大约八成半（试跑 16 次，每次 30 天：从 653 次降到 92 次）。
+  代价：东西会离开原来的位置，也可能卡在角落里；旧存档不能继续用。平时没有纸箱挡路时，看不出变好或变差（试跑 40 次）。
+  不会撞到人，也不会穿过人。
   (When no other way is free, may people push a loose thing on the floor aside as they walk? Until now walks always go
-  round. Recommended: yes. Price: things move, one can get stuck in a corner, and older saves cannot be continued. Nobody
-  is hit or walked through.)
-- **Q2.** 路被坐着的人和纸箱一起挡住时，先推纸箱，还是先试着从坐着的人那里挤过去？以前定的是后一种（S34-b）。
+  round. Recommended: yes. Gain: with a carton in the way, about 85 percent fewer walks get stuck: 653 before, 92 now, in 16
+  runs of 30 days. Price: things move, one can get stuck in a corner, and older saves cannot be continued. When nothing
+  shuts the way, no difference can be seen in 40 runs. Nobody is hit or walked through.)
+- **Q2.** 路被坐着的人和纸箱一起挡住时，先推纸箱，还是先试着从坐着的人那里挤过去？以前定的是后一种。
   *建议：先推纸箱，*因为坐着的人不会让开。
-  试跑（八个种子，各 30 天，纸箱挡住路）：现在走不通的有 346 次；先试坐着的人，还剩 241 次；先推纸箱，剩 57 次。
-  (When a sitter and a carton shut the way together: push the carton first, or try to get past the sitter first, as
-  S34-b has it? Recommended: the carton first, because a sitter does not make room. Trial, eight seeds of 30 days, the
-  way shut: 346 stalled walks today, 241 with the sitter first, 57 with the carton first.)
+  试跑（8 次，每次 30 天，纸箱挡住路）：加上另一个还没合并的改动后，走不通的有 346 次；先试坐着的人，还剩 241 次；
+  先推纸箱，剩 52 次。
+  (When a sitter and a carton shut the way together: push the carton first, or try to get past the sitter first, as was
+  decided before? Recommended: the carton first, because a sitter does not make room. Trial, eight runs of 30 days, the way
+  shut: 346 stalled walks with another change that is not merged yet, 241 with the sitter first, 52 with the carton first.)
 - **Q3.** 以后要不要单独设计一个“把东西搬开”的动作？*建议：要。*卡在角落里的纸箱，靠走路推不出来。
   (Should an act to move a thing aside on purpose come later, with its own design? Recommended: yes. Walking cannot get a
   carton out of a corner.)
