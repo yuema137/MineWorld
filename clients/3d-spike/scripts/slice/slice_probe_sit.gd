@@ -235,10 +235,12 @@ func _sit_by_e(link: SliceLink, case: String, point: String, wait: float) -> boo
 
 
 ## The first-person eye as drawn in each frame of the near case's sit: [milliseconds, metres above the player, seconds the
-## engine gave the frame that moved it]. That is the engine's time for the frame before the last one, not the time since
-## the last look: what `process_frame` sees was drawn in the frame before, and `HumanSeat._fit_seat` had put the body and
-## its eye there from the pose the frame before that had animated. On an uneven machine the three differ by 0.1 s, and a
-## step of the clip's own speed read as a jump (#1023).
+## engine gave the frame that moved most of it]. That is the engine's time for the frame before the last one, not the time
+## since the last look. What `process_frame` sees was drawn in the last frame, but there `HumanSeat._fit_seat` runs before
+## the animation: the body's height and `share` follow the pose of the frame before, two readings back (#1035). Only the
+## `Head` bone, about a quarter of the eye's way, follows the last frame. That quarter is not in the time given here and
+## has to fit in EYE_OFF_M: at most 2.5 cm in 1 634 frames recorded on a hosted Mac. On an uneven machine these times
+## differ by 0.1 s, and against the wrong one a step of the clip's own speed read as a jump (#1023).
 var _eyes: Array[Vector3] = []
 ## The engine's time for the last frame (x) and for the one before it (y).
 var _frames_s := Vector2.ZERO

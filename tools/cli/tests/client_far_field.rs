@@ -608,8 +608,8 @@ fn the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world() {
         arguments.extend(extra);
         let (done, timed) = godot_timed(&arguments, SLICE_LIMIT);
         let lines: Vec<String> = timed.iter().map(|(_, line)| line.clone()).collect();
-        // Killed at the limit: the comparison was never reached, so neither pass nor fail (#777: on Windows'
-        // WARP the warm-up alone took 44 min); the stages say how far it got. Linux runs the comparison.
+        // Killed at the limit: the comparison was never reached, so neither pass nor fail (#777); the stages say
+        // how far it got.
         assert!(
             done.is_some(),
             "INCONCLUSIVE: the shots did not finish in {SLICE_LIMIT:?}; reached: {}\nit printed:\n{}",

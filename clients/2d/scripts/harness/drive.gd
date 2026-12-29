@@ -368,11 +368,14 @@ const GAP_S := 0.1
 ##   the one after it are left out of this part; `client_2d.rs` fails when what is left is the smaller part of the walk.
 ## A frame longer than `LONGEST_FRAME_S` is drawn slower on purpose: those are left out of the first part and counted
 ## (`stalls`), and `client_2d.rs` fails when they are the larger part.
+## What a long frame draws is judged by its step alone: no step, however long its frame, is longer than the speed allows in
+## `LONGEST_FRAME_S` (`longest_m`). A client too fast in long frames only, or without that limit, is seen there.
 func _drawn_walk() -> void:
 	var metres := 0.0
 	var drawn_s := 0.0
 	var frames := 0
 	var stalls := 0
+	var longest := 0.0
 	var engine_s := 0.0
 	var wall_s := 0.0
 	var gap_s := 0.0
@@ -395,6 +398,9 @@ func _drawn_walk() -> void:
 			wall_s += wall
 		after_gap = wall > GAP_S
 		var moved := here.distance_to(last)
+		# Shorter than the walker's own jump to a world far ahead (`Walker.JUMP_M`, or half a second of walking).
+		if before > 0.0 and moved < maxf(3.0, app.walker.world_speed() * float(app.walker.time_scale) * 0.5):
+			longest = maxf(longest, moved)
 		# A frame whose step ended on the position the world gave (`move_toward` arrived) is short of a
 		# whole frame of walking, and a jump is no walk: neither is a sample.
 		if moved > 1e-6 and moved < 1.0 and before > 0.0 and here.distance_to(app.walker._goal) > 1e-4:
@@ -411,7 +417,7 @@ func _drawn_walk() -> void:
 		last_us = now_us
 	var rate := engine_s / maxf(wall_s, 1e-6)
 	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"speed_m_s": metres / maxf(drawn_s, 1e-6) * rate,
-		"seconds": drawn_s, "engine_per_wall": rate, "wall_s": wall_s, "gap_s": gap_s, "frames": frames, "stalls": stalls,
+		"seconds": drawn_s, "engine_per_wall": rate, "wall_s": wall_s, "gap_s": gap_s, "frames": frames, "stalls": stalls, "longest_m": longest,
 		"world_speed_m_s": world_speed, "time_scale": app.walker.time_scale}}))
 
 
