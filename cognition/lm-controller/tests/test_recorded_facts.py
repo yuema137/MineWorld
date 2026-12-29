@@ -110,7 +110,7 @@ def test_a_conversation_that_ended_with_a_leave_is_told_with_its_goodbye() -> No
     name = "conversation-ended, farewell"
     with seat_view() as store:
         told = RENDERERS["conversation-ended"](FACTS[name], _me(name), NameBook.load(store))
-    assert told.gist.endswith(" and I said goodbye")
+    assert told.gist.endswith("; I said goodbye")
 
 
 def test_every_kind_the_report_takes_changes_its_world() -> None:

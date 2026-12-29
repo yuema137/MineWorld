@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 import reasons_town
 import test_lockstep_seat
-from memory_fixtures import seat_view
+from memory_fixtures import conversation_ended, rows, seat_view
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId, WorldInstanceId
 from reasons_town import (
@@ -264,6 +264,23 @@ def test_an_act_with_a_record_of_my_own_keeps_its_reason_there() -> None:
         why = Reason(why=WHY)
         keep(store, [Chosen(event=e.id, act=gift.id, consult=1, reason=why) for e in (gift, said)])
         assert [int(key) for key in reasons(store)] == [101]
+
+
+@pytest.mark.parametrize("i_began", [True, False])
+def test_beside_an_ended_talk_it_stands_right_behind_my_goodbye(i_began: bool) -> None:
+    """It is why I took leave, not why we talked (#1005)."""
+    pair = (EntityId(OBSERVER), EntityId(BOB)) if i_began else (EntityId(BOB), EntityId(OBSERVER))
+    ended = conversation_ended(
+        100, 330, *pair, EntityId(PLACE), 30, 330, 4, farewell_by=EntityId(OBSERVER)
+    )
+    with seat_view(ALICE) as store:
+        ingest(store, [ended], ended.id)
+        why = Reason(why="to get home before dark")
+        keep(store, [Chosen(event=ended.id, act=ended.id, consult=1, reason=why)])
+        gist = next(str(row["gist"]) for row in rows(store.dump(), "l0"))
+        page = with_reasons(MemorySection(lines=(_line("L0", gist, "100"),)), store)
+    (line,) = page.lines
+    assert line.shown.endswith("; I said goodbye (to get home before dark)")
 
 
 def test_a_reason_never_goes_to_a_fact_that_is_not_shown_nor_to_a_later_one() -> None:
