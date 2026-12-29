@@ -1180,3 +1180,36 @@ async fn sleep_and_an_invitation_are_typed_in_3d_as_in_2d() {
         }
     }
 }
+
+// ── #1074: the slice arranges its panels ─────────────────────────────────────────────────────────────
+
+/// Alice opens the notice board and holds the inspect key: both panels want the same corner of the view, and
+/// neither covers the other. The panels' own check arranges them itself; this is the slice's own wiring, in a
+/// world that discloses something to inspect.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_3d_market -- --ignored"]
+async fn the_board_and_the_inspect_panel_stand_apart() {
+    let world = World::start(
+        &[
+            "server",
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/attributes-consumers"
+            ),
+            "--packs",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../entities"),
+        ],
+        None,
+    )
+    .await;
+    let steps = json!([
+        { "sleep": 1 }, { "board": "open" }, { "inspect": "self" }, { "apart": true }, { "inspect": "" }
+    ]);
+    let (status, lines) = play(world.address, "alice", "3d-panels-apart", &steps, &[]);
+    assert!(status.success() && passed(&lines), "the probe passes");
+    assert_eq!(
+        tagged(&lines, "APART "),
+        [json!({ "open": 2 })],
+        "the board and the inspect panel are both open"
+    );
+}
