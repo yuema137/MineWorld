@@ -9,13 +9,10 @@ extends SceneTree
 ## 2. **Getting up.** The body is at the sit point in the moment the seat lets it go. The observation that puts it there
 ##    comes later, by up to 0.1 s and more on a slow connection; until then the player would see it on the seat.
 ## 3. **A cancel.** Once the player has asked to stand, the body goes no further, and it is not moved when it is let go.
-<<<<<<< HEAD
-=======
 ## 4. **A seat taken in one frame.** The hips are on it at once; the view goes there over the time of the pose's cross-fade.
 ## 5. **A `stand` that comes to nothing** (#1071), refused by the server, refused by the world or lost with the connection: the
 ##    player is told, on the way to the seat they go on, and the next press asks again. While one is under way, and once one
 ##    was accepted, a press sends nothing.
->>>>>>> origin/main
 ##
 ## Prints `[FAIL] …` lines and `seat_way_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -43,11 +40,6 @@ class Link extends SliceLink:
 		asked.append("keep")
 
 
-<<<<<<< HEAD
-## The sit point and the seated hips, as at a chair 0.45 m high.
-const POINT := Vector3(0.5, 0.0, 0.3)
-const PELVIS := Vector3(0.5, 0.0, 0.79)
-=======
 ## Sends nothing; writes down the token of every offer it was given.
 class Client extends MineWorldClient:
 	var sent := []
@@ -62,7 +54,6 @@ const POINT := Vector3(0.5, 0.0, 0.3)
 const PELVIS := Vector3(0.5, 0.0, 0.79)
 ## A stool higher than the body's legs reach: it is sat on in one frame.
 const STOOL_M := 0.75
->>>>>>> origin/main
 var fails := 0
 var stage: Node3D
 var player: SlicePlayer
@@ -117,11 +108,8 @@ func _approach() -> void:
 func _run() -> void:
 	await _way()
 	await _cancel()
-<<<<<<< HEAD
-=======
 	await _cut()
 	await _refused()
->>>>>>> origin/main
 	print("seat_way_check: %s" % ("PASS" if fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if fails == 0 else 1)
 
@@ -169,11 +157,7 @@ func _cancel() -> void:
 	_approach()
 	for i in 12:
 		await physics_frame
-<<<<<<< HEAD
-	seat._stand_sent = true
-=======
 	seat._stand = "asked"
->>>>>>> origin/main
 	var here := player.global_position
 	for i in 6:
 		await physics_frame
@@ -185,8 +169,6 @@ func _cancel() -> void:
 	stage.queue_free()
 	link.free()
 	await physics_frame
-<<<<<<< HEAD
-=======
 
 
 ## 4.
@@ -273,4 +255,3 @@ func _refused() -> void:
 	link.free()
 	client.free()
 	await physics_frame
->>>>>>> origin/main

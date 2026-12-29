@@ -191,11 +191,7 @@ func _sit(obs: MineWorldObservation, point: String) -> void:
 	_cut = human.seat_cut(_seat["height"]) or _depth <= 0.0
 	seated_point = point
 	phase = "approach"
-<<<<<<< HEAD
-	_stand_sent = false
-=======
 	_stand = ""
->>>>>>> origin/main
 	chain.cancel()
 	_walking = false
 	link.player.hold()
@@ -208,22 +204,14 @@ func _sit(obs: MineWorldObservation, point: String) -> void:
 
 
 ## One tick on the way to the seat: the body goes to the sit point as the keys walk it, while it turns to the seat's facing.
-<<<<<<< HEAD
-## Once the player has asked to stand, it goes no further.
-=======
 ## Once the player has asked to stand, it goes no further, unless the world refuses that.
->>>>>>> origin/main
 func _physics_process(delta: float) -> void:
 	if phase != "approach":
 		return
 	var player := link.player
 	var here := player.global_position
 	var scale := maxi(1, player.time_scale)
-<<<<<<< HEAD
-	if _stand_sent:
-=======
 	if _stand != "":
->>>>>>> origin/main
 		player.body.follow(delta, 0.0, float(scale))
 		return
 	var to: Vector3 = _seat["point"]
