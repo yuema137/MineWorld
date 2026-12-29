@@ -60,7 +60,7 @@ fn other_people_are_drawn_at_the_worlds_speed_times_the_scale() {
 
 /// `occupancy-town` with its street 80 m long, gus at the far end of it, and ben in the player's way or beside it.
 fn long_street(name: &str, ben_in_the_way: bool) -> (headless::Scratch, String) {
-    let scratch = mineworld_test_support::scratch!(empty name);
+    let scratch = mineworld_test_support::scratch!(empty format!("{name}-town"));
     let town = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/worlds/occupancy-town");
     let copy = scratch.join("occupancy-town");
     for directory in ["people", "places"] {
