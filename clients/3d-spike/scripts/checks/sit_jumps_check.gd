@@ -11,7 +11,6 @@ extends SceneTree
 ## against the hips.
 
 const BODY := "nils-aaltonen"
-const PACK := "../../presentation/mineworld-default/3D/characters/cast/%s/character.yaml"
 ## A seat of each recorded set; this body's legs reach the floor from a stool up to 0.536 m, and a higher one is taken in
 ## one frame by design (`HumanSeat.seat_cut`).
 const SEATS_M := {"chair": 0.45, "stool": 0.53}
@@ -45,25 +44,24 @@ func _fail(why: String) -> void:
 
 
 func _run() -> void:
-	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(
-		ProjectSettings.globalize_path("res://").path_join(PACK % BODY)))
-	var scene := String((manifest as Dictionary).get("scene", "")) if manifest is Dictionary else ""
-	if scene == "" or not ResourceLoader.exists(scene):
+	var cast := SliceCast.load_pack(SlicePack.select().dir)
+	var spec := cast.body_for(BODY) if cast != null else {}
+	if String(spec.get("kind", "")) != "cast":
 		print("SKIP cast body: %s is not in this checkout" % BODY)
 	else:
 		process_frame.connect(_drawn)
 		for kind: String in SEATS_M:
-			await _seat(kind, manifest)
+			await _seat(kind, spec)
 	print("sit_jumps_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
-func _seat(kind: String, manifest: Dictionary) -> void:
+func _seat(kind: String, spec: Dictionary) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("sit-jumps")
-	_n = NPC.make_body(rng, NPC.Pose.PUPPET, 0.0, {"kind": "cast", "manifest": manifest})
+	_n = NPC.make_body(rng, NPC.Pose.PUPPET, 0.0, spec)
 	stage.add_child(_n)
 	_n.global_position = Vector3(0.0, 0.0, DEPTH_M)   # a puppet: its heading does not drift while it stands
 	var body := _n.body
