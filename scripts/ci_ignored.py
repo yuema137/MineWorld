@@ -80,6 +80,7 @@ NOT_RUN: dict[str, str] = {
 ELSEWHERE: dict[str, str] = {
     "guide::cold_start": ".github/workflows/cold-start.yml",
     "perceived::a_resume_of_a_long_save_does_not_stall_the_world": "scripts/ci_stability.py",
+    "mineworld-worldpack/place_uses::it_is_so_in_a_generated_town": "tools/worldgen/tests/test_town_real.py",
 }
 IGNORED = re.compile(r"#\[\s*(?:ignore\b|cfg_attr\s*\([^\]]*\bignore\b)")
 # What `code_of` blanks: comments (a block comment's nesting is counted by hand), strings and character literals.

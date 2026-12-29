@@ -551,6 +551,7 @@ class _Parts:
             answer_tokens=given.answer_tokens,
             unmet=given.unmet,
             reasons=given.reasons,
+            open_choice=given.open_choice,
         )
 
     def _attempt(

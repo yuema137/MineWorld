@@ -280,7 +280,8 @@ func _physics_process(delta: float) -> void:
 	_press_through(wish, target_speed * delta)
 	_glide_step(delta)
 
-	_speed_smooth = lerpf(_speed_smooth, Vector3(velocity.x, 0, velocity.z).length(), delta * 8.0)
+	var ground_speed := Vector3(velocity.x, 0, velocity.z).length()
+	_speed_smooth = lerpf(_speed_smooth, ground_speed, delta * NPC.GAIT_PER_S)
 
 	# Head bob, kept small on purpose. Enough to say "you are walking", not
 	# enough to read as a camera effect. First person only: a bobbing
@@ -291,7 +292,7 @@ func _physics_process(delta: float) -> void:
 
 	# The same mannequin the NPCs use, walking at the speed the body is
 	# actually moving.
-	body.step(delta, _speed_smooth, float(maxi(1, time_scale)))
+	body.step(delta, _speed_smooth, float(maxi(1, time_scale)), ground_speed)
 
 	# Cameras last: the body transform is final for this tick, and the
 	# third-person collision ray is a space query, which is legal here.

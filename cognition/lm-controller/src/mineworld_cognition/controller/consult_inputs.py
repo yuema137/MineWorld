@@ -66,7 +66,13 @@ def prepare(
     `unmet` and `reasons`: as `ConsultInput`'s."""
     names = NameBook.load(store)
     trigger = with_talking(store, trigger)
-    situation = Situation.of(observation, names, locale=controller.locale, holding=holding)
+    situation = Situation.of(
+        observation,
+        names,
+        locale=controller.locale,
+        holding=holding,
+        elsewhere_only=controller.open_choice,
+    )
     persona, _absent = Persona.of(observation)
     # What the consult will do, not only what is configured: a language without a rule is logged as unchecked.
     names_checked = controller.name_check and checks_names(controller.locale)
@@ -107,6 +113,7 @@ def prepare(
             fillables=fillables,
             locale=controller.locale,
             shuffle_people=controller.shuffle_people,
+            open_choice=controller.open_choice,
             name_check=names_checked,
             words_with_act=controller.words_with_act,
             answer_tokens=controller.answer_tokens,
@@ -121,6 +128,7 @@ def prepare(
             observation=observation,
             attributes=attributes,
             shuffle_people=controller.shuffle_people,
+            open_choice=controller.open_choice,
             speech_rule=SPEECH_RULE,
             name_check=names_checked,
             locale=controller.locale,

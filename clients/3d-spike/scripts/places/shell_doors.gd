@@ -8,7 +8,8 @@
 ##
 ##   the passage   a box from the door's sill to its in-point, as wide as the disclosed colliders' gap
 ##                 (`SliceClientBodies.DOOR_GAP`) and as high as their walls (`WALL_TALL`)
-##   the room      once the shell is drawn, its floor's box up to the same height (`SliceShells.interior`)
+##   the room      once the shell is drawn, its floor's box up to the same height (`SliceShells.interior`); the
+##                 room's drawn walls then stop the camera and the pointing ray in the art's place (`_room_walls`)
 ##
 ## Every art collider (`Build.LAYER_ART`: what the camera boom, the targeting ray and the geometry probe
 ## meet; the body already ignores art where a place discloses its walls) whose box meets either region has
@@ -38,6 +39,8 @@ var _rests: Array[CollisionShape3D] = []
 var _occluders: Array[OccluderInstance3D] = []
 ## The floors drawn through doors' reveals (`_threshold_floor`), dropped when the world instance changes.
 var _floors: Array[Node3D] = []
+## The colliders of the rooms' walls (`_room_walls`), dropped when the world instance changes.
+var _walls: Array[Node3D] = []
 ## The art meshes hidden inside a passage (`_hide_leaf`), shown again when the world instance changes.
 var hidden_meshes: Array[MeshInstance3D] = []
 
@@ -60,6 +63,8 @@ func observe(layout: SliceLayout, shells: SliceShells, root: Node3D) -> bool:
 		if room.has_volume():
 			regions.append(room)
 		var counts := _switch_off(root, regions, float(layout.door_of(place)[1]))
+		if room.has_volume():
+			_room_walls(root, layout, shells, place, regions)
 		var hidden := 0
 		if not opened.has(place):
 			_threshold_floor(root, layout, shells, place)
@@ -95,6 +100,29 @@ func _hide_leaf(art: Array, box: AABB) -> int:
 				hidden_meshes.append(mi)
 				hidden += 1
 	return hidden
+
+
+## Colliders for the drawn walls of `place`'s room, on the art's layer (#976). The art's solid mass, which is taken
+## out of the room, also stood behind the front's windows, and those are holes in the front's collider: without the
+## walls, the camera and the pointing ray went through them. `regions`: the door's passage and the room. Every
+## doorway of the room stays open, as wide as the disclosed colliders leave it. A place drawn plainly in a scene
+## without art gets none: nothing was taken out there.
+func _room_walls(root: Node3D, layout: SliceLayout, shells: SliceShells, place: String, regions: Array[AABB]) -> void:
+	if shells.style_for(layout.tags.get(place, []))["wall"] == null:
+		return
+	var room := regions[1]
+	var thick := Vector3(SliceClientBodies.WALL_THICKNESS, 0.0, SliceClientBodies.WALL_THICKNESS)
+	var gap := Vector3(SliceClientBodies.DOOR_GAP, room.size.y, SliceClientBodies.DOOR_GAP)
+	var holes: Array[AABB] = regions.duplicate()
+	for p in layout.passages.get(place, []):
+		var at := layout.to_scene(place, p["here"])
+		holes.append(AABB(Vector3(at.x - gap.x * 0.5, room.position.y, at.z - gap.z * 0.5), gap))
+	var node := Node3D.new()
+	node.name = "ShellWalls_%s" % place.validate_node_name()
+	root.add_child(node)
+	for piece in rest_of(AABB(room.position - thick, room.size + thick * 2.0), holes):
+		Build.box_blocker(node, node.to_local(piece.get_center()), piece.size)
+	_walls.append(node)
 
 
 ## The ground through the door's reveal (runs `t2-b` … `t2-e`, 2026-12-13): a closed door's art has no floor
@@ -174,6 +202,9 @@ func forget() -> void:
 	for n in _floors:
 		if is_instance_valid(n):
 			n.queue_free()
+	for n in _walls:
+		if is_instance_valid(n):
+			n.free()
 	for mi in hidden_meshes:
 		if is_instance_valid(mi):
 			mi.visible = true
@@ -184,6 +215,7 @@ func forget() -> void:
 	_rests.clear()
 	_occluders.clear()
 	_floors.clear()
+	_walls.clear()
 	hidden_meshes.clear()
 	opened.clear()
 

@@ -16,6 +16,7 @@ can reach it (`ARC-340`, F-LT-1), so a connected town of 30 or 100 fails genesis
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -235,3 +236,36 @@ def test_with_bodies_the_full_size_town_loads_with_ibc_occupancy_and_lives_a_day
     with pytest.raises(TownRefused) as refused:
         validate(binary, without)
     assert "bodies-capacity" in refused.value.why
+
+
+def test_what_its_people_are_told_about_sleeping_is_what_a_request_is_told(
+    binary: Path, tmp_path: Path
+) -> None:
+    """`ARC-417`, AC-2: for every resident and every place of a generated town of 30, the sentence `I can sleep there`
+    agrees with the world's verdict on a request made there. The comparison is worldpack's own test, given this town.
+    It asks with everybody in one place at a time, which no room's limit allows, so the town is without `bodies`."""
+    pack = _write(binary, tmp_path, 30)
+    _without_bodies(pack)
+    done = subprocess.run(
+        [
+            "cargo",
+            "test",
+            "--locked",
+            "-p",
+            "mineworld-worldpack",
+            "--test",
+            "place_uses",
+            "--",
+            "--ignored",
+            "--exact",
+            "it_is_so_in_a_generated_town",
+            "--nocapture",
+        ],
+        cwd=REPOSITORY,
+        env=os.environ | {"MINEWORLD_GENERATED_TOWN": str(pack)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0 and "1 passed" in done.stdout, done.stdout + done.stderr
+    assert "30 people" in done.stdout, done.stdout

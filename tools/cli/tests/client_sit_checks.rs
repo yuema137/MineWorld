@@ -180,6 +180,32 @@ fn a_correction_moves_the_body_at_once_and_draws_it_after() {
     );
 }
 
+/// #1016: a person's feet stay out of a plain floor while they stop and walk on, whether the figures change the gait
+/// after the body's animation, as in the client, or before it.
+#[test]
+#[ignore = "starts Godot"]
+fn a_stopping_and_starting_person_keeps_their_feet_out_of_the_floor() {
+    run_with(
+        &["--fixed-fps", "144"],
+        THREE_D,
+        "res://scripts/checks/gait_order_check.gd",
+        "gait_order_check: PASS",
+    );
+}
+
+/// #1016: after a change of gait the leg and arm limits let the new clip's first pose through, and limit again from then
+/// on.
+#[test]
+#[ignore = "starts Godot"]
+fn a_change_of_gait_passes_the_limits_and_nothing_else_does() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/gait_limit_check.gd",
+        "gait_limit_check: PASS",
+    );
+}
+
 /// #1012: a low solid the world discloses stops the player's body, also from a step beside it, walking and jogging; the
 /// camera still meets it at its own height only.
 #[test]

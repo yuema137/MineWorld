@@ -397,8 +397,8 @@ def seat_bodies_failures(lines: list[str]) -> list[str]:
 def judge_probe(lines: list[str], seat: bool = False) -> tuple[str, list[str]]:
     """The probe's verdict from what it printed. The exit status never decides PASS. `seat`: a `--sit-points` run,
     whose body count is asserted too (`seat_bodies_failures`)."""
-    passes = [line.strip() for line in lines if re.fullmatch(r"all [a-z]+ checks pass", line.strip())]
-    failed = [line.strip() for line in lines if re.fullmatch(r"\d+ [A-Z]+ CHECKS FAILED", line.strip())]
+    passes = [line.strip() for line in lines if re.fullmatch(r"all [a-z]+(-[a-z]+)* checks pass", line.strip())]
+    failed = [line.strip() for line in lines if re.fullmatch(r"\d+ [A-Z]+(-[A-Z]+)* CHECKS FAILED", line.strip())]
     bare = [line.strip() for line in lines if line.strip().startswith("FAIL")]
     if seat:
         bare += seat_bodies_failures(lines)
@@ -1021,6 +1021,10 @@ def self_test() -> int:
         ("a summary pass and no FAIL line is PASS", judge_probe(passing)[0] == "PASS"),
         ("a CHECKS FAILED summary is FAIL, with the line", judge_probe(failing) == ("FAIL", ["1 DRIVE CHECKS FAILED",
                                                                                          "FAIL the door opens (expected Cafe.Door)"])),
+        ("a mode of two words is judged by its summary too: PASS",
+         judge_probe(["all shell-door checks pass"]) == ("PASS", ["all shell-door checks pass"])),
+        ("a mode of two words is judged by its summary too: FAIL",
+         judge_probe(["2 SHELL-DOOR CHECKS FAILED"]) == ("FAIL", ["2 SHELL-DOOR CHECKS FAILED"])),
         ("a bare FAIL with no summary (an early return) is FAIL", judge_probe(aborted)[0] == "FAIL"),
         ("no summary line is INCONCLUSIVE, whatever the exit status", judge_probe(truncated)[0] == "INCONCLUSIVE"),
         ("an empty transcript is INCONCLUSIVE", judge_probe([])[0] == "INCONCLUSIVE"),
