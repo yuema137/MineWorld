@@ -1030,7 +1030,9 @@ MERGE AUTHORITY:         never without explicit authorization
   about 1.8 m short of it.
   The test of somebody leaving found one more fault: the body waits less than a report's travel ahead of where the world has
   it, so the world could have it more than a stride from the doorway and refuse every repeat. The client now reports where
-  it stands before it asks.
+  it stands before it asks. Second review of #1029: `walker_doors_check.gd` holds a real key against a stand-in server with a
+  delay, and catches both mutants the server test could not; past the doorway's point, walking slantwise, the body no longer
+  goes on into the full place.
 
 - 2026-12-14, **DEV-a-9 implementation — people passing through may cross (§3.3a, `ARC-394` note).**
   `systems/bodies/src/occupancy.rs`: `admits` reads the walker's route from movement's `Walking::legs` (by type, as
