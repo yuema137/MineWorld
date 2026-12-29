@@ -103,6 +103,8 @@ var _legs: LegPace
 var _clip := {}
 var _clip_turn := {}
 var _drawn := {}
+## How far each leg is still behind its grounded pose as drawn ([method _pace]): the largest turn left in a joint, radians.
+var behind := {"left": 0.0, "right": 0.0}
 var _bones := {}
 var _pre_basis := {}
 var _rot := {}
@@ -438,10 +440,13 @@ func _pace() -> void:
 	var can := deg_to_rad(tunables()["max_joint_deg_per_s"]) * time_lapse * get_process_delta_time()
 	for side: String in SIDES:
 		var share := 1.0
+		var most := 0.0
 		for i: int in _bones[side]:
 			if _drawn.has(i) and _clip_turn.has(i) and step_s <= 0.0 and not reference_floor:
 				var turn: float = (_drawn[i] as Quaternion).angle_to(skeleton.get_bone_pose_rotation(i))
+				most = maxf(most, turn)
 				share = minf(share, maxf(can, _clip_turn[i]) / maxf(turn, 1e-6))
+		behind[side] = most * (1.0 - share)
 		for i: int in _bones[side]:
 			if share < 1.0:
 				skeleton.set_bone_pose_rotation(i, (_drawn[i] as Quaternion).slerp(skeleton.get_bone_pose_rotation(i), share))
