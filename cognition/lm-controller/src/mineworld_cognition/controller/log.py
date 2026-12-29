@@ -72,6 +72,8 @@ class DecisionInput(CognitionModel):
 
     persona: Persona
     situation: Situation
+    """The situation the first prompt showed, each offer under the number the model read. A re-ask can show a later one,
+    which is not kept. Rows from before #1089 (`shuffle_people`) hold another order; read the situation with `shown`."""
     memory: MemorySection
     trigger: Trigger
     observation: Observation
@@ -80,9 +82,13 @@ class DecisionInput(CognitionModel):
     )
     """Who I am and how I speak (S30-f §5.6); empty in a log written before them, and then left out."""
     shuffle_people: bool = Field(default=False, exclude_if=lambda value: not value)
-    """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
-    shuffle_people`, G-13); the order shown follows from it, the seat, the trigger and `situation.at`
-    (`prompt.shown_situation`). Left out when false, so a log without the switch reads as before."""
+    """Only in rows from before #1089, whose consult showed its people and person-targeted offers in a drawn order
+    (`[controller] shuffle_people`, G-13): `situation` holds the order **before** the draw, so the number of an answer
+    names another offer there. A reader of that time draws the order again when it finds this, so a row whose
+    `situation` is already drawn must never carry it: it would be drawn twice, and nothing would tell."""
+    as_shown: bool = Field(default=False, exclude_if=lambda value: not value)
+    """With `[controller] shuffle_people`: `situation` is in the drawn order, as the prompt showed it (#1089). Left out
+    when false, so a log without the switch reads as before."""
     open_choice: bool = Field(default=False, exclude_if=lambda value: not value)
     """Whether the rules left the choice to the person (`[controller] open_choice`). `situation`
     holds the places as the prompt listed them. Left out when false."""
@@ -105,6 +111,12 @@ class DecisionInput(CognitionModel):
     reasons: ToldReasons | None = Field(default=None, exclude_if=lambda value: value is None)
     """With `[controller] keep_reasons`: the person's own reasons that the prompt said, `{}` when there were none. The
     `why` they answered with stands in the attempt's text. Left out without the switch."""
+
+    def shown(self, seat: EntityKey) -> Situation:
+        """The situation as `seat`'s first prompt showed it, for a row of any age: a drawn one is not drawn again."""
+        if not self.shuffle_people:
+            return self.situation
+        return shown_situation(seat, self.trigger, self.situation)
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -355,12 +367,7 @@ def counters_from(records: Iterable[DecisionRecord]) -> Counters:
 
 def _unused(item: DecisionRecord) -> int:
     """`unused_field` of one decision, over every answer that could be read."""
-    inputs = item.input
-    shown = (
-        shown_situation(EntityKey(item.seat), inputs.trigger, inputs.situation)
-        if inputs.shuffle_people
-        else inputs.situation
-    )
+    shown = item.input.shown(EntityKey(item.seat))
     read = (json_object(attempt.text or "") for attempt in item.record.attempts)
     return sum(len(unused_fields(answer, shown.offers)) for answer in read if answer is not None)
 
@@ -464,6 +471,9 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
     answers = iter(logged.answers)
     seat = EntityKey(logged.seat)
     inputs = logged.input
+    shown = inputs.shown(
+        seat
+    )  # so the consult draws no order of its own (`shuffle_people` stays off below)
 
     words = _LoggedWords(logged.record)
 
@@ -504,7 +514,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
 
     deps = ConsultDeps(
         ask=ask,
-        newest=lambda: NewestState(situation=inputs.situation, observation=inputs.observation),
+        newest=lambda: NewestState(situation=shown, observation=inputs.observation),
         refusal=refusal,
         # The pre-submit check read live state the log does not hold; its verdict is the logged outcome: a
         # consult logged `dropped` was superseded at submit time (S10 P7 F-P7-6).
@@ -521,11 +531,10 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
         ConsultInput(
             seat=seat,
             persona=inputs.persona,
-            situation=inputs.situation,
+            situation=shown,
             memory=inputs.memory,
             trigger=inputs.trigger,
             attributes=inputs.attributes,
-            shuffle_people=inputs.shuffle_people,
             open_choice=inputs.open_choice,
             name_check=inputs.name_check,
             locale=inputs.locale,
