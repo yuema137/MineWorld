@@ -210,6 +210,90 @@ fn a_taken_crowded_forbidden_or_busy_seat_is_never_chosen() {
     }
 }
 
+/// Posture's refusal of a free seat in reach with something in the way.
+fn blocked() -> Option<Rejection> {
+    Some(Rejection::System {
+        code: mineworld_contracts::RejectionCode::from_static(rest::WAY_BLOCKED),
+        detail: None,
+    })
+}
+
+/// `observation`'s hall also discloses a box, 300 mm by 300 mm, lying with its centre at `(x, y)`.
+fn with_a_box(observation: &Observation<Value>, x: i32, y: i32) -> Observation<Value> {
+    let (hall, me) = (
+        &observation.entities()[0],
+        observation.entities()[1].clone(),
+    );
+    let mut components = hall.components().to_vec();
+    components.push(record(
+        HALL,
+        rest::LOOSE_OBJECTS,
+        json!([{ "object": "9", "shape": { "box": { "x": 150, "y": 150, "z": 150 } },
+                 "at": { "x": x, "y": y, "z": 150 } }]),
+    ));
+    Observation::new(id(ME), WorldTime::from_seconds(NOW))
+        .at_location(*observation.self_location().expect("placed"))
+        .perceiving(vec![hall.clone().with_components(components), me])
+        .offering(observation.affordances().to_vec())
+}
+
+fn sought(observation: &Observation<Value>) -> Option<String> {
+    match rest::choose(observation) {
+        Some(Rest::SeekSeat(seat)) => Some(seat.key),
+        Some(Rest::Sit(index)) => panic!("sat on offer {index}"),
+        None => None,
+    }
+}
+
+#[test]
+fn a_seat_with_something_in_the_way_is_walked_to_after_every_seat_merely_out_of_reach() {
+    let points = [Point("behind", 700, 0), Point("far", 6_000, 0)];
+    let both = view(
+        &points,
+        vec![
+            sit("behind", blocked()),
+            sit("far", Some(Rejection::TooFarAway)),
+        ],
+        false,
+    );
+    assert_eq!(sought(&both).as_deref(), Some("far"));
+    let not_offered = view(&points, vec![sit("behind", blocked())], false);
+    assert_eq!(sought(&not_offered).as_deref(), Some("far"));
+    let alone = view(&points[..1], vec![sit("behind", blocked())], false);
+    assert_eq!(sought(&alone).as_deref(), Some("behind"), "the only one");
+    let another_code = view(
+        &points[..1],
+        vec![sit(
+            "behind",
+            Some(Rejection::System {
+                code: mineworld_contracts::RejectionCode::from_static("another-code"),
+                detail: None,
+            }),
+        )],
+        false,
+    );
+    assert_eq!(sought(&another_code), None);
+}
+
+#[test]
+fn a_seat_with_a_thing_lying_on_its_spot_is_never_sought() {
+    let points = [Point("a", 700, 0), Point("b", 6_000, 0)];
+    for reason in [blocked(), Some(Rejection::TooFarAway)] {
+        let only = view(&points[..1], vec![sit("a", reason.clone())], false);
+        assert_eq!(sought(&only).as_deref(), Some("a"));
+        assert_eq!(sought(&with_a_box(&only, 750, 0)), None, "{reason:?}");
+        // 700 to the box's edge at 961: 261 mm, room to stand.
+        assert_eq!(sought(&with_a_box(&only, 1_111, 0)).as_deref(), Some("a"));
+        assert_eq!(sought(&with_a_box(&only, 1_109, 0)), None, "259 mm");
+        let two = view(
+            &points,
+            vec![sit("a", reason), sit("b", Some(Rejection::TooFarAway))],
+            false,
+        );
+        assert_eq!(sought(&with_a_box(&two, 750, 0)).as_deref(), Some("b"));
+    }
+}
+
 #[test]
 fn walking_or_away_from_my_day_rests_nowhere() {
     let points = [Point("a", 400, 0)];

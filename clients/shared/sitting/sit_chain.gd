@@ -3,7 +3,8 @@
 ##
 ## It names no action type: the client gives the two it composes (`MineWorldSitChain.new(sit_type,
 ## stand_type)`), as the trade module takes its table from its client. It reads one server verdict,
-## `too_far_away` on the offer of the point, to choose "walk there first". It measures no distance,
+## `too_far_away` or posture's `way-blocked` on the offer of the point, to choose "walk there first" (something
+## between the person and the seat is walked round by the world's own route). It measures no distance,
 ## retries nothing, and sends each offer exactly as it was offered. Its answers say what the client does:
 ##
 ##   {}                          nothing to send, nothing to walk
@@ -18,6 +19,8 @@ extends RefCounted
 const DISCLOSED := "sit-points"
 ## The component that says where a person sits (the posture pack's `posture-state`), named here for the same reason.
 const POSTURE := "posture-state"
+## Posture's own refusal: the point is free and in reach, and something is in the straight way to it.
+const WAY_BLOCKED := "way-blocked"
 
 var sit_type: String
 var stand_type: String
@@ -37,7 +40,7 @@ func choose(observation, point: String) -> Dictionary:
 	var reason: Variant = offer.get("unavailable_reason")
 	# A disclosed point outside the server's offer window still supplies a walk destination
 	# (Q-S34c3-3). No client distance test substitutes for that server answer.
-	if offer.is_empty() or reason == "too_far_away":
+	if offer.is_empty() or _walks_first(reason):
 		var at: Variant = _disclosed_at(observation, point)
 		if at != null:
 			_walking = {"place": observation.place(), "point": point}
@@ -74,6 +77,14 @@ func leave(observation) -> Dictionary:
 ## Forgets any remembered walk (a floor click, a walk key, another choice, a place change, a lost connection).
 func cancel() -> void:
 	_walking = {}
+
+
+## Whether walking to the point may help: the world's `too_far_away`, or a System's own refusal (a dictionary, which
+## GDScript cannot compare with a word) with the code [constant WAY_BLOCKED].
+static func _walks_first(reason: Variant) -> bool:
+	if typeof(reason) == TYPE_DICTIONARY and typeof(reason.get("system")) == TYPE_DICTIONARY:
+		return str(reason["system"].get("code", "")) == WAY_BLOCKED
+	return typeof(reason) == TYPE_STRING and reason == "too_far_away"
 
 
 ## The newest complete target-less offer of sit_type whose payload names `point`, or {}.

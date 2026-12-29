@@ -61,6 +61,16 @@ func _init() -> void:
 		"arrival sends the newest refused offer unchanged", str(choice))
 	_check(chain.walk_ended(arrived, true).is_empty(), "a completed chain is consumed: no retry")
 
+	var blocked := _frame(PLACE, [_sit("stool-1", false, {"system": {"code": "way-blocked", "detail": null}})], [])
+	choice = chain.choose(blocked, "stool-1")
+	_check(choice.has("walk") and choice["walk"]["local"] == AT, "something in the way: walk round first", str(choice))
+	choice = chain.walk_ended(blocked, true)
+	_check(choice.get("submit", {}) == blocked.complete_affordances(SIT, "")[0],
+		"still something in the way after the walk: the offer is sent once, no second walk", str(choice))
+	_check(chain.walk_ended(blocked, true).is_empty(), "after that one try, nothing")
+	var other := _frame(PLACE, [_sit("stool-1", false, {"system": {"code": "no-such-code", "detail": null}})], [])
+	_check(not chain.choose(other, "stool-1").has("walk"), "another System's code is not walked on")
+
 	var seated := _frame(PLACE, [_sit("stool-1", true, "")], [_stand(true)])
 	choice = chain.leave(seated)
 	_check(choice.has("submit") and choice["submit"]["action_type"] == STAND, "leave: the offered stand is sent", str(choice))
@@ -106,9 +116,9 @@ func _check_pose() -> void:
 
 
 ## A complete sit offer of point `point`: reachable, or refused with `reason`.
-func _sit(point: String, available: bool, reason: String) -> Dictionary:
+func _sit(point: String, available: bool, reason: Variant) -> Dictionary:
 	var offer := {"action_type": SIT, "target": null, "payload": {"point": point}, "available": available}
-	if reason != "":
+	if typeof(reason) != TYPE_STRING or reason != "":
 		offer["unavailable_reason"] = reason
 	return offer
 

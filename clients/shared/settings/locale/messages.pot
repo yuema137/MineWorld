@@ -1220,6 +1220,10 @@ msgstr ""
 msgid "reason.place-full"
 msgstr ""
 
+#. something is in the way
+msgid "reason.way-blocked"
+msgstr ""
+
 #. malformed frame
 msgid "reason.malformed_frame"
 msgstr ""

@@ -1,11 +1,11 @@
 //! A free seat with a table between it and the person (#1069). The straight way is blocked, a way round
-//! exists: the world must say "too far away from here", which every caller answers by walking there first
-//! (the clients' sit chain, the rule controller's rest rule), not "the seat is not available", which
-//! every caller takes for "somebody has it" and gives up.
+//! exists: the world must say `way-blocked`, which every caller answers by walking there first (the clients'
+//! sit chain, the rule controller's rest rule), and not `TargetUnavailable`, which means that somebody has
+//! the seat. A seat somebody has still says so.
 
 mod support;
 
-use mineworld_contracts::{ActionResult, Rejection};
+use mineworld_contracts::{ActionResult, Rejection, RejectionCode};
 use mineworld_movement::{Destination, WalkTo};
 use support::{Layout, Town, accepted, at, record, sit};
 
@@ -30,8 +30,15 @@ const PEOPLE: &[(&str, &str, i32, i32)] = &[
     ("corner", "cafe", 3_661, 3_300),
 ];
 
+fn blocked() -> Rejection {
+    Rejection::System {
+        code: RejectionCode::from_static("way-blocked"),
+        detail: None,
+    }
+}
+
 #[test]
-fn a_free_seat_behind_a_table_is_walked_to_and_never_refused_as_taken() {
+fn a_free_seat_behind_a_table_is_way_blocked_and_a_walk_round_reaches_it() {
     for (who, ..) in PEOPLE {
         let layout = Layout {
             systems: vec!["presence", "movement", "bodies", "posture"],
@@ -49,10 +56,10 @@ fn a_free_seat_behind_a_table_is_walked_to_and_never_refused_as_taken() {
         let (result, facts) = town.submit(10, who, sit("chair.1"));
         assert!(facts.is_empty(), "{who} is not carried through the table");
         assert_eq!(town.location(who), before, "{who} stays");
-        assert_eq!(offered, Some(Rejection::TooFarAway), "{who}: the offer");
+        assert_eq!(offered, Some(blocked()), "{who}: the offer");
         assert_eq!(
             result,
-            ActionResult::Rejected(Rejection::TooFarAway),
+            ActionResult::Rejected(blocked()),
             "{who}: the answer"
         );
 
@@ -71,5 +78,33 @@ fn a_free_seat_behind_a_table_is_walked_to_and_never_refused_as_taken() {
             chair.local(),
             "{who} is on the chair"
         );
+    }
+}
+
+#[test]
+fn a_seat_somebody_has_is_taken_whatever_stands_in_the_way() {
+    // `open` sits, or stands 300 mm from the chair: `across`, behind the table, is told that, not way-blocked.
+    let people: &[(&str, &str, i32, i32)] = &[
+        ("across", "cafe", 3_000, 3_721),
+        ("open", "cafe", 3_000, 2_700),
+    ];
+    for sits in [true, false] {
+        let layout = Layout {
+            systems: vec!["presence", "movement", "bodies", "posture"],
+            places: vec![("cafe", ROOM)],
+            people,
+            posture: None,
+        };
+        let mut town = Town::begin(&layout, &format!("furniture-between-taken-{sits}"));
+        if sits {
+            let (result, _) = town.submit(5, "open", sit("chair.1"));
+            assert!(accepted(&result), "{result:?}");
+        }
+        let offered = town
+            .sit_offer("across", "chair.1", 10)
+            .and_then(|offer| offer.unavailable_reason().cloned());
+        assert_eq!(offered, Some(Rejection::TargetUnavailable), "{sits}");
+        let (result, _) = town.submit(11, "across", sit("chair.1"));
+        assert_eq!(result, ActionResult::Rejected(Rejection::TargetUnavailable));
     }
 }

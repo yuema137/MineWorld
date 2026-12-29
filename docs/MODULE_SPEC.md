@@ -2553,7 +2553,9 @@ Declared: the action `sit` (actor and place roles, regional); the parameter `rea
 the actor's position may be from a sit point, 300 … 1 500, default 750, scoped by actor and place; the
 facts `sat-down` and `stood-up` (actor is participant 0, place; default audience `place`, narrowest
 `participants`; biography not configurable). `stand` is not declared: a list that names it is refused at
-load, because a list cannot keep a seated person seated. A world without the section decides exactly as
+load, because a list cannot keep a seated person seated. A free sit point within `reach` whose straight way is
+blocked by furniture or a loose object is refused with posture's own code `way-blocked` (`ARC-147` note
+2026-12-29): walking to it by `walk-to` may help. A world without the section decides exactly as
 the compiled defaults say, so the section changes nothing it does not name.
 
 **The `conversation` section and the `conversation` Process** (*added 2026-12-05*, PR AD-a,

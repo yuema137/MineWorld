@@ -17,6 +17,8 @@
 //! 2  else the disclosed seats, nearest first   walk to the first whose offer is refused only
 //!    (ties by key)                             too_far_away, or that is not offered at all (posture offers
 //!                                              sit only within its offer range, Q-S34c3-3)
+//! 3  else the nearest refused way-blocked      walk round to it: free and in reach, something is between
+//!    a seat with a thing lying on its spot     never sought: I see it lying there (bodies' loose-objects)
 //!    a seat refused for any other reason       never chosen: taken, crowded, forbidden, busy
 //! both when the joint initiative roll hits this band (SITS; ARC-392, initiative.rs)
 //! ```
@@ -55,6 +57,16 @@ pub const SIT_POINTS: &str = "sit-points";
 
 /// The component type posture discloses a seated person's row on, by its slug.
 pub const POSTURE_STATE: &str = "posture-state";
+
+/// The component type bodies discloses the things lying in a place on, by its slug.
+pub const LOOSE_OBJECTS: &str = "loose-objects";
+
+/// Posture's own refusal of a free seat in reach with something in the straight way to it, by its slug.
+pub const WAY_BLOCKED: &str = "way-blocked";
+
+/// How near a sit point a thing must lie for nobody to stand there: a person's radius (250 mm) and the
+/// 10 mm gap, the clearance posture's sit points keep from furniture (`ARC-147`).
+const STANDING_ROOM: i64 = 260;
 
 /// Where this band could act: how often the person sits, or sets off for a free seat, an *initiative*
 /// (`ARC-392`): an even chance per 900 s consult, read as a rate. A literal, set once and never derived from
@@ -150,29 +162,85 @@ pub fn available_sit(observation: &Observation<Value>) -> Option<usize> {
         .position(|affordance| affordance.is_available() && sit_point(affordance).is_some())
 }
 
-/// The nearest disclosed seat worth walking to: its offer refused only `too_far_away`, or not offered.
-/// Ties by key. A seat refused for any other reason is never chosen.
+/// A thing lying in my place, as bodies discloses it: its shape and where its centre is.
+#[derive(Deserialize)]
+struct Lying {
+    shape: Shape,
+    at: DisclosedSpot,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Shape {
+    /// Half its width and half its depth.
+    Box {
+        x: i32,
+        y: i32,
+    },
+    Ball(i32),
+}
+
+impl Lying {
+    /// Whether it leaves nobody room to stand at `spot`.
+    fn covers(&self, spot: LocalPosition) -> bool {
+        let (half_x, half_y) = match self.shape {
+            Shape::Box { x, y } => (x, y),
+            Shape::Ball(radius) => (radius, radius),
+        };
+        let gap = |a: i32, b: i32, half: i32| {
+            ((i64::from(a) - i64::from(b)).abs() - i64::from(half)).max(0)
+        };
+        let dx = gap(spot.x().value(), self.at.x, half_x);
+        let dy = gap(spot.y().value(), self.at.y, half_y);
+        dx * dx + dy * dy < STANDING_ROOM * STANDING_ROOM
+    }
+}
+
+/// The things I see lying in my place; none in a world without bodies, or in a listing I cannot read.
+fn things(observation: &Observation<Value>) -> Vec<Lying> {
+    observation
+        .self_location()
+        .and_then(|here| observation.entity(here.place().entity_id()))
+        .and_then(|place| {
+            place
+                .components()
+                .iter()
+                .find(|record| record.component_type().as_str() == LOOSE_OBJECTS)
+        })
+        .and_then(|record| serde_json::from_value(record.payload().clone()).ok())
+        .unwrap_or_default()
+}
+
+/// The disclosed seat worth walking to: the nearest refused only `too_far_away` or not offered; when there
+/// is none, the nearest refused `way-blocked`. Ties by key. A seat refused for any other reason is never
+/// chosen, nor one with a thing lying where I would stand: I see it, and setting off again each time the
+/// rest band is drawn would not move it.
 pub fn seat_to_seek(observation: &Observation<Value>) -> Option<Seat> {
     let from = observation.self_location()?.local()?;
-    let mut seats: Vec<Seat> = seats(observation)
+    let things = things(observation);
+    let mut seats: Vec<(bool, Seat)> = seats(observation)
         .into_iter()
-        .filter(|seat| {
+        .filter(|seat| !things.iter().any(|thing| thing.covers(seat.at)))
+        .filter_map(|seat| {
             let offer = observation
                 .affordances()
                 .iter()
                 .find(|affordance| sit_point(affordance) == Some(seat.key.as_str()));
-            match offer {
-                None => true,
-                Some(offer) => offer.unavailable_reason() == Some(&Rejection::TooFarAway),
-            }
+            let blocked = match offer.map(Affordance::unavailable_reason) {
+                None | Some(Some(Rejection::TooFarAway)) => false,
+                Some(Some(Rejection::System { code, .. })) if code.as_str() == WAY_BLOCKED => true,
+                Some(_) => return None,
+            };
+            Some((blocked, seat))
         })
         .collect();
-    seats.sort_by(|a, b| {
-        distance(from, a.at)
-            .cmp(&distance(from, b.at))
+    seats.sort_by(|(a_blocked, a), (b_blocked, b)| {
+        a_blocked
+            .cmp(b_blocked)
+            .then_with(|| distance(from, a.at).cmp(&distance(from, b.at)))
             .then_with(|| a.key.cmp(&b.key))
     });
-    seats.into_iter().next()
+    seats.into_iter().next().map(|(_, seat)| seat)
 }
 
 /// The rest rule's choice at this observation, before any draw: an available sit, else a free seat to walk
