@@ -7,6 +7,7 @@
 //!   - { action: sleep, actor: guest, effect: forbid }
 //! parameters:
 //!   - { woken_by_talk: false, longest_minutes: 600 }
+//!   - { own_home_only: true }
 //! consequences:
 //!   - { fact: fell-asleep, audience: participants }
 //! ```
@@ -25,22 +26,32 @@
 //!                                 `sleep-until`'s `at` may lie ahead, in minutes
 //!              morning_minute     the morning `sleep-until` is offered for, as a minute of the day,
 //!                                 0 … 1439, default 420 (07:00)
+//!              own_home_only      whether a `residential` place no rule decides is slept in only by
+//!                                 those whose home it is, default false. True anywhere needs `home`
+//!                                 enabled ([`requires`](InteractionSection::requires)). It narrows
+//!                                 the tag rule, never a rule of the list, and never a person
+//!                                 overcome by sleep, who falls asleep where they are (Q-PS-6)
 //! facts        fell-asleep   audience place → participants, biography configurable (off)
 //!              woke          audience place → participants, biography configurable (off)
+//!              invited-to-stay   audience participants alone, biography configurable (off); its
+//!                            actor is the host, its target the guest. `invite-to-stay` is not a
+//!                            section action: who may ask is whose home it is (src/stay.rs)
 //! ```
 
 use mineworld_contracts::{
     Action, ComponentSchemaVersion, ComponentTypeId, EntityId, Event, EventSchemaVersion,
-    EventTypeId, PlaceId, Visibility,
+    EventTypeId, PlaceId, SystemId, Visibility,
 };
-use mineworld_kernel::WorldRead;
+use mineworld_home::HomeSystem;
+use mineworld_kernel::{SystemIdentity, WorldRead};
 use mineworld_sdk::interactions::{
     self, ActionDecl, Audience, FactDecl, InteractionSection, Position, Resolved, Role, Roles,
+    Section,
 };
 
 use crate::action::Sleep;
 use crate::codec;
-use crate::event::{FellAsleep, Woke};
+use crate::event::{FellAsleep, InvitedToStay, Woke};
 use crate::system::SleepSystem;
 
 mineworld_sdk::parameters! {
@@ -55,6 +66,9 @@ mineworld_sdk::parameters! {
         /// The morning a sleeper is offered to sleep until, as a minute of the day (0 is midnight, 420 is
         /// 07:00): the first such instant more than `shortest_minutes` ahead.
         morning_minute: u16 = 420, 0 ..= 1439;
+        /// Whether a residential place may be slept in only by the people whose home it is. A rule about
+        /// `sleep` decides before this does.
+        own_home_only: bool = false, false ..= true;
     }
 }
 
@@ -67,6 +81,13 @@ const FACT_ROLES: &[(Role, Position)] = &[
     (Role::Place, Position::Place),
 ];
 
+/// Where a role is found in `invited-to-stay`'s envelope: the host asks, the guest is asked.
+const INVITED_ROLES: &[(Role, Position)] = &[
+    (Role::Actor, Position::Participant(0)),
+    (Role::Target, Position::Participant(1)),
+    (Role::Place, Position::Place),
+];
+
 impl InteractionSection for SleepSystem {
     type Parameters = SleepParameters;
     type Knobs = ();
@@ -74,8 +95,9 @@ impl InteractionSection for SleepSystem {
     const COMPONENT: ComponentTypeId = ComponentTypeId::from_static("sleep-interactions");
     // 2 since `morning_minute` (pr-nightlife N2-I2): the encoding of the resolved section gained a field,
     // so a save configured before it is refused at resume by name (N2-I14, `ARC-370`'s precedent).
-    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
-    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(2);
+    // 3 since `own_home_only` (LT-s), for the same reason.
+    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(3);
+    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(3);
     const ACTIONS: &'static [ActionDecl] = &[ActionDecl {
         action: Sleep::ACTION_TYPE,
         roles: ROLES,
@@ -96,8 +118,29 @@ impl InteractionSection for SleepSystem {
             narrowest: Audience::Participants,
             biography_configurable: true,
         },
+        FactDecl {
+            fact: InvitedToStay::EVENT_TYPE,
+            roles: INVITED_ROLES,
+            default_audience: Audience::Participants,
+            narrowest: Audience::Participants,
+            biography_configurable: true,
+        },
     ];
     const PARAMETER_ROLES: &'static [Role] = ROLES;
+
+    /// `home` when `own_home_only: true` is written anywhere, a region included: without it nobody has a
+    /// home, and the parameter would forbid every bed in silence. The loader refuses the world by name.
+    fn requires(section: &Section<Self>) -> Vec<SystemId> {
+        let own_home_only = std::iter::once(&section.entries)
+            .chain(section.regions.values())
+            .flat_map(|entries| &entries.parameters)
+            .any(|entry| entry.fields.own_home_only == Some(true));
+        if own_home_only {
+            vec![HomeSystem::ID]
+        } else {
+            Vec::new()
+        }
+    }
 
     fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
         codec::encode(resolved)
@@ -111,6 +154,13 @@ impl InteractionSection for SleepSystem {
 /// The roles of a sleeper's request or fact: the sleeper acts.
 pub(crate) fn sleeper(person: EntityId) -> Roles {
     Roles::new().with(Role::Actor, person)
+}
+
+/// The roles of an invitation to stay: the host acts, the guest is the target.
+pub(crate) fn guest_and_host(host: EntityId, guest: EntityId) -> Roles {
+    Roles::new()
+        .with(Role::Actor, host)
+        .with(Role::Target, guest)
 }
 
 /// The parameters in force for `person` at `place`.
@@ -145,15 +195,16 @@ mod tests {
     /// The section's defaults are fixed before any run (`ARC-23`, I-Na-8) and pinned to the version.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(SleepSystem::VERSION.get(), 3);
+        assert_eq!(SleepSystem::VERSION.get(), 4);
         assert_eq!(
             <SleepSystem as InteractionSection>::CONFIGURED_SCHEMA_VERSION,
-            EventSchemaVersion::new(2)
+            EventSchemaVersion::new(3)
         );
         let defaults = SleepParameters::default();
         assert!(defaults.woken_by_talk);
         assert_eq!(defaults.shortest_minutes, 15);
         assert_eq!(defaults.longest_minutes, 840);
         assert_eq!(defaults.morning_minute, 420, "07:00");
+        assert!(!defaults.own_home_only, "off unless the world says so");
     }
 }
