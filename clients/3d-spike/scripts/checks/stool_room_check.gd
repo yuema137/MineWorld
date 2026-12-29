@@ -19,7 +19,6 @@ extends SceneTree
 ## Prints `[FAIL] …` lines and `stool_room_check: PASS|FAIL`; exits non-zero on a failure.
 
 const WORLD := "social-cafe"
-const RECORDED := "res://../../tests/fixtures/observations/layout/%s.json"
 const STOOLS := "stool.bar"
 const TURNED_MD := 45000
 const LEGS: PackedStringArray = ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"]
@@ -45,33 +44,21 @@ func _fail(why: String) -> void:
 
 
 func _run() -> void:
-	var stage := Node3D.new()
-	root.add_child(stage)
-	var depiction := SliceWorlds.open(WORLD) as SliceDataDepiction
-	depiction.build(stage, MineWorldFarField.load_for(SlicePack.select().dir, depiction.far_field_key(), "3d"), true)
-	var layout := SliceLayout.new()
-	layout.depiction = depiction
-	var seen: Array[MineWorldObservation] = []
-	for frame: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(RECORDED % WORLD)):
-		seen.append(MineWorldObservation.new(frame))
-	# A place is drawn once a neighbour's passage has told where it lies.
-	for i in seen.size():
-		for o in seen:
-			layout.learn(o)
+	var world := RecordedWorld.draw(WORLD, root)
 	var seating := SliceSeating.new(SlicePack.select().dir, SliceWorlds.key())
 	var seats := []
 	var ledge := AABB()
-	for o in seen:
-		seats = _stools(o, layout, seating)
+	for o in world.seen:
+		seats = _stools(o, world.layout, seating)
 		if not seats.is_empty():
-			ledge = _ledge(o, layout, seats[0])
+			ledge = _ledge(o, world.layout, seats[0])
 			break
 	if seats.is_empty():
 		_fail("no stool with a place to sit was found")
 	else:
-		var art := depiction.models.placed.map(func(m: Dictionary) -> Node3D: return m["root"])
+		var art: Array = world.depiction.models.placed.map(func(m: Dictionary) -> Node3D: return m["root"])
 		var under := _drawn_ledge(ledge, art)
-		await _sit_all(seats[0], stage, art, ledge, under)
+		await _sit_all(seats[0], world.stage, art, ledge, under)
 	print("stool_room_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 

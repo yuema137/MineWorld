@@ -492,6 +492,9 @@ msgstr "{action}: refused ({code})"
 msgid "ui.result.unknown"
 msgstr "{action}: unknown — check the world (nothing was resent)"
 
+msgid "ui.result.not-sent"
+msgstr "{action}: not sent — there is no connection"
+
 # Panels: the observer's own disclosed components, by component type.
 msgid "panel.wallet"
 msgstr "Money"

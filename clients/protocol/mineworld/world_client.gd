@@ -170,6 +170,10 @@ var hold_seconds: int = 0
 ## `null` from a server older than S11-B. Used by [member reconnect]; never printed, logged or emitted.
 var resume: Variant = null
 
+## With a refusal `rate_limited`, the wall milliseconds after which the server admits a request again (`PROTOCOL.md`
+## §5.5), as [signal refused] is emitted; `0` with every other refusal.
+var retry_after_ms: int = 0
+
 ## Why the server last closed this connection (`closing.reason`), or `""`.
 var close_reason: String = ""
 
@@ -552,6 +556,7 @@ func _receive(text: String) -> void:
 			)
 		"refused":
 			var code := String(frame.get("code", ""))
+			retry_after_ms = int(frame.get("retry_after_ms", 0))
 			refused.emit(code, String(frame.get("token", "")), String(frame.get("detail", "")))
 			if state == State.JOINING and _attempt > 0:
 				_refused_while_reconnecting(code)

@@ -114,7 +114,7 @@ func _check_turns_round() -> void:
 	var person: NPC = figures.nodes[WHO]
 	await _frames(1)
 	figures.observe({})
-	await _frames(10)
+	await _frames(80)  # it turns round first, half a turn at a person's rate (#1170)
 	var turned_at := person.global_position
 	var change := figures.observe(seen)
 	var same: bool = figures.nodes[WHO] == person
@@ -123,7 +123,7 @@ func _check_turns_round() -> void:
 		"somebody back before the door is the same figure, drawn once", str(_drawn(stage)))
 	_check(person.global_position == turned_at and change["arrived"] == [WHO], "it goes on from where it is drawn",
 		"%s, then %s; %s" % [turned_at, person.global_position, change])
-	await _frames(120)
+	await _frames(180)  # half a turn again, then the walk back
 	_check(person.global_position.distance_to(here) < 0.02 and figures.leaves.is_empty(), "it walks back to its place",
 		"%s, leaves %s" % [person.global_position, figures.leaves])
 	figures.observe({})

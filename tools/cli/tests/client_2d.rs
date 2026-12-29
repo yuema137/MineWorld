@@ -465,7 +465,11 @@ async fn reconnects_to_a_restarted_world_and_to_a_replaced_one() {
             tagged(lines, "EVIDENCE ")
                 .iter()
                 .any(|e| e.get("self").is_some())
-                && lines.iter().filter(|l| l.starts_with("RESULT ")).count() >= 3
+                && tagged(lines, "RESULT ")
+                    .iter()
+                    .filter(|answer| answer["result"].get("accepted").is_some())
+                    .count()
+                    >= 3
         })
         .await;
     if let Some(selfie) = evidence(&drive.lines(), "self").first() {
