@@ -21,6 +21,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -34,6 +35,9 @@ PROBE = "res://tools/sit_gates.gd"
 IMPORT_TIMEOUT_S = 3600
 PROBE_TIMEOUT_S = 3600
 CLIPS = ("SitDown", "SitIdle", "StandUp")
+# The recorded libraries the bodies are measured on. A block names their hashes, so a clip built anew cannot keep the
+# numbers of the one before it (#1058; `check_cast.py` CC-14).
+CLIP_FILES = ("sit_chair_lib.glb", "sit_stool_lib.glb")
 SIDES = ("left", "right")
 
 # The normal ranges, degrees from the clinical zero, (lowest, highest): extension, adduction, plantarflexion
@@ -569,6 +573,12 @@ def zones(report: Mapping[str, object]) -> list[dict[str, object]]:
     return [by_height[h] for h in sorted(by_height)]
 
 
+def clips_sha256(repo_root: Path) -> dict[str, str]:
+    """The hash of each of CLIP_FILES as it is in the client now."""
+    folder = repo_root / pose_sheet.CLIENT / "assets/characters"
+    return {name: hashlib.sha256((folder / name).read_bytes()).hexdigest() for name in CLIP_FILES}
+
+
 def write_zones(repo_root: Path, report: Mapping[str, object]) -> Path:
     """Write the zones file from a `--zones` run (refused for a planted run, or one without zones)."""
     plants = cast(dict[str, float], report.get("plants", {}))
@@ -635,6 +645,7 @@ def write(
     index_path = repo_root / pose_sheet.CLIENT / ground.INDEX
     index = json.loads(index_path.read_text())
     written: list[Path] = []
+    clips = clips_sha256(repo_root)
     for body in chosen:
         row = rows.get(body.id)
         if row is None:
@@ -653,6 +664,7 @@ def write(
             "seat_mm": seat_contact_mm(),
             "tolerances": ground.TOLERANCES,
             "tolerances_sha256": tolerances.sha256,
+            "clips_sha256": clips,
             "pass": not zero_failures(body.id, row)
             and not failures(
                 body.id,

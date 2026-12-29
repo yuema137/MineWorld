@@ -9,8 +9,11 @@ extends SceneTree
 ## 2. **The length.** Beside a twin whose head does not lag, the head must follow the twin's with a time constant of TAU_S,
 ##    reckoned here from the frame's length. Run at two frame rates (`client_sit_checks`), this tells the frame's time from
 ##    a count of frames, and a lag from none.
-## 3. **A seat.** The lag is off while the body sits. When it has stood up by the clip and walks off, the head goes
-##    on from the pose it is in: no frame turns it by more than TURN_DEG.
+## 3. **A seat.** The lag is off while the body sits. On a chair and on a stool the body sits for SITS_S, longer than the
+##    recorded loop, stands up and walks off: no frame of it turns the head by more than TURN_DEG. A loop that does not
+##    end as it began turns it by 10 to 25 deg at each round (#1058), and a lag that starts from the pose before the
+##    seat turns it afterwards. The chair's loop still does so (KNOWN_DEG). A seat that is `cut` for the body is left in
+##    one frame by design (`human_seat.gd`), so there only the sitting is judged.
 
 const HOLD_MS := 40
 const FRAMES_S := 0.75
@@ -22,10 +25,15 @@ const TAU_S := 0.18
 const SAME_DEG := 0.5
 ## The head must have turned by more than this meanwhile, or nothing was tried.
 const MOVED_DEG := 1.0
-## Between the 2.4 deg of a head that goes on from its pose and the 6.9 to 32 deg of one that starts from the pose before
-## the seat (#1044's review).
+## Between the 2.4 deg of a head that goes on from its pose and the 6.9 to 32 deg of one that does not (#1044's review,
+## #1058).
 const TURN_DEG := 5.0
-const SEAT_M := 0.45
+## Each recorded set's seat: a chair, and the bar stool of the Social Café.
+const SEATS_M := {"chair": 0.45, "stool": 0.6893}
+const SITS_S := 3.0
+## What is known of a set until it has left the seat, and waits for a decision (#1058, the operator's question 39): the
+## chair's loop steps by 9.7 deg where it starts over. A set found within TURN_DEG has no place here any more.
+const KNOWN_DEG := {"chair": 10.5}
 const DEPTH_M := 0.5
 const MOST_FRAMES := 20000
 
@@ -44,7 +52,8 @@ func _fail(why: String) -> void:
 func _run() -> void:
 	await _clock()
 	await _length()
-	await _seat()
+	for kind: String in SEATS_M:
+		await _seat(kind)
 	print("head_lag_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -130,35 +139,45 @@ func _length() -> void:
 	await process_frame
 
 
-func _seat() -> void:
+func _seat(kind: String) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	Build.box(stage, Vector3(0.0, -0.05, 0.0), Vector3(20.0, 0.1, 20.0), StandardMaterial3D.new(), 0.0, true, Build.LAYER_WORLD)
 	var n := _body()
 	for i in 30:
 		await process_frame
-	await n.body.sit_on(SEAT_M, false)
+	await n.body.sit_on(SEATS_M[kind], false)
 	await _until(func() -> bool: return n.body.seat._seat_phase == "idle" and n.body.seat.share >= 1.0)
 	for i in 30:
 		await process_frame
-	n.body.stand(true, DEPTH_M)
+	if n.body.seat._seat_set != kind:
+		_fail("the %s: the body took the seat by the clips of the %s" % [kind, n.body.seat._seat_set])
 	var most := {"turn": 0.0, "last": _head(n)}
 	n.body.skeleton.skeleton_updated.connect(func() -> void:
 		var q := _head(n)
-		# from the frame in which the body leaves the seat: before it the clip alone moves the head
-		# (at 144 frames per second by 6.4 deg in one frame, #1058: whoever repairs that measures from `stand` on here)
-		if not n.body.is_sitting():
-			most["turn"] = maxf(most["turn"], rad_to_deg(q.angle_to(most["last"])))
+		most["turn"] = maxf(most["turn"], rad_to_deg(q.angle_to(most["last"])))
 		most["last"] = q)
+	for i in roundi(SITS_S / root.get_process_delta_time()):
+		await process_frame
+	var sitting: float = most["turn"]
+	var cut: bool = n.body.seat._seat_was_cut
+	n.body.stand(true, DEPTH_M)
 	await _until(func() -> bool: return not n.body.is_sitting())
+	var seated: float = most["turn"]
+	most["turn"] = 0.0
 	for i in _frames():
 		n.follow(root.get_process_delta_time(), WALK_MPS)
 		await process_frame
-	print("HEAD_LAG seat: standing up and walking off, a frame turns the head by at most %.2f deg" % most["turn"])
-	if float(most["turn"]) > TURN_DEG:
-		_fail("a frame after the seat turns the head by %.1f deg" % most["turn"])
-	if float(most["turn"]) <= 0.0:
-		_fail("the head never moved after the seat, so nothing was tried")
+	print("HEAD_LAG %s: a frame turns the head by at most %.2f deg sitting, %.2f deg until it is up, %.2f deg walking off%s" % [
+		kind, sitting, seated, most["turn"], " (a cut seat: not judged)" if cut else ""])
+	if seated > float(KNOWN_DEG.get(kind, TURN_DEG)):
+		_fail("the %s: a frame turns the head by %.1f deg before the body is up" % [kind, seated])
+	if KNOWN_DEG.has(kind) and seated <= TURN_DEG:
+		_fail("the %s: no frame turns the head by more than %.1f deg any more: take it out of KNOWN_DEG" % [kind, TURN_DEG])
+	if not cut and float(most["turn"]) > TURN_DEG:
+		_fail("the %s: a frame after the seat turns the head by %.1f deg" % [kind, most["turn"]])
+	if sitting <= 0.0 or float(most["turn"]) <= 0.0:
+		_fail("the %s: the head never moved, so nothing was tried" % kind)
 	n.queue_free()
 	stage.queue_free()
 	await process_frame
