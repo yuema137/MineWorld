@@ -333,7 +333,7 @@ func _menu() -> void:
 	var caps := PackedStringArray([MineWorldDisplay.CAP_RENDER_SCALE, MineWorldControlsTab.CAP_MOUSE_LOOK])
 	if clock.hosted_here:
 		caps.append(MineWorldSettingsMenu.CAP_HOSTED_HERE)
-	settings_menu.setup(settings_store, caps, _menu_theme())
+	settings_menu.setup(settings_store, caps, SliceHudPanel.THEME)
 	settings_menu.add_tab("ui.settings.tab.controls", MineWorldControlsTab.new(settings_menu,
 		PackedStringArray([MineWorldControlsTab.CAP_MOUSE_LOOK]), key_rows()))
 	settings_menu.applied.connect(func(value: MineWorldSettings) -> void:
@@ -373,19 +373,8 @@ func _hold_input(hold: bool) -> void:
 	player.scripted_look = _look_before[1]
 	if link != null:
 		link.set_process_unhandled_input(true)
-
-
-## The menu in this client's light-on-dark HUD colours.
-static func _menu_theme() -> Theme:
-	var theme := Theme.new()
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(0.08, 0.09, 0.11, 0.92)
-	panel.set_corner_radius_all(10)
-	panel.set_content_margin_all(22)
-	theme.set_stylebox("panel", "PanelContainer", panel)
-	theme.set_color("font_color", "Label", Color(1, 1, 1, 0.92))
-	theme.set_font_size("font_size", "Label", 15)
-	return theme
+	if offer_menu != null:
+		offer_menu.set_process_unhandled_input(true)
 
 
 ## The Controls tab's key map (`clients/shared/SETTINGS.md` §7.1; SET-b): this client's own InputMap actions,
@@ -722,8 +711,10 @@ func _process(_d: float) -> void:
 			"problems": settings_store.problems, "look_scale": player.look_scale,
 			"invert_y": player.invert_look_y}
 	if _hud_place != null and player != null:
-		var p := SliceWorld.place_at(world, player.global_position)
-		_hud_place.text = MineWorldText.text("hud.place", {"place": p if p != "" else "-"})
+		# The name the world gave the place it has me in; without a world, or a name, nothing is known to say.
+		var obs: MineWorldObservation = link.client.latest if link != null and link.client != null else null
+		var named := link.place_words(obs.place()) if obs != null else ""
+		_hud_place.text = MineWorldText.text("hud.place", {"place": named if named != "" else "-"})
 	if _hud_looking != null and link != null:
 		_hud_looking.text = _looking_line()
 		hud.set_aiming(link.aiming != "")
@@ -752,8 +743,8 @@ func _aimed_record() -> Dictionary:
 
 
 ## The key that sends each interaction (step-11 §22 SD-E6, QE-5): an input
-## mapping, presentation only. An offer whose action has no key is listed by its
-## verb alone.
+## mapping, presentation only. An offer whose action has no key is left to the menus,
+## which name the thing or person it is about.
 const OFFER_KEYS := {
 	SliceIntents.TALK: "E", SliceIntents.SHOVE: "R", SliceIntents.KICK: "F", SliceIntents.THROW: "G",
 }
@@ -776,9 +767,16 @@ func _looking_line() -> String:
 		who = MineWorldText.text(OBJECT_NAMES.get(link.objects.shape_of(a["entity"]), "hud.object.box"))
 	if who == "":
 		return MineWorldText.text("hud.looking_at", {"who": "-"})
+	return looking_words(who, link.offers(a))
+
+
+## The line for `who` with the offers that have a key.
+static func looking_words(who: String, offers: Array) -> String:
 	var parts := PackedStringArray()
-	for o in link.offers(a):
-		var args := {"key": OFFER_KEYS.get(o["action"], ""), "verb": SliceIntents.verb(o["action"])}
+	for o in offers:
+		if not OFFER_KEYS.has(o["action"]):
+			continue
+		var args := {"key": OFFER_KEYS[o["action"]], "verb": SliceIntents.verb(o["action"])}
 		if o["available"]:
 			parts.append(MineWorldText.text("hud.offer", args))
 		else:
@@ -918,8 +916,18 @@ var _hud_money: Label = null
 var _hud_badge: Label = null
 
 
+## Which panel makes way for which when they are open together: the menu for none, the shop panel for the menu, the
+## board for both, and the inspect panel, there only while its key is held, for all. `inspect` is null without a HUD.
+static func arrange(menu: SliceOfferMenu, shop: SliceTradePanel, board: SliceBoardPanel,
+		inspect: SliceInspectPanel) -> void:
+	var panels := menu.boxes() + shop.boxes() + board.boxes()
+	if inspect != null:
+		panels += inspect.boxes()
+	SliceHudPanel.give_way(panels)
+
+
 func _trade() -> void:
-	trade = MineWorldTrade.new(SliceIntents.TRADE_INPUTS, link.things.name_of,
+	trade = MineWorldTrade.new(SliceIntents.TRADE_INPUTS.merged(SliceIntents.BOARD_INPUTS), link.things.name_of,
 		func(reason: Variant) -> String:
 			var said: Variant = SliceThings.reason_words(reason)
 			return MineWorldText.text(said.key, said.args) if said is MineWorldText.Ref else String(said))
@@ -943,6 +951,7 @@ func _trade() -> void:
 	board_panel.link = link
 	board_panel.trade = trade
 	add_child(board_panel)
+	arrange(offer_menu, trade_panel, board_panel, _inspect)
 	link.client.observed.connect(board_panel.refresh)
 	board_panel.opened.connect(func() -> void: _hold_input(true))
 	board_panel.closed.connect(func() -> void: _hold_input(false))
@@ -985,7 +994,7 @@ func _show_money(obs: MineWorldObservation) -> void:
 ## report and every action key, B and Tab included, so typing "wasd" walks nowhere; the mouse is free
 ## to reach the line and is captured again when it closes.
 func _talk_line() -> void:
-	talk_line = SliceTalkLine.new(link, _menu_theme())
+	talk_line = SliceTalkLine.new(link, SliceHudPanel.THEME)
 	talk_line.name = "TalkLine"
 	add_child(talk_line)
 	talk_line.opened.connect(func() -> void:
@@ -994,7 +1003,9 @@ func _talk_line() -> void:
 		offer_menu.set_process_unhandled_input(false))
 	talk_line.closed.connect(func() -> void:
 		_hold_input(false)
-		if _holds == 0:
-			offer_menu.set_process_unhandled_input(true)
-			if player.look_enabled:
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+		if _holds == 0 and player.look_enabled:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	board_panel.form = MineWorldNoticeForm.new(talk_line.line, func(offered: Dictionary, input: Dictionary) -> String:
+		return link.intents.compose_notice(link.client, offered, input, link.actor_location()))
+	link.client.resolved.connect(func(token: String, _id: String, result: Variant) -> void:
+		board_panel.form.answered(token, result))

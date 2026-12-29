@@ -172,6 +172,13 @@ func observe(seen: Dictionary) -> Dictionary:
 		var s: Dictionary = seen[id]
 		var at: Vector3 = s["at"]
 		var n: NPC = nodes.get(id)
+		if n == null and _going.has(id):
+			# back in view on the way to the door: the same figure walks on from where it is drawn (#1078)
+			n = _going[id]["node"]
+			nodes[id] = n
+			_goal[id] = {"at": at, "yaw": s["yaw"], "speed": _going[id]["speed"], "changed": now}
+			_going.erase(id)
+			arrived.append(id)
 		if n == null:
 			n = _build(id, s)
 			nodes[id] = n
@@ -303,6 +310,8 @@ func _leave(id: String) -> void:
 	if best != Vector3.INF and _flat(best - last).length() <= DOOR_WALK:
 		_going[id] = {"node": n, "to": best, "door": label, "speed": speed}
 		return
+	# a getting-up clip that `unseat` started ends with its figure: whoever comes back is not still rising (#1080)
+	_seated.erase(id)
 	leaves.append({"id": id, "at": n.global_position, "door": "", "walked": false})
 	n.queue_free()
 

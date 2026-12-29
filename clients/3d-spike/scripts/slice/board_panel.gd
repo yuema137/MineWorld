@@ -3,8 +3,9 @@
 ## The current notices of the topics you follow or publish, exactly as the `notice-board` record lists them,
 ## worded by the shared trade module, in the HUD's light-on-dark panel. The record is the authority on what
 ## is current: nothing here reads a clock against a notice. While it is open it holds the game through the
-## slice's one input gate, like the menus (D-16d-9). Below the notices, for each topic you may publish on,
-## stand the world's limit and your own last posts (#926).
+## slice's one input gate, like the menus (D-16d-9). Above the notices, for each topic you may publish on,
+## stand the world's limit and your own last posts (#926), and a button to write a text notice (#1021): above,
+## so that a long board cannot push the button out of the view.
 ##
 ## The badge counts the notices the record holds that were not there when the board was last opened; that
 ## set is presentation memory, dropped when the world is another one.
@@ -16,42 +17,50 @@ signal closed
 ## The board's rows changed, for the probe.
 signal shown(rows: Array, badge: int)
 
-const PANEL_BG := Color(0, 0, 0, 0.45)
 const ROW_PX := 15
 const TITLE_PX := 18
 ## How wide a line may be before it wraps: a notice and the list of my posts can both be long.
 const LINE_WIDTH := 480.0
+## The board scrolls, so it may be this low where the room is short.
+const LEAST_HEIGHT := 240.0
 
 var link: SliceLink
 var trade: MineWorldTrade
+## Asks for the text and the time of a notice, and sends it through `SliceIntents`.
+var form: MineWorldNoticeForm
 var rows: Array = []
 ## What the world tells me of the topics I may publish on (`MineWorldTrade.publishing_rows`).
 var publishing: Array = []
 var _seen := {}
 var _instance := ""
 var _signature := ""
-var _box: PanelContainer
+var _box: SliceHudPanel
 var _column: VBoxContainer
+## Holds the lines: a board taller than the view scrolls (#1048).
+var scroll: MineWorldFittedScroll
 
 
 func _ready() -> void:
 	layer = 21
-	_box = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(12)
-	_box.add_theme_stylebox_override("panel", style)
-	_box.position = Vector2(24, 160)
+	# At the right: the status lines are at the left (#1074).
+	_box = SliceHudPanel.new(func(box: Vector2, view: Vector2) -> Vector2: return Vector2(view.x - box.x, 0.0))
+	_box.least_height = LEAST_HEIGHT
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 4)
-	_box.add_child(_column)
+	scroll = MineWorldFittedScroll.new(_column)
+	_box.add_child(scroll)
+	_box.cut_off = scroll.cut_off
+	_box.moved.connect(scroll.fit)
 	add_child(_box)
 	_box.visible = false
 
 
 func is_open() -> bool:
 	return _box.visible
+
+
+func boxes() -> Array[SliceHudPanel]:
+	return [_box]
 
 
 ## Where the board is drawn, for the probe.
@@ -104,18 +113,27 @@ func refresh(obs: MineWorldObservation) -> void:
 	if instance != _instance:
 		_instance = instance
 		_seen.clear()
+		form.reset()
 	rows = trade.board_rows(obs, MineWorldMoney.currency_of(obs),
 		func(at: int) -> String: return MineWorldClockFormat.day_time(at))
 	publishing = trade.publishing_rows(obs, func(at: int) -> String: return MineWorldClockFormat.day_time(at))
 	if is_open():
 		for row in rows:
 			_seen[row["id"]] = true
-	var signature := JSON.stringify([is_open(), rows, publishing, badge()])
+	var signature := JSON.stringify([is_open(), rows, MineWorldTrade.report(publishing), badge()])
 	if signature == _signature:
 		return
 	_signature = signature
 	_draw(obs)
 	shown.emit(rows, badge())
+
+
+
+## The player pressed button `b` of publishing row `r` (a click, or the harness): the form asks for the rest.
+func press(r: int, b: int) -> void:
+	if r < 0 or r >= publishing.size() or b < 0 or b >= publishing[r]["buttons"].size():
+		return
+	form.write(publishing[r]["buttons"][b])
 
 
 func _draw(obs: MineWorldObservation) -> void:
@@ -125,12 +143,27 @@ func _draw(obs: MineWorldObservation) -> void:
 	if not is_open():
 		return
 	_column.add_child(_label(MineWorldText.text("panel.board"), TITLE_PX))
+	for r in publishing.size():
+		_draw_row(publishing[r])
+		for b in publishing[r]["buttons"].size():
+			var button := Button.new()
+			button.text = publishing[r]["buttons"][b]["label"]
+			button.add_theme_font_size_override("font_size", ROW_PX)
+			# The server's verdict, shown: dimmed, never hidden and never disabled.
+			if publishing[r]["available"] == false:
+				button.modulate = Color(1, 1, 1, SliceHudPanel.UNAVAILABLE_ALPHA)
+			button.pressed.connect(press.bind(r, b))
+			_column.add_child(button)
 	if not MineWorldTrade.has_board(obs) or rows.is_empty():
 		_column.add_child(_label(MineWorldText.text("board.empty"), ROW_PX))
-	for row in rows + publishing:
-		_column.add_child(_label(row["title"], ROW_PX))
-		for line in row["lines"]:
-			_column.add_child(_label("    " + line, ROW_PX))
+	for row in rows:
+		_draw_row(row)
+
+
+func _draw_row(row: Dictionary) -> void:
+	_column.add_child(_label(row["title"], ROW_PX))
+	for line in row["lines"]:
+		_column.add_child(_label("    " + line, ROW_PX))
 
 
 func _label(said: String, size: int) -> Label:

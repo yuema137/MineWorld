@@ -45,7 +45,7 @@ use gdscript::lex;
 mod client_3d;
 
 /// The GDScript string literals that name an action: (file, literal, why it may be written there).
-const ACTION_LITERALS: [(&str, &str, &str); 42] = [
+const ACTION_LITERALS: [(&str, &str, &str); 44] = [
     (
         "clients/2d/scripts/intents.gd",
         "walk-to",
@@ -140,6 +140,11 @@ const ACTION_LITERALS: [(&str, &str, &str); 42] = [
         "clients/2d/scripts/intents.gd",
         "withdraw-proposal",
         "composed by the client's only submitter from the answer row's proposal (S31-h §5.13)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
+        "publish-notice",
+        "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
     ),
     (
         "clients/2d/scripts/intents.gd",
@@ -241,6 +246,11 @@ const ACTION_LITERALS: [(&str, &str, &str); 42] = [
         client_3d!("scripts/slice/intents.gd"),
         "withdraw-proposal",
         "composed by the client's only submitter from the answer row's proposal (S31-h §5.13)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "publish-notice",
+        "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
     ),
     (
         client_3d!("scripts/human.gd"),

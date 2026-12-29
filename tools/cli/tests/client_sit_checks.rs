@@ -222,7 +222,7 @@ fn the_heads_lag_goes_by_the_games_time() {
 }
 
 /// #930: the player's body walks to a seat and turns before it sits, stops when the player asks to stand, and is at the sit
-/// point in the moment it is let go.
+/// point in the moment it is let go. A `stand` that is refused or lost is asked again at the next press (#1071).
 #[test]
 #[ignore = "starts Godot"]
 fn the_players_way_to_a_seat_and_back() {
@@ -299,6 +299,18 @@ fn the_3d_body_waits_at_a_doorway_until_it_is_let_across() {
     );
 }
 
+/// #719: a renderer that names a decoration its pack has no picture for: the 2D town is drawn without it, again after the
+/// layout changes, and it is said once (`clients/2d/scripts/harness/missing_dressing_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_missing_decoration_is_left_out_and_said_once_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/missing_dressing_check.gd",
+        "missing_dressing_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5: the 3D caption of a heard line lasts its speaking time at the clock's scale, and the talk line
 /// holds a line while talk is offered `busy` (`clients/3d-spike/scripts/checks/caption_check.gd`).
 #[test]
@@ -311,7 +323,8 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
     );
 }
 
-/// #1030: a person who is no longer perceived is no longer drawn, also in a world where a place has no drawn door
+/// #1030: a person who is no longer perceived is no longer drawn, also in a world where a place has no drawn door;
+/// one who turns round in a doorway is drawn once (#1078)
 /// (`clients/3d-spike/scripts/checks/leave_view_check.gd`).
 #[test]
 #[ignore = "starts Godot"]
@@ -321,6 +334,20 @@ fn a_person_who_leaves_the_view_is_gone_in_every_world() {
         THREE_D,
         "res://scripts/checks/leave_view_check.gd",
         "leave_view_check: PASS",
+    );
+}
+
+/// #1080: a person who leaves the view while sitting down, seated or getting up comes back as somebody who walks, with
+/// a drawn door near or none, and is drawn once at any moment (#1078)
+/// (`clients/3d-spike/scripts/checks/leave_seat_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/leave_seat_check.gd",
+        "leave_seat_check: PASS",
     );
 }
 
@@ -334,5 +361,42 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
         THREE_D,
         "res://scripts/checks/shell_door_walls_check.gd",
         "shell_door_walls_check: PASS",
+    );
+}
+
+/// #1074: every text in the 3D panels reaches WCAG 2.2's 4.5:1 over the brightest view, and no panel covers a
+/// status line, leaves the view or covers another, and the message gives way to all of them
+/// (`clients/3d-spike/scripts/checks/hud_panels_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_panels_can_be_read_and_cover_no_status_line() {
+    run(
+        THREE_D,
+        "res://scripts/checks/hud_panels_check.gd",
+        "hud_panels_check: PASS",
+    );
+}
+
+/// #1082: the status line repeats no word, no act is worded with a gap, and a place has the world's
+/// name (`clients/3d-spike/scripts/checks/hud_words_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_words_name_things_and_leave_no_gap() {
+    run(
+        THREE_D,
+        "res://scripts/checks/hud_words_check.gd",
+        "hud_words_check: PASS",
+    );
+}
+
+/// #1021: under real key events both questions of a notice take typing, one Esc closes the typed line, and what
+/// was typed is kept (`clients/shared/checks/typed_line_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_typed_line_takes_real_keys() {
+    run(
+        SHARED,
+        "res://checks/typed_line_check.gd",
+        "typed_line_check: PASS",
     );
 }

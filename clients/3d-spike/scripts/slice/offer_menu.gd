@@ -37,17 +37,13 @@ signal closed
 ## follows (S31-e §5.5).
 signal opened_on(subject: String)
 
-## What the menus look like: the captions' panel and the HUD's text (D-16d-8).
-const PANEL_BG := Color(0, 0, 0, 0.45)
+## The HUD's text sizes (D-16d-8); the box is `SliceHudPanel`'s.
 const ENTRY_PX := 15
 const TITLE_PX := 18
-const UNAVAILABLE_ALPHA := 0.55
-const DISABLED_ALPHA := 0.35
-## Where each menu stands, as a share of the window: yours left of centre with what you have to its
-## right; a person's just right of the reticle.
+## Where each menu wants to stand, as a share of the window: yours left of centre with what you have to its
+## right; a person's just right of the reticle. The status lines are never covered (#1074).
 const SELF_AT := Vector2(0.18, 0.22)
 const PERSON_AT := Vector2(0.53, 0.40)
-const EDGE_PX := 12.0
 
 var link: SliceLink
 var things: SliceThings
@@ -60,16 +56,17 @@ var _self := false
 var _holding := false              ## `opened` was said and `closed` not yet
 var _signature := ""
 var _panel_signature := ""
-var _box: PanelContainer
+var _box: SliceHudPanel
 var _title: Label
 var _list: VBoxContainer
-var _have: PanelContainer
+var _have: SliceHudPanel
 var _have_list: VBoxContainer
 
 
 func _ready() -> void:
 	layer = 20
-	_box = _panel()
+	_box = SliceHudPanel.new(func(_size: Vector2, view: Vector2) -> Vector2:
+		return view * (SELF_AT if _self else PERSON_AT))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
 	_box.add_child(column)
@@ -79,7 +76,7 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 0)
 	column.add_child(_list)
 	add_child(_box)
-	_have = _panel()
+	_have = SliceHudPanel.new(func(_size: Vector2, _view: Vector2) -> Vector2: return _right_of(_box))
 	_have_list = VBoxContainer.new()
 	_have_list.add_theme_constant_override("separation", 2)
 	_have.add_child(_have_list)
@@ -128,9 +125,18 @@ func open(id: String) -> void:
 		opened_on.emit(subject)
 
 
-## Where the menu's box is drawn, in screen pixels (the trade panel stands beside it).
-func box_rect() -> Rect2:
-	return Rect2(_box.position, _box.size)
+## The menu's box and the box of what you have.
+func boxes() -> Array[SliceHudPanel]:
+	return [_box, _have]
+
+
+## Where a panel beside the menu starts: to the right of its last visible box.
+func beside() -> Vector2:
+	return _right_of(_have if _have.visible else _box)
+
+
+static func _right_of(box: SliceHudPanel) -> Vector2:
+	return box.position + Vector2(box.size.x + SliceHudPanel.GAP_PX, 0.0)
 
 
 func close() -> void:
@@ -208,6 +214,8 @@ func _build(offered: Array) -> Array:
 			kind = "composed"
 		elif SliceIntents.trades(type):
 			kind = "trade"
+		elif SliceIntents.posts(type):
+			kind = "board"
 		var entry := _entry(affordance, kind)
 		entry["index"] = built.size()
 		built.append(entry)
@@ -229,6 +237,8 @@ func _entry(affordance: Dictionary, kind: String) -> Dictionary:
 		shown = MineWorldText.text("ui.by-body", {"label": label})
 	elif kind == "trade":
 		shown = MineWorldText.text("ui.in-trade-panel", {"label": label})
+	elif kind == "board":
+		shown = MineWorldText.text("ui.on-board", {"label": label})
 	elif not available:
 		shown = MineWorldText.text("ui.unavailable", {"label": label,
 			"reason": SliceThings.reason_words(reason)})
@@ -275,9 +285,9 @@ func _draw() -> void:
 		button.add_theme_color_override("font_focus_color", Color(1, 0.93, 0.78, 1.0))
 		button.disabled = not entry["enabled"]
 		if not entry["enabled"]:
-			button.modulate = Color(1, 1, 1, DISABLED_ALPHA)
+			button.modulate = Color(1, 1, 1, SliceHudPanel.DISABLED_ALPHA)
 		elif not entry["available"]:
-			button.modulate = Color(1, 1, 1, UNAVAILABLE_ALPHA)
+			button.modulate = Color(1, 1, 1, SliceHudPanel.UNAVAILABLE_ALPHA)
 		var index: int = entry["index"]
 		button.pressed.connect(func() -> void: choose(index))
 		_list.add_child(button)
@@ -285,7 +295,6 @@ func _draw() -> void:
 			first = button
 	if first != null:
 		first.grab_focus.call_deferred()
-	_place.call_deferred()
 
 
 func _draw_panels() -> void:
@@ -296,33 +305,6 @@ func _draw_panels() -> void:
 		_have_list.add_child(_label(p["title"], TITLE_PX))
 		for row in p["rows"]:
 			_have_list.add_child(_label("    " + row, ENTRY_PX))
-	_place.call_deferred()
-
-
-## Puts each box where D-16d-8 stands it, kept inside the window (13b's keep-on-screen rule).
-func _place() -> void:
-	var view := get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1600, 900)
-	_box.reset_size()
-	var at := view * (SELF_AT if _self else PERSON_AT)
-	_box.position = _inside(at, _box.size, view)
-	if _have.visible:
-		_have.reset_size()
-		_have.position = _inside(_box.position + Vector2(_box.size.x + 16.0, 0.0), _have.size, view)
-
-
-static func _inside(at: Vector2, size: Vector2, view: Vector2) -> Vector2:
-	var room := (view - size - Vector2(EDGE_PX, EDGE_PX)).max(Vector2(EDGE_PX, EDGE_PX))
-	return at.clamp(Vector2(EDGE_PX, EDGE_PX), room)
-
-
-func _panel() -> PanelContainer:
-	var box := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	box.add_theme_stylebox_override("panel", style)
-	return box
 
 
 func _label(text: String, size: int) -> Label:
