@@ -91,9 +91,9 @@ def fact(
     decision: str | None = None,
     genesis: bool = False,
 ) -> PerceivedEvent:
-    """Any perceived fact. `event` may be an int for brevity; it is written as a decimal string. It happens in play:
-    caused by the action `decision`, or by a process; with `genesis`, by the world's beginning."""
-    cause: JsonValue = {"process": "1"} if decision is None else {"action": decision}
+    """Any perceived fact. `event` may be an int for brevity; it is written as a decimal string. It is
+    somebody's act, caused by the action `decision` or another one; with `genesis`, by the world's beginning."""
+    cause: JsonValue = {"action": "1" if decision is None else decision}
     wire: dict[str, JsonValue] = {
         "id": str(event),
         "at": at,

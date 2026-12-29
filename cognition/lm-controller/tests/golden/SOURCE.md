@@ -141,3 +141,6 @@ keeps is a design change; it re-captures from the code before that change and re
   The test facts of play also stopped claiming genesis as their cause, and a held record carries its fact's
   fingerprint, so `views` and `DIGEST` move for that alone: with the fingerprints aside, the older code gives the same
   summary dump for the old and the new facts.
+- **Only an act is a moment without words, 2026-12-29.** The test facts of play now state an action as their cause, so
+  the 36 `views` and `DIGEST` moved by the facts' fingerprints alone: the code from before this change gives the same
+  new values from the new facts. `s28a_renders.json` and the summary cassette did not move.
