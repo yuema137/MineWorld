@@ -11,11 +11,11 @@
   "clients/3d-spike/assets/characters/quaternius_ual.glb": "03a5a61c1006592b435f7866c51695f07ae2aef0b2866371d27e6c03f6c29e30",
   "clients/3d-spike/assets/characters/stand_lib.glb": "a632e3c2c3c0543908123f1ae50f8e26e27798137e0682aee0097fa665f1a1cb",
   "clients/3d-spike/scripts/hand_pose.gd": "bebc6daedabba0afdf7a57d314f647b68df901a4747b924f6c8cbaf3d00b168f",
-  "clients/3d-spike/scripts/posture.gd": "430d926439ba6835d314e04a5a6b7ed0ca8fbb9a7ee69726a0b7dd3a5eff672f",
+  "clients/3d-spike/scripts/posture.gd": "82ca612948aa18e649c11e061cc6cbc945ba2a3051028903b2befd635f4177cd",
   "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
   "tools/character_pipeline/mwcast/arm_bake.py": "0e965a972a3bbd18c28ff024a46da4f0e2138e81f8f070860289e0e385108698"
  },
- "inputs_sha256": "8ab5a8e8240fe6540e6a2eb1d32a2c0edbddde59c398152429c3911ef773388c",
+ "inputs_sha256": "9491c80b7d931bf23347388926b8ae1494ab2998c687567a87b75a6099f83023",
  "measured_by": "tools/character_pipeline/cast.py arm-bake (pose_sheet.gd --ground-only --arm-clearance off --stand-full, mwcast/arm_bake.py, Godot 4.7.2-stable (official))",
  "clips": {
   "Stand": {
@@ -1000,7 +1000,7 @@
       17.0,
       17.0,
       17.061,
-      17.062,
+      17.061,
       16.999,
       17.0,
       16.938,

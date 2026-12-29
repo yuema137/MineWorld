@@ -14,11 +14,8 @@ extends CanvasLayer
 ## The rows shown changed: the subject ("" for the shop here) and the rows as data, for the probe.
 signal shown(subject: String, rows: Array)
 
-const PANEL_BG := Color(0, 0, 0, 0.45)
 const ROW_PX := 15
 const TITLE_PX := 18
-const UNAVAILABLE_ALPHA := 0.55
-const EDGE_PX := 12.0
 
 var link: SliceLink
 var menu: SliceOfferMenu
@@ -31,19 +28,16 @@ var _self := false
 ## What a button still waits for: {row, button, values, need: "item" | "amount", error: bool}, or {}.
 var _waiting := {}
 var _signature := ""
-var _box: PanelContainer
+var _box: SliceHudPanel
 var _column: VBoxContainer
 var _field: LineEdit
+## The question the price field was drawn for.
+var _field_for := {}
 
 
 func _ready() -> void:
 	layer = 21
-	_box = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	_box.add_theme_stylebox_override("panel", style)
+	_box = SliceHudPanel.new(_beside_the_menu)
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 2)
 	_box.add_child(_column)
@@ -53,6 +47,10 @@ func _ready() -> void:
 
 func is_open() -> bool:
 	return _box.visible
+
+
+func boxes() -> Array[SliceHudPanel]:
+	return [_box]
 
 
 ## The menu opened about `id` (the observer for your own).
@@ -178,6 +176,8 @@ func submit_price(said: String) -> void:
 
 
 func _draw(obs: MineWorldObservation) -> void:
+	# Another row changed while the price is typed: what stands in the field stays.
+	var typed := _field.text if _field != null and is_same(_field_for, _waiting) else ""
 	for child in _column.get_children():
 		_column.remove_child(child)
 		child.queue_free()
@@ -190,10 +190,9 @@ func _draw(obs: MineWorldObservation) -> void:
 	if _waiting.get("need", "") == "item":
 		_draw_picker(obs)
 	elif _waiting.get("need", "") == "amount":
-		_draw_field(obs)
+		_draw_field(obs, typed)
 	else:
 		_draw_rows(shelf)
-	_place.call_deferred()
 
 
 func _draw_rows(shelf: bool) -> void:
@@ -203,7 +202,7 @@ func _draw_rows(shelf: bool) -> void:
 		var said := _label(row["text"], ROW_PX)
 		# The server's verdict, shown: an unavailable row is dimmed, never hidden and never disabled.
 		if row["available"] == false:
-			said.modulate = Color(1, 1, 1, UNAVAILABLE_ALPHA)
+			said.modulate = Color(1, 1, 1, SliceHudPanel.UNAVAILABLE_ALPHA)
 		line.add_child(said)
 		for b in row["buttons"].size():
 			line.add_child(_button(row["buttons"][b]["label"], press.bind(r, b)))
@@ -219,7 +218,7 @@ func _draw_picker(obs: MineWorldObservation) -> void:
 	_column.add_child(_button(MineWorldText.text("trade.cancel"), func() -> void: cancel_input()))
 
 
-func _draw_field(obs: MineWorldObservation) -> void:
+func _draw_field(obs: MineWorldObservation, typed: String) -> void:
 	var currency := MineWorldMoney.currency_of(obs)
 	var row: Dictionary = _waiting["row"]
 	var values: Dictionary = _waiting["values"]
@@ -234,20 +233,18 @@ func _draw_field(obs: MineWorldObservation) -> void:
 	_field.custom_minimum_size = Vector2(220, 0)
 	if row["amount"] != null:
 		_field.placeholder_text = MineWorldMoney.format(row["amount"], currency)
+	_field.text = typed
+	_field.caret_column = typed.length()
+	_field_for = _waiting
 	_field.text_submitted.connect(submit_price)
 	_column.add_child(_field)
 	_column.add_child(_button(MineWorldText.text("trade.cancel"), func() -> void: cancel_input()))
-	_field.grab_focus.call_deferred()
+	MineWorldLateFocus.give(_field)
 
 
-## Beside the menu's box, kept inside the window.
-func _place() -> void:
-	var view := get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1600, 900)
-	_box.reset_size()
-	var beside := menu.box_rect() if menu != null else Rect2(view * 0.5, Vector2.ZERO)
-	var at := beside.position + Vector2(beside.size.x + 16.0, 0.0)
-	var room := (view - _box.size - Vector2(EDGE_PX, EDGE_PX)).max(Vector2(EDGE_PX, EDGE_PX))
-	_box.position = at.clamp(Vector2(EDGE_PX, EDGE_PX), room)
+## Beside the menu's boxes.
+func _beside_the_menu(_size: Vector2, view: Vector2) -> Vector2:
+	return menu.beside() if menu != null else view * 0.5
 
 
 func _button(said: String, on_press: Callable) -> Button:
