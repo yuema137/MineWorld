@@ -381,6 +381,18 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
     );
 }
 
+/// The texts of a drawn sign stand apart, and a departures board's texts stay on it
+/// (`clients/3d-spike/scripts/checks/sign_lines_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn no_two_lines_of_a_sign_overlap() {
+    run(
+        THREE_D,
+        "res://scripts/checks/sign_lines_check.gd",
+        "sign_lines_check: PASS",
+    );
+}
+
 /// #1030: a person who is no longer perceived is no longer drawn, also in a world where a place has no drawn door;
 /// one who turns round in a doorway is drawn once (#1078)
 /// (`clients/3d-spike/scripts/checks/leave_view_check.gd`).
